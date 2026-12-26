@@ -99,6 +99,14 @@ Two settings about emoji follow them in the same group, outside the presets (17 
 
 Both are read and written by MCP's `edit_config` (`reading.emoji` held to `colour` or `mono`, `sections::RANGES`).
 
+## The window's font
+
+`reading.face`, « Police » in Settings ▸ Display's first group, after « Couleurs » (15cc, the person's ask of 17 December 2026), this device's own (`[reading]` is local: share.rs `CONFIG_LOCAL`): `system` (the default, the system's font as before), `atkinson` (Atkinson Hyperlegible Next 2.001) or `opendyslexic` (OpenDyslexic 0.990), both under the SIL Open Font License 1.1, carried in the window's resources (`crates/sioul-app/fonts/`, fonts.qrc: regular, bold and italic; bold italic is made by Qt from them; NOTICES.md, each licence file beside them and in every package). `Reading::face` reads anything else as `system`; `settings::apply` and MCP's `edit_config` (`sections::RANGES`) refuse it.
+
+- **Added before the window draws in it, never on the window's thread:** at the start, `sioul_app::add_face(face, false)` (`cpp/warmup.cpp`, `sioul_add_face`) adds the face's files before `warm_up`'s thread reads the font list, as Sioul Symbols; when the setting changes, `backend::face_ready` runs on the settings' writer (`write_setting`) and on the configuration's listener (`changes.rs`, an agent's change) before `reading_json` tells the window: it adds the files only when the family is not known yet, then reads the font list there (QFontDatabase's functions are thread-safe). Only the face chosen is ever added.
+- **One place for the whole window:** `reading_json` gives `face_family` (lib.rs `FACES`), Theme.qml's `windowFamily`; SioulWindow.qml sets the window's `font.family`, which every control, popup and dialog takes; a plain `Text` takes it by hand (RailButton.qml); Theme's `controlMetrics` measures in it, so the heads' controls grow with a taller font; long text follows it unless « Police » under « Lecture du texte » (`reading.family`) names another (`readingFamily || windowFamily || font.family`).
+- **Tests:** settings.rs `the_window_s_font`; backend.rs `the_window_s_font_is_carried_and_added_before_the_window_draws_in_it`; tests/icons.rs adds each face through Qt and finds its family; tst_face.qml (every text of a window in the chosen font, and back); tst_phonewidths.qml (the Settings parts in each font at 412 and 360 points).
+
 The confidence shield of an open message (`TrustShield.qml`) is drawn in the window's two icon themes as `sioul-trust-0` to `sioul-trust-3` and `sioul-trust-failed`, at 16, 22 and 32 points, in the theme's text and muted inks (`tools/make-trust-shields.py`): a shield that fills from its foot, never green, never a tick.
 
 ## Long text: line height and paragraphs

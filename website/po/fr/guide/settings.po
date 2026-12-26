@@ -209,6 +209,20 @@ msgstr ""
 #. item
 #: docs/guide/settings.md:36
 msgid ""
+"**Font**: the whole window's on this device, at once: the system's, or one "
+"of the two fonts Sioul carries for whoever reads more easily with them, "
+"Atkinson Hyperlegible Next or OpenDyslexic; long text follows it unless "
+"**Font** under **How text reads** names another."
+msgstr ""
+"**Police** : celle de toute la fenêtre sur cet appareil, d’un coup : celle "
+"du système, ou l’une des deux polices que Sioul fournit pour qui lit plus "
+"facilement avec elles, Atkinson Hyperlegible Next ou OpenDyslexic ; le texte "
+"long la suit, sauf si **Police** sous **Lecture du texte** en nomme une "
+"autre."
+
+#. item
+#: docs/guide/settings.md:37
+msgid ""
 "**Show the places' names beside their icons**: the places on the left of the "
 "window show their names beside their icons, in a wider column, for whoever "
 "reads words more easily than icons. Without it, their icons alone; each "
@@ -229,7 +243,7 @@ msgstr ""
 "téléphone montre toujours leur nom."
 
 #. item
-#: docs/guide/settings.md:37
+#: docs/guide/settings.md:38
 msgid ""
 "**Show passwords as you type**: every password, passphrase and key field "
 "shows what you type from the start, on this device. Without it, the eye at "
@@ -241,7 +255,7 @@ msgstr ""
 "masque ce que vous avez tapé, à tout moment."
 
 #. item
-#: docs/guide/settings.md:38
+#: docs/guide/settings.md:39
 msgid ""
 "**Font**, **Size**, **Line spacing**, under **How text reads**: how long "
 "text reads on this screen: notes, mail, a task's notes, a message opened on "
@@ -254,7 +268,7 @@ msgstr ""
 "suit, et ils se règlent ici seulement. Cet appareil seulement."
 
 #. item
-#: docs/guide/settings.md:39
+#: docs/guide/settings.md:40
 msgid ""
 "**Emoji**, under **Rows of the lists**: emoji drawn in colour, or in black "
 "and white in the whole window (Noto Emoji, which Sioul carries), from "
@@ -269,7 +283,7 @@ msgstr ""
 "lui-même les garde. Cet appareil seulement."
 
 #. item
-#: docs/guide/settings.md:40
+#: docs/guide/settings.md:41
 msgid ""
 "The sites' colours, **Colours for this screen** and **Calmer colours on "
 "sites**, are the Sites page's own, behind its ⚙: only the sites follow them "
@@ -280,7 +294,7 @@ msgstr ""
 "sites les suivent ([Sites](sites.md#colours))."
 
 #. item
-#: docs/guide/settings.md:41
+#: docs/guide/settings.md:42
 msgid ""
 "**Details on the home screen** (on Android): Sioul's cards on the home "
 "screen name what they show: a dose due, a code you just asked a site for, "
@@ -307,12 +321,12 @@ msgstr ""
 "seulement."
 
 #. heading
-#: docs/guide/settings.md:43
+#: docs/guide/settings.md:44
 msgid "Hours"
 msgstr "Heures"
 
 #. paragraph
-#: docs/guide/settings.md:46
+#: docs/guide/settings.md:47
 msgid ""
 "  [![The Hours tab of Settings: \"Working hours\", each day of the week "
 "ticked or not, with its ranges of hours (two on weekdays: 09:00–12:00 and "
@@ -331,7 +345,7 @@ msgstr ""
 "  <figcaption>Deux semaines : travail, vos démarches.</figcaption>"
 
 #. item
-#: docs/guide/settings.md:50
+#: docs/guide/settings.md:51
 msgid ""
 "**Time zone**, first: **Follow this device** at first (its zone named): the "
 "agenda, the plan, the reminders, the home screen's card and today itself "
@@ -355,7 +369,7 @@ msgstr ""
 "l’horloge du système, comme ses alarmes de médicaments."
 
 #. item
-#: docs/guide/settings.md:51
+#: docs/guide/settings.md:52
 msgid ""
 "**Working hours**: on these days and hours, work can reach you. Outside "
 "them, work rests."
@@ -364,7 +378,7 @@ msgstr ""
 "joindre. En dehors, il se repose."
 
 #. item
-#: docs/guide/settings.md:52
+#: docs/guide/settings.md:53
 msgid ""
 "**Hours for your admin**: your own admin comes forward then: offices, bills, "
 "letters, health errands."
@@ -373,7 +387,7 @@ msgstr ""
 "factures, courriers, courses de santé)."
 
 #. item
-#: docs/guide/settings.md:53
+#: docs/guide/settings.md:54
 msgid ""
 "**Meals, rest and sleep**, under their own heading: your usual meals, naps "
 "and night, the alarm at waking, the notice before each and how far **Later** "
@@ -391,7 +405,7 @@ msgstr ""
 "démarches : il n’y a rien à régler pour eux."
 
 #. item
-#: docs/guide/settings.md:54
+#: docs/guide/settings.md:55
 msgid ""
 "**Vacations and holidays**: your vacations, sick leave and other days off, "
 "quiet from the first day to the last, each with a word and its kind; then "
@@ -409,7 +423,7 @@ msgstr ""
 "vacances…** ([Vacances et jours fériés](hours.md#vacations-and-holidays))."
 
 #. paragraph
-#: docs/guide/settings.md:56
+#: docs/guide/settings.md:57
 msgid ""
 "Each day of each week is on or off, with one range of hours or several: "
 "**+** adds a range, **×** takes one away. What each kind of hours brings, "
@@ -420,12 +434,12 @@ msgstr ""
 "d’heures apporte, et ce qui attend : [Les heures](hours.md)."
 
 #. heading
-#: docs/guide/settings.md:58
+#: docs/guide/settings.md:59
 msgid "What reaches you"
 msgstr "Ce qui vous joint"
 
 #. paragraph
-#: docs/guide/settings.md:60
+#: docs/guide/settings.md:61
 msgid ""
 "One page for when each thing reaches you: Sioul decides what gets through, "
 "and when; Android's do-not-disturb only decides whether it makes a sound. On "
@@ -438,7 +452,7 @@ msgstr ""
 "états (Comme d’habitude, Ne pas déranger, Joignable). Puis :"
 
 #. item
-#: docs/guide/settings.md:62
+#: docs/guide/settings.md:63
 msgid ""
 "**The usual rule**: a sentence per circle (Always through, Your people, "
 "Safe, Your contacts, Restricted, Everyone else, Blocked), with how many each "
@@ -451,7 +465,7 @@ msgstr ""
 "**Plus calme** ou **Plus joignable**."
 
 #. item
-#: docs/guide/settings.md:63
+#: docs/guide/settings.md:64
 msgid ""
 "**Your exceptions**: what differs from the usual rule, a sentence each, with "
 "**Edit** and **✕**; **Add an exception…** opens one card: **What**, **From "
@@ -464,7 +478,7 @@ msgstr ""
 "exceptions](notifications.md#your-exceptions))."
 
 #. item
-#: docs/guide/settings.md:64
+#: docs/guide/settings.md:65
 msgid ""
 "**Do not disturb comes on by itself**: while you sleep, during the pauses, "
 "while busy, and Free time's **Nothing at all**."
@@ -473,7 +487,7 @@ msgstr ""
 "pauses, pendant une indisponibilité, et **Rien du tout** pour le temps libre."
 
 #. item
-#: docs/guide/settings.md:65
+#: docs/guide/settings.md:66
 msgid ""
 "**Other apps on this phone** (on a computer, **Notifications on this "
 "computer**): on a phone, its switches for other apps; **Gathered at** "
@@ -489,7 +503,7 @@ msgstr ""
 "notifications pour information durent** (5 minutes sauf si vous le changez)."
 
 #. item
-#: docs/guide/settings.md:66
+#: docs/guide/settings.md:67
 msgid ""
 "Folded: **Who is in which circle**, Always through beside the lists Safe, "
 "Restricted and Blocked; **What comes when, worked out**, every row at every "
@@ -501,17 +515,17 @@ msgstr ""
 "d’une case."
 
 #. paragraph
-#: docs/guide/settings.md:68
+#: docs/guide/settings.md:69
 msgid "See [What reaches you, and when](notifications.md)."
 msgstr "Voir [Ce qui vous joint, et quand](notifications.md)."
 
 #. heading
-#: docs/guide/settings.md:70
+#: docs/guide/settings.md:71
 msgid "Reminders"
 msgstr "Rappels"
 
 #. paragraph
-#: docs/guide/settings.md:72
+#: docs/guide/settings.md:73
 msgid ""
 "Each reminder comes once, as a quiet notification, without sound, never "
 "repeated. Remembering \"on the 30th\" is what fails most, with autism and "
@@ -526,7 +540,7 @@ msgstr ""
 "où c’est la mémoire qui fait défaut (Jamieson et al. 2014)."
 
 #. paragraph
-#: docs/guide/settings.md:74
+#: docs/guide/settings.md:75
 msgid ""
 "Sioul's automatic reminders are one list, here. The Agenda's, the Tasks' and "
 "the Budgets page's ⚙ keep a door to the one about their things, which opens "
@@ -537,7 +551,7 @@ msgstr ""
 "porte sur leurs choses, qui l’ouvre ici."
 
 #. item
-#: docs/guide/settings.md:76
+#: docs/guide/settings.md:77
 msgid ""
 "**Before an event**: a quiet reminder this long before each event that takes "
 "your time: none, 5, 10, 15 (unless you change it) or 30 minutes, 1 or 2 "
@@ -552,7 +566,7 @@ msgstr ""
 "système laisse ces rappels venir à l’heure."
 
 #. item
-#: docs/guide/settings.md:77
+#: docs/guide/settings.md:78
 msgid ""
 "**Dates asked: working days before**: when work starts, so many working days "
 "before a task's date asked (2 unless you change it); 0 for none."
@@ -562,7 +576,7 @@ msgstr ""
 "ce nombre) ; 0 pour aucun."
 
 #. item
-#: docs/guide/settings.md:78
+#: docs/guide/settings.md:79
 msgid ""
 "**A wait over**: when a wait after a step done is over (an answer due), a "
 "quiet reminder, once, when work is there. On unless you turn it off."
@@ -572,7 +586,7 @@ msgstr ""
 "là. Activé, sauf si vous le désactivez."
 
 #. item
-#: docs/guide/settings.md:79
+#: docs/guide/settings.md:80
 msgid ""
 "**Payments planned: working days before**: when work starts, so many working "
 "days before a payment you make yourself or an invoice you send (2 unless you "
@@ -584,7 +598,7 @@ msgstr ""
 "([Budgets](budgets.md#the-bank-watch))."
 
 #. item
-#: docs/guide/settings.md:80
+#: docs/guide/settings.md:81
 msgid ""
 "**A paper to renew**, **A contract's last day of notice** and **An unpaid "
 "invoice's due day**: once each, when work starts: the day renewing a paper "
@@ -603,7 +617,7 @@ msgstr ""
 "redit."
 
 #. item
-#: docs/guide/settings.md:81
+#: docs/guide/settings.md:82
 msgid ""
 "**With Sioul's window closed**: your session starts a small watcher that "
 "tells reminders when the window is closed; nothing else runs, no mail is "
@@ -623,7 +637,7 @@ msgstr ""
 "peut pas être activé, et dit pourquoi."
 
 #. paragraph
-#: docs/guide/settings.md:83
+#: docs/guide/settings.md:84
 msgid ""
 "When each reminder may come, and new mail, is in [What reaches you](#what-"
 "reaches-you); so are the gathered times (**Gathered at**), at which what "
@@ -644,12 +658,12 @@ msgstr ""
 "phone))."
 
 #. heading
-#: docs/guide/settings.md:85
+#: docs/guide/settings.md:86
 msgid "Pauses"
 msgstr "Pauses"
 
 #. paragraph
-#: docs/guide/settings.md:87
+#: docs/guide/settings.md:88
 msgid ""
 "Free time and the pause, set up on a calm day: how far the end of work may "
 "move, whether movement is offered; for the pause, what helps you, your line, "
@@ -668,12 +682,12 @@ msgstr ""
 "pauses](pauses.md)."
 
 #. heading
-#: docs/guide/settings.md:89
+#: docs/guide/settings.md:90
 msgid "A phone's card"
 msgstr "La carte d’un téléphone"
 
 #. paragraph
-#: docs/guide/settings.md:91
+#: docs/guide/settings.md:92
 msgid ""
 "What sets a phone up is on its own card in [Devices](#devices), under its "
 "**Details**: each section opens when you press its name, at every width, and "
@@ -685,7 +699,7 @@ msgstr ""
 "jusqu’à ce que vous la repliiez."
 
 #. item
-#: docs/guide/settings.md:93
+#: docs/guide/settings.md:94
 msgid ""
 "**Calls**, on every phone's card, set from any of your devices: a profile to "
 "start from, **Professional**, **Personal**, **Both** or **As Android does**, "
@@ -723,12 +737,12 @@ msgstr ""
 "d’Android. Voir [À chaque téléphone ses appels](calls.md#calls-per-phone)."
 
 #. item
-#: docs/guide/settings.md:94
+#: docs/guide/settings.md:95
 msgid "On the phone itself, its card also holds:"
 msgstr "Sur le téléphone lui-même, sa carte a aussi :"
 
 #. item
-#: docs/guide/settings.md:95
+#: docs/guide/settings.md:96
 msgid ""
 "**What Android must allow**: the role for calls, contacts, the call log, "
 "notification access, the texts' permissions, Do Not Disturb access, exact "
@@ -746,7 +760,7 @@ msgstr ""
 "Sioul."
 
 #. item
-#: docs/guide/settings.md:96
+#: docs/guide/settings.md:97
 msgid ""
 "**Android's restricted settings**, for Sioul installed from a file: three "
 "steps, each a button, each ticked once Sioul sees it worked ([Install]"
@@ -757,7 +771,7 @@ msgstr ""
 "marché ([Installer](install.md#on-android))."
 
 #. item
-#: docs/guide/settings.md:97
+#: docs/guide/settings.md:98
 msgid ""
 "**Other apps' notifications**: Android's **Notification access**, **Hold "
 "other apps' notifications until their time** and, under it, **Hold people's "
@@ -777,7 +791,7 @@ msgstr ""
 "applications, sur Android](notifications.md#other-apps-on-a-phone)."
 
 #. item
-#: docs/guide/settings.md:98
+#: docs/guide/settings.md:99
 msgid ""
 "**Each app, conversation and site, by time**: each app and conversation that "
 "has times of its own (as usual, at once, gathered or held at each time), "
@@ -789,7 +803,7 @@ msgstr ""
 "les applications, conversations et sites vus, chacun avec son choix."
 
 #. item
-#: docs/guide/settings.md:99
+#: docs/guide/settings.md:100
 msgid ""
 "**Messages on your computers**: the part **Messages from your phone**, and "
 "for each app whether its messages go to your computers' Porch; **Answer from "
@@ -802,7 +816,7 @@ msgstr ""
 "ordinateurs](notifications.md#messages-on-your-computers)."
 
 #. item
-#: docs/guide/settings.md:100
+#: docs/guide/settings.md:101
 msgid ""
 "**Texts**: what Sioul does with your texts once you allow it, the part "
 "**Texts**, what your phone holds and what has gone to your computers, what "
@@ -814,7 +828,7 @@ msgstr ""
 "[Les SMS](texts.md)."
 
 #. item
-#: docs/guide/settings.md:101
+#: docs/guide/settings.md:102
 msgid ""
 "**The call screening on this phone**, on a phone that takes calls: the "
 "screening a phone keeps while its Calls say nothing, where a declined call "
@@ -827,7 +841,7 @@ msgstr ""
 "des appels](calls.md#the-call-screening))."
 
 #. item
-#: docs/guide/settings.md:102
+#: docs/guide/settings.md:103
 msgid ""
 "**Do not disturb on this phone**: Android's Do Not Disturb access and what "
 "each mode lets through; who of your Always through people is starred there; "
@@ -845,7 +859,7 @@ msgstr ""
 "chaque système](notifications.md#what-each-system-does)."
 
 #. item
-#: docs/guide/settings.md:103
+#: docs/guide/settings.md:104
 msgid ""
 "**Diagnosis**: **Let a computer read Sioul's files over USB (for "
 "diagnosis)**, off until you turn it on. While it is on, anything with adb's "
@@ -887,7 +901,7 @@ msgstr ""
 "files-over-usb) (en anglais)."
 
 #. item
-#: docs/guide/settings.md:104
+#: docs/guide/settings.md:105
 msgid ""
 "Another phone's card says that what Android allows is set on that phone. On "
 "a computer, it also lists each app, conversation and site that has times of "
@@ -899,12 +913,12 @@ msgstr ""
 "a réglé : ils se changent là aussi."
 
 #. heading
-#: docs/guide/settings.md:106
+#: docs/guide/settings.md:107
 msgid "Sharing"
 msgstr "Partage"
 
 #. paragraph
-#: docs/guide/settings.md:108
+#: docs/guide/settings.md:109
 msgid ""
 "The notes folder is the Notes page's, in its ⚙ ([Your notes folder]"
 "(notes.md#your-notes-folder)); one line here says which it is, since your "
@@ -926,7 +940,7 @@ msgstr ""
 "fichiers de Sioul encore dans votre dossier de notes, avec **Les retirer**."
 
 #. item
-#: docs/guide/settings.md:110
+#: docs/guide/settings.md:111
 msgid ""
 "**Between your devices**: sharing with your other devices what Sioul keeps "
 "on this one, part by part, sealed with a passphrase; your notes and papers "
@@ -938,7 +952,7 @@ msgstr ""
 "appareils](sharing.md)."
 
 #. item
-#: docs/guide/settings.md:111
+#: docs/guide/settings.md:112
 msgid ""
 "**Show earlier versions**: what another device's change replaced here, kept "
 "on this device, with **Put back** ([Putting back an older version]"
@@ -950,7 +964,7 @@ msgstr ""
 "version))."
 
 #. item
-#: docs/guide/settings.md:112
+#: docs/guide/settings.md:113
 msgid ""
 "**What Sioul keeps on this device**: one link to [Sealing](#sealing), its "
 "own tab: it is about this device, not about sharing."
@@ -959,12 +973,12 @@ msgstr ""
 "(#sealing), son propre onglet : il concerne cet appareil, pas le partage."
 
 #. heading
-#: docs/guide/settings.md:114
+#: docs/guide/settings.md:115
 msgid "Sealing"
 msgstr "Scellement"
 
 #. paragraph
-#: docs/guide/settings.md:116
+#: docs/guide/settings.md:117
 msgid ""
 "What Sioul keeps on this device, in one place, on a computer as on a phone. "
 "The page opens on how things are now:"
@@ -973,7 +987,7 @@ msgstr ""
 "comme sur un téléphone. La page s’ouvre sur l’état présent :"
 
 #. item
-#: docs/guide/settings.md:118
+#: docs/guide/settings.md:119
 msgid ""
 "**Sealed** or **in clear** on this device, and what that covers: everything "
 "in Sioul's own folders (your mail, agendas, contacts, tasks, drafts, "
@@ -984,7 +998,7 @@ msgstr ""
 "tâches, brouillons, réglages et les listes de Sioul)."
 
 #. item
-#: docs/guide/settings.md:119
+#: docs/guide/settings.md:120
 msgid ""
 "**What stays in clear**, where other programs read it: your notes, papers "
 "and letters, each with its folder, or a line saying that the folder lies "
@@ -995,7 +1009,7 @@ msgstr ""
 "dossier est dans ceux de Sioul et scellé avec le reste."
 
 #. item
-#: docs/guide/settings.md:120
+#: docs/guide/settings.md:121
 msgid ""
 "**How it opens**: a list of the ways it opens at a start, your keyring on a "
 "computer or Android's keystore on a phone, each with **Details…**."
@@ -1005,14 +1019,14 @@ msgstr ""
 "téléphone, chacune avec **Détails…**."
 
 #. item
-#: docs/guide/settings.md:121
+#: docs/guide/settings.md:122
 msgid "**Ways back**: the ones you kept, each with the day it was made."
 msgstr ""
 "**Moyens de retour** : ceux que vous avez gardés, chacun avec le jour où il "
 "a été fait."
 
 #. paragraph
-#: docs/guide/settings.md:123
+#: docs/guide/settings.md:124
 msgid ""
 "Each change opens its own card, says what it does first, and shows its "
 "progress on the page. One runs at a time, and each can be stopped (Sioul "
@@ -1023,7 +1037,7 @@ msgstr ""
 "interrompu (Sioul fermé, la batterie vide) sans rien perdre."
 
 #. item
-#: docs/guide/settings.md:125
+#: docs/guide/settings.md:126
 msgid ""
 "**Seal what Sioul keeps here…**: as at the first sealing ([Privacy and "
 "security](privacy-security.md#what-stays-on-your-computer)), a recovery code "
@@ -1039,7 +1053,7 @@ msgstr ""
 "maintenant** ; **Annuler** laisse tout comme avant."
 
 #. item
-#: docs/guide/settings.md:126
+#: docs/guide/settings.md:127
 msgid ""
 "**Stop for now**, while it seals: it stops between two files, what is sealed "
 "stays sealed and the rest stays in clear; **Go on** finishes it, and so does "
@@ -1054,7 +1068,7 @@ msgstr ""
 "premier plan."
 
 #. item
-#: docs/guide/settings.md:127
+#: docs/guide/settings.md:128
 msgid ""
 "**Put it back in clear…**: every file goes back in clear where it lies, then "
 "the key and the ways back are no longer needed. On a computer Sioul stays "
@@ -1067,7 +1081,7 @@ msgstr ""
 "ferme, et vous le rouvrez."
 
 #. item
-#: docs/guide/settings.md:128
+#: docs/guide/settings.md:129
 msgid ""
 "**Change the passphrase…**, **Add a passphrase…**, **Take out…**: first the "
 "passphrase you keep now, or **Ask my keyring instead**. The passphrase "
@@ -1081,7 +1095,7 @@ msgstr ""
 "Sioul à chaque démarrage, celle-là ne change pas ici."
 
 #. item
-#: docs/guide/settings.md:129
+#: docs/guide/settings.md:130
 msgid ""
 "**Make a new recovery code…**: the new code is shown once, with **Copy**, "
 "**Save as file…** and **Print…**. It replaces the one before only once you "
@@ -1096,7 +1110,7 @@ msgstr ""
 "la carte ne change rien et le code gardé jusque-là ouvre toujours."
 
 #. item
-#: docs/guide/settings.md:130
+#: docs/guide/settings.md:131
 msgid ""
 "**Add my security key as a way back**, and **Take out…** on each key kept."
 msgstr ""
@@ -1104,7 +1118,7 @@ msgstr ""
 "chaque clé gardée."
 
 #. item
-#: docs/guide/settings.md:131
+#: docs/guide/settings.md:132
 msgid ""
 "**The last way back** is taken out only once you tick (a security key that "
 "opens nothing any more, reset or given a new encryption key, does not count "
@@ -1122,7 +1136,7 @@ msgstr ""
 "votre partage porte depuis vos autres appareils."
 
 #. item
-#: docs/guide/settings.md:132
+#: docs/guide/settings.md:133
 msgid ""
 "**Earlier versions**: how many earlier versions of each file Sioul keeps."
 msgstr ""
@@ -1130,7 +1144,7 @@ msgstr ""
 "Sioul garde."
 
 #. item
-#: docs/guide/settings.md:133
+#: docs/guide/settings.md:134
 msgid ""
 "**Make a copy in clear…**: every file Sioul keeps, written into a folder you "
 "choose (empty, outside Sioul's own folders, and never one a sync app or a "
@@ -1151,7 +1165,7 @@ msgstr ""
 "(without-sioul.md))."
 
 #. item
-#: docs/guide/settings.md:134
+#: docs/guide/settings.md:135
 msgid ""
 "**Check now** opens every file and says how many are whole; **Check and mend…"
 "**, after a confirmation, sets damaged copies aside and puts back a whole "
@@ -1164,7 +1178,7 @@ msgstr ""
 "`sioul store check` nomme les fichiers."
 
 #. paragraph
-#: docs/guide/settings.md:136
+#: docs/guide/settings.md:137
 msgid ""
 "**Why it works this way.** A field report of 8 December 2026 showed that "
 "sealing first and offering the ways back after left it unclear what had been "
@@ -1204,12 +1218,12 @@ msgstr ""
 "seule, sans un choix qui ne ferait rien aujourd’hui."
 
 #. heading
-#: docs/guide/settings.md:138
+#: docs/guide/settings.md:139
 msgid "Calls"
 msgstr "Appels"
 
 #. paragraph
-#: docs/guide/settings.md:140
+#: docs/guide/settings.md:141
 msgid ""
 "A tab of its own, before **Devices**, so that calls are easy to find: it "
 "opens this phone's card in Devices (on a computer, the first phone's), its "
@@ -1225,12 +1239,12 @@ msgstr ""
 "(calls.md#the-call-screening)."
 
 #. heading
-#: docs/guide/settings.md:142
+#: docs/guide/settings.md:143
 msgid "Devices"
 msgstr "Appareils"
 
 #. paragraph
-#: docs/guide/settings.md:144
+#: docs/guide/settings.md:145
 msgid ""
 "Every device you share with, this one first, each on a short card; in a wide "
 "window, the cards line up as a table of four columns: the device, what it "
@@ -1246,7 +1260,7 @@ msgstr ""
 "laissée, sur cet appareil."
 
 #. item
-#: docs/guide/settings.md:146
+#: docs/guide/settings.md:147
 msgid ""
 "**What it is** and how it is **now**, as each device says them; unless it is "
 "in use, when it was **last opened**, under it."
@@ -1255,7 +1269,7 @@ msgstr ""
 "les dit ; sauf s’il est utilisé, sa **dernière ouverture**, en dessous."
 
 #. item
-#: docs/guide/settings.md:147
+#: docs/guide/settings.md:148
 msgid ""
 "**For**: **Work**, **Your admin**, **Leisure**, any of them together; "
 "nothing ticked, everything comes there. You can say it of any device, from "
@@ -1271,7 +1285,7 @@ msgstr ""
 "prévues pour cela."
 
 #. item
-#: docs/guide/settings.md:148
+#: docs/guide/settings.md:149
 msgid ""
 "On this phone, while Android has not given an access, a line counts them, "
 "with **What Android must allow**, which opens them."
@@ -1280,7 +1294,7 @@ msgstr ""
 "compte, avec **Ce qu’Android doit permettre**, qui les ouvre."
 
 #. item
-#: docs/guide/settings.md:149
+#: docs/guide/settings.md:150
 msgid ""
 "Under **Details**: **Rename…**, a name of your own for the device, which "
 "travels with your settings (left empty, the name its system gives it comes "
@@ -1333,7 +1347,7 @@ msgstr ""
 "**L’oublier maintenant** et **L’oublier et retirer ses fichiers…**."
 
 #. item
-#: docs/guide/settings.md:150
+#: docs/guide/settings.md:151
 msgid ""
 "**What comes forward, and when**, under the devices: for each device, what "
 "comes at each time your week has (work, admin time, leisure, meals, sleep). "
@@ -1348,7 +1362,7 @@ msgstr ""
 "([À quoi sert chaque appareil](hours.md#what-each-device-is-for))."
 
 #. paragraph
-#: docs/guide/settings.md:152
+#: docs/guide/settings.md:153
 msgid ""
 "While this device does not share, it is the only one listed. See [Your "
 "devices](sharing.md#your-devices)."
@@ -1357,12 +1371,12 @@ msgstr ""
 "appareils](sharing.md#your-devices)."
 
 #. heading
-#: docs/guide/settings.md:154
+#: docs/guide/settings.md:155
 msgid "Invoices"
 msgstr "Factures"
 
 #. paragraph
-#: docs/guide/settings.md:156
+#: docs/guide/settings.md:157
 msgid ""
 "What your invoices print and how your books count, as your country asks. "
 "Your country comes first, then what it requires; the rest is folded under "
@@ -1376,7 +1390,7 @@ msgstr ""
 "Paramètres."
 
 #. paragraph
-#: docs/guide/settings.md:159
+#: docs/guide/settings.md:160
 msgid ""
 "  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, "
 "France; Legal form; Your name or business name; what your country asks "
@@ -1395,7 +1409,7 @@ msgstr ""
 "  <figcaption>Votre pays d’abord, puis ce qu’il demande.</figcaption>"
 
 #. item
-#: docs/guide/settings.md:163
+#: docs/guide/settings.md:164
 msgid ""
 "**At the top, once**, when your invoice settings were made before November "
 "2026: your legal form, with a button for each. An entrepreneur individuel "
@@ -1408,7 +1422,7 @@ msgstr ""
 "son nom ; une société non."
 
 #. item
-#: docs/guide/settings.md:164
+#: docs/guide/settings.md:165
 msgid ""
 "**Your country's rules**: France, Germany, Belgium, the United Kingdom, "
 "Switzerland, or **Elsewhere** for any other country, where every identifier "
@@ -1422,7 +1436,7 @@ msgstr ""
 "votre pays](time.md#your-countrys-rules))."
 
 #. item
-#: docs/guide/settings.md:165
+#: docs/guide/settings.md:166
 msgid ""
 "**Legal form**, when your country's rules name forms: in France, *Sole "
 "trader (entrepreneur individuel, micro-entrepreneur included)*, EURL, SASU, "
@@ -1440,7 +1454,7 @@ msgstr ""
 "franchise de TVA ne porte jamais « EI »."
 
 #. item
-#: docs/guide/settings.md:166
+#: docs/guide/settings.md:167
 msgid ""
 "**Your name or business name**. French law asks an entrepreneur individuel's "
 "name to carry « EI »: Sioul prints it right after the name for you "
@@ -1453,7 +1467,7 @@ msgstr ""
 "le dit déjà ne le porte qu’une fois."
 
 #. item
-#: docs/guide/settings.md:167
+#: docs/guide/settings.md:168
 msgid ""
 "**Before an invoice is issued, your country asks:** what it requires of you, "
 "in sentences."
@@ -1462,7 +1476,7 @@ msgstr ""
 "vous, en phrases."
 
 #. item
-#: docs/guide/settings.md:168
+#: docs/guide/settings.md:169
 msgid ""
 "**Your identifiers**: each with its kind (a SIREN or a SIRET, a VAT number, "
 "your trade register's city, another your country names), its number, and "
@@ -1486,7 +1500,7 @@ msgstr ""
 "d’identifiant ici."
 
 #. item
-#: docs/guide/settings.md:169
+#: docs/guide/settings.md:170
 msgid ""
 "**VAT today**, in a sentence: \"VAT today: Small-business exemption "
 "(franchise).\""
@@ -1495,17 +1509,17 @@ msgstr ""
 "base de TVA. »"
 
 #. paragraph
-#: docs/guide/settings.md:171
+#: docs/guide/settings.md:172
 msgid "**More**, folded:"
 msgstr "**Plus**, replié :"
 
 #. item
-#: docs/guide/settings.md:173
+#: docs/guide/settings.md:174
 msgid "**Income regime for the books**: in France, micro or réel."
 msgstr "**Régime d’imposition pour les livres** : en France, micro ou réel."
 
 #. item
-#: docs/guide/settings.md:174
+#: docs/guide/settings.md:175
 msgid ""
 "**VAT scheme, from a day on**: not registered, the small-business exemption "
 "(franchise), or liable for VAT, each from its day, which you pick or type in "
@@ -1540,7 +1554,7 @@ msgstr ""
 "factures attendent qu’il se lise : il n’est jamais ignoré."
 
 #. item
-#: docs/guide/settings.md:175
+#: docs/guide/settings.md:176
 msgid ""
 "**Trade name**, **Your address**, **Postcode**, **City**, **Country**, and "
 "the **Email printed on invoices**. **Write the mail** sends from that "
@@ -1551,7 +1565,7 @@ msgstr ""
 "depuis cette adresse quand elle est l’un de vos comptes."
 
 #. item
-#: docs/guide/settings.md:176
+#: docs/guide/settings.md:177
 msgid ""
 "**Bank accounts**: holder, IBAN and BIC, printed on your invoices; an IBAN "
 "that does not pass its check is said. **The payment QR code on euro "
@@ -1565,7 +1579,7 @@ msgstr ""
 "le nom du titulaire."
 
 #. item
-#: docs/guide/settings.md:177
+#: docs/guide/settings.md:178
 msgid ""
 "**Payment details**: printed at the bottom. In France, Sioul prints the late-"
 "payment lines itself for business clients (no discount for early payment, "
@@ -1585,7 +1599,7 @@ msgstr ""
 "diffère), ou éteignez les mentions de Sioul sous **Lignes imprimées**."
 
 #. item
-#: docs/guide/settings.md:178
+#: docs/guide/settings.md:179
 msgid ""
 "**Payable within, in days**, and **at the end of that month**: when payment "
 "is due, unless a client's profile says otherwise."
@@ -1594,7 +1608,7 @@ msgstr ""
 "sauf si la fiche d’un client dit autre chose."
 
 #. item
-#: docs/guide/settings.md:179
+#: docs/guide/settings.md:180
 msgid ""
 "**Late-payment rate, in percent**: yours, when it is not your country's "
 "default (in France, the ECB's rate plus 10 points)."
@@ -1604,7 +1618,7 @@ msgstr ""
 "10 points)."
 
 #. item
-#: docs/guide/settings.md:180
+#: docs/guide/settings.md:181
 msgid ""
 "The invoices' language (Sioul's language, English or French) and currency "
 "(three letters, such as EUR, USD, CHF), unless a client's profile gives "
@@ -1615,7 +1629,7 @@ msgstr ""
 "client en donne d’autres."
 
 #. item
-#: docs/guide/settings.md:181
+#: docs/guide/settings.md:182
 msgid ""
 "**Numbering**: `{YYYY}-{N:3}` gives 2026-001, 2026-002… (the year `{YYYY}` "
 "or `{YY}`, the month `{MM}`, and one counter, `{N}`, or `{N:4}` for four "
@@ -1650,7 +1664,7 @@ msgstr ""
 "numérotation ici."
 
 #. item
-#: docs/guide/settings.md:182
+#: docs/guide/settings.md:183
 msgid ""
 "**Lines printed**: each of your country's lines with its switch and, when "
 "you want, its text in your own words; then your own lines, with **A line of "
@@ -1664,7 +1678,7 @@ msgstr ""
 "les débits."
 
 #. item
-#: docs/guide/settings.md:183
+#: docs/guide/settings.md:184
 msgid ""
 "**Professional insurance, as printed** (insurer, contact, coverage), and a "
 "company's **Share capital, as printed**."
@@ -1673,7 +1687,7 @@ msgstr ""
 "couverture), et le **Capital social, tel qu’imprimé** d’une société."
 
 #. paragraph
-#: docs/guide/settings.md:185
+#: docs/guide/settings.md:186
 msgid ""
 "**The books**, folded, in France ([The declaration](budgets.md#the-"
 "declaration)):"
@@ -1682,7 +1696,7 @@ msgstr ""
 "declaration)) :"
 
 #. item
-#: docs/guide/settings.md:187
+#: docs/guide/settings.md:188
 msgid ""
 "**Your activities**: what you sell, one or two: sales of goods (BIC), "
 "commercial or craft services (BIC), other services, liberal (BNC), or a "
@@ -1700,7 +1714,7 @@ msgstr ""
 "estimées, et la déclaration le dit."
 
 #. item
-#: docs/guide/settings.md:188
+#: docs/guide/settings.md:189
 msgid ""
 "**Declare**: each quarter or each month, as you chose with URSSAF; not said, "
 "as your work budget says, else each quarter."
@@ -1710,7 +1724,7 @@ msgstr ""
 "défaut chaque trimestre."
 
 #. item
-#: docs/guide/settings.md:189
+#: docs/guide/settings.md:190
 msgid ""
 "**Versement libératoire, paid with each declaration**: when you chose it, "
 "income tax paid with each declaration, 1 %, 1.7 % or 2.2 % of your turnover."
@@ -1720,7 +1734,7 @@ msgstr ""
 "2,2 % de votre chiffre d’affaires."
 
 #. item
-#: docs/guide/settings.md:190
+#: docs/guide/settings.md:191
 msgid ""
 "**Training contribution, as a trade of**: commerce, craft or a liberal "
 "profession, for the training contribution (CFP: 0.1 %, 0.3 % or 0.2 %); **As "
@@ -1735,7 +1749,7 @@ msgstr ""
 "CIPAV : profession libérale), et sinon la CFP est dite non comptée."
 
 #. item
-#: docs/guide/settings.md:191
+#: docs/guide/settings.md:192
 msgid ""
 "**The day you started** (2026-06-12): your first year's thresholds are "
 "prorated to your days of activity, your first declaration gathers your first "
@@ -1755,7 +1769,7 @@ msgstr ""
 "pas lire est dit en haut, et reste de côté."
 
 #. item
-#: docs/guide/settings.md:192
+#: docs/guide/settings.md:193
 msgid ""
 "**The VAT summary**: each month, or each quarter, when you are liable for "
 "VAT."
@@ -1764,12 +1778,12 @@ msgstr ""
 "êtes redevable de la TVA."
 
 #. item
-#: docs/guide/settings.md:193
+#: docs/guide/settings.md:194
 msgid "**VAT on debits (an option taken with the tax office)**."
 msgstr "**TVA sur les débits (une option prise auprès des impôts)**."
 
 #. item
-#: docs/guide/settings.md:194
+#: docs/guide/settings.md:195
 msgid ""
 "**Rates of your own (ACRE, a rate URSSAF gave you)**: social contributions, "
 "the versement libératoire or the training contribution; the activity (for "
@@ -1787,7 +1801,7 @@ msgstr ""
 "taux, jusqu’à la fin du troisième trimestre qui suit votre début."
 
 #. paragraph
-#: docs/guide/settings.md:196
+#: docs/guide/settings.md:197
 msgid ""
 "**Your e-invoicing platform**: the name of the approved platform (a PA) you "
 "use. From 1 September 2027, your invoices to French businesses go through "
@@ -1802,12 +1816,12 @@ msgstr ""
 "Sioul n’envoie pas par la vôtre, déposez-y le PDF de ces factures."
 
 #. paragraph
-#: docs/guide/settings.md:198
+#: docs/guide/settings.md:199
 msgid "Under the block, two more:"
 msgstr "Sous ce bloc, deux de plus :"
 
 #. item
-#: docs/guide/settings.md:200
+#: docs/guide/settings.md:201
 msgid ""
 "**Invoices go into**: the folder where a copy of each invoice's file goes "
 "when it is issued or printed again, `Invoices` in your documents folder when "
@@ -1819,12 +1833,12 @@ msgstr ""
 "facture, et voyage avec elle ;"
 
 #. item
-#: docs/guide/settings.md:201
+#: docs/guide/settings.md:202
 msgid "**An hour costs**: the rate when a project does not set its own."
 msgstr "**Une heure coûte** : le tarif quand un projet ne fixe pas le sien."
 
 #. paragraph
-#: docs/guide/settings.md:203
+#: docs/guide/settings.md:204
 msgid ""
 "Since November 2026, an invoice is checked before it is issued against what "
 "your country's rules ask: a missing SIREN, a business client's address (a "
@@ -1849,7 +1863,7 @@ msgstr ""
 "(time.md#the-editor))."
 
 #. paragraph
-#: docs/guide/settings.md:205
+#: docs/guide/settings.md:206
 msgid ""
 "**Still in the configuration file** ([Where settings are kept](#where-"
 "settings-are-kept), under `[invoice]`), one setting of your books:"
@@ -1858,7 +1872,7 @@ msgstr ""
 "(#where-settings-are-kept), sous `[invoice]`), un réglage de vos livres :"
 
 #. item
-#: docs/guide/settings.md:207
+#: docs/guide/settings.md:208
 msgid ""
 "`[[invoice.threshold]]`: a threshold of your own over Sioul's of the same "
 "`id`, from a day: `amount`, in euros, and `from`. The `id`s are `franchise-"
@@ -1874,7 +1888,7 @@ msgstr ""
 "règles de Sioul : écrivez les vôtres."
 
 #. code
-#: docs/guide/settings.md:210
+#: docs/guide/settings.md:211
 msgid ""
 "[invoice]\n"
 "trade = \"liberal\"\n"
@@ -1893,7 +1907,7 @@ msgstr ""
 "from = \"2026-01-01\""
 
 #. paragraph
-#: docs/guide/settings.md:219
+#: docs/guide/settings.md:220
 msgid ""
 "Everything Settings ▸ Invoices shows is kept in that same table, "
 "`[invoice]`, which you can still read and change by hand: [the developers' "
@@ -1911,12 +1925,12 @@ msgstr ""
 "dessus."
 
 #. heading
-#: docs/guide/settings.md:221
+#: docs/guide/settings.md:222
 msgid "Extensions"
 msgstr "Extensions"
 
 #. paragraph
-#: docs/guide/settings.md:223
+#: docs/guide/settings.md:224
 msgid ""
 "An extension brings data from a service Sioul does not speak to itself, such "
 "as a pupil's timetable on a school platform. Settings ▸ Extensions lists "
@@ -1931,12 +1945,12 @@ msgstr ""
 "elle parle, si elle ne fait que lire, et si elle garde une connexion."
 
 #. title
-#: docs/guide/settings.md:225
+#: docs/guide/settings.md:226
 msgid "Independent, unofficial, and not yet proven"
 msgstr "Indépendantes, non officielles, et pas encore éprouvées"
 
 #. paragraph
-#: docs/guide/settings.md:226
+#: docs/guide/settings.md:227
 msgid ""
 "The extensions are independent and unofficial: neither Planity nor any "
 "school platform makes, endorses or supports them. They read a service as its "
@@ -1959,7 +1973,7 @@ msgstr ""
 "2026. [Ce qui est construit, et jusqu’où c’est essayé](status.md#extensions)"
 
 #. item
-#: docs/guide/settings.md:228
+#: docs/guide/settings.md:229
 msgid ""
 "**Enable** downloads its file and checks it against the list; **Sign in…** "
 "opens the site's own page in a window of Sioul's (on a phone, a screen of "
@@ -1975,7 +1989,7 @@ msgstr ""
 "reste dans le trousseau de cet appareil."
 
 #. item
-#: docs/guide/settings.md:229
+#: docs/guide/settings.md:230
 msgid ""
 "It then refreshes by itself every three hours. Each agenda it brings (a "
 "pupil's timetable each) goes into **a calendar of yours** that you choose on "
@@ -2025,7 +2039,7 @@ msgstr ""
 "depuis Agenda ⚙ ou depuis son serveur : il n’a pas besoin de Sioul."
 
 #. item
-#: docs/guide/settings.md:230
+#: docs/guide/settings.md:231
 msgid ""
 "Sioul writes there only events it marks as the extension's: each carries the "
 "extension's name as its category (\"Skolengo\"), its description ends with "
@@ -2079,7 +2093,7 @@ msgstr ""
 "occupées), et éteint pour l’agenda d’une autre personne (plus haut)."
 
 #. item
-#: docs/guide/settings.md:231
+#: docs/guide/settings.md:232
 msgid ""
 "Its line says when it last ran, and for each agenda which calendar its "
 "events go into, how many and when they were read, or why nothing was written "
@@ -2097,7 +2111,7 @@ msgstr ""
 "mêmes restent toujours."
 
 #. item
-#: docs/guide/settings.md:232
+#: docs/guide/settings.md:233
 msgid ""
 "When something went wrong, its line says it in one sentence, and under it "
 "what the extension itself said, in its own words (in English, as it writes "
@@ -2122,7 +2136,7 @@ msgstr ""
 "qu’il contient."
 
 #. item
-#: docs/guide/settings.md:233
+#: docs/guide/settings.md:234
 msgid ""
 "An extension that signs in with a form of Sioul's (an email, a password, a "
 "link to paste) runs only once you signed in on this device. A field may "
@@ -2146,7 +2160,7 @@ msgstr ""
 "même, n’envoie rien, et la ligne le dit."
 
 #. item
-#: docs/guide/settings.md:234
+#: docs/guide/settings.md:235
 msgid ""
 "An extension may instead ask for an **access token** you make on the "
 "service's own site and paste (GitHub's reads your issues and nothing more): "
@@ -2161,7 +2175,7 @@ msgstr ""
 "dans la propre entrée de l’extension dans le trousseau."
 
 #. item
-#: docs/guide/settings.md:235
+#: docs/guide/settings.md:236
 msgid ""
 "**Tasks** an extension brings (GitHub's issues assigned to you) go into **a "
 "task list of yours** that you choose on each set's line, or stay **Not "
@@ -2200,7 +2214,7 @@ msgstr ""
 "toutes les trois heures."
 
 #. item
-#: docs/guide/settings.md:236
+#: docs/guide/settings.md:237
 msgid ""
 "**Contacts** an extension brings go into an address book of yours, as tasks "
 "go into a list. For the people of your GitHub threads, a card you delete in "
@@ -2212,7 +2226,7 @@ msgstr ""
 "de vos appareils."
 
 #. item
-#: docs/guide/settings.md:237
+#: docs/guide/settings.md:238
 msgid ""
 "**Invoices** an extension brings (those you issue at an accounting service) "
 "have no list to choose: they are kept in Budgets ▸ Invoices, read only, and "
@@ -2229,7 +2243,7 @@ msgstr ""
 "l’extension."
 
 #. item
-#: docs/guide/settings.md:238
+#: docs/guide/settings.md:239
 msgid ""
 "An extension runs apart from Sioul and is given only what its list says: the "
 "sites it names, its own entry in the keyring, and how it may ask them. One "
@@ -2250,7 +2264,7 @@ msgstr ""
 "la liste s’arrête, et sa ligne le dit."
 
 #. item
-#: docs/guide/settings.md:239
+#: docs/guide/settings.md:240
 msgid ""
 "Each card says the version that runs on this device, and the one the list "
 "offers when it differs. A newer version that asks for no more is taken by "
@@ -2272,7 +2286,7 @@ msgstr ""
 "maintenant et dit ce qu’elle a trouvé."
 
 #. item
-#: docs/guide/settings.md:240
+#: docs/guide/settings.md:241
 msgid ""
 "**Another address for the list** (`[extensions] manifest` in the "
 "configuration, for trials): Sioul shows it at the top of the page and reads "
@@ -2286,7 +2300,7 @@ msgstr ""
 "seul site."
 
 #. paragraph
-#: docs/guide/settings.md:242
+#: docs/guide/settings.md:243
 msgid ""
 "**Why it works this way.** The list is trusted by where it comes from: Sioul "
 "reads it only from the extensions' repository on GitHub, over a connection "
@@ -2325,7 +2339,7 @@ msgstr ""
 "jusqu’à ce que Sioul y soit mis à jour."
 
 #. paragraph
-#: docs/guide/settings.md:244
+#: docs/guide/settings.md:245
 msgid ""
 "[The developers' notes](../dev/extensions.md) describe the interface and "
 "every check."
@@ -2334,12 +2348,12 @@ msgstr ""
 "l’interface et chaque vérification."
 
 #. heading
-#: docs/guide/settings.md:246
+#: docs/guide/settings.md:247
 msgid "AI agents"
 msgstr "Agents d’IA"
 
 #. paragraph
-#: docs/guide/settings.md:248
+#: docs/guide/settings.md:249
 msgid ""
 "What an AI agent you connect with `sioul mcp` may read and change, on one "
 "page. It says first what holds for all of them: what an agent reads goes to "
@@ -2355,7 +2369,7 @@ msgstr ""
 "vous permet de l’annuler. Puis, dans cet ordre :"
 
 #. item
-#: docs/guide/settings.md:250
+#: docs/guide/settings.md:251
 msgid ""
 "**What agents reach**: a row for each type of thing (mail and drafts, tasks, "
 "the agenda, contacts, your household, projects, notes, bookmarks, sites, "
@@ -2384,7 +2398,7 @@ msgstr ""
 "dit seulement que des choses ont été laissées de côté."
 
 #. item
-#: docs/guide/settings.md:251
+#: docs/guide/settings.md:252
 msgid ""
 "**Projects, people and clients**: **Things in no project** (the Porch's "
 "other mail, the tasks and notes of no project, the agenda, contacts, the "
@@ -2412,7 +2426,7 @@ msgstr ""
 "ici."
 
 #. item
-#: docs/guide/settings.md:252
+#: docs/guide/settings.md:253
 msgid ""
 "**Protections**, each its own switch, each said in a sentence:\n"
 "  - **One-time codes and passwords**: masked until you turn it on.\n"
@@ -2438,7 +2452,7 @@ msgstr ""
 "parvient toujours à un agent comme sa tâche."
 
 #. item
-#: docs/guide/settings.md:257
+#: docs/guide/settings.md:258
 msgid ""
 "**Special permissions**, each off until you turn it on: **Turn rules on** "
 "(an agent may turn a rule on when you ask), **Turn automatic replies on** "
@@ -2462,7 +2476,7 @@ msgstr ""
 "agendas ; sans elle, un agent les lit et n’en change rien)."
 
 #. item
-#: docs/guide/settings.md:258
+#: docs/guide/settings.md:259
 msgid ""
 "**What never changes**: whatever the page says, an agent sends no mail but "
 "what you opened as a special permission, and never writes, moves nor deletes "
@@ -2474,17 +2488,17 @@ msgstr ""
 "serveur le dirait à chaque invité."
 
 #. paragraph
-#: docs/guide/settings.md:260
+#: docs/guide/settings.md:261
 msgid "See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees)."
 msgstr "Voir [Avec un agent d’IA](ai-agent.md#choosing-what-an-agent-sees)."
 
 #. heading
-#: docs/guide/settings.md:262
+#: docs/guide/settings.md:263
 msgid "Features"
 msgstr "Fonctionnalités"
 
 #. paragraph
-#: docs/guide/settings.md:264
+#: docs/guide/settings.md:265
 msgid ""
 "Mail, the agenda, tasks, projects and contacts are always there, and so are "
 "notes, sites and bookmarks. The other parts are yours to keep or to turn "
@@ -2501,7 +2515,7 @@ msgstr ""
 "Les agents d’IA ont leur interrupteur en haut de [Agents d’IA](#ai-agents)."
 
 #. item
-#: docs/guide/settings.md:266
+#: docs/guide/settings.md:267
 msgid ""
 "**Off is quiet, never a loss.** A feature turned off leaves the menus, the "
 "pages, **New**, the reminders and the agenda, and its own work stops (no "
@@ -2516,7 +2530,7 @@ msgstr ""
 "partagées entre vos appareils ; réactivée, tout revient."
 
 #. item
-#: docs/guide/settings.md:267
+#: docs/guide/settings.md:268
 msgid ""
 "**Health off** keeps the Health page for your meals, naps and nights. Your "
 "medicines' doses are then no longer reminded, rung on the phone nor shown, "
@@ -2528,7 +2542,7 @@ msgstr ""
 "désactivez."
 
 #. item
-#: docs/guide/settings.md:268
+#: docs/guide/settings.md:269
 msgid ""
 "**One switch for all your devices.** The switches travel with your settings: "
 "turned off on the computer, a feature is off on the phone too."
@@ -2538,7 +2552,7 @@ msgstr ""
 "sur le téléphone."
 
 #. item
-#: docs/guide/settings.md:269
+#: docs/guide/settings.md:270
 msgid ""
 "**AI agents follow it.** The tools of a feature turned off are gone for "
 "agents, and its things are left out of what they find."
@@ -2548,7 +2562,7 @@ msgstr ""
 "qu’ils trouvent."
 
 #. item
-#: docs/guide/settings.md:270
+#: docs/guide/settings.md:271
 msgid ""
 "**Rules follow it.** A rule about a feature turned off does nothing; its "
 "section on the Rules page says so, with **Turn on** beside."
@@ -2558,7 +2572,7 @@ msgstr ""
 "**Activer** à côté."
 
 #. item
-#: docs/guide/settings.md:271
+#: docs/guide/settings.md:272
 msgid ""
 "**Turned on by itself? Never.** If things of a feature you turned off come "
 "back (an agent or another device added some), Sioul offers it once on the "
@@ -2572,12 +2586,12 @@ msgstr ""
 "Stocks, Courrier ni les agents d’IA."
 
 #. heading
-#: docs/guide/settings.md:273
+#: docs/guide/settings.md:274
 msgid "Each page's own settings"
 msgstr "Les réglages propres à chaque page"
 
 #. paragraph
-#: docs/guide/settings.md:275
+#: docs/guide/settings.md:276
 msgid ""
 "One setting, one place. What belongs to a page is behind the ⚙ at the end of "
 "that page's first row (on Sites, under the list of sites):"
@@ -2587,25 +2601,25 @@ msgstr ""
 "sites) :"
 
 #. cell
-#: docs/guide/settings.md:277
+#: docs/guide/settings.md:278
 msgctxt "table: Page"
 msgid "Page"
 msgstr "Page"
 
 #. cell
-#: docs/guide/settings.md:277
+#: docs/guide/settings.md:278
 msgctxt "table: Page"
 msgid "Behind its ⚙"
 msgstr "Derrière son ⚙"
 
 #. cell
-#: docs/guide/settings.md:279
+#: docs/guide/settings.md:280
 msgctxt "column: Page"
 msgid "[Porch](porch.md#the-porchs-settings)"
 msgstr "[Porche](porch.md#the-porchs-settings)"
 
 #. cell
-#: docs/guide/settings.md:279
+#: docs/guide/settings.md:280
 msgctxt "column: Behind its ⚙"
 msgid ""
 "the projects shown there, the calls your phones declined, how mail is sorted "
@@ -2615,13 +2629,13 @@ msgstr ""
 "comment les courriels sont triés et les expéditeurs connus"
 
 #. cell
-#: docs/guide/settings.md:280
+#: docs/guide/settings.md:281
 msgctxt "column: Page"
 msgid "[Mail](mail.md#settings)"
 msgstr "[Courriels](mail.md#settings)"
 
 #. cell
-#: docs/guide/settings.md:280
+#: docs/guide/settings.md:281
 msgctxt "column: Behind its ⚙"
 msgid ""
 "by conversation, your filters, your own spam filter, whether saying Spam "
@@ -2632,13 +2646,13 @@ msgstr ""
 "quittées"
 
 #. cell
-#: docs/guide/settings.md:281
+#: docs/guide/settings.md:282
 msgctxt "column: Page"
 msgid "[Tasks](tasks.md#the-tasks-settings)"
 msgstr "[Tâches](tasks.md#the-tasks-settings)"
 
 #. cell
-#: docs/guide/settings.md:281
+#: docs/guide/settings.md:282
 msgctxt "column: Behind its ⚙"
 msgid ""
 "office hours, kinds, categories, task lists (those that take no events: a "
@@ -2655,13 +2669,13 @@ msgstr ""
 "est à vous"
 
 #. cell
-#: docs/guide/settings.md:282
+#: docs/guide/settings.md:283
 msgctxt "column: Page"
 msgid "[Agenda](agenda.md#the-agenda-settings)"
 msgstr "[Agenda](agenda.md#the-agenda-settings)"
 
 #. cell
-#: docs/guide/settings.md:282
+#: docs/guide/settings.md:283
 msgctxt "column: Behind its ⚙"
 msgid ""
 "your agendas and what each is (each calendar renamed or removed on its "
@@ -2676,25 +2690,25 @@ msgstr ""
 "événement, les adresses suggérées pendant la saisie"
 
 #. cell
-#: docs/guide/settings.md:283
+#: docs/guide/settings.md:284
 msgctxt "column: Page"
 msgid "[Budgets](budgets.md#the-bank-watch)"
 msgstr "[Budgets](budgets.md#the-bank-watch)"
 
 #. cell
-#: docs/guide/settings.md:283
+#: docs/guide/settings.md:284
 msgctxt "column: Behind its ⚙"
 msgid "the reminder before a planned payment"
 msgstr "le rappel avant un paiement prévu"
 
 #. cell
-#: docs/guide/settings.md:284
+#: docs/guide/settings.md:285
 msgctxt "column: Page"
 msgid "[Contacts](contacts.md#the-contacts-settings)"
 msgstr "[Contacts](contacts.md#the-contacts-settings)"
 
 #. cell
-#: docs/guide/settings.md:284
+#: docs/guide/settings.md:285
 msgctxt "column: Behind its ⚙"
 msgid ""
 "address books, the changes made to many contacts at once, the map, the "
@@ -2704,62 +2718,62 @@ msgstr ""
 "la carte, le pays des numéros de téléphone écrits sans indicatif"
 
 #. cell
-#: docs/guide/settings.md:285
+#: docs/guide/settings.md:286
 msgctxt "column: Page"
 msgid "[Notes](notes.md#your-notes-folder)"
 msgstr "[Notes](notes.md#your-notes-folder)"
 
 #. cell
-#: docs/guide/settings.md:285
+#: docs/guide/settings.md:286
 msgctxt "column: Behind its ⚙"
 msgid "the notes folder, where new notes go"
 msgstr "le dossier des notes, où vont les nouvelles notes"
 
 #. cell
-#: docs/guide/settings.md:286
+#: docs/guide/settings.md:287
 msgctxt "column: Page"
 msgid "[Papers](papers.md#where-papers-live)"
 msgstr "[Papiers](papers.md#where-papers-live)"
 
 #. cell
-#: docs/guide/settings.md:286
+#: docs/guide/settings.md:287
 msgctxt "column: Behind its ⚙"
 msgid "the papers' folder"
 msgstr "le dossier des papiers"
 
 #. cell
-#: docs/guide/settings.md:287
+#: docs/guide/settings.md:288
 msgctxt "column: Page"
 msgid "[Letters](papers.md#setting-it-up)"
 msgstr "[Courrier](papers.md#setting-it-up)"
 
 #. cell
-#: docs/guide/settings.md:287
+#: docs/guide/settings.md:288
 msgctxt "column: Behind its ⚙"
 msgid "the letters' folder, where scans arrive"
 msgstr "le dossier des courriers, où arrivent les scans"
 
 #. cell
-#: docs/guide/settings.md:288
+#: docs/guide/settings.md:289
 msgctxt "column: Page"
 msgid "[Texts](texts.md#pictures-and-files)"
 msgstr "[SMS](texts.md#pictures-and-files)"
 
 #. cell
-#: docs/guide/settings.md:288
+#: docs/guide/settings.md:289
 msgctxt "column: Behind its ⚙"
 msgid "the multimedia messages sent from here, on a device without telephony"
 msgstr ""
 "les messages multimédias envoyés d’ici, sur un appareil sans téléphonie"
 
 #. cell
-#: docs/guide/settings.md:289
+#: docs/guide/settings.md:290
 msgctxt "column: Page"
 msgid "[Sites](sites.md#colours)"
 msgstr "[Sites](sites.md#colours)"
 
 #. cell
-#: docs/guide/settings.md:289
+#: docs/guide/settings.md:290
 msgctxt "column: Behind its ⚙"
 msgid ""
 "the sites' colours: this screen's own, calmer colours (your Bitwarden "
@@ -2772,19 +2786,19 @@ msgstr ""
 "chaque site dans le navigateur"
 
 #. cell
-#: docs/guide/settings.md:290
+#: docs/guide/settings.md:291
 msgctxt "column: Page"
 msgid "[Health](health.md#prescriptions)"
 msgstr "[Santé](health.md#prescriptions)"
 
 #. cell
-#: docs/guide/settings.md:290
+#: docs/guide/settings.md:291
 msgctxt "column: Behind its ⚙"
 msgid "where the errands go, the pause to move, the limit on chats"
 msgstr "où vont les démarches, la pause pour bouger, la limite des discussions"
 
 #. paragraph
-#: docs/guide/settings.md:292
+#: docs/guide/settings.md:293
 msgid ""
 "The ⚙ opens them on the page's right, the page staying beside them: two "
 "fifths of the window and a little more, from 520 to 760 pixels; in a window "
@@ -2797,7 +2811,7 @@ msgstr ""
 "sur toute la fenêtre. Échap ou un clic à côté les ferme."
 
 #. paragraph
-#: docs/guide/settings.md:294
+#: docs/guide/settings.md:295
 msgid ""
 "Each address's own settings, and how often every address is fetched, are in "
 "[Accounts](accounts.md#a-mail-address). How long text reads (the font, its "
@@ -2811,12 +2825,12 @@ msgstr ""
 "réglage a une seule place."
 
 #. heading
-#: docs/guide/settings.md:296
+#: docs/guide/settings.md:297
 msgid "Your filters"
 msgstr "Vos filtres"
 
 #. paragraph
-#: docs/guide/settings.md:298
+#: docs/guide/settings.md:299
 msgid ""
 "In the Mail page's ⚙, under **Filters**: what is done to new mail on its "
 "server, by conditions (into a folder, archived, to spam, flagged, marked "
@@ -2834,12 +2848,12 @@ msgstr ""
 "quand ils agissent : [Courriels, Filtres](mail.md#filters)."
 
 #. heading
-#: docs/guide/settings.md:300
+#: docs/guide/settings.md:301
 msgid "Your own spam filter"
 msgstr "Votre filtre à indésirables"
 
 #. paragraph
-#: docs/guide/settings.md:302
+#: docs/guide/settings.md:303
 msgid ""
 "In the Mail page's ⚙, under **Your own spam filter**: what it does with each "
 "of its verdicts on a stranger's mail (**Move to spam**, **Flag only** or "
@@ -2870,12 +2884,12 @@ msgstr ""
 "security.md#your-own-spam-filter)."
 
 #. heading
-#: docs/guide/settings.md:304
+#: docs/guide/settings.md:305
 msgid "What travels with you"
 msgstr "Ce qui voyage avec vous"
 
 #. paragraph
-#: docs/guide/settings.md:306
+#: docs/guide/settings.md:307
 msgid ""
 "When you [share between your devices](sharing.md), your settings go with the "
 "part **Settings and accounts**, sealed like everything there. A setting "
@@ -2891,7 +2905,7 @@ msgstr ""
 "le dites une fois, depuis l’appareil que vous avez en main."
 
 #. paragraph
-#: docs/guide/settings.md:308
+#: docs/guide/settings.md:309
 msgid ""
 "What stays on each device: where its folders are (the notes folder, the "
 "papers' and the letters' folders, where scans arrive), whether Sioul's lists "
@@ -2916,12 +2930,12 @@ msgstr ""
 "voyagent jamais : chaque appareil garde les siens dans son trousseau."
 
 #. heading
-#: docs/guide/settings.md:310
+#: docs/guide/settings.md:311
 msgid "Where settings are kept"
 msgstr "Où les réglages sont gardés"
 
 #. paragraph
-#: docs/guide/settings.md:312
+#: docs/guide/settings.md:313
 msgid ""
 "In one plain text file, `config.toml`, in your configuration folder "
 "(`~/.config/sioul/` on Linux). You can read it and change it by hand: when "
@@ -2937,12 +2951,12 @@ msgstr ""
 "extension) vont dans le trousseau de votre système, comme les mots de passe."
 
 #. heading
-#: docs/guide/settings.md:314
+#: docs/guide/settings.md:315
 msgid "Going further"
 msgstr "Pour aller plus loin"
 
 #. item
-#: docs/guide/settings.md:316
+#: docs/guide/settings.md:317
 msgid ""
 "**Back to the default**: clearing a setting takes its line out of "
 "`config.toml`, and its default comes back."
@@ -2951,7 +2965,7 @@ msgstr ""
 "`config.toml`, et sa valeur par défaut revient."
 
 #. item
-#: docs/guide/settings.md:317
+#: docs/guide/settings.md:318
 msgid ""
 "**Some lists travel whole**: your hours and your mail filters each travel as "
 "one list, so that when two devices change the same list before they "
@@ -2974,7 +2988,7 @@ msgstr ""
 "different-versions))."
 
 #. item
-#: docs/guide/settings.md:318
+#: docs/guide/settings.md:319
 msgid ""
 "**Not emptied everywhere at once**: a settings file found empty or gone, "
 "after a crash or with a full disk, counts as taken out only if it stays so "
@@ -2987,12 +3001,12 @@ msgstr ""
 "n’en est retiré sur vos autres appareils."
 
 #. heading
-#: docs/guide/settings.md:320
+#: docs/guide/settings.md:321
 msgid "Words Sioul looks for"
 msgstr "Mots que Sioul repère"
 
 #. paragraph
-#: docs/guide/settings.md:322
+#: docs/guide/settings.md:323
 msgid ""
 "Sioul recognises things by their words: a code in a message, a bill, a "
 "letter from the tax office, the folder that is your Junk, a call ringing in "
@@ -3011,7 +3025,7 @@ msgstr ""
 "retirez ceux qui se trompent."
 
 #. item
-#: docs/guide/settings.md:324
+#: docs/guide/settings.md:325
 msgid ""
 "**Languages read** and **Countries**, at the top: a tick for each language "
 "Sioul has words for, and for each country it has names for (its public "
@@ -3038,7 +3052,7 @@ msgstr ""
 "allemand ? », avec **Lire aussi en allemand**."
 
 #. item
-#: docs/guide/settings.md:325
+#: docs/guide/settings.md:326
 msgid ""
 "**One line for each thing recognised**, in four groups (mail; money and "
 "papers; the phone; tasks and a public address), with how many words it holds "
@@ -3057,7 +3071,7 @@ msgstr ""
 "cette ligne."
 
 #. item
-#: docs/guide/settings.md:326
+#: docs/guide/settings.md:327
 msgid ""
 "**Your changes are kept as differences**: the words you added and those you "
 "took away, never a copy of a list, so the words a newer Sioul brings still "
@@ -3070,7 +3084,7 @@ msgstr ""
 "est là. Vos changements voyagent avec vos autres réglages."
 
 #. item
-#: docs/guide/settings.md:327
+#: docs/guide/settings.md:328
 msgid ""
 "**Your provider's spam marks** (\"[SPAM]\" at the start of a subject) are "
 "taken off before your own spam filter reads a message. A change counts from "
@@ -3082,7 +3096,7 @@ msgstr ""
 "les appareils à la fois."
 
 #. item
-#: docs/guide/settings.md:328
+#: docs/guide/settings.md:329
 msgid ""
 "**Your provider's subject tags** (`***SPAM***`, `[SPAM]`, `{Spam?}` before a "
 "subject) are left out of every view, the \"Re:\" of an answer included; the "
@@ -3096,7 +3110,7 @@ msgstr ""
 "lieu d’un score."
 
 #. item
-#: docs/guide/settings.md:329
+#: docs/guide/settings.md:330
 msgid ""
 "**Voicemail by mail** is read only from the operators you name, by the "
 "domain their mail comes from; none is named at first ([Calls]"
@@ -3107,7 +3121,7 @@ msgstr ""
 "nommé au départ ([Appels](calls.md#afterwards-on-the-porch))."
 
 #. item
-#: docs/guide/settings.md:330
+#: docs/guide/settings.md:331
 msgid ""
 "**A public address**: the words that make a message to it hostile or rude, "
 "and those of each topic. Add the words of your own field to the support "
@@ -3118,12 +3132,12 @@ msgstr ""
 "de votre propre domaine."
 
 #. heading
-#: docs/guide/settings.md:332
+#: docs/guide/settings.md:333
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/settings.md:334
+#: docs/guide/settings.md:335
 msgid ""
 "Every app has settings, and a table would compare nothing you choose an app "
 "for, so there is none here. What Sioul does its own way is said above: one "
@@ -3137,12 +3151,12 @@ msgstr ""
 "réglages sur chacun de vos appareils, et aucun secret parmi eux."
 
 #. heading
-#: docs/guide/settings.md:336
+#: docs/guide/settings.md:337
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. item
-#: docs/guide/settings.md:338
+#: docs/guide/settings.md:339
 msgid ""
 "**The file**: `config.toml` in `~/.config/sioul/` on Linux (or "
 "`$XDG_CONFIG_HOME/sioul/`), `%APPDATA%\\sioul\\` on Windows, `~/Library/"
@@ -3157,7 +3171,7 @@ msgstr ""
 "une valeur vide retire la clé, et sa valeur par défaut revient."
 
 #. item
-#: docs/guide/settings.md:339
+#: docs/guide/settings.md:340
 msgid ""
 "**Secrets**: account passwords, the AI shield's key and each extension's "
 "sign-in go to the system's keyring (the Secret Service, the macOS Keychain, "
@@ -3169,7 +3183,7 @@ msgstr ""
 "le KeyStore d’Android), jamais dans `config.toml`."
 
 #. item
-#: docs/guide/settings.md:340
+#: docs/guide/settings.md:341
 msgid ""
 "**Shared entry by entry**: each setting is one entry, and each account one "
 "entry, keyed by its `id`; so are each pinned site (`[[site]]`), each "
@@ -3208,7 +3222,7 @@ msgstr ""
 "[partage](sharing.md#what-it-protects-and-what-it-cannot-hide)."
 
 #. item
-#: docs/guide/settings.md:341
+#: docs/guide/settings.md:342
 msgid ""
 "**What you said of each device** (`[device.\"<id>\"]`, `<id>` being the "
 "device's id in the sharing, as `sioul devices` prints it): `name`, and "
@@ -3230,7 +3244,7 @@ msgstr ""
 "sous le nom de son système."
 
 #. item
-#: docs/guide/settings.md:342
+#: docs/guide/settings.md:343
 msgid ""
 "**Kept on each device**: `case_store` (the notes folder), `papers.folder` "
 "and `letters.folder` (the papers' and the letters' folders, read once "
@@ -3259,7 +3273,7 @@ msgstr ""
 "rien de ce qui voyage ne peut changer."
 
 #. item
-#: docs/guide/settings.md:343
+#: docs/guide/settings.md:344
 msgid ""
 "**The panels**: a page's ⚙ opens on its right, 42% of the window, between "
 "520 and 760 pixels and leaving the page 240; under 720 pixels (a phone, a "
@@ -3278,7 +3292,7 @@ msgstr ""
 "tableau à partir de 900 pixels."
 
 #. item
-#: docs/guide/settings.md:344
+#: docs/guide/settings.md:345
 msgid ""
 "**The words** (`[words]`): `languages` and `countries`, then a table for "
 "each list you changed, such as `[words.folders.trash]`, with `add` (your "

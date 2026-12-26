@@ -391,12 +391,15 @@ ColumnLayout {
 
             Button {
                 objectName: "storePassphraseChange"
+                // Never wider than the column: a wider font (OpenDyslexic) cuts its words short instead.
+                width: Math.min(implicitWidth, parent.width)
                 enabled: !store.busy
                 text: store.sioul.text(store.hasPassphrase ? "store-passphrase-change" : "store-passphrase-add")
                 onClicked: passphraseCard.begin()
             }
             Button {
                 objectName: "storePassphraseRemove"
+                width: Math.min(implicitWidth, parent.width)
                 visible: store.hasPassphrase
                 enabled: !store.busy
                 text: store.sioul.text("store-way-take-out")
@@ -429,12 +432,14 @@ ColumnLayout {
 
             Button {
                 objectName: "storeCodeNew"
+                width: Math.min(implicitWidth, parent.width)
                 enabled: !store.busy
                 text: store.sioul.text(store.hasCode ? "store-code-new" : "store-code-make")
                 onClicked: codeCard.begin()
             }
             Button {
                 objectName: "storeCodeRemove"
+                width: Math.min(implicitWidth, parent.width)
                 visible: store.hasCode
                 enabled: !store.busy
                 text: store.sioul.text("store-way-take-out")
@@ -493,6 +498,10 @@ ColumnLayout {
         }
         Button {
             objectName: "storeCardAdd"
+            // Its words' width, never more than the column's: a wider font (OpenDyslexic) never
+            // widens the page (15cc; SharePanel's link to Sealing does the same).
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: store.page.cards_known > 0
             enabled: !store.busy
             text: store.sioul.text(store.cards.length > 0 ? "store-way-card-again" : "store-way-card-add")

@@ -19,6 +19,21 @@ Item {
     width: 412
     height: 900
 
+    // The two fonts Sioul carries for the whole window (Settings ▸ Display ▸ « Police », 15cc),
+    // from the window's folder, as lib.rs `add_face` adds them from its resources.
+    FontLoader {
+        source: "../../fonts/AtkinsonHyperlegibleNext-Regular.ttf"
+    }
+    FontLoader {
+        source: "../../fonts/AtkinsonHyperlegibleNext-Bold.ttf"
+    }
+    FontLoader {
+        source: "../../fonts/OpenDyslexic-Regular.otf"
+    }
+    FontLoader {
+        source: "../../fonts/OpenDyslexic-Bold.otf"
+    }
+
     Theme {
         id: phoneTheme
 
@@ -171,11 +186,14 @@ Item {
         id: page
 
         property real spaced: 0
+        // The window's font, as SioulWindow.qml gives it (`laid`'s `family`): "" for the system's.
+        property string family: ""
 
         x: 10
         width: 392
         height: root.height
         font.letterSpacing: page.spaced
+        font.family: page.family !== "" ? page.family : Qt.application.font.family
     }
 
     // Settings ▸ AI agents' grid of types, each with its three choices (SettingRow.qml, kind
@@ -374,10 +392,13 @@ Item {
             property alias page: pageLoader.item
             // The letters spaced out (`laid`'s `spaced`).
             property real spaced: 0
+            // The window's font (`laid`'s `family`).
+            property string family: ""
 
             width: 412
             height: 891
             font.letterSpacing: spaced
+            font.family: family !== "" ? family : Qt.application.font.family
 
             StackLayout {
                 anchors.fill: parent
@@ -429,14 +450,20 @@ Item {
         // Letters back to the font's own spacing after each test.
         function cleanup() {
             page.spaced = 0
+            page.family = ""
+            page.width = 392
         }
 
         // `spaced`: the letters spaced out, a wider font standing in (the tour's offscreen pictures
         // draw words about a third wider than a phone does; a larger system font, or a font made
         // for dyslexia, as wide): a page must still keep within the screen, its words wrapping or
         // cut short, never the whole column laid wider than the screen.
-        function laid(component, lang, spaced) {
+        // `family`: one of the fonts Sioul carries, the window's (15cc); `narrow`: a 360-point
+        // phone's column (340) rather than a 412-point one's (392).
+        function laid(component, lang, spaced, family, narrow) {
             page.spaced = spaced || 0
+            page.family = family || ""
+            page.width = narrow ? 340 : 392
             mock.words = lang === "fr" ? root.french : root.english
             const made = createTemporaryObject(component, page)
             verify(made !== null)
@@ -446,23 +473,23 @@ Item {
         }
 
         function test_settings_radios_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }, { tag: "fr, Atkinson Hyperlegible Next", lang: "fr", family: "Atkinson Hyperlegible Next" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }, { tag: "fr, Atkinson Hyperlegible Next, 360", lang: "fr", family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr, OpenDyslexic, 360", lang: "fr", family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ AI agents (the review: each row of three choices 436 points wide, « Lecture
         // et écriture » cut on every row): the choices wrap under their type's name.
         function test_settings_radios_fit_a_phone(data) {
-            const made = laid(radiosRow, data.lang, data.spaced)
+            const made = laid(radiosRow, data.lang, data.spaced, data.family, data.narrow)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_invoice_settings_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }, { tag: "fr, Atkinson Hyperlegible Next", lang: "fr", family: "Atkinson Hyperlegible Next" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }, { tag: "fr, Atkinson Hyperlegible Next, 360", lang: "fr", family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr, OpenDyslexic, 360", lang: "fr", family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ Invoices (the review: the whole block laid 629 points wide on a phone).
         function test_invoice_settings_fit_a_phone(data) {
-            const made = laid(invoicesBlock, data.lang, data.spaced)
+            const made = laid(invoicesBlock, data.lang, data.spaced, data.family, data.narrow)
             compare(past(made).join("; "), "", "nothing past the phone's column")
-            const row = laid(invoicesRow, data.lang, data.spaced)
+            const row = laid(invoicesRow, data.lang, data.spaced, data.family, data.narrow)
             compare(past(row).join("; "), "", "in its setting's row too")
         }
 
@@ -482,23 +509,23 @@ Item {
         }
 
         function test_settings_hours_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }, { tag: "fr, Atkinson Hyperlegible Next", lang: "fr", family: "Atkinson Hyperlegible Next" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }, { tag: "fr, Atkinson Hyperlegible Next, 360", lang: "fr", family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr, OpenDyslexic, 360", lang: "fr", family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ Hours (the review: each day's row 410 points in 392, its end time cut).
         function test_settings_hours_fit_a_phone(data) {
-            const made = laid(hoursRow, data.lang, data.spaced)
+            const made = laid(hoursRow, data.lang, data.spaced, data.family, data.narrow)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_settings_sharing_fits_a_phone_data() {
-            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }, { tag: "fr on, wide letters", lang: "fr", on: true, spaced: 3 }, { tag: "fr off, wide letters", lang: "fr", on: false, spaced: 3 }]
+            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }, { tag: "fr on, wide letters", lang: "fr", on: true, spaced: 3 }, { tag: "fr off, wide letters", lang: "fr", on: false, spaced: 3 }, { tag: "fr on, Atkinson Hyperlegible Next", lang: "fr", on: true, family: "Atkinson Hyperlegible Next" }, { tag: "fr on, OpenDyslexic", lang: "fr", on: true, family: "OpenDyslexic" }]
         }
         // Settings ▸ Sharing (the review: from « Between your devices » down, the whole column laid
         // 648 points wide on a phone).
         function test_settings_sharing_fits_a_phone(data) {
             mock.sharing = data.on
             try {
-                const made = laid(shareBlock, data.lang, data.spaced)
+                const made = laid(shareBlock, data.lang, data.spaced, data.family, data.narrow)
                 wait(100)
                 compare(past(made).join("; "), "", "nothing past the phone's column")
             } finally {
@@ -507,22 +534,22 @@ Item {
         }
 
         function test_settings_devices_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }, { tag: "fr, Atkinson Hyperlegible Next", lang: "fr", family: "Atkinson Hyperlegible Next" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }, { tag: "fr, Atkinson Hyperlegible Next, 360", lang: "fr", family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr, OpenDyslexic, 360", lang: "fr", family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ Devices and ▸ Calls (the review: a device's « Détails » grid 1839 points wide).
         function test_settings_devices_fit_a_phone(data) {
-            const made = laid(devicesBlock, data.lang, data.spaced)
+            const made = laid(devicesBlock, data.lang, data.spaced, data.family, data.narrow)
             wait(100)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_settings_sealing_fits_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }, { tag: "fr, Atkinson Hyperlegible Next", lang: "fr", family: "Atkinson Hyperlegible Next" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }, { tag: "fr, Atkinson Hyperlegible Next, 360", lang: "fr", family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr, OpenDyslexic, 360", lang: "fr", family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ Sealing (the review: « Retirer… » and « Ajouter ma clé de sécurité comme moyen de
         // retour » past the screen's edge).
         function test_settings_sealing_fits_a_phone(data) {
-            const made = laid(storeBlock, data.lang, data.spaced)
+            const made = laid(storeBlock, data.lang, data.spaced, data.family, data.narrow)
             wait(50)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
@@ -534,6 +561,9 @@ Item {
                     out.push({ tag: section + " " + lang, lang: lang, section: section })
             for (const section of ["ai", "invoices", "hours", "files", "devices", "store", "calls"])
                 out.push({ tag: section + " fr, wide letters", lang: "fr", section: section, spaced: 3 })
+            for (const family of ["Atkinson Hyperlegible Next", "OpenDyslexic"])
+                for (const section of ["ai", "invoices", "hours", "files", "devices", "store", "calls"])
+                    out.push({ tag: section + " fr, " + family, lang: "fr", section: section, family: family })
             return out
         }
         // Review 40 R40-4: the real page, in the window's own place at 412 points, each section
@@ -541,7 +571,7 @@ Item {
         // and nothing widens the page's column past it.
         function test_the_real_settings_page_keeps_within_a_phone(data) {
             mock.words = data.lang === "fr" ? root.french : root.english
-            const shell = createTemporaryObject(settingsWindow, root, { spaced: data.spaced || 0 })
+            const shell = createTemporaryObject(settingsWindow, root, { spaced: data.spaced || 0, family: data.family || "" })
             verify(shell !== null && shell.page !== null)
             const page = shell.page
             page.reload()
