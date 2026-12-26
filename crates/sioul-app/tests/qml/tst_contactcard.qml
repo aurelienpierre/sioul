@@ -94,6 +94,11 @@ Item {
                 return mock.contactCard(asked.id)
             if (kind === "contact-move")
                 return JSON.stringify(Object.assign({ key: asked.key, book: asked.book, name: asked.book, losses: [], reach: [] }, mock.moveAnswer || {}))
+            // How they reach you (`senders::person_json`) and where they live (`map::first_placed`).
+            if (kind === "contact-mail")
+                return mock.reach ? JSON.stringify(mock.reach) : "null"
+            if (kind === "contact-place")
+                return mock.placed ? JSON.stringify(mock.placed) : "null"
             if (kind === "new-thing" && asked.kind === "contact")
                 return JSON.stringify({ kind: "contact", id: "", uri: "", title: "", sheet: mock.contactSheet(), shown: {}, record: { book: "cloud/contacts" }, now: { book: "cloud/contacts" }, options: { books: [{ value: "cloud/contacts", word: "Contacts" }], "contact-labels": [{ value: "", word: "—" }] }, making: true })
             return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
@@ -203,9 +208,15 @@ Item {
             mock.readOnTheWindowsThread += 1
             return JSON.stringify({ exists: false, summary: "" })
         }
-        // A card's list as the backend says it (`senders::person_json`), when a test gives one.
+        // A card's list as the backend says it (`senders::person_json`), when a test gives one;
+        // where it lives, when placed. The old synchronous readers: counted, never to be called.
         property var reach: null
-        function personOf(key) { return mock.reach ? JSON.stringify(mock.reach) : "null" }
+        property var placed: null
+        property int contactReadOnTheWindowsThread: 0
+        function personOf(key) {
+            mock.contactReadOnTheWindowsThread += 1
+            return mock.reach ? JSON.stringify(mock.reach) : "null"
+        }
         // The old synchronous readers of persons: counted, never to be called (review 62 R62-7).
         property int personsReadOnTheWindowsThread: 0
         function personOfCard(uid) {
@@ -234,7 +245,12 @@ Item {
             mock.saved = mock.saved.concat([{ key: key, edit: JSON.parse(edit) }])
             return JSON.stringify({ key: key || "/books/new.vcf" })
         }
-        function placeOf(address) { return "" }
+        function placeOf(address) {
+            mock.contactReadOnTheWindowsThread += 1
+            return ""
+        }
+        // The contacts' map, read by the page when places change.
+        function mapView() { return JSON.stringify({ allowed: false, tiles: "", pins: [], waiting: 0, locating: false, stopped: "" }) }
         function copyText(words) {
             mock.copied = mock.copied.concat([words])
             return true
@@ -358,6 +374,8 @@ Item {
             mock.changes = []
             mock.removedThings = []
             mock.reach = null
+            mock.placed = null
+            mock.contactReadOnTheWindowsThread = 0
             shell.started = []
             shell.subscribed = []
             shell.agendasOpened = []
@@ -549,6 +567,47 @@ Item {
                 verify(sheet.text.endsWith(" · Safe"), sheet.text)
                 compare(sheet.Accessible.description, "On the list Safe: their mail comes in at once.")
                 verify(!says(page, "On the list Safe: their mail comes in at once."), "no sentence row")
+            } finally {
+                mock.reach = null
+            }
+        }
+
+        // How they reach you and where they live are asked off the window's thread as the card
+        // opens (implementer 66's note: both were read there), by the card's file and its
+        // addresses; another card's answer or another question's place is never this card's;
+        // where they live asked again when places change; no synchronous reader called.
+        function test_how_they_reach_you_and_where_they_live_are_asked_off_the_window_s_thread() {
+            mock.asked = []
+            mock.reach = { who: "safe", circle: false, from: "card", choice: "safe", said: "On the list Safe: their mail comes in at once.", list: "Safe", own: [], choices: [] }
+            try {
+                const page = opened(root.jeanne)
+                const block = page.block()
+                verify(mock.asked.indexOf("contact-mail") >= 0, "how they reach you asked as it opens: " + mock.asked.join(","))
+                verify(mock.asked.indexOf("contact-place") >= 0, "where they live asked as it opens")
+                compare(block.mailAsk.args, JSON.stringify({ key: root.jeanne.key }))
+                compare(block.placeAsk.args, JSON.stringify({ addresses: [root.jeanne.addresses[0].value] }))
+                const sheet = () => shown(page, "personSheetButton")
+                verify(sheet().text.endsWith(" · Safe"), sheet().text)
+                mock.answered("contact-mail " + JSON.stringify({ key: root.office.key }), JSON.stringify({ list: "Blocked", said: "" }))
+                verify(sheet().text.endsWith(" · Safe"), "another card's answer: " + sheet().text)
+                // None placed: no map; a place answered for other addresses changes nothing.
+                compare(block.pin, null)
+                verify(!shown(page, "contactPlace"))
+                mock.answered("contact-place " + JSON.stringify({ addresses: ["Elsewhere"] }), JSON.stringify({ address: "Elsewhere", lat: 1, lon: 2 }))
+                compare(block.pin, null, "another question's place")
+                // Its own answer read as the map's pin (read here, the map not drawn).
+                const pin = block.pinOf(JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5 }))
+                compare([pin.key, pin.name, pin.address, pin.lat, pin.lon], [root.jeanne.key, "Jeanne Exemple", root.jeanne.addresses[0].value, 45.5, 4.5])
+                compare(block.pinOf("null"), null)
+                // Addresses placed meanwhile: asked again.
+                mock.asked = []
+                mock.placesChanged()
+                tryVerify(() => mock.asked.indexOf("contact-place") >= 0, 2000, "asked again when places change")
+                // A card with no address asks nothing of the map.
+                const office = opened(root.office)
+                compare(office.block().placeAsk.args, "")
+                compare(office.block().pin, null)
+                compare(mock.contactReadOnTheWindowsThread, 0, "nothing read on the window's thread")
             } finally {
                 mock.reach = null
             }

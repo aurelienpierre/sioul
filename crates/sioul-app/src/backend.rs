@@ -484,11 +484,6 @@ pub mod qobject {
         #[qinvokable]
         fn set_standing_of(self: Pin<&mut Sioul>, addresses: &QString, standing: &QString);
 
-        /// "Their list" for a contact's card (`key`: its file): who they are,
-        /// why, the choices, their addresses and numbers with lists of their own (`senders`).
-        #[qinvokable]
-        fn person_of(self: &Sioul, key: &QString) -> QString;
-
         /// "Their list" chosen for a contact's card, all their addresses and
         /// numbers: a list's name, or "" for "As their categories say".
         #[qinvokable]
@@ -4268,6 +4263,10 @@ pub mod qobject {
         /// "person-of-card" (the person of the household a contact card is: {uid}, `persons::of_card`).
         /// "contact-move" (what a contact's card moved into another book would lose or change:
         /// {key, book}, `contactcard::move_check`).
+        /// "contact-mail" ("Their list" for a contact's card, by its file: {key}; who they are,
+        /// why, the choices, their addresses and numbers with lists of their own: `senders::person_json`).
+        /// "contact-place" (where a contact lives: the first of {addresses} the map placed, as
+        /// {address, lat, lon}, else null: `map::first_placed`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -8451,10 +8450,6 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
-    }
-
-    fn person_of(&self, key: &QString) -> QString {
-        QString::from(&crate::senders::person_json(&key.to_string()))
     }
 
     fn set_person(mut self: Pin<&mut Self>, key: &QString, standing: &QString) {
@@ -12915,6 +12910,19 @@ impl qobject::Sioul {
                 let uid = asked["uid"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || crate::persons::of_card(&uid))
             }
+            // A contact card's « How they reach you », by {key}: the settings, the senders' lists
+            // and the card read here, never on the window's thread (implementer 66's note).
+            "contact-mail" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let key = asked["key"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::senders::person_json(&key))
+            }
+            // Where a contact card's person lives, by {addresses}: the map's places read here, once.
+            "contact-place" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let addresses: Vec<String> = asked["addresses"].as_array().map(|all| all.iter().filter_map(|a| a.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                Arc::new(move || crate::map::first_placed(&addresses))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
@@ -14522,6 +14530,28 @@ mod tests {
         let invoices = std::fs::read_to_string(dir.join("src/invoices.rs")).unwrap();
         let body = invoices.split("pub(crate) fn client_profile(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert_eq!((body.matches("record::list(").count(), body.matches("card_id_of_profile(").count(), body.matches("clients_now()").count()), (1, 0, 0), "{body}");
+    }
+
+    /// A contact card's « How they reach you » and where they live are asked off the window's
+    /// thread (implementer 66's note: ContactBlock read both there): the synchronous `person_of`
+    /// invokable is gone; each kind is made by its reader on the kind's own thread; ContactBlock
+    /// asks both by an `Asked` of its own and calls no synchronous reader.
+    #[test]
+    fn a_contact_s_list_and_place_are_asked_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(!code.contains(&["fn person_of(self", ": &Sioul"].concat()) && !code.contains(&["fn person_of(&self", ", key: &QString)"].concat()), "no synchronous invokable");
+        for (kind, reader) in [("contact-mail", "crate::senders::person_json(&key)"), ("contact-place", "crate::map::first_placed(&addresses)")] {
+            let arm = code.split(&format!("\"{kind}\" => {{")).nth(1).unwrap_or_else(|| panic!("{kind} is asked")).split("\n            }\n").next().unwrap();
+            assert!(arm.contains(&format!("Arc::new(move || {reader})")), "{kind}: {arm}");
+        }
+        let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
+        for (kind, name) in [("contact-mail", "mailAsk"), ("contact-place", "placeAsk")] {
+            let asker = block.split(&format!("readonly property Asked {name}: Asked {{")).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n    }\n").next().unwrap();
+            assert!(asker.contains(&format!("kind: \"{kind}\"")), "{name}: {asker}");
+        }
+        assert!(!block.contains("sioul.personOf(") && !block.contains("sioul.placeOf("), "nothing read on the window's thread");
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

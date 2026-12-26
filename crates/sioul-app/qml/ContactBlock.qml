@@ -12,8 +12,8 @@
 // addresses and numbers, organisation, birthday, notes) are the card's own.
 //
 // Read off the window's thread (`ask`: the card's agendas, its client's profile, the person it
-// is, the household), each again when what it shows changes; the old pane's readers of what
-// reaches you (`personOf`) and of a placed address (`placeOf`) are kept as they were.
+// is, the household, how they reach you, where they live), each again when what it shows
+// changes: nothing of it is read on the window's thread.
 
 pragma ComponentBehavior: Bound
 
@@ -142,17 +142,38 @@ ColumnLayout {
         kind: "household"
     }
 
-    // Who they are to you, and their list (`personOf`): {list, said, …}.
-    property var mail: ({})
+    // Who they are to you, and their list (`senders::person_json`): {list, said, …}, by the
+    // card's file; another card's answer is never this one's.
+    readonly property Asked mailAsk: Asked {
+        sioul: block.sioul
+        kind: "contact-mail"
+        args: block.contactKey !== "" ? JSON.stringify({ key: block.contactKey }) : ""
+    }
+    readonly property var mail: block.contactKey !== "" && block.mailAsk.text !== "" && block.mailAsk.textKey === block.mailAsk.kind + " " + block.mailAsk.args ? (JSON.parse(block.mailAsk.text) || ({})) : ({})
 
-    // Read again: each part asked, the card's own list read.
+    // Where they live (`map::first_placed`): the first of their addresses the map placed.
+    readonly property var addressValues: (block.record.addresses || []).map(a => a.value || "").filter(v => v.trim() !== "")
+    readonly property Asked placeAsk: Asked {
+        sioul: block.sioul
+        kind: "contact-place"
+        args: block.addressValues.length > 0 ? JSON.stringify({ addresses: block.addressValues }) : ""
+        onArgsChanged: Qt.callLater(block.askPlace)
+    }
+    function askPlace() {
+        if (block.placeAsk.args !== "")
+            block.placeAsk.again()
+    }
+
+    // Read again: each part asked.
     function reload() {
         if (block.uid !== "") {
             block.calendarsAsk.again()
             block.clientAsk.againSaid()
             block.personAsk.again()
         }
-        block.mail = block.contactKey !== "" && typeof block.sioul.personOf === "function" ? JSON.parse(block.sioul.personOf(block.contactKey) || "null") || ({}) : ({})
+        if (block.contactKey !== "")
+            block.mailAsk.again()
+        block.askPlace()
     }
     // Once for each card shown, however many of these change at once.
     onContactKeyChanged: Qt.callLater(block.reload)
@@ -169,6 +190,10 @@ ColumnLayout {
         }
         function onThingMade(token, answer) {
             block.heard("", answer)
+        }
+        // Addresses placed on the map meanwhile: where they live asked again.
+        function onPlacesChanged() {
+            block.askPlace()
         }
     }
     property string linkAsked: ""
@@ -417,17 +442,12 @@ ColumnLayout {
         }
     }
 
-    // Where they live, when their first address is placed.
-    readonly property var pin: {
-        for (const a of block.record.addresses || []) {
-            const at = typeof block.sioul.placeOf === "function" ? block.sioul.placeOf(a.value) : ""
-            if (at !== "") {
-                const p = JSON.parse(at)
-                return { key: block.contactKey, name: block.name, address: a.value, lat: p.lat, lon: p.lon }
-            }
-        }
-        return null
+    // Where they live, when one of their addresses is placed: its answer, for these addresses alone.
+    function pinOf(answer) {
+        const p = JSON.parse(answer || "null")
+        return p ? { key: block.contactKey, name: block.name, address: p.address, lat: p.lat, lon: p.lon } : null
     }
+    readonly property var pin: block.placeAsk.args !== "" && block.placeAsk.textKey === block.placeAsk.kind + " " + block.placeAsk.args ? block.pinOf(block.placeAsk.text) : null
     Loader {
         objectName: "contactPlace"
         visible: block.pin !== null
