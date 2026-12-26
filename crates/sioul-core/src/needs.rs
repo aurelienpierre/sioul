@@ -43,7 +43,7 @@ fn an_hour() -> u32 {
 }
 
 /// A time kept free, again and again: a meal or a nap.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
     /// What it is called, as you like ("Lunch", "Break"); "" for the usual name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -73,11 +73,19 @@ pub struct Block {
     /// Sioul passes it over, and drops it when it saves the settings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub alarm: bool,
+    /// What a later version writes in a block, kept as it is and written
+    /// back unchanged, as `DayBlock::other` (TODO, "An older Sioul drops the
+    /// new fields": a Sioul before 0.0.11 dropped `alarm` at each write).
+    #[serde(flatten)]
+    pub other: toml::Table,
 }
+
+// A later version's values are TOML values, compared as they read (`DayBlock`'s rule).
+impl Eq for Block {}
 
 impl Block {
     fn new(at: &str, minutes: u32, before: u32, after: u32) -> Block {
-        Block { name: String::new(), at: at.into(), minutes, before, after, days: every_day(), on: true, notices: true, alarm: false }
+        Block { name: String::new(), at: at.into(), minutes, before, after, days: every_day(), on: true, notices: true, alarm: false, other: toml::Table::new() }
     }
 }
 

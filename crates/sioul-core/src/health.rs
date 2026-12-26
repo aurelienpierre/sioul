@@ -38,7 +38,7 @@ pub struct Health {
     pub errands_list: String,
     // `watch_folder` and `watch_offers`, which Sioul wrote until 8 October 2026
     // (a Garmin watch's files, taken out: docs/health.md), are read and left
-    // aside, as any key it does not know.
+    // aside (`RETIRED`); any other key it does not know is kept (`other`).
     /// Meals, naps and the night: times kept free, set first (`needs`).
     #[serde(default)]
     pub needs: crate::needs::Needs,
@@ -49,7 +49,18 @@ pub struct Health {
     /// leaves the table aside, as any key it does not know.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub removed: BTreeMap<String, i64>,
+    /// What a later version writes at the file's top, kept as it is and
+    /// written back unchanged (TODO, "An older Sioul drops the new fields"),
+    /// as `needs::DayBlock::other`: this version's writes never drop it. The
+    /// watch's old keys (`RETIRED`) leave at the first read.
+    #[serde(flatten)]
+    pub other: toml::Table,
 }
+
+/// Keys Sioul wrote at the health file's top and no longer reads: a Garmin
+/// watch's folder and offers, until 8 October 2026 (docs/health.md). Read
+/// and left aside, never kept among a later version's (`Health::other`).
+const RETIRED: [&str; 2] = ["watch_folder", "watch_offers"];
 
 /// A prescription: what it is for, who wrote it, until when it is valid,
 /// and how often the pharmacy gives its medicines.
@@ -441,7 +452,14 @@ impl Health {
     pub fn read_bytes(path: &Path) -> Result<(Health, Vec<u8>), Unsound> {
         match crate::files::read(path) {
             Ok(bytes) if bytes.iter().all(u8::is_ascii_whitespace) => Err(Unsound::Lost),
-            Ok(bytes) => std::str::from_utf8(&bytes).ok().and_then(|text| toml::from_str::<Health>(text).ok()).map(|health| (health, bytes)).ok_or(Unsound::Unreadable),
+            Ok(bytes) => std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(|text| toml::from_str::<Health>(text).ok())
+                .map(|mut health| {
+                    health.other.retain(|key, _| !RETIRED.contains(&key.as_str()));
+                    (health, bytes)
+                })
+                .ok_or(Unsound::Unreadable),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if witnessed(path) {
                     Err(Unsound::Lost)
@@ -2331,6 +2349,37 @@ mod tests {
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(!written.contains("watch"), "{written}");
         assert_eq!(Health::load(&path), health);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A later version's fields, at the file's top and in a meal or a nap,
+    /// survive this version's read and write of its own change; the watch's
+    /// old keys still leave (TODO, "An older Sioul drops the new fields").
+    #[test]
+    fn a_later_version_s_fields_survive_a_write() {
+        let dir = std::env::temp_dir().join(format!("sioul-health-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health.toml");
+        let later = "errands_list = \"local/errands\"\nwatch_folder = \"~/Garmin\"\nlater_top = \"kept\"\n\n[[medicine]]\nid = \"iron\"\nname = \"Iron\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[needs]\nmeals_on = true\nnaps_on = true\n\n[[needs.meals]]\nat = \"12:30\"\nminutes = 30\nlater_meal = 3\n\n[[needs.naps]]\nat = \"14:00\"\nminutes = 20\nlater_nap = { sound = \"birds\" }\n\n[later_table]\nwhat = 1\n";
+        std::fs::write(&path, later).unwrap();
+        let mut health = Health::load(&path);
+        assert!(!dir.join("health.toml.unreadable").exists(), "read as a file that reads");
+        assert_eq!(health.other.get("later_top").and_then(|v| v.as_str()), Some("kept"));
+        assert!(!health.other.contains_key("watch_folder"), "the watch's old key left aside");
+        assert_eq!(health.needs.meals[0].other.get("later_meal").and_then(|v| v.as_integer()), Some(3));
+        // A change of this version's own, written whole.
+        health.errands_list = "local/other".into();
+        health.needs.naps[0].minutes = 25;
+        health.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        for kept in ["later_top", "later_meal", "birds", "later_table"] {
+            assert!(written.contains(kept), "{kept}: {written}");
+        }
+        assert!(!written.contains("watch"), "{written}");
+        let again = Health::load(&path);
+        assert_eq!(again, health);
+        assert_eq!((again.needs.naps[0].minutes, again.errands_list.as_str()), (25, "local/other"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
