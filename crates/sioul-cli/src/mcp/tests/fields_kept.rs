@@ -698,6 +698,61 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     }
 }
 
+/// MCP's own tie of an agenda's role leaves a key that names nobody here,
+/// as the window does (review 65 R65-1): a child open to agents, their
+/// agenda's other parent deleted (its key names nobody), a partner of the
+/// name the agent types still here; `update_calendar` changing `parent`
+/// writes the name and leaves `parent_person` as it was, never the
+/// partner's key, and makes nobody. With no key, the name still finds its
+/// person, as before.
+#[test]
+fn an_agenda_s_key_naming_nobody_is_never_given_to_a_namesake_through_mcp() {
+    use super::super::calendars::update_calendar_with;
+    use super::super::tools::Args;
+    use sioul_core::persons::{self, Person, Persons};
+    // The shared home first, then the household's store, put back at the end.
+    let _home = home_lock();
+    let _persons = super::persons_lock();
+    let home = home();
+    let store = Persons::default_path();
+    let was = std::fs::read(&store).unwrap();
+    // One person more: the partner « Zz Sam ».
+    persons::change(&store, |all| all.put(Person { id: "p-zz-sam-partner".into(), name: "Zz Sam".into(), relation: "partner".into(), ..Person::default() })).unwrap();
+    let list = sioul_core::vdir::create(sioul_core::vdir::Kind::Calendars, sioul_core::vdir::LOCAL, "Zz namesake child", None, &["VEVENT"]).unwrap();
+    let place = format!("local/{}", list.id);
+    let path = home.root.join("config/sioul/config-namesake.toml");
+    let source = format!("{}\n[agenda.calendars.\"{place}\"]\nwhose = \"child\"\nname = \"Tilda\"\nperson = \"p-tilda\"\nparent = \"Zz Samuel\"\nparent_person = \"p-zz-sam-gone\"\n", std::fs::read_to_string(&home.config).unwrap());
+    write_config_with(&path, &source, "language", "\"en\"");
+    let update = |fields: Value| {
+        let arguments = json!({ "calendar": place, "fields": fields });
+        let owned = path.clone();
+        update_calendar_with(&session_on(&path), &Args::of(arguments.as_object().unwrap()), move |_| Ok(owned))
+    };
+    let said = |key: &str| {
+        let config = sioul_core::config::Config::load(&path).unwrap();
+        let agenda = &config.agenda.calendars[&place];
+        let field = if key == "parent" { &agenda.parent } else { &agenda.parent_person };
+        field.clone().unwrap_or_default()
+    };
+    let before = std::fs::read(&store).unwrap();
+    let answer = update(json!({ "parent": "Zz Sam" }));
+    assert!(answer.is_ok(), "an open child's agenda: {:?}", answer.err());
+    assert_eq!(said("parent"), "Zz Sam", "the name written");
+    assert_eq!(said("parent_person"), "p-zz-sam-gone", "the key stays, naming nobody: never the partner's");
+    assert_eq!(std::fs::read(&store).unwrap(), before, "nobody made, nothing written in the household");
+    // With no key, the name finds its person as before: an other parent « Zz Odile » made.
+    write_config_with(&path, &source.replace("parent_person = \"p-zz-sam-gone\"\n", ""), "language", "\"en\"");
+    let answer = update(json!({ "parent": "Zz Odile" }));
+    assert!(answer.is_ok(), "{:?}", answer.err());
+    let made = said("parent_person");
+    assert!(!made.is_empty() && made != "p-zz-sam-partner", "a person found or made by the name: {made:?}");
+    assert!(Persons::load(&store).get(&made).is_some_and(|p| p.name == "Zz Odile"));
+    std::fs::write(&store, was).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(list.state_path());
+    let _ = std::fs::remove_dir_all(&list.dir);
+}
+
 /// Whose an agenda is as a card (shared availability, design §3.3, §7.1):
 /// `owner` written through `update_calendar` as a `CALURI` line in that card
 /// (the agenda read with its events), every other line kept; read back by

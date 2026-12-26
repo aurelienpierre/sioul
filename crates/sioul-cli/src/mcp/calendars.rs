@@ -250,8 +250,11 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
 /// A child's, a partner's or another parent's agenda given its person by the
 /// name it says, found in the household or made there, as the window does
 /// once whose it is, its name or a child's other parent changes
-/// (`persons::tie_role`): the agenda's key written beside the name. The
-/// household's store as changed, for Undo; none when it did not change.
+/// (`persons::tie_role`): the agenda's key written beside the name. A key
+/// stays, even one that names nobody here (a person deleted, or not arrived
+/// yet): never given to a namesake by the agenda's name (docs/persons.md,
+/// review 65 R65-1). The household's store as changed, for Undo; none when
+/// it did not change.
 fn tie_role(path: &Path, place: &str) -> Result<Option<FileChange>, String> {
     use sioul_core::persons::{self, Persons, Relation};
     let config = sioul_core::config::Config::load(path)?;
@@ -269,9 +272,8 @@ fn tie_role(path: &Path, place: &str) -> Result<Option<FileChange>, String> {
     }
     let store = Persons::default_path();
     let before = crate::files::read_to_string(&store).ok();
-    let known = Persons::load(&store);
     for (field, relation, name, key) in wanted {
-        if name.is_empty() || (!key.is_empty() && known.get(&key).is_some()) {
+        if name.is_empty() || !key.is_empty() {
             continue;
         }
         if let Some(id) = persons::change(&store, |all| all.for_role(relation, &name))? {
