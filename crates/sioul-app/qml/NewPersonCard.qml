@@ -6,8 +6,10 @@
 // forms, wherever they show. The window's card host lies under every dialog and panel, so a
 // card opened there from one of them was out of sight. This is the same side card
 // (ThingCard.qml, a person being made), in a popup over the window: opened last, it shows
-// above the dialog that asked. It closes once the person is made, or with ✕, Escape or a
-// phone's Back (a name typed is made as it closes, as the card host makes it). Whoever asked
+// above the dialog that asked. It closes once the person is made, or with ✕ or a phone's
+// Back, or Escape where no field takes it: in the name, Escape clears what was typed and keeps
+// the field, as in the window's card host (CardFrame.qml), so ✕ closes it there (review 64 R64-4).
+// A name typed is made as it closes, as the card host makes it. Whoever asked
 // knows the person made by its token's start (`fill.asker`, `thingMade`).
 
 pragma ComponentBehavior: Bound
@@ -34,8 +36,10 @@ SafePopup {
     parent: Overlay.overlay
     modal: true
     padding: 0
-    width: popup.compact ? popup.roomWidth : Math.min(600, popup.roomWidth - 2 * popup.theme.gap)
-    height: popup.compact ? popup.roomHeight : Math.min(680, popup.roomHeight - 2 * popup.theme.gap)
+    // On a phone the whole room inside the safe margins (SafePopup's `safeGap` on each side):
+    // Qt moves a popup inside its margins but never shrinks a size it was given (review 64 R64-3).
+    width: popup.compact ? popup.roomWidth - 2 * popup.safeGap : Math.min(600, popup.roomWidth - 2 * popup.theme.gap)
+    height: popup.compact ? popup.roomHeight - 2 * popup.safeGap : Math.min(680, popup.roomHeight - 2 * popup.theme.gap)
     x: popup.parent ? Math.round((popup.parent.width - popup.width) / 2) : 0
     y: popup.parent ? Math.round((popup.parent.height - popup.height) / 2) : 0
     closePolicy: Popup.CloseOnEscape

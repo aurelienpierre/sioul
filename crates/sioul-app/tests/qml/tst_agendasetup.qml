@@ -573,6 +573,33 @@ Item {
             closeCard(setup)
         }
 
+        // On a phone the new person's card stays inside the window, its ✕ too: SafePopup's
+        // margins taken from its size, never past the right or bottom edge (review 64 R64-3).
+        function test_a_new_person_s_card_fits_a_phone() {
+            const setup = make()
+            const chooser = root.named(card(setup, "cloud/sam"), "agendaPerson")[0]
+            chooser.activated(chooser.entries.length - 1)
+            const popup = setup.personCard()
+            tryCompare(popup, "opened", true)
+            popup.window = { compact: true }
+            const room = root.Overlay.overlay
+            compare(room.width, 412)
+            waitForRendering(popup.contentItem)
+            const at = popup.contentItem.mapToItem(room, 0, 0)
+            verify(at.x >= 0 && at.y >= 0, "at " + at.x + ", " + at.y)
+            verify(at.x + popup.width <= room.width, "right edge " + (at.x + popup.width) + " in " + room.width)
+            verify(at.y + popup.height <= room.height, "bottom edge " + (at.y + popup.height) + " in " + room.height)
+            const close = root.named(popup.contentItem, "cardClose").filter(c => c.visible)
+            verify(close.length > 0, "its ✕")
+            for (const c of close) {
+                const p = c.mapToItem(room, 0, 0)
+                verify(p.x >= 0 && p.x + c.width <= room.width, "✕ at " + p.x + " + " + c.width)
+            }
+            popup.close()
+            tryCompare(popup, "visible", false)
+            closeCard(setup)
+        }
+
         // « New person… » in « New agenda… » (inline in Agenda ⚙'s panel): the new person's card
         // opens over the panel; the person made with its token is the form's, made with it;
         // another token's sets nothing (review 62 R62-6).
