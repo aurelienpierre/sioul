@@ -1459,7 +1459,7 @@ fn with_types(line: &str, types: &[&str]) -> String {
             Some((name, values)) if name.trim().eq_ignore_ascii_case("TYPE") => {
                 let values = values.trim();
                 let quotes = values.starts_with('"');
-                let mut words: Vec<String> = values.trim_matches('"').split(',').map(str::trim).filter(|t| !t.is_empty() && !says(t)).map(str::to_string).collect();
+                let mut words: Vec<String> = values.trim_matches('"').split(',').map(str::trim).filter(|t| !t.is_empty() && !says(*t)).map(str::to_string).collect();
                 if !placed {
                     words.extend(types.iter().map(|t| t.to_string()));
                     placed = true;
@@ -1469,7 +1469,7 @@ fn with_types(line: &str, types: &[&str]) -> String {
                     kept.push(if quotes { format!("{name}=\"{joined}\"") } else { format!("{name}={joined}") });
                 }
             }
-            None if says(param) => {}
+            None if says(*param) => {}
             _ => kept.push(param.to_string()),
         }
     }
