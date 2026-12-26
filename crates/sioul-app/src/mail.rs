@@ -719,10 +719,17 @@ fn kind_and_id(address: &str) -> Option<(&str, &str)> {
 fn tell_gone(qt: &QtThread, work: &Work) {
     let mut gone = BTreeSet::new();
     later_hides(work, &mut gone);
+    let mut persons = false;
     for address in gone {
         let Some((kind, id)) = kind_and_id(&address) else { continue };
+        persons |= kind == "person";
         let answer = serde_json::json!({ "kind": kind, "id": id, "field": "", "problem": "" }).to_string();
         let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+    }
+    // A person no longer left out (« Proches », the choosers read them with the person hidden):
+    // read again, whether the removal was done or failed and the person stays (review 84 R84-6).
+    if persons {
+        let _ = qt.queue(|mut sioul| sioul.as_mut().persons_changed());
     }
 }
 
@@ -3486,6 +3493,11 @@ mod tests {
         let (performed, forgotten, told) = (done.find("perform_moving(").unwrap(), done.find("forget(qt, shared, pending)").unwrap(), done.find("tell_gone(qt, &pending.work)").unwrap());
         assert!(performed < forgotten && forgotten < told, "left out until done, then its list read again: {done}");
         assert_eq!(kind_and_id("sioul:bookmark/b1"), Some(("bookmark", "b1")));
+        // Review 84 R84-6: a person's removal done or failed, « Proches » and the choosers read again.
+        let gone = code.split("\nfn tell_gone(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(gone.contains("persons |= kind == \"person\";") && gone.contains("sioul.as_mut().persons_changed()"), "{gone}");
+        assert_eq!(kind_and_id(&sioul_core::persons::uri("p1")).map(|(kind, _)| kind), Some("person"), "a person's address read as a person's");
+
         assert_eq!((kind_and_id("mid:x@example.org"), kind_and_id("sioul:bookmark/"), kind_and_id("")), (None, None, None));
     }
 
