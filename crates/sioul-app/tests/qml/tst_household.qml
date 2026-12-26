@@ -872,6 +872,62 @@ Item {
             asRead([two, three], "ph1 removed, the line left")
         }
 
+        // Review 75 R75-1 (probe PL): a number's label list open, nothing typed, another device
+        // swaps the two numbers meanwhile (the count kept: the same box, the read shown at once
+        // under the list); a label then chosen writes nothing, said, never onto the number that
+        // took the row, and the box shows that number's label as read. Opened again, with only
+        // the other number changed meanwhile, the list's choice goes to the number it shows.
+        function test_a_label_chosen_after_the_numbers_moved_under_its_list_writes_nothing() {
+            const lea = phones => {
+                const persons = Object.assign({}, mock.records)
+                persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
+                mock.records = persons
+                mock.personsChanged()
+            }
+            // From the open list, as a click in it: the choice, then the list closed (a synthesized
+            // click on the list's line is not always delivered under the test's window).
+            const choose = (box, value) => {
+                const at = box.labels.findIndex(o => o.value === value)
+                verify(at >= 0, value + " offered")
+                verify(box.popup.visible, "chosen from the open list")
+                box.activated(at)
+                box.popup.close()
+                tryVerify(() => !box.popup.visible, 2000, "the list closed")
+            }
+            const one = { id: "ph1", label: "", value: "+33 6 00 00 00 01" }
+            const two = { id: "ph2", label: "", value: "+33 6 00 00 00 02" }
+            lea([one, two])
+            openPerson("p-lea")
+            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === two.value, 2000)
+            mock.changes = []
+            mock.status = ""
+            const label = find(person, "thingLineLabel-phones-1")
+            label.popup.open()
+            tryVerify(() => label.popup.opened, 2000, "ph2's list open")
+            lea([two, one])
+            tryVerify(() => person.card.thing.record.phones[0].id === "ph2", 2000, "the read shown under the open list")
+            compare(find(person, "thingLine-phones-1").text, one.value, "the row now holds ph1")
+            compare(find(person, "thingLineLabel-phones-1"), label, "the same box")
+            choose(label, "mobile")
+            wait(50)
+            compare(mock.changes.length, 0, "the label chosen for ph2 never written onto ph1")
+            compare(mock.status, "card-changed-since")
+            compare(label.currentIndex, label.labels.findIndex(o => o.value === ""), "ph1's label shown as read")
+            compare(label.editText, label.currentText)
+            compare(JSON.stringify(mock.records["p-lea"].phones), JSON.stringify([two, one]))
+            // Opened again on ph1; another device changes ph2's number meanwhile: ph1 takes the label.
+            mock.status = ""
+            label.popup.open()
+            tryVerify(() => label.popup.opened, 2000, "ph1's list open")
+            const twoNow = { id: "ph2", label: "", value: "+33 6 00 00 00 22" }
+            lea([twoNow, one])
+            tryVerify(() => person.card.thing.record.phones[0].value === twoNow.value, 2000, "the read shown under the open list")
+            choose(label, "mobile")
+            compare(mock.changes.length, 1, "the label written")
+            compare(mock.changes[0].value.map(p => p.id + " " + p.label + " " + p.value), ["ph2  " + twoNow.value, "ph1 mobile " + one.value], "onto ph1, ph2 as read")
+            compare(mock.status, "")
+        }
+
         // Review 73 R73-1 (probe PN): a place's city typed while another device puts a place
         // before it, then Enter: refused, and the part made again (in a Loader) writes nothing as
         // it goes; the place put before and the untouched place both shown.

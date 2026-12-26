@@ -1470,7 +1470,10 @@ CardFrame {
     // and stays whole until another is chosen or typed. `chosen` says a label other than the one held.
     // A label typed is words typed in its line (`field`, `index`, part « label »): the card's reads
     // wait for it, and its write is refused when the line's field changed meanwhile, the label then
-    // shown as read (review 72 R72-S1).
+    // shown as read (review 72 R72-S1). A label chosen from the list goes to the line the list was
+    // opened on: nothing typed, a read is shown at once under the open list, and may put another
+    // line in this row (another device moved them, the count kept); the choice then writes
+    // nothing, said, never onto that other line (review 75 R75-1).
     component LabelBox: PlainComboBox {
         id: labelBox
 
@@ -1478,6 +1481,10 @@ CardFrame {
         property string label: ""
         property string field: ""
         property int index: -1
+        // The line this box labels, as the card shows it (a line's, a place's).
+        property var line: null
+        // What that line said when the list was opened: "" while the list is closed.
+        property string openedOn: ""
         readonly property string labelWord: labelBox.label.split(",")[0].trim()
         readonly property var labels: {
             const out = (labelBox.offered || []).slice()
@@ -1499,6 +1506,12 @@ CardFrame {
             const changed = value !== labelBox.labelWord
             // A box made again by a read being shown says nothing as it goes (review 73 R73-1).
             if (card.showing || (labelBox.field !== "" && card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, changed, false))) {
+                labelBox.editText = labelBox.currentText
+                return
+            }
+            if (changed && labelBox.openedOn !== "" && labelBox.openedOn !== card.canonical(labelBox.line)) {
+                card.sioul.status = card.sioul.text("card-changed-since")
+                labelBox.currentIndex = Qt.binding(() => Math.max(0, labelBox.labels.findIndex(o => o.value === labelBox.labelWord)))
                 labelBox.editText = labelBox.currentText
                 return
             }
@@ -1524,6 +1537,16 @@ CardFrame {
                 labelBox.take(labelBox.labelOf(labelBox.editText))
             else if (labelBox.field !== "")
                 card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, false, false)
+        }
+
+        Connections {
+            target: labelBox.popup
+            function onAboutToShow() {
+                labelBox.openedOn = card.canonical(labelBox.line)
+            }
+            function onClosed() {
+                labelBox.openedOn = ""
+            }
         }
     }
 
@@ -1893,6 +1916,7 @@ CardFrame {
                             objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
                             offered: editor.options || []
                             label: row.label
+                            line: row.held
                             field: editor.spot ? editor.spot.field : ""
                             index: row.index
                             onChosen: value => {
@@ -2091,6 +2115,7 @@ CardFrame {
                             objectName: "thingEntryLabel-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index
                             offered: editor.options || []
                             label: String(entryRow.held.label || "")
+                            line: entryRow.held
                             field: editor.spot ? editor.spot.field : ""
                             index: entryRow.index
                             onChosen: value => entryRow.write({ label: value })
@@ -2325,15 +2350,39 @@ CardFrame {
                 Layout.fillWidth: true
                 spacing: 6
 
+                // Its kind chosen from the list goes to the identifier the list was opened on: a read
+                // shown under the open list that put another one in this row writes nothing, said
+                // (review 75 R75-1, as a line's label).
                 PlainComboBox {
+                    id: kindBox
+
+                    // What the identifier said when the list was opened: "" while it is closed.
+                    property string openedOn: ""
+
                     objectName: "thingIdKind-" + (editor.spot ? editor.spot.field : "") + "-" + idRow.index
                     Layout.preferredWidth: 110
                     model: idRow.kinds.map(o => card.theme.plain(o.word))
                     currentIndex: Math.max(0, idRow.kinds.findIndex(o => o.value === idRow.held.kind))
                     Accessible.name: editor.spot ? editor.spot.word : ""
                     onActivated: index => {
-                        if (idRow.kinds[index].value !== idRow.held.kind)
-                            idRow.write({ kind: idRow.kinds[index].value })
+                        if (idRow.kinds[index].value === idRow.held.kind)
+                            return
+                        if (kindBox.openedOn !== "" && kindBox.openedOn !== card.canonical(idRow.held)) {
+                            card.sioul.status = card.sioul.text("card-changed-since")
+                            kindBox.currentIndex = Qt.binding(() => Math.max(0, idRow.kinds.findIndex(o => o.value === idRow.held.kind)))
+                            return
+                        }
+                        idRow.write({ kind: idRow.kinds[index].value })
+                    }
+
+                    Connections {
+                        target: kindBox.popup
+                        function onAboutToShow() {
+                            kindBox.openedOn = card.canonical(idRow.held)
+                        }
+                        function onClosed() {
+                            kindBox.openedOn = ""
+                        }
                     }
                 }
                 TextField {

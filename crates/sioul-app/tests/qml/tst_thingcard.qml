@@ -1529,6 +1529,100 @@ Item {
             compare([0, 1].map(i => root.find(card, "thingPart-places-" + i + "-city").text), ["Lyon", places[0].city])
         }
 
+        // Review 75 R75-1 (probes PK, PLp): an identifier's kind list and a place's label list
+        // open, nothing typed, another device swaps the two entries meanwhile (the count kept:
+        // the same box, the read shown at once under the list); a choice then writes nothing,
+        // said, never onto the entry that took the row, and the box shows that entry as read.
+        // Opened again, with only the other entry changed meanwhile, the list's choice goes to the
+        // entry it shows. Each choice is the box's `activated`, the list still open, as a click
+        // in the list gives it (a synthesized click on the list's line is not always delivered
+        // under the test's window).
+        function test_a_choice_after_the_entries_moved_under_its_list_writes_nothing() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there, 5000)
+            const card = host.thingCard
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            const iA = { kind: "siren", value: "111", printed: true }, iB = { kind: "siren", value: "222", printed: true }
+            const pA = { id: "pa", label: "", name: "Aa", lines: ["1 rue Aa"], postcode: "75011", city: "Paris", state: "", country: "FR", order: 0 }
+            const pB = { id: "pb", label: "", name: "Bb", lines: ["1 rue Bb"], postcode: "69001", city: "Lyon", state: "", country: "FR", order: 1 }
+            const billing = ids => Object.assign({}, mock.structured.billing, { ids: ids })
+            mock.structured = Object.assign({}, mock.structured, { places: [pA, pB], billing: billing([iA, iB]) })
+            reread()
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-1") !== null && root.find(card, "thingIdValue-billing.ids-1").text === "222" && root.find(card, "thingPart-places-1-city").text === "Lyon", 3000)
+            mock.changes = []
+            mock.status = ""
+
+            // From the open list, as a click: the choice, then the list closed.
+            const choose = (box, at) => {
+                verify(box.popup.visible, "chosen from the open list")
+                box.activated(at)
+                box.popup.close()
+                tryVerify(() => !box.popup.visible, 2000, "the list closed")
+            }
+
+            // PK: 222's kind list open, the identifiers swapped; « vat » chosen.
+            const kind = root.find(card, "thingIdKind-billing.ids-1")
+            kind.popup.open()
+            tryVerify(() => kind.popup.opened, 2000, "222's list open")
+            mock.structured = Object.assign({}, mock.structured, { billing: billing([iB, iA]) })
+            reread()
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-1").text === "111", 2000, "the read shown under the open list")
+            compare(root.find(card, "thingIdKind-billing.ids-1"), kind, "the same box")
+            choose(kind, 2)
+            wait(50)
+            compare(mock.changes.length, 0, "the kind chosen for 222 never written onto 111")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(kind.currentIndex, 0, "111's kind (siren, the list's first) shown as read")
+            // Opened again on 111; another device stops printing 222 meanwhile: 111 takes « vat ».
+            mock.status = ""
+            kind.popup.open()
+            tryVerify(() => kind.popup.opened, 2000, "111's list open")
+            const iBNow = Object.assign({}, iB, { printed: false })
+            mock.structured = Object.assign({}, mock.structured, { billing: billing([iBNow, iA]) })
+            reread()
+            tryVerify(() => root.find(card, "thingIdPrinted-billing.ids-0").checked === false, 2000, "the read shown under the open list")
+            choose(kind, 2)
+            compare(mock.changes.length, 1, "the kind written")
+            compare(mock.changes[0].field, "billing.ids")
+            compare(mock.changes[0].value, [iBNow, { kind: "vat", value: "111", printed: true }], "onto 111, 222 as read")
+            compare(mock.status, "")
+            wait(50)
+
+            // PLp: pb's label list open, the places swapped; « work » chosen.
+            mock.changes = []
+            const label = root.find(card, "thingEntryLabel-places-1")
+            const work = label.labels.findIndex(o => o.value === "work")
+            verify(work >= 0, "work offered")
+            label.popup.open()
+            tryVerify(() => label.popup.opened, 2000, "pb's list open")
+            mock.structured = Object.assign({}, mock.structured, { places: [pB, pA] })
+            reread()
+            tryVerify(() => root.find(card, "thingPart-places-1-city").text === "Paris", 2000, "the read shown under the open list")
+            compare(root.find(card, "thingEntryLabel-places-1"), label, "the same box")
+            choose(label, work)
+            wait(50)
+            compare(mock.changes.length, 0, "the label chosen for pb never written onto pa")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(label.currentIndex, label.labels.findIndex(o => o.value === ""), "pa's label shown as read")
+            compare(label.editText, label.currentText)
+            // Opened again on pa; another device moves pb to another city meanwhile: pa takes « work ».
+            mock.status = ""
+            label.popup.open()
+            tryVerify(() => label.popup.opened, 2000, "pa's list open")
+            const pBNow = Object.assign({}, pB, { city: "Lyon 2e" })
+            mock.structured = Object.assign({}, mock.structured, { places: [pBNow, pA] })
+            reread()
+            tryVerify(() => root.find(card, "thingPart-places-0-city").text === "Lyon 2e", 2000, "the read shown under the open list")
+            choose(label, work)
+            compare(mock.changes.length, 1, "the label written")
+            compare(mock.changes[0].field, "places")
+            compare(mock.changes[0].value.map(p => p.id + " " + p.label + " " + p.city), ["pb  Lyon 2e", "pa work Paris"], "onto pa, pb as read")
+            compare(mock.status, "")
+        }
+
         // Review 74 R74-N1 (`typedEnds`'s `showing` alone): two places added, a city typed in the
         // first, another device appends a place meanwhile, Enter: refused, and that place goes with
         // its words. Its city (in a Loader) ends its editing a second time as the read shown makes
