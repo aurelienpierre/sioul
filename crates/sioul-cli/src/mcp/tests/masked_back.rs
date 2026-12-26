@@ -241,6 +241,9 @@ fn a_tool_s_fields_are_checked_for_marks_or_refused() {
     let given: Map<String, Value> = json!({ "fields": { "note": "Paid from [IBAN …0189]." } }).as_object().unwrap().clone();
     assert!(marks_refused("update_external_invoice", &given).is_none(), "left to the tool, which takes it back");
     assert!(marks_refused("a_tool_not_listed", &given).is_some_and(|why| why.contains("what Sioul hides from agents")), "refused before it runs");
+    // A selector is left to its tool, which matches the real text (review 83 R83-N2).
+    let selector: Map<String, Value> = json!({ "of": "sioul:task/zz", "item": "Call [code hidden]", "state": "done" }).as_object().unwrap().clone();
+    assert!(marks_refused("check_item", &selector).is_none(), "check_item's item names, never writes");
 }
 
 /// Two sign-in links of a task's `links`, masked alike (review 83 R83-2):

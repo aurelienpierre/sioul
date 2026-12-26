@@ -129,6 +129,11 @@ pub fn call(tool: &Tool, s: &Session, arguments: &Value) -> Result<Answer, Strin
 /// (`items::named_as_read`).
 const READ_BACK: &[(&str, &[&str])] = &[("update_task", &["title", "location", "notes"]), ("update_event", &["title", "location", "notes"])];
 
+/// The arguments of a writing tool that only name what it changes, matched
+/// against the real text, never written: a mark there matches nothing, and
+/// the tool says to name it by its number or its address (review 83 R83-N2).
+const SELECTORS: &[(&str, &[&str])] = &[("check_item", &["item", "of"])];
+
 /// The writing tools whose `fields` go through `fields::changed` or
 /// `changed_over` (or, for the settings and the devices, their own mark
 /// check; a rotation's and an external invoice's through `fields::unmasked`
@@ -153,8 +158,9 @@ pub(super) const FIELDS_CHECKED: &[&str] = &[
 /// `READ_BACK`.
 pub(super) fn marks_refused(tool: &str, map: &Map<String, Value>) -> Option<String> {
     let own: &[&str] = READ_BACK.iter().find(|(name, _)| *name == tool).map_or(&[][..], |(_, names)| *names);
+    let selects: &[&str] = SELECTORS.iter().find(|(name, _)| *name == tool).map_or(&[][..], |(_, names)| *names);
     let fields_checked = FIELDS_CHECKED.contains(&tool);
-    map.iter().filter(|(key, _)| !(key.as_str() == "was" || (key.as_str() == "fields" && fields_checked)) && !own.contains(&key.as_str())).find_map(|(key, value)| {
+    map.iter().filter(|(key, _)| !(key.as_str() == "was" || (key.as_str() == "fields" && fields_checked)) && !own.contains(&key.as_str()) && !selects.contains(&key.as_str())).find_map(|(key, value)| {
         let mark = super::fields::mark_held(value)?;
         Some(format!(
             "“{}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it; a field given back in “fields” as it was read keeps what it hides; the hidden parts are changed in Sioul's window. Nothing was written.",
