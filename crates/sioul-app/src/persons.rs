@@ -435,31 +435,59 @@ pub(crate) type Offer = std::sync::Arc<dyn Fn(String, Vec<sioul_core::agentwrite
 /// ContactsPage.qml), made by the forms' thread, never the window's (the standing rule of 15
 /// December 2026: each locked, read and wrote the persons, the ties and the agendas' settings
 /// there): "link-card" {id, uid, linked}, "not-a-person" {id}, "same-as" {keep, other},
-/// "handover" {id, age}. Told once made (`tell`): `token` and {kind "person", id, act,
-/// problem}, `problem` what went wrong, "" for nothing; an act that breaks is told too.
-/// "not-a-person" offers its « Annuler » (`offer`, review 62 R62-9).
+/// "handover" {id, age}; and the doors review 63 R63-10 named, each one the window's thread
+/// called: "remove" {id, to_me} (« Remove… », its answer's `line` and `undo` beside),
+/// "undo-remove" {undo}, "end" {id, ending} (« Ends… », `saved` and `taken_out`), "keeps"
+/// {id, folder} (« What Sioul keeps… », `html`, `pdf`, `files`, `folder`), "agenda-person"
+/// {place, field, person}, "make-person-of" {name}, "letter-for" {letter, persons} (a JSON
+/// list of ids, as text). Told once made (`tell`): `token` and {kind "person", id, act,
+/// problem, …what the act gives}, `problem` what went wrong, "" for nothing; an act that
+/// breaks is told too. "not-a-person" offers its « Annuler » (`offer`, review 62 R62-9).
 pub(crate) fn act_off(queue: &crate::eventwrites::Queue, token: String, act: String, json: String, tell: Tell, offer: Offer) {
     queue.put(
         "formwrites",
         Box::new(move || {
             let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
-            let broke = || (asked["id"].as_str().unwrap_or_default().to_string(), tr().text("task-save-failed-unknown", None));
-            let (id, problem) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_now(&act, &asked, &offer))).unwrap_or_else(|_| broke());
-            tell(token, serde_json::json!({ "kind": "person", "id": id, "act": act, "problem": problem }).to_string());
+            let broke = || (asked["id"].as_str().unwrap_or_default().to_string(), tr().text("task-save-failed-unknown", None), serde_json::Value::Null);
+            let (id, problem, more) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_now(&act, &asked, &offer))).unwrap_or_else(|_| broke());
+            let mut answer = serde_json::json!({ "kind": "person", "id": id, "act": act, "problem": problem });
+            if let (Some(answer), serde_json::Value::Object(more)) = (answer.as_object_mut(), more) {
+                for (key, value) in more {
+                    answer.entry(key).or_insert(value);
+                }
+            }
+            tell(token, answer.to_string());
         }),
     );
 }
 
-/// `act_off`'s work: whom the act is about, and what went wrong, else "". I/O: the forms' thread.
-fn act_now(act: &str, asked: &serde_json::Value, offer: &Offer) -> (String, String) {
+/// `act_off`'s work: whom the act is about, what went wrong ("" for nothing), and what else the
+/// act gives (an object's fields, else null). I/O: the forms' thread.
+fn act_now(act: &str, asked: &serde_json::Value, offer: &Offer) -> (String, String, serde_json::Value) {
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+    let said = |id: String, problem: String| (id, problem, serde_json::Value::Null);
     match act {
-        "link-card" => (text("id"), link_card(&text("id"), &text("uid"), asked["linked"].as_bool().unwrap_or(false))),
-        "not-a-person" => (text("id"), not_a_person_undone_by(&text("id"), offer)),
-        "same-as" => (text("keep"), same_as(&text("keep"), &text("other"))),
-        "handover" => (text("id"), handover_said(&text("id"), asked["age"].as_u64().and_then(|a| u8::try_from(a).ok()).unwrap_or(0))),
-        _ => (text("id"), tr().text("task-save-failed-unknown", None)),
+        "link-card" => said(text("id"), link_card(&text("id"), &text("uid"), asked["linked"].as_bool().unwrap_or(false))),
+        "not-a-person" => said(text("id"), not_a_person_undone_by(&text("id"), offer)),
+        "same-as" => said(text("keep"), same_as(&text("keep"), &text("other"))),
+        "handover" => said(text("id"), handover_said(&text("id"), asked["age"].as_u64().and_then(|a| u8::try_from(a).ok()).unwrap_or(0))),
+        "remove" => answered(text("id"), &remove(&text("id"), asked["to_me"].as_bool().unwrap_or(false))),
+        "undo-remove" => said(String::new(), undo_remove(&text("undo"))),
+        "end" => answered(text("id"), &end(&text("id"), &text("ending"))),
+        "keeps" => answered(text("id"), &keeps(&text("id"), &text("folder"))),
+        "agenda-person" => said(text("person"), set_agenda_person(&text("place"), &text("field"), &text("person"))),
+        "make-person-of" => said(String::new(), make_person_of(&text("name"))),
+        "letter-for" => said(text("letter"), set_letter_for(&text("letter"), &text("persons"))),
+        _ => said(text("id"), tr().text("task-save-failed-unknown", None)),
     }
+}
+
+/// An act whose door answers JSON ({…} or {"error"}): its error as the act's problem, its other
+/// fields given beside.
+fn answered(id: String, text: &str) -> (String, String, serde_json::Value) {
+    let more: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+    let problem = more["error"].as_str().unwrap_or_default().to_string();
+    (id, problem, more)
 }
 
 /// A hand-over line shown: said, on every device, never again (`Person::handed`).
@@ -1750,5 +1778,43 @@ mod tests {
         assert!(files.iter().any(|f| f.path == Persons::default_path()), "{files:?}");
         assert!(sioul_core::agentwrites::Said { at: 1, line, files }.put_back(), "put back while nothing changed since");
         assert!(Persons::load(&Persons::default_path()).get(&wren).is_some() && !Persons::load(&Persons::default_path()).not_a_person("Wren"), "back as before");
+    }
+
+    /// The doors review 63 R63-10 named, made by the forms' thread as the page's acts are, each
+    /// told by its token with what it gives: « Remove… » with its line and its Undo's token, its
+    /// Undo, and you never removed (its error said as the act's problem).
+    #[test]
+    fn the_household_s_other_acts_are_made_off_the_window_s_thread() {
+        let own = OwnSetup::new("persons-acts-more");
+        let made: serde_json::Value = serde_json::from_str(&save("", &serde_json::json!({ "name": "Ivy", "relation": "child" }).to_string())).unwrap();
+        let ivy = own.made(made["id"].as_str().unwrap_or_else(|| panic!("{made}")));
+        let queue = crate::eventwrites::Queue::default();
+        let here = std::thread::current().id();
+        let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let tell: Tell = {
+            let told = std::sync::Arc::clone(&told);
+            std::sync::Arc::new(move |token, answer| told.lock().unwrap().push((token, serde_json::from_str::<serde_json::Value>(&answer).unwrap(), std::thread::current().id())))
+        };
+        let offer: Offer = std::sync::Arc::new(|_: String, _: Vec<sioul_core::agentwrites::FileChange>| {});
+        let ask = |token: &str, act: &str, args: serde_json::Value| act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell), std::sync::Arc::clone(&offer));
+        let last = || told.lock().unwrap().last().cloned().expect("told");
+        let here_now = || Persons::load(&Persons::default_path()).get(&ivy).is_some();
+        ask("r1", "remove", serde_json::json!({ "id": ivy, "to_me": true }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (token, answer, thread) = last();
+        assert_eq!((token.as_str(), answer["kind"].as_str(), answer["act"].as_str(), answer["id"].as_str(), answer["problem"].as_str()), ("r1", Some("person"), Some("remove"), Some(ivy.as_str()), Some("")), "{answer}");
+        assert!(thread != here, "never on the thread that asked");
+        assert!(answer["line"].as_str().is_some_and(|l| !l.is_empty()), "its line beside: {answer}");
+        let undo = answer["undo"].as_str().unwrap_or_else(|| panic!("its Undo's token: {answer}")).to_string();
+        assert!(!here_now(), "removed");
+        ask("r2", "undo-remove", serde_json::json!({ "undo": undo }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (token, answer, _) = last();
+        assert_eq!((token.as_str(), answer["act"].as_str(), answer["problem"].as_str()), ("r2", Some("undo-remove"), Some("")), "{answer}");
+        assert!(here_now(), "put back");
+        ask("r3", "remove", serde_json::json!({ "id": ME, "to_me": true }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (_, answer, _) = last();
+        assert_eq!(answer["problem"].as_str(), Some(tr().text("person-me-stays", None).as_str()), "you stay, said as the act's problem: {answer}");
     }
 }

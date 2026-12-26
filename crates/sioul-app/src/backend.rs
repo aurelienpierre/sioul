@@ -414,18 +414,13 @@ pub mod qobject {
         /// the window's (`persons::act_off`): "link-card" {id, uid, linked} (a card linked to
         /// them, one person's at a time, or taken off them), "not-a-person" {id} ("This is not a
         /// person"), "same-as" {keep, other} ("Same as…": `other` joined into `keep`),
-        /// "handover" {id, age} (a hand-over line shown, said for good at 16 and 18). Told by
-        /// `thing_written` with `token`: {kind "person", id, act, problem}.
+        /// "handover" {id, age} (a hand-over line shown, said for good at 16 and 18), and since
+        /// review 63 R63-10 "remove" {id, to_me}, "undo-remove" {undo}, "end" {id, ending},
+        /// "keeps" {id, folder}, "agenda-person" {place, field, person}, "make-person-of" {name},
+        /// "letter-for" {letter, persons}. Told by `thing_written` with `token`: {kind "person",
+        /// id, act, problem, …what the act gives}.
         #[qinvokable]
         fn person_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
-
-        /// "Remove…" (`persons::remove`): {line, undo} or {error}.
-        #[qinvokable]
-        fn remove_person(self: Pin<&mut Sioul>, id: &QString, to_me: bool) -> QString;
-
-        /// Undo of "Remove…" (`persons::undo_remove`); returns what went wrong, else "".
-        #[qinvokable]
-        fn undo_remove_person(self: Pin<&mut Sioul>, undo: &QString) -> QString;
 
         /// "Ends…" (`persons::end`): {"saved", "taken_out"} or {"error"}.
         #[qinvokable]
@@ -8304,13 +8299,20 @@ impl qobject::Sioul {
     }
 
     fn person_act(&self, token: &QString, act: &QString, json: &QString) {
-        let qt = self.qt_thread();
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        // An agenda's person written: its name shows everywhere again, as an agenda's field
+        // written (`set_agenda_field`; the window's `set_agenda_person` did it, review 63 R63-10).
+        let agenda = act.to_string() == "agenda-person";
         // The persons' store written: the household and the pages read it again (`persons_changed`,
         // as a field written on the card says it), then the asker is told.
         // Said only when the act wrote: a refusal leaves the pages as they are, its words with
         // them (review 63 R63-3; the store's own write says the persons changed too).
         let tell: crate::persons::Tell = Arc::new(move |token: String, answer: String| {
             let written = serde_json::from_str::<serde_json::Value>(&answer).ok().is_some_and(|a| a["problem"].as_str().is_none_or(str::is_empty));
+            if written && agenda {
+                pim::show_pim(&qt, &shared);
+                work::show_work(&qt, &shared);
+            }
             let _ = qt.queue(move |mut sioul| {
                 if written {
                     sioul.as_mut().persons_changed();
@@ -8342,14 +8344,6 @@ impl qobject::Sioul {
             });
         });
         crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell, offer);
-    }
-
-    fn remove_person(self: Pin<&mut Self>, id: &QString, to_me: bool) -> QString {
-        QString::from(&crate::persons::remove(&id.to_string(), to_me))
-    }
-
-    fn undo_remove_person(self: Pin<&mut Self>, undo: &QString) -> QString {
-        QString::from(&crate::persons::undo_remove(&undo.to_string()))
     }
 
     fn end_person(self: Pin<&mut Self>, id: &QString, ending: &QString) -> QString {
@@ -14596,6 +14590,33 @@ mod tests {
         assert!(tab.contains("tab.sioul.makeInvoiceDraft(tab.newAsked, \"{}\")"));
         let deposit = std::fs::read_to_string(dir.join("qml/InvoiceDepositDialog.qml")).unwrap();
         assert!(deposit.contains("dialog.sioul.makeInvoiceDraft(dialog.asked, JSON.stringify(making))"));
+    }
+
+    /// The persons' doors review 63 R63-10 named are acts of `person_act` (`persons::act_off`):
+    /// their synchronous invokables are gone, no page calls them, and each caller asks with a
+    /// token and hears its own answer.
+    #[test]
+    fn the_household_s_other_doors_are_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        let persons = std::fs::read_to_string(dir.join("src/persons.rs")).unwrap();
+        let now = persons.split("\nfn act_now(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for (gone, door, act) in [("fn remove_person(", "sioul.removePerson(", "\"remove\" =>"), ("fn undo_remove_person(", "sioul.undoRemovePerson(", "\"undo-remove\" =>")] {
+            assert!(!code.contains(gone), "a synchronous door left: {gone}");
+            assert!(now.contains(act), "{act}");
+            for folder in ["qml", "qml/android"] {
+                for entry in std::fs::read_dir(dir.join(folder)).unwrap().flatten() {
+                    if entry.path().extension().is_some_and(|e| e == "qml") {
+                        assert!(!std::fs::read_to_string(entry.path()).unwrap().contains(door), "{} calls {door}", entry.path().display());
+                    }
+                }
+            }
+        }
+        let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
+        assert!(dialog.contains("dialog.sioul.personAct(dialog.removing, \"remove\",") && dialog.contains("token !== dialog.removing"));
+        let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
+        assert!(household.contains("household.sioul.personAct(household.undoing, \"undo-remove\",") && household.contains("token !== household.undoing"));
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

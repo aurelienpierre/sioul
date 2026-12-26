@@ -68,6 +68,9 @@ ColumnLayout {
         function onPersonsChanged() {
             household.reload()
         }
+        function onThingWritten(token, answer) {
+            household.undoHeard(token, answer)
+        }
     }
 
     RowLayout {
@@ -121,14 +124,24 @@ ColumnLayout {
             visible: household.removedUndo !== ""
             flat: true
             text: household.sioul.text("person-undo")
+            // Put back by the forms' thread (`personAct("undo-remove")`, review 63 R63-10); what
+            // went wrong said on its answer, in place of the line.
             onClicked: {
-                const problem = household.sioul.undoRemovePerson(household.removedUndo)
+                household.undoing = "household-undo " + household.removedUndo
+                household.sioul.personAct(household.undoing, "undo-remove", JSON.stringify({ undo: household.removedUndo }))
                 household.removedUndo = ""
-                household.removedLine = problem
-                removedFor.restart()
-                household.reload()
+                household.removedLine = ""
             }
         }
+    }
+    property string undoing: ""
+    function undoHeard(token, text) {
+        if (token === "" || token !== household.undoing)
+            return
+        household.undoing = ""
+        household.removedLine = JSON.parse(text || "{}").problem || ""
+        removedFor.restart()
+        household.reload()
     }
     Timer {
         id: removedFor

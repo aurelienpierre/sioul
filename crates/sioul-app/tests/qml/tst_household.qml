@@ -156,13 +156,23 @@ Item {
         // by its token: what was asked, and what each answer says went wrong.
         property var acts: []
         property string actProblem: ""
+        // The acts whose answer a test gives itself.
+        property var holdActs: []
         function personAct(token, act, json) {
             const args = JSON.parse(json)
             mock.acts = mock.acts.concat([{ token: token, act: act, args: args }])
             if (act === "handover")
                 mock.handed.push(args.id + "@" + args.age)
+            if (act === "remove")
+                mock.removed.push(args.id + ":" + args.to_me)
+            if (act === "undo-remove")
+                mock.undone.push(args.undo)
+            if (mock.holdActs.indexOf(act) >= 0)
+                return
             const problem = mock.actProblem
-            const answer = JSON.stringify({ kind: "person", id: args.id || args.keep, act: act, problem: problem })
+            // « Remove… »'s answer gives its line and its Undo's token beside (`persons::act_off`).
+            const more = act === "remove" && problem === "" ? { line: "person-removed-to-me", undo: "1790000000000" } : {}
+            const answer = JSON.stringify(Object.assign({ kind: "person", id: args.id || args.keep || "", act: act, problem: problem }, more))
             // As backend.rs `person_act` tells it: the persons said changed only when the act wrote.
             Qt.callLater(() => {
                 if (problem === "")
@@ -288,12 +298,14 @@ Item {
             mock.removalReadOnTheWindowsThread += 1
             return mock.removalOf(id)
         }
+        // The old synchronous writers: counted, never to be called (review 63 R63-10).
+        property int writtenOnTheWindowsThread: 0
         function removePerson(id, toMe) {
-            mock.removed.push(id + ":" + toMe)
+            mock.writtenOnTheWindowsThread += 1
             return JSON.stringify({ line: "person-removed-to-me", undo: "1790000000000" })
         }
         function undoRemovePerson(undo) {
-            mock.undone.push(undo)
+            mock.writtenOnTheWindowsThread += 1
             return ""
         }
         function textCounted(key, n) {
@@ -774,13 +786,32 @@ Item {
             tryVerify(() => dialog.text.indexOf("person-remove-papers: 3") >= 0, 2000, "a later answer for Léa: " + dialog.text)
             compare(mock.removalReadOnTheWindowsThread, 0, "nothing read on the window's thread")
             verify(find(overlay, "personRemoveToMe").checked)
-            find(overlay, "personRemoveDo").clicked()
+            // Removed by the forms' thread (review 63 R63-10): the button waits for its answer,
+            // another asker's answer does nothing, an error stays in the dialog.
+            mock.holdActs = ["remove"]
+            const remove = find(overlay, "personRemoveDo")
+            remove.clicked()
             compare(mock.removed, ["p-lea:true"])
-            compare(household.removedLine, "person-removed-to-me")
+            verify(!remove.enabled, "one removal per press")
+            const asked = mock.acts.filter(a => a.act === "remove")
+            compare(asked.length, 1)
+            mock.thingWritten("another", JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "elsewhere", undo: "1" }))
+            compare(household.removedLine, "", "another asker's answer")
+            mock.thingWritten(asked[0].token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "person-gone" }))
+            verify(remove.enabled && dialog.visible, "its error said in the dialog")
+            verify(labels(overlay, []).indexOf("person-gone") >= 0, "said: " + labels(overlay, []).join(" | "))
+            mock.holdActs = []
+            remove.clicked()
+            compare(mock.removed, ["p-lea:true", "p-lea:true"])
+            tryCompare(household, "removedLine", "person-removed-to-me")
             verify(find(household, "householdUndo").visible)
             find(household, "householdUndo").clicked()
             compare(mock.undone, ["1790000000000"])
             compare(household.removedUndo, "")
+            compare(mock.acts.filter(a => a.act === "undo-remove").length, 1, "asked of the forms' thread")
+            tryVerify(() => household.undoing === "", 2000, "its answer heard")
+            compare(household.removedLine, "", "put back: nothing to say")
+            compare(mock.writtenOnTheWindowsThread, 0, "nothing written on the window's thread")
         }
     }
 }
