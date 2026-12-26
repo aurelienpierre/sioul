@@ -152,6 +152,15 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
     };
+    // Each e-mail, number and address with what it was read as (`was`, `at`, `of`, `was_label`, as
+    // the card's side card reads them): given back with a value changed, that line's value alone is
+    // rewritten (`update_contact`, review 68 R68-4).
+    let read = contacts::card_fields(&card.text);
+    for field in ["emails", "phones", "addresses"] {
+        if let Some(entries) = read.get(field) {
+            record.insert(field.into(), entries.clone());
+        }
+    }
     let contact = &card.contact;
     for field in table::table("contact").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
         let value = match field.name.as_str() {
@@ -201,6 +210,51 @@ impl Asked {
 fn birthday_reads(text: &str) -> bool {
     let text = text.trim();
     text.is_empty() || text.parse::<jiff::civil::Date>().is_ok() || text.strip_prefix("--").is_some_and(|day| day.len() == 5 && format!("2000-{day}").parse::<jiff::civil::Date>().is_ok())
+}
+
+/// An entry given with what `get_contact` read it as (`was`, `at`, `of`, `was_label`), its label
+/// and its value tidied as `tidied` tidies them, every other key kept: `contacts::with_field`
+/// pairs it with its line. Anything but an object with a value in words as given.
+fn entry_tidied(entry: &Value, lines: bool) -> Value {
+    let Some(given) = entry.as_object() else { return entry.clone() };
+    let Some(value) = given.get("value").and_then(Value::as_str) else { return entry.clone() };
+    let value = if lines { super::tools::text_lines(value).trim().to_string() } else { one_line(value.trim()).trim().to_string() };
+    let label = one_line(given.get("label").and_then(Value::as_str).unwrap_or_default().trim()).trim().to_string();
+    let mut out = given.clone();
+    out.insert("label".into(), json!(label));
+    out.insert("value".into(), json!(value));
+    Value::Object(out)
+}
+
+/// The card's text with the e-mails, numbers and addresses `given` with what `get_contact` read
+/// them as (`was`…): each value changed rewrites its own line's value alone, its TYPE words,
+/// PREF, group, parameters and an address's parts kept, as the card writes it
+/// (`contacts::with_field`, review 68 R68-4); `edit` then says them as the card now reads them,
+/// so that its own write (`contacts::apply`) leaves them. A list read before another device
+/// changed those lines is refused, nothing written. A list given without them is `apply`'s, by
+/// value, as before.
+fn with_entries(s: &Session, text: String, edit: &mut ContactEdit, given: &Map<String, Value>) -> Result<String, String> {
+    let mut text = text;
+    for field in ["emails", "phones", "addresses"] {
+        let Some(Value::Array(entries)) = given.get(field) else { continue };
+        if !entries.iter().any(|e| e.get(contacts::WAS).is_some()) {
+            continue;
+        }
+        let sent = Value::Array(entries.iter().map(|e| entry_tidied(e, field == "addresses")).collect());
+        match contacts::with_field(&text, field, &sent) {
+            Ok(Some(written)) => text = written,
+            Ok(None) => {}
+            Err(problem) if problem == contacts::CHANGED_SINCE => return Err(format!("{} Nothing was written: read it again with get_contact.", s.tr.text(contacts::CHANGED_SINCE, None))),
+            Err(problem) => return Err(problem),
+        }
+        let now = contacts::edit_of(&text);
+        match field {
+            "emails" => edit.emails = now.emails,
+            "phones" => edit.phones = now.phones,
+            _ => edit.addresses = now.addresses,
+        }
+    }
+    Ok(text)
 }
 
 /// Labelled values as a card keeps them: each on one line (an address on
@@ -567,9 +621,14 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(s.tr.text("contact-read-only", None));
     }
     let name = asked.edit.as_ref().map_or_else(|| card.contact.name.clone(), ContactEdit::name_or_parts);
-    // The card's text, each part as the window writes it.
+    // The card's text, each part as the window writes it: its e-mails, numbers and addresses given
+    // with what they were read as, line by line as the card writes them (`with_entries`).
     let text = match &asked.edit {
-        Some(edit) => contacts::apply(&card.text, edit),
+        Some(edit) => {
+            let mut edit = edit.clone();
+            let text = with_entries(s, card.text.clone(), &mut edit, &given)?;
+            contacts::apply(&text, &edit)
+        }
         None => card.text.clone(),
     };
     let text = with_hours_and_mark(text, &asked);

@@ -299,7 +299,7 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | Field | Access | Where it is written, or why it is not |
 |---|---|---|
 | `name` | read and written | FN; its parts follow a new name while they are Sioul's guess of the old one. |
-| `emails` | read and written | Each with its label; an unchanged value keeps its line, its group and its PREF. |
+| `emails` | read and written | Each with its label; an unchanged value keeps its line, its group and its PREF. Each also says what it was read as (`was`, `at`, `of`, `was_label`): given back with a value changed, that line's value alone is rewritten, its TYPE words, PREF, group and parameters kept (an address's parts too), as the contact's card writes it; read before another device changed those lines, refused, nothing written (review 68 R68-1, R68-4). An entry without them is matched by its value. |
 | `phones` | read and written | As `emails`. |
 | `org` | read and written | |
 | `title` | read and written | The job; the title before a name is `parts.prefix`. |

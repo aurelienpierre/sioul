@@ -95,11 +95,26 @@ fn without_block(value: &Value) -> Value {
     json!(links.into_iter().filter(|l| !sioul_core::blocks::is_block_link(l)).collect::<Vec<_>>())
 }
 
+/// A contact's entries without what pairs each with its line (`was`, `at`, `of`, `was_label`:
+/// what it was read as, review 68 R68-4), to compare what they say.
+fn entries_said(value: &Value) -> Value {
+    let mut out = value.clone();
+    for entry in out.as_array_mut().into_iter().flatten() {
+        if let Some(entry) = entry.as_object_mut() {
+            for key in [sioul_core::contacts::WAS, sioul_core::contacts::AT, sioul_core::contacts::OF, sioul_core::contacts::WAS_LABEL] {
+                entry.remove(key);
+            }
+        }
+    }
+    out
+}
+
 /// What a field reads, as the guard compares it.
 fn compared(key: &str, value: &Value) -> Value {
     match key {
         "waits_for" => sorted(value),
         "links" => without_block(value),
+        "emails" | "phones" | "addresses" => entries_said(value),
         _ => value.clone(),
     }
 }
@@ -1004,7 +1019,8 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     assert_eq!((first["name"].as_str(), first["org"].as_str(), first["title"].as_str(), first["birthday"].as_str(), first["notes"].as_str()), (Some("Zz Fields Camille"), Some("Exemple Studio"), Some("Architect"), Some("1984-05-12"), Some("Met at the market")), "{first:?}");
     assert_eq!(first["parts"], json!({ "prefix": "Dr", "given": "Zz", "family": "Fields", "suffix": "Jr", "additional": "Camille" }), "{first:?}");
     // Apple's grouped label read as the line's own (review 57 R57-4): « club ».
-    assert_eq!(first["emails"], json!([{ "label": "work", "value": "camille@example.org" }, { "label": "club", "value": "camille.club@example.net" }]), "{first:?}");
+    // Each entry with what it was read as (review 68 R68-4): given back, its line is the one changed.
+    assert_eq!(first["emails"], json!([{ "label": "work", "value": "camille@example.org", "was": "camille@example.org", "at": 0, "of": 2, "was_label": "work" }, { "label": "club", "value": "camille.club@example.net", "was": "camille.club@example.net", "at": 1, "of": 2, "was_label": "club" }]), "{first:?}");
     assert_eq!((first["categories"].clone(), first["urls"].clone(), first["kind"].as_str(), first["book"].as_str()), (json!(["Friends", "Choir"]), json!(["https://example.org/camille"]), Some("person"), Some(format!("{}/{}", book.account, book.id).as_str())), "{first:?}");
     assert_eq!(first["hours"]["open"]["value"].as_str(), Some("Mo-Fr 09:00-12:00; PH off"), "{first:?}");
     assert!(first["photo"].as_str().is_some_and(|p| p.starts_with("file://")), "its picture, as a reference: {first:?}");
@@ -1081,6 +1097,47 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     assert!(said_about("Zz Fields Camille B.").put_back(), "Undo");
     assert!(other.items().is_empty(), "back where it was");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
+    let _ = std::fs::remove_file(&file);
+}
+
+/// A number and an address changed through `update_contact` with what `get_contact` read them as
+/// (review 68 R68-4): each rewrites its own line's value alone, as the contact's card writes it:
+/// Android's paired types and PREF (`TYPE=cell,work;PREF=1`), a group, the post-office box and the
+/// region of an address kept, every other line byte for byte; Undo puts the card back. Read
+/// before another device changed its numbers: refused, nothing written.
+#[test]
+fn a_value_changed_through_mcp_keeps_its_line_s_words() {
+    let _home = super::home_lock();
+    let _home_dirs = home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let file = book.dir.join("zz-fields-lines.vcf");
+    let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-fields-lines\r\nFN:Zz Fields Lines\r\nN:Lines;Zz Fields;;;\r\nTEL;TYPE=cell,work;PREF=1:+33 6 00 00 00 02\r\nitem1.TEL;TYPE=VOICE;X-A=1:+33 4 00 00 00 03\r\nitem1.X-ABLabel:Bureau\r\nADR;TYPE=HOME:BP 12;Bât. B;1 rue de l'Exemple;Lyon;Rhône;69000;France\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+    vdir::write_item(&file, card).unwrap();
+    let uri = "sioul:contact/zz-fields-lines";
+    let read = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    let mut phones = read["phones"].clone();
+    phones[0]["value"] = json!("+33 6 00 00 00 09");
+    let mut addresses = read["addresses"].clone();
+    addresses[0]["value"] = json!("BP 12\nBât. B\n2 rue de l'Exemple\n69000 Lyon\nRhône\nFrance");
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "phones": phones, "addresses": addresses } }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let after = std::fs::read_to_string(&file).unwrap();
+    let expected: Vec<String> = sioul_core::lines::unfold(card)
+        .into_iter()
+        .map(|l| l.replace("+33 6 00 00 00 02", "+33 6 00 00 00 09").replace("1 rue de l'Exemple", "2 rue de l'Exemple"))
+        .filter(|l| !l.starts_with("REV:"))
+        .collect();
+    assert_eq!(sioul_core::lines::unfold(&after).into_iter().filter(|l| !l.starts_with("REV:")).collect::<Vec<_>>(), expected, "{after}");
+    assert!(said_about("Zz Fields Lines").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
+    // Another device changes the other number after get_contact read the card: refused, nothing written.
+    let elsewhere = card.replace("+33 4 00 00 00 03", "+33 4 00 00 00 04");
+    vdir::write_item(&file, &elsewhere).unwrap();
+    let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "phones": phones } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(text(&refused).contains("get_contact"), "{}", text(&refused));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), elsewhere, "nothing written");
     let _ = std::fs::remove_file(&file);
 }
 
