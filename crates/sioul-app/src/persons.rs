@@ -1197,7 +1197,8 @@ fn removed_path() -> std::path::PathBuf {
 /// ties go and their papers keep their texts, naming nobody. Either way their
 /// budgets stay, for nobody (yours), their agendas stay, their key taken out,
 /// their cards stay in the address book, and their switches for agents go
-/// with them; their names join those that are no person, so that no old
+/// with them (left with no one, noted as gone with them: `Persons::note_gone`);
+/// their names join those that are no person, so that no old
 /// text makes them again. The files as they were are kept for Undo. You
 /// are never removed. Returns {"line", "undo"} or {"error"}.
 pub(crate) fn remove(id: &str, to_me: bool) -> String {
@@ -1236,7 +1237,13 @@ pub(crate) fn remove(id: &str, to_me: bool) -> String {
         return fail(e);
     }
     move_agenda_keys(id, "");
-    if let Err(e) = persons::change(&Persons::default_path(), |store| store.take_out(id)) {
+    // Left with no one, they are noted as gone (`[gone.<id>]`), so that a letter whose block names
+    // them stays kept or given as it was; made yours, what names them is yours (review 64 R64-2).
+    if let Err(e) = persons::change(&Persons::default_path(), |store| {
+        if let Some(gone) = store.take_out(id).filter(|_| !to_me) {
+            store.note_gone(&gone);
+        }
+    }) {
         return fail(e);
     }
     let line = say(if to_me { "person-removed-to-me" } else { "person-removed" }, &[("name", person.name.clone())]);
@@ -1321,6 +1328,8 @@ mod tests {
             let _ = persons::change(&Persons::default_path(), |store| {
                 for id in &made {
                     store.remove(id);
+                    // A Delete's or a « Remove… »'s record of them (`[gone.<id>]`) goes too.
+                    store.gone_records.remove(id);
                 }
             });
             let _ = LocalLinks::change(&LocalLinks::default_path(), |local| {
@@ -1664,6 +1673,7 @@ mod tests {
         assert_eq!(persons::tied_persons(&LocalLinks::load(&LocalLinks::default_path()), &card), [ME]);
         assert!(budget_links().is_empty(), "the budget stays, for nobody");
         assert_eq!(tied("sioul:project/holidays"), [persons::uri(ME)], "the link is yours");
+        assert!(!Persons::load(&Persons::default_path()).gone_records.contains_key(&pim), "made yours: no record, what names them is yours (R64-2)");
         // Undone: everything as it was.
         assert_eq!(undo_remove(&undo), "");
         assert_eq!(Persons::load(&Persons::default_path()).get(&pim).map(|p| p.name.clone()).as_deref(), Some("Pim"));
@@ -1678,6 +1688,8 @@ mod tests {
         assert!(persons::tied_persons(&LocalLinks::load(&LocalLinks::default_path()), &card).is_empty() && tied("sioul:project/holidays").is_empty());
         assert!(budget_links().is_empty());
         assert!(Persons::load(&Persons::default_path()).not_a_person("Pim"), "never made again from the paper's text");
+        let noted = Persons::load(&Persons::default_path()).gone_records.get(&pim).cloned();
+        assert_eq!(noted.map(|g| (g.name, g.relation, g.agents)), Some(("Pim".to_string(), "child".to_string(), false)), "left with no one: noted as gone, closed as they were (R64-2)");
         // You stay.
         assert!(serde_json::from_str::<serde_json::Value>(&remove(ME, true)).unwrap()["error"].is_string());
         assert_eq!(removal(ME), "null");

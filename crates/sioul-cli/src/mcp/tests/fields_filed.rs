@@ -355,6 +355,60 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     }
 }
 
+/// Review 64 R64-2: what keeps a letter once someone is deleted is the record
+/// their Delete wrote (`[gone.<id>]`), never the names said to be no person:
+/// `update_letter` writes an addressee holding a name said to be no person
+/// (« Zz Banque »), and one naming someone deleted while open to agents; one
+/// naming someone deleted while kept from agents is refused, nothing written.
+#[test]
+fn a_letter_s_addressee_is_kept_by_a_deleted_person_s_record_alone() {
+    use sioul_core::letters::{Letter, Letters, MANIFEST, Reading};
+    use sioul_core::persons::{self, Person, Persons};
+    // The shared home's lock first, then the household's, always in this order.
+    let _home = home_lock();
+    let _persons = super::persons_lock();
+    let home = home();
+    let mut server = server();
+    let places = session().config.places().expect("the lists' places");
+    let household = Persons::default_path();
+    let was = std::fs::read(&household).unwrap();
+    persons::change(&household, |all| {
+        all.not_persons.push("Zz Banque".into());
+        for (id, name, agents) in [("p-zz-gone-kept", "Zz Ombeline Kept", false), ("p-zz-gone-open", "Zz Ombeline Open", true)] {
+            all.note_gone(&Person { id: id.into(), name: name.into(), relation: "kin".into(), agents, ..Person::default() });
+        }
+    })
+    .unwrap();
+    let scan = "letters/received/2030/zz-gone-letter.pdf";
+    let store = home.root.join("store");
+    std::fs::create_dir_all(store.join("letters/received/2030")).unwrap();
+    std::fs::write(store.join(scan), b"%PDF scan").unwrap();
+    Letters::try_change_at(&places, |all| {
+        all.put(Letter { id: "zz-gone-letter".into(), file: scan.into(), status: "new".into(), reading: Reading { sender: "Zz Gone Sender".into(), addressee: "Jane Example".into(), ..Reading::default() }, ..Letter::default() });
+        Ok(())
+    })
+    .unwrap();
+    let letter = "sioul:letter/zz-gone-letter";
+    let list = Letters::folder(&places.records).join(MANIFEST);
+    for addressee in ["Zz Banque des Berges", "M. Zz Ombeline Open"] {
+        let answer = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "addressee": addressee } }));
+        assert_ne!(answer["isError"], true, "{addressee}: {answer}");
+        let read = call(&mut server, "get_letter", json!({ "letter": letter }));
+        assert_ne!(read["isError"], true, "{addressee}: given, {read}");
+    }
+    let before = std::fs::read_to_string(&list).unwrap();
+    let refused = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "addressee": "Mme Zz Ombeline Kept" } }));
+    assert!(refused["isError"] == true && text(&refused).contains("deleted while kept from agents"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), before, "nothing written");
+    Letters::try_change_at(&places, |all| {
+        all.list.retain(|l| l.id != "zz-gone-letter");
+        Ok(())
+    })
+    .unwrap();
+    let _ = std::fs::remove_file(store.join(scan));
+    std::fs::write(&household, was).unwrap();
+}
+
 /// A written letter marked as sent through `update_letter`, as the window's
 /// "Mark as sent…" marks it: the day it went, how and its tracking number
 /// written in its header, by its named arguments and through `fields`; a

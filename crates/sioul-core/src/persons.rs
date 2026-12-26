@@ -101,8 +101,12 @@ use std::path::{Path, PathBuf};
 pub const FILE: &str = "persons.toml";
 /// The store's format: 3 since 12 December 2026 (names, phones, e-mails
 /// and places on every person, and yours in `[me]`), 4 since 14 December
-/// 2026 (a signature on every person).
-pub const FORMAT: u32 = 4;
+/// 2026 (a signature on every person), 5 since 26 December 2026 (a record of
+/// each person a Delete took out, `[gone.<id>]`: `Gone`). An older Sioul
+/// keeps a later format's tables as they are (`other`) and reads none of
+/// them: there, what was tied to a deleted person stays kept as it reads
+/// any tie to someone not here.
+pub const FORMAT: u32 = 5;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
 /// What `circle_told` says once the notice that your people have a line of
@@ -585,6 +589,13 @@ pub struct Persons {
     /// Sioul keeps it as written (`other`) and never takes you for one of
     /// your people (its "Same as…" would offer you).
     pub me: Person,
+    /// Those a Delete took out, by id (format 5, `[gone.<id>]`): what decides,
+    /// once they are gone, whether what was theirs reaches agents (`Gone`).
+    pub gone_records: BTreeMap<String, Gone>,
+    /// Entries of `[gone]` this version cannot read (a later version's
+    /// shape, a hand's edit): written back as they are, read as no record
+    /// (what is tied to them stays kept).
+    pub gone_unread: toml::Table,
     /// What a later version writes here, kept as it is.
     pub other: toml::Table,
     /// The store could not be read here, or this device wrote it and then
@@ -599,7 +610,7 @@ pub struct Persons {
 impl Default for Persons {
     /// Nobody yet, and you with nothing said.
     fn default() -> Persons {
-        Persons { format: 0, names_read: 0, not_persons: Vec::new(), circle_told: 0, persons: Vec::new(), me: Person { id: ME.into(), ..Person::default() }, other: toml::Table::new(), lost: false }
+        Persons { format: 0, names_read: 0, not_persons: Vec::new(), circle_told: 0, persons: Vec::new(), me: Person { id: ME.into(), ..Person::default() }, gone_records: BTreeMap::new(), gone_unread: toml::Table::new(), other: toml::Table::new(), lost: false }
     }
 }
 
@@ -618,8 +629,77 @@ struct File {
     persons: BTreeMap<String, Person>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     me: Option<Person>,
+    /// Read entry by entry (`Gone`), leniently: one that does not read stays as it is.
+    #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
+    gone: toml::Table,
     #[serde(flatten)]
     other: toml::Table,
+}
+
+/// Someone a Delete took out (format 5, `[gone.<id>]` in the store; review
+/// 64 R64-2): their names and relation, and their switches for agents as
+/// they were then. Their ties stay where they were (a Delete takes their
+/// record alone), and this record decides whether what was kept from agents
+/// for them stays kept, and what was given stays given (`kept_letters`,
+/// `kept_from_agents`). Written by their Delete, and by the household's
+/// « Remove… » when it leaves their things with no one; an older Sioul keeps
+/// the table as it is and reads none of it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Gone {
+    /// Their name and full name, as `addressed` read an address block for them.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub full_name: String,
+    /// Their relation's word (`Relation::id`): a block named them only when it holds papers.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub relation: String,
+    /// Open to agents then (`Person::agents`); written even when off.
+    #[serde(default)]
+    pub agents: bool,
+    /// Their health open to agents then (`Person::agents_health`).
+    #[serde(default)]
+    pub agents_health: bool,
+    /// What a later version writes here, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl Gone {
+    /// What a person's record leaves once it goes.
+    pub fn of(person: &Person) -> Gone {
+        Gone { name: person.name.trim().to_string(), full_name: person.full_name.trim().to_string(), relation: person.relation.trim().to_string(), agents: person.agents, agents_health: person.agents_health, other: toml::Table::new() }
+    }
+
+    /// Whether an address block named them, as `addressed` read it while they
+    /// were here: their full name (else their name) within its words, any
+    /// order, case and accents aside, when their relation holds papers.
+    fn named_in(&self, words: &BTreeSet<String>) -> bool {
+        if !Relation::parse(&self.relation).holds_papers() {
+            return false;
+        }
+        let name = if self.full_name.trim().is_empty() { &self.name } else { &self.full_name };
+        let wanted = words_of(name);
+        !wanted.is_empty() && wanted.iter().all(|w| words.contains(w))
+    }
+}
+
+/// `[gone]` read leniently: each entry that reads as a `Gone`, by id; the
+/// others kept as they are.
+fn gone_read(table: toml::Table) -> (BTreeMap<String, Gone>, toml::Table) {
+    let mut records = BTreeMap::new();
+    let mut unread = toml::Table::new();
+    for (id, value) in table {
+        match value.clone().try_into::<Gone>() {
+            Ok(record) if matches!(value, toml::Value::Table(_)) => {
+                records.insert(id, record);
+            }
+            _ => {
+                unread.insert(id, value);
+            }
+        }
+    }
+    (records, unread)
 }
 
 impl From<File> for Persons {
@@ -630,7 +710,8 @@ impl From<File> for Persons {
         let mut persons: Vec<Person> = file.persons.into_iter().map(|(id, person)| tidy(Person { id, ..person })).filter(|p| !p.is_empty_table()).collect();
         let by_hand = persons.iter().position(|p| p.id == ME).map(|at| persons.remove(at));
         let me = tidy(Person { id: ME.into(), ..file.me.or(by_hand).unwrap_or_default() });
-        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, other: file.other, lost: false }
+        let (gone_records, gone_unread) = gone_read(file.gone);
+        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, gone_records, gone_unread, other: file.other, lost: false }
     }
 }
 
@@ -649,7 +730,13 @@ impl From<Persons> for File {
         // keeps it as written. Nothing said of you, nothing written.
         // Your own health's switch said, `[me]` is written for it too.
         let me = (!store.me.is_blank() || store.me.health_to_agents.is_some()).then(|| Person { agents: true, relation: String::new(), ..store.me });
-        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me, other: store.other }
+        let mut gone = store.gone_unread;
+        for (id, record) in store.gone_records {
+            if let Ok(value) = toml::Value::try_from(record) {
+                gone.insert(id, value);
+            }
+        }
+        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me, gone, other: store.other }
     }
 }
 
@@ -1113,44 +1200,76 @@ impl Persons {
     }
 
     /// The letters kept from AI agents for a person's sake, by address: a
-    /// letter for a person not opened to agents (by its ties, else its
-    /// addressee); a letter tied to someone no longer here (`gone`); and,
-    /// when no tie says whom it is for, a letter whose address block names a
-    /// name that is no person (`not_persons`), as a person's Delete leaves
-    /// their names there: what was kept while they were here stays kept once
-    /// they are gone (review 62, R62-2). `letters`: each letter's id and addressee.
+    /// letter whose ties say it is for someone not opened to agents; with no
+    /// tie, one whose address block names someone here not opened to agents
+    /// (`addressed`), or someone gone whose record kept them from agents
+    /// (`Gone::named_in`). Someone gone counts by their record's switch
+    /// (`tie_open`): what was kept while they were here stays kept once they
+    /// are gone, and what was given stays given (review 62 R62-2, review 64
+    /// R64-2); one with no record here (not arrived yet) is kept. A name said
+    /// to be no person (`not_persons`) keeps nothing. `letters`: each
+    /// letter's id and addressee.
     pub fn kept_letters(&self, letters: &[(String, String)], local: &LocalLinks, own: &[String]) -> BTreeSet<String> {
-        let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
         let kept = |id: &str, addressee: &str| {
             let tied = tied_to(local, Kind::Letter, id, ADDRESSED);
-            if tied.iter().any(|p| self.gone(p)) {
-                return true;
+            if !tied.is_empty() {
+                return tied.iter().any(|p| !self.tie_open(p));
             }
-            if self.letter_for(id, addressee, local, own).iter().any(|p| !open(p)) {
-                return true;
-            }
-            tied.is_empty() && self.names_no_person(addressee)
+            self.addressed(addressee, own).iter().any(|p| !self.tie_open(p)) || self.names_gone_kept(addressee)
         };
         letters.iter().filter(|(id, addressee)| kept(id, addressee)).map(|(id, _)| links::letter_uri(id)).collect()
     }
 
     /// Whether `id` is a person's id that is neither you nor anyone here: one
     /// whose record went (a Delete, which leaves their ties), or one whose
-    /// record has not reached this device yet. What is tied to them stays
-    /// kept from agents (`kept_letters`, `kept_from_agents`).
+    /// record has not reached this device yet. What is tied to them reaches
+    /// agents as their `Gone` record says, and stays kept without one
+    /// (`kept_letters`, `kept_from_agents`).
     pub fn gone(&self, id: &str) -> bool {
         id != ME && self.get(id).is_none()
     }
 
-    /// Whether an address block names a name that is no person
-    /// (`not_persons`), its words in any order, case and accents aside, as
-    /// `addressed` reads a person's name.
-    fn names_no_person(&self, addressee: &str) -> bool {
+    /// Someone taken out of the store noted as gone (`[gone.<id>]`, `Gone`):
+    /// their names, relation and switches for agents as they were, so that
+    /// what is tied to them or names them reaches agents as it did (review
+    /// 64 R64-2). A later note of the same id replaces it. You never go.
+    pub fn note_gone(&mut self, person: &Person) {
+        if person.id.trim().is_empty() || person.id == ME {
+            return;
+        }
+        self.gone_records.insert(person.id.clone(), Gone::of(person));
+    }
+
+    /// Whether what is tied to `id` reaches agents: you; someone here by
+    /// their switch; someone gone by their record's (`Gone::agents`); an id
+    /// with no record here (not arrived yet), never.
+    fn tie_open(&self, id: &str) -> bool {
+        id == ME
+            || match self.get(id) {
+                Some(person) => person.agents,
+                None => self.gone_records.get(id).is_some_and(|g| g.agents),
+            }
+    }
+
+    /// Whether the health of `id` reaches agents, as `tie_open` reads
+    /// them: you as `own_health` says; someone here by `health_open`; someone
+    /// gone by their record's two switches; an id with no record, never.
+    fn tie_health_open(&self, id: &str, own_health: bool) -> bool {
+        if id == ME {
+            return own_health;
+        }
+        match self.get(id) {
+            Some(_) => self.health_open(id),
+            None => self.gone_records.get(id).is_some_and(|g| g.agents && g.agents_health),
+        }
+    }
+
+    /// Whether an address block names someone gone whose record keeps them
+    /// from agents, as `addressed` read the block while they were here
+    /// (`Gone::named_in`). Someone here again is read by their own record.
+    fn names_gone_kept(&self, addressee: &str) -> bool {
         let words = words_of(addressee);
-        !words.is_empty() && self.not_persons.iter().any(|name| {
-            let wanted = words_of(name);
-            !wanted.is_empty() && wanted.iter().all(|w| words.contains(w))
-        })
+        !words.is_empty() && self.gone_records.iter().any(|(id, gone)| !gone.agents && self.get(id).is_none() && gone.named_in(&words))
     }
 
     /// Whether someone of the household's health reaches AI agents: open to
@@ -1183,22 +1302,28 @@ impl Persons {
 
     /// What never reaches an AI agent, by address (docs/mcp.md): the papers
     /// for a person not opened to agents, or for a name that is nobody's (a
-    /// paper of two, when either is), or tied to someone no longer here
-    /// (`gone`: a Delete leaves the tie, review 62 R62-2); health papers (a health card, a health
-    /// cover) of anyone whose health is not open to agents (`health_open`;
-    /// yours while `own_health` is closed, as `agents::Access` reads it);
-    /// and the closed persons' own addresses. You are always open.
+    /// paper of two, when either is), or tied to someone no longer here whose
+    /// record kept them from agents, or who has no record here (`gone`,
+    /// `tie_open`: a Delete leaves the tie, review 62 R62-2, review 64
+    /// R64-2); health papers (a health card, a health cover) of anyone whose
+    /// health is not open to agents (`health_open`; yours while `own_health`
+    /// is closed, as `agents::Access` reads it); and the closed persons' own
+    /// addresses. You are always open.
     pub fn kept_from_agents(&self, papers: &[Paper], local: &LocalLinks, own: &[String], own_health: bool) -> BTreeSet<String> {
         let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
         let mut kept: BTreeSet<String> = self.persons.iter().filter(|p| !open(&p.id)).map(|p| uri(&p.id)).collect();
         for paper in papers {
-            // Tied to someone no longer here (their Delete leaves the tie): kept, as it was while they were here.
-            if tied_persons(local, &paper.id).iter().any(|id| self.gone(id)) {
-                kept.insert(links::paper_uri(&paper.id));
+            let health = paper.kind.family() == "health";
+            // Tied to someone no longer here (their Delete leaves the tie): its ties say whose it is, as
+            // while they were here, someone gone by their record (none here yet: kept).
+            let tied = tied_persons(local, &paper.id);
+            if tied.iter().any(|id| self.gone(id)) {
+                if tied.iter().any(|id| !self.tie_open(id)) || (health && tied.iter().any(|id| !self.tie_health_open(id, own_health))) {
+                    kept.insert(links::paper_uri(&paper.id));
+                }
                 continue;
             }
             let holders = self.holders_of(paper, local, own);
-            let health = paper.kind.family() == "health";
             let closed = !holders.texts.is_empty() || holders.persons.iter().any(|id| !open(id));
             let health_open = |id: &str| if id == ME { own_health } else { self.health_open(id) };
             if closed || (health && holders.persons.iter().any(|id| !health_open(id))) {
@@ -2139,9 +2264,10 @@ mod tests {
         let papers_kept = |p: &Persons, local: &LocalLinks| p.kept_from_agents(&papers, local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(&u)).collect::<Vec<_>>();
         assert_eq!(letters_kept(&persons, &local), ["l-block", "l-tied"], "while here: closed");
         assert_eq!(papers_kept(&persons, &local), ["p-tied"]);
-        // Their Delete (`personcard::remove_now`): their record alone, their names among those that are no person.
+        // Their Delete (`personcard::remove_now`): their record alone, noted as gone, their names among those that are no person.
         let gone = persons.get(&noe).cloned().unwrap();
         assert!(persons.remove(&noe));
+        persons.note_gone(&gone);
         persons.not_persons.extend([gone.name.clone(), gone.full_name.clone()]);
         assert!(persons.gone(&noe) && !persons.gone(ME) && !persons.gone(&odile));
         assert_eq!(letters_kept(&persons, &local), ["l-block", "l-tied"], "still kept once gone");
@@ -2150,6 +2276,111 @@ mod tests {
         persons.put(Person { agents: true, ..gone });
         persons.a_person_again(&["Noé".into(), "Noé Durand".into()]);
         assert!(letters_kept(&persons, &local).is_empty() && papers_kept(&persons, &local).is_empty(), "opened: given");
+    }
+
+    /// R64-2: once gone, what was theirs reaches agents as their record says
+    /// (`[gone.<id>]`), never by the names that are no person: a name said to
+    /// be no person (« Banque ») hides no letter, nor do its words in your own
+    /// address block; a deleted person who was open keeps their letters and
+    /// papers given, their health paper as their health switch said; one who
+    /// was closed keeps them kept; an id with no record here (not arrived yet)
+    /// stays kept; an other parent's name never kept a block, gone or not; « Remove… »
+    /// made yours leaves no record, so a block naming them is given.
+    #[test]
+    fn a_gone_record_keeps_what_was_kept_and_gives_what_was_given() {
+        let mut persons = Persons::default();
+        let kim = persons.put(Person { name: "Kim".into(), full_name: "Kim Arnaud".into(), relation: "kin".into(), agents: true, agents_health: true, ..Person::default() });
+        let ruth = persons.put(Person { name: "Ruth".into(), relation: "kin".into(), agents: true, ..Person::default() });
+        let noe = persons.put(Person { name: "Noé".into(), full_name: "Noé Durand".into(), relation: "child".into(), ..Person::default() });
+        let sam = persons.put(Person { name: "Sam".into(), full_name: "Sam Pelletier".into(), relation: "other-parent".into(), ..Person::default() });
+        let pia = persons.put(Person { name: "Pia".into(), relation: "kin".into(), ..Person::default() });
+        persons.not_persons = vec!["Banque".into(), "Martin".into()];
+        let own = vec!["Alix Martin".to_string()];
+        let mut local = LocalLinks::default();
+        for (letter, who) in [("l-kim", &kim), ("l-noe", &noe), ("l-later", &"p-not-yet".to_string())] {
+            assert!(tie_letter(&mut local, letter, std::slice::from_ref(who)));
+        }
+        assert!(tie_letter(&mut local, "l-two", &[kim.clone(), noe.clone()]));
+        tie_paper(&mut local, "p-kim", &[kim.clone()]);
+        tie_paper(&mut local, "h-kim", &[kim.clone()]);
+        tie_paper(&mut local, "h-ruth", &[ruth.clone()]);
+        tie_paper(&mut local, "p-later", &["p-not-yet".to_string()]);
+        let letters: Vec<(String, String)> = [
+            ("l-bank", "Banque des Berges, service clients"),
+            ("l-own", "Mme Alix MARTIN"),
+            ("l-kim", "Kim Arnaud"),
+            ("l-kim-block", "M. Kim ARNAUD"),
+            ("l-noe", "Noé Durand"),
+            ("l-noe-block", "Noé DURAND"),
+            ("l-two", ""),
+            ("l-later", ""),
+            ("l-sam-block", "M. Sam Pelletier"),
+            ("l-pia-block", "Pia"),
+        ]
+        .iter()
+        .map(|(i, a)| (i.to_string(), a.to_string()))
+        .collect();
+        let health = |id: &str| Paper { kind: crate::papers::Kind::HealthCard, ..paper(id, "") };
+        let papers = [paper("p-kim", ""), health("h-kim"), health("h-ruth"), paper("p-later", "")];
+        let letters_kept = |p: &Persons| p.kept_letters(&letters, &local, &own).into_iter().map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        let papers_kept = |p: &Persons| p.kept_from_agents(&papers, &local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        let while_here = (letters_kept(&persons), papers_kept(&persons));
+        assert_eq!(while_here.0, ["l-later", "l-noe", "l-noe-block", "l-pia-block", "l-two"], "a name that is no person, in a bank's block or yours, hides nothing; an other parent's name keeps no block");
+        assert_eq!(while_here.1, ["h-ruth", "p-later"], "Ruth's health is closed; an id with no record kept");
+        // Kim (open), Noé (closed) and Sam (other parent, closed) deleted, as `personcard::remove_now` does.
+        for id in [&kim, &noe, &sam] {
+            let gone = persons.get(id).cloned().unwrap();
+            assert!(persons.remove(id));
+            persons.note_gone(&gone);
+            persons.not_persons.extend([gone.name.clone(), gone.full_name.clone()]);
+        }
+        // Ruth deleted too, with health closed.
+        let gone = persons.get(&ruth).cloned().unwrap();
+        persons.remove(&ruth);
+        persons.note_gone(&gone);
+        // Pia removed by « Remove… » made yours: no record.
+        assert!(persons.take_out(&pia).is_some());
+        assert_eq!(letters_kept(&persons), ["l-later", "l-noe", "l-noe-block", "l-two"], "as while they were here; Pia's block given, made yours");
+        assert_eq!(papers_kept(&persons), ["h-ruth", "p-later"], "Kim's papers given, health too; Ruth's health paper kept");
+        // No record yet (another device's Delete, its record still on its way): kept.
+        persons.gone_records.remove(&kim);
+        assert_eq!(letters_kept(&persons), ["l-kim", "l-later", "l-noe", "l-noe-block", "l-two"]);
+        assert_eq!(papers_kept(&persons), ["h-kim", "h-ruth", "p-kim", "p-later"]);
+    }
+
+    /// `[gone.<id>]` (format 5) read and written back: each record's fields,
+    /// what a later version adds to one kept; an entry that does not read
+    /// as a record kept as it is and read as no record (kept from agents).
+    #[test]
+    fn a_gone_record_is_read_leniently_and_written_back() {
+        let dir = scratch("gone");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "format = 4\n\n[gone]\np-odd = \"not a table\"\n\n[gone.p-noe]\nname = \"Noé\"\nfull_name = \"Noé Durand\"\nrelation = \"child\"\nagents = false\nlater = 3\n\n[gone.p-kim]\nname = \"Kim\"\nagents = true\nagents_health = true\n\n[gone.p-wrong]\nagents = \"yes\"\n").unwrap();
+        let read = Persons::read(&path).unwrap();
+        let noe = &read.gone_records["p-noe"];
+        assert_eq!((noe.name.as_str(), noe.full_name.as_str(), noe.relation.as_str(), noe.agents, noe.other.get("later").and_then(|v| v.as_integer())), ("Noé", "Noé Durand", "child", false, Some(3)));
+        assert!(read.gone_records["p-kim"].agents && read.gone_records["p-kim"].agents_health);
+        assert!(!read.gone_records.contains_key("p-odd") && !read.gone_records.contains_key("p-wrong"), "{:?}", read.gone_records);
+        assert!(read.gone_unread.contains_key("p-odd") && read.gone_unread.contains_key("p-wrong"));
+        assert!(!read.tie_open("p-wrong") && read.tie_open("p-kim") && !read.tie_open("p-noe"));
+        read.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains(&format!("format = {FORMAT}")) && written.contains("later = 3") && written.contains("p-odd = \"not a table\""), "{written}");
+        let again = Persons::read(&path).unwrap();
+        assert_eq!((again.gone_records.clone(), again.gone_unread.clone()), (read.gone_records.clone(), read.gone_unread.clone()), "{written}");
+        // A Delete's note: written with both switches, read back the same.
+        let mut store = again;
+        let lea = store.put(Person { name: "Léa".into(), relation: "child".into(), agents: true, ..Person::default() });
+        let gone = store.get(&lea).cloned().unwrap();
+        store.remove(&lea);
+        store.note_gone(&gone);
+        store.note_gone(&store.me());
+        assert!(!store.gone_records.contains_key(ME), "you never go");
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains(&format!("[gone.{lea}]")) && written.contains("agents_health = false"), "{written}");
+        assert_eq!(Persons::read(&path).unwrap().gone_records[&lea], Gone::of(&gone));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2766,7 +2997,7 @@ mod tests {
         let lea = store.put(Person { name: "Léa".into(), relation: "child".into(), ..Person::default() });
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.contains("format = 4") && written.contains("[me]") && written.contains(&format!("signature = \"{}\"", signature.to_base64())), "{written}");
+        assert!(written.contains(&format!("format = {FORMAT}")) && written.contains("[me]") && written.contains(&format!("signature = \"{}\"", signature.to_base64())), "{written}");
         let again = Persons::read(&path).unwrap();
         assert_eq!(again.me().signature(), Some(signature.clone()));
         assert_eq!(again.get(&lea).unwrap().signature(), None);

@@ -392,11 +392,13 @@ pub(crate) fn removable(store: &Persons, id: &str) -> Result<(), String> {
     store.get(id).map(|_| ()).ok_or_else(gone)
 }
 
-/// Person `id` removed now (their Delete past Undo's seconds): their own record alone, their
-/// names among those no old text makes a person of again (`Persons::not_persons`), so that no
-/// agenda's name nor paper's holder brings them back. Their papers, letters, budgets, agendas,
-/// ties and everything written for them stay as they are; nothing of theirs is erased. You are
-/// never removed. I/O: the forms' thread.
+/// Person `id` removed now (their Delete past Undo's seconds): their own record alone, noted as
+/// gone with their names and switches for agents (`Persons::note_gone`, `[gone.<id>]`), so that
+/// what was kept from agents for them stays kept and what was given stays given (review 64
+/// R64-2); their names among those no old text makes a person of again
+/// (`Persons::not_persons`), so that no agenda's name nor paper's holder brings them back. Their
+/// papers, letters, budgets, agendas, ties and everything written for them stay as they are;
+/// nothing of theirs is erased. You are never removed. I/O: the forms' thread.
 pub(crate) fn remove_now(path: &Path, id: &str) -> Result<(), String> {
     if id == ME {
         return Err(tr().text("person-me-stays", None));
@@ -404,6 +406,7 @@ pub(crate) fn remove_now(path: &Path, id: &str) -> Result<(), String> {
     persons::change(path, |store| {
         let Some(gone) = store.get(id).cloned() else { return };
         store.remove(id);
+        store.note_gone(&gone);
         names_gone(store, &gone);
     })
 }
@@ -687,9 +690,13 @@ mod tests {
         assert_eq!(after.persons.len(), before.persons.len() - 1);
         assert_eq!(after.me, before.me);
         assert_eq!(after.other, before.other);
+        let lea = before.get("p-lea").unwrap();
+        assert_eq!(after.gone_records.iter().map(|(id, g)| (id.as_str(), g.clone())).collect::<Vec<_>>(), [("p-lea", persons::Gone::of(lea))], "noted as gone with their names and switches (R64-2)");
+        assert!(after.gone_records["p-lea"].agents && after.gone_records["p-lea"].agents_health && after.gone_records["p-lea"].full_name == "Léa Martin");
         unmake(&path, "p-kai", &[], false).unwrap();
         let undone = Persons::read(&path).unwrap();
         assert!(undone.get("p-kai").is_none());
+        assert_eq!(undone.gone_records, after.gone_records, "a new person's Undo notes nobody as gone");
         assert_eq!(undone.not_persons, after.not_persons, "a new person's Undo says nothing of their name");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -778,27 +785,33 @@ mod tests {
     /// A person kept from agents, then their Delete: their letters and papers stay kept from
     /// agents as they were (review 62 R62-2; the owner's standing rule: what is kept from agents
     /// stays kept). A letter tied to them, a letter whose block names them, a paper tied to them
-    /// with no holder text: all three still kept once their record is gone.
+    /// with no holder text: all three still kept once their record is gone. A person open to
+    /// agents, then their Delete: theirs stay given (review 64 R64-2), by the record the Delete
+    /// writes (`[gone.<id>]`); a name said to be no person (« Banque ») hides no letter.
     #[test]
     fn a_person_s_delete_keeps_what_was_kept_from_agents() {
-        let path = own_store("kept", "format = 4\nnames_read = 1\n\n[person.p-noe]\nname = \"Noé\"\nfull_name = \"Noé Durand\"\nrelation = \"child\"\nagents = false\n\n[me]\nname = \"Alix\"\n");
+        let path = own_store("kept", "format = 4\nnames_read = 1\nnot_persons = [\"Banque\"]\n\n[person.p-noe]\nname = \"Noé\"\nfull_name = \"Noé Durand\"\nrelation = \"child\"\nagents = false\n\n[person.p-kim]\nname = \"Kim\"\nfull_name = \"Kim Arnaud\"\nrelation = \"kin\"\nagents = true\n\n[me]\nname = \"Alix\"\n");
         let mut local = sioul_core::links::LocalLinks::default();
         persons::tie_letter(&mut local, "l-tied", &["p-noe".to_string()]);
         persons::tie_paper(&mut local, "p-tied", &["p-noe".to_string()]);
-        let letters = vec![("l-tied".to_string(), "Odile".to_string()), ("l-block".to_string(), "Noé DURAND".to_string()), ("l-own".to_string(), "Alix".to_string())];
-        let paper = sioul_core::papers::Paper { id: "p-tied".into(), ..sioul_core::papers::Paper::default() };
+        persons::tie_letter(&mut local, "l-kim-tied", &["p-kim".to_string()]);
+        persons::tie_paper(&mut local, "p-kim-tied", &["p-kim".to_string()]);
+        let letters: Vec<(String, String)> = [("l-tied", "Odile"), ("l-block", "Noé DURAND"), ("l-own", "Alix"), ("l-kim-tied", "Odile"), ("l-kim-block", "M. Kim ARNAUD"), ("l-bank", "Banque des Berges")].iter().map(|(i, a)| (i.to_string(), a.to_string())).collect();
+        let papers = [sioul_core::papers::Paper { id: "p-tied".into(), ..sioul_core::papers::Paper::default() }, sioul_core::papers::Paper { id: "p-kim-tied".into(), ..sioul_core::papers::Paper::default() }];
         let own = vec!["Alix".to_string()];
         let kept = |store: &Persons| {
             let mut all = store.kept_letters(&letters, &local, &own);
-            all.extend(store.kept_from_agents(std::slice::from_ref(&paper), &local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")));
+            all.extend(store.kept_from_agents(&papers, &local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")));
             all.into_iter().collect::<Vec<_>>()
         };
         let wanted = ["sioul:letter/l-block", "sioul:letter/l-tied", "sioul:paper/p-tied"];
         assert_eq!(kept(&Persons::read(&path).unwrap()), wanted, "while here");
         remove_now(&path, "p-noe").unwrap();
+        remove_now(&path, "p-kim").unwrap();
         let after = Persons::read(&path).unwrap();
-        assert!(after.get("p-noe").is_none());
-        assert_eq!(kept(&after), wanted, "still kept once their record is gone");
+        assert!(after.get("p-noe").is_none() && after.get("p-kim").is_none());
+        assert_eq!((after.gone_records["p-noe"].agents, after.gone_records["p-kim"].agents), (false, true), "each noted with their switch");
+        assert_eq!(kept(&after), wanted, "Noé's still kept once their record is gone; Kim's still given; the bank's letter given");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

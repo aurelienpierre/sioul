@@ -421,7 +421,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     write::may_write(&consent, &projects)?;
     if access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
-        return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or a name that is no person here (someone removed, or a name said to be no person). Nothing was written.".into());
+        return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // Something to do while received or a draft; done once sent, unless said.
     letter.status = if args.has("done") { if args.flag("done")? { "done" } else { "new" } } else if state == State::Sent { "done" } else { "new" }.into();
@@ -539,7 +539,7 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // A new addressee who is someone of the household kept from agents: the letter would be kept.
     if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
-        return Err("This letter would be kept from agents once written: its addressee is someone of the household the person keeps from agents. Nothing was written.".into());
+        return Err("This letter would be kept from agents once written: its addressee is someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // The day it went, how and its tracking number, as the window's "Mark as sent…" asks them:
     // a written draft's, written in its header when it becomes sent.
