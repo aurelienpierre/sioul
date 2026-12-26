@@ -145,7 +145,20 @@ Item {
                 return phoneMessages("view", "{}")
             if (kind === "notices-view")
                 return notices("view", "{}")
+            if (kind === "persons-made") {
+                mock.madeAsks += 1
+                return mock.made
+            }
             return ""
+        }
+        // The Porch's card of the persons made (`persons-made`), asked; the old synchronous reader
+        // counted, never to be called (review 63 R63-10).
+        property string made: "[]"
+        property int madeAsks: 0
+        property int madeReadHere: 0
+        function personsMade() {
+            mock.madeReadHere += 1
+            return mock.made
         }
         function phoneMessages(verb, json) {
             return JSON.stringify({ lines: [], notices: [] })
@@ -295,6 +308,20 @@ Item {
             }
             return out
         }
+        // The persons made from older texts are asked off the window's thread (`persons-made`,
+        // review 63 R63-10): the card shows their answer; nothing is read on the window's thread.
+        function test_the_persons_made_are_asked_off_the_window_s_thread() {
+            mock.made = JSON.stringify([{ id: "p-lea", name: "Léa", from: "the agenda “Léa”" }])
+            mock.madeAsks = 0
+            mock.madeReadHere = 0
+            const page = createTemporaryObject(porchComponent, root, { width: 600, height: 800 })
+            verify(mock.madeAsks > 0, "asked as the Porch opens")
+            tryVerify(() => page.personsMade.length === 1, 2000)
+            compare(page.personsMade[0].name, "Léa")
+            compare(mock.madeReadHere, 0, "nothing read on the window's thread")
+            mock.made = "[]"
+        }
+
         function test_a_message_s_row_offers_each_act_once() {
             const seen = root.message(1, "The plan")
             seen.held = false

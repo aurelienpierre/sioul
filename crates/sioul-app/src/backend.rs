@@ -380,13 +380,9 @@ pub mod qobject {
         #[qinvokable]
         fn household(self: &Sioul) -> QString;
 
-        /// The persons made from older texts on this device, each with what
-        /// named them, for the Porch's card said once in an admin window
-        /// (`persons::made_card`): JSON `[{id, name, from}]`, `[]` none.
-        #[qinvokable]
-        fn persons_made(self: &Sioul) -> QString;
-
-        /// That card said: never shown again here.
+        /// The Porch's card of the persons made from older texts said: never shown again here
+        /// (`persons::made_said`, by the forms' thread). The card itself is asked
+        /// (`persons-made`, `persons::made_card`: JSON `[{id, name, from}]`, `[]` none).
         #[qinvokable]
         fn persons_made_said(self: &Sioul);
 
@@ -409,14 +405,6 @@ pub mod qobject {
         /// id, act, problem, …what the act gives}.
         #[qinvokable]
         fn person_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
-
-        /// "Ends…" (`persons::end`): {"saved", "taken_out"} or {"error"}.
-        #[qinvokable]
-        fn end_person(self: Pin<&mut Sioul>, id: &QString, ending: &QString) -> QString;
-
-        /// "What Sioul keeps about…" (`persons::keeps`): {"html", "pdf", "files", "folder"} or {"error"}.
-        #[qinvokable]
-        fn person_keeps(self: Pin<&mut Sioul>, id: &QString, folder: &QString) -> QString;
 
         /// A site's person, by id ("" nobody): the one you open it for; returns what went wrong, else "".
         #[qinvokable]
@@ -8262,12 +8250,9 @@ impl qobject::Sioul {
         QString::from(&crate::persons::household())
     }
 
-    fn persons_made(&self) -> QString {
-        QString::from(&crate::persons::made_card())
-    }
-
     fn persons_made_said(&self) {
-        crate::persons::made_said();
+        // Its file taken out by the forms' thread, never the window's (review 63 R63-10).
+        self.shared().form_writes.put("formwrites", Box::new(|| crate::persons::made_said()));
     }
 
     fn set_person_agents(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
@@ -8324,14 +8309,6 @@ impl qobject::Sioul {
             });
         });
         crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell, offer);
-    }
-
-    fn end_person(self: Pin<&mut Self>, id: &QString, ending: &QString) -> QString {
-        QString::from(&crate::persons::end(&id.to_string(), &ending.to_string()))
-    }
-
-    fn person_keeps(self: Pin<&mut Self>, id: &QString, folder: &QString) -> QString {
-        QString::from(&crate::persons::keeps(&id.to_string(), &folder.to_string()))
     }
 
     fn set_site_for(self: Pin<&mut Self>, site: &QString, person: &QString) -> QString {
@@ -12831,6 +12808,9 @@ impl qobject::Sioul {
             // settings read here, never on the window's thread, once per change (review 62 R62-7:
             // each field written on a person's card read them three times there).
             "household" => Arc::new(crate::persons::household),
+            // The Porch's card of the persons made from older texts (`persons::made_card`): the
+            // file and the settings read here, never on the window's thread (review 63 R63-10).
+            "persons-made" => Arc::new(crate::persons::made_card),
             "person-of-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let uid = asked["uid"].as_str().unwrap_or_default().to_string();
@@ -14577,7 +14557,16 @@ mod tests {
             ("fn set_letter_for(", "sioul.setLetterFor(", "\"letter-for\" =>"),
             ("fn make_person_of(", "sioul.makePersonOf(", "\"make-person-of\" =>"),
             ("fn set_agenda_person(", "sioul.setAgendaPerson(", "\"agenda-person\" =>"),
+            ("fn end_person(", "sioul.endPerson(", "\"end\" =>"),
+            ("fn person_keeps(", "sioul.personKeeps(", "\"keeps\" =>"),
         ];
+        // The Porch's card of the persons made: asked, and its « said » written off the window's thread.
+        assert!(!code.contains(&["fn persons_made(", "self: &Sioul"].concat()) && !code.contains(&["fn persons_made(", "&self"].concat()), "no synchronous reader");
+        assert!(code.contains("\"persons-made\" => Arc::new(crate::persons::made_card),"));
+        let said = code.split("    fn persons_made_said(&self) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        assert!(said.contains("form_writes.put(") && said.contains("crate::persons::made_said()"), "{said}");
+        let porch = std::fs::read_to_string(dir.join("qml/PorchPage.qml")).unwrap();
+        assert!(porch.contains("kind: \"persons-made\"") && !porch.contains("sioul.personsMade("), "the Porch asks it");
         for (gone, door, act) in doors {
             assert!(!code.contains(gone), "a synchronous door left: {gone}");
             assert!(now.contains(act), "{act}");
@@ -14599,6 +14588,8 @@ mod tests {
             ("AgendasSetup.qml", "setup.sioul.personAct(setup.personAsked, \"agenda-person\",", "token !== setup.personAsked"),
             ("NewAgendaForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
             ("SubscribeForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
+            ("ContactsPage.qml", "page.sioul.personAct(page.keepsAsked, \"keeps\",", "token !== page.keepsAsked"),
+            ("ContactsPage.qml", "page.sioul.personAct(ending.asked, \"end\",", "token !== ending.asked"),
         ] {
             let text = std::fs::read_to_string(dir.join("qml").join(page)).unwrap();
             assert!(text.contains(call) && text.contains(check), "{page} asks and hears its own answer");

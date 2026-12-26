@@ -684,6 +684,20 @@ Item {
             compare(mock.contactReadOnTheWindowsThread, 0, "the hours never read on the window's thread")
         }
 
+        // « What Sioul keeps… »'s files and page are made by the forms' thread (`personAct("keeps")`,
+        // review 63 R63-10): only its own answer is heard, its problem said in the status line.
+        function test_what_sioul_keeps_is_heard_on_its_own_answer() {
+            const page = createTemporaryObject(pageComponent, root, {})
+            page.keepsAsked = "person-keeps p-lea 1"
+            mock.thingWritten("another", JSON.stringify({ kind: "person", act: "keeps", problem: "elsewhere" }))
+            compare(mock.status, "", "another asker's answer")
+            compare(page.keepsAsked, "person-keeps p-lea 1")
+            mock.thingWritten("person-keeps p-lea 1", JSON.stringify({ kind: "person", id: "p-lea", act: "keeps", problem: "person-gone" }))
+            compare(mock.status, "person-gone")
+            compare(page.keepsAsked, "", "heard once")
+            mock.status = ""
+        }
+
         // A postal address on the card (review 67's note: AddressLine.qml went with the pane): by
         // the addresses' heading, its way there (« Itinéraire », a geo: link with the point the map
         // placed it at, else its words) and its two copies, on one line and as a block; on a card

@@ -286,9 +286,19 @@ Item {
     property var personsMade: []
     property bool personsMadeRead: false
 
+    // Asked off the window's thread (`persons-made`, `persons::made_card`; review 63 R63-10),
+    // shown when its answer comes, until it was read here.
+    readonly property Asked personsMadeAsk: Asked {
+        sioul: page.sioul
+        kind: "persons-made"
+        onArrived: text => {
+            if (!page.personsMadeRead)
+                page.personsMade = JSON.parse(text || "[]") || []
+        }
+    }
     function readPersonsMade() {
         if (!page.personsMadeRead)
-            page.personsMade = JSON.parse(page.sioul.personsMade() || "[]")
+            page.personsMadeAsk.again()
     }
     Timer {
         interval: 3000

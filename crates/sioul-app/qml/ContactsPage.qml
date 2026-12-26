@@ -986,13 +986,33 @@ Item {
                 page.sioul.status = page.sioul.text("folder-not-on-device")
                 return
             }
-            const made = JSON.parse(page.sioul.personKeeps(keepsFolder.person.id, folder) || "{}")
-            if (made.error) {
-                page.sioul.status = made.error
-                return
-            }
-            const failed = pdf.write(made.html, made.pdf)
-            page.sioul.status = failed !== "" ? page.sioul.textWith("invoice-not-written", "path", failed) : page.sioul.textWith("person-keeps-saved", "path", made.folder)
+            page.keepsAsks += 1
+            page.keepsAsked = "person-keeps " + keepsFolder.person.id + " " + page.keepsAsks
+            page.sioul.personAct(page.keepsAsked, "keeps", JSON.stringify({ id: keepsFolder.person.id, folder: folder }))
+        }
+    }
+    // Its files copied and its page made by the forms' thread (`personAct("keeps")`, review 63
+    // R63-10); its PDF written here on its own answer, what happened said in the status line.
+    property string keepsAsked: ""
+    property int keepsAsks: 0
+    function keepsHeard(token, text) {
+        if (token === "" || token !== page.keepsAsked)
+            return
+        page.keepsAsked = ""
+        const made = JSON.parse(text || "{}")
+        if (made.problem) {
+            page.sioul.status = made.problem
+            return
+        }
+        const failed = pdf.write(made.html, made.pdf)
+        page.sioul.status = failed !== "" ? page.sioul.textWith("invoice-not-written", "path", failed) : page.sioul.textWith("person-keeps-saved", "path", made.folder)
+    }
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            page.keepsHeard(token, answer)
         }
     }
 
@@ -1008,9 +1028,45 @@ Item {
                 property string folder: ""
                 property string problem: ""
 
+                // Written by the forms' thread (`personAct("end")`, review 63 R63-10), until its
+                // answer: « Ends » waits; another asker's answer is not this dialog's.
+                property string asked: ""
+                function save() {
+                    if (ending.asked !== "")
+                        return
+                    ending.problem = ""
+                    ending.asked = "person-end " + ending.person.id + " " + Date.now()
+                    page.sioul.personAct(ending.asked, "end", JSON.stringify({ id: ending.person.id, ending: JSON.stringify({ until: endDay.date, folder: ending.folder, take_out: takeOut.checked }) }))
+                }
+                function heard(token, text) {
+                    if (token === "" || token !== ending.asked)
+                        return
+                    ending.asked = ""
+                    const answer = JSON.parse(text || "{}")
+                    if (answer.problem) {
+                        ending.problem = answer.problem
+                        return
+                    }
+                    if (answer.saved > 0)
+                        page.sioul.status = page.sioul.textArgs("person-ends-saved", JSON.stringify({ n: answer.saved, path: ending.folder }))
+                    ending.close()
+                    household.reload()
+                    if (personLoader.item)
+                        (personLoader.item as PersonPage).reload()
+                }
+                readonly property Connections acted: Connections {
+                    target: page.sioul
+                    ignoreUnknownSignals: true
+
+                    function onThingWritten(token, answer) {
+                        ending.heard(token, answer)
+                    }
+                }
+
                 function ask(person) {
                     ending.person = person
                     ending.folder = ""
+                    ending.asked = ""
                     ending.problem = ""
                     endDay.date = ""
                     takeOut.checked = false
@@ -1093,20 +1149,9 @@ Item {
                         Button {
                             objectName: "personEndSave"
                             highlighted: true
+                            enabled: ending.asked === ""
                             text: page.sioul.text("person-ends")
-                            onClicked: {
-                                const answer = JSON.parse(page.sioul.endPerson(ending.person.id, JSON.stringify({ until: endDay.date, folder: ending.folder, take_out: takeOut.checked })) || "{}")
-                                if (answer.error) {
-                                    ending.problem = answer.error
-                                    return
-                                }
-                                if (answer.saved > 0)
-                                    page.sioul.status = page.sioul.textArgs("person-ends-saved", JSON.stringify({ n: answer.saved, path: ending.folder }))
-                                ending.close()
-                                household.reload()
-                                if (personLoader.item)
-                                    (personLoader.item as PersonPage).reload()
-                            }
+                            onClicked: ending.save()
                         }
                     }
                 }

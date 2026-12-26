@@ -1837,6 +1837,22 @@ mod tests {
         ask("r7", "make-person-of", serde_json::json!({ "name": " " }));
         assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
         assert_eq!(last().1["problem"].as_str(), Some(tr().text("person-no-name", None).as_str()));
+        // « What Sioul keeps… »: its page and where its PDF goes, given beside.
+        let out = own.root.join("keeps-acts");
+        ask("r8", "keeps", serde_json::json!({ "id": ivy, "folder": out.display().to_string() }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (_, answer, _) = last();
+        assert_eq!((answer["act"].as_str(), answer["problem"].as_str()), (Some("keeps"), Some("")), "{answer}");
+        assert!(answer["html"].as_str().is_some_and(|h| h.contains("Ivy")) && answer["pdf"].as_str().is_some_and(|p| p.ends_with(".pdf")) && answer["folder"].is_string(), "{answer}");
+        // « Ends… »: its day written; a day that does not read, said.
+        ask("r9", "end", serde_json::json!({ "id": ivy, "ending": serde_json::json!({ "until": "2026-12-01", "folder": "", "take_out": false }).to_string() }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (_, answer, _) = last();
+        assert_eq!((answer["act"].as_str(), answer["problem"].as_str(), answer["saved"].as_u64(), answer["taken_out"].as_u64()), (Some("end"), Some(""), Some(0), Some(0)), "{answer}");
+        assert_eq!(Persons::load(&Persons::default_path()).get(&ivy).and_then(|p| p.until).map(|d| d.to_string()).as_deref(), Some("2026-12-01"));
+        ask("r10", "end", serde_json::json!({ "id": ivy, "ending": serde_json::json!({ "until": "someday" }).to_string() }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert!(last().1["problem"].as_str().is_some_and(|p| !p.is_empty()), "a day that does not read, said");
         assert!(told.lock().unwrap().iter().all(|(_, _, thread)| *thread != here), "never on the thread that asked");
     }
 }
