@@ -456,7 +456,7 @@ impl Health {
                 .ok()
                 .and_then(|text| toml::from_str::<Health>(text).ok())
                 .map(|mut health| {
-                    health.other.retain(|key, _| !RETIRED.contains(&key.as_str()));
+                    health.other.retain(|key, _| !RETIRED.contains(&key));
                     (health, bytes)
                 })
                 .ok_or(Unsound::Unreadable),

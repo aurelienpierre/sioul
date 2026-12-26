@@ -1606,7 +1606,7 @@ impl Persons {
             .iter()
             .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
             // Someone deleted: by their record's two switches (`tie_health_open`, review 67 R67-6).
-            .filter(|a| a.person_id == ME || (a.person_id.is_empty() && agenda_key(a).is_empty()) || !self.tie_health_open(if a.person_id.is_empty() { agenda_key(a) } else { &a.person_id }, false))
+            .filter(|a| a.person_id == ME || (a.person_id.is_empty() && agenda_key(a).is_empty()) || !self.tie_health_open(if a.person_id.is_empty() { agenda_key(a) } else { a.person_id.as_str() }, false))
             .map(|a| a.id.clone())
             .collect()
     }
