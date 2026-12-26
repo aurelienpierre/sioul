@@ -27,7 +27,7 @@ These secure mailboxes exist because ordinary mail was not private enough for a 
 ## Pinning a site
 
 - **Usual sites ▾** opens the sites people usually keep, about 400 of them: for France, Canada (with Québec) and the United States (state by state where it matters), by group: offices, banks, energy, phone and internet; and, whatever your country, chats, video calls, social networks, dating. Each group starts with **All of them**, which pins the whole group at once; a site already pinned is ticked and left as it is. Elsewhere, pin your offices and your bank by hand.
-- **Pin a site** finds one by a word ("bank", "ameli", "chat"), in one country, one region or one type when you choose them, fills its name, address, type, categories and what it is for in one click, or takes any site by hand: a name and an address that begins with `https://`.
+- **Pin a site** opens a new site's card where you are, the cursor in its first line: a known site's name or a word of it ("ameli", "proton"), or any address that begins with `https://`. Enter pins it. A known site comes with its address, type, categories and what it is for; an address typed by hand is named by its site, and is for what its type is for. Another address is refused, and so is a site already pinned, each said in the status line.
 
 You log in once, on the site itself. Sioul keeps you logged in; it never stores the site's password itself.
 
@@ -57,7 +57,7 @@ The ⋮ of the site open, or a right click on any site of the list:
 - **Devices for calls…**: the camera, microphone and speaker that calls use, from your system's list;
 - **Move up**, **Move down**, **Link to…** a task, a note, a contact or a project;
 - **Choose a login…**, in the menu of the site open: any login of your Bitwarden vault ([below](#logins-from-bitwarden));
-- **Name and address…**: its name, its address, its type, your own categories ("Bank", "Health"), and **Opened for** one of your people, for an account you open for them ("Odile's ameli account"): it shows on their page ([Your people](contacts.md#household));
+- **Name and address…**: the site's card, where each field changes in place with **Undo**: its name, its address, its type and what it is for, then under **+ Detail** your own categories ("Bank", "Health"), **Opened for** one of your people, for an account you open for them ("Odile's ameli account": it shows on their page, [Your people](contacts.md#household)), the addresses whose mail announces its news, and its switches (the ones of this menu, **Its notifications at once**, **Reading the clipboard**, **Let it go after an hour hidden, to save memory**). **Open**, on its bar, opens the site; **Delete**, at its foot, removes it as **Remove this site** does, with **Undo**;
 - **Remove this site**: it leaves Sioul; nothing changes on the site itself.
 
 <figure markdown="span">

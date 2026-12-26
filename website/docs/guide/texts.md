@@ -43,7 +43,7 @@ A text is a thing of its own in Sioul, as a message is: you can make a task from
     - **An event**, titled the same way.
     - **A note**: one line saying whose text it is and when, then its words quoted.
     - **Their number, to your contacts**: a new contact with the number, when none of your contacts has it.
-    - **A payment, from what the text says**: the amount and the day read from its words, in a short form. It always asks you to check, since anyone can send a text under any name.
+    - **A payment, from what the text says**: a new movement's card where you are, the text's first words as its title and the text tied to it; you give the amount, since anyone can send a text under any name.
     - Any other kind Sioul keeps: a person, a project, a paper, a contract, a budget, a supply, a bookmark, a site.
 
     A text gives no mail address, so Add offers no message, client or invoice from it.

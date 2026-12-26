@@ -186,15 +186,15 @@ A contact is a card for reaching someone. A person is who your papers, your agen
 - **This is one of your people…**, on a contact's card, links that card to one of them.
 - **Sioul makes some by itself**, from what your agendas and papers named already: a child's agenda, a paper's holder. The Porch says once who it made, and from what. A wrong one is changed on its page.
 
-**A person's page** says who they are in one line, such as "Child · 12 · lives with you", then shows what is theirs.
+**A person's page** is their card: their name, who they are to you, their details, then what is theirs.
 
 | On the page | What it shows | How a thing becomes theirs |
 |---|---|---|
-| **Papers** | their papers, each with where it stands | **For**, in a paper's form |
+| **Papers** | their papers, each with where it stands | **For**, on a paper's card |
 | **Agendas** | their agendas; for a child, with **Who does what** | **Whose it is**, in the Agenda ⚙ |
 | **Contacts** | the cards that are them | **Link a card…** |
 | **Letters** | the paper letters addressed to them | **For…**, on a letter |
-| **Money** | the budgets and the sites you keep for them | **For**, in a budget's form; **Opened for**, in a site's **Name and address…** |
+| **Money** | the budgets and the sites you keep for them | **For**, on a budget's card; **Opened for**, on a site's card |
 
 ### A child's agenda {#a-childs-agenda}
 

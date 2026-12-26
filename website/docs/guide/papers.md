@@ -116,7 +116,7 @@ Then:
 - **See the scan**;
 - **A task for that date**: a task in your usual list, due that day, tied to the scan, such as "Pay Eau Exemple €86.40", from the sender's name and the amount;
 - **Into the agenda**, for an appointment;
-- **A payment…**: a payment in your budgets, its form filled from what the letter says ([Mail about money](budgets.md#mail-about-money));
+- **A payment…**: a payment in your budgets, its card filled from what the letter says ([Mail about money](budgets.md#mail-about-money));
 - **For…**: whom it is for, when it is one of your people: its address block's name is read ("For Léa"), and you can tick others;
 - **Tags…**: your own words for it, as a paper's (a filed letter has **Tags…** too, beside **See the scan**);
 - the project it belongs to;
