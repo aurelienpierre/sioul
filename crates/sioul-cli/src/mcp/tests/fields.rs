@@ -1141,6 +1141,48 @@ fn a_value_changed_through_mcp_keeps_its_line_s_words() {
     let _ = std::fs::remove_file(&file);
 }
 
+/// Web addresses and categories, written whole by value, given through `update_contact` with the
+/// lists as `get_contact` read them (`was`, review 72 R72-N1): refused, nothing written, once
+/// another device changed that list; read again, written; without `was`, written as given, as
+/// before; `was` of a field that is no such list refused.
+#[test]
+fn a_list_given_with_its_read_is_refused_once_changed_elsewhere() {
+    let _home = super::home_lock();
+    let _home_dirs = home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let file = book.dir.join("zz-fields-lists.vcf");
+    let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-fields-lists\r\nFN:Zz Fields Lists\r\nN:Lists;Zz Fields;;;\r\nURL:https://example.org/a\r\nCATEGORIES:Amis\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+    vdir::write_item(&file, card).unwrap();
+    let uri = "sioul:contact/zz-fields-lists";
+    let read = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    assert_eq!((read["urls"].clone(), read["categories"].clone()), (json!(["https://example.org/a"]), json!(["Amis"])));
+    // Another device adds a web address and a category after get_contact read the card.
+    let elsewhere = card.replace("CATEGORIES:Amis", "URL:https://example.org/z\r\nCATEGORIES:Amis,Club");
+    vdir::write_item(&file, &elsewhere).unwrap();
+    for (field, value) in [("urls", json!(["https://example.org/a", "https://example.org/b"])), ("categories", json!(["Amis", "Voisins"]))] {
+        let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { field: value }, "was": { field: read[field].clone() } }));
+        assert_eq!(refused["isError"], true, "{field}: {refused}");
+        assert!(text(&refused).contains("get_contact"), "{}", text(&refused));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), elsewhere, "{field}: nothing written");
+    }
+    // Read again: written over the list as it is now.
+    let fresh = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "urls": ["https://example.org/a", "https://example.org/z", "https://example.org/b"] }, "was": { "urls": fresh["urls"].clone() } }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    assert_eq!(sioul_core::contacts::card_fields(&std::fs::read_to_string(&file).unwrap())["urls"], json!(["https://example.org/a", "https://example.org/z", "https://example.org/b"]));
+    // Without `was`: written as given, as before.
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "categories": ["Amis"] } }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    assert_eq!(sioul_core::contacts::card_fields(&std::fs::read_to_string(&file).unwrap())["categories"], json!(["Amis"]));
+    // `was` of a field that is no list written whole: refused.
+    let before = std::fs::read_to_string(&file).unwrap();
+    let wrong = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "notes": "x" }, "was": { "notes": "y" } }));
+    assert_eq!(wrong["isError"], true, "{wrong}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written");
+    let _ = std::fs::remove_file(&file);
+}
+
 /// What a card's `fields` refuse, nothing written: a card kept from agents
 /// (a closed project's client), a read-only field (its reason), a mark
 /// other than an organisation's, a birthday that is no day, a card left with

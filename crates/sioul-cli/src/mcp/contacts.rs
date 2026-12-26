@@ -620,6 +620,21 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     if card.book.read_only || vdir::address_book_read_only(&card.path) == Some(true) {
         return Err(s.tr.text("contact-read-only", None));
     }
+    // Web addresses and categories, written whole by value, given with the lists as get_contact
+    // read them (`was`): refused when the text the write goes over no longer says them, nothing
+    // written, as the window's card refuses them (`contacts::list_changed`, review 72 R72-N1).
+    // Without `was`: by value, as before.
+    if let Some(was) = args.raw("was").filter(|w| !w.is_null()) {
+        let was = was.as_object().ok_or("“was” is {urls, categories}: the lists as get_contact gave them.")?;
+        for (field, read) in was {
+            if !matches!(field.as_str(), "urls" | "categories") {
+                return Err(format!("“was” takes “urls” and “categories”, not “{}”.", one_line(field)));
+            }
+            if contacts::list_changed(&card.text, field, read) {
+                return Err(format!("{} Nothing was written: read it again with get_contact.", s.tr.text(contacts::CHANGED_SINCE, None)));
+            }
+        }
+    }
     let name = asked.edit.as_ref().map_or_else(|| card.contact.name.clone(), ContactEdit::name_or_parts);
     // The card's text, each part as the window writes it: its e-mails, numbers and addresses given
     // with what they were read as, line by line as the card writes them (`with_entries`).

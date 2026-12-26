@@ -1394,13 +1394,17 @@ pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<
 /// as `card_fields` reads them (each once, `category_key`), web addresses trimmed, in their
 /// order. No `read` (an agent that gives none), or any other field: `with_field` as before.
 pub fn with_field_as_read(text: &str, field: &str, value: &serde_json::Value, read: Option<&serde_json::Value>) -> Result<Option<String>, String> {
-    if let Some(read) = read.filter(|r| !r.is_null())
-        && let Some(now) = list_now(text, field)
-        && list_read(field, read) != now
-    {
+    if read.is_some_and(|read| list_changed(text, field, read)) {
         return Err(CHANGED_SINCE.to_string());
     }
     with_field(text, field, value)
+}
+
+/// Whether `text` no longer says a list the card writes whole by value (`urls`, `categories`) as
+/// it was read (`read`); false for every other field, and for no list as read (null). What
+/// `with_field_as_read` refuses, and MCP's `update_contact` with its `was`.
+pub fn list_changed(text: &str, field: &str, read: &serde_json::Value) -> bool {
+    !read.is_null() && list_now(text, field).is_some_and(|now| list_read(field, read) != now)
 }
 
 /// A list the card writes whole by value as `text` says it (`card_fields`' `urls`, `categories`);

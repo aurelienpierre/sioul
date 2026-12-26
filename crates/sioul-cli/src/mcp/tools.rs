@@ -2941,6 +2941,7 @@ pub const TOOLS: &[Tool] = &[
                     "contact": { "type": "string", "description": "Its address, sioul:contact/<UID>, or its UID." },
                     "fields": super::fields::schema("contact"),
                     "confirm": { "type": "boolean", "description": "Move it to `book` even though that book would not keep everything it holds, or it changes who reaches the person." },
+                    "was": { "type": "object", "description": "The web addresses and categories as get_contact gave them, beside new ones in `fields`: refused, nothing written, when another device changed that list since (read it again). Without it, each list is written as given.", "properties": { "urls": { "type": "array", "items": { "type": "string" } }, "categories": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
                 }),
                 &["contact", "fields"],
             )
