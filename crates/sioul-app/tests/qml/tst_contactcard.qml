@@ -1062,6 +1062,79 @@ Item {
             compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://b.example.orgy", "https://c.example.org"]))
         }
 
+        // Review 72 R72-1, probe (b): « x » typed in b while another device makes a a2, then a
+        // clicked: refused, the words go, the card waits on no row; the phone's next change is
+        // shown at once, and words then typed in a are written over the list as read.
+        function test_a_refused_line_left_waits_on_nothing() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            urls(["https://a2.example.org", "https://b.example.org"])
+            wait(50)
+            compare(b.text, "https://b.example.orgx", "not refilled while typing")
+            const a = root.named(card, "thingLine-urls-0")
+            mouseClick(a)
+            verify(a.activeFocus, "the caret where the click put it")
+            compare(mock.changes.length, 0, "nothing written")
+            compare(mock.status, "card-changed-since")
+            compare(card.typing, null, "the card waits on no row")
+            compare([a.text, b.text], ["https://a2.example.org", "https://b.example.org"], "shown as read, the words gone")
+            // a left without typing; the phone's next change: shown at once.
+            a.focus = false
+            urls(["https://a3.example.org", "https://b.example.org"])
+            tryCompare(a, "text", "https://a3.example.org")
+            compare(mock.changes.length, 0)
+            // Typed in a and left: written over the list as read.
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_Y)
+            a.focus = false
+            compare(mock.changes.length, 1)
+            compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://a3.example.orgy", "https://b.example.org"]))
+            compare(card.typing, null)
+        }
+
+        // Review 72 R72-N2: words typed in a new line while another device appends a line are
+        // never written over that line: refused at Enter (the field's count changed), nothing
+        // sent, the line appended shown; Enter again sends nothing.
+        function test_a_new_line_typed_never_goes_over_a_line_appended() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-0") !== undefined, 2000, "the card read")
+            root.named(root.named(card, "thingBlock-urls"), "thingAddLine").clicked()
+            tryVerify(() => root.named(card, "thingLine-urls-1") !== undefined && root.named(card, "thingLine-urls-1").activeFocus, 2000, "a line added, the caret in it")
+            keyClick(Qt.Key_N)
+            compare(root.named(card, "thingLine-urls-1").text, "n")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://z.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            wait(50)
+            compare(card.thing.record.urls.length, 1, "not shown while words are typed")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never written over the line appended")
+            tryVerify(() => card.thing.record.urls.length === 2, 2000)
+            wait(50)
+            compare(root.named(card, "thingLine-urls-1").text, "https://z.example.org", "the line appended shown as read")
+            keyClick(Qt.Key_Return)
+            wait(50)
+            compare(mock.changes.length, 0, "Enter again sends nothing")
+            compare(root.named(card, "thingLine-urls-1").text, "https://z.example.org")
+            compare(mock.status, "card-changed-since", "said: the words went")
+        }
+
         // Review 70 R70-2: an address typed then put back as it was writes nothing and leaves
         // nothing behind; once another device changed it and the card read it again, a letter
         // added is sent over the address as read again (its `was` the new one), never refused for

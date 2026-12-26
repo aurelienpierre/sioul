@@ -196,7 +196,7 @@ CardFrame {
     // their write against (`typedEnds`).
     function typingBegins(field, index, part) {
         const typed = card.typing
-        if (typed !== null && typed.field === field && typed.index === index)
+        if (typed !== null && typed.field === field && typed.index === index && typed.part === (part || ""))
             return
         const read = card.valueOf(field)
         card.typing = { field: field, index: index, part: part || "", read: read, begun: card.lineAt(read, index) }
@@ -209,15 +209,18 @@ CardFrame {
         return value === undefined ? null : value
     }
 
-    // Words typed in row `index` of `field` written (`changed`) or left as they were: the card's
-    // reads wait no more. Their write is refused when the card was read again meanwhile with
-    // that field changed (another device's change, a hand's edit): nothing is written, the card
-    // shows the field as read, and says so. The words stay in their row when it still holds the
-    // same line (a new line's, while the field keeps its count), else they go: never given to
+    // Words typed in row `index` of `field` (`part`: an entry's part, a line's label) written
+    // (`changed`) or left as they were: the card's reads wait no more. Their write is refused
+    // when the card was read again meanwhile with that field changed (another device's change, a
+    // hand's edit): nothing is written, the card shows the field as read, and says so. The words
+    // stay in their row only when Enter ended them (`still`: the row keeps the caret) and it
+    // still holds the same line (a new line's, while the field keeps its count): typing goes on
+    // there. Left (Tab, a click, the card closed), they go and no row takes the caret back, so
+    // that the card never waits on a row nobody types in (review 72 R72-1); never given to
     // another line (review 70 R70-1). True: refused, nothing to write.
-    function typedEnds(field, index, words, changed) {
+    function typedEnds(field, index, part, words, changed, still) {
         const typed = card.typing
-        if (typed === null || typed.field !== field || typed.index !== index)
+        if (typed === null || typed.field !== field || typed.index !== index || typed.part !== (part || ""))
             return false
         card.typing = null
         const parked = card.parked === null ? null : JSON.parse(card.parked)
@@ -227,14 +230,25 @@ CardFrame {
             return false
         }
         const now = card.lineAt(fresh, index)
-        const kept = typed.begun === null ? Array.isArray(fresh) && Array.isArray(typed.read) && fresh.length === typed.read.length : now !== null && card.canonical(now) === card.canonical(typed.begun)
+        const kept = still === true && (typed.begun === null ? Array.isArray(fresh) && Array.isArray(typed.read) && fresh.length === typed.read.length : now !== null && card.canonical(now) === card.canonical(typed.begun))
         card.sioul.status = card.sioul.text(kept ? "card-changed-since-kept" : "card-changed-since")
+        if (!kept && card.focusLine !== null && card.focusLine.field === field && card.focusLine.index === index)
+            card.focusLine = null
         card.giveBack = kept ? { field: field, index: index, part: typed.part, words: words } : null
         card.unpark()
         card.giveBack = null
         if (kept)
             card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now }
         return true
+    }
+
+    // Whether a read held back while words are typed (`parked`) changed `field` from what the
+    // card shows: a write of it from the card would go over that change.
+    function changedWhileTyping(field) {
+        if (card.parked === null)
+            return false
+        const parked = JSON.parse(card.parked)
+        return card.canonical(card.valueIn(parked.record || null, field)) !== card.canonical(card.valueOf(field))
     }
 
     // The words a refused write left for row `index` of `field` (`part`), once: null when none.
@@ -494,6 +508,15 @@ CardFrame {
     function change(spot, value, confirmed) {
         if (!card.there)
             return
+        // A read held back while words are typed (`parked`) that changed this field: nothing is
+        // written from what the card showed before it; said, and the read shown once nothing is
+        // typed (review 72 R72-1). Every write of the card goes through here.
+        if (!card.making && card.changedWhileTyping(spot.field)) {
+            card.sioul.status = card.sioul.text("card-changed-since")
+            if (card.typing === null)
+                card.unpark()
+            return
+        }
         // A contact into another book: what that book would lose or change asked first, as the
         // Contacts page's chooser asked it; moved once said yes, or when there is nothing to say.
         if (card.kind === "contact" && spot.field === "book" && !card.making && confirmed !== true && value !== card.valueOf("book")) {
@@ -515,6 +538,13 @@ CardFrame {
             held[spot.field] = value
             card.held = held
             return
+        }
+        // The read held back says this field as the card had it: it says it as written now, so
+        // that showing it later never shows the field as it was before this change.
+        if (card.parked !== null) {
+            const parked = JSON.parse(card.parked)
+            if (parked.record)
+                card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }) }))
         }
         card.tokens += 1
         card.sioul.changeThing("thing-" + card.tokens + "-" + Date.now(), card.kind, card.thing.id, spot.field, JSON.stringify(value))
@@ -1819,8 +1849,9 @@ CardFrame {
                         if (!row.alive || !editor.spot || lines.itemAt(row.index) !== row)
                             return
                         const changed = row.fresh ? !row.sent && line.text.trim() !== "" : line.text !== line.held
-                        // Refused as changed meanwhile: its words stay, or the line shows as read.
-                        if (card.typedEnds(editor.spot.field, row.index, line.text, changed)) {
+                        // Refused as changed meanwhile: its words stay while Enter keeps the caret
+                        // in it, or the line shows as read.
+                        if (card.typedEnds(editor.spot.field, row.index, "", line.text, changed, line.activeFocus)) {
                             if (card.typing === null)
                                 line.load()
                             return
@@ -2011,7 +2042,7 @@ CardFrame {
                                         if (!editor.spot || entries.itemAt(entryRow.index) !== entryRow)
                                             return
                                         const changed = item.text !== item.loaded
-                                        if (card.typedEnds(editor.spot.field, entryRow.index, item.text, changed)) {
+                                        if (card.typedEnds(editor.spot.field, entryRow.index, part.name, item.text, changed, item.activeFocus)) {
                                             if (card.typing === null)
                                                 item.load()
                                             return

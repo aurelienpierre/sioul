@@ -677,6 +677,101 @@ Item {
             mock.personsChanged()
         }
 
+        // Review 72 R72-1: a number typed, refused as changed meanwhile, then left by a click on
+        // another line rather than Enter: its words go, the card waits on no row, the next read
+        // is shown at once, and a label then typed sends the numbers as read, the one another
+        // device added included (`reaches_written` would take out a number the list lacks).
+        function test_a_refused_number_left_lets_the_card_read_again() {
+            const kept = mock.records
+            const lea = phones => {
+                const persons = Object.assign({}, mock.records)
+                persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
+                mock.records = persons
+                mock.personsChanged()
+            }
+            const one = { id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }
+            const two = { id: "ph2", label: "mobile", value: "+33 6 00 00 00 02" }
+            const nine = { id: "ph9", label: "mobile", value: "+33 4 00 00 00 09" }
+            lea([one, two])
+            openPerson("p-lea")
+            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === two.value, 2000)
+            mock.changes = []
+            mock.status = ""
+            const second = find(person, "thingLine-phones-1")
+            second.forceActiveFocus()
+            second.cursorPosition = second.text.length
+            keyClick(Qt.Key_4)
+            // Another device changes the first number, the count kept.
+            const changed = Object.assign({}, one, { value: "+33 6 00 00 00 11" })
+            lea([changed, two])
+            wait(50)
+            compare(second.text, "+33 6 00 00 00 024", "not refilled while typing")
+            // A click on the first number: refused, the words go, nothing waits.
+            const first = find(person, "thingLine-phones-0")
+            mouseClick(first)
+            verify(first.activeFocus, "the caret where the click put it")
+            compare(mock.changes.length, 0, "nothing written")
+            compare(mock.status, "card-changed-since")
+            compare(person.card.typing, null, "the card waits on no row")
+            compare(person.card.parked, null, "the read shown")
+            compare(second.text, two.value, "the number shown as read, the words gone")
+            compare(first.text, changed.value)
+            // Another device adds a number: shown at once.
+            lea([changed, two, nine])
+            tryVerify(() => person.card.thing.record.phones.length === 3, 2000, "read at once")
+            wait(50)
+            compare(find(person, "thingLine-phones-2").text, nine.value)
+            // A label typed for the first number: the numbers sent as read, the third kept.
+            const label = find(person, "thingLineLabel-phones-0")
+            label.editText = "Bureau"
+            label.accepted()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value.map(p => p.id), ["ph1", "ph2", "ph9"], "another device's number kept")
+            compare(mock.changes[0].value[0].label, "Bureau")
+            compare(mock.changes[0].value[0].value, changed.value)
+            mock.records = kept
+            mock.personsChanged()
+        }
+
+        // Review 72 R72-1, every write of the card: while a read waits for words typed in a line,
+        // a write of a field that read changed is refused, nothing sent, and said; a field it did
+        // not change is written, and the read held back then says it as written.
+        function test_no_write_goes_over_a_read_held_back() {
+            const kept = mock.records
+            openPerson("p-lea")
+            mock.changes = []
+            mock.status = ""
+            const line = find(person, "thingLine-phones-0")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_5)
+            // Another device changes the e-mail address: the read waits.
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { emails: [{ id: "em1", label: "personal", value: "lea@example.net" }] })
+            mock.records = persons
+            mock.personsChanged()
+            tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.emails[0].value === "lea@example.net", 2000, "the read waits")
+            compare(person.card.thing.record.emails[0].value, "lea@example.org", "not shown while words are typed")
+            const emails = person.card.spots.find(s => s.field === "emails")
+            person.card.change(emails, [{ id: "em1", label: "personal", value: "lea@example.com" }])
+            compare(mock.changes.length, 0, "never written over the change held back")
+            compare(mock.status, "card-changed-since")
+            compare(person.card.typing.field, "phones", "the number's words still typed")
+            const full = person.card.spots.find(s => s.field === "full_name")
+            person.card.change(full, "Léa Martin-Exemple")
+            compare(mock.changes.length, 1, "a field the read did not change: written")
+            compare(mock.changes[0].field, "full_name")
+            compare(JSON.parse(person.card.parked).record.full_name, "Léa Martin-Exemple", "the read held back says it as written")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "the number written")
+            compare(mock.changes[1].field, "phones")
+            compare(mock.changes[1].value[0].value, "+33 6 00 00 00 025")
+            compare(person.card.thing.record.emails[0].value, "lea@example.net", "the read shown")
+            compare(person.card.thing.record.full_name, "Léa Martin-Exemple")
+            mock.records = kept
+            mock.personsChanged()
+        }
+
         // Their phones, e-mail addresses and places are the card's own blocks, each line written
         // alone by the card (`changeThing`), its id and label kept (card-unity step 13d).
         function test_a_person_s_details_are_their_card_s_lines() {
