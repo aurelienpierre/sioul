@@ -513,18 +513,23 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
         }
         // That field alone through the card's own writer (`contacts::with_field`), every other
         // line as read; its book a move; its key as it is now.
-        "contact" => {
-            let written = crate::contactcard::write_field(id, field, value).map(|(now, accounts)| {
-                for account in &accounts {
-                    crate::pim::nudge(shared, account);
-                }
-                now
-            });
-            crate::pim::show_pim(qt, shared);
-            Some(written)
-        }
+        "contact" => Some(contact_written(qt, shared, id, field, value).map(|(now, _)| now)),
         _ => None,
     }
+}
+
+/// A contact's field written by its card's own writer (`contactcard::write_field`), its accounts'
+/// sync run, the window told: its key as it is now, and its file's text before and after, which
+/// its « Annuler » puts back whole (`contactcard::Kept`, review 66 R66-2).
+fn contact_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &str, value: &Value) -> Result<(String, Option<crate::contactcard::Kept>), String> {
+    let written = crate::contactcard::write_field(id, field, value).map(|(now, accounts, kept)| {
+        for account in &accounts {
+            crate::pim::nudge(shared, account);
+        }
+        (now, kept)
+    });
+    crate::pim::show_pim(qt, shared);
+    written
 }
 
 /// A thing made by its card taken back (its Undo): what went wrong, else "". `taken`: what a
@@ -1177,9 +1182,19 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     }
     // A supply's own fields: what had no value is taken out by the Undo (review 34 R34-6).
     let before = if kind == "supply" && field == "fields" { crate::supplies::fields_before(&before, &value) } else { before };
-    let now = match write_field(qt, shared, kind, id, field, &value) {
-        Some(written) => written?,
-        None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
+    // A contact's card keeps its file's text as it was: its « Annuler » puts that text back
+    // whole, never the field written again over the card (review 66 R66-2).
+    let mut kept = None;
+    let now = match kind {
+        "contact" => {
+            let (now, text) = contact_written(qt, shared, id, field, &value)?;
+            kept = text;
+            now
+        }
+        _ => match write_field(qt, shared, kind, id, field, &value) {
+            Some(written) => written?,
+            None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
+        },
     };
     // Its writer offered its own « Annuler » (a movement's files put back whole).
     if OWN_UNDO.contains(&kind) {
@@ -1190,26 +1205,62 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     let (kind, back_id, field) = (kind.to_string(), now.clone(), field.to_string());
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Written back by the forms' thread too: Undo runs on the window's.
-        put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone());
+        match &kept {
+            Some(kept) => put_text_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), kept.clone()),
+            None => put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone()),
+        }
         String::new()
     });
     Ok(now)
 }
 
-/// A field's value before a change written back (its Undo), on the forms' thread.
+/// A field's value before a change written back (its Undo), on the forms' thread. Its answer
+/// says the thing's id as written (`now`): a contact moved back to its book is in another file,
+/// which its card and its page follow (review 66 R66-6).
 fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field: String, before: Value) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
         "formwrites",
         Box::new(move || {
-            let problem = match write_field(&qt, &shared, &kind, &id, &field, &before) {
-                Some(written) => written.err().unwrap_or_default(),
-                None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))).err().unwrap_or_default(),
+            let written = match write_field(&qt, &shared, &kind, &id, &field, &before) {
+                Some(written) => written,
+                None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))),
+            };
+            let (now, problem) = match written {
+                Ok(now) => (now, String::new()),
+                Err(problem) => (id.clone(), problem),
             };
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = json!({ "kind": kind, "id": id, "field": field, "problem": problem }).to_string();
+            let answer = json!({ "kind": kind, "id": id, "now": now, "field": field, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+        }),
+    );
+}
+
+/// A contact's field change taken back (its « Annuler », review 66 R66-2), on the forms' thread:
+/// its card's text as it was, byte for byte, while its file holds what the change wrote
+/// (`contactcard::put_back`); changed since, nothing is written and the status line says so.
+fn put_text_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field: String, kept: crate::contactcard::Kept) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let problem = match crate::contactcard::put_back(&kept) {
+                Ok(accounts) => {
+                    for account in &accounts {
+                        crate::pim::nudge(&shared, account);
+                    }
+                    String::new()
+                }
+                Err(problem) => problem,
+            };
+            crate::pim::show_pim(&qt, &shared);
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": kind, "id": id, "now": id, "field": field, "problem": problem }).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
         }),
     );
@@ -1894,7 +1945,7 @@ mod tests {
         }
         let source = include_str!("things.rs");
         let code = source.split("#[cfg(test)]").next().unwrap();
-        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "pub(crate) fn remove(", "fn put_back("] {
+        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "pub(crate) fn remove(", "fn put_back(", "fn put_text_back("] {
             let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
             assert!(body.contains("form_writes") && body.contains("queue.put("), "{public}: {body}");
         }
@@ -2279,6 +2330,28 @@ mod tests {
         let card = include_str!("contactcard.rs");
         let remove = card.split("pub(crate) fn remove(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(remove.contains("crate::mail::schedule_removal(") && !remove.contains("remove_item") && !remove.contains("write_item"), "{remove}");
+    }
+
+    /// A contact's change is taken back by its card's text as it was (review 66 R66-2): its change
+    /// keeps the file's text (`contact_written`), and its « Annuler » puts that text back on the
+    /// forms' thread (`put_text_back` → `contactcard::put_back`), never the field written again
+    /// over the card. Every other type's Undo writes its field back, and says the thing's id as
+    /// written, which a contact's book moved back needs (R66-6): its card and its page follow it.
+    #[test]
+    fn a_contact_s_undo_puts_its_card_s_text_back() {
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = |name: &str| code.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let change = body("fn changed(");
+        assert!(change.contains("\"contact\" => {\n            let (now, text) = contact_written(") && change.contains("Some(kept) => put_text_back(") && change.contains("None => put_back("), "{change}");
+        let back = body("fn put_text_back(");
+        assert!(back.contains("crate::contactcard::put_back(&kept)") && !back.contains("write_field("), "{back}");
+        assert!(body("fn write_field(").contains("\"contact\" => Some(contact_written("), "one writer for the card's change and its move back");
+        let put = body("fn put_back(");
+        assert!(put.contains("\"now\": now") && put.contains("Ok(now) => (now, String::new())"), "{put}");
+        let card = include_str!("../qml/ThingCard.qml").split("    function written(answer) {").nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
+        assert!(card.contains("card.thingId = read.now"), "{card}");
+        let page = include_str!("../qml/ContactsPage.qml").split("function onThingWritten(token, answer) {").nth(1).unwrap().split("\n        }\n").next().unwrap().to_string();
+        assert!(page.contains("page.openKey = read.now"), "{page}");
     }
 
     /// A movement on the side card (card-unity step 11): its line gives its amount and its day,

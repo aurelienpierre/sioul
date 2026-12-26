@@ -729,6 +729,25 @@ Item {
             verify(!shown(one, "thingPill-book"), "one book: no pill")
         }
 
+        // A move into another book taken back by « Annuler » (review 66 R66-6): the backend's answer
+        // (no token: the Undo's) says the file the card is in now, back in its book; the card and
+        // the page follow it, and the card shows the contact, never « gone ».
+        function test_a_move_taken_back_follows_the_card() {
+            const back = "/books/jeanne-back.vcf"
+            const before = root.cards
+            root.cards = before.concat([Object.assign({}, root.jeanne, { key: back })])
+            try {
+                const page = opened(root.jeanne)
+                mock.thingWritten("", JSON.stringify({ kind: "contact", id: root.jeanne.key, now: back, field: "book", problem: "" }))
+                compare(page.openKey, back, "the page follows")
+                tryVerify(() => page.card().there && page.card().thing.id === back, 2000, "the card reads the file it is in now")
+                compare(page.card().thing.title, "Jeanne Exemple")
+                verify(page.card().thing.problem === undefined, "never gone")
+            } finally {
+                root.cards = before
+            }
+        }
+
         // « Nouveau ▸ Contact », a call's number, « Ajouter… »: a new contact's card where you are
         // (the window's card host), never the page's own form.
         function test_a_new_contact_opens_where_you_are() {

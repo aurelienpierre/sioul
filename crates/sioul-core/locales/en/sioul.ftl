@@ -4399,6 +4399,7 @@ task-move-ask = { $place } would not keep: { $list }. Move it all the same?
 contact-moved = Contact moved.
 contact-gone = This contact is gone.
 contact-read-only = This contact can only be read here.
+contact-changed-since = This contact changed since, on another device or by hand: it stays as it is now.
 contact-book-move-ask = { $place } would not keep: { $list }. Move it all the same?
 contact-book-gone = The address book chosen is no longer here: choose another one.
 contact-book-closed = { $book } cannot take a new contact here: choose another address book.

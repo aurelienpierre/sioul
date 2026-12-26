@@ -79,24 +79,52 @@ pub(crate) fn read(key: &str) -> Result<Value, String> {
     Ok(record)
 }
 
+/// What one field's write changed in its card's file, for its « Annuler » (review 66 R66-2): the
+/// file, its text before, and its text as the write left it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Kept {
+    pub(crate) path: PathBuf,
+    pub(crate) before: String,
+    pub(crate) after: String,
+}
+
 /// One field of the card written alone, every other line as its file holds it: the card's key
-/// as it is now (another book's file once moved) and the accounts whose sync is to run (none
-/// when nothing was written). Refused on a card of a book you only read.
-pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(String, Vec<String>), String> {
+/// as it is now (another book's file once moved), the accounts whose sync is to run (none when
+/// nothing was written), and the file's text before and after for « Annuler » (`Kept`: none
+/// when nothing was written, nor for a move, which a move back takes back). Refused on a card
+/// of a book you only read.
+pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(String, Vec<String>, Option<Kept>), String> {
     let (path, book, text) = opened(key)?;
     if read_only(&path, &book) {
         return Err(tr().text("contact-read-only", None));
     }
     if field == "book" {
-        return moved(&path, value.as_str().unwrap_or_default().trim());
+        return moved(&path, value.as_str().unwrap_or_default().trim()).map(|(now, accounts)| (now, accounts, None));
     }
     match contacts::with_field(&text, field, value)? {
         Some(written) => {
             vdir::write_item(&path, &written)?;
-            Ok((key.to_string(), crate::pim::account_of(&path).into_iter().collect()))
+            let accounts = crate::pim::account_of(&path).into_iter().collect();
+            // As the file reads now: what « Annuler » must find there to put the text back.
+            let after = crate::files::read_to_string(&path).unwrap_or(written);
+            Ok((key.to_string(), accounts, Some(Kept { path, before: text, after })))
         }
-        None => Ok((key.to_string(), Vec::new())),
+        None => Ok((key.to_string(), Vec::new(), None)),
     }
+}
+
+/// A field's write taken back (its « Annuler », review 66 R66-2): the card's text as it was before
+/// it, byte for byte (its PREF, parameters, groups, an address's parts and its name line, as
+/// MCP's Undo puts a whole file back), never the field written again over the card; only while
+/// its file still holds what that write left. Changed since (a sync, another device, by hand):
+/// nothing is written, and it says so. The accounts whose sync is to run.
+pub(crate) fn put_back(kept: &Kept) -> Result<Vec<String>, String> {
+    let now = crate::files::read_to_string(&kept.path).map_err(|_| tr().text("contact-gone", None))?;
+    if now != kept.after {
+        return Err(tr().text("contact-changed-since", None));
+    }
+    vdir::write_item(&kept.path, &kept.before)?;
+    Ok(crate::pim::account_of(&kept.path).into_iter().collect())
 }
 
 /// The books a card's « Carnet » offers ([{value: place, word}]): those it can go into, as the
@@ -316,7 +344,7 @@ mod tests {
             // As the card sends it: a flag ticked or not (the office mark), any other value as held.
             let held = if spot.editor == sioul_core::sheets::Editor::Flag { json!(record[spot.field] == spot.on()) } else { record[spot.field].clone() };
             let sent = crate::things::value_for(spot, &held).unwrap();
-            assert_eq!(write_field(&key, spot.field, &sent).unwrap(), (key.clone(), Vec::new()), "{} written back as read", spot.field);
+            assert_eq!(write_field(&key, spot.field, &sent).unwrap(), (key.clone(), Vec::new(), None), "{} written back as read", spot.field);
             assert_eq!(std::fs::read_to_string(&file).unwrap(), RICH, "{}: the file byte for byte", spot.field);
         }
         assert_eq!(uri_of(&key), sioul_core::links::contact_uri("zz-card-rich"));
@@ -341,6 +369,66 @@ mod tests {
         assert!(write_field(&key, "notes", &json!("x")).is_err() && removable(&key).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), after, "nothing written");
         let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A field's « Annuler » puts the card's text back byte for byte (review 66 R66-2): the office
+    /// mark's ✕ on a 3.0 card (Apple's mark, its name in its organisation, `N:;;;;`) and on a 4.0
+    /// card (`KIND:org`), an address changed (its post-office box, extended line and LABEL), a
+    /// number changed (its PREF and X- parameters). Changed since its write (a sync): refused,
+    /// said, nothing written. A move into another book taken back by a move back: the card in its
+    /// book again, its text as it was, under the key the move back gives, which the card follows
+    /// (R66-6); the key it had before is gone.
+    #[test]
+    fn a_field_s_undo_puts_the_card_back_byte_for_byte() {
+        let book = book("zz-card-back");
+        let sheet = sioul_core::sheets::sheet("contact").unwrap();
+        let spot = |field: &str| sheet.spots.iter().find(|s| s.field == field).unwrap();
+        let three = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-back-3\r\nFN:Cabinet Exemple\r\nORG:Cabinet Exemple\r\nN:;;;;\r\nX-ABShowAs:COMPANY\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+        let four = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-back-4\r\nKIND:org\r\nFN:Cabinet Exemple\r\nORG:Cabinet Exemple\r\nN:;;;;\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+        let office_off = |_: &Value| json!(false);
+        let address = |record: &Value| {
+            let mut all = record["addresses"].clone();
+            all[0]["value"] = json!("BP 12\nBât. B\n2 rue de l'Exemple\n69000 Lyon\nRhône\nFrance");
+            all
+        };
+        let number = |record: &Value| {
+            let mut all = record["phones"].clone();
+            all[0]["value"] = json!("+33 6 00 00 00 09");
+            all
+        };
+        let cases: [(&str, &str, &str, &dyn Fn(&Value) -> Value); 4] = [("office-3", three, "kind", &office_off), ("office-4", four, "kind", &office_off), ("address", RICH, "addresses", &address), ("number", RICH, "phones", &number)];
+        for (name, text, field, change) in cases {
+            let file = book.dir.join(format!("{name}.vcf"));
+            vdir::store_item(&file, text).unwrap();
+            let key = file.display().to_string();
+            let sent = crate::things::value_for(spot(field), &change(&read(&key).unwrap())).unwrap();
+            let (now, _, kept) = write_field(&key, field, &sent).unwrap();
+            let kept = kept.unwrap_or_else(|| panic!("{name}: written"));
+            assert_eq!((now.as_str(), kept.before.as_str()), (key.as_str(), text), "{name}");
+            assert_ne!(std::fs::read_to_string(&file).unwrap(), text, "{name}: changed");
+            put_back(&kept).unwrap();
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{name}: byte for byte");
+            // Changed since its write (a sync wrote it): refused, nothing written.
+            let (_, _, kept) = write_field(&key, field, &sent).unwrap();
+            let kept = kept.unwrap();
+            let synced = kept.after.replace("END:VCARD", "NOTE:from the server\r\nEND:VCARD");
+            vdir::store_item(&file, &synced).unwrap();
+            assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), synced, "{name}: nothing written");
+        }
+        // A move, then a move back: its book again, its text as it was, under the key given back.
+        let other = self::book("zz-card-back-to");
+        let file = book.dir.join("moved.vcf");
+        vdir::store_item(&file, RICH).unwrap();
+        let key = file.display().to_string();
+        let (there, _, kept) = write_field(&key, "book", &json!(place_of(&other))).unwrap();
+        assert!(kept.is_none() && Path::new(&there).parent() == Some(other.dir.as_path()), "{there}");
+        let (back, _, _) = write_field(&there, "book", &json!(place_of(&book))).unwrap();
+        assert_eq!(Path::new(&back).parent(), Some(book.dir.as_path()), "{back}");
+        assert_eq!((std::fs::read_to_string(&back).unwrap().as_str(), read(&back).unwrap()["uid"].as_str()), (RICH, Some("zz-card-rich")));
+        assert!(read(&key).is_err() && read(&there).is_err(), "the keys it had are gone: the card follows the one given back");
+        let _ = std::fs::remove_dir_all(&book.dir);
+        let _ = std::fs::remove_dir_all(&other.dir);
     }
 
     /// A contact made on its card is written to its book once, with what its card held, an
