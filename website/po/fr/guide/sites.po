@@ -36,10 +36,10 @@ msgstr "Ces messageries sécurisées existent parce que le courriel ordinaire n�
 #. paragraph
 #: docs/guide/sites.md:14
 msgid ""
-"  [![The Sites page: above the list, a funnel, a sort button and a button that folds the list; the sites for these hours, a chat with a dot for its news and video calls, then \"Other hours: 3\" opened on a bank, the tax office and a health insurer, shown muted; Pin a site, Usual sites and the page's settings (⚙) under the list.](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Open the picture at full size\")\n"
+"  [![The Sites page: its name, a funnel, a sort button and « that folds the list; the sites for these hours, Studio chat with a dot for its news and Video calls, then \"Other hours: 3\" opened on Riverside Bank, Tax office and Health cover, shown muted; Pin a site, Usual sites and the page's settings under the list; on the right, \"A site, on the left.\"](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Open the picture at full size\")\n"
 "  <figcaption>Secure mailboxes and chats, logged in once.</figcaption>"
 msgstr ""
-"  [![La page Sites : au-dessus de la liste, un entonnoir, un bouton de tri et un bouton qui replie la liste ; les sites de ces heures-ci, une discussion avec un point pour ses nouvelles et des appels vidéo, puis « Autres heures : 3 » ouvert sur une banque, les impôts et une assurance maladie, estompés ; Épingler un site, Sites courants et les réglages de la page (⚙) sous la liste.](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Sites : son nom, un entonnoir, un bouton de tri et « qui replie la liste ; les sites de ces heures, Chat de l’atelier avec un point pour ses nouvelles et Visios, puis « Autres heures : 3 » ouvert sur Ma banque, Impôts et Caisse santé, en grisé ; Épingler un site, Sites courants et les réglages de la page sous la liste ; à droite, « Un site, à gauche. »](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Messageries sécurisées et discussions, connectées une fois.</figcaption>"
 
 #. heading
@@ -205,10 +205,10 @@ msgstr "**Retirer ce site** : il quitte Sioul ; rien ne change sur le site l
 #. paragraph
 #: docs/guide/sites.md:64
 msgid ""
-"  [![A site's menu open, from top to bottom: the six types with \"Chats\" ticked; Its ties; Keep it open, to hear from it; For; Microphone, Camera and Sharing the screen, for calls, all three ticked; Devices for calls…; Move up; Move down; Link to…; Name and address…; Remove this site.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png \"Open the picture at full size\")\n"
+"  [![A site's menu open, from top to bottom: the six types (Personal spaces, Chats, Video calls, Social networks, Dating and friendship, Other sites) with \"Chats\" ticked; Its ties; Keep it open, to hear from it; For ▸; Microphone, Camera and Sharing the screen, for calls, all three ticked; Let it go after an hour hidden, to save memory, not ticked; Reading the clipboard, ticked; Devices for calls…; Move up; Move down; Link to…; Copy the link; Name and address…, the last one in view.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png \"Open the picture at full size\")\n"
 "  <figcaption>Everything about a site, in its menu.</figcaption>"
 msgstr ""
-"  [![Le menu d’un site ouvert, de haut en bas : les six types, « Discussions » coché ; Ses liens ; Le garder ouvert, pour en être prévenu ; Pour ; Micro, Caméra et Partage de l’écran, pour les appels, cochés tous les trois ; Périphériques d’appel… ; Monter ; Descendre ; Lier à… ; Nom et adresse… ; Retirer ce site.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png \"Ouvrir l’image en grand\")\n"
+"  [![Le menu d’un site ouvert, de haut en bas : les six types (Espaces personnels, Discussions, Appels vidéo, Réseaux sociaux, Rencontres et amitié, Autres sites), « Discussions » coché ; Ses liens ; Le garder ouvert, pour en être prévenu ; Pour ▸ ; Micro, Caméra et Partage de l’écran, pour les appels, cochés tous les trois ; Le libérer après une heure caché, pour économiser la mémoire, non coché ; Lecture du presse-papiers, coché ; Périphériques d’appel… ; Monter ; Descendre ; Lier à… ; Copier le lien ; Nom et adresse…, le dernier visible.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Tout ce qui concerne un site, dans son menu.</figcaption>"
 
 #. heading

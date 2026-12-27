@@ -26,7 +26,7 @@ In Sioul it is one loop, in one window. The client's mail comes to their project
 7. **Until it is paid.** The total is expected in the project's budget on the day it is due, thirty days later unless you said otherwise. When you take in your bank's export, the client's transfer is written on the invoice by itself, with Undo; **Paid…** says it by hand, with its day and how, a part of it too. A wrong invoice is corrected by a credit note, never changed. Every invoice and draft waits in Budgets ▸ Invoices. [Paid, and credit notes](time.md#paid-and-credit-notes), [Budgets](budgets.md)
 
 <figure markdown="span">
-  [![The Time page on "Week": a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png "Open the picture at full size")
+  [![The Time page on "Week": the tabs Week, Month and Year, Today, two arrows, "Week of 21 December", the filters Project and Area, and Export…; "7 h 15 in all" over a bar per day, stacked in a few calm colours by project; under it, "Done in this period, by area", Admin and Leisure, each with the time spent and its first estimate; then each project's hours, Fernhill Library — website with "12 h 20 to bill (€678.33)" and Make the invoice, No project and Winter concert; then each stretch of time, newest first, with its day, its length, its task, its project and "not known how".](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png "Open the picture at full size")
   <figcaption>The week, by project, and what is left to bill.</figcaption>
 </figure>
 

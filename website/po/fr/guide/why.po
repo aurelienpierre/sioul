@@ -432,10 +432,10 @@ msgstr ""
 #. paragraph
 #: docs/guide/why.md:188
 msgid ""
-"  [![The Budgets page on its Overview: each account in sentences until its next income (whether it holds every payment, what is left for everyday spending, about how much a day, the lowest point), the balance ahead as a step line, then each budget in words: what is paid, what is left until the end of its period, and whether it should end as planned.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Open the picture at full size\")\n"
+"  [![The Budgets page on its Overview: each account in sentences until its next income (whether it holds every payment, what is left for everyday spending, what would be missing without it), the balance ahead as a step line, then each budget in words: what is paid, what is still to come, what came in, and how it should end.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Open the picture at full size\")\n"
 "  <figcaption>Budgets: each account until its next income, said in words.</figcaption>"
 msgstr ""
-"  [![La page Budgets sur son Aperçu : chaque compte en phrases jusqu’à son prochain revenu (s’il couvre chaque paiement, le reste à vivre, environ combien par jour, le point le plus bas), le solde à venir en ligne en escalier, puis chaque budget en mots : ce qui est payé, ce qui reste jusqu’à la fin de sa période, et s’il devrait finir comme prévu.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Budgets sur son Aperçu : chaque compte en phrases jusqu’à son prochain revenu (s’il couvre chaque paiement, le reste à vivre, ce qui manquerait sans lui), le solde à venir en ligne en escalier, puis chaque budget en mots : ce qui est payé, ce qui reste à venir, ce qui est arrivé, et comment il devrait finir.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Budgets : chaque compte jusqu’à son prochain revenu, dit en mots.</figcaption>"
 
 #. paragraph

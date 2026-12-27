@@ -185,7 +185,7 @@ People with a disability or a long-term health condition work for themselves mor
 </figure>
 
 <figure markdown="span">
-  [![The Budgets page on its Overview: each account in sentences until its next income (whether it holds every payment, what is left for everyday spending, about how much a day, the lowest point), the balance ahead as a step line, then each budget in words: what is paid, what is left until the end of its period, and whether it should end as planned.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png "Open the picture at full size")
+  [![The Budgets page on its Overview: each account in sentences until its next income (whether it holds every payment, what is left for everyday spending, what would be missing without it), the balance ahead as a step line, then each budget in words: what is paid, what is still to come, what came in, and how it should end.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png "Open the picture at full size")
   <figcaption>Budgets: each account until its next income, said in words.</figcaption>
 </figure>
 

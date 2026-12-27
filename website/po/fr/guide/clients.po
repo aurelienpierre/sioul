@@ -85,10 +85,10 @@ msgstr "**Jusqu’au paiement.** Le total est attendu dans le budget du projet l
 #. paragraph
 #: docs/guide/clients.md:29
 msgid ""
-"  [![The Time page on \"Week\": a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Open the picture at full size\")\n"
+"  [![The Time page on \"Week\": the tabs Week, Month and Year, Today, two arrows, \"Week of 21 December\", the filters Project and Area, and Export…; \"7 h 15 in all\" over a bar per day, stacked in a few calm colours by project; under it, \"Done in this period, by area\", Admin and Leisure, each with the time spent and its first estimate; then each project's hours, Fernhill Library — website with \"12 h 20 to bill (€678.33)\" and Make the invoice, No project and Winter concert; then each stretch of time, newest first, with its day, its length, its task, its project and \"not known how\".](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Open the picture at full size\")\n"
 "  <figcaption>The week, by project, and what is left to bill.</figcaption>"
 msgstr ""
-"  [![La page Temps sur « Semaine » : une barre par jour, empilée par projet en quelques couleurs calmes ; dessous, les heures de chaque projet et ce qui reste à facturer, puis chaque plage de temps, de la plus récente à la plus ancienne.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Temps sur « Semaine » : les onglets Semaine, Mois et Année, Aujourd’hui, deux flèches, « Semaine du 21 décembre », les filtres Projet et Domaine, et Exporter… ; « 7 h 15 en tout » au-dessus d’une barre par jour, empilée en quelques couleurs calmes par projet ; dessous, « Fait pendant cette période, par domaine », Démarches et Loisirs, chacun avec le temps passé et sa première estimation ; puis les heures de chaque projet, Médiathèque des Fougères — site web avec « 12 h 20 à facturer (678,33 €) » et Faire la facture, Sans projet et Concert d’hiver ; puis chaque plage de temps, la plus récente d’abord, avec son jour, sa durée, sa tâche, son projet et « on ne sait pas comment ».](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>La semaine, par projet, et ce qui reste à facturer.</figcaption>"
 
 #. heading

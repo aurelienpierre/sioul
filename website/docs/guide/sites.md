@@ -11,7 +11,7 @@ Some mail never leaves its website: a bank's secure mailbox, the hospital's, the
 These secure mailboxes exist because ordinary mail was not private enough for a bank's or an office's letters. Their answer was to make you come to them, each with its own login and its own code, while your mailbox gets, at most, a note that something is waiting. Sioul keeps them here, in one place, so that you no longer watch them one by one; and its encrypted mail is there so that such letters can come back to you as mail, sealed for you alone ([Why Sioul encrypts mail](privacy-security.md#why-sioul-encrypts-mail)).
 
 <figure markdown="span">
-  [![The Sites page: above the list, a funnel, a sort button and a button that folds the list; the sites for these hours, a chat with a dot for its news and video calls, then "Other hours: 3" opened on a bank, the tax office and a health insurer, shown muted; Pin a site, Usual sites and the page's settings (⚙) under the list.](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png "Open the picture at full size")
+  [![The Sites page: its name, a funnel, a sort button and « that folds the list; the sites for these hours, Studio chat with a dot for its news and Video calls, then "Other hours: 3" opened on Riverside Bank, Tax office and Health cover, shown muted; Pin a site, Usual sites and the page's settings under the list; on the right, "A site, on the left."](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png "Open the picture at full size")
   <figcaption>Secure mailboxes and chats, logged in once.</figcaption>
 </figure>
 
@@ -61,7 +61,7 @@ The ⋮ of the site open, or a right click on any site of the list:
 - **Remove this site**: it leaves Sioul; nothing changes on the site itself.
 
 <figure markdown="span">
-  [![A site's menu open, from top to bottom: the six types with "Chats" ticked; Its ties; Keep it open, to hear from it; For; Microphone, Camera and Sharing the screen, for calls, all three ticked; Devices for calls…; Move up; Move down; Link to…; Name and address…; Remove this site.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png "Open the picture at full size")
+  [![A site's menu open, from top to bottom: the six types (Personal spaces, Chats, Video calls, Social networks, Dating and friendship, Other sites) with "Chats" ticked; Its ties; Keep it open, to hear from it; For ▸; Microphone, Camera and Sharing the screen, for calls, all three ticked; Let it go after an hour hidden, to save memory, not ticked; Reading the clipboard, ticked; Devices for calls…; Move up; Move down; Link to…; Copy the link; Name and address…, the last one in view.](../assets/screens/sites-menu.png){ loading=lazy }](../assets/screens/sites-menu.png "Open the picture at full size")
   <figcaption>Everything about a site, in its menu.</figcaption>
 </figure>
 

@@ -9,7 +9,7 @@ description: Time spent in Sioul - from the focus timer and noted by hand, kept 
 Sioul notes the time you spend, while you work or afterwards by hand, and keeps it for two uses. For clients, it becomes invoices: what is left to bill stays in view, each hour is billed once, and invoice numbers follow each other without a gap. For you, set beside your guesses, it shows how long things really take, and the plan of your days takes that into account ([How long things take](#how-long-things-take)). Your time and your invoices stay in plain files on your own devices.
 
 <figure markdown="span">
-  [![The Time page on "Week": a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png "Open the picture at full size")
+  [![The Time page on "Week": the tabs Week, Month and Year, Today, two arrows, "Week of 21 December", the filters Project and Area, and Export…; "7 h 15 in all" over a bar per day, stacked in a few calm colours by project; under it, "Done in this period, by area", Admin and Leisure, each with the time spent and its first estimate; then each project's hours, Fernhill Library — website with "12 h 20 to bill (€678.33)" and Make the invoice, No project and Winter concert; then each stretch of time, newest first, with its day, its length, its task, its project and "not known how".](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png "Open the picture at full size")
   <figcaption>A week of time, by project, and what is left to bill.</figcaption>
 </figure>
 
@@ -74,7 +74,7 @@ Timing your admin and leisure is up to you, and it teaches the plan as work's do
 Every invoice and draft waits in **Budgets ▸ Invoices**, the fifth tab of the [Budgets](budgets.md) page. Drafts come first, then your invoices, the newest first. Each row says who it bills and its amount; under them, its number, its day and where it stands: *draft*, *not paid yet*, *partly paid*, *paid*, *credited*, *credit note* or *to pay back*, with what is left ("€120.00 left to pay") and the day it was sent. An invoice past its due day simply reads *not paid yet*. Once you have several clients, years or states, the choices above the list show one of them.
 
 <figure markdown="span">
-  [![Budgets ▸ Invoices: the page's five tabs, Invoices pressed; New and For the declaration above the list; then each invoice and draft, its client and its amount on its first line, its number, its day and where it stands under them.](../assets/screens/invoices.png){ loading=lazy }](../assets/screens/invoices.png "Open the picture at full size")
+  [![Budgets ▸ Invoices: the page's five tabs, Invoices chosen; Search, the filter State, the order By date and ⋮ above the list; then each invoice, its client and its amount on its first line, with its ⋮, its number, its day and where it stands under them: 2026-002, Mon 28 Dec, not paid yet, €678.33; 2026-001, Fri 11 Dec, paid, €990.](../assets/screens/invoices.png){ loading=lazy }](../assets/screens/invoices.png "Open the picture at full size")
   <figcaption>Every invoice and draft, each saying where it stands.</figcaption>
 </figure>
 
@@ -139,7 +139,7 @@ Your name, your identifiers, your bank account, your numbering and your hourly r
 ### An issued invoice's pane {#an-issued-invoice}
 
 <figure markdown="span">
-  [![An issued invoice's pane: Back and its title at the top; its client, its project and its day; its amount, "not paid yet" and what is left; "Payable by …"; Paid…, Write the mail, Print again and Credit note…; then its lines, each with the time it bills.](../assets/screens/invoice-issued.png){ loading=lazy }](../assets/screens/invoice-issued.png "Open the picture at full size")
+  [![An issued invoice's pane: Back and its title at the top; its client, its project and its day; its amount and "not paid yet"; "Payable by …"; Paid…, Write the mail, Print again and Credit note…; then its lines, each with the time it bills.](../assets/screens/invoice-issued.png){ loading=lazy }](../assets/screens/invoice-issued.png "Open the picture at full size")
   <figcaption>An issued invoice, where it stands, and what you can do with it.</figcaption>
 </figure>
 
@@ -196,17 +196,17 @@ On a phone, the Budgets page's five tab names stay in one row: slide it sideways
 <div class="grid" markdown>
 
 <figure markdown="span">
-  [![Budgets ▸ Invoices on a phone: the row of tabs slid to Invoices, then New and the list, each invoice on two lines.](../assets/screens/invoices-phone.png){ loading=lazy }](../assets/screens/invoices-phone.png "Open the picture at full size")
+  [![Budgets ▸ Invoices on a phone: the row of tabs slid to Invoices, then Search, Filters, + for a new invoice and ⋮, then the list, each invoice on two lines.](../assets/screens/invoices-phone.png){ loading=lazy }](../assets/screens/invoices-phone.png "Open the picture at full size")
   <figcaption>The list.</figcaption>
 </figure>
 
 <figure markdown="span">
-  [![The editor on a phone, in one column: Keep as draft and the draft's title, then the client, the day of issue and the service, one under another.](../assets/screens/invoice-editor-phone.png){ loading=lazy }](../assets/screens/invoice-editor-phone.png "Open the picture at full size")
+  [![The editor on a phone, in one column: ‹ (Keep as draft) and "Draft invoice", the project, then the client, the day of issue and the service, its two days one under the other; Lines, its 12 lines of time folded, and + A line; Terms, notes, language and currency, folded; the totals; Issue, Deposit invoice… and Discard; Preview, folded, at the screen's foot.](../assets/screens/invoice-editor-phone.png){ loading=lazy }](../assets/screens/invoice-editor-phone.png "Open the picture at full size")
   <figcaption>The editor.</figcaption>
 </figure>
 
 <figure markdown="span">
-  [![An issued invoice's pane on a phone: Back and its title, its client and its day, its amount and where it stands, its buttons under them.](../assets/screens/invoice-issued-phone.png){ loading=lazy }](../assets/screens/invoice-issued-phone.png "Open the picture at full size")
+  [![An issued invoice's pane on a phone: ‹ and its title, Invoice No. 2026-002, with ⋮; its client, its project and its day; its amount and "not paid yet"; "Payable by 27 January 2027"; Paid…, Write the mail, Print again and Credit note…, on two rows; then its lines, each with the time it bills and its amount.](../assets/screens/invoice-issued-phone.png){ loading=lazy }](../assets/screens/invoice-issued-phone.png "Open the picture at full size")
   <figcaption>An issued invoice.</figcaption>
 </figure>
 
