@@ -243,19 +243,24 @@ fn same_listed(now: &[Vec<String>], read: &[Vec<String>]) -> bool {
 /// a line sent with no id takes the id of the one store entry that says its parts, when that
 /// id is held by no line the card read nor sent (the store's id for a line the card read with
 /// none) and given to no other line sent (`same_listed`'s rule; review 82 R82-N3). Otherwise
-/// the list as sent.
+/// the list as sent. Of the same count, by their parts first too, then by place only for a line
+/// left with no id whose place's store id no line holds yet: two lines of no id swapped in one
+/// write keep their own ids (review 89 R89-3), a line edited keeps the one of its place.
 fn ids_given(field: &str, value: &Value, as_read: &Value, now: &Value) -> Value {
     let saying = |list: &Value| -> Vec<Value> { list.as_array().into_iter().flatten().filter(|e| !listed(field, &Value::Array(vec![(*e).clone()])).is_empty()).cloned().collect() };
     let (read, now) = (saying(as_read), saying(now));
-    let Some(sent) = value.as_array().filter(|sent| sent.len() == read.len() && read.len() == now.len()) else {
-        return by_parts(field, value, &read, &now);
+    let parted = by_parts(field, value, &read, &now);
+    let Some(sent) = parted.as_array().filter(|sent| sent.len() == read.len() && read.len() == now.len()) else {
+        return parted;
     };
+    let taken: std::collections::BTreeSet<String> = sent.iter().map(|e| text(&e["id"])).filter(|id| !id.is_empty()).collect();
     Value::Array(
         sent.iter()
             .zip(read.iter().zip(&now))
             .map(|(sent, (read, now))| {
                 let mut sent = sent.clone();
-                if text(&sent["id"]).is_empty() && text(&read["id"]).is_empty() && !text(&now["id"]).is_empty()
+                let id = text(&now["id"]);
+                if text(&sent["id"]).is_empty() && text(&read["id"]).is_empty() && !id.is_empty() && !taken.contains(&id)
                     && let Some(entry) = sent.as_object_mut()
                 {
                     entry.insert("id".to_string(), now["id"].clone());
@@ -850,6 +855,28 @@ mod tests {
         let held = by_parts("phones", &json!([line("b", "mobile", "1"), line("", "home", "2"), line("", "x", "5")]), &read_list, &store_now);
         assert_eq!(text(&held[1]["id"]), "", "an id a line sent holds is never given again");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// The same count sent as read: two lines read with no id, swapped in one write, keep their
+    /// own store ids, by their parts before their places (review 89 R89-3); a line edited in the
+    /// second write still takes its place's id (R80-3); a line moved up over a read line keeps
+    /// its id rather than being made again.
+    #[test]
+    fn lines_swapped_in_one_write_keep_their_ids() {
+        let line = |id: &str, label: &str, value: &str| json!({ "id": id, "label": label, "value": value });
+        let read_list = json!([line("ph1", "mobile", "1"), line("", "home", "2"), line("", "work", "3")]);
+        let store_now = json!([line("ph1", "mobile", "1"), line("g1", "home", "2"), line("g2", "work", "3")]);
+        let ids = |list: &Value| list.as_array().unwrap().iter().map(|e| text(&e["id"])).collect::<Vec<_>>();
+        let swapped = ids_given("phones", &json!([line("ph1", "mobile", "1"), line("", "work", "3"), line("", "home", "2")]), &read_list, &store_now);
+        assert_eq!(ids(&swapped), ["ph1", "g2", "g1"], "each line its own id: {swapped}");
+        let edited = ids_given("phones", &json!([line("ph1", "mobile", "1"), line("", "home", "22"), line("", "work", "3")]), &read_list, &store_now);
+        assert_eq!(ids(&edited), ["ph1", "g1", "g2"], "the edited line keeps its place's id: {edited}");
+        let both_edited = ids_given("phones", &json!([line("ph1", "mobile", "1"), line("", "work", "33"), line("", "home", "2")]), &read_list, &store_now);
+        assert_eq!(ids(&both_edited), ["ph1", "", "g1"], "a place whose id another line took gives none: {both_edited}");
+        let read_one = json!([line("ph1", "mobile", "1"), line("ph2", "home", "2"), line("", "work", "3")]);
+        let now_one = json!([line("ph1", "mobile", "1"), line("ph2", "home", "2"), line("g", "work", "3")]);
+        let moved_up = ids_given("phones", &json!([line("ph1", "mobile", "1"), line("", "work", "3"), line("ph2", "home", "2")]), &read_one, &now_one);
+        assert_eq!(ids(&moved_up), ["ph1", "g", "ph2"], "moved up, not made again: {moved_up}");
     }
 
     /// A field changed alone: the others, the switches for agents and what a later version

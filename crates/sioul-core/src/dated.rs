@@ -94,7 +94,7 @@ impl Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dated {
     pub kind: Kind,
-    /// What its card reads (`datedCard(kind, key)`): the task's UID, the
+    /// What its card reads (`ask("dated-card")` → sioul-app's `dated::card`): the task's UID, the
     /// letter's, contract's or paper's id, the budget line's address, the
     /// invoice's number, the prescription's id.
     pub key: String,

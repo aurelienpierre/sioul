@@ -105,11 +105,13 @@ impl Counts {
     }
 
     /// Counts said each second on the error output, by a thread of their own
-    /// ("store-counts") that ends once no thread holds them.
+    /// ("store-counts") that ends once no thread holds them. A thread the system
+    /// refuses leaves the counts kept without their line: a bench switch never
+    /// stops the program from starting (review 89 R89-2).
     pub fn saying() -> Counts {
         let counts = Counts::default();
         let tally = Arc::downgrade(&counts.0);
-        crate::thread_names::spawn_named("store-counts", move || {
+        let _ = crate::thread_names::try_spawn_named("store-counts", move || {
             // Its own handle, carried from the thread that started it, would keep them for ever.
             Counts::install(None);
             say_each_second(&tally);

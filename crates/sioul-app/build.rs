@@ -83,6 +83,7 @@ fn main() {
         "qml/SpanLine.qml",
         "qml/MailOpener.qml",
         "qml/NoticeOpener.qml",
+        "qml/DatedOpener.qml",
         "qml/SettingDoor.qml",
         "qml/PendingSettings.qml",
         "qml/WeekPlanning.qml",

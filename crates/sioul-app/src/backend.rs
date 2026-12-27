@@ -12767,8 +12767,10 @@ impl qobject::Sioul {
             // The official calendars offered (Agenda ⚙ ▸ Subscribe to a calendar…, SubscribeForm.qml):
             // the configuration read off the window's thread (`subscriptions::officials`).
             "subscribe-officials" => Arc::new(crate::subscriptions::officials),
-            // A date asked's card, by {kind, key} (`dated::card`), read off the window's thread.
-            "dated-card" => {
+            // A date asked's card, by {kind, key} (`dated::card`), read off the window's thread:
+            // an open DatedCard's own reads (`dated-card`), and a link's opening (`dated-open`, a
+            // kind of its own so that neither drops the other's answer, review 89 R89-1).
+            "dated-card" | "dated-open" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let (dated, key) = (asked["kind"].as_str().unwrap_or_default().to_string(), asked["key"].as_str().unwrap_or_default().to_string());
                 let shared = self.shared();
@@ -14590,8 +14592,8 @@ mod tests {
     /// (`dated_act` → `dated::act`, told by `thing_written` with their token): `set_invoice_paid`
     /// is gone, DatedCard.qml and ProjectsPage.qml call no synchronous door (implementer 83, the
     /// window's thread). LettersSection, PorchPage, PapersPage, HealthPage and main.qml's demo
-    /// steps act through `dated_act` too, and main.qml opens a dated card on its `dated-card`
-    /// answer (implementer 89): the synchronous doors are gone.
+    /// steps act through `dated_act` too, and main.qml opens a dated card on its `dated-open`
+    /// answer (implementer 89; a kind of its own, review 89 R89-1): the synchronous doors are gone.
     /// The official calendars a subscription offers are asked the same way (`subscribe-officials`).
     #[test]
     fn a_date_asked_s_card_reads_and_acts_off_the_window_s_thread() {
@@ -14606,7 +14608,7 @@ mod tests {
         for part in ["shared.form_writes.clone()", "queue.put(", "std::panic::catch_unwind(", "crate::dated::act(&qt, &shared, &act, &json)", "thing_written("] {
             assert!(act.contains(part), "{part}: {act}");
         }
-        let arm = code.split("\"dated-card\" => {").nth(1).expect("dated-card is asked").split("\n            }\n").next().unwrap();
+        let arm = code.split("\"dated-card\" | \"dated-open\" => {").nth(1).expect("dated-card is asked").split("\n            }\n").next().unwrap();
         assert!(arm.contains("crate::dated::card(&shared, &dated, &key)"), "{arm}");
         let dated = std::fs::read_to_string(dir.join("src/dated.rs")).unwrap();
         let acts = dated.split("pub(crate) fn act(").nth(1).expect("dated::act").split("\n}\n").next().unwrap();
@@ -14620,7 +14622,7 @@ mod tests {
         ] {
             assert!(acts.contains(part), "{part}: {acts}");
         }
-        for file in ["DatedCard.qml", "LettersSection.qml", "PorchPage.qml", "PapersPage.qml", "HealthPage.qml", "main.qml"] {
+        for file in ["DatedCard.qml", "DatedOpener.qml", "LettersSection.qml", "PorchPage.qml", "PapersPage.qml", "HealthPage.qml", "main.qml"] {
             let text = std::fs::read_to_string(dir.join("qml").join(file)).unwrap();
             for door in ["sioul.datedCard(", "sioul.letterTask(", "sioul.letterEvent(", "sioul.letterDone(", "sioul.planRenewal(", "sioul.setInvoicePaid(", "sioul.refilled("] {
                 assert!(!text.contains(door), "{file} calls {door}");
@@ -14629,7 +14631,11 @@ mod tests {
         let card = std::fs::read_to_string(dir.join("qml/DatedCard.qml")).unwrap();
         assert!(card.contains("kind: \"dated-card\"") && card.contains("card.sioul.datedAct(token, act, JSON.stringify(args))"), "the card asks and acts");
         let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
-        assert!(main.contains("sioul.askSaid(\"dated-card\", args)") && main.contains("function onAnswered(key, answer) {\n            window.datedHeard(key, answer)"), "a dated card opens on its answer");
+        // The opening has a kind of its own (DatedOpener.qml, tst_datedopener.qml): asked.rs keeps
+        // one job per kind, so an open card's re-read (`dated-card`) would drop it (review 89 R89-1).
+        let opener = std::fs::read_to_string(dir.join("qml/DatedOpener.qml")).unwrap();
+        assert!(!opener.contains("askSaid(\"dated-card\"") && opener.contains("opener.sioul.askSaid(\"dated-open\", args)") && opener.contains("asked: \"dated-open \" + args"), "the opening asks its own kind");
+        assert!(!main.contains("askSaid(\"dated-card\"") && main.contains("return datedOpener.open(item, fromCard)") && main.contains("function onAnswered(key, answer) {\n            datedOpener.heard(key, answer)"), "a dated card opens on its answer");
         for (file, act) in [("LettersSection.qml", "section.sioul.datedAct(token, act, JSON.stringify(args))"), ("PorchPage.qml", "page.sioul.datedAct(token, act,"), ("PapersPage.qml", "page.sioul.datedAct(token, \"plan-renewal\""), ("HealthPage.qml", "page.sioul.datedAct(token, \"refilled\"")] {
             assert!(std::fs::read_to_string(dir.join("qml").join(file)).unwrap().contains(act), "{file} acts through datedAct");
         }

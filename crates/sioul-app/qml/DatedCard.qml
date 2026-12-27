@@ -5,7 +5,7 @@
 // letter's (its date asked, its appointment), a contract's last day to give
 // notice, a paper's last valid day, a planned payment, an invoice you
 // issued, a prescription's dates. Read by its kind and key
-// (`datedCard(kind, key)`), in the words its own page says; its mark filled
+// (`ask("dated-card")` → `dated::card`), in the words its own page says; its mark filled
 // within seven days. Edit opens that thing's own form: a letter's dates while
 // it has neither its task nor its event (then theirs), the paper's, the
 // contract's, the budget line's; an invoice is its own record, said so; a

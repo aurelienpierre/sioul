@@ -1206,53 +1206,23 @@ SioulWindow {
     // in Health, its row lit, where its medicine is named; days off where they
     // are set. From a card (`fromCard`): the card it came from kept, one level deep.
     // A dated thing's card for a link or a reminder: its kind and key from its
-    // address; false when it has none here (a past payment, a paid invoice).
-    function openDated(item, fromCard) {
-        const uri = item.uri || ""
-        const tail = prefix => decodeURIComponent(uri.slice(prefix.length))
-        let kind = "", key = ""
-        if (item.kind === "paper") {
-            kind = "paper"
-            key = item.key || tail("sioul:paper/")
-        } else if (item.kind === "contract") {
-            kind = "notice"
-            key = item.key || tail("sioul:contract/")
-        } else if (item.kind === "letter") {
-            kind = "letter"
-            key = item.key || tail("sioul:letter/")
-        } else if (item.kind === "invoice") {
-            kind = "invoice"
-            key = item.key || tail("sioul:invoice/")
-        } else if (item.kind === "budget" && /^sioul:budget\/[^/]+\/\d+$/.test(uri)) {
-            kind = "payment"
-            key = uri
-        }
-        if (kind === "" || key === "" || item.datedGone === true || typeof sioul.askSaid !== "function")
-            return false
-        // Read off the window's thread (`askSaid("dated-card")`, `dated::card`), opened on its
-        // answer: the last asked alone. Gone, or not read, it opens where it lives, as before.
-        const args = JSON.stringify({ kind: kind, key: key })
-        window.datedOpening = { asked: "dated-card " + args, item: item, fromCard: fromCard, kind: kind, key: key }
-        sioul.askSaid("dated-card", args)
-        return true
+    // address, read off the window's thread and opened on its answer (DatedOpener.qml,
+    // `askSaid("dated-open")`); false when it has none here (a past payment, a paid invoice).
+    DatedOpener {
+        id: datedOpener
+
+        window: window
+        sioul: sioul
     }
-    property var datedOpening: null
-    function datedHeard(asked, answer) {
-        const opening = window.datedOpening
-        if (opening === null || asked !== opening.asked)
-            return
-        window.datedOpening = null
-        if (JSON.parse(answer || "{}").there === true)
-            window.openCard({ kind: "dated", datedKind: opening.kind, srcKey: opening.key, title: opening.item.title || "" }, opening.fromCard)
-        else
-            window.openThing(Object.assign({}, opening.item, { datedGone: true }), opening.fromCard)
+    function openDated(item, fromCard) {
+        return datedOpener.open(item, fromCard)
     }
     Connections {
         target: sioul
         ignoreUnknownSignals: true
 
         function onAnswered(key, answer) {
-            window.datedHeard(key, answer)
+            datedOpener.heard(key, answer)
         }
     }
 

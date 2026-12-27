@@ -4,7 +4,7 @@
 //! Dates asked of you, in the window (the unified agenda, part 4): the
 //! agenda's marks (`items`), made by the core's adapters (`sioul_core::dated`)
 //! from each store as it is now, a prescription's dates by their kind; and
-//! each date's card (`card`, `datedCard(kind, key)`), in the words its own
+//! each date's card (`card`, `ask("dated-card")`), in the words its own
 //! page already says it, with what its own form needs; a letter's own form
 //! for its dates while it has neither its task nor its event (`letter_dates`,
 //! through `Letters::change`).
@@ -103,7 +103,7 @@ pub(crate) fn act(qt: &crate::backend::QtThread, shared: &std::sync::Arc<Shared>
     serde_json::json!({ "kind": "dated", "act": act, "key": key, "problem": problem }).to_string()
 }
 
-/// A date's card (`datedCard(kind, key)`), as JSON: its title, its mark's
+/// A date's card (`ask("dated-card")` → `dated::card`), as JSON: its title, its mark's
 /// words, its day, its lines in its own page's words, what its Edit opens
 /// (`edit`: "letter-dates", "task", "event", "paper", "contract", "line",
 /// "health" or "none") with what that form takes (`item`, `kinds`,
