@@ -263,6 +263,18 @@ pub(super) fn turning_on_refusal(access: &sioul_core::agents::Access, then: &sio
     None
 }
 
+/// Why an agent may not change what a rule that replies to mail by itself
+/// says (a preset's `params`, written in `[presets.<id>.params]` and merged
+/// into its action by `engine::preset_with_params`): the person's same
+/// special permission as turning it on, "Turn automatic replies on" (a
+/// hardening of 27 December 2026: its words go to other people by
+/// themselves). None for any other rule.
+pub(super) fn reply_words_refusal(access: &sioul_core::agents::Access, then: &sioul_core::wiring::store::Then) -> Option<String> {
+    (replies_by_itself(then) && !access.opens(sioul_core::agents::Protection::Autoreplies)).then(|| AUTOREPLY_WORDS_CLOSED.to_string())
+}
+
+const AUTOREPLY_WORDS_CLOSED: &str = "This rule replies to mail by itself, to other people: what it says changes only with the person's special permission, as turning it on (Settings ▸ AI agents, “Turn automatic replies on”). Nothing was changed.";
+
 /// Why an agent may not turn a preset of Sioul's own on (`on`) or off, in a
 /// sentence; none when it may. Only a preset the rules' engine runs, whose
 /// switch is its own (`[presets.<id>]`); one its module keeps has that

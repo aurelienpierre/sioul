@@ -342,6 +342,20 @@ fn preset_on_refusal(s: &Session, key: &str, value: &Value) -> Option<String> {
     super::write::turning_on_refusal(&sioul_core::agents::Access::of(&s.config), &then)
 }
 
+/// Why changing a parameter of one of Sioul's rules (`presets.<id>.params.<param>`)
+/// is refused: for a rule that replies to mail by itself, what it says goes to
+/// other people, so it asks "Turn automatic replies on", as turning it on does
+/// (`write::reply_words_refusal`). None for any other.
+fn preset_params_refusal(s: &Session, key: &str) -> Option<String> {
+    let rest = key.strip_prefix("presets.")?;
+    let (id, inner) = rest.split_once('.')?;
+    if inner != "params" && !inner.starts_with("params.") {
+        return None;
+    }
+    let preset = sioul_core::wiring::declare::presets().into_iter().find(|p| p.id == id)?;
+    super::write::reply_words_refusal(&sioul_core::agents::Access::of(&s.config), &preset.rule.then)
+}
+
 /// Every leaf of a value given at `key`: an object's keys one by one (a
 /// table is never written whole), anything else as it is.
 fn leaves(key: &str, value: &Value, out: &mut Vec<(String, Value)>) {
@@ -604,6 +618,9 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
             return Err(format!("{why} Nothing was changed."));
         }
         if let Some(why) = preset_on_refusal(s, key, value) {
+            return Err(why);
+        }
+        if let Some(why) = preset_params_refusal(s, key) {
             return Err(why);
         }
         if entry_of(&entries, key).is_none() {

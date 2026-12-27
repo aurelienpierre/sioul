@@ -1792,6 +1792,40 @@ fn an_agent_reads_and_turns_a_following_preset() {
     let _ = std::fs::remove_file(path);
 }
 
+/// A hardening of 27 December 2026: what an automatic reply says changes only
+/// with the person's "Turn automatic replies on", as turning it on does, given
+/// key by key or as a table; the notes folder's place (`case_store`) is a
+/// setting of notes, changed only while agents may write notes.
+#[test]
+fn an_automatic_reply_s_words_and_the_notes_folder_s_place_keep_their_guards() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let before = std::fs::read(&home.config).unwrap();
+    for (key, value) in [("presets.away-reply.params.text", json!("Write to me at another address.")), ("presets.away-reply", json!({ "params": { "text": "Write to me elsewhere." } }))] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": value }));
+        assert!(refused["isError"] == true && text(&refused).contains("Turn automatic replies on"), "{key}: {refused}");
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
+    // Opened by the person: the guard lets it through (this home then waits for its sealed store).
+    let open = home.root.join("config/sioul/autoreply-words.toml");
+    write_config_with(&open, &std::fs::read_to_string(&home.config).unwrap(), "mcp.autoreplies", "true");
+    let mut opened = Server::new(&open, "en");
+    let fits = call(&mut opened, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "presets.away-reply.params.text", "value": "Back on Monday." }));
+    assert!(!text(&fits).contains("Turn automatic replies on"), "{fits}");
+    // The notes folder's place is the notes' setting: refused while notes are read only for agents.
+    assert_eq!(sioul_core::agents::type_of_setting("case_store"), Some("notes"));
+    let read_only = home.root.join("config/sioul/notes-read-only.toml");
+    write_config_with(&read_only, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.notes", "\"read\"");
+    let mut reading = Server::new(&read_only, "en");
+    let moved = call(&mut reading, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "case_store", "value": "/" }));
+    assert!(moved["isError"] == true && text(&moved).contains("setting of notes"), "{moved}");
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
+    for file in [open, read_only] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
 /// An agent still changes an account's servers through `edit_config` (agents
 /// configure Sioul fully), said with Undo; the account's password then goes
 /// to none of the new ones until the person gives it again in the window

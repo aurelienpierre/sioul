@@ -163,7 +163,9 @@ pub fn type_of_setting(key: &str) -> Option<&'static str> {
         "tasks" | "planning" | "routines" => "tasks",
         "agenda" | "office_hours" | "time_off" | "vacations" => "agenda",
         "contacts" => "contacts",
-        "notes_root" | "notes_folder" => "notes",
+        // The notes folder's place, written `case_store` in the file (`Config::notes_root`): what
+        // the notes' tools, a draft's files and the sharing reach (a hardening of 27 December 2026).
+        "notes_root" | "notes_folder" | "case_store" => "notes",
         "invoice" => "invoices",
         "clients" => "clients",
         "letters" => "letters",
@@ -617,7 +619,7 @@ mod tests {
     /// A setting belongs to the type of its section; Sioul's own workings to none.
     #[test]
     fn a_setting_belongs_to_its_type() {
-        for (key, id) in [("account[].host", Some("mail")), ("invoice.rate", Some("invoices")), ("agenda.week_starts", Some("agenda")), ("site[].url", Some("sites")), ("presets.letter-done.on", Some("rules")), ("looks.size", None), ("language", None)] {
+        for (key, id) in [("account[].host", Some("mail")), ("invoice.rate", Some("invoices")), ("agenda.week_starts", Some("agenda")), ("site[].url", Some("sites")), ("presets.letter-done.on", Some("rules")), ("looks.size", None), ("language", None), ("case_store", Some("notes")), ("notes_root", Some("notes"))] {
             assert_eq!(type_of_setting(key), id, "{key}");
         }
         for id in TYPES.iter().filter_map(|t| type_of_setting(t.id)) {
