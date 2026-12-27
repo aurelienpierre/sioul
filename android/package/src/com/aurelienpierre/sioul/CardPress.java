@@ -14,7 +14,8 @@ import android.util.Log;
  * process (docs/android.md, "The cards' buttons"): Stop and 10 min later of
  * the alarm at waking (WakeRinger), "Let everything through" of the
  * background service's card (StepService), Pause, Go on and Stop of the time
- * running (TimeNote), Copy of a code (Notices).
+ * running (TimeNote), Copy of a code (Notices), the needs' card's statements
+ * (NeedNote) and the waking's « Je me lève », which stops the ring first.
  *
  * Started by the press itself (PendingIntent.getService), never sent as a
  * broadcast. Android hands one process its broadcasts one at a time, each
@@ -43,6 +44,7 @@ public final class CardPress extends Service
     static final String THROUGH = "through";
     static final String TIME = "time";
     static final String COPY = "copy";
+    static final String NEED = "need";
 
     private final Working working = new Working();
 
@@ -56,7 +58,8 @@ public final class CardPress extends Service
     {
         if (action == null)
             return "";
-        if (WakeAlarms.STOP.equals(action) || WakeAlarms.LATER.equals(action))
+        // The waking's card's « Je me lève » stops the ring as Stop does, then says the waking.
+        if (WakeAlarms.STOP.equals(action) || WakeAlarms.LATER.equals(action) || NeedNote.UP.equals(action))
             return WAKE;
         if (DndReceiver.THROUGH.equals(action))
             return THROUGH;
@@ -64,6 +67,9 @@ public final class CardPress extends Service
             return TIME;
         if (NoticeReceiver.COPY.equals(action))
             return COPY;
+        // The needs' card's statements (NeedNote), and the alarm screen's « Je me lève » after its ring stopped.
+        if (!NeedNote.word(action).isEmpty() || NeedNote.KEPT.equals(action))
+            return NEED;
         return "";
     }
 
@@ -74,11 +80,19 @@ public final class CardPress extends Service
         final Context app = getApplicationContext();
         working.begin(startId);
         switch (kind(action)) {
-        case WAKE:
+        case WAKE: {
             // As the screen's buttons do: on this thread, at once (WakeRinger is in this process).
-            WakeRinger.stop(app, WakeAlarms.LATER.equals(action), intent.getBooleanExtra(WakeAlarms.TRIAL, false));
-            done();
+            final boolean trial = intent.getBooleanExtra(WakeAlarms.TRIAL, false);
+            WakeRinger.stop(app, WakeAlarms.LATER.equals(action), trial);
+            // « Je me lève »: the ring stopped first, then the waking said at that minute; a try says nothing.
+            if (NeedNote.UP.equals(action) && !trial) {
+                final long at = System.currentTimeMillis() / 1000;
+                later("need", () -> NeedReceiver.act(app, "up", "", at));
+            } else {
+                done();
+            }
             break;
+        }
         case THROUGH: {
             final boolean on = intent.getBooleanExtra("on", false);
             final int minutes = Math.max(0, intent.getIntExtra("minutes", 0));
@@ -94,6 +108,17 @@ public final class CardPress extends Service
             NoticeReceiver.copy(app, intent);
             done();
             break;
+        case NEED: {
+            if (NeedNote.KEPT.equals(action)) {
+                later("need", () -> NeedReceiver.saidKept(app));
+                break;
+            }
+            final String word = NeedNote.word(action);
+            final String key = intent.getStringExtra(NeedNote.KEY);
+            final long at = intent.getLongExtra(NeedNote.AT, 0);
+            later("need", () -> NeedReceiver.act(app, word, key == null ? "" : key, at));
+            break;
+        }
         default:
             done();
             break;

@@ -520,7 +520,9 @@ public final class WakeRinger extends Service
             .setFullScreenIntent(screen, true)
             .setContentIntent(screen)
             .setDeleteIntent(button(context, WakeAlarms.STOP, stop, trial))
-            .addAction(action(context, WakeAlarms.STOP, stop, "stop", trial));
+            // « Je me lève » (health in the plan H5): the ring stops at once, as Stop, then the waking
+            // is said; a try keeps Stop, and says nothing. Swiped away, it stops and says nothing.
+            .addAction(trial ? action(context, WakeAlarms.STOP, stop, "stop", true) : action(context, NeedNote.UP, stop, "up", false));
         if (laterOffered())
             built.addAction(action(context, WakeAlarms.LATER, trial ? WakeAlarms.TRY_LATER_CODE : WakeAlarms.LATER_CODE, "later", trial));
         return built.build();

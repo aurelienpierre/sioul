@@ -4649,7 +4649,14 @@ fn need_tag(block: &Kept, heads_up: bool, zone: &TimeZone) -> String {
 /// Android's notifications as a notice to know. Whether any was shown.
 fn tell_needs(hours: &crate::hours::Hours, now: &Zoned) -> bool {
     let mut shown = false;
+    // The needs' card, put up as the moment is (`neednote`): a block it says has no notice at
+    // its time, the card being its second notice (design §9.2); its heads-up stays.
+    let card = crate::neednote::follow(hours);
+    let carded = |key: &str| card.as_ref().is_some_and(|c| c["key"].as_str() == Some(key));
     for (block, heads_up) in needs_now(hours, &load(), now) {
+        if !heads_up && carded(&block.key) {
+            continue;
+        }
         let mut notice = need_notice(&block, heads_up, now);
         // A heads-up on a phone is worth seeing until its block begins, not a minute: it waits for the unlock.
         if heads_up {
@@ -5229,6 +5236,58 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
     String::new()
 }
 
+/// A statement pressed on the phone's card or the alarm's « Je me lève », Sioul's window
+/// running or not (`neednote::sioul_need_action`): `action` as the card says it ("eat",
+/// "finished", "to-bed", "up", "nap", "later", "not-today", "take-back"), of the block `key`
+/// ("" for the one the moment names), at `now`; written under the days' file lock, then the
+/// record of sleep (`sleepnoted::said`), on the caller's thread. No `Shared`: no Undo line
+/// here (the card's « Annuler » is its Undo). What went wrong, else Ok.
+pub(crate) fn statement_away(action: &str, key: &str, now: &Zoned) -> Result<(), String> {
+    let needs = load().needs.with_chain(chain_rules());
+    let held = held_on(now.date(), now);
+    let path = Days::default_path();
+    let press = match action {
+        "eat" => eat_now_written(&path, &needs, key, None, now, &held)?.0,
+        "finished" => finished_written(&path, &needs, now, &held)?,
+        "take-back" => return taken_back_away(&path, &needs, key, now),
+        _ => {
+            let today = blocks_now(&needs, &days(), now.date(), now);
+            let edit = statement_edit(action, key, &today, now.timestamp().as_second()).ok_or_else(|| problem_said(DayProblem::Unknown, action))?;
+            statement_written(&path, &needs, &edit, now, &held)?
+        }
+    };
+    crate::sleepnoted::said(press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
+    Ok(())
+}
+
+/// The card's « Annuler » without the window's memory of the last press: of the night (`key`
+/// "sleep" or none while it goes on), its waking if said, else its bedtime; of a meal or a nap,
+/// what the statements write of it today (its time, `taken`, `quiet`, `off`, `down`, `up`),
+/// never its other changes (as the agents' `take_back`, review 35 R35-8). The record follows.
+fn taken_back_away(path: &std::path::Path, needs: &Needs, key: &str, now: &Zoned) -> Result<(), String> {
+    let (date, block, was, wrote) = Days::change_file(path, now.date(), |days| -> Result<_, String> {
+        let (date, block) = if key.is_empty() || key == "sleep" {
+            (needs.night_to_end(now, days).or_else(|| needs.night_to_bed(now, days)).ok_or_else(|| tr().text("undo-too-late", None))?, "sleep".to_string())
+        } else {
+            (now.date(), key.to_string())
+        };
+        let was = days.get(date, &block).cloned();
+        if block == "sleep" {
+            days.change(date, "sleep", |b| if b.up.is_empty() { b.down = String::new() } else { b.up = String::new() });
+        } else {
+            days.change(date, &block, |b| {
+                b.at = String::new();
+                b.minutes = None;
+                (b.taken, b.quiet, b.off) = (false, false, false);
+                (b.down, b.up) = (String::new(), String::new());
+            });
+        }
+        Ok((date, block.clone(), was, days.get(date, &block).cloned()))
+    })??;
+    crate::sleepnoted::said(date, &block, was.as_ref(), wrote.as_ref());
+    Ok(())
+}
+
 /// « Undo » of this device's last statement, while it still holds (`put_back_whole`). What went wrong, else "".
 fn take_back(shared: &Arc<Shared>) -> String {
     let pressed = shared.meal_pressed.lock().ok().and_then(|mut p| p.take());
@@ -5335,6 +5394,8 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
 /// After a meal started, ended or put back: the time now, the plan and the
 /// page as the day has it, and your other devices told at once.
 pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
+    // A nap said moves its alarm; on a phone the needs' card follows with the wakings (`neednote`).
+    crate::wake::schedule(&shared.hours);
     crate::nowkept::ask(qt, shared);
     crate::work::show_work(qt, shared);
     show_health(qt, shared);

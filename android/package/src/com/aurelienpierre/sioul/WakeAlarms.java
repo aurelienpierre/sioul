@@ -601,6 +601,7 @@ final class WakeAlarms
         { "channel", "Waking", "Réveil" },
         { "title", "Waking", "Réveil" },
         { "stop", "Stop", "Arrêter" },
+        { "up", "I'm getting up", "Je me lève" },
         { "later", "10 min later", "10 min plus tard" },
         { "again", "Rings again at {time}", "Sonne de nouveau à {time}" },
         { "quiet_channel", "Waking on another device", "Réveil sur un autre appareil" },

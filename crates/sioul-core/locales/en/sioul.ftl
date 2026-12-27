@@ -7454,6 +7454,9 @@ need-say-to-bed = I'm going to bed
 need-say-later = Later
 need-say-not-today = Not today
 need-say-take-back = Undo
+# The needs' card on a phone (health in the plan H5): its channel, and the night's title.
+need-channel = Meals and rest
+need-card-night = Night
 need-said-bed = Night since { $time }.
 need-said-up = Up at { $time }.
 # The record of sleep (Health ▸ « Sleep noted… », docs/health.md): hours in bed as said, never hours slept.

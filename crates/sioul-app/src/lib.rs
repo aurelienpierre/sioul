@@ -289,6 +289,8 @@ mod supplies;
 // tell: the window's notices, one call about one thing (docs/notifications.md).
 mod tell;
 mod timenote;
+// The needs' card on a phone, and its presses without the window (health in the plan H5).
+mod neednote;
 mod topics;
 mod wake;
 mod work;

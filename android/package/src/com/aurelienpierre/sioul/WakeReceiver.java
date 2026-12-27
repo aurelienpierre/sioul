@@ -84,6 +84,9 @@ public final class WakeReceiver extends BroadcastReceiver
                 WakeAlarms.rang(app, missed);
             }
             WakeAlarms.arm(app, action);
+            // A « Je me lève » pressed before the first unlock: said now, at its minute (NeedReceiver).
+            if (Intent.ACTION_BOOT_COMPLETED.equals(action))
+                app.startService(new Intent(app, CardPress.class).setAction(NeedNote.KEPT));
             // The doses too, once unlocked: a change of zone before the first unlock was handed nothing (the A5 check, L3).
             ask(app, false, action, true);
             return;

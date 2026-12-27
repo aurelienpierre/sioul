@@ -88,6 +88,8 @@ fn words(tr: &Translator) -> serde_json::Value {
         "channel": tr.text("wake-channel", None),
         "title": tr.text("wake-ringing", None),
         "stop": tr.text("wake-stop", None),
+        // The alarm's first button (health in the plan H5): the ring stops, then the waking is said.
+        "up": tr.text("need-say-up", None),
         "later": tr.text("wake-later", Some(&later)),
         "again": tr.text("wake-again", Some(&again)),
         "quiet_channel": tr.text("wake-quiet-channel", None),
@@ -237,6 +239,8 @@ fn schedule_now(hours: &crate::hours::Hours) {
     let _making = MAKING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(needs) = read_needs(&Health::default_path()) else { return };
     hand(decided(hours, &needs, &crate::health::days(), &Zoned::now()).to_string());
+    // The needs' card follows the day as the wakings do (a phone only).
+    crate::neednote::follow(hours);
 }
 
 /// The wakings as this device hands them, each rung here or shown silently
@@ -459,12 +463,14 @@ mod tests {
         assert!(!toml::to_string(&needs.sleep).unwrap().contains("vibrate"), "off writes nothing: an older Sioul reads the night as before");
         assert!(toml::from_str::<Sleep>(&toml::to_string(&shaking.sleep).unwrap()).unwrap().vibrate);
         assert_eq!(handed["words"]["stop"], "Stop");
+        assert_eq!(handed["words"]["up"], "I'm getting up", "the alarm's first button says the waking (H5)");
         assert_eq!(handed["words"]["later"], "10 min later");
         assert_eq!(handed["words"]["again"], "Rings again at {time}");
         assert_eq!(handed["words"]["channel"], "Waking");
         // In French, with its typography.
         let french = coming(&needs, &Days::default(), &now, &Translator::new("fr"));
         assert_eq!(french["words"]["stop"], "Arrêter");
+        assert_eq!(french["words"]["up"], "Je me lève");
         assert_eq!(french["words"]["later"], "10 min plus tard");
         assert_eq!(french["words"]["again"], "Sonne de nouveau à {time}");
         // No night set, or none ticked: nothing rings, nothing to repeat.

@@ -7484,6 +7484,9 @@ need-say-to-bed = Je vais me coucher
 need-say-later = Plus tard
 need-say-not-today = Pas aujourd’hui
 need-say-take-back = Annuler
+# La fiche des besoins sur un téléphone (la santé dans le plan H5) : son canal, et le titre de la nuit.
+need-channel = Repas et repos
+need-card-night = Nuit
 need-said-bed = Nuit depuis { $time }.
 need-said-up = Lever à { $time }.
 # Le sommeil noté (Santé ▸ « Sommeil noté… », docs/health.md) : des heures au lit dites, jamais un sommeil mesuré.

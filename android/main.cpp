@@ -61,6 +61,9 @@ extern "C" void sioul_dose_zone(const void *hours, const char *zone);
 // A button of the time running (crates/sioul-app/src/timenote.rs): the note
 // shown next, as JSON, also given back to sioul_string_free.
 extern "C" char *sioul_time_action(const void *hours, const char *action);
+// A button of the needs' card, or the alarm's « Je me lève » (crates/sioul-app/src/neednote.rs):
+// the card shown next, as JSON, also given back to sioul_string_free.
+extern "C" char *sioul_need_action(const void *hours, const char *action);
 // The alarm at waking's coming rings (crates/sioul-app/src/wake.rs), in the
 // phone's zone, as JSON; also given back to sioul_string_free.
 extern "C" char *sioul_wake_next(const void *hours, const char *zone, bool fetch);
@@ -181,6 +184,7 @@ JavaVM *javaVm = nullptr;
 std::atomic<jobject> appContext = nullptr;
 jclass doseAlarms = nullptr;
 jclass timeNote = nullptr;
+jclass needNote = nullptr;
 jclass wakeAlarms = nullptr;
 jclass pauseMode = nullptr;
 jclass mailShortcuts = nullptr;
@@ -277,6 +281,15 @@ jmethodID timeMethod(JNIEnv *env, const char *name, const char *signature)
     if (!timeNote)
         return nullptr;
     const jmethodID id = env->GetStaticMethodID(timeNote, name, signature);
+    return threw(env) ? nullptr : id;
+}
+
+// A static method of NeedNote.java; null when it is not there.
+jmethodID needMethod(JNIEnv *env, const char *name, const char *signature)
+{
+    if (!needNote)
+        return nullptr;
+    const jmethodID id = env->GetStaticMethodID(needNote, name, signature);
     return threw(env) ? nullptr : id;
 }
 
@@ -415,6 +428,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *)
         doseAlarms = appClass(env, "com/aurelienpierre/sioul/DoseAlarms");
     if (!timeNote)
         timeNote = appClass(env, "com/aurelienpierre/sioul/TimeNote");
+    if (!needNote)
+        needNote = appClass(env, "com/aurelienpierre/sioul/NeedNote");
     if (!wakeAlarms)
         wakeAlarms = appClass(env, "com/aurelienpierre/sioul/WakeAlarms");
     if (!pauseMode)
@@ -1084,6 +1099,30 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_na
 extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeZone(JNIEnv *env, jclass, jlong hours, jstring zone)
 {
     sioul_dose_zone(handle(hours), utf8(env, zone).constData());
+}
+
+// The needs' card in Android's notifications (crates/sioul-app/src/neednote.rs):
+// JSON as NeedNote.java reads it, put up or changed; "" takes it away. Any thread.
+extern "C" void sioul_android_need_note(const char *json)
+{
+    JNIEnv *env = jni();
+    const jobject context = appContext.load();
+    if (!env || !context || !json)
+        return;
+    const LocalFrame frame(env);
+    const jmethodID show = needMethod(env, "show", "(Landroid/content/Context;Ljava/lang/String;)V");
+    if (!show)
+        return;
+    env->CallStaticVoidMethod(needNote, show, context, javaText(env, json));
+    threw(env);
+}
+
+// NeedReceiver.java's side: a button of the needs' card, or the alarm's « Je me lève »,
+// after DoseAlarms loaded and started Sioul's library; on a thread of Java's (it waits
+// for the sharing: never Android's main thread).
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_NeedNote_nativeAction(JNIEnv *env, jclass, jlong hours, jstring action)
+{
+    return answered(env, sioul_need_action(handle(hours), utf8(env, action).constData()));
 }
 
 // TimeReceiver.java's side: a button of the time running, after DoseAlarms

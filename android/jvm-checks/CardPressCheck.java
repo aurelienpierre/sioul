@@ -75,6 +75,12 @@ public final class CardPressCheck
         expect("the time's Go on", CardPress.TIME.equals(CardPress.kind(TimeNote.RESUME)));
         expect("the time's Stop", CardPress.TIME.equals(CardPress.kind(TimeNote.STOP)));
         expect("a code's Copy", CardPress.COPY.equals(CardPress.kind(NoticeReceiver.COPY)));
+        // The needs' card's statements, and the waking's « Je me lève » (health in the plan H5).
+        expect("the waking's « Je me lève » stops the ring as Stop", CardPress.WAKE.equals(CardPress.kind(NeedNote.UP)));
+        for (String word : NeedNote.WORDS)
+            expect("the needs' card's " + word, CardPress.NEED.equals(CardPress.kind(NeedNote.PREFIX + word)));
+        expect("the wakings kept before the first unlock", CardPress.NEED.equals(CardPress.kind(NeedNote.KEPT)));
+        expect("a word Sioul does not say is no press", CardPress.kind(NeedNote.PREFIX + "delete").isEmpty());
         expect("an alarm's ring is no press", CardPress.kind(WakeAlarms.RING).isEmpty());
         expect("do-not-disturb applied is no press", CardPress.kind(DndReceiver.APPLY).isEmpty());
         expect("a notice swiped away is no press", CardPress.kind(NoticeReceiver.DELETED).isEmpty());
@@ -105,13 +111,29 @@ public final class CardPressCheck
         String time = code(read(sources.resolve("TimeNote.java")));
         String timeButton = body(time, "private static Notification.Action button(");
         expect("the time's buttons start CardPress", timeButton.contains("PendingIntent.getService(") && timeButton.contains("new Intent(context, CardPress.class)"));
+        String need = code(read(sources.resolve("NeedNote.java")));
+        String needButton = body(need, "private static Notification.Action button(");
+        expect("the needs' card's buttons start CardPress", needButton.contains("PendingIntent.getService(") && needButton.contains("new Intent(context, CardPress.class)"));
+        // « Je me lève » on the waking's card stops the ring first (CardPress's WAKE), then says the waking; a try keeps Stop.
+        String wake = body(code(read(sources.resolve("CardPress.java"))), "public int onStartCommand(");
+        int stopped = wake.indexOf("WakeRinger.stop(app, WakeAlarms.LATER.equals(action), trial);");
+        int said = wake.indexOf("NeedReceiver.act(app, \"up\", \"\", at)");
+        expect("the ring stops before the waking is said", stopped > 0 && said > stopped);
+        expect("a try says nothing", wake.contains("NeedNote.UP.equals(action) && !trial"));
+        String note = body(ringer, "private static Notification note(");
+        expect("the waking's card's first button is « Je me lève », a try's Stop", note.contains("trial ? action(context, WakeAlarms.STOP, stop, \"stop\", true) : action(context, NeedNote.UP, stop, \"up\", false)"));
+        expect("the waking's card swiped away stops and says nothing", note.contains(".setDeleteIntent(button(context, WakeAlarms.STOP, stop, trial))"));
+        String screen = code(read(sources.resolve("WakeScreen.java")));
+        int screenStop = screen.indexOf("WakeRinger.stop(getApplicationContext(), later, trial);");
+        int screenUp = screen.indexOf("setAction(NeedNote.PREFIX + \"up\")");
+        expect("the alarm's screen stops the ring, then says the waking", screenStop > 0 && screenUp > screenStop && screen.contains("if (!later && !trial)"));
         String notice = code(read(sources.resolve("NoticeReceiver.java")));
         String copying = body(notice, "static PendingIntent copying(");
         expect("Copy starts CardPress", copying.contains("PendingIntent.getService(") && copying.contains("new Intent(context, CardPress.class)"));
 
         // No intent sends a press's action to a receiver any more, in any of Sioul's Java.
         Set<String> presses = new HashSet<>(Arrays.asList("WakeAlarms.STOP", "WakeAlarms.LATER", "DndReceiver.THROUGH", "TimeNote.PAUSE", "TimeNote.RESUME",
-                                                          "TimeNote.STOP", "NoticeReceiver.COPY", "COPY", "THROUGH", "PAUSE", "RESUME"));
+                                                          "TimeNote.STOP", "NoticeReceiver.COPY", "COPY", "THROUGH", "PAUSE", "RESUME", "NeedNote.UP", "NeedNote.KEPT", "UP", "KEPT"));
         Pattern intent = Pattern.compile("new Intent\\(\\w+, ([\\w.]+)\\.class\\)\\.setAction\\(([\\w.]+)\\)");
         int intents = 0;
         int toPress = 0;
@@ -136,7 +158,8 @@ public final class CardPressCheck
             }
         }
         expect("Sioul's intents read (" + intents + ")", intents > 20);
-        expect("the four buttons' intents to CardPress (" + toPress + ")", toPress == 4);
+        // The four of before, the needs' card's buttons and the boot's wakings kept (H5).
+        expect("the six intents to CardPress (" + toPress + ")", toPress == 6);
 
         // The manifest's service: in Sioul's own process, where the ringer and do-not-disturb are; not exported; read before the first unlock.
         String manifest = read(root.resolve(Paths.get("android", "package", "AndroidManifest.xml")));

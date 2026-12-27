@@ -72,7 +72,8 @@ public final class WakeScreen extends Activity
         time.setTextColor(0xFFE6EAE7);
         time.setGravity(Gravity.CENTER);
         column.addView(time, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        column.addView(button(WakeAlarms.word(this, "stop"), false, dp), spaced(48, dp));
+        // « Je me lève » (health in the plan H5): the ring stops at once, then the waking is said; a try's « Arrêter ».
+        column.addView(button(WakeAlarms.word(this, WakeRinger.trying() ? "stop" : "up"), false, dp), spaced(48, dp));
         if (WakeRinger.laterOffered())
             column.addView(button(WakeAlarms.word(this, "later"), true, dp), spaced(16, dp));
         return column;
@@ -86,7 +87,11 @@ public final class WakeScreen extends Activity
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         button.setMinHeight((int) (64 * dp));
         button.setOnClickListener(v -> {
-            WakeRinger.stop(getApplicationContext(), later, WakeRinger.trying());
+            final boolean trial = WakeRinger.trying();
+            WakeRinger.stop(getApplicationContext(), later, trial);
+            // The waking said after the ring stopped, at this minute, through CardPress (its own thread).
+            if (!later && !trial)
+                startService(new android.content.Intent(getApplicationContext(), CardPress.class).setAction(NeedNote.PREFIX + "up").putExtra(NeedNote.AT, System.currentTimeMillis() / 1000));
             finish();
         });
         return button;
