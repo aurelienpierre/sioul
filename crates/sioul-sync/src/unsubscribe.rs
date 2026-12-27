@@ -48,26 +48,34 @@ pub enum Outcome {
 /// the Internet (`sioul_core::unsubscribe::host_of`).
 pub fn one_click(url: &str) -> Result<Outcome, SyncError> {
     let host = sioul_core::unsubscribe::host_of(url).filter(|_| url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"))).ok_or_else(|| SyncError::Message(url.to_string()))?;
-    // Behind a proxy, the address reached is the proxy's: the list's own name is checked here
-    // first, as the calendar feeds do (`stalls::resolves_public`).
-    if let Some(proxy) = ureq::Proxy::try_from_env()
-        && let Ok(uri) = url.parse::<ureq::http::Uri>()
-        && !proxy.is_no_proxy(&uri)
-        && !crate::stalls::resolves_public(&uri)
-    {
-        return Err(SyncError::Network("not a public address".into()));
-    }
-    post(&agent(), url, &host)
+    post(&agent_for(url, ureq::Proxy::try_from_env())?, url, &host)
 }
 
-/// A fresh agent each time: no cookie kept from anything (ureq is built
-/// without them anyway); HTTPS only; and public addresses only, every
-/// address of the list's host checked before it is reached, redirects
-/// included (`stalls::public_agent`, as every other fetch of an address
-/// taken from mail): a list's address may name a device of your network.
-fn agent() -> ureq::Agent {
-    crate::stalls::public_agent(ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul").build())
+/// The agent for `url`, as the calendar feeds choose it: behind a proxy
+/// that serves it (`proxy`, the environment's), the address reached is the
+/// proxy's, so the list's own name is checked here first
+/// (`stalls::resolves_public`) and the request then goes through the proxy;
+/// otherwise directly, every address of the list's host checked as it is
+/// reached, redirects included (`stalls::public_agent`, as every other fetch
+/// of an address taken from mail: a list's address may name a device of
+/// your network). A fresh agent each time: no cookie kept from anything
+/// (ureq is built without them anyway); HTTPS only.
+fn agent_for(url: &str, proxy: Option<ureq::Proxy>) -> Result<ureq::Agent, SyncError> {
+    let config = |proxy: Option<ureq::Proxy>| ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul").proxy(proxy).build();
+    let uri: ureq::http::Uri = url.parse().map_err(|_| SyncError::Message(url.to_string()))?;
+    match proxy {
+        Some(proxy) if !proxy.is_no_proxy(&uri) => {
+            if crate::stalls::resolves_public(&uri) {
+                Ok(ureq::Agent::new_with_config(config(Some(proxy))))
+            } else {
+                Err(SyncError::Network("not a public address".into()))
+            }
+        }
+        // Directly: never the environment's proxy, whose own address the resolver would check.
+        _ => Ok(crate::stalls::public_agent(config(None))),
+    }
 }
+
 
 /// The request, and the redirects within `host` (a browser's way: 303 and the
 /// older 301 and 302 continue as a GET, 307 and 308 post again).
@@ -390,8 +398,13 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();
-        let refused = post(&super::agent(), &format!("https://localhost:{port}/u/a1b2"), "localhost");
+        let url = format!("https://localhost:{port}/u/a1b2");
+        let refused = agent_for(&url, None).and_then(|direct| post(&direct, &url, "localhost"));
         assert!(matches!(&refused, Err(SyncError::Network(why)) if why.contains("not a public address")), "{refused:?}");
+        // Behind a proxy (here one of this computer's own): the list's own name is checked, never the proxy's address.
+        let proxy = ureq::Proxy::new("http://127.0.0.1:9").unwrap();
+        let behind = agent_for(&url, Some(proxy)).and_then(|agent| post(&agent, &url, "localhost"));
+        assert!(matches!(&behind, Err(SyncError::Network(why)) if why.contains("not a public address")), "{behind:?}");
         assert!(listener.accept().is_err(), "nothing reached the device");
     }
 
