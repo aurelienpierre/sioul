@@ -6833,8 +6833,9 @@ pub fn count_device_again(memory: &Path, computer: &str, device: &str) -> Result
 /// What this device knows of the sharing's formats, for the window
 /// (Settings ▸ Your folder and sharing, the status line): the format it
 /// writes, the parts met in a newer format than it knows (their format,
-/// the build that wrote it), and, while it writes format 1, the devices that
-/// hold format 2 back and why.
+/// the build that wrote it), and the devices that hold a newer format back
+/// and why: format 2 while it writes format 1, then a part's next format
+/// (`PART_FORMATS`) while it has not taken it.
 #[derive(Debug, Default, Clone)]
 pub struct Formats {
     pub writes: u32,
@@ -6862,7 +6863,22 @@ pub struct Formats {
 
 pub fn formats(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str, now_ms: i64) -> Formats {
     let state = Memory::load(memory, computer);
-    let holders = if state.format < 2 && state.joined { format_holders(folder, key, computer, &state, now_ms) } else { Vec::new() };
+    let mut holders = if state.format < 2 && state.joined { format_holders(folder, key, computer, &state, now_ms) } else { Vec::new() };
+    // A part's next format this device has not taken yet (the settings' 3 or 4):
+    // the devices holding it back, named on the same line (review 60 R60-6).
+    if state.format >= 2 && state.joined {
+        for (part, format) in PART_FORMATS {
+            let next = named_at(&state, part) + 1;
+            if next > *format {
+                continue;
+            }
+            for (id, holds) in part_holders(folder, key, computer, &state, part, next, now_ms) {
+                if !holders.iter().any(|(holder, _)| *holder == id) {
+                    holders.push((id, holds));
+                }
+            }
+        }
+    }
     let counting = present(folder, key, computer, &state, now_ms);
     let older: Vec<String> = if state.format >= 2 { counting.iter().filter(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.format < FORMAT)).map(|(id, _, _)| id.clone()).collect() } else { Vec::new() };
     let own_time: Vec<String> = if state.own_time_open { Vec::new() } else { counting.iter().filter(|(_, entry, _)| !entry.as_ref().is_some_and(|e| e.own_time >= OWN_TIME_SHARED)).map(|(id, _, _)| id.clone()).collect() };

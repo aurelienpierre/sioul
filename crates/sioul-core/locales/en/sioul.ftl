@@ -5596,7 +5596,7 @@ share-newer-status = This device needs a newer Sioul to share “{ $part }”: S
 share-server-down-status = Sioul has not reached { $host } itself since { $when }: { $why }. Settings ▸ Sharing says more.
 share-server-down-own = Sioul has not reached { $host } itself since { $when }: { $why }. Your sync app signs in on its own and still carries the sharing folder; Settings ▸ Sharing says more.
 share-server-down-no-password = this device keeps no password for { $account }
-share-format-held = One of your devices runs an older Sioul, or what it says does not read here (its line below says which): until it is updated there, your devices keep sharing in the form an older Sioul reads. Meanwhile, a time session, your pinned sites or a list of words changed on two devices at the same moment keep only the later change.
+share-format-held = One of your devices runs an older Sioul, or what it says does not read here (its line below says which): until it is updated there, your devices keep sharing in the form an older Sioul reads. Meanwhile, a list changed on two devices at the same moment keeps only the later change.
 share-format-wait = { $file } does not read as it should: your devices keep sharing in the older form until it does. Sioul tries again at each exchange.
 share-format-older = One of your devices runs an older Sioul, which does not read what your devices now share (its line below says which): update it there before it shares again.
 

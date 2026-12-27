@@ -2152,3 +2152,23 @@ fn a_record_s_own_format_says_how_its_entry_is_read() {
     assert_eq!(mislabelled(&all, "files/notes/a.md", 3, None), None, "a file sealed apart");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Review 60 R60-6: a device that does not take the settings' next format (here one before
+/// format 3) is named on the existing line (`formats().holders`: Older), with when it was last
+/// heard of, while this device has not taken that format; once it reads it and both took it, no
+/// device is named.
+#[test]
+fn formats_names_a_device_that_holds_the_settings_format_back() {
+    let mut g = Group::new("formats-held", &[true, false]);
+    g.round();
+    g.round();
+    let (desk, phone) = (g.c(0).id.clone(), g.c(1).id.clone());
+    assert!(settings_named(g.c(0)) < SETTINGS_FORMAT, "held back");
+    let said = formats(&g.folder, &g.key, &g.c(0).memory, &desk, g.now);
+    assert_eq!(said.holders, vec![(phone.clone(), Holds::Older)], "the device holding it back, named");
+    assert!(said.heard.contains_key(&phone), "with when it was last heard of");
+    g.devices[1].1 = true;
+    g.open();
+    let said = formats(&g.folder, &g.key, &g.c(0).memory, &desk, g.now);
+    assert!(said.holders.is_empty(), "no device holds it back: {:?}", said.holders);
+}

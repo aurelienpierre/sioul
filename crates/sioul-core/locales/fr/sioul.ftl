@@ -5623,7 +5623,7 @@ share-newer-status = Cet appareil a besoin d’un Sioul plus récent pour partag
 share-server-down-status = Sioul ne joint plus { $host } lui-même depuis { $when } : { $why }. Paramètres ▸ Partage en dit plus.
 share-server-down-own = Sioul ne joint plus { $host } lui-même depuis { $when } : { $why }. Votre application de synchronisation se connecte de son côté et porte toujours le dossier du partage ; Paramètres ▸ Partage en dit plus.
 share-server-down-no-password = cet appareil ne garde aucun mot de passe pour { $account }
-share-format-held = L’un de vos appareils a un Sioul plus ancien, ou ce qu’il dit ne se lit pas ici (sa ligne ci-dessous dit lequel) : jusqu’à sa mise à jour là-bas, vos appareils continuent de partager sous la forme que lit un Sioul plus ancien. D’ici là, une séance de temps, vos sites épinglés ou une liste de mots changés sur deux appareils au même moment ne gardent que le dernier changement.
+share-format-held = L’un de vos appareils a un Sioul plus ancien, ou ce qu’il dit ne se lit pas ici (sa ligne ci-dessous dit lequel) : jusqu’à sa mise à jour là-bas, vos appareils continuent de partager sous la forme que lit un Sioul plus ancien. En attendant, une liste changée sur deux appareils au même moment ne garde que le dernier changement.
 share-format-wait = { $file } ne se lit pas comme il faut : vos appareils continuent de partager sous l’ancienne forme jusqu’à ce qu’il se lise. Sioul réessaie à chaque échange.
 share-format-older = L’un de vos appareils a un Sioul plus ancien, qui ne lit pas ce que vos appareils partagent désormais (sa ligne ci-dessous dit lequel) : mettez-le à jour là-bas avant qu’il partage de nouveau.
 
