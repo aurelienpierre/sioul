@@ -188,7 +188,7 @@ impl Lookup {
         let (judged, _) = trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain());
         let from = card.from_address.as_deref().map(|a| a.trim().to_lowercase());
         let own = from.as_ref().is_some_and(|f| self.own.contains(f));
-        let sender = (!own && judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers)).then_some(from).flatten();
+        let sender = (!own && judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers, card.sender_domain())).then_some(from).flatten();
         let id = card.message_id.as_deref().map(crate::mailindex::bare_id);
         let all = |name: &str| card.headers.all(name).map(str::to_string).collect::<Vec<String>>();
         let conversation = conversation(&all("References"), &all("In-Reply-To"));

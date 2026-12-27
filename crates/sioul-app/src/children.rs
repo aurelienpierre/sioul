@@ -947,7 +947,7 @@ pub(crate) fn proven_sender(card: &sioul_core::card::Card, trusted_ids: &[String
     let sealers = trust::sealers(trusted_ids, own_domains);
     let excused = card.is_list.then(|| trust::list_excused(auth.as_ref(), &card.headers, &sealers)).flatten();
     let (judged, _) = trust::judge_sender(auth.as_ref(), excused.as_ref(), card.sender_domain());
-    judged != trust::Trust::Forged && trust::authenticated(auth.as_ref(), &card.headers, &sealers)
+    judged != trust::Trust::Forged && trust::authenticated(auth.as_ref(), &card.headers, &sealers, card.sender_domain())
 }
 
 /// A REPLY in your mail to a child's event's invitation (RFC 5546 §3.2.3):

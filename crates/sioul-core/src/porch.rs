@@ -1564,30 +1564,38 @@ struct Sender {
 }
 
 impl Sender {
-    /// Nobody you know: what spam verdicts may judge.
+    /// Nobody you know, or nothing proves it is them (`unproven`): what spam verdicts may judge.
     fn stranger(self) -> bool {
-        self.who == crate::reach::Who::Stranger && !self.knows
+        (self.who == crate::reach::Who::Stranger && !self.knows) || self.unproven
     }
 }
 
 impl Context<'_> {
     /// Who sent a message: your lists, your address books and the senders
-    /// you let in judge the address it shows (`Senders::judge`), unless the
-    /// message is not authenticated (`trust::authenticated`): then nothing
-    /// proves it comes from that address, and its sender is a stranger,
-    /// whoever the address is: no People lane, a stranger's times, no
-    /// protection from spam. A blocked address stays blocked: keeping someone
-    /// out asks for no proof.
+    /// you let in judge the address it shows (`Senders::judge`). A message not
+    /// authenticated (`trust::authenticated`: nothing aligned with its From
+    /// domain proves it) keeps that lane, but is unproven: no route on its
+    /// address, no protection from spam, no borrowed name allowed. One whose
+    /// domain disowns it is a stranger's. A blocked address stays blocked:
+    /// keeping someone out asks for no proof.
     fn sender(&self, card: &Card, authenticated: bool, trust: Trust) -> Sender {
         let judged = card.from_address.as_deref().map_or_else(Judged::stranger, |a| self.senders.judge(a));
         if judged.who == crate::reach::Who::Blocked {
             return Sender { who: judged.who, knows: false, listed: false, unproven: false };
         }
         // A domain that disowns its message proves nothing either (« Non confirmé », 16 December 2026).
-        if !authenticated || trust == Trust::Forged {
+        if trust == Trust::Forged {
             return Sender { who: crate::reach::Who::Stranger, knows: false, listed: false, unproven: true };
         }
         let knows = self.known.knows(card) || judged.who == crate::reach::Who::Safe || matches!(judged.by, By::Address | By::Card | By::Category | By::Book | By::LetIn);
+        // Nothing aligned proves it (security audit, second pass, B-3; decided in the person's
+        // place on 27 December 2026, their answer pending): from an address you know, it keeps
+        // that person's lane, said not proven; nothing else takes it for theirs: no route on
+        // its address (`Admission::Unproven`), no shelter from spam verdicts and no borrowed
+        // name allowed (`stranger`, `usurped`), no rule acting on their mail, no agent told so.
+        if !authenticated {
+            return Sender { who: judged.who, knows, listed: false, unproven: true };
+        }
         let listed = judged.by == By::Domain && judged.who != crate::reach::Who::Stranger && trust == Trust::Verified;
         Sender { who: judged.who, knows, listed, unproven: false }
     }
@@ -1658,7 +1666,7 @@ fn checks_with(card: &Card, ctx: &Context, auth: Option<trust::AuthResults>, det
     // A shielded address's mail is read before anything else is decided.
     let assessment = ctx.shielded.then(|| crate::shield::reading(card, ctx.assessments));
     // Who sent it, judged once: a stranger when nothing authenticates it.
-    let authenticated = trust::authenticated(auth.as_ref(), &card.headers, &sealers(ctx.trusted_ids, ctx.own_domains));
+    let authenticated = trust::authenticated(auth.as_ref(), &card.headers, &sealers(ctx.trusted_ids, ctx.own_domains), card.sender_domain());
     let sender = ctx.sender(card, authenticated, trust);
     // Spam is said of strangers' mail only: Sioul's own filter reads nothing protected.
     let protected = protected(card, ctx, trust, code.as_ref(), sender);
@@ -1845,7 +1853,7 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     // in another mail app), here or on another device: no forged verdict comes
     // over it (review of dde0aba0, B2; design: your own word > blocked > forged).
     let wanted = crate::spam::labels::said_ham(card);
-    if let Some(reason) = usurped(card, trust, sender.knows, wanted, ctx.words(), ctx.own_domains, ctx.own_addresses) {
+    if let Some(reason) = usurped(card, trust, sender.knows && !sender.unproven, wanted, ctx.words(), ctx.own_domains, ctx.own_addresses) {
         return Some((Lane::Forged, reason));
     }
     // Your own mail, proven yours: never taken for spam.
@@ -4727,7 +4735,7 @@ mod tests {
     }
 
     #[test]
-    fn unauthenticated_mail_is_a_strangers() {
+    fn unauthenticated_mail_keeps_its_lane_and_nothing_else() {
         use crate::projects::{Project, ProjectStore, Route};
         let senders = Senders { safe: SenderList::parse("jane@example.org"), blocked: SenderList::parse("pest@example.org"), ..Senders::default() };
         let none = SenderList::default();
@@ -4741,27 +4749,41 @@ mod tests {
             Card::from_bytes(raw.as_bytes()).unwrap()
         };
         let failed = "spf=fail smtp.mailfrom=example.org; dkim=fail header.d=example.org";
-        // A safe contact's address, SPF and DKIM failing: the screener, with why; nothing to let in.
+        let unproven = |t: &Triaged| t.reasons.contains(&Reason::NotAuthenticated);
+        // Security audit, second pass, B-3 (decided in the person's place on 27 December 2026):
+        // nothing aligned proves it, so a safe contact's address keeps Jane's lane, said not proven.
         let t = triage(mail("Jane <jane@example.org>", failed, "", "Lunch"), &ctx);
-        assert_eq!(t.lane, Lane::Screener);
-        assert!(t.reasons.contains(&Reason::NotAuthenticated) && !t.reasons.contains(&Reason::FirstMessage), "{:?}", t.reasons);
-        // Spam's to judge: your provider's flag sets it aside.
+        assert_eq!(t.lane, Lane::People);
+        assert!(unproven(&t) && !t.reasons.contains(&Reason::FirstMessage), "{:?}", t.reasons);
+        // The forger's own server passing SPF for its own domain, DMARC failing under "none": the same.
+        let own_server = "spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=example.org policy.dmarc=none";
+        let t = triage(mail("Jane <jane@example.org>", own_server, "", "Lunch"), &ctx);
+        assert!(t.lane == Lane::People && unproven(&t), "{:?} {:?}", t.lane, t.reasons);
+        // Spam's to judge: your provider's flag sets it aside, unproven Jane or not (no shelter).
         let flagged = "X-Spam-Flag: YES\r\nReceived: from mail.sender.example (mail.sender.example [203.0.112.9]) by mx.provider.example with ESMTPS\r\n";
         assert_eq!(triage(mail("Jane <jane@example.org>", failed, flagged, "Lunch"), &ctx).lane, Lane::SetAside);
-        assert_eq!(triage(mail("Jane <jane@example.org>", "spf=pass smtp.mailfrom=example.org; dkim=fail header.d=example.org", flagged, "Lunch"), &ctx).lane, Lane::People, "known, so protected");
+        assert_eq!(triage(mail("Jane <jane@example.org>", own_server, flagged, "Lunch"), &ctx).lane, Lane::SetAside, "an SPF pass for another domain shelters nothing");
+        assert_eq!(triage(mail("Jane <jane@example.org>", "spf=pass smtp.mailfrom=example.org; dkim=fail header.d=example.org", flagged, "Lunch"), &ctx).lane, Lane::People, "proven by an aligned SPF pass, known, so protected");
         // ARC passing on a chain your provider sealed before it received the message (forwarded
         // inside it): authenticated, known; its arrival seal alone, or anyone else's seal under it:
-        // not (review of 01ca9df, 1: Gmail and Microsoft seal every message as it arrives).
+        // unproven (review of 01ca9df, 1: Gmail and Microsoft seal every message as it arrives).
         let arc = |below: &str| format!("ARC-Seal: i=2; a=rsa-sha256; cv=pass; d=provider.example; s=arc; b=AbC=\r\nARC-Seal: i=1; a=rsa-sha256; cv=none; d={below}; s=arc; b=AbC=\r\n");
         let arrival = "ARC-Seal: i=1; a=rsa-sha256; cv=none; d=provider.example; s=arc; b=AbC=\r\n";
         let arc_pass = format!("{failed}; arc=pass");
-        assert_eq!(triage(mail("Jane <jane@example.org>", &arc_pass, &arc("provider.example"), "Lunch"), &ctx).lane, Lane::People);
-        assert_eq!(triage(mail("Jane <jane@example.org>", &arc_pass, &arc("relay.example"), "Lunch"), &ctx).lane, Lane::Screener);
-        assert_eq!(triage(mail("Jane <jane@example.org>", &arc_pass, arrival, "Lunch"), &ctx).lane, Lane::Screener, "the arrival seal alone vouches for nothing");
-        // DKIM passing alone, nothing published ("none"), a softfail: known, as before.
-        assert_eq!(triage(mail("Jane <jane@example.org>", "spf=fail smtp.mailfrom=example.org; dkim=pass header.d=example.org", "", "Lunch"), &ctx).lane, Lane::People);
-        assert_eq!(triage(mail("Jane <jane@example.org>", "spf=none smtp.mailfrom=example.org; dkim=none", "", "Lunch"), &ctx).lane, Lane::People);
-        assert_eq!(triage(mail("Jane <jane@example.org>", "spf=softfail smtp.mailfrom=example.org; dkim=fail header.d=example.org", "", "Lunch"), &ctx).lane, Lane::People);
+        assert!(!unproven(&triage(mail("Jane <jane@example.org>", &arc_pass, &arc("provider.example"), "Lunch"), &ctx)));
+        assert!(unproven(&triage(mail("Jane <jane@example.org>", &arc_pass, &arc("relay.example"), "Lunch"), &ctx)));
+        assert!(unproven(&triage(mail("Jane <jane@example.org>", &arc_pass, arrival, "Lunch"), &ctx)), "the arrival seal alone vouches for nothing");
+        // DKIM of the domain passing alone: proven. Nothing published, a softfail: unproven, in Jane's lane.
+        let t = triage(mail("Jane <jane@example.org>", "spf=fail smtp.mailfrom=example.org; dkim=pass header.d=example.org", "", "Lunch"), &ctx);
+        assert!(t.lane == Lane::People && !unproven(&t));
+        for results in ["spf=none smtp.mailfrom=example.org; dkim=none", "spf=softfail smtp.mailfrom=example.org; dkim=fail header.d=example.org"] {
+            let t = triage(mail("Jane <jane@example.org>", results, "", "Lunch"), &ctx);
+            assert!(t.lane == Lane::People && unproven(&t), "{results}: {:?} {:?}", t.lane, t.reasons);
+        }
+        // A stranger's unproven mail waits in the screener, as before.
+        assert_eq!(triage(mail("Someone <someone@else.example>", own_server, "", "Hello"), &ctx).lane, Lane::Screener);
+        // A known address unproven borrows no name: a brand's name in it is looked for.
+        assert!(matches!(triage(mail("PayPal <jane@example.org>", own_server, "", "Your account"), &ctx).lane, Lane::Forged | Lane::SetAside), "a borrowed name, never Jane's to use unproven");
         // A blocked address stays blocked, proven or not; forged mail (DMARC failing under a policy) stays forged, said once.
         assert_eq!(triage(mail("Pest <pest@example.org>", failed, "", "Hi"), &ctx).reasons.last(), Some(&Reason::Blocked));
         // A domain that is no known identity's: « Non confirmé » (16 December 2026), never Jane's lane, never set aside.
@@ -4774,7 +4796,8 @@ mod tests {
         // Routes: one that names the sender takes it no more; one by its subject still does.
         let routed = Context { projects: Some(&store), ..ctx };
         assert_eq!(triage(mail("Jane <jane@example.org>", "spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org", "", "Lunch"), &routed).lane, Lane::Project("jane".into()));
-        assert_eq!(triage(mail("Jane <jane@example.org>", failed, "", "Lunch"), &routed).lane, Lane::Screener);
+        assert_eq!(triage(mail("Jane <jane@example.org>", failed, "", "Lunch"), &routed).lane, Lane::People, "the contact's lane, never the project's route on that address");
+        assert_eq!(triage(mail("Jane <jane@example.org>", own_server, "", "Lunch"), &routed).lane, Lane::People);
         assert_eq!(triage(mail("Jane <jane@example.org>", failed, "", "About the trip"), &routed).lane, Lane::Project("trip".into()));
     }
 
@@ -4823,6 +4846,9 @@ mod tests {
         let unproven = store_one(jane, failed, "", "The plans attached.");
         assert_eq!(admission(&unproven), Admission::Unproven);
         assert!(Admission::Unproven.for_routes(&maildir::read_one(&unproven).unwrap()).is_some_and(|seen| seen.from_address.is_none()));
+        // The forger's own server passing SPF for its own domain, DMARC failing under "none" (B-3): unproven too.
+        let own_server = "spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=lumen.example.net policy.dmarc=none";
+        assert_eq!(admission(&store_one(jane, own_server, "", "The plans attached.")), Admission::Unproven);
         // Spam your provider flagged: a route protects it; nothing else does.
         assert_eq!(admission(&store_one(jane, genuine, flagged, "The plans attached.")), Admission::Admitted);
         assert!(matches!(admission(&store_one("Prize <win@lottery.test>", "", flagged, "The plans attached.")), Admission::Refused(Lane::SetAside, Reason::Spam { .. })));

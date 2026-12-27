@@ -563,7 +563,7 @@ pub fn read(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, sources: &Sour
         }
         let from = first.line.from_address.as_deref().map(|a| a.trim().to_lowercase());
         let yours = found.iter().any(|c| c.role == Role::Sent) || from.as_ref().is_some_and(|f| own.contains(f));
-        let authenticated = judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers);
+        let authenticated = judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers, card.sender_domain());
         let whole_bytes = if words { start_of(&first.path) } else { None };
         let to = match &whole_bytes {
             Some(bytes) => recipients_in(bytes),
@@ -767,7 +767,7 @@ pub fn read_corpus(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, sources
         }
         let from = card.from_address.as_deref().map(|a| a.trim().to_lowercase());
         let yours = from.as_ref().is_some_and(|f| own.contains(f));
-        let authenticated = judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers);
+        let authenticated = judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers, card.sender_domain());
         let verified_domain = (judged == Trust::Verified && !yours).then(|| card.sender_domain().map(str::to_string)).flatten();
         let list_id = card.headers.first("List-Id").map(|v| v.rsplit_once('<').map_or(v, |(_, r)| r.split('>').next().unwrap_or(r)).trim().to_lowercase());
         let message_words: Vec<String> = spamcore::tokens_with(&lexicon, &card.subject, &card.excerpt).words.into_iter().filter(|w| !w.is_empty() && !w.contains(char::is_whitespace)).collect();

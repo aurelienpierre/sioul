@@ -777,8 +777,8 @@ msgstr "À l’arrivée des courriels, sur le Porche, sur la page d’un projet 
 
 #. item
 #: docs/guide/projects.md:204
-msgid "Mail that is not authenticated (SPF and DKIM both failed, no DMARC pass, no ARC seal from a forwarder you trust) is routed with its sender removed, so `from_domains` and `from_addresses` cannot take it, while subject, text and attachment routes still can. A message with no results, or with only one of the two failing, keeps its sender: a sender route then trusts the address as written."
-msgstr "Les courriels non authentifiés (SPF et DKIM tous deux en échec, aucun succès DMARC, aucun sceau ARC d’un relais de confiance) sont rangés sans leur expéditeur : `from_domains` et `from_addresses` ne peuvent pas les prendre, tandis que les règles sur l’objet, le texte et les pièces jointes le peuvent encore. Un courriel sans résultats, ou dont un seul des deux échoue, garde son expéditeur : une règle sur l’expéditeur se fie alors à l’adresse telle qu’elle est écrite."
+msgid "Mail that is not authenticated (nothing aligned with the domain it shows proves it: no DKIM signature of that domain, no SPF or DMARC pass for it, no ARC seal from a forwarder you trust) is routed with its sender removed, so `from_domains` and `from_addresses` cannot take it, while subject, text and attachment routes still can. A message with no results at all keeps its sender: a sender route then trusts the address as written."
+msgstr "Les courriels non authentifiés (rien d’aligné sur le domaine qu’ils affichent ne les prouve : ni signature DKIM de ce domaine, ni SPF ou DMARC réussi pour lui, ni sceau ARC d’un relais de confiance) sont rangés sans leur expéditeur : `from_domains` et `from_addresses` ne peuvent pas les prendre, tandis que les règles sur l’objet, le texte et les pièces jointes le peuvent encore. Un courriel sans aucun résultat garde son expéditeur : une règle sur l’expéditeur se fie alors à l’adresse telle qu’elle est écrite."
 
 #. item
 #: docs/guide/projects.md:205
