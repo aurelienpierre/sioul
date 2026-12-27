@@ -9,7 +9,7 @@ description: Sioul's mail client - every address and folder, each message checke
 The Mail page keeps all your mail, from every address, for when you choose to look; what is new waits on [the Porch](porch.md) first. Sioul checks each message itself as it arrives, and tells you before you read it whether it really comes from the address it shows. Nothing in a message loads or runs, and an attachment goes through your system's antivirus, when it has one, before it opens. You write in plain text, in Markdown if you like, and whatever you send, move or delete can be undone for ten seconds. Sioul shows no unread counts, no badges and no red.
 
 <figure markdown="span">
-  [![The Mail page on All addresses: on the left, All addresses chosen, then each address, one unfolded with its folders (Inbox, Sent, Drafts, Archive, Junk, Trash); at the top, a search field and More…; above the list, the chips All, Unread, Sent and Spam, the filter's button "Work ▾" (in work hours), a square for each address and "All topics ▾"; then the messages by day, one line each with its address's square, who, the subject and the time, a small dot before the unread ones, a paper clip beside those with an attachment.](../assets/screens/mail.png){ loading=lazy }](../assets/screens/mail.png "Open the picture at full size")
+  [![The Mail page on All addresses: on the left, All addresses chosen, then noa@example.com unfolded with its folders (Inbox, with a dot, Sent, Drafts, Archive, Junk, Trash), noa.ferrand@example.org folded and New folder…; at the top, Search, Filters and ⋮; then the messages by day (Today, Yesterday, Saturday 26 December, Friday 25 December…), one line each with the sender's initials on a disc, a small dot before the unread ones, who, the subject and the time, a newsletter in a lighter ink, a paper clip beside the one with an attachment.](../assets/screens/mail.png){ loading=lazy }](../assets/screens/mail.png "Open the picture at full size")
   <figcaption>Folders on the left, the newest mail in the middle, no counts.</figcaption>
 </figure>
 
@@ -62,7 +62,7 @@ A folder's menu (a right click, a long press on a touch screen, or its ⋮) has 
 A message opens on the right. Your folders stay beside the list while there is room for the three; else the first field above the list says where you are and opens them. Every border between columns drags.
 
 <figure markdown="span">
-  [![A message open beside the list: above it, Reply, Forward, Add, Link to…, Archive, Delete, Junk and ⋮; then its sender, their address marked "verified", to whom and when, the subject; then its text, the signature dimmed, and at the bottom "Shown safely: nothing remote loads, nothing runs."](../assets/screens/mail-reader.png){ loading=lazy }](../assets/screens/mail-reader.png "Open the picture at full size")
+  [![A message open beside the list, the list narrowed to two lines a message: its bar, ✉, Reply, Forward, Archive, ⋮ and ✕; its subject, "Homepage: two small changes"; one line for who wrote, Iris Calloway, with the confidence shield, the small mark of a legitimate message and ▾ for the full head; then its text, "Hello Noa," and two small changes to the homepage, the signature smaller and dimmed; under it, what it is tied to: "Homepage mock-up, first draft" (Message), Iris Calloway (Contact) and "Fernhill Library — website" (Project); at the foot, Add, Link to…, Ties with 3, and Delete.](../assets/screens/mail-reader.png){ loading=lazy }](../assets/screens/mail-reader.png "Open the picture at full size")
   <figcaption>A message: who sent it and how far that is verified, then its text, made safe.</figcaption>
 </figure>
 
@@ -126,7 +126,7 @@ Choosing the state already shown moves a message that is not yet in its folder (
 - **Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen.
 
 <figure markdown="span">
-  [![The results of a search, all chosen, held over the folders: the folders are back on the left in the search's place, Archive outlined under the label "7 messages"; above the list, "7 selected" with Mark as read, Archive, Delete, Move to… and ×.](../assets/screens/mail-search-drag.png){ loading=lazy }](../assets/screens/mail-search-drag.png "Open the picture at full size")
+  [![The results of a search, all seven chosen, held over the folders: the folders are back on the left in the search's place, Archive outlined under the label "7 messages"; on the right, Results, "Mail from …no-reply…, arrived after 6 December.", "7 messages." and the seven messages, each shaded as chosen, with where it is and its ⋮.](../assets/screens/mail-search-drag.png){ loading=lazy }](../assets/screens/mail-search-drag.png "Open the picture at full size")
   <figcaption>Sorting from a search: the messages chosen, dragged onto a folder.</figcaption>
 </figure>
 
@@ -256,7 +256,7 @@ The conditions are the ones [mail filters](#filters) use, in the same words.
 Filters act on new mail as it arrives, on its server: into a folder, archived, to spam, flagged, marked read, to the trash, or with a keyword. They are in the Mail page's ⚙, under **Filters**: one list for all your addresses, each filter in a sentence.
 
 <figure markdown="span">
-  [![The Mail page with its settings open on the right, under Filters: a short paragraph on what filters do, “Show the filters of: Every address”, then four filters, each a switch and a sentence: Bank, “From contains “@riversidebank.example.org” → into “Archive”, marked read, and no other filter”; “Sent by a newsletter or a list and arrived on a Saturday or Sunday → marked read”; “From contains “@deals-today.example.com” → into the junk, as spam”, only for noa.ferrand@example.org; Invoices, switched off and dimmed; then Add a filter, and Run them on the inboxes….](../assets/screens/mail-filters.png){ loading=lazy }](../assets/screens/mail-filters.png "Open the picture at full size")
+  [![The Mail page with its settings open on the right, under Filters: a short paragraph on what filters do, and that they become rules once every device that shares your rules runs this version of Sioul; “Show the filters of: Every address”, then four filters, each a switch, a sentence, a pencil to edit it and arrows to move it: Bank, “From contains “@riversidebank.example.org” → into “Archive”, marked read, and no other filter”; “Sent by a newsletter or a list and arrived on a Saturday or Sunday → marked read”; “From contains “@deals-today.example.com” → into the junk, as spam”, only for noa.ferrand@example.org; Invoices, switched off and dimmed, “Subject contains “invoice” or an attachment is a PDF → flagged, keyword “Invoices””; then Add a filter, and Run them on the inboxes…; under them, Your own spam filter begins.](../assets/screens/mail-filters.png){ loading=lazy }](../assets/screens/mail-filters.png "Open the picture at full size")
   <figcaption>Each filter in one sentence, with its switch; switched off, it is kept and does nothing.</figcaption>
 </figure>
 
@@ -267,7 +267,7 @@ Filters act on new mail as it arrives, on its server: into a folder, archived, t
 - **Try it on the inboxes** counts what it takes in your inboxes now, read or not, and names a few.
 
 <figure markdown="span">
-  [![The Bank filter open in place under its sentence: its name; If: From, contains, “@riversidebank.example.org”; Add a condition; Then: Move it to a folder, Archive, and Mark it as read, each with ×; Add an action; unfolded, On which addresses: Every address, and Once it acts, the filters below are not asked, both ticked; Try it on the inboxes, Done, Delete this filter; then “In your inboxes now, it takes one of the 28 messages.” and the message it takes.](../assets/screens/mail-filter-editor.png){ loading=lazy }](../assets/screens/mail-filter-editor.png "Open the picture at full size")
+  [![The Bank filter open in place under its sentence: its name; If: From, contains, “@riversidebank.example.org”; Add a condition; Then: Move it to a folder, Archive, and Mark it as read, each with ×; Add an action; unfolded, “On which addresses; the filters below”: Every address, and Once it acts, the filters below are not asked, both ticked; Try it on the inboxes, Done, Delete this filter; then “In your inboxes now, it takes one of the 30 messages.” and the message it takes, “Riverside Bank: A new document in your secure space”.](../assets/screens/mail-filter-editor.png){ loading=lazy }](../assets/screens/mail-filter-editor.png "Open the picture at full size")
   <figcaption>A filter open: its condition, its actions, and what it takes in your inboxes now.</figcaption>
 </figure>
 
@@ -278,7 +278,7 @@ Filters act on new mail as it arrives, on its server: into a folder, archived, t
 - **Run them on the inboxes…** applies them to everything in your inboxes now, read mail too. Sioul first says what would change; **Run them now** does it after ten seconds, with **Undo**.
 
 <figure markdown="span">
-  [![Under the filters, after Run them on the inboxes…: “In your inboxes now, one message would change, read or not. Codes you asked for, mail set aside and what your own spam filter caught stay as they are.”, then each filter that would act with its count, “One message: Bank (From contains …)”, and two buttons, Run them now and Not now.](../assets/screens/mail-filters-run.png){ loading=lazy }](../assets/screens/mail-filters-run.png "Open the picture at full size")
+  [![Under the filters, after Run them on the inboxes…: “In your inboxes now, two messages would change, read or not. Codes you asked for, mail set aside and what your own spam filter caught stay as they are.”, then each filter that would act with its count, “One message: Bank (From contains …)” and “One message: Sent by a newsletter or a list and arrived on a Saturday or Sunday → marked read”, and two buttons, Run them now and Not now; under them, Your own spam filter begins.](../assets/screens/mail-filters-run.png){ loading=lazy }](../assets/screens/mail-filters-run.png "Open the picture at full size")
   <figcaption>Running them on the inboxes: what would change is said first.</figcaption>
 </figure>
 
@@ -316,7 +316,7 @@ How often mail is fetched (for every address, at the top of Your accounts, and f
 Under **Your own spam filter**, in the Mail page's ⚙. It judges strangers' mail only, never that of someone you know, a code you asked for, a project's mail or your own. What it does on the Porch: [Spam, and your own filter](porch.md#spam-and-your-own-filter).
 
 <figure markdown="span">
-  [![The Mail page's settings, "Your own spam filter": What it does with each verdict, three rows of round buttons, Probably spam, Maybe spam and Probably not spam, each with Move to spam, Flag only and Do nothing; What it does with proven mail, one row, Proven mail your provider called spam, with Bring back, Mark only and Do nothing; the switch When you say Spam, also leave its list if it offers one click; Spam from, a slider at 95%; Maybe spam from, at 50%; Its training: "In use: trained by noa-desk on Tuesday 6 October, from 4,210 wanted messages and 655 spam", what it measured then, Train now and what it does, then the switch Train here, once a week, while this device charges and is idle, and its two networks.](../assets/screens/settings-spam.png){ loading=lazy }](../assets/screens/settings-spam.png "Open the picture at full size")
+  [![The Mail page's settings, "Your own spam filter": What it does with each verdict, three rows of round buttons, Probably spam, Maybe spam and Probably not spam, each with Move to spam, Flag only and Do nothing; What it does with proven mail, one row, Proven mail your provider called spam, with Bring back, Mark only and Do nothing; the switch When you say Spam, also leave its list if it offers one click; Spam from, a slider at 95%; Maybe spam from, at 50%; Its training: "In use: trained by noa-desk on Sunday 27 December at 07:52, from 4,210 wanted messages and 655 spam.", what it measured then, Train now and what it does, then the switch Train here, once a week, while this device charges and is idle, and its two networks; What it learns from: "Nothing downloaded yet." and the room left on the disk.](../assets/screens/settings-spam.png){ loading=lazy }](../assets/screens/settings-spam.png "Open the picture at full size")
   <figcaption>What it does with each verdict, its two thresholds, and its training.</figcaption>
 </figure>
 
