@@ -117,8 +117,8 @@ public final class CardPressCheck
         // « Je me lève » on the waking's card stops the ring first (CardPress's WAKE), then says the waking; a try keeps Stop.
         String wake = body(code(read(sources.resolve("CardPress.java"))), "public int onStartCommand(");
         int stopped = wake.indexOf("WakeRinger.stop(app, WakeAlarms.LATER.equals(action), trial);");
-        int said = wake.indexOf("NeedReceiver.act(app, \"up\", \"\", at)");
-        expect("the ring stops before the waking is said", stopped > 0 && said > stopped);
+        int wakingSaid = wake.indexOf("NeedReceiver.act(app, \"up\", \"\", at)");
+        expect("the ring stops before the waking is said", stopped > 0 && wakingSaid > stopped);
         expect("a try says nothing", wake.contains("NeedNote.UP.equals(action) && !trial"));
         String note = body(ringer, "private static Notification note(");
         expect("the waking's card's first button is « Je me lève », a try's Stop", note.contains("trial ? action(context, WakeAlarms.STOP, stop, \"stop\", true) : action(context, NeedNote.UP, stop, \"up\", false)"));
