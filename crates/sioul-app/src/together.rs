@@ -93,7 +93,7 @@ pub(crate) fn people(shared: &crate::backend::Shared) -> Vec<PersonShown> {
 /// length within a window, free for you and for the people asked, from what
 /// the plan keeps of your time and the agendas of theirs here
 /// (`together::find`), each with whom it rests on in a few words; none:
-/// what to say, and a wider window to search. `asked`: {with: [ids],
+/// what to say, and a wider window to search. `asked`: {with: \[ids\],
 /// minutes, from, to (Unix seconds; to 0: fourteen days), before, after,
 /// work, near: [weekday, minute] | null, keep: [start, end] | null, ignore:
 /// the event's own UID}. Off the window's thread: it reads every agenda.

@@ -101,7 +101,7 @@ pub(crate) fn views(found: Vec<PlaceFound>, contacts: &[Contact], holidays: &std
 
 /// Searches for places on the person's press: the two fields alone, once,
 /// on a thread; the answer {kind: "found", press, found: [PlaceView], failed:
-/// [sentence], offline}. The cards already holding a place are named among
+/// \[sentence\], offline}. The cards already holding a place are named among
 /// the loaded ones (read before the thread starts, nothing read here).
 pub(crate) fn search(qt: &QtThread, shared: &Arc<Shared>, typed: &str) {
     let press: Press = serde_json::from_str(typed).unwrap_or_default();

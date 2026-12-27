@@ -2257,7 +2257,7 @@ pub(crate) fn prepare_supplies(qt: &QtThread, shared: &Arc<Shared>, uris: &str, 
 }
 
 /// What the sheet « Préparer ce qu'il faut » offers for the things chosen
-/// (`asked`: {for: [addresses]}; shared supplies B4, design §5), from what is
+/// (`asked`: {for: \[addresses\]}; shared supplies B4, design §5), from what is
 /// loaded, off the window's thread (the asked kind "prepare-sheet"): each
 /// thing with its title and its time, the guests of its events (by address,
 /// each once, their names when a card says them), the lists a task may go
@@ -2319,7 +2319,7 @@ pub(crate) fn prepare_sheet_of(loaded: &sioul_core::links::Loaded, uris: &[Strin
 }
 
 /// « Préparer ce qu'il faut » made (shared supplies B4, design §5): `order`
-/// {for: [addresses], what: "shopping" | "bring", guests: [addresses] (« Qui »:
+/// {for: \[addresses\], what: "shopping" | "bring", guests: \[addresses\] (« Qui »:
 /// you alone unless guests are ticked), list: "account/id" ("": the usual)}.
 /// Off the window's thread; said with Undo.
 pub(crate) fn prepare_supplies_as(qt: &QtThread, shared: &Arc<Shared>, order: &str) -> String {
@@ -6155,7 +6155,7 @@ pub(crate) fn note_from_text(qt: &QtThread, shared: &Arc<Shared>, address: &str)
 }
 
 /// What each text of a thread is tied to (`textTies`; docs/texts.md, "A
-/// text is an object"): JSON {address: [RelatedView]}, the texts tied to
+/// text is an object"): JSON {address: [RelatedView](sioul_core::taskview::RelatedView)}, the texts tied to
 /// nothing left out. Every tie the things hold is read once (`World::edges`:
 /// a text holds none, the task, the note, the budget line or Sioul's own
 /// file that names it does), then each tied text's ties, through the tie
