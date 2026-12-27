@@ -2524,6 +2524,45 @@ Item {
             mock.makes = []
         }
 
+        // A title typed once the file is held is the bookmark's title, never its address (review
+        // 90 R90-1: it went to `address` and the file's name was kept); on a web card, an address
+        // typed then a file picked under « + Détail » becomes the file's title, never dropped.
+        function test_a_title_typed_after_the_file_is_its_title() {
+            mock.makes = []
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "bookmark", making: true, fill: { folder: "", title: "", tie: "" }, choose: "file" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there && host.thingCard.kind === "bookmark", 5000)
+            const card = host.thingCard
+            tryVerify(() => card.filePickerMade !== null, 2000, "its file's chooser first")
+            card.change(card.fileSpot, "file:///home/demo/Scans/scan0042.pdf")
+            card.filePickerMade.close()
+            verify(card.standInHeld)
+            const field = root.find(card, "cardTitleField")
+            field.text = "Bail 2026"
+            field.accepted()
+            compare(mock.makes.length, 1, "made once, at Enter")
+            const made = mock.makes[0]
+            compare([made.edit.title, made.edit.address === undefined, made.edit.file], ["Bail 2026", true, "file:///home/demo/Scans/scan0042.pdf"])
+            tryVerify(() => !card.making, 5000)
+            card.leave()
+            compare(mock.makes.length, 1, "nothing made again as it is left")
+
+            mock.makes = []
+            const web = createTemporaryObject(hostComponent, win.contentItem)
+            verify(web.startNew("bookmark", { folder: "" }))
+            tryVerify(() => web.thingCard !== null && web.thingCard.making && web.thingCard.there, 5000)
+            const other = web.thingCard
+            root.find(other, "cardTitleField").text = "library.example.org"
+            other.chooseFile(other.standIn)
+            other.change(other.fileSpot, "file:///home/demo/Scans/hours.pdf")
+            other.filePickerMade.close()
+            verify(other.standInHeld)
+            other.leave()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].edit.title, mock.makes[0].edit.address === undefined], ["library.example.org", true], "its words its title, no address dropped in silence")
+            mock.makes = []
+        }
+
         // A site's Delete on a phone asks first, as its menu always did (its sign-in on this
         // device goes once « Annuler »'s seconds are past), and removes only once confirmed; on a
         // computer it removes at once, with « Annuler » (review 51–53 R5153-7).

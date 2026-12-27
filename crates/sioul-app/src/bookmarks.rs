@@ -305,11 +305,16 @@ pub(crate) fn new_of(record: &Value) -> Result<New, String> {
     let categories = record["categories"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
     let mut new = New { title: text("title"), folder: text("folder"), categories, note: text("note"), ..New::default() };
     let file = text("file");
+    let address = text("address");
+    // An address and a file both given: refused in words, never one of them dropped (review 90
+    // R90-1), as `bookmarks::add` refuses them.
+    if !file.is_empty() && !address.is_empty() {
+        return Err(tr().text("bookmarks-address-or-file", None));
+    }
     if !file.is_empty() {
         new.file = Some(file_of(&file)?);
         return Ok(new);
     }
-    let address = text("address");
     let address = if address.contains("://") { address } else { format!("https://{address}") };
     if !bookmarks::web_address(&address) {
         return Err(tr().text("bookmarks-not-an-address", None));
@@ -585,6 +590,11 @@ mod tests {
         let (name, bytes, text) = file.file.clone().expect("its file");
         assert_eq!((name.as_str(), bytes.as_slice(), text.as_str()), ("Lease 2026.txt", b"The lease".as_slice(), ""));
         assert!(new_of(&json!({ "address": "", "file": folder.join("gone.txt").display().to_string() })).is_err(), "a file that cannot be read: refused, nothing made");
+        // A title typed once the file is held is its title (review 90 R90-1).
+        let titled = new_of(&json!({ "file": path.display().to_string(), "title": "Lease, signed" })).unwrap();
+        assert_eq!((titled.title.as_str(), titled.address.clone(), titled.file.is_some()), ("Lease, signed", None, true));
+        // An address and a file both given: refused in words, neither dropped.
+        assert_eq!(new_of(&json!({ "address": "library.example.org", "file": path.display().to_string(), "title": "" })).err(), Some(tr().text("bookmarks-address-or-file", None)));
         let title = edit_of("title", &json!("Hours")).unwrap();
         assert_eq!((title.title.as_deref(), title.folder.is_none(), title.note.is_none(), title.categories.is_none()), (Some("Hours"), true, true, true), "one field alone");
         assert!(edit_of("title", &json!("  ")).is_err(), "never emptied");

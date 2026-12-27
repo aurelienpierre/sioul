@@ -14283,6 +14283,7 @@ bookmarks-export = Les écrire dans un dossier…
 bookmarks-filter-words = Des mots d’un titre, d’une adresse ou d’une note
 bookmarks-filter-any = Toutes les catégories
 bookmarks-not-an-address = Ce n’est pas une adresse web : elle commence par https:// ou http://.
+bookmarks-address-or-file = Un signet a une adresse ou un fichier, pas les deux.
 bookmarks-open = Ouvrir
 bookmarks-open-browser = Ouvrir dans le navigateur
 bookmarks-back = Revenir aux signets

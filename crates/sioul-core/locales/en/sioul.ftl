@@ -13821,6 +13821,7 @@ bookmarks-export = Write them out…
 bookmarks-filter-words = Words of a title, an address or a note
 bookmarks-filter-any = Any category
 bookmarks-not-an-address = This is not a web address: it starts with https:// or http://.
+bookmarks-address-or-file = A bookmark has an address or a file, not both.
 bookmarks-open = Open
 bookmarks-open-browser = Open in the browser
 bookmarks-back = Back to the bookmarks

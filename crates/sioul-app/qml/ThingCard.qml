@@ -855,8 +855,12 @@ CardFrame {
                 held[field] = read[field]
         }
         const title = !whole && (card.lineRead.title || "").trim() !== "" ? card.lineRead.title.trim() : typed
+        // Once what stands in for the asked field is held (a file's bookmark), the line's words
+        // are its title (its placeholder says the file's name until one is typed), unless a
+        // title was given in « + Détail » (review 90 R90-1: they went to `address`, dropped).
+        const titled = card.standInHeld && held.title === undefined && card.spots.some(s => s.field === "title")
         if (title !== "")
-            held[card.askedSpot.field] = title
+            held[titled ? "title" : card.askedSpot.field] = title
         // A value it cannot be made without (a movement's amount): its editor opens instead.
         const needs = card.thing.sheet.needs || ""
         const said = v => v !== null && v !== undefined && v !== "" && v !== 0
