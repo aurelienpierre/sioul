@@ -92,13 +92,18 @@ pub fn address_of(account: &Account) -> String {
     account.address.as_deref().map(name).unwrap_or_default()
 }
 
-fn load(path: &Path) -> Bound {
+/// The file as kept: none there is nothing bound yet; one there that does not
+/// read now (the store closed, the disk) is an error, never "nothing bound",
+/// which would bind whatever the settings name at that moment; one whose
+/// text does not parse is read as nothing bound.
+fn load(path: &Path) -> Result<Bound, SyncError> {
     if !path.present_file() {
-        return Bound::default();
+        return Ok(Bound::default());
     }
-    let bound: Bound = crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+    let text = crate::files::read_to_string(path).map_err(|e| SyncError::Disk(e.to_string()))?;
+    let bound: Bound = toml::from_str(&text).unwrap_or_default();
     // A later shape this version does not know: nothing it holds is taken as given, and nothing is written over it.
-    if bound.version > VERSION { Bound { version: bound.version, ..Bound::default() } } else { bound }
+    Ok(if bound.version > VERSION { Bound { version: bound.version, ..Bound::default() } } else { bound })
 }
 
 fn save(path: &Path, bound: &Bound) -> Result<(), SyncError> {
@@ -115,7 +120,10 @@ fn save(path: &Path, bound: &Bound) -> Result<(), SyncError> {
 /// later version is never written over.
 fn change_in<T>(path: &Path, edit: impl FnOnce(&mut Bound) -> T) -> Result<T, SyncError> {
     let held: Result<Result<T, SyncError>, String> = sioul_core::filelock::with_lock(path, || {
-        let mut bound = load(path);
+        let mut bound = match load(path) {
+            Ok(bound) => bound,
+            Err(e) => return Ok(Err(e)),
+        };
         let later = bound.version > VERSION;
         let before = bound.clone();
         let out = edit(&mut bound);
@@ -127,7 +135,7 @@ fn change_in<T>(path: &Path, edit: impl FnOnce(&mut Bound) -> T) -> Result<T, Sy
 
 /// What the secret `secret` was given for, if it was bound (`path`'s file).
 pub fn given_in(path: &Path, secret: &str) -> Option<Given> {
-    load(path).secret.get(secret).cloned()
+    load(path).ok()?.secret.get(secret).cloned()
 }
 
 /// The person gave `secret` for `hosts` (and `address`): bound to them as
