@@ -2498,6 +2498,29 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
     schedule(qt, shared, Work::Back { back: Box::new(back) }, line);
 }
 
+/// What an `offer_back` closure returns when its putting back reads or writes
+/// files: `work` done on a thread of its own named `name`, never on the
+/// window's thread, which `undo` runs the closure on (the rule of 15 December;
+/// review 92 R92-16). The window says « Undone » at once, as for any Undo;
+/// what went wrong, if anything, is said after that line, never before it:
+/// the thread waits for a closure queued here, which the window runs only
+/// after the line `undo` queues next. A window gone answers at once.
+pub(crate) fn back_on_its_thread(qt: &QtThread, shared: &Arc<Shared>, name: &str, work: impl FnOnce(&QtThread, &Arc<Shared>) -> String + Send + 'static) -> String {
+    let (go, turn) = std::sync::mpsc::channel::<()>();
+    let _ = qt.queue(move |_| {
+        let _ = go.send(());
+    });
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named(name, move || {
+        let problem = work(&qt, &shared);
+        if !problem.is_empty() {
+            let _ = turn.recv();
+            tell(&qt, &shared, problem);
+        }
+    });
+    String::new()
+}
+
 /// `offer_back` for a change in effect already (`back` puts it back) that leaves `later` to do
 /// once its ten seconds end: one line, one "Undo", which runs `back` and drops `later`; past
 /// them, `later` is done on the timer's thread and says its own line, if any. `hides`: the

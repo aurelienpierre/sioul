@@ -172,12 +172,14 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
 }
 
 /// The record's year files of `days` (each once), each with its text before a change, for the
-/// window's one Undo of an agent's change of a day (`changes_of`).
+/// window's one Undo of an agent's change of a day (`changes_of`). A file that does not read
+/// counts as none: its writer sets it aside whole and starts the year anew, so the Undo takes
+/// the new file away and never writes the broken text back over it (review 92 R92-18).
 fn record_years(record: &std::path::Path, days: &[jiff::civil::Date]) -> Vec<(std::path::PathBuf, Option<String>)> {
     let mut years: Vec<i16> = days.iter().map(|d| d.year()).collect();
     years.sort_unstable();
     years.dedup();
-    years.into_iter().map(|y| record.join(format!("{y}.toml"))).map(|p| (p.clone(), crate::files::read_to_string(&p).ok())).collect()
+    years.into_iter().map(|y| record.join(format!("{y}.toml"))).map(|p| (p.clone(), crate::files::read_to_string(&p).ok().filter(|text| sioul_core::sleep::year_reads(text)))).collect()
 }
 
 /// The files an agent's change of a day changed: the days' file and the record's years, each
@@ -402,6 +404,11 @@ mod tests {
         std::fs::write(dir.join("2027.toml"), "format = 1\n").unwrap();
         let changed = changes_of(&days, None, years);
         assert_eq!(changed.len(), 1, "only the year file that changed: {changed:?}");
+        // A year that does not read is set aside by its writer: its Undo starts from none (R92-18).
+        std::fs::write(dir.join("2026.toml"), "format = 1\n[entry.\"2026-12-31-night\"\ndown = ").unwrap();
+        let broken = record_years(&dir, &[eve]);
+        assert_eq!(broken.len(), 1);
+        assert_eq!(broken[0].1, None, "the broken text is never written back by Undo");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

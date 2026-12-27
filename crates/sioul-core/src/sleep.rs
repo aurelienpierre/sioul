@@ -261,16 +261,25 @@ fn read_year(path: &Path) -> Option<Year> {
     toml::from_str::<Year>(&crate::files::read_to_string(path).ok()?).ok()
 }
 
-/// A year's file written whole beside its place, kept private (health), then
-/// moved: never half a file. Its entries by id.
+/// Whether a year file's `text` reads as one (empty reads as none). One that
+/// does not is set aside whole by its next writer (`change_year`), which then
+/// starts the year empty: an agent's Undo of that change starts from no file,
+/// never from the text set aside, which its copy keeps (review 92 R92-18).
+pub fn year_reads(text: &str) -> bool {
+    let text = text.trim_start_matches('\u{feff}');
+    text.trim().is_empty() || toml::from_str::<Year>(text).is_ok()
+}
+
+/// A year's file written whole (`files::write_whole`): beside its place,
+/// private (0600) from its creation, put on the disk, then moved over it, the
+/// folder's entry put on the disk too; in a sealed store, one write whole or
+/// none. Never half a file, nor an empty one after a power cut (review 92
+/// R92-17). Its entries by id.
 fn write_year(path: &Path, year: &mut Year) -> Result<(), String> {
-    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     year.format = FORMAT;
     let text = toml::to_string(&*year).map_err(|e| e.to_string())?;
     let temporary = path.with_extension("toml.new");
-    crate::files::write(&temporary, format!("{HEADER}{text}")).map_err(fail)?;
-    crate::health::keep_private(&temporary);
-    crate::files::rename(&temporary, path).map_err(fail)
+    crate::files::write_whole(path, &temporary, format!("{HEADER}{text}")).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The entries of `day`'s year changed by `change`, under that file's lock;
@@ -703,6 +712,13 @@ mod tests {
         write_said_in(&dir, &nap, &["down"]).unwrap();
         let text = crate::files::read_to_string(dir.join("2026.toml")).unwrap();
         assert!(text.starts_with(HEADER), "{text}");
+        // Written whole beside, then moved; private from its creation (review 92 R92-17).
+        assert!(!dir.join("2026.toml.new").exists(), "nothing left beside");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(std::fs::metadata(dir.join("2026.toml")).unwrap().permissions().mode() & 0o777, 0o600, "the year's file is the person's alone");
+        }
         assert!(text.contains("format = 1") && text.contains("[entry.") && text.contains("2026-12-22-night") && text.contains("down = 2026-12-22T23:10:00+01:00"), "one table per entry: {text}");
         assert!(!text.contains("kind") && !text.contains("day ="), "its kind and day read from its id: {text}");
         assert_eq!(all_in(&dir), vec![night, nap]);
@@ -798,6 +814,8 @@ mod tests {
         let dir = folder("broken");
         let path = dir.join("2026.toml");
         crate::files::write(&path, "[[sleep]\nbroken").unwrap();
+        // What an agent's Undo asks before a change (R92-18): this one is set aside, none read.
+        assert!(!year_reads("[[sleep]\nbroken") && year_reads("") && year_reads("format = 1\n") && year_reads("\u{feff}format = 2\n"));
         assert!(all_in(&dir).is_empty(), "passed over while read");
         let bed = entry_of(day("2026-12-22"), "sleep", &night("23:10", ""), &zone()).unwrap();
         assert_eq!(write_said_in(&dir, &bed, &["down"]), Ok(None), "written over an empty one");

@@ -4649,11 +4649,13 @@ fn need_tag(block: &Kept, heads_up: bool, zone: &TimeZone) -> String {
 /// Android's notifications as a notice to know. Whether any was shown.
 fn tell_needs(hours: &crate::hours::Hours, now: &Zoned) -> bool {
     let mut shown = false;
+    let due = needs_now(hours, &load(), now);
     // The needs' card, put up as the moment is (`neednote`): a block it says has no notice at
-    // its time, the card being its second notice (design §9.2); its heads-up stays.
-    let card = crate::neednote::follow(hours);
+    // its time, the card being its second notice (design §9.2); its heads-up stays. Android
+    // asked again when such a notice is due: a card no longer shown never holds it back (R92-18).
+    let card = crate::neednote::follow_asking(hours, due.iter().any(|(_, heads_up)| !heads_up));
     let carded = |key: &str| card.as_ref().is_some_and(|c| c["key"].as_str() == Some(key));
-    for (block, heads_up) in needs_now(hours, &load(), now) {
+    for (block, heads_up) in due {
         if !heads_up && carded(&block.key) {
             continue;
         }
@@ -4834,18 +4836,29 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
     // Said as the day has it now: its name, where it went ("Lunch moved to 13:30 today.").
     let line = blocks_now(&load().needs, &after, date, &now).iter().find(|k| k.key == key).map(|k| moved_line(k, date, was.as_ref(), wrote.as_ref(), &now)).unwrap_or_else(|| tr().text("drag-done-plain", None));
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        if let Some(write) = recorded.lock().ok().and_then(|mut write| write.take()) {
-            let _ = write.join();
-        }
-        let problem = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref());
-        if problem.is_empty() {
-            crate::sleepnoted::said(date, &key, wrote.as_ref(), was.as_ref());
-        }
-        crate::work::show_work(qt, shared);
-        show_health(qt, shared);
-        problem
+        let write = recorded.lock().ok().and_then(|mut write| write.take());
+        let (key, was, wrote) = (key.clone(), was.clone(), wrote.clone());
+        // The wait, the day put back and the record after it, all off the window's thread: the
+        // record's write holds the year file's lock, which an exchange takes too (review 92 R92-16).
+        crate::mail::back_on_its_thread(qt, shared, "sleep-noted", move |qt, shared| drag_put_back(qt, shared, write, date, &key, was.as_ref(), wrote.as_ref()))
     });
     String::new()
+}
+
+/// A drag's Undo, on its own thread (`drag_need`, `mail::back_on_its_thread`): the
+/// record's write the drag started waited for (`write`), the day put back (`undo_drag`),
+/// then the record taken back with it; the plan and the page made again. What went wrong, else "".
+fn drag_put_back(qt: &QtThread, shared: &Arc<Shared>, write: Option<std::thread::JoinHandle<()>>, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> String {
+    if let Some(write) = write {
+        let _ = write.join();
+    }
+    let problem = undo_drag(&shared.hours, date, key, was, wrote);
+    if problem.is_empty() {
+        crate::sleepnoted::said(date, key, wrote, was);
+    }
+    crate::work::show_work(qt, shared);
+    show_health(qt, shared);
+    problem
 }
 
 /// What a drag says of the block it moved (`k`, as the day has it now): "Lunch
@@ -5105,24 +5118,34 @@ pub(crate) fn eat_now(qt: &QtThread, shared: &Arc<Shared>, asked: &str) -> Strin
     let zone = now.time_zone().clone();
     let line = blocks_now(&load().needs, &days(), press.date, &now).iter().find(|k| k.key == press.key).map(|k| say("meal-started", &[("name", name_of(k)), ("until", clock(k.end, &zone))])).unwrap_or_else(|| tr().text("drag-done-plain", None));
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
-            let mut back = put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
-            if let Some(other) = replaced.as_ref() {
-                back |= put_back_whole(days, other.date, &other.key, other.was.as_ref(), other.wrote.as_ref());
-            }
-            back
-        });
         if let Ok(mut kept) = shared.meal_pressed.lock() {
             *kept = None;
         }
-        meal_said(qt, shared);
-        match back {
-            Ok(true) => String::new(),
-            Ok(false) => tr().text("undo-too-late", None),
-            Err(e) => e,
-        }
+        let (press, replaced) = (press.clone(), replaced.clone());
+        // The day put back off the window's thread (review 92 R92-16).
+        crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
+            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
+                let mut back = put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
+                if let Some(other) = replaced.as_ref() {
+                    back |= put_back_whole(days, other.date, &other.key, other.was.as_ref(), other.wrote.as_ref());
+                }
+                back
+            });
+            meal_said(qt, shared);
+            put_back_said(back)
+        })
     });
     String::new()
+}
+
+/// What a statement's Undo says of the day it put back (`put_back_whole`, under the file's
+/// lock): nothing when it was; « too late » when a later change stands; else why not.
+fn put_back_said(back: Result<bool, String>) -> String {
+    match back {
+        Ok(true) => String::new(),
+        Ok(false) => tr().text("undo-too-late", None),
+        Err(e) => e,
+    }
 }
 
 /// "I've finished": the meal going on ends now (`finished_written`), said
@@ -5137,13 +5160,12 @@ pub(crate) fn done_eating(qt: &QtThread, shared: &Arc<Shared>) -> String {
     let name = blocks_now(&load().needs, &days(), ended.date, &now).iter().find(|k| k.key == ended.key).map(name_of).unwrap_or_default();
     let line = say("meal-ended", &[("name", name), ("time", clock(now.timestamp().as_second(), now.time_zone()))]);
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, ended.date, &ended.key, ended.was.as_ref(), ended.wrote.as_ref()));
-        meal_said(qt, shared);
-        match back {
-            Ok(true) => String::new(),
-            Ok(false) => tr().text("undo-too-late", None),
-            Err(e) => e,
-        }
+        let ended = ended.clone();
+        crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
+            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, ended.date, &ended.key, ended.was.as_ref(), ended.wrote.as_ref()));
+            meal_said(qt, shared);
+            put_back_said(back)
+        })
     });
     String::new()
 }
@@ -5231,19 +5253,19 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
     let noted = crate::sleepnoted::said(press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
     let line = statement_line(&needs, &days(), &press, &now);
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
-        if matches!(back, Ok(true)) {
-            crate::sleepnoted::said_back(&noted);
-        }
         if let Ok(mut kept) = shared.meal_pressed.lock() {
             *kept = None;
         }
-        meal_said(qt, shared);
-        match back {
-            Ok(true) => String::new(),
-            Ok(false) => tr().text("undo-too-late", None),
-            Err(e) => e,
-        }
+        let (press, noted) = (press.clone(), noted.clone());
+        // The day, then the record, put back off the window's thread (review 92 R92-16).
+        crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
+            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
+            if matches!(back, Ok(true)) {
+                crate::sleepnoted::said_back(&noted);
+            }
+            meal_said(qt, shared);
+            put_back_said(back)
+        })
     });
     String::new()
 }
@@ -9639,5 +9661,31 @@ mod tests {
         let view = day_view(&health, &HealthState::default(), &DoseRecords::default(), &knowledge, &days, &Around { events: &events, held: &Vec::new, tonight: true }, friday, &now);
         let said = view.lines.join("\n");
         assert!(said.contains("Holiday") && !said.contains("Kim's day off"), "{said}");
+    }
+
+    /// The Undos of the night's card and of a statement read and write files on a thread of
+    /// their own, never on the window's thread, which `mail::undo` runs them on (review 92
+    /// R92-16): the drag's waits for the record's write there, then puts the day back, then
+    /// the record; a problem is said after « Undone », never before it.
+    #[test]
+    fn the_needs_undos_wait_and_write_off_the_window_s_thread() {
+        let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n}\n").next().unwrap().to_string();
+        let drag = body("pub(crate) fn drag_need(");
+        let undo = drag.split("offer_back(").nth(1).expect("the drag's Undo");
+        assert!(undo.contains("back_on_its_thread(") && !undo.contains(".join()") && !undo.contains("undo_drag("), "the drag's Undo hands everything to its thread: {undo}");
+        let put_back = body("fn drag_put_back(");
+        let (join, day, record) = (put_back.find(".join()").unwrap(), put_back.find("undo_drag(").unwrap(), put_back.find("sleepnoted::said(").unwrap());
+        assert!(join < day && day < record, "the record's write waited for, the day put back, then the record");
+        for name in ["pub(crate) fn eat_now(", "pub(crate) fn done_eating(", "fn need_written_said("] {
+            let undo = body(name).split("offer_back(").nth(1).unwrap().to_string();
+            let (thread, write) = (undo.find("back_on_its_thread(").expect(name), undo.find("Days::change_file(").expect(name));
+            assert!(thread < write, "{name}: the day put back on the Undo's own thread");
+        }
+        let helper = include_str!("mail.rs").split("pub(crate) fn back_on_its_thread(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (queued, spawned, waited) = (helper.find("qt.queue(").unwrap(), helper.find("spawn_named(").unwrap(), helper.find("turn.recv()").unwrap());
+        assert!(queued < spawned && spawned < waited, "the turn queued before the thread starts; a problem waits for it");
+        let act_undo = include_str!("sleepnoted.rs").split("pub(crate) fn act(").nth(1).unwrap().split("offer_back(").nth(1).unwrap();
+        assert!(act_undo.find("back_on_its_thread(").unwrap() < act_undo.find("put_back_in(").unwrap(), "a line's Undo writes the record on its own thread");
     }
 }

@@ -237,10 +237,14 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
             Ok((Some(was), line)) => {
                 let back_again = again.clone();
                 let back_id = id.clone();
-                crate::mail::offer_back(&qt, &shared, tr().text(line, None), move |qt, _| {
-                    let said = sleep::put_back_in(&sleep::folder(), &back_id, Some(&was)).err().unwrap_or_default();
-                    back_again(qt);
-                    said
+                crate::mail::offer_back(&qt, &shared, tr().text(line, None), move |qt, shared| {
+                    let (back_again, back_id, was) = (back_again.clone(), back_id.clone(), was.clone());
+                    // Put back off the window's thread: the year file's lock is the exchange's too (review 92 R92-16).
+                    crate::mail::back_on_its_thread(qt, shared, "sleep-noted", move |qt, _| {
+                        let said = sleep::put_back_in(&sleep::folder(), &back_id, Some(&was)).err().unwrap_or_default();
+                        back_again(qt);
+                        said
+                    })
                 });
             }
             Ok((None, _)) => crate::backend::set_status(&qt, tr().text("thing-gone", None)),

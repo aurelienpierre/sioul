@@ -91,8 +91,8 @@ fn note_of(moment: &serde_json::Value) -> Option<Note> {
     })
 }
 
-/// The card put up last in this process (none: none yet), its block for `says`.
-static SHOWN: Mutex<Option<Option<Note>>> = Mutex::new(None);
+/// The card handed to Android last in this process (none: none yet), and whether it shows.
+static SHOWN: Mutex<Option<(Option<Note>, bool)>> = Mutex::new(None);
 
 /// Presses one at a time: two in a row act in their order.
 static ACTING: Mutex<()> = Mutex::new(());
@@ -101,6 +101,13 @@ static ACTING: Mutex<()> = Mutex::new(());
 /// phone only; at the window's minute and after each statement (`wake::schedule`'s
 /// making, never on the window's thread), and after a press. Returns it.
 pub(crate) fn follow(hours: &crate::hours::Hours) -> Option<serde_json::Value> {
+    follow_asking(hours, false)
+}
+
+/// `follow`; `again`: a block's notice at its time is due now (`health::tell_needs`), so
+/// Android is asked again even for the same card: a channel turned off since the card went
+/// up makes it no card, and that notice comes (review 92 R92-18).
+pub(crate) fn follow_asking(hours: &crate::hours::Hours, again: bool) -> Option<serde_json::Value> {
     if !cfg!(target_os = "android") {
         return None;
     }
@@ -109,11 +116,23 @@ pub(crate) fn follow(hours: &crate::hours::Hours) -> Option<serde_json::Value> {
     // is shown: a card refused, its channel off or notifications off is no card, and the
     // block's notice at its time comes as before (`health::tell_needs`, review 92 R92-12).
     let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    if shown.as_ref() != Some(&note) {
+    if hands(shown.as_ref(), &note, again) {
         let posted = put(note.as_ref());
-        *shown = Some(note.clone().filter(|_| posted));
+        *shown = Some((note, posted));
     }
-    shown.clone().flatten().map(|n| serde_json::to_value(n).unwrap_or_default())
+    showing(shown.as_ref()).map(|n| serde_json::to_value(n).unwrap_or_default())
+}
+
+/// Whether the card is handed to Android (`follow_asking`), after `last` (the card handed
+/// last, and whether it showed): when it changed, or when a block's notice is due now
+/// (`again`). The same card is never handed again every minute, shown or not (R92-18).
+fn hands(last: Option<&(Option<Note>, bool)>, note: &Option<Note>, again: bool) -> bool {
+    again || last.map(|(tried, _)| tried) != Some(note)
+}
+
+/// The card shown now, after `last`: the card handed last, when Android showed it.
+fn showing(last: Option<&(Option<Note>, bool)>) -> Option<&Note> {
+    last.filter(|(_, posted)| *posted).and_then(|(note, _)| note.as_ref())
 }
 
 #[cfg(target_os = "android")]
@@ -246,5 +265,25 @@ mod tests {
         assert_eq!(press_of("up@2000", 1_000), None, "never ahead of now");
         assert_eq!(press_of("delete", 1_000), None);
         assert_eq!(press_of("", 1_000), None);
+    }
+
+    /// The card is handed to Android when it changed, or when a block's notice at its time is
+    /// due (a channel turned off since it went up: no card then, and the notice comes); the
+    /// same card, shown or refused, is not handed again every minute (review 92 R92-18).
+    #[test]
+    fn the_same_card_is_asked_again_only_at_a_block_s_time() {
+        let lunch = note_of(&moment("meal", "time", &["eat"], &["later"]));
+        let night = note_of(&moment("sleep", "going-on", &["up"], &[]));
+        assert!(hands(None, &lunch, false), "the first card");
+        let shown = (lunch.clone(), true);
+        assert!(!hands(Some(&shown), &lunch, false), "the same card shown: not again");
+        assert!(hands(Some(&shown), &night, false), "another card");
+        assert!(hands(Some(&shown), &lunch, true), "a block's time: asked again");
+        let refused = (lunch.clone(), false);
+        assert!(!hands(Some(&refused), &lunch, false), "refused: not posted again every minute");
+        assert_eq!(showing(Some(&shown)), lunch.as_ref());
+        assert_eq!(showing(Some(&refused)), None, "refused or its channel off: no card, the notice comes");
+        assert_eq!(showing(Some(&(None, true))), None);
+        assert_eq!(showing(None), None);
     }
 }
