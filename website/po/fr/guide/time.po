@@ -682,10 +682,10 @@ msgstr "Un client peut avoir une fiche, liée à son contact et gardée dans `si
 #. paragraph
 #: docs/guide/time.md:236
 msgid ""
-"  [![A client's project on the Projects page: under its title, the client's profile in one line, with Client profile… beside it; Make the invoice among the project's buttons; its time and its invoices below.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Open the picture at full size\")\n"
+"  [![A client's project on the Projects page, Fernhill Library — website: under its title, \"For a client · Fernhill Library · €55.00 an hour\"; Make the invoice, the last of the project's buttons, with \"5 tasks open, 2 done · 30 h 20 noted · 12 h 20 to bill (€678.33)\" under them; further down, the client's profile in one line, \"Client profile: A business · France · 904 123 452 · accounts@fernhill.example.com\", with Client profile… beside it; then its invoices, \"2026-001 · 2026-12-11 · €990\", Paid ticked, and Print again.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Open the picture at full size\")\n"
 "  <figcaption>A client's project, with its client's profile.</figcaption>"
 msgstr ""
-"  [![Le projet d’un client sur la page Projets : sous son titre, la fiche du client en une ligne, avec Fiche client… à côté ; Faire la facture parmi les boutons du projet ; son temps et ses factures plus bas.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Ouvrir l’image en grand\")\n"
+"  [![Le projet d’un client sur la page Projets, Médiathèque des Fougères — site web : sous son titre, « Pour un client · Médiathèque des Fougères · 55,00 € de l’heure » ; Faire la facture, le dernier des boutons du projet, avec « 5 tâches ouvertes, 2 faites · 30 h 20 notées · 12 h 20 à facturer (678,33 €) » dessous ; plus bas, la fiche client en une ligne, « Fiche client : Une entreprise · France · 904 123 452 · compta@fougeres.example.com », avec Fiche client… à côté ; puis ses factures, « 2026-001 · 2026-12-11 · 990 € », Payée cochée, et Imprimer à nouveau.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Le projet d’un client, avec la fiche de son client.</figcaption>"
 
 #. paragraph

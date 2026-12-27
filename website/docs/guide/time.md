@@ -233,7 +233,7 @@ These choices are in [Settings ▸ Invoices](settings.md#invoices): your country
 A client can have a profile, tied to their contact and kept in `sioul-clients.toml`, among Sioul's own lists (in your notes folder until you move them: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)): a business, a person or a public body; the legal name; the billing address and, when it differs, the delivery address; their identifiers (a SIREN, a VAT number); the language, currency and payment terms of their invoices; the address invoices are mailed to; a purchase order to print.
 
 <figure markdown="span">
-  [![A client's project on the Projects page: under its title, the client's profile in one line, with Client profile… beside it; Make the invoice among the project's buttons; its time and its invoices below.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png "Open the picture at full size")
+  [![A client's project on the Projects page, Fernhill Library — website: under its title, "For a client · Fernhill Library · €55.00 an hour"; Make the invoice, the last of the project's buttons, with "5 tasks open, 2 done · 30 h 20 noted · 12 h 20 to bill (€678.33)" under them; further down, the client's profile in one line, "Client profile: A business · France · 904 123 452 · accounts@fernhill.example.com", with Client profile… beside it; then its invoices, "2026-001 · 2026-12-11 · €990", Paid ticked, and Print again.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png "Open the picture at full size")
   <figcaption>A client's project, with its client's profile.</figcaption>
 </figure>
 
