@@ -2200,8 +2200,8 @@ fn a_record_s_own_format_says_how_its_entry_is_read() {
     let c = Computer::new(&base, "a");
     let all = stores(&Config::default(), &c.roots);
     let list = whole_topics("[[topic]]\nid = \"bank\"\nname = \"Bank\"\n");
-    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 2, Some(&list)), None, "format 2 sends the topics whole: as labelled");
-    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, Some(&list)), Some(Some(2)), "format 3 divides them: the whole list of format 2 it is");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 2, Some(list.as_str())), None, "format 2 sends the topics whole: as labelled");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, Some(list.as_str())), Some(Some(2)), "format 3 divides them: the whole list of format 2 it is");
     assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, None), Some(None), "never a whole list's take-out");
     assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, Some("v = \"a hand edit\"\n")), None, "a value that is no list: as before");
     assert_eq!(mislabelled(&all, "config/config.toml#topic\u{1f}\u{1e}bank", 3, None), None, "an element of a list its format divides");
