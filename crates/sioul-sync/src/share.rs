@@ -4536,6 +4536,14 @@ struct Memory {
     /// out as changes made here (review of 15 October 2026, RF-J).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     rejoin: BTreeSet<String>,
+    /// Of the files set aside and written again from every device's records
+    /// (`set_aside_and_rebuild`: the days' file), when each was last set
+    /// aside here and when the exchange that rebuilt it ran (milliseconds; 0:
+    /// not yet): an Undo made for a press from before either never runs over
+    /// the day that stands now (`undo-too-late`). Kept a day. An older Sioul
+    /// drops it, which loses nothing but that refusal.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    retaken: BTreeMap<String, Retaken>,
     /// Others' changes not written yet (their file could not be read, or is
     /// one this version does not know): tried again at each exchange.
     #[serde(default, serialize_with = "here_only")]
@@ -8073,12 +8081,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Each step said in the log once it lasts (`sioul_core::stages`): an exchange on a phone ran for hours on 15 December 2026, where unknown.
     let mut _stage = sioul_core::stages::enter("share: waiting for the exchanges' lock file");
     let Some(_running) = exchange_lock(sharing.memory, !sharing.files)? else { return Ok(Outcome { problems: vec!["share-busy".into()], ..Outcome::default() }) };
+    // A set-aside a press asked for, the lock not had then (`set_aside_and_rebuild`): first.
+    let set_aside_problems = take_set_asides(sharing, stores);
     _stage = sioul_core::stages::enter("share: what stands looked at");
     // What was fetched from the server too, read beside the folder, the newer
     // copy of each other device's file (`remote`); none until a server's
     // folder is confirmed to be this one.
     crate::remote::attach(sharing.folder, sharing.memory);
-    let mut outcome = Outcome::default();
+    let mut outcome = Outcome { problems: set_aside_problems, ..Outcome::default() };
     // Notes and papers only when asked (not for a dose's alarm, a button
     // pressed, Sioul closing), and while no hurried exchange waits for this
     // one: their work stops where it is, and goes on at the next.
@@ -8895,6 +8905,15 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Rebuilding a file: this computer's own records are read again too, for its entries only.
     let rebuilding = std::mem::take(&mut memory.rebuild);
     let rebuilt = |file: &str| rebuilding.contains("*") || rebuilding.contains(file) || rebuilding.iter().any(|r| r.ends_with('/') && file.starts_with(r.as_str()));
+    // A file set aside and written again now (`set_aside_and_rebuild`): when, for an Undo
+    // from before (`Memory::retaken`); kept a day. Saved with the rest, at the end.
+    let wall = clock_ms();
+    for (file, retaken) in memory.retaken.iter_mut() {
+        if rebuilt(file) && retaken.rebuilt_at < retaken.set_aside_at {
+            retaken.rebuilt_at = wall;
+        }
+    }
+    memory.retaken.retain(|_, retaken| wall - retaken.set_aside_at < DAY);
     for (computer, their_rounds) in all.iter().filter(|(c, _)| *c != sharing.computer || !rebuilding.is_empty()) {
         let own = computer == sharing.computer;
         let (mut start, mut skip) = if own { (0, 0) } else { memory.read.get(computer).copied().unwrap_or((0, 0)) };
@@ -9517,8 +9536,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             continue;
         }
         if found.unknown.contains(file) && !matches!(store.shape, Shape::Whole) && path.present() {
-            // Half written, or written by hand and broken: left as it is.
-            outcome.problems.push(format!("share-unreadable:{}", path.display()));
+            // Half written, or written by hand and broken: left as it is. The days' file is said
+            // in its own words, a change coming or not (`share-days-unreadable`, below).
+            if file != DAYS {
+                outcome.problems.push(format!("share-unreadable:{}", path.display()));
+            }
             continue;
         }
         if store.folder && !writable(store, &path, sharing) {
@@ -9606,6 +9628,18 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 continue;
             }
         }
+        // The days' file: a day's change that would not read as the days are read (a value of
+        // the wrong type, a key that is no date, a hand edit elsewhere) waits, said once; the
+        // rest is written, so that the file here always reads (format-4 design F-9, R-6).
+        let held_days: BTreeSet<&str> = if file == DAYS { days_refused(store, &path, &entries) } else { BTreeSet::new() };
+        if !held_days.is_empty() {
+            entries.retain(|(entry, _)| !held_days.contains(*entry));
+            outcome.problems.push(format!("share-days-refused:{file}"));
+            if entries.is_empty() {
+                continue;
+            }
+        }
+        let held_here = |key: &str| held_there.contains(entry_of(key)) || held_lists.contains(entry_of(key)) || held_days.contains(entry_of(key));
         // The file as it was, kept to be put back; never a log of calls, which
         // has nothing to put back and leaves every device after its month.
         let keep = || {
@@ -9623,7 +9657,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         let landed = |hashes: &BTreeMap<String, String>| {
             noted = changes
                 .iter()
-                .filter(|(key, _)| !held_there.contains(entry_of(key)) && !held_lists.contains(entry_of(key)))
+                .filter(|(key, _)| !held_here(key))
                 .filter_map(|(key, _)| winners.get(key).map(|(_, c, w)| Landed::new(key, *c, w, hashes.get(entry_of(key)).cloned().unwrap_or_default())))
                 .collect();
             journal.note(noted.clone())
@@ -9637,7 +9671,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             Ok(hashes) => {
                 outcome.written.insert(store.name.clone());
                 outcome.paths.insert(path.clone());
-                for (key, _) in changes.iter().filter(|(key, _)| !held_there.contains(entry_of(key)) && !held_lists.contains(entry_of(key))) {
+                for (key, _) in changes.iter().filter(|(key, _)| !held_here(key)) {
                     outcome.received += 1;
                     written_keys.insert(key.clone());
                     written_hashes.insert(key.clone(), hashes.get(entry_of(key)).cloned().unwrap_or_default());
@@ -9648,6 +9682,15 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         }
     }
     drop(sent_again);
+    // The days' file there and not reading: said at every exchange, a change coming or not,
+    // with its button in Settings ▸ Sharing, never as the plain line (`share-days-unreadable`).
+    if let Some((_, path)) = locate(stores, DAYS)
+        && found.is_unknown(DAYS)
+        && path.present()
+        && !sioul_core::needs::Days::reads(&path)
+    {
+        outcome.problems.push(format!("share-days-unreadable:{DAYS}"));
+    }
     // Your word to take the medicines out, once nothing of them is held: forgotten.
     memory.medicines_held_there.retain(|_, held| !held.is_empty());
     if !medicines_held && memory.medicines_held_there.is_empty() {
@@ -11793,6 +11836,220 @@ fn rebuild_with<T>(memory: &Path, computer: &str, files: &[&str], rejoin: bool, 
     Ok(then())
 }
 
+/// The days' file (`sioul_core::needs::Days`): each day's meals, naps and
+/// night, a field each (`PLAIN_RULES`). One that does not read is set aside
+/// and written again from every device's records (`set_aside_and_rebuild`).
+pub const DAYS: &str = "data/health-days.toml";
+
+/// When a file was last set aside here and when the exchange that rebuilt it
+/// ran (`Memory::retaken`), in milliseconds; 0: not yet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retaken {
+    pub set_aside_at: i64,
+    #[serde(default)]
+    pub rebuilt_at: i64,
+}
+
+/// What `set_aside_and_rebuild` did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SetAside {
+    /// Moved aside whole, as this copy; written again from every device's
+    /// records at the next exchange, what is written meanwhile going out as
+    /// changes made here.
+    Moved(PathBuf),
+    /// It reads (another press set it aside meanwhile, or it was mended):
+    /// nothing marked, nothing moved.
+    Reads,
+    /// The exchanges' lock not had within the wait: asked of the next
+    /// exchange (`set-aside.toml`), which does it as its first act.
+    Asked,
+}
+
+/// A carried file that does not read, set aside and written again from every
+/// device's records (format-4 design §6, review F4 F-2, F-3). Under the
+/// exchanges' lock, in three steps, each crash point safe: (1) the memory
+/// saved with the file's entries forgotten, `rebuild` and `rejoin` set (a
+/// crash leaves a broken file, unknown to the sharing: nothing of it is taken
+/// out anywhere); (2) the file moved (`set_aside`); (3) moved, `rejoin`
+/// cleared and saved, so that what is written afterwards goes out as a change
+/// made here (RF-J). A crash between (2) and (3) leaves `rejoin`: the records
+/// come first, and at most a press made after the restart is lost, never the
+/// other days. Checked again under the lock first: a file that reads (another
+/// press set it aside meanwhile) marks nothing. `shared` false (its part not
+/// shared here, or no sharing): only the move. `wait`: how long the lock is
+/// tried for (none: until it is had); past it, the set-aside is asked of the
+/// next exchange (`SetAside::Asked`), and the file is left as it is.
+#[allow(clippy::too_many_arguments)]
+pub fn set_aside_and_rebuild(memory: &Path, computer: &str, file: &str, shared: bool, reads: impl Fn() -> bool, set_aside: impl FnOnce() -> Result<Option<PathBuf>, String>, wait: Option<std::time::Duration>) -> Result<SetAside, String> {
+    if !shared {
+        return Ok(match set_aside()? {
+            Some(copy) => SetAside::Moved(copy),
+            None => SetAside::Reads,
+        });
+    }
+    let running = match wait {
+        None => exchange_lock(memory, true)?,
+        Some(limit) => {
+            let since = std::time::Instant::now();
+            loop {
+                // Each try waits about a second (`exchange_lock`).
+                if let Some(lock) = exchange_lock(memory, false)? {
+                    break Some(lock);
+                }
+                if since.elapsed() >= limit {
+                    break None;
+                }
+            }
+        }
+    };
+    let Some(_running) = running else {
+        ask_set_aside(memory, file)?;
+        return Ok(SetAside::Asked);
+    };
+    retake_locked(memory, computer, file, reads, set_aside)
+}
+
+/// The three steps of `set_aside_and_rebuild`, the exchanges' lock held.
+fn retake_locked(memory: &Path, computer: &str, file: &str, reads: impl Fn() -> bool, set_aside: impl FnOnce() -> Result<Option<PathBuf>, String>) -> Result<SetAside, String> {
+    if reads() {
+        return Ok(SetAside::Reads);
+    }
+    // 1. Marked first: its entries forgotten, read again from every device's records, records first.
+    let mut state = Memory::load_all(memory, computer);
+    state.entries.retain(|key, _| file_of(key) != file);
+    state.pending.retain(|key, _| file_of(key) != file);
+    state.files.remove(file);
+    state.rebuild.insert(file.to_string());
+    state.rejoin.insert(file.to_string());
+    state.read.clear();
+    state.save(memory)?;
+    state.keep(memory);
+    // 2. Moved. Nothing can make it read meanwhile: every writer refuses it, and every other set-aside takes this lock.
+    let moved = set_aside()?;
+    #[cfg(test)]
+    if tests::STOP_AFTER_MOVE.with(std::cell::Cell::get) {
+        return Err("stopped after the move (a test's)".into());
+    }
+    // Found reading after all: `rejoin` left set, harmless (the records first).
+    let Some(copy) = moved else { return Ok(SetAside::Reads) };
+    // 3. What is written from now on goes out as a change made here.
+    let mut state = Memory::load_all(memory, computer);
+    state.rejoin.remove(file);
+    state.retaken.insert(file.to_string(), Retaken { set_aside_at: clock_ms(), rebuilt_at: 0 });
+    state.save(memory)?;
+    state.keep(memory);
+    Ok(SetAside::Moved(copy))
+}
+
+/// Where a set-aside the exchanges' lock could not be had for waits for the
+/// next exchange: one file's name per element, beside the memory.
+fn set_aside_asked_path(memory: &Path) -> PathBuf {
+    memory.with_file_name("set-aside.toml")
+}
+
+/// The files whose set-aside waits for the next exchange (`set-aside.toml`).
+fn set_asides_asked(memory: &Path) -> BTreeSet<String> {
+    #[derive(Deserialize, Default)]
+    struct Asked {
+        #[serde(default)]
+        files: BTreeSet<String>,
+    }
+    crate::files::read_to_string(set_aside_asked_path(memory)).ok().and_then(|text| toml::from_str::<Asked>(&text).ok()).unwrap_or_default().files
+}
+
+/// `set-aside.toml` holding `files`, written whole beside and moved; taken out when none.
+fn write_set_asides(memory: &Path, files: &BTreeSet<String>) -> Result<(), String> {
+    let path = set_aside_asked_path(memory);
+    if files.is_empty() {
+        return match crate::files::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", path.display())),
+            _ => Ok(()),
+        };
+    }
+    let text = format!("# Files whose set-aside waits for the next exchange (share::set_aside_and_rebuild).\nfiles = {}\n", toml::Value::Array(files.iter().map(|f| toml::Value::String(f.clone())).collect()));
+    write_synced(&path, text.as_bytes())
+}
+
+/// A set-aside asked of the next exchange: `file` added to `set-aside.toml`.
+fn ask_set_aside(memory: &Path, file: &str) -> Result<(), String> {
+    let mut asked = set_asides_asked(memory);
+    if asked.insert(file.to_string()) {
+        write_set_asides(memory, &asked)?;
+    }
+    Ok(())
+}
+
+/// How a file the sharing may set aside is read and moved: the days' file alone.
+type SetAsideDoors = (fn(&Path) -> bool, fn(&Path) -> Result<Option<PathBuf>, String>);
+
+fn set_aside_doors(file: &str) -> Option<SetAsideDoors> {
+    (file == DAYS).then_some((sioul_core::needs::Days::reads as fn(&Path) -> bool, sioul_core::needs::Days::set_aside as fn(&Path) -> Result<Option<PathBuf>, String>))
+}
+
+/// The set-asides asked of this exchange (`set-aside.toml`), done as its first
+/// act, the exchanges' lock held: the same three steps (`retake_locked`). One
+/// whose part is not shared here now is dropped (the next press moves the
+/// file itself); one that fails stays asked, said.
+fn take_set_asides(sharing: &Sharing, stores: &[Store]) -> Vec<String> {
+    let asked = set_asides_asked(sharing.memory);
+    if asked.is_empty() {
+        return Vec::new();
+    }
+    let mut problems = Vec::new();
+    let mut done = BTreeSet::new();
+    for file in &asked {
+        let (Some((reads, set_aside)), Some((_, path))) = (set_aside_doors(file), locate(stores, file)) else {
+            done.insert(file.clone());
+            continue;
+        };
+        match retake_locked(sharing.memory, sharing.computer, file, || reads(&path), || set_aside(&path)) {
+            Ok(_) => {
+                done.insert(file.clone());
+            }
+            Err(e) => problems.push(e),
+        }
+    }
+    // Read again: a press may have asked for another meanwhile.
+    let left: BTreeSet<String> = set_asides_asked(sharing.memory).into_iter().filter(|file| !done.contains(file)).collect();
+    if let Err(e) = write_set_asides(sharing.memory, &left) {
+        problems.push(e);
+    }
+    problems
+}
+
+/// Whether the sharing writes `file` again from every device's records at
+/// its next exchange (`Memory::rebuild`), as its memory says on the disk.
+pub fn rebuild_pending(memory: &Path, computer: &str, file: &str) -> bool {
+    Memory::read_all(memory, computer).rebuild.contains(file)
+}
+
+/// When `file` was last set aside here and when the exchange that rebuilt it
+/// ran (`Memory::retaken`), as the memory says on the disk.
+pub fn retaken(memory: &Path, computer: &str, file: &str) -> Option<Retaken> {
+    Memory::read_all(memory, computer).retaken.get(file).copied()
+}
+
+/// Of the changes to the days' file, those of a day that would not read as
+/// `sioul_core::needs::Days` reads it once written (a value of the wrong type,
+/// a key that is no date: a hand edit on another device): held, so that the
+/// file here always reads and no press must set it aside for what came
+/// (format-4 design F-9, R-6). Each top-level key is a date, its table the
+/// day's blocks; one that fails holds every change of it.
+fn days_refused<'a>(store: &Store, path: &Path, entries: &[(&'a str, Option<&str>)]) -> BTreeSet<&'a str> {
+    let Shape::Toml(rules) = store.shape else { return BTreeSet::new() };
+    let text = crate::files::read_to_string(path).unwrap_or_default();
+    let Ok(Ok(table)) = toml_write(&text, rules, entries, false).map(|written| written.parse::<toml::Table>()) else { return BTreeSet::new() };
+    let refused: BTreeSet<String> = table
+        .into_iter()
+        .filter(|(day, blocks)| {
+            let one: toml::Table = [(day.clone(), blocks.clone())].into_iter().collect();
+            toml::Value::Table(one).try_into::<sioul_core::needs::Days>().is_err()
+        })
+        .map(|(day, _)| day)
+        .collect();
+    entries.iter().filter(|(entry, _)| entry.split(SEP).next().is_some_and(|day| refused.contains(day))).map(|(entry, _)| *entry).collect()
+}
+
 /// Notes or papers gone many at once from this device and held (`GONE_GRACE`),
 /// by folder of the records ("files/notes/"): how many, when the first and
 /// the last went and when the last leave your other devices by themselves
@@ -13459,6 +13716,9 @@ mod tests {
         /// the one its part is named in (`restates_below`): over a memory of format
         /// 4 put back, the topics' list as 3, a format that divides it.
         pub(super) static RESTATES_BELOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// A set-aside stopped right after its file moved (`retake_locked`), as
+        /// a process killed there: its third step never runs.
+        pub(super) static STOP_AFTER_MOVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// A computer of its own: its folders, its name, its memory.

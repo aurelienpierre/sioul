@@ -984,6 +984,8 @@ fn problem_text(code: &str) -> String {
         // Another device's records, by its name in the sharing (an id that says nothing to you).
         Some((other @ ("share-other-gap" | "share-other-cut" | "share-other-line"), _)) => tr().text(other, None),
         Some(("share-unreadable", path)) => say("share-unreadable", &[("file", path.to_string())]),
+        // The days' file, said in its own words, never its place on the disk (format-4 design §6.3).
+        Some((code @ ("share-days-unreadable" | "share-days-refused"), _)) => tr().text(code, None),
         Some(("share-conflict", copy)) => say("share-conflict", &[("copy", copy.to_string())]),
         Some(("share-conflict-gone", copy)) => say("share-conflict-gone", &[("copy", copy.to_string())]),
         Some(("share-older-copy", copy)) => say("share-older-copy", &[("copy", copy.to_string())]),

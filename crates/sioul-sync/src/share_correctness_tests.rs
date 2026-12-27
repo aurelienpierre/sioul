@@ -1941,3 +1941,270 @@ fn a_prescription_s_paper_survives_an_older_sioul_s_save() {
     assert_eq!(Health::read(&phone.path("data/health.toml")).unwrap().prescriptions[0].last_refill.map(|d| d.to_string()).as_deref(), Some("2026-12-01"));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// ---------------------------------------------------------------- the days' file set aside and taken back (format-4 design §6)
+
+use sioul_core::needs::Days;
+
+fn day(text: &str) -> jiff::civil::Date {
+    text.parse().unwrap()
+}
+
+/// The day the days' file is written on: days two weeks before it are dropped.
+const TODAY: &str = "2026-10-08";
+
+/// A block of a day set on `c`, as a press writes it (`Days::change_file`).
+fn press(c: &Computer, date: &str, block: &str, at: &str) {
+    Days::change_file(&c.path(DAYS), day(TODAY), |days| days.change(day(date), block, |b| b.at = at.into())).unwrap();
+}
+
+/// When `block` of `date` starts in `c`'s days, as read.
+fn at_of(c: &Computer, date: &str, block: &str) -> Option<String> {
+    Days::load(&c.path(DAYS)).get(day(date), block).map(|b| b.at.clone())
+}
+
+/// `c`'s days' file set aside and taken back from the others, as a press or the button does it.
+fn set_aside_days(c: &Computer, wait: Option<std::time::Duration>) -> Result<SetAside, String> {
+    let path = c.path(DAYS);
+    set_aside_and_rebuild(&c.memory, &c.id, DAYS, true, || Days::reads(&path), || Days::set_aside(&path), wait)
+}
+
+/// The days' file's copies set aside beside it.
+fn set_aside_copies(c: &Computer) -> usize {
+    let path = c.path(DAYS);
+    std::fs::read_dir(path.parent().unwrap()).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().starts_with("health-days.toml.broken-")).count()
+}
+
+/// Every record `id` wrote in the folder, opened.
+fn days_records(folder: &Path, key: &[u8; 32], id: &str) -> Vec<Change> {
+    let mut out = Vec::new();
+    for round in rounds(folder).get(id).cloned().unwrap_or_default() {
+        for line in std::fs::read_to_string(round_file(folder, id, round)).unwrap_or_default().lines() {
+            let Ok(line) = serde_json::from_str::<Line>(line) else { continue };
+            if let Some(change) = open(key, &bound(id, round, line.n, line.c), &line.s).and_then(|plain| serde_json::from_slice::<Change>(&plain).ok()) {
+                out.push(change);
+            }
+        }
+    }
+    out.into_iter().filter(|change| change.k.starts_with(&format!("{DAYS}#"))).collect()
+}
+
+/// Two devices whose days the second wrote (a meal moved, a nap kept quiet), both holding them.
+fn days_pair(name: &str) -> (PathBuf, PathBuf, [u8; 32], Computer, Computer) {
+    let base = scratch(name);
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (a, b) = (Computer::new(&base, "a"), Computer::new(&base, "b"));
+    press(&b, "2026-10-07", "meal:1", "13:30");
+    press(&b, "2026-10-06", "nap:0", "15:00");
+    press(&b, "2026-10-05", "meal:0", "08:30");
+    b.exchange(&folder, &key, NOW);
+    a.exchange(&folder, &key, NOW + MINUTE);
+    b.exchange(&folder, &key, NOW + 2 * MINUTE);
+    a.exchange(&folder, &key, NOW + 3 * MINUTE);
+    assert_eq!(Days::load(&a.path(DAYS)), Days::load(&b.path(DAYS)), "both hold the days first");
+    (base, folder, key, a, b)
+}
+
+/// R60-4: a days' file that does not read is said in its own words; « Take them from your
+/// other devices » sets it aside and the next exchange writes it again from the other
+/// device's records; no record of this device takes a day's field out, and its next press
+/// reaches the other device.
+#[test]
+fn a_days_file_that_does_not_read_is_taken_back_from_the_other_devices() {
+    let (base, folder, key, a, b) = days_pair("days-taken-back");
+    std::fs::write(a.path(DAYS), "[2026-10-07\n").unwrap();
+    let said = a.exchange(&folder, &key, NOW + 4 * MINUTE).problems;
+    assert!(said.contains(&format!("share-days-unreadable:{DAYS}")), "{said:?}");
+    assert!(!said.iter().any(|p| p.starts_with("share-unreadable:")), "never the plain line for it: {said:?}");
+    assert!(matches!(set_aside_days(&a, None), Ok(SetAside::Moved(_))));
+    assert_eq!(set_aside_copies(&a), 1, "the broken file kept aside");
+    let said = a.exchange(&folder, &key, NOW + 5 * MINUTE).problems;
+    assert!(!said.iter().any(|p| p.starts_with("share-days-unreadable")), "no longer said: {said:?}");
+    assert_eq!(Days::load(&a.path(DAYS)), Days::load(&b.path(DAYS)), "taken back from the other device");
+    assert!(days_records(&folder, &key, &a.id).iter().all(|change| change.v.is_some()), "no day's field taken out from here");
+    press(&a, "2026-10-07", "meal:0", "08:00");
+    a.exchange(&folder, &key, NOW + 6 * MINUTE);
+    b.exchange(&folder, &key, NOW + 7 * MINUTE);
+    assert_eq!(at_of(&b, "2026-10-07", "meal:0").as_deref(), Some("08:00"), "the next press reaches the other device");
+    assert_eq!(at_of(&b, "2026-10-06", "nap:0").as_deref(), Some("15:00"), "every other day kept there");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A press over a days' file that does not read, through the route (set aside, then
+/// written): whichever device exchanges first, the other device keeps every day plus the
+/// press, this one gets every other day back plus its press, and the press's field wins over
+/// the other device's older value of the same field (RF-J).
+#[test]
+fn a_press_over_a_days_file_that_does_not_read_keeps_every_other_day_everywhere() {
+    for first in ["a", "b"] {
+        let (base, folder, key, a, b) = days_pair(&format!("days-press-{first}"));
+        std::fs::write(a.path(DAYS), "[2026-10-07\n").unwrap();
+        assert!(matches!(set_aside_days(&a, Some(std::time::Duration::from_secs(5))), Ok(SetAside::Moved(_))));
+        press(&a, "2026-10-07", "meal:1", "12:00");
+        let order: [&Computer; 2] = if first == "a" { [&a, &b] } else { [&b, &a] };
+        for (n, c) in order.iter().chain(order.iter()).enumerate() {
+            c.exchange(&folder, &key, NOW + (4 + n as i64) * MINUTE);
+        }
+        for c in [&a, &b] {
+            assert_eq!(at_of(c, "2026-10-07", "meal:1").as_deref(), Some("12:00"), "{first} first: the press wins over the older value");
+            assert_eq!(at_of(c, "2026-10-06", "nap:0").as_deref(), Some("15:00"), "{first} first: every other day kept");
+            assert_eq!(at_of(c, "2026-10-05", "meal:0").as_deref(), Some("08:30"), "{first} first: every other day kept");
+        }
+        assert!(days_records(&folder, &key, &a.id).iter().all(|change| change.v.is_some()), "{first} first: no day's field taken out");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+/// F-2, the doses' twin: the set-aside is one step under the exchanges' lock. An exchange
+/// asked while the file moves waits for the three steps, and none sees the moved file with
+/// the old memory: nothing is taken out, and the file comes back whole.
+#[test]
+fn the_days_file_set_aside_and_its_rebuild_are_one_step_under_the_exchanges_lock() {
+    let (base, folder, key, a, b) = days_pair("days-one-step");
+    let path = a.path(DAYS);
+    std::fs::write(&path, "[2026-10-07\n").unwrap();
+    let (asked, asking) = std::sync::mpsc::channel();
+    let (other, other_folder, other_key) = (&a, &folder, &key);
+    std::thread::scope(|s| {
+        let exchange = s.spawn(move || {
+            asking.recv().unwrap();
+            other.exchange(other_folder, other_key, NOW + 4 * MINUTE)
+        });
+        let aside = set_aside_and_rebuild(&a.memory, &a.id, DAYS, true, || Days::reads(&path), || {
+            asked.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            assert_eq!(std::fs::read(&path).unwrap(), b"[2026-10-07\n", "no exchange touched the file between the steps");
+            Days::set_aside(&path)
+        }, None);
+        assert!(matches!(aside, Ok(SetAside::Moved(_))), "{aside:?}");
+        exchange.join().unwrap();
+    });
+    a.exchange(&folder, &key, NOW + 5 * MINUTE);
+    b.exchange(&folder, &key, NOW + 6 * MINUTE);
+    assert_eq!(Days::load(&a.path(DAYS)), Days::load(&b.path(DAYS)), "taken back whole");
+    assert!(days_records(&folder, &key, &a.id).iter().all(|change| change.v.is_some()), "nothing taken out");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The offer does not wait for a change: with the other device silent, the exchange still
+/// says the days' file, once, and never as the plain line naming its place on the disk.
+#[test]
+fn a_days_file_that_does_not_read_is_said_without_a_change_coming() {
+    let (base, folder, key, a, _b) = days_pair("days-said");
+    std::fs::write(a.path(DAYS), "[2026-10-07\n").unwrap();
+    for n in 4..6 {
+        let said = a.exchange(&folder, &key, NOW + n * MINUTE).problems;
+        assert_eq!(said.iter().filter(|p| **p == format!("share-days-unreadable:{DAYS}")).count(), 1, "said once: {said:?}");
+        assert!(!said.iter().any(|p| p.starts_with("share-unreadable:")), "{said:?}");
+    }
+    assert_eq!(std::fs::read(a.path(DAYS)).unwrap(), b"[2026-10-07\n", "left as it is until a press or the button");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A days' file that reads by the time the lock is had (another press set it aside, or it was
+/// mended) marks nothing: no rebuild, every entry kept, nothing moved, the next exchange
+/// writes nothing of the days.
+#[test]
+fn a_days_file_found_reading_again_marks_nothing() {
+    let (base, folder, key, a, _b) = days_pair("days-reads-again");
+    let entries = |c: &Computer| Memory::read_all(&c.memory, &c.id).entries.keys().filter(|k| k.starts_with(&format!("{DAYS}#"))).count();
+    let before = entries(&a);
+    assert!(before > 0);
+    assert_eq!(set_aside_days(&a, None), Ok(SetAside::Reads));
+    assert!(!rebuild_pending(&a.memory, &a.id, DAYS) && retaken(&a.memory, &a.id, DAYS).is_none(), "nothing marked");
+    assert_eq!(entries(&a), before, "every entry kept");
+    assert_eq!(set_aside_copies(&a), 0);
+    let sent = days_records(&folder, &key, &a.id).len();
+    a.exchange(&folder, &key, NOW + 4 * MINUTE);
+    assert_eq!(days_records(&folder, &key, &a.id).len(), sent, "nothing of the days sent");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// With the health part not shared here (or no sharing), a set-aside only moves the file:
+/// no memory written, nothing asked of an exchange.
+#[test]
+fn a_days_file_set_aside_with_health_not_shared_is_only_moved() {
+    let base = scratch("days-not-shared");
+    let a = Computer::new(&base, "a");
+    let path = a.path(DAYS);
+    a.write(DAYS, "[2026-10-07\n");
+    let moved = set_aside_and_rebuild(&a.memory, &a.id, DAYS, false, || Days::reads(&path), || Days::set_aside(&path), Some(std::time::Duration::from_secs(1)));
+    assert!(matches!(moved, Ok(SetAside::Moved(_))), "{moved:?}");
+    assert!(!a.memory.exists(), "no memory written");
+    assert!(!a.memory.with_file_name("set-aside.toml").exists(), "nothing asked");
+    assert_eq!(set_aside_copies(&a), 1);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// F-2 (case 18): the process stops right after the file moved, its mark never cleared
+/// (`rejoin` left set). A press then, and exchanges past the ten minutes a file gone is held
+/// for: the other device keeps every day, and this one ends with the other's days plus at
+/// most its one press.
+#[test]
+fn a_days_file_moved_without_its_mark_cleared_takes_nothing_out_elsewhere() {
+    let (base, folder, key, a, b) = days_pair("days-crash");
+    std::fs::write(a.path(DAYS), "[2026-10-07\n").unwrap();
+    super::tests::STOP_AFTER_MOVE.with(|stop| stop.set(true));
+    let stopped = set_aside_days(&a, None);
+    super::tests::STOP_AFTER_MOVE.with(|stop| stop.set(false));
+    assert!(stopped.is_err(), "{stopped:?}");
+    assert!(Memory::read_all(&a.memory, &a.id).rejoin.contains(DAYS), "the mark of step 1 kept");
+    press(&a, "2026-10-04", "meal:0", "09:00");
+    for n in 0..4 {
+        a.exchange(&folder, &key, NOW + (4 + 6 * n) * MINUTE);
+        b.exchange(&folder, &key, NOW + (5 + 6 * n) * MINUTE);
+    }
+    for (date, block, at) in [("2026-10-07", "meal:1", "13:30"), ("2026-10-06", "nap:0", "15:00"), ("2026-10-05", "meal:0", "08:30")] {
+        assert_eq!(at_of(&b, date, block).as_deref(), Some(at), "the other device keeps {date} {block}");
+        assert_eq!(at_of(&a, date, block).as_deref(), Some(at), "this one gets {date} {block} back");
+    }
+    assert!(days_records(&folder, &key, &a.id).iter().all(|change| change.v.is_some()), "no day's field taken out");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// F-3: a press that cannot have the exchanges' lock within its wait (an exchange running)
+/// leaves the file as it is and a request; the next exchange sets it aside in three steps as
+/// its first act and writes it again from the records; a press then goes through.
+#[test]
+fn a_press_that_cannot_have_the_lock_leaves_a_request_the_exchange_takes() {
+    let (base, folder, key, a, b) = days_pair("days-asked");
+    std::fs::write(a.path(DAYS), "[2026-10-07\n").unwrap();
+    let running = exchange_lock(&a.memory, true).unwrap();
+    let since = std::time::Instant::now();
+    assert_eq!(set_aside_days(&a, Some(std::time::Duration::from_secs(1))), Ok(SetAside::Asked));
+    assert!(since.elapsed() < std::time::Duration::from_secs(30), "within its wait");
+    drop(running);
+    assert_eq!(std::fs::read(a.path(DAYS)).unwrap(), b"[2026-10-07\n", "the file left as it is");
+    assert!(a.memory.with_file_name("set-aside.toml").exists(), "the request left");
+    a.exchange(&folder, &key, NOW + 4 * MINUTE);
+    assert!(!a.memory.with_file_name("set-aside.toml").exists(), "taken by the exchange");
+    assert_eq!(set_aside_copies(&a), 1, "set aside");
+    assert_eq!(Days::load(&a.path(DAYS)), Days::load(&b.path(DAYS)), "written again from the records in that exchange");
+    press(&a, "2026-10-07", "nap:0", "14:00");
+    a.exchange(&folder, &key, NOW + 5 * MINUTE);
+    b.exchange(&folder, &key, NOW + 6 * MINUTE);
+    assert_eq!(at_of(&b, "2026-10-07", "nap:0").as_deref(), Some("14:00"));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// F-9, R-6: another device's days hold a value of the wrong type for one day and a key that
+/// is no date (hand edits there). Read here, those days' changes wait, said once; the other
+/// days are written, and the file here still reads.
+#[test]
+fn a_days_value_that_would_not_read_waits_and_the_rest_is_written() {
+    let base = scratch("days-refused");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (a, b) = (Computer::new(&base, "a"), Computer::new(&base, "b"));
+    b.write(DAYS, "[2026-10-05.\"meal:0\"]\nat = \"08:30\"\n\n[2026-10-06.\"meal:1\"]\nat = 1330\n\n[notes]\nsaid = \"by hand\"\n");
+    b.exchange(&folder, &key, NOW);
+    let said = a.exchange(&folder, &key, NOW + MINUTE).problems;
+    assert_eq!(said.iter().filter(|p| p.starts_with("share-days-refused")).count(), 1, "said once: {said:?}");
+    assert!(Days::reads(&a.path(DAYS)), "the file here still reads: {}", a.read(DAYS));
+    assert_eq!(at_of(&a, "2026-10-05", "meal:0").as_deref(), Some("08:30"), "the rest written");
+    assert!(at_of(&a, "2026-10-06", "meal:1").is_none() && !a.read(DAYS).contains("notes"));
+    let waiting = Memory::read_all(&a.memory, &a.id).pending;
+    assert!(waiting.keys().any(|k| k.contains("2026-10-06")) && waiting.keys().any(|k| k.contains("notes")), "both wait: {:?}", waiting.keys());
+    let _ = std::fs::remove_dir_all(&base);
+}
