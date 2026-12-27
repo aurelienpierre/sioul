@@ -548,6 +548,7 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `renewal` | read and written | The task planned to renew it, by its address, one the agent may see; "" for none. |
 | `added` | read only | Stamped when it entered the wallet. |
 | `measure` | internal | The wallet's mark of a kind an older Sioul does not know; read back into `kind`. |
+| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. |
 | `unchecked` | read only | The antivirus's mark: taken off once an antivirus reads its file, or with a new file. |
 | `tags` | read and written | |
 | `standing` | read only | Computed from its dates and its kind. |
@@ -613,6 +614,7 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `cancel_by` | read only | Computed from its next renewal and `notice_days`. |
 | `open` | read only | Computed from `ended`. |
 | `projects` | read only | `link` and `unlink` tie and untie it. |
+| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. |
 
 #### A supply's fields
 
