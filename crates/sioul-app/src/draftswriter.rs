@@ -387,7 +387,9 @@ mod tests {
             let asked = Instant::now();
             writer.ask(save("d1", &format!("text {n}")), Arc::clone(&work));
             assert!(asked.elapsed() < Duration::from_millis(50), "the window never waits: {:?}", asked.elapsed());
-            std::thread::sleep(Duration::from_millis(200));
+            // 100 ms apart, well inside `SAVE_PAUSE`: a slow machine's sleeps (macOS CI, 27 Dec:
+            // 200 ms took ~255 ms, the five saves then spanned three pauses) still give two at most.
+            std::thread::sleep(Duration::from_millis(100));
         }
         assert!(writer.flush(Duration::from_secs(30)));
         let written = written.lock().unwrap();

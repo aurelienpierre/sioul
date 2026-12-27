@@ -489,6 +489,9 @@ fn the_handshake_notes_the_client_s_name() {
     let mut server = Server::new(&with("clients-named", &[("mcp.open_unsaid", "true")]), "en");
     ask(&mut server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": { "name": "Claude Code\nforged line", "version": "1" } }));
     let seen = sioul_core::agents::clients_seen(&sioul_core::agents::clients_path(&sioul_core::config::state_dir()));
-    let (name, _) = seen.first().expect("noted");
-    assert!(name.starts_with("Claude Code") && !name.contains('\n'), "one line: {name}");
+    // Looked up, not taken first: another test's client noted in the same second sorts by name,
+    // and a client with no name ("") comes before it (macOS CI, 27 Dec).
+    let (name, _) = seen.iter().find(|(name, _)| name.starts_with("Claude Code")).expect("noted");
+    assert!(!name.contains('\n'), "one line: {name}");
+    assert!(seen.iter().all(|(name, _)| !name.contains('\n')), "every name on one line: {seen:?}");
 }
