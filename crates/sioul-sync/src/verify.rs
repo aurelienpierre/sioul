@@ -160,12 +160,30 @@ impl Verifier {
 
     /// `stamp`, as checked at `now` (Unix seconds), the DNS's answers looked for in `answers` first.
     pub async fn stamp_with(&self, raw: &[u8], now: i64, answers: &Answers) -> Vec<u8> {
+        self.stamp_within(raw, now, answers, CHECKS).await
+    }
+
+    /// `stamp_with`, the checks given `limit`. A stamp of checks that did not
+    /// finish on top (`trust::unfinished_stamp`) is taken off and the message
+    /// checked again; done late, the new stamp keeps its passes alone over it,
+    /// so that what arrival said (nothing proven) is never lowered. Out of
+    /// time on arrival, that stamp is written (review 94 R94-2: a sender
+    /// whose keys never answer would else leave no results at all, which say
+    /// nothing either way); out of time late, the message stays as it is.
+    pub async fn stamp_within(&self, raw: &[u8], now: i64, answers: &Answers, limit: Duration) -> Vec<u8> {
         if self.stamped(raw) {
             return raw.to_vec();
         }
-        match timeout(CHECKS, self.results_with(raw, true, answers)).await {
-            Ok(Some(header)) => [self.as_of(raw, &header, now).as_bytes(), raw].concat(),
-            _ => raw.to_vec(),
+        let (stamps, start) = trust::own_stamps(raw, &self.id);
+        let unfinished = !stamps.is_empty() && stamps.iter().all(|stamp| trust::unfinished(stamp));
+        let message = if unfinished { &raw[start..] } else { raw };
+        let late = trust::checked_late(&RawHeaders::parse(message), now);
+        match timeout(limit, self.results_with(message, true, answers)).await {
+            Ok(Some(header)) if late && unfinished => [trust::late_stamp(&header).as_bytes(), raw].concat(),
+            Ok(Some(header)) => [self.as_of(message, &header, now).as_bytes(), message].concat(),
+            Ok(None) => raw.to_vec(),
+            Err(_) if !late => [trust::unfinished_stamp(&self.id).as_bytes(), message].concat(),
+            Err(_) => raw.to_vec(),
         }
     }
 
@@ -203,7 +221,8 @@ impl Verifier {
     /// (`trust::own_stamps`). One its sender wrote under that id, anywhere
     /// below, never spares a message its checks (security audit, second pass, B-2).
     pub fn stamped(&self, raw: &[u8]) -> bool {
-        !trust::own_stamps(raw, &self.id).0.is_empty()
+        // Checks that did not finish on arrival: not done yet, made again (review 94 R94-2).
+        trust::own_stamps(raw, &self.id).0.first().is_some_and(|stamp| !trust::unfinished(stamp))
     }
 
     async fn results(&self, raw: &[u8], whole: bool) -> Option<String> {
@@ -269,7 +288,8 @@ impl Verifier {
         // so DMARC cannot judge it: only its signatures are recorded. Nor has mail
         // handed in from inside the provider, whose way in no line of the provider's
         // says: the line below is its sender's (`trust::boundary`; audit B-1).
-        let Some(e) = entry else { return Some(said_after_tags(&results.to_header(), &marked, false, tags)) };
+        // SPF and DMARC then said `none` with why, so that no header under your provider's id fills them (R94-3).
+        let Some(e) = entry else { return Some(said_after_tags(&no_way_in(&results.to_header()), &marked, false, tags)) };
         let spf = self.authenticator.verify_spf(asked(SpfParameters::verify_mail_from(e.ip, &e.helo, &e.by, &mail_from), answers)).await;
         let spf_domain = if mail_from_domain.is_empty() { e.helo.clone() } else { mail_from_domain };
         let dmarc = self.authenticator.verify_dmarc(asked(DmarcParameters::new(judged, signatures, &spf_domain, &spf), answers)).await;
@@ -291,6 +311,17 @@ impl Verifier {
         }
         Some(said_after_tags(&results.to_header(), &marked, dmarc_after, tags))
     }
+}
+
+/// A stamp of mail with no way in (`trust::boundary` gave none): its DKIM
+/// results as checked, then SPF and DMARC said `none` with why
+/// (`trust::NO_WAY_IN`), so that `read_auth_results` never fills them from a
+/// header under your provider's id, which its sender may have written on
+/// that path (review 94 R94-3): only a signature proves its sender.
+fn no_way_in(header: &str) -> String {
+    let body = header.trim_end_matches(['\r', '\n']);
+    let body = body.strip_suffix("; none").unwrap_or(body);
+    format!("{body};\r\n\tspf=none {};\r\n\tdmarc=none {}\r\n", trust::NO_WAY_IN, trust::NO_WAY_IN)
 }
 
 /// The time of a check: now, Unix seconds.
@@ -751,6 +782,15 @@ mod tests {
             let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
             assert!(!stamp.contains("spf=pass") && !stamp.contains("dmarc=pass"), "{inside}: {stamp}");
             assert_ne!(judged(&stamp, &id), sioul_core::trust::Trust::Verified, "{inside}");
+            // SPF and DMARC said `none` with why: a header the sender wrote under the provider's id
+            // fills neither (review 94 R94-3).
+            assert!(stamp.contains("spf=none (no line") && stamp.contains("dmarc=none (no line"), "{stamp}");
+            let planted = format!("Return-Path: <bounce@notif.post.example>\r\n{inside}{written}Authentication-Results: mx.provider.example; spf=pass smtp.mailfrom=notif.post.example; dmarc=pass header.from=notif.post.example\r\n{unsigned}");
+            let stamp = verifier.results_with(planted.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
+            let read = RawHeaders::parse(format!("{stamp}{planted}").as_bytes());
+            let results = sioul_core::trust::read_auth_results(&read, &[id.clone(), "mx.provider.example".to_string()]);
+            assert_ne!(sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0, sioul_core::trust::Trust::Verified, "{inside}: the planted pass fills nothing");
+            assert_eq!(sioul_core::trust::late_stamp(&stamp).matches("(no line").count(), 2, "kept by a late stamp too");
         }
         let raw = format!("Return-Path: <bounce@notif.post.example>\r\n{written}{unsigned}");
         let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
@@ -777,6 +817,38 @@ mod tests {
         let stored = verifier.stamp_with(raw.as_bytes(), now, &stand_in_dns("v=spf1 -all")).await;
         assert!(stored.starts_with(format!("Authentication-Results: {id}").as_bytes()) && verifier.stamped(&stored));
         assert_eq!(judged_raw(&stored, &id), sioul_core::trust::Trust::Forged, "{}", String::from_utf8_lossy(&stored[..400]));
+    }
+
+    /// Review 94 R94-2: checks that do not finish on arrival (a sender's keys that never answer)
+    /// leave a stamp that proves nothing, never no results at all: the sender unproven, the
+    /// message checked again at the next start, and a late check made then keeps that arrival
+    /// stamp under its own.
+    #[tokio::test]
+    async fn checks_that_do_not_finish_prove_nothing_and_are_made_again() {
+        sioul_core::config::stand_ins_only();
+        use sioul_core::trust::{UNFINISHED_COMMENT, own_stamps};
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let raw = delivered(&signed_notice("Your letter was posted.", false), "", false);
+        let now = sioul_core::trust::arrived_at(&RawHeaders::parse(&raw)).unwrap() + 60;
+        // No time at all: the signature's key, asked of no stand-in, is never there in time.
+        let cut = verifier.stamp_within(&raw, now, &Answers::default(), std::time::Duration::ZERO).await;
+        assert!(cut.starts_with(format!("Authentication-Results: {id} {UNFINISHED_COMMENT};").as_bytes()), "{}", String::from_utf8_lossy(&cut[..200]));
+        assert!(!verifier.stamped(&cut), "checked again at the next start");
+        let headers = RawHeaders::parse(&cut);
+        let ids = [id.clone()];
+        let results = sioul_core::trust::read_auth_results(&headers, &ids);
+        assert!(results.is_some() && !sioul_core::trust::authenticated(results.as_ref(), &headers, &sioul_core::trust::sealers(&ids, &[]), Some("notif.post.example")), "unproven, never no results");
+        // Out of time again: the same stamp, once.
+        assert_eq!(verifier.stamp_within(&cut, now, &Answers::default(), std::time::Duration::ZERO).await, cut);
+        // Checked again in time: its stamp in place of the unfinished one.
+        let again = verifier.stamp_with(&cut, now, &stand_in_dns("v=spf1 ip4:203.0.112.9 -all")).await;
+        assert_eq!(own_stamps(&again, &id).0.len(), 1);
+        assert_eq!(judged_raw(&again, &id), sioul_core::trust::Trust::Verified);
+        // Checked again only late: the unfinished arrival stamp kept under the late one.
+        let late = verifier.stamp_with(&cut, now + 30 * 86_400, &stand_in_dns("v=spf1 ip4:203.0.112.9 -all")).await;
+        assert_eq!(own_stamps(&late, &id).0.len(), 2, "{}", String::from_utf8_lossy(&late[..400]));
+        assert!(verifier.stamped(&late));
     }
 
     /// A report your provider's filter made around the original

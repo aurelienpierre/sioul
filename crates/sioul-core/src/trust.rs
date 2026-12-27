@@ -770,6 +770,34 @@ pub const ARRIVAL_WINDOW: i64 = 7 * 86_400;
 /// what did not pass was left out. Read back by `parse_auth_results`.
 pub const LATE_COMMENT: &str = "(checked late: only what passed is kept)";
 
+/// Written beside SPF and DMARC in a stamp of Sioul's when no line of your
+/// provider's says where the message came in (`boundary` gives none): both
+/// said `none`, so that no header under your provider's id, which its sender
+/// may have written on that path, says otherwise (review 94 R94-3). Kept by
+/// a late stamp too (`late_stamp`).
+pub const NO_WAY_IN: &str = "(no line of your provider's says where it came in)";
+
+/// Written after the id of a stamp of Sioul's whose checks did not finish in
+/// time on arrival (`unfinished_stamp`): nothing proven, the message checked
+/// again at the next start (review 94 R94-2).
+pub const UNFINISHED_COMMENT: &str = "(checks did not finish)";
+
+/// The stamp of checks that did not finish on arrival (a sender's keys that
+/// never answer, a slow network), under `own_id`: it proves nothing, so the
+/// sender stays unproven (`authenticated`), never forged; `sioul_sync::verify`
+/// checks such a message again at its next start and puts its own stamp in
+/// its place. Without it, mail whose checks a sender makes run out of time
+/// would carry no results at all, which say nothing either way.
+pub fn unfinished_stamp(own_id: &str) -> String {
+    format!("Authentication-Results: {own_id} {UNFINISHED_COMMENT};\r\n\tnone\r\n")
+}
+
+/// Whether a stamp of Sioul's (`own_stamps`) is one of checks that did not finish (`unfinished_stamp`).
+pub fn unfinished(stamp: &[u8]) -> bool {
+    let line = stamp.split(|b| *b == b';').next().unwrap_or_default();
+    String::from_utf8_lossy(line).contains(UNFINISHED_COMMENT)
+}
+
 /// When the message reached your provider, Unix seconds: the date of its
 /// topmost `Received` line, which your provider writes as it delivers it
 /// (a sender writes only below it, RFC 5321 §4.4); without any such line
@@ -802,7 +830,8 @@ pub fn late_stamp(header: &str) -> String {
     let first = parts.next().unwrap_or_default();
     let first = first.strip_suffix("; none").unwrap_or(first);
     let first = if first.contains(LATE_COMMENT) { first.to_string() } else { format!("{first} {LATE_COMMENT}") };
-    let passed: Vec<&str> = parts.filter(|part| passes(part)).collect();
+    // What passed, and the methods no way in left unchecked (`NO_WAY_IN`), which no failure is.
+    let passed: Vec<&str> = parts.filter(|part| passes(part) || part.contains(NO_WAY_IN)).collect();
     if passed.is_empty() { format!("{first};\r\n\tnone\r\n") } else { format!("{first};\r\n\t{}\r\n", passed.join(";\r\n\t")) }
 }
 
@@ -843,7 +872,7 @@ pub fn own_stamps<'r>(raw: &'r [u8], own_id: &str) -> (Vec<&'r [u8]>, usize) {
 pub fn soften_legacy(raw: &[u8], own_id: &str, fetched: Option<i64>) -> Option<Vec<u8>> {
     let (stamps, rest) = own_stamps(raw, own_id);
     let first = String::from_utf8_lossy(stamps.first()?).to_string();
-    if first.contains(LATE_COMMENT) {
+    if first.contains(LATE_COMMENT) || first.contains(UNFINISHED_COMMENT) {
         return None;
     }
     let message = &raw[rest..];
@@ -1423,6 +1452,13 @@ mod tests {
         let r = read_auth_results(&RawHeaders::parse(format!("{none}From: a@bank.example\r\n\r\n").as_bytes()), &[id.to_string()]).unwrap();
         assert!(r.late && r.dmarc.is_none() && r.spf.is_none() && r.dkim.is_none(), "{r:?}");
         assert_eq!(own_stamps(format!("{none}{header}From: a\r\n\r\nHi").as_bytes(), id).0.len(), 2);
+        // Checks that did not finish (review 94 R94-2): told apart, never softened, proving nothing.
+        let cut = unfinished_stamp(id);
+        assert!(unfinished(cut.as_bytes()) && !unfinished(header.as_bytes()) && !unfinished(none.as_bytes()));
+        let message = "Received: from mail.sender.example (mail.sender.example [203.0.112.9]) by mx.provider.example with ESMTPS; Wed, 04 Nov 2026 09:10:02 +0100\r\nFrom: a@bank.example\r\n\r\nHi\r\n";
+        assert_eq!(soften_legacy(format!("{cut}{message}").as_bytes(), id, None), None);
+        let r = read_auth_results(&RawHeaders::parse(format!("{cut}{message}").as_bytes()), &[id.to_string()]).unwrap();
+        assert!(!r.late && r.arrival && r.spf.is_none() && r.dmarc.is_none(), "{r:?}");
     }
 
     /// Reading (question 29): what Sioul's newest stamp leaves unsaid comes
