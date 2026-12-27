@@ -351,6 +351,67 @@ Item {
             mock.actsDone = []
         }
 
+        // The row's ⋮ ticks the state the row shows, as the card and the Mail rows tick it (15cg,
+        // 27 Dec 2026): before, Legitimate, Usurped and Spam came unticked. A press of the one
+        // ticked that changes nothing leaves it ticked; another state's press leaves the tick
+        // where the row says until the row changes.
+        function test_a_message_s_row_menu_ticks_the_state_shown() {
+            mock.actsDone = []
+            const plain = root.message(1, "The plan")
+            const spam = Object.assign(root.message(2, "Win a cruise"), { standing: "spam", moved: true })
+            const forged = Object.assign(root.message(3, "Your bank"), { standing: "usurped" })
+            mock.porch = root.porchWith([plain, spam, forged], [])
+            porch.porchText = mock.porch
+            wait(50)
+            const ticks = who => {
+                const got = rowMenuActs(who)
+                const out = {}
+                for (let i = 0; i < got.menu.count; ++i) {
+                    const item = got.menu.itemAt(i)
+                    if (item && /^act:state:/.test(item.objectName)) {
+                        verify(item.checkable, item.objectName + " can be ticked")
+                        out[item.objectName.slice("act:state:".length)] = item.checked
+                    }
+                }
+                return { ticks: out, menu: got.menu }
+            }
+            const shut = menu => {
+                if (menu.visible)
+                    menu.close()
+                tryVerify(() => !menu.visible)
+            }
+            let seen = ticks("Ana 1")
+            compare(JSON.stringify(seen.ticks), JSON.stringify({ legitimate: true, usurped: false, spam: false }), "no state said: legitimate")
+            // Legitimate again: nothing to do, still ticked.
+            all(seen.menu, i => i.objectName === "act:state:legitimate")[0].triggered()
+            compare(mock.actsDone.length, 0, "the state shown, chosen again: nothing")
+            shut(seen.menu)
+            seen = ticks("Ana 1")
+            compare(seen.ticks.legitimate, true, "still ticked after a press that changed nothing")
+            shut(seen.menu)
+            seen = ticks("Ana 2")
+            compare(JSON.stringify(seen.ticks), JSON.stringify({ legitimate: false, usurped: false, spam: true }))
+            shut(seen.menu)
+            seen = ticks("Ana 3")
+            compare(JSON.stringify(seen.ticks), JSON.stringify({ legitimate: false, usurped: true, spam: false }))
+            // Another state: its act; the tick stays with what the row says until the row is read again.
+            all(seen.menu, i => i.objectName === "act:state:spam")[0].triggered()
+            compare(JSON.stringify(mock.actsDone), JSON.stringify([[forged.key, "spam", ""]]))
+            shut(seen.menu)
+            seen = ticks("Ana 3")
+            compare(JSON.stringify(seen.ticks), JSON.stringify({ legitimate: false, usurped: true, spam: false }), "the row not read again yet")
+            shut(seen.menu)
+            // The row read again, now spam: the tick follows.
+            forged.standing = "spam"
+            mock.porch = root.porchWith([plain, spam, forged], [])
+            porch.porchText = mock.porch
+            wait(50)
+            seen = ticks("Ana 3")
+            compare(JSON.stringify(seen.ticks), JSON.stringify({ legitimate: false, usurped: false, spam: true }), "read again: ticked as it says")
+            shut(seen.menu)
+            mock.actsDone = []
+        }
+
         function test_a_message_s_row_offers_each_act_once() {
             const seen = root.message(1, "The plan")
             seen.held = false

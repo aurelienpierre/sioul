@@ -71,7 +71,8 @@ StyleItemDelegate {
     property string mainIcon: ""
     // The kind's other actions, in the row's menu: [{id, text, icon}].
     property var more: []
-    // What comes first in the menu, before Mark read (a message's three states): [{id, text, icon}].
+    // What comes first in the menu, before Mark read (a message's three states): [{id, text, icon,
+    // checked}]; with `checked`, the item is ticked when true (the state shown, as the card ticks it).
     property var lead: []
     // What it is, for something new tied to it (AddMenu.qml) and a tie to
     // something that exists: {uri, kind, key, title, name, address, known};
@@ -434,7 +435,13 @@ StyleItemDelegate {
                     text: row.theme.plain(modelData.text)
                     icon.name: modelData.icon || ""
                     icon.color: row.theme.text
-                    onTriggered: row.chosen(modelData.id)
+                    checkable: modelData.checked !== undefined
+                    checked: modelData.checked === true
+                    onTriggered: {
+                        // The tick follows what the row says, not the press (the answer may change nothing).
+                        checked = Qt.binding(() => modelData.checked === true)
+                        row.chosen(modelData.id)
+                    }
                 }
                 onObjectAdded: (index, object) => menu.insertItem(index, object)
                 onObjectRemoved: (index, object) => menu.removeItem(object)

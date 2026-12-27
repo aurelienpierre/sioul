@@ -1883,8 +1883,10 @@ Item {
                     // (`wiring::engine::held`), whatever the lane: a stranger's, a public address's,
                     // set aside, hostile, a filter's catch, unproven, in a junk or trash folder. A
                     // row that does not say it is offered nothing.
-                    // What the message is, first in its menu: legitimate, usurped, spam (no button on the row).
-                    lead: page.kept ? [] : ["legitimate", "usurped", "spam"].map(s => ({ id: "state:" + s, text: page.sioul.text("standing-" + s), icon: s === "usurped" ? "view-private" : s === "spam" ? "mail-mark-junk" : "mail-mark-notjunk" }))
+                    // What the message is, first in its menu: legitimate, usurped, spam, the one shown
+                    // ticked, as the card and the Mail rows tick it (no button on the row).
+                    lead: page.kept ? [] : ["legitimate", "usurped", "spam"].map(s => ({ id: "state:" + s, text: page.sioul.text("standing-" + s), icon: s === "usurped" ? "view-private" : s === "spam" ? "mail-mark-junk" : "mail-mark-notjunk",
+                                                                                         checked: (message.modelData.standing || "legitimate") === s }))
                     more: message.modelData.held !== false || page.kept ? [] : [{ id: "rule", text: page.sioul.text("mail-rule-like-this"), icon: "" }]
                     onOpened: page.openRow(message.modelData)
                     onReadPressed: page.say("read", page.mailRow(message.modelData))
