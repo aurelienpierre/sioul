@@ -3573,6 +3573,10 @@ pub mod qobject {
         /// what went wrong is said in the status line (`health::need_said`).
         #[qinvokable]
         fn say_need(self: Pin<&mut Sioul>, action: &QString, key: &QString);
+        /// A line of the record of sleep changed or deleted from its card
+        /// (`sleepnoted::act`: {act, id, field, value, view}), on a thread of its own, with Undo.
+        #[qinvokable]
+        fn sleep_noted_act(self: Pin<&mut Sioul>, args: &QString);
 
         /// Back from the pause: the screen after it, as JSON (`pauses::come_back`).
         #[qinvokable]
@@ -11818,6 +11822,10 @@ impl qobject::Sioul {
         crate::spawn_named("backend", move || crate::health::need_said(&qt, &shared, &action, &key));
     }
 
+    fn sleep_noted_act(self: Pin<&mut Self>, args: &QString) {
+        crate::sleepnoted::act(&self.qt_thread(), &self.shared(), &args.to_string());
+    }
+
     fn come_back(self: Pin<&mut Self>) -> QString {
         crate::pauses::come_back(self)
     }
@@ -12767,6 +12775,11 @@ impl qobject::Sioul {
             // The official calendars offered (Agenda ⚙ ▸ Subscribe to a calendar…, SubscribeForm.qml):
             // the configuration read off the window's thread (`subscriptions::officials`).
             "subscribe-officials" => Arc::new(crate::subscriptions::officials),
+            // The record of sleep's view (SleepNoted.qml, {period}), read off the window's thread.
+            "sleep-noted" => {
+                let asked = json.clone();
+                Arc::new(move || crate::sleepnoted::view(&asked))
+            }
             // A date asked's card, by {kind, key} (`dated::card`), read off the window's thread:
             // an open DatedCard's own reads (`dated-card`), and a link's opening (`dated-open`, a
             // kind of its own so that neither drops the other's answer, review 89 R89-1).

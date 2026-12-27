@@ -24,7 +24,7 @@ SafePopup {
     required property var sioul
     required property var theme
     // As the backend gives it (`health::settings_view`).
-    property var shown: ({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] })
+    property var shown: ({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [], sleep_noted: true })
 
     // Something changed that the page shows: it reads its days again.
     signal changed
@@ -241,6 +241,28 @@ SafePopup {
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
                     color: panel.theme.muted
+                }
+            }
+
+            // The record of sleep: the nights and naps said, noted (`[sleep] noted`, on as shipped).
+            // Written off the window's thread; the box shows what was chosen at once.
+            Section {
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                theme: panel.theme
+                title: panel.sioul.text("sleep-noted-title")
+
+                WrapCheckBox {
+                    objectName: "healthSleepNotedSwitch"
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("sleep-noted-switch")
+                    checked: panel.shown.sleep_noted !== false
+                    onToggled: {
+                        const problem = panel.sioul.setHealth("sleep.noted", String(checked))
+                        if (problem !== "")
+                            panel.sioul.status = problem
+                        panel.shown = Object.assign({}, panel.shown, { sleep_noted: checked })
+                    }
                 }
             }
 

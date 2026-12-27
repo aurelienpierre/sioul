@@ -604,6 +604,8 @@ struct PageView {
     later: u32,
     /// Anything set at all (meals, naps, the night, a medicine): else the page says where to set them.
     any: bool,
+    /// The record of sleep holds a line: its link « Sommeil noté… » shows under the day's list.
+    sleep_noted: bool,
     /// The medicines and the prescriptions: content of the page, changed there (their forms read them).
     medicines: Vec<MedicineRow>,
     prescriptions: Vec<PrescriptionRow>,
@@ -618,6 +620,8 @@ struct SettingsView {
     /// Where the errands go, and the lists they can go to: {id, name}.
     errands_list: String,
     lists: Vec<serde_json::Value>,
+    /// « Noter mes nuits et mes siestes » (`[sleep] noted`, the record of sleep).
+    sleep_noted: bool,
 }
 
 /// Monday to Sunday, each day's list: ‹ and › go a day at a time without
@@ -784,6 +788,7 @@ fn page_of(reads: &Reads, waiting: &Waiting) -> String {
     let needs = &health.needs;
     json(&PageView {
         any: unreadable || needs.meals_on || needs.naps_on || needs.sleep_on || !health.medicines.is_empty() || week.days.iter().any(|d| !d.items.is_empty()),
+        sleep_noted: crate::sleepnoted::any(),
         // Its medicines as last read, when a copy was kept; else none shown.
         unreadable: if unreadable { tr().text(if copy { "health-last-known" } else { "health-unreadable" }, None) } else { String::new() },
         week,
@@ -813,6 +818,7 @@ pub(crate) fn settings_view() -> String {
         chats: health.chats.clone(),
         errands_list: errands_list(&health).unwrap_or_default(),
         lists: sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "local": c.account == sioul_core::vdir::LOCAL, "kept": c.kept(&config, tr()) })).collect(),
+        sleep_noted: config.sleep.noted(),
     })
 }
 
@@ -4211,9 +4217,19 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
 }
 
 /// The pause to move and the chats' limit: "movement.enabled", "movement.minutes",
-/// "chats.enabled", "chats.minutes", "chats.locked_minutes".
+/// "chats.enabled", "chats.minutes", "chats.locked_minutes"; the record of sleep's
+/// switch, "sleep.noted" (config.toml's `[sleep] noted`, written on a thread of its own).
 pub(crate) fn set_setting(hours: &crate::hours::Hours, key: &str, value: &str) -> String {
     let number = || value.trim().parse::<u32>().unwrap_or(0);
+    if key == "sleep.noted" {
+        let on = value == "true";
+        crate::spawn_named("backend", move || {
+            if let Err(e) = sioul_core::config::set_value(&crate::backend::config_path(), "sleep.noted", &sioul_core::config::SettingValue::Bool(on)) {
+                eprintln!("sioul: sleep noted: {e}");
+            }
+        });
+        return String::new();
+    }
     if !matches!(key, "movement.enabled" | "movement.minutes" | "chats.enabled" | "chats.minutes" | "chats.locked_minutes" | "errands_list") {
         return say("setting-unknown-key", &[("key", key.to_string())]);
     }
@@ -4764,6 +4780,10 @@ fn change_day_seen_at(hours: &crate::hours::Hours, date: &str, edit: &DayEdit, n
         Ok(()) => {
             // A night changed, or its alarm: a phone's alarm at waking follows (`wake`).
             crate::wake::schedule(hours);
+            // A bedtime or a waking typed on the night's card: the record too, on its own thread.
+            if was.as_ref().map(|b| (&b.down, &b.up)) != wrote.as_ref().map(|b| (&b.down, &b.up)) {
+                crate::sleepnoted::said_later(date, &edit.key, was.clone(), wrote.clone());
+            }
             Ok((date, was, wrote))
         }
         Err(problem) => Err(problem_said(problem, &edit.action)),
@@ -5188,9 +5208,14 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
     if let Ok(mut kept) = shared.meal_pressed.lock() {
         *kept = Some(press.clone());
     }
+    // The night or the nap said: the record of sleep, right after the days' file, on this thread.
+    let noted = crate::sleepnoted::said(press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
     let line = statement_line(&needs, &days(), &press, &now);
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
+        if matches!(back, Ok(true)) {
+            crate::sleepnoted::said_back(&noted);
+        }
         if let Ok(mut kept) = shared.meal_pressed.lock() {
             *kept = None;
         }
@@ -5209,7 +5234,11 @@ fn take_back(shared: &Arc<Shared>) -> String {
     let pressed = shared.meal_pressed.lock().ok().and_then(|mut p| p.take());
     let Some(press) = pressed else { return tr().text("undo-too-late", None) };
     match Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref())) {
-        Ok(true) => String::new(),
+        Ok(true) => {
+            // The record follows the day back: the times it said, as they were before.
+            crate::sleepnoted::said(press.date, &press.key, press.wrote.as_ref(), press.was.as_ref());
+            String::new()
+        }
         Ok(false) => tr().text("undo-too-late", None),
         Err(e) => e,
     }

@@ -192,6 +192,8 @@ mod github;
 // Google's mail signed in on Google's page (docs/google.md, "Mail").
 mod gmail;
 mod health;
+// The record of sleep in the window: what statements said, the view, a line's card (docs/health.md).
+mod sleepnoted;
 mod foryou;
 mod homecard;
 mod invoices;

@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The record of sleep in the window (health in the plan H6; docs/health.md,
+//! « Sleep noted »): what a statement said goes to the record
+//! (`sioul_core::sleep`) right after the days' file, on the statement's own
+//! thread; the view's rows (`SleepNoted.qml`, asked off the window's thread,
+//! kind `sleep-noted`); a line's two times changed or the line deleted, each
+//! on a thread of its own with Undo; what the exchanges brought filled in
+//! (`keep_now`). The plan never reads any of it.
+
+use crate::backend::{QtThread, Shared, json, say, tr};
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use serde::Serialize;
+use sioul_core::needs::{DayBlock, Days};
+use sioul_core::sleep::{self, Entry, NAP, NIGHT};
+use std::sync::Arc;
+
+/// Whether the nights and naps said are noted (`[sleep] noted`, Health ⚙): on unless turned off.
+pub(crate) fn noted() -> bool {
+    crate::backend::load_config().sleep.noted()
+}
+
+/// What a change of the days' file said of a night or a nap (`was`, `wrote`:
+/// its block before and after), put in the record (`sleep::said_from`) when
+/// the record is on. Called on the writer's own thread, right after the days'
+/// file. The id and the entry as it was, for Undo; nothing when nothing went.
+pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>) -> Option<(String, Option<Entry>)> {
+    if !noted() {
+        return None;
+    }
+    match sleep::said_from(&sleep::folder(), day, key, was, wrote, &TimeZone::system()) {
+        Ok(back) => back,
+        Err(e) => {
+            eprintln!("sioul: sleep noted: {e}");
+            None
+        }
+    }
+}
+
+/// `said` for a change made on the window's thread (a time typed on the
+/// night's card): the record written on a thread of its own.
+pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) {
+    let key = key.to_string();
+    crate::spawn_named("sleep-noted", move || {
+        said(day, &key, was.as_ref(), wrote.as_ref());
+    });
+}
+
+/// The record's Undo of `said`: the entry as it was put back.
+pub(crate) fn said_back(back: &Option<(String, Option<Entry>)>) {
+    if let Some((id, was)) = back
+        && let Err(e) = sleep::put_back_in(&sleep::folder(), id, was.as_ref())
+    {
+        eprintln!("sioul: sleep noted: {e}");
+    }
+}
+
+/// What the days' file holds and the record lacks, filled in (`sleep::keep_in`):
+/// after each exchange and as the view is read. Never on the window's thread.
+pub(crate) fn keep_now() {
+    if !noted() {
+        return;
+    }
+    if let Err(e) = sleep::keep_in(&sleep::folder(), &crate::health::days(), &TimeZone::system()) {
+        eprintln!("sioul: sleep noted: {e}");
+    }
+}
+
+/// Whether the record holds any line: the Health page's link « Sommeil noté… » shows then.
+pub(crate) fn any() -> bool {
+    !sleep::all_in(&sleep::folder()).is_empty()
+}
+
+/// The periods the view offers, in days: two weeks, four weeks, three months.
+const PERIODS: [i64; 3] = [14, 28, 91];
+
+/// A length in words: « 7 h 55 », « 25 min ».
+fn length(minutes: i64) -> String {
+    if minutes < 60 {
+        say("sleep-length-minutes", &[("minutes", minutes.to_string())])
+    } else {
+        say("sleep-length", &[("hours", (minutes / 60).to_string()), ("minutes", format!("{:02}", minutes % 60))])
+    }
+}
+
+/// Minutes after midnight as a time on the clock, past 24:00 brought back.
+fn clock(minutes: i64) -> String {
+    let m = minutes.rem_euclid(24 * 60);
+    format!("{:02}:{:02}", m / 60, m % 60)
+}
+
+/// One line of the diary (noon to noon).
+#[derive(Serialize)]
+struct Row {
+    /// "2026-12-22".
+    day: String,
+    /// The day as the window says it (« lun. 22 déc. »).
+    label: String,
+    bars: Vec<BarRow>,
+}
+
+#[derive(Serialize)]
+struct BarRow {
+    id: String,
+    kind: String,
+    /// Minutes from the line's noon; -1 when that time was not said (its end left open).
+    from: i64,
+    to: i64,
+    /// « 23:10 – 07:05 · 7 h 55 au lit »; a time not said left empty.
+    words: String,
+    /// Its card's two fields, as typed: « 23:10 », « 07:05 ».
+    down: String,
+    up: String,
+    /// Its card's head: « Nuit du 22 déc. », « Sieste du 23 déc. ».
+    title: String,
+}
+
+/// The view (`SleepNoted.qml`).
+#[derive(Serialize)]
+struct View {
+    /// The period shown, in days, and those offered.
+    period: i64,
+    periods: Vec<(i64, String)>,
+    /// Newest first; a day with nothing said has no line.
+    rows: Vec<Row>,
+    /// The four plain lines of the period; one with nothing to say is left out.
+    lines: Vec<String>,
+    /// For « Montrer à un médecin »: the title and the one sentence.
+    title: String,
+    note: String,
+}
+
+/// A day in a line's words.
+fn day_words(day: Date) -> String {
+    sioul_core::ongoing::short_day(tr(), day)
+}
+
+/// The view of the record over `period` days ending `today` (`period` one of
+/// `PERIODS`, else the first), from `entries`, in `zone`.
+fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone) -> String {
+    let period = if PERIODS.contains(&period) { period } else { PERIODS[0] };
+    let from = today.checked_sub(jiff::Span::new().days(period - 1)).unwrap_or(today);
+    // A line begins at noon: the night of the evening before the first day is in the period's first line's eve.
+    let shown = sleep::between(entries, from.yesterday().unwrap_or(from), today);
+    let mut rows = Vec::new();
+    let mut day = today;
+    while day >= from {
+        let bars: Vec<BarRow> = sleep::bars_of(&shown, day, zone)
+            .into_iter()
+            .filter_map(|bar| {
+                let entry = shown.iter().find(|e| e.id == bar.id)?;
+                let (down, up) = (sleep::said_at(&entry.down).map(|(c, _)| c).unwrap_or_default(), sleep::said_at(&entry.up).map(|(c, _)| c).unwrap_or_default());
+                let words = match sleep::in_bed(entry) {
+                    Some(minutes) => say("sleep-in-bed", &[("from", down.clone()), ("to", up.clone()), ("length", length(minutes))]),
+                    None => format!("{down} – {up}").trim_matches([' ', '–']).trim().to_string(),
+                };
+                let entry_day: Date = entry.day.parse().ok()?;
+                let title = say(if entry.kind == NIGHT { "sleep-night-of" } else { "sleep-nap-of" }, &[("day", sioul_core::ongoing::short_day(tr(), entry_day))]);
+                Some(BarRow { id: bar.id, kind: bar.kind, from: bar.from.unwrap_or(-1), to: bar.to.unwrap_or(-1), words, down, up, title })
+            })
+            .collect();
+        if !bars.is_empty() {
+            rows.push(Row { day: day.to_string(), label: day_words(day), bars });
+        }
+        let Ok(before) = day.yesterday() else { break };
+        day = before;
+    }
+    let read = sleep::lines(&sleep::between(entries, from, today));
+    let ranged = |id: &str, (middle, first, last): (i64, i64, i64)| say(id, &[("time", clock(middle)), ("from", clock(first)), ("to", clock(last))]);
+    let mut lines: Vec<String> = Vec::new();
+    lines.extend(read.bed.map(|r| ranged("sleep-line-bed", r)));
+    lines.extend(read.up.map(|r| ranged("sleep-line-up", r)));
+    lines.extend(read.in_bed.map(|m| say("sleep-line-time", &[("length", length(m))])));
+    if read.naps > 0 {
+        lines.push(match read.nap_minutes {
+            Some(m) => say("sleep-line-naps", &[("count", read.naps.to_string()), ("length", length(m))]),
+            None => say("sleep-line-naps-count", &[("count", read.naps.to_string())]),
+        });
+    }
+    json(&View {
+        period,
+        periods: PERIODS.iter().map(|&p| (p, tr().text(&format!("sleep-period-{p}"), None))).collect(),
+        rows,
+        lines,
+        title: tr().text("sleep-noted-title", None),
+        note: tr().text("sleep-doctor-note", None),
+    })
+}
+
+/// The view asked (`{"period": 14}`), made off the window's thread: what the
+/// days' file holds and the record lacks filled first (`keep_now`).
+pub(crate) fn view(args: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(args).unwrap_or_default();
+    keep_now();
+    let now = jiff::Zoned::now();
+    view_of(&sleep::all_in(&sleep::folder()), asked["period"].as_i64().unwrap_or(PERIODS[0]), now.date(), now.time_zone())
+}
+
+/// A line's card's act (`{"act": "change"|"delete", "id", "field", "value", "view"}`):
+/// written on a thread of its own, said with Undo, then the view (`view`, its
+/// asked words) made again. A problem said in the status line.
+pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
+    let (qt, shared, args) = (qt.clone(), shared.clone(), args.to_string());
+    crate::spawn_named("sleep-noted", move || {
+        let asked: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
+        let text = |k: &str| asked[k].as_str().unwrap_or_default().to_string();
+        let (id, view_args) = (text("id"), text("view"));
+        let dir = sleep::folder();
+        let again = move |qt: &QtThread| {
+            let view_args = view_args.clone();
+            let _ = crate::asked::ask_said(qt, "sleep-noted", &view_args.clone(), Arc::new(move || view(&view_args)));
+        };
+        let done = match text("act").as_str() {
+            "delete" => sleep::delete_in(&dir, &Days::default_path(), &id, jiff::Zoned::now().date()).map(|gone| (gone, "sleep-deleted")),
+            "change" => sleep::get_in(&dir, &id)
+                .ok_or_else(|| tr().text("thing-gone", None))
+                .and_then(|entry| sleep::typed(&entry, &text("field"), &text("value"), &TimeZone::system()))
+                .and_then(|value| sleep::change_in(&dir, &id, &text("field"), &value))
+                .map(|(before, _)| (Some(before), "sleep-changed")),
+            _ => Err(tr().text("setting-unknown-key", None)),
+        };
+        match done {
+            Ok((Some(was), line)) => {
+                let back_again = again.clone();
+                let back_id = id.clone();
+                crate::mail::offer_back(&qt, &shared, tr().text(line, None), move |qt, _| {
+                    let said = sleep::put_back_in(&sleep::folder(), &back_id, Some(&was)).err().unwrap_or_default();
+                    back_again(qt);
+                    said
+                });
+            }
+            Ok((None, _)) => crate::backend::set_status(&qt, tr().text("thing-gone", None)),
+            Err(problem) => crate::backend::set_status(&qt, problem),
+        }
+        again(&qt);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: &str, kind: &str, down: &str, up: &str) -> Entry {
+        Entry { id: id.into(), kind: kind.into(), day: id[..10].into(), down: down.into(), up: up.into(), ..Entry::default() }
+    }
+
+    /// The diary: newest first, a day with nothing said has no line; a night's words
+    /// say its two times and its hours in bed (never « sommeil »); a time not said
+    /// leaves its end open and its word empty; the four lines say only what was said.
+    #[test]
+    fn the_view_says_what_was_said_and_nothing_else() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let today: Date = "2026-12-23".parse().unwrap();
+        let entries = vec![
+            entry("2026-12-21-night", NIGHT, "2026-12-21T23:10:00+01:00", "2026-12-22T07:05:00+01:00"),
+            entry("2026-12-22-night", NIGHT, "2026-12-22T23:35:00+01:00", ""),
+            entry("2026-12-22-nap-0", NAP, "2026-12-22T14:20:00+01:00", "2026-12-22T14:45:00+01:00"),
+        ];
+        let view: serde_json::Value = serde_json::from_str(&view_of(&entries, 14, today, &zone)).unwrap();
+        let days: Vec<&str> = view["rows"].as_array().unwrap().iter().map(|r| r["day"].as_str().unwrap()).collect();
+        assert_eq!(days, ["2026-12-22", "2026-12-21"], "newest first; the 23rd, nothing said, no line");
+        let first = &view["rows"][1]["bars"][0];
+        assert_eq!(first["words"], say("sleep-in-bed", &[("from", "23:10".into()), ("to", "07:05".into()), ("length", length(475))]));
+        assert_eq!((first["down"].as_str(), first["up"].as_str()), (Some("23:10"), Some("07:05")));
+        let open = view["rows"][0]["bars"].as_array().unwrap().iter().find(|b| b["kind"] == NIGHT).unwrap();
+        assert_eq!((open["to"].as_i64(), open["up"].as_str(), open["words"].as_str()), (Some(-1), Some(""), Some("23:35")));
+        let lines = view["lines"].as_array().unwrap();
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert_eq!(view["period"], 14);
+        let empty: serde_json::Value = serde_json::from_str(&view_of(&[], 28, today, &zone)).unwrap();
+        assert_eq!((empty["rows"].as_array().unwrap().len(), empty["lines"].as_array().unwrap().len()), (0, 0), "nothing said: nothing drawn, nothing said");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&view_of(&[], 5, today, &zone)).unwrap()["period"], 14, "a period not offered: the first");
+        assert_eq!((length(25), clock(25 * 60 + 30)), (say("sleep-length-minutes", &[("minutes", "25".into())]), "01:30".to_string()));
+    }
+}

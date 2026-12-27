@@ -64,11 +64,20 @@ Item {
     property bool menuOpen: false
     // What a doctor or a pharmacist is shown, open over the window (ShowMedicines.qml).
     property bool professionalOpen: false
+    // The record of sleep, open over the window (SleepNoted.qml).
+    property bool sleepOpen: false
     // Back closes it first.
-    readonly property bool canGoBack: page.professionalOpen
+    readonly property bool canGoBack: page.professionalOpen || page.sleepOpen
     function back() {
         if (page.professionalOpen)
             professional.close()
+        else if (page.sleepOpen)
+            sleepNoted.close()
+    }
+
+    // « Sommeil noté… »: the record's diary (`doctor`: as shown to a doctor).
+    function showSleepNoted(doctor) {
+        sleepNoted.now().show(doctor === true)
     }
     // A phone, or a window as narrow: the header on two lines.
     readonly property bool narrow: page.width < 760
@@ -833,6 +842,14 @@ Item {
                     text: page.sioul.text("need-add")
                     onClicked: dayForm.now().edit("add", scroll.day, null)
                 }
+                // The record of sleep, once it holds a line: a flat link, nothing else on the page.
+                Button {
+                    objectName: "healthSleepNoted"
+                    visible: page.shown.sleep_noted === true
+                    flat: true
+                    text: page.sioul.text("sleep-noted-link")
+                    onClicked: page.showSleepNoted()
+                }
 
                 // How the day went, in the words said then; today in the evening, "Close the day" (DayReviewLine.qml, docs/reviews.md).
                 DayReviewLine {
@@ -1019,6 +1036,20 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onSaved: page.reload()
+            }
+        }
+    }
+
+    // The record of sleep (SleepNoted.qml), made the first time.
+    Later {
+        id: sleepNoted
+
+        sourceComponent: Component {
+            SleepNoted {
+                sioul: page.sioul
+                theme: page.theme
+                onOpened: page.sleepOpen = true
+                onClosed: page.sleepOpen = false
             }
         }
     }

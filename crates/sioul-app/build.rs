@@ -368,6 +368,7 @@ fn main() {
         "qml/ClockField.qml",
         "qml/ZonePicker.qml",
         "qml/ShowMedicines.qml",
+        "qml/SleepNoted.qml",
         "qml/StoppedCard.qml",
         "qml/CrashCard.qml",
         "qml/OfferCard.qml",
