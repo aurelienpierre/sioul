@@ -608,6 +608,27 @@ impl Days {
         }
     }
 
+    /// Whether the days' file reads as it is, strictly (`filelock::read_to_write`, as a
+    /// change reads it): a file missing, or of white space alone, reads as no days. One that
+    /// does not read is set aside by the sharing, under the exchanges' lock and with its
+    /// memory marked first, then written again from every device's records (format-4
+    /// design, §6), never by a writer of its own.
+    pub fn reads(path: &Path) -> bool {
+        if crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty()) {
+            return true;
+        }
+        crate::filelock::read_to_write::<Days>(path, crate::filelock::Form::Toml).is_ok()
+    }
+
+    /// A days' file that does not read, moved aside whole under the file's lock (as
+    /// `health-days.toml.broken-<time>`, byte for byte), the copy's path given back; `None`
+    /// for one that reads, is missing or holds white space alone, left as it is. Called by
+    /// the sharing's set-aside alone, which marks its memory first: moved with nothing
+    /// marked, the file would read as every day taken out on every device (review 41 R41-2).
+    pub fn set_aside(path: &Path) -> Result<Option<PathBuf>, String> {
+        crate::filelock::with_lock(path, || crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml))
+    }
+
     /// Read, changed by `change` and written back, all under the file's lock,
     /// which the sharing takes too: a change is set over the file as it is
     /// then, never over a copy read earlier. Returns what `change` returns.
@@ -2821,6 +2842,49 @@ mod tests {
         // White space alone: the press set over an empty file, as before.
         std::fs::write(&path, "\n  \n").unwrap();
         assert_eq!(Days::to_change(&path, Err("a read that failed once".into())).unwrap(), Days::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format-4 design §6, commit 7: `Days::set_aside` moves a days' file that does not read,
+    /// whole and byte for byte, and nothing else: one that reads, one missing and one of white
+    /// space alone are left as they are (`None`); `Days::reads` says which.
+    #[test]
+    fn set_aside_moves_only_a_days_file_that_does_not_read() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-set-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        let aside = || -> Vec<PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
+        // Missing: reads, nothing moved, nothing made.
+        assert!(Days::reads(&path));
+        assert_eq!(Days::set_aside(&path), Ok(None));
+        assert!(!path.exists() && aside().is_empty());
+        // White space alone: reads as no days, left as it is.
+        std::fs::write(&path, "\n  \n").unwrap();
+        assert!(Days::reads(&path));
+        assert_eq!(Days::set_aside(&path), Ok(None));
+        assert_eq!(std::fs::read(&path).unwrap(), b"\n  \n");
+        // Reading: left as it is.
+        let mut days = Days::default();
+        days.change(day("2026-10-07"), "meal:1", |b| b.at = "13:30".into());
+        days.save(&path, day("2026-10-06")).unwrap();
+        let held = std::fs::read(&path).unwrap();
+        assert!(Days::reads(&path));
+        assert_eq!(Days::set_aside(&path), Ok(None));
+        assert_eq!(std::fs::read(&path).unwrap(), held, "a file that reads is never moved");
+        assert!(aside().is_empty());
+        // Broken: moved whole, byte for byte, and gone from its place.
+        let broken = b"[2026-10-07\n";
+        std::fs::write(&path, broken).unwrap();
+        assert!(!Days::reads(&path));
+        let moved = Days::set_aside(&path).unwrap().expect("moved aside");
+        assert_eq!(aside(), vec![moved.clone()]);
+        assert_eq!(std::fs::read(&moved).unwrap(), broken, "byte for byte");
+        assert!(!path.exists(), "moved, not copied");
+        assert!(Days::reads(&path), "nothing there now: reads as no days");
+        // A key that is no date fails the whole read (R-6).
+        std::fs::write(&path, "not-a-date = 1\n").unwrap();
+        assert!(!Days::reads(&path));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
