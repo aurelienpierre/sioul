@@ -33,6 +33,7 @@ Item {
         property string status: ""
 
         signal answered(string key, string answer)
+        signal sharedIn(string stores)
 
         function text(key) {
             return key
@@ -146,6 +147,25 @@ Item {
             view.period = 28
             compare(mock.asks, ["sleep-noted " + JSON.stringify({ period: 28 })])
             view.period = 14
+        }
+
+        // A night said, changed or deleted on another device: the rows asked again while open;
+        // closed, nothing is asked.
+        function test_what_another_device_said_is_asked_again() {
+            mock.answer = root.full
+            view.show()
+            tryCompare(view, "opened", true)
+            mock.asks = []
+            mock.sharedIn("data/sleep/\nstate/today.toml")
+            compare(mock.asks, ["sleep-noted " + JSON.stringify({ period: 14 })])
+            mock.sharedIn("data/health-days.toml")
+            compare(mock.asks.length, 2, "the days' file it is filled from too")
+            mock.sharedIn("data/time/")
+            compare(mock.asks.length, 2, "another store: nothing")
+            view.close()
+            tryCompare(view, "opened", false)
+            mock.sharedIn("data/sleep/")
+            compare(mock.asks.length, 2, "closed: nothing asked")
         }
 
         function test_shown_to_a_doctor_read_only_with_its_sentence() {

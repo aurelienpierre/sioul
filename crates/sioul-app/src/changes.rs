@@ -399,11 +399,13 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         // every device's word on spam: the Porch and the mailbox judge again.
         "state/porch.toml" | "state/shield/" | share::SPAM_TABLE | share::SPAM_LABELS | share::SPAM_MOVED | share::SPAM_FLAGGED => vec![Kind::Mail],
         // Read again by their own pages on `shared_in`, or where they are used (no view made in Rust
-        // shows them): health, the days' reviews, the day's state, do-not-disturb, others' keys,
-        // the notices' words, the phones' calls, messages and texts.
+        // shows them): health, the record of sleep (the Health page's link, the record's view),
+        // the days' reviews, the day's state, do-not-disturb, others' keys, the notices' words,
+        // the phones' calls, messages and texts.
         "config/dnd-people.toml"
         | "data/health.toml"
         | "data/health-days.toml"
+        | share::SLEEP
         | "state/health-state.toml"
         | "state/health-doses.toml"
         | "state/health-reminders.toml"

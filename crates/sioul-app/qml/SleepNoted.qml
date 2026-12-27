@@ -66,6 +66,18 @@ SafePopup {
     // The line's card (the window's tests reach its fields).
     readonly property Popup lineCard: card
 
+    // A night or a nap said, changed or deleted on another device (the record, or the days'
+    // file it is filled from): the rows asked again while the view is open.
+    readonly property Connections sharedIn: Connections {
+        target: view.sioul
+        ignoreUnknownSignals: true
+
+        function onSharedIn(stores) {
+            if (view.opened && (stores.indexOf("data/sleep/") >= 0 || stores.indexOf("data/health-days.toml") >= 0))
+                view.asked.again()
+        }
+    }
+
     parent: Overlay.overlay
     x: 0
     y: 0
