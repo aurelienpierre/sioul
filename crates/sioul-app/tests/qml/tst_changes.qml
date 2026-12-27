@@ -29,6 +29,17 @@ Item {
 
         signal moneyChanged
         signal papersChanged
+        signal thingWritten(string token, string answer)
+        // A paper's renewal (`datedAct("plan-renewal")`), answered late by a test; the old door counted.
+        property var dated: []
+        function datedAct(token, act, json) {
+            mock.dated = mock.dated.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        property int doors: 0
+        function planRenewal(id) {
+            mock.doors += 1
+            return ""
+        }
         signal personsChanged
         signal projectsChanged
         signal linksChanged
@@ -167,6 +178,33 @@ Item {
             compare(mock.count(what), first + 2, what + ": read on its return")
             view.destroy()
             wait(0)
+        }
+
+        // A paper's renewal is planned by the forms' thread (`datedAct("plan-renewal")`,
+        // `dated::act`): nothing on the window's thread, a second press while it is asked makes
+        // nothing more, the papers read again on its answer alone and its problem said there;
+        // another asker's answer is not the page's.
+        function test_a_paper_s_renewal_waits_for_its_answer_once() {
+            const view = test.createTemporaryObject(papersComponent, root)
+            test.waitForRendering(view)
+            mock.dated = []
+            mock.doors = 0
+            const first = mock.count("papers")
+            view.planRenewal("pa-1")
+            view.planRenewal("pa-1")
+            compare(mock.dated.length, 1, "one while it is asked")
+            compare([mock.dated[0].act, mock.dated[0].args.id], ["plan-renewal", "pa-1"])
+            compare(mock.count("papers"), first, "nothing read again before its answer")
+            mock.thingWritten("another", JSON.stringify({ kind: "dated", act: "plan-renewal", key: "pa-1", problem: "elsewhere" }))
+            compare(view.problem, "", "another asker's answer")
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "plan-renewal", key: "pa-1", problem: "papers-no-date" }))
+            compare(view.problem, "papers-no-date", "its problem said")
+            compare(mock.count("papers"), first + 1, "the papers read again")
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "plan-renewal", key: "pa-1", problem: "" }))
+            compare(view.problem, "papers-no-date", "an answer heard once")
+            view.planRenewal("pa-1")
+            compare(mock.dated.length, 2, "asked again once answered")
+            compare(mock.doors, 0, "nothing on the window's thread")
         }
 
         function test_money_reaches_the_contracts_and_the_bank() {
