@@ -4752,7 +4752,14 @@ pub(crate) fn change_need(hours: &crate::hours::Hours, edit: &str) -> String {
 }
 
 fn change_day(hours: &crate::hours::Hours, date: &str, edit: &DayEdit) -> String {
-    change_day_seen(hours, date, edit).err().unwrap_or_default()
+    match change_day_seen(hours, date, edit) {
+        Ok((date, was, wrote)) => {
+            // A bedtime or a waking typed on the night's card: the record too, on its own thread.
+            drop(crate::sleepnoted::said_later(date, &edit.key, was, wrote));
+            String::new()
+        }
+        Err(problem) => problem,
+    }
 }
 
 /// `change_day`, and its block as it was and as the change left it, both
@@ -4787,10 +4794,6 @@ fn change_day_seen_at(hours: &crate::hours::Hours, date: &str, edit: &DayEdit, n
         Ok(()) => {
             // A night changed, or its alarm: a phone's alarm at waking follows (`wake`).
             crate::wake::schedule(hours);
-            // A bedtime or a waking typed on the night's card: the record too, on its own thread.
-            if was.as_ref().map(|b| (&b.down, &b.up)) != wrote.as_ref().map(|b| (&b.down, &b.up)) {
-                crate::sleepnoted::said_later(date, &edit.key, was.clone(), wrote.clone());
-            }
             Ok((date, was, wrote))
         }
         Err(problem) => Err(problem_said(problem, &edit.action)),
@@ -4824,11 +4827,20 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
     if wrote == was {
         return String::new();
     }
+    // The night's bedtime or waking dragged: the record too, on its own thread; its Undo waits for
+    // that write, then takes the record back with the day (review 92 R92-7).
+    let recorded = std::sync::Mutex::new(crate::sleepnoted::said_later(date, &key, was.clone(), wrote.clone()));
     let after = days();
     // Said as the day has it now: its name, where it went ("Lunch moved to 13:30 today.").
     let line = blocks_now(&load().needs, &after, date, &now).iter().find(|k| k.key == key).map(|k| moved_line(k, date, was.as_ref(), wrote.as_ref(), &now)).unwrap_or_else(|| tr().text("drag-done-plain", None));
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        if let Some(write) = recorded.lock().ok().and_then(|mut write| write.take()) {
+            let _ = write.join();
+        }
         let problem = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref());
+        if problem.is_empty() {
+            crate::sleepnoted::said(date, &key, wrote.as_ref(), was.as_ref());
+        }
         crate::work::show_work(qt, shared);
         show_health(qt, shared);
         problem
