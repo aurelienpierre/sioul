@@ -190,11 +190,25 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let needs = sioul_core::needs::Needs::read(&Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
     let held = held_today(&now);
     let path = Days::default_path();
-    let said = super::settings::change_and_say(
-        &path,
-        || -> Result<(), String> { Days::change_file(&path, now.date(), |days| needs.change_day(days, date, &edit, &now, &held))?.map_err(|problem| format!("That day's change was refused ({problem:?}): nothing was changed.")) },
-        |_: &()| s.say("agent-day-changed", &[("day", date.to_string())]),
-    )?;
+    // A bedtime or a waking said goes to the record of sleep too (`sleep::said_between`), its
+    // year's file in the same Undo as the day's.
+    let record = sioul_core::sleep::folder();
+    let year = record.join(format!("{}.toml", date.year()));
+    let (before_days, before_record) = (crate::files::read_to_string(&path).ok(), crate::files::read_to_string(&year).ok());
+    let seen = Days::change_file(&path, now.date(), |days| {
+        let before = days.clone();
+        needs.change_day(days, date, &edit, &now, &held).map(|()| (before, days.clone()))
+    })?
+    .map_err(|problem| format!("That day's change was refused ({problem:?}): nothing was changed."))?;
+    if s.config.sleep.noted() {
+        sioul_core::sleep::said_between(&record, &seen.0, &seen.1, now.time_zone())?;
+    }
+    let changes: Vec<sioul_core::agentwrites::FileChange> = [sioul_core::agentwrites::FileChange::of(&path, before_days), sioul_core::agentwrites::FileChange::of(&year, before_record)].into_iter().filter(|c| c.before != c.after).collect();
+    let said = (!changes.is_empty()).then(|| {
+        let line = s.say("agent-day-changed", &[("day", date.to_string())]);
+        super::items::say_in_window(line.clone(), changes);
+        line
+    });
     Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some() }) })
 }
 

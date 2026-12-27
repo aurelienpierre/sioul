@@ -67,6 +67,7 @@ mod filed;
 mod days;
 mod filing;
 mod health;
+mod sleep;
 mod folders;
 // gates: the doors closed to agents until the person's switch opens them (step 9 of the field plan).
 mod gates;

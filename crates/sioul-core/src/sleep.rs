@@ -274,6 +274,29 @@ pub fn said_from(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote
     Ok(Some((said.id, back)))
 }
 
+/// `said_from` for every night and nap a change of the days' file touched
+/// (`before`, `after`: the whole file then): an agent's change, whose block
+/// and day the writer does not name beforehand. The ids written.
+pub fn said_between(dir: &Path, before: &Days, after: &Days, zone: &TimeZone) -> Result<Vec<String>, String> {
+    let mut touched: Vec<(Date, String)> = Vec::new();
+    for days in [before, after] {
+        for (day, blocks) in &days.0 {
+            for key in blocks.keys() {
+                if !touched.iter().any(|(d, k)| d == day && k == key) {
+                    touched.push((*day, key.clone()));
+                }
+            }
+        }
+    }
+    let mut written = Vec::new();
+    for (day, key) in touched {
+        if let Some((id, _)) = said_from(dir, day, &key, before.get(day, &key), after.get(day, &key), zone)? {
+            written.push(id);
+        }
+    }
+    Ok(written)
+}
+
 /// Entry `id` put back as it was (`was`; none: taken out), under its year
 /// file's lock: the Undo of a statement, a change or a deletion.
 pub fn put_back_in(dir: &Path, id: &str, was: Option<&Entry>) -> Result<(), String> {
@@ -710,6 +733,14 @@ mod tests {
         let moved = DayBlock { wake: "08:00".into(), ..up.clone() };
         assert_eq!(said_from(&dir, day("2026-12-22"), "sleep", Some(&up), Some(&moved), &zone()).unwrap(), None, "no time said changed");
         assert_eq!(said_from(&dir, day("2026-12-22"), "meal:1", None, Some(&DayBlock { at: "12:40".into(), taken: true, ..DayBlock::default() }), &zone()).unwrap(), None);
+        // A change of the whole file (an agent's): the nights and naps it touched, each once.
+        let mut before = Days::default();
+        before.change(day("2026-12-23"), "nap:0", |b| b.down = "14:00".into());
+        let mut after = before.clone();
+        after.change(day("2026-12-23"), "nap:0", |b| b.up = "14:30".into());
+        after.change(day("2026-12-23"), "meal:1", |b| b.taken = true);
+        assert_eq!(said_between(&dir, &before, &after, &zone()).unwrap(), vec!["2026-12-23-nap-0".to_string()]);
+        assert_eq!(get_in(&dir, "2026-12-23-nap-0").unwrap().up, "2026-12-23T14:30:00+01:00");
         // Both cleared (a statement undone in the days' file): the entry goes.
         said_from(&dir, day("2026-12-22"), "sleep", Some(&up), None, &zone()).unwrap();
         assert_eq!(get_in(&dir, "2026-12-22-night"), None);

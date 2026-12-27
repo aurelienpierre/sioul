@@ -197,6 +197,13 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     assert!(!agenda.to_string().contains("Velloxine") && !agenda.to_string().contains("A prescription ends"), "{agenda}");
     let refused = server.ask("tools/call", json!({ "name": "health", "arguments": {} }));
     assert!(refused.to_string().contains("Your own health") && !refused.to_string().contains("Velloxine") && !refused.to_string().contains("could not read"), "closed by the person: {refused}");
+    // The record of sleep is the person's own health too: not listed, refused, nothing written.
+    assert!(!listed(&mut server).iter().any(|n| n == "sleep" || n == "update_sleep"));
+    for (tool, arguments) in [("sleep", json!({})), ("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "23:10", "person_asked": true }))] {
+        let refused = server.ask("tools/call", json!({ "name": tool, "arguments": arguments }));
+        assert!(refused.to_string().contains("Your own health"), "{tool}: {refused}");
+    }
+    assert!(!root.join("data/sioul/sleep/2026.toml").exists(), "nothing written while closed");
     let papers = server.call("papers", json!({}));
     assert!(!papers.to_string().contains("Thornbury") && papers["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "the health card kept, counted: {papers}");
     // The switch is the person's: written by no tool, the store as it was.
@@ -214,6 +221,30 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let mut server = Served::start(&root);
     let health = server.call("health", json!({}));
     assert!(health["isError"] != true && text(&health).contains("Velloxine"), "{health}");
+    // Every field of a night noted, read and written through MCP (health in the plan H6): only
+    // as the person asked; added, a time changed, read with its minutes in bed, deleted.
+    let unasked = server.call("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "23:10" }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person asked"), "{unasked}");
+    let added = server.call("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "2026-12-22T23:10:00+01:00", "person_asked": true }));
+    assert!(added["isError"] != true, "{added}");
+    assert_eq!(added["structuredContent"]["id"].as_str(), Some("2026-12-22-night"), "{added}");
+    let changed = server.call("update_sleep", json!({ "action": "change", "id": "2026-12-22-night", "field": "up", "value": "2026-12-23T07:05:00+01:00", "person_asked": true }));
+    assert!(changed["isError"] != true, "{changed}");
+    let read = server.call("sleep", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
+    let entry = &read["structuredContent"]["entries"][0];
+    assert_eq!(
+        (entry["id"].as_str(), entry["kind"].as_str(), entry["day"].as_str(), entry["down"].as_str(), entry["up"].as_str(), entry["in_bed_minutes"].as_i64()),
+        (Some("2026-12-22-night"), Some("night"), Some("2026-12-22"), Some("2026-12-22T23:10:00+01:00"), Some("2026-12-23T07:05:00+01:00"), Some(475)),
+        "{read}"
+    );
+    assert_eq!(read["structuredContent"]["lines"]["in_bed_minutes"].as_i64(), Some(475), "{read}");
+    assert!(text(&read).contains("not hours slept"), "{read}");
+    let refused = server.call("update_sleep", json!({ "action": "change", "id": "2026-12-22-night", "field": "up", "value": "2026-12-22T22:00:00+01:00", "person_asked": true }));
+    assert_eq!(refused["isError"], true, "getting up before lying down: {refused}");
+    let gone = server.call("update_sleep", json!({ "action": "delete", "id": "2026-12-22-night", "person_asked": true }));
+    assert!(gone["isError"] != true, "{gone}");
+    let read = server.call("sleep", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
+    assert_eq!(read["structuredContent"]["entries"].as_array().map(Vec::len), Some(0), "{read}");
     drop(server);
 
     // A persons' store that does not read: the person's health closed everywhere, papers included.

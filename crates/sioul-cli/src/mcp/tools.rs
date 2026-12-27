@@ -15,7 +15,7 @@
 //! listed after the others. Which tools are offered is Settings ▸ AI
 //! agents' (`reach`): a type's row, a protection's switch.
 
-use super::{clients, filing, health, invoices, items, ledger, money, phone, read, records, write, written};
+use super::{clients, filing, health, invoices, items, ledger, money, phone, read, records, sleep, write, written};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -1420,6 +1420,51 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: health::need_day,
+    },
+    // The record of sleep (health in the plan H6): the person's own health.
+    Tool {
+        name: "sleep",
+        title: "Sleep noted",
+        description: "The record of sleep: the nights and naps as the person said them (« I'm going to bed », « I'm getting up », a nap, or typed afterwards), each entry by its id (its day and its block: 2026-12-22-night, 2026-12-23-nap-0) with its kind (night or nap), its day (a night's evening), and its two instants with their offsets, `down` (lying down) and `up` (getting up), \"\" when not said; and the period's plain lines as data: the usual bedtime and rising (minutes after midnight, the middle value and the two ends; a bedtime after midnight past 1440), the usual minutes in bed, the naps said and their usual length. Hours in bed as said, never hours slept: no score, no goal, nothing to judge. Between `from` and `to` (two weeks to today when unsaid). Listed only while the person opens their own health to agents; the household's health is never here. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "from": { "type": "string", "description": "The first day, 2026-12-01; none: two weeks before `to`." },
+                    "to": { "type": "string", "description": "The last day; none: today." }
+                }),
+                &[],
+            )
+        },
+        run: sleep::sleep,
+    },
+    Tool {
+        name: "update_sleep",
+        title: "Change sleep noted",
+        description: "Changes the record of sleep: `add` a night or a nap said afterwards (`day`, `kind` night or nap, `key` nap:0… for a nap, `down`, `up`), `change` one time of an entry (`id`, `field` down or up, `value`; \"\" clears it, one time at least stays), or `delete` an entry (`id`: its line, and its times in that day's changes so that it never comes back; it changes nothing else). A time as 2026-12-22T23:10:00+01:00, or 23:10 placed as a statement places it (a night's before noon the next morning; getting up after lying down). Never a statement of now: say_now and need_day say those. Said in Sioul's window with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["add", "change", "delete"], "description": "The change." },
+                    "id": { "type": "string", "description": "For change and delete: the entry's id, as `sleep` gives it." },
+                    "day": { "type": "string", "description": "For add: the day, 2026-12-22 (a night: the evening it begins on)." },
+                    "kind": { "type": "string", "enum": ["night", "nap"], "description": "For add." },
+                    "key": { "type": "string", "description": "For add, a nap's block: nap:0, nap:1, or an added one's key; none: nap:0." },
+                    "down": { "type": "string", "description": "For add: lying down." },
+                    "up": { "type": "string", "description": "For add: getting up." },
+                    "field": { "type": "string", "enum": ["down", "up"], "description": "For change." },
+                    "value": { "type": "string", "description": "For change: the time; \"\" clears it." },
+                    "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }
+                }),
+                &["action"],
+            )
+        },
+        run: sleep::update_sleep,
     },
     Tool {
         name: "agenda_settings",
