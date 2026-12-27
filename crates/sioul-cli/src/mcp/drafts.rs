@@ -134,10 +134,10 @@ fn attachable(s: &Session, consent: &sioul_core::consent::Consent, path: &Path) 
         }
     }
     // A file of the notes folder, outside its hidden folders and Sioul's own lists (on a device
-    // whose lists still live there: clients, budgets, bank lines, contracts…, all named `sioul-…`),
+    // whose lists still live there: clients, budgets, bank lines, contracts…, by their exact names),
     // and outside Sioul's own folders unless the notes folder itself lies in them: as its note
     // is open to agents.
-    let hidden = |rest: &Path| rest.components().any(|c| matches!(c, std::path::Component::Normal(n) if { let n = n.to_string_lossy(); n.starts_with('.') || n.starts_with("sioul-") }));
+    let hidden = |rest: &Path| rest.components().any(|c| matches!(c, std::path::Component::Normal(n) if n.to_string_lossy().starts_with('.'))) || sioul_core::storage::is_own_list(rest);
     let own: Vec<PathBuf> = [sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir()].into_iter().flat_map(|d| [resolved(d.clone()), d]).collect();
     if let Some(notes) = s.config.notes_root_path().map(resolved)
         && let Ok(rest) = real.strip_prefix(&notes)

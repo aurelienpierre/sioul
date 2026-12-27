@@ -318,6 +318,9 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     std::fs::write(&own, "a record of Sioul's").unwrap();
     // A note of a project closed to agents, and a file in a hidden folder of the notes.
     let closed = home().root.join("store").join("taxes").join("notice.md");
+    let moves = home().root.join("store").join("sioul-supplies-moves");
+    std::fs::create_dir_all(&moves).unwrap();
+    std::fs::write(moves.join("desk.toml"), "[[moved]]\n").unwrap();
     let hidden = home().root.join("store").join(".hidden-quince");
     std::fs::create_dir_all(&hidden).unwrap();
     std::fs::write(hidden.join("secret.txt"), "hidden").unwrap();
@@ -331,6 +334,7 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
         (json!({ "attachments": ["store/quince-notes.txt"] }), "no file an agent may attach"),
         // One of Sioul's own lists, on a device whose lists still live in the notes folder: never a note.
         (json!({ "attachments": [home().root.join("store").join("sioul-cases.toml").display().to_string()] }), "no file an agent may attach"),
+        (json!({ "attachments": [home().root.join("store").join("sioul-supplies-moves").join("desk.toml").display().to_string()] }), "no file an agent may attach"),
         (json!({ "to": ["not an address"] }), "not one address"),
         (json!({ "links": ["sioul:project/taxes"] }), "closed to agents"),
         (json!({ "body": "[code hidden] in it" }), "what Sioul hides"),

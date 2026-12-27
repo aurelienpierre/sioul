@@ -962,3 +962,15 @@ fn the_old_inbox_is_still_read_after_the_move() {
     std::fs::remove_dir_all(stand.folders.notes.join("letters").join("inbox")).unwrap();
     assert_eq!(config(None).letters_inboxes(), [stand.folders.letters.join("inbox")]);
 }
+
+/// Sioul's own lists kept in a notes folder are told by their exact names, never by
+/// a prefix: a note of the person's named `sioul-…` stays a note.
+#[test]
+fn sioul_s_own_lists_are_told_by_their_names() {
+    for own in ["sioul-budgets.toml", "sioul-clients.toml", "sioul-cases.toml", "sioul-cases.toml.before-rename-2", "sioul-supplies-moves/desk.toml"] {
+        assert!(is_own_list(Path::new(own)), "{own}");
+    }
+    for note in ["sioul-roadmap.md", "projects/sioul-budgets.toml", "notes/sioul-clients.toml", "budgets.toml"] {
+        assert!(!is_own_list(Path::new(note)), "{note}");
+    }
+}

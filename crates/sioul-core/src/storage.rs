@@ -485,7 +485,7 @@ pub struct Moved {
 
 /// The lists' names at the root of a notes folder, the projects' file's
 /// first name and the copy its renaming left among them.
-fn list_names() -> Vec<&'static str> {
+pub fn list_names() -> Vec<&'static str> {
     vec![
         crate::projects::FILE,
         crate::projects::OLD_FILE,
@@ -497,6 +497,20 @@ fn list_names() -> Vec<&'static str> {
         crate::movements::STORE,
         crate::papers::MANIFEST,
     ]
+}
+
+/// Whether `relative`, a path inside a notes folder, is one of Sioul's own
+/// lists kept there (a device whose lists have not moved): a list by its
+/// name at the root (`list_names`), a copy the projects' renaming left, the
+/// supplies' movements' folder. Never a note of the person's, whatever it is named.
+pub fn is_own_list(relative: &Path) -> bool {
+    let mut parts = relative.components().filter_map(|c| match c {
+        std::path::Component::Normal(n) => Some(n.to_string_lossy().to_string()),
+        _ => None,
+    });
+    let Some(first) = parts.next() else { return false };
+    let alone = parts.next().is_none();
+    first == crate::supplies::MOVES || (alone && (list_names().contains(&first.as_str()) || first.starts_with(crate::projects::BEFORE_RENAME)))
 }
 
 /// What the notes folder holds of Sioul's to move, and where each goes
