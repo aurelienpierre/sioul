@@ -89,8 +89,30 @@ Item {
         function bank() {
             return "{}"
         }
+        property int noticesRead: 0
         function notices(verb, json) {
+            if (verb === "view")
+                mock.noticesRead += 1
             return verb === "view" ? JSON.stringify({ sites: [], money: [], letters: [] }) : "{}"
+        }
+        // A letter row's acts (`datedAct`), answered late by a test; the old synchronous doors counted.
+        signal thingWritten(string token, string answer)
+        property var dated: []
+        function datedAct(token, act, json) {
+            mock.dated = mock.dated.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        property int doors: 0
+        function letterTask(id) {
+            mock.doors += 1
+            return ""
+        }
+        function letterEvent(id) {
+            mock.doors += 1
+            return ""
+        }
+        function letterDone(id, project) {
+            mock.doors += 1
+            return ""
         }
         function callsView() {
             return JSON.stringify({ lines: [] })
@@ -200,6 +222,39 @@ Item {
             fakeWindow.opened = []
             porch.openKey = ""
             porch.porchText = mock.porch
+        }
+
+        // A letter row's task, appointment and Done are made by the forms' thread (`datedAct`,
+        // `dated::act`): nothing on the window's thread, a second press while its act is asked makes
+        // nothing more, the Porch read again on the answer alone, its problem said in the status
+        // line; another asker's answer is not the Porch's.
+        function test_a_letter_row_s_acts_wait_for_their_answer_once() {
+            mock.dated = []
+            mock.doors = 0
+            mock.status = ""
+            const letter = { id: "l1", task: "", project: "home" }
+            const read = mock.noticesRead
+            porch.letterAct("task", letter)
+            porch.letterAct("task", letter)
+            compare(mock.dated.length, 1, "one while it is asked")
+            compare([mock.dated[0].act, mock.dated[0].args.id], ["letter-task", "l1"])
+            porch.letterAct("event", letter)
+            porch.letterAct("done", letter)
+            compare(mock.dated.map(d => d.act), ["letter-task", "letter-event", "letter-done"])
+            compare(mock.dated[2].args, { id: "l1", project: "home" }, "Done with its project")
+            compare(mock.noticesRead, read, "nothing read again before an answer")
+            mock.thingWritten("another", JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "elsewhere" }))
+            compare(mock.status, "", "another asker's answer")
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "letters-no-deadline" }))
+            compare(mock.status, "letters-no-deadline", "its problem said")
+            tryVerify(() => mock.noticesRead > read, 2000, "the Porch read again")
+            mock.status = ""
+            mock.thingWritten(mock.dated[1].token, JSON.stringify({ kind: "dated", act: "letter-event", key: "l1", problem: "" }))
+            mock.thingWritten(mock.dated[2].token, JSON.stringify({ kind: "dated", act: "letter-done", key: "l1", problem: "" }))
+            compare(mock.status, "", "done: nothing said")
+            porch.letterAct("task", letter)
+            compare(mock.dated.length, 4, "asked again once answered")
+            compare(mock.doors, 0, "nothing on the window's thread")
         }
 
         // This version's card, by the address of a message the Porch shows: its own reader.

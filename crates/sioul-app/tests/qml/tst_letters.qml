@@ -39,6 +39,24 @@ Item {
         function personAct(token, act, json) {
             mock.acts = mock.acts.concat([{ token: token, act: act, args: JSON.parse(json) }])
         }
+        // A date's acts (`datedAct`), answered late by a test; the old synchronous doors counted.
+        property var dated: []
+        function datedAct(token, act, json) {
+            mock.dated = mock.dated.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        property int doors: 0
+        function letterTask(id) {
+            mock.doors += 1
+            return ""
+        }
+        function letterEvent(id) {
+            mock.doors += 1
+            return ""
+        }
+        function letterDone(id, project) {
+            mock.doors += 1
+            return ""
+        }
         property int forHere: 0
         function setLetterFor(id, persons) {
             mock.forHere += 1
@@ -208,6 +226,50 @@ Item {
             section.changed.disconnect(counted)
             section.problem = ""
             compare(mock.forHere, 0, "nothing written on the window's thread")
+        }
+
+        // A letter's task, its appointment and Done are made by the forms' thread (`datedAct`,
+        // `dated::act`): the card shows what it has until the answer, a second press while its act
+        // is asked makes nothing more, the answer's problem is said and the letters read again on
+        // it alone; another asker's answer is not the section's; nothing on the window's thread.
+        function test_a_letter_s_acts_wait_for_their_answer_off_the_window_s_thread() {
+            mock.dated = []
+            mock.doors = 0
+            const section = page.section
+            section.problem = ""
+            let changes = 0
+            const counted = () => changes += 1
+            section.changed.connect(counted)
+            const task = findChild(section, "letterTask")
+            verify(task !== null && task.visible, "the first letter's « task »")
+            task.clicked()
+            task.clicked()
+            compare(mock.dated.length, 1, "one while it is asked")
+            compare([mock.dated[0].act, mock.dated[0].args.id], ["letter-task", "l1"])
+            compare(changes, 0, "nothing read again before its answer")
+            findChild(section, "letterEvent").clicked()
+            findChild(section, "letterDone").clicked()
+            compare(mock.dated.map(d => d.act), ["letter-task", "letter-event", "letter-done"], "another act of the letter is its own")
+            compare(mock.dated[2].args, { id: "l1", project: "" }, "Done with the project chosen")
+            mock.thingWritten("another", JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "elsewhere" }))
+            compare(section.problem, "", "another asker's answer")
+            compare(changes, 0)
+            // Answered late, out of order: each its own.
+            mock.thingWritten(mock.dated[1].token, JSON.stringify({ kind: "dated", act: "letter-event", key: "l1", problem: "" }))
+            compare(changes, 1)
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "letters-no-deadline" }))
+            compare(section.problem, "letters-no-deadline", "its problem said")
+            compare(changes, 2)
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "again" }))
+            compare(section.problem, "letters-no-deadline", "an answer heard once")
+            task.clicked()
+            compare(mock.dated.length, 4, "asked again once answered")
+            mock.thingWritten(mock.dated[2].token, JSON.stringify({ kind: "dated", act: "letter-done", key: "l1", problem: "" }))
+            compare(section.problem, "", "done: nothing to say")
+            mock.thingWritten(mock.dated[3].token, JSON.stringify({ kind: "dated", act: "letter-task", key: "l1", problem: "" }))
+            compare(changes, 4)
+            section.changed.disconnect(counted)
+            compare(mock.doors, 0, "nothing on the window's thread")
         }
 
         // A phone's document that cannot be linked where it is: said, then a

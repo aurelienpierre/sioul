@@ -38,10 +38,24 @@ Item {
         property string features: ""
         signal sharedIn(var stores)
         signal modeChanged
+        signal thingWritten(string token, string answer)
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
-        function showHealthWeek(day) {}
+        property int weeks: 0
+        function showHealthWeek(day) {
+            mock.weeks += 1
+        }
+        // A prescription fetched (`datedAct("refilled")`), answered late by a test; the old door counted.
+        property var dated: []
+        function datedAct(token, act, json) {
+            mock.dated = mock.dated.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        property int doors: 0
+        function refilled(id) {
+            mock.doors += 1
+            return ""
+        }
         function dayReviewLine(date) { return "null" }
         function changeNeed(edit) {
             mock.calls.push(JSON.parse(edit))
@@ -125,6 +139,37 @@ Item {
             // press aimed at a row comes after that, as a person's does.
             wait(50)
             return page
+        }
+
+        // A prescription fetched today is written by the forms' thread (`datedAct("refilled")`,
+        // `dated::act`): nothing on the window's thread, a second press while it is asked makes
+        // nothing more, the week is made again on its answer alone, its problem said in the
+        // status line; another asker's answer is not the page's.
+        function test_a_prescription_fetched_waits_for_its_answer_once() {
+            const page = makePage()
+            mock.dated = []
+            mock.doors = 0
+            mock.status = ""
+            const weeks = mock.weeks
+            page.fetched("rx-1")
+            page.fetched("rx-1")
+            compare(mock.dated.length, 1, "one while it is asked")
+            compare([mock.dated[0].act, mock.dated[0].args.id], ["refilled", "rx-1"])
+            page.fetched("rx-2")
+            compare(mock.dated.length, 2, "another prescription is its own")
+            compare(mock.weeks, weeks, "nothing made again before its answer")
+            mock.thingWritten("another", JSON.stringify({ kind: "dated", act: "refilled", key: "rx-1", problem: "elsewhere" }))
+            compare(mock.status, "", "another asker's answer")
+            mock.thingWritten(mock.dated[0].token, JSON.stringify({ kind: "dated", act: "refilled", key: "rx-1", problem: "health-unwritten" }))
+            compare(mock.status, "health-unwritten", "its problem said")
+            compare(mock.weeks, weeks + 1, "the week made again")
+            mock.status = ""
+            mock.thingWritten(mock.dated[1].token, JSON.stringify({ kind: "dated", act: "refilled", key: "rx-2", problem: "" }))
+            compare(mock.status, "", "done: nothing said")
+            compare(mock.weeks, weeks + 2)
+            page.fetched("rx-1")
+            compare(mock.dated.length, 3, "asked again once answered")
+            compare(mock.doors, 0, "nothing on the window's thread")
         }
 
         // Health switched off (docs/features.md, the owner's decision 2 of 22 December 2026): the
