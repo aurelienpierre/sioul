@@ -482,6 +482,12 @@ Item {
             tab.query = "nothing like this"
             verify(find(tab, "rulesNoneFound").visible)
             tab.query = ""
+            // Every section folded, nothing narrowed: the rules are there, folded, not « none found »
+            // (the guide's picture of 27 Dec 2026 said « No rule says that. » over seven sections).
+            tab.openAll(false)
+            compare(tab.shown.length, 0)
+            verify(!find(tab, "rulesNoneFound").visible, "folded sections are not « none found »")
+            tab.openAll(true)
         }
 
         // The keyboard: no letter; Down from the search into the table, Up and Down, End,
@@ -708,6 +714,7 @@ Item {
             tab.toggleSection("message")
             verify(!tab.isOpen("message"), "closed while the search lasts")
             compare(tab.shown.length, 0)
+            verify(!find(tab, "rulesNoneFound").visible, "three matched, folded: not « none found »")
             tab.toggleSection("message")
             verify(tab.isOpen("message"))
             tab.openOnly("message")

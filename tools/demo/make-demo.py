@@ -3294,6 +3294,10 @@ area = "{area}"
 {"background = false" + chr(10) if background is False else ""}announced_by = ["{announced}"]
 """ for sid, name, url, kind, categories, area, announced, background in sites)
     # --days-off: three days from tomorrow, drawn once (a row and a line in a list, a bar in a grid).
+    # The winter holidays, the next ones to begin after the demo's day: those of the day's own year
+    # would hold the pictures taken from 21 December to 3 January (Sioul quiet, the Porch's queues hidden).
+    today = p.clock.today
+    winter = today.year if today < date(today.year, 12, 21) else today.year + 1
     leave = f"""[[time_off]]
 from = {p.clock.day(1)}
 until = {p.clock.day(3)}
@@ -3431,8 +3435,8 @@ until = {p.clock.weekday_after(6)}
 label = {toml_string(t("Day off", "Jour de congé"))}
 
 {leave}[[time_off]]
-from = {p.clock.today.year}-12-21
-until = {p.clock.today.year + 1}-01-03
+from = {winter}-12-21
+until = {winter + 1}-01-03
 label = {toml_string(t("Winter holidays", "Vacances d'hiver"))}
 
 # Work: a freelance web designer's own address.

@@ -162,6 +162,13 @@ runs=(
     # Invoices, on a computer and on a phone.
     "invoices - invoices - project-client invoice-editor invoice-preview invoice-issued invoice-paid invoices settings-invoices"
     "invoices-phone - invoices phone invoices:invoices-phone invoice-editor:invoice-editor-phone invoice-issued:invoice-issued-phone"
+    # Supplies on a phone, from the tour of the cards (it only opens and looks): a supply's card
+    # with its items, the card that reads a code.
+    "supplies - tour-cards phone card-supply:supply-items card-code:supply-camera"
+    # Rules: the page with the demo's two rules, a rule made in the card, what can follow a
+    # ticked box; the page on a phone.
+    "rules - rules - rules-page rules-editor-example rules-editor-then-groups:rules-then-groups"
+    "rules-phone - rules phone rules-page:rules-page-phone"
 )
 
 mkdir -p "$screens"
@@ -182,8 +189,11 @@ for line in "${runs[@]}"; do
     for picture in $pictures; do
         taken=${picture%%:*}
         to=${picture##*:}
+        # The tour names a view taller than the window NAME-1, NAME-2…: its first screen.
         if [[ -f "$shots/$taken.png" ]]; then
             cp "$shots/$taken.png" "$screens/$to.png"
+        elif [[ -f "$shots/$taken-1.png" ]]; then
+            cp "$shots/$taken-1.png" "$screens/$to.png"
         else
             echo "Missing: $shots/$taken.png (for $to.png)" >&2
             missing=1

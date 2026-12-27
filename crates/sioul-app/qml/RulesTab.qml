@@ -1055,7 +1055,8 @@ ColumnLayout {
     // Nothing the words or the filters keep: said once.
     Label {
         objectName: "rulesNoneFound"
-        visible: tab.view.rows.length > 0 && tab.shown.length === 0
+        // The rows kept, not those shown: sections folded hide rows the words did keep.
+        visible: tab.view.rows.length > 0 && tab.matching.length === 0
         Layout.fillWidth: true
         text: tab.sioul.text("rules-none-found")
         textFormat: Text.PlainText
