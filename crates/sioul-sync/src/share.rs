@@ -3171,6 +3171,29 @@ fn stale_whole(stores: &[Store], key: &str) -> bool {
     path.last().is_some_and(|last| !last.starts_with(MARK)) && keyed_named(rules, &path).is_some()
 }
 
+/// The last format, at or below `below`, whose rules send the list of `entry`
+/// whole (`keyed_named` none), `original` being the file's rules in format 1:
+/// 2 for the topics, the availabilities and the times for you, 3 for the
+/// rotations; `below` itself when no format divides it. A whole list is said
+/// in that format alone, never in one whose rules divide it, which a reader
+/// would take as written in its own names and write whole (review 60 R60-1).
+fn whole_format(original: &'static Rules, entry: &str, below: u32) -> u32 {
+    sent_whole_in(original, entry, below).unwrap_or(below)
+}
+
+/// `whole_format`, none when every format up to `below` divides the list
+/// (`account`, keyed from format 1): no whole list of it was ever sent.
+fn sent_whole_in(original: &'static Rules, entry: &str, below: u32) -> Option<u32> {
+    let path: Vec<&str> = entry.split(SEP).collect();
+    (1..=below.max(1)).rev().find(|format| keyed_named(original.at(*format), &path).is_none())
+}
+
+/// The rules in format 1 of the file a key names, for `whole_format`: only
+/// the settings file has whole lists restated after a step of its part.
+fn original_rules(key: &str) -> Option<&'static Rules> {
+    (file_of(key) == SETTINGS_FILE).then_some(&CONFIG_RULES)
+}
+
 /// The memory without the entries of settings that are this device's own
 /// (`local_now`): neither as sent nor as read, so that a setting that became
 /// a device's own leaves unsaid, never taken out on the others.
@@ -11172,8 +11195,12 @@ fn append(sharing: &Sharing, memory: &mut Memory, changes: &[(String, Option<Str
             // Its part's format (`written_format`); a take-out of a folder that never travels says so (`NEVER_TAKE_OUT`).
             let f = match known_part(file_of(key)) {
                 Some("notes") if value.is_none() && memory.never_takes.contains(key) => NEVER_TAKE_OUT,
-                // A whole list restated after its part's switch: in the format that sends it whole.
-                Some(part) if memory.restated_wholes.contains_key(key) => named_at(memory, part).saturating_sub(1).max(1),
+                // A whole list restated after its part's switch: in the last format that sends it
+                // whole, whatever step the part is at since (`whole_format`, review 60 R60-1).
+                Some(part) if memory.restated_wholes.contains_key(key) => {
+                    let below = named_at(memory, part).saturating_sub(1).max(1);
+                    original_rules(key).map_or(below, |original| whole_format(original, entry_of(key), below))
+                }
                 Some(part) => written_format(part, memory),
                 None => 1,
             };
@@ -13150,6 +13177,33 @@ mod tests {
         assert!(!names[0].is_empty() && names.iter().all(|n| *n == names[0]), "{names:?}");
         assert_eq!(Here::load(&state).id, names[0], "read again, the same");
         let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// Review 60 R60-1: a whole list is said in the last format that sends it whole, never in
+    /// one whose rules divide it: 2 for the topics, the availabilities and the times for you,
+    /// whatever step the settings are at; a list no format divides, as `below` says; none for
+    /// a list keyed from format 1.
+    #[test]
+    fn whole_format_is_the_last_format_that_sends_the_list_whole() {
+        for entry in ["topic", "agenda\u{1f}availabilities", "for_you"] {
+            for below in 2..=9 {
+                assert_eq!(whole_format(&CONFIG_RULES, entry, below), 2, "{entry} below {below}");
+            }
+            assert_eq!(whole_format(&CONFIG_RULES, entry, 1), 1, "{entry}: whole in format 1");
+        }
+        assert_eq!(whole_format(&CONFIG_RULES, "rotation", 3), 3, "the rotations: whole in format 3");
+        assert_eq!(whole_format(&CONFIG_RULES, "quiet\u{1f}work", 7), 7, "a list no format divides");
+        assert_eq!(sent_whole_in(&CONFIG_RULES, "account", 9), None, "keyed from format 1: never whole");
+        assert_eq!(whole_format(&CONFIG_RULES, "account", 4), 4);
+        for entry in ["topic", "agenda\u{1f}availabilities", "for_you", "rotation", "site", "routine", "tasks\u{1f}kind", "time_off", "quiet\u{1f}work"] {
+            let path: Vec<&str> = entry.split(SEP).collect();
+            for below in 1..=9 {
+                let format = whole_format(&CONFIG_RULES, entry, below);
+                assert!(format <= below && keyed_named(CONFIG_RULES.at(format), &path).is_none(), "{entry} below {below}: never a format that divides it ({format})");
+            }
+        }
+        assert!(original_rules("config/config.toml#topic").is_some_and(|rules| std::ptr::eq(rules, &CONFIG_RULES)));
+        assert!(original_rules("data/health-days.toml#2027-01-04").is_none(), "only the settings restate whole lists");
     }
 
     thread_local! {
