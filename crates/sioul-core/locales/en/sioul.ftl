@@ -9654,6 +9654,7 @@ sync-said-microsoft-not-connected-personal = { $account }: Outlook.com let Sioul
 sync-said-microsoft-not-connected-work = { $account }: Microsoft let Sioul sign in, but the mailbox did not open. Your organisation may have switched IMAP off for it (its administrator can turn it on), or Microsoft's page signed in another of your accounts: sign in again and choose this one.
 sync-said-microsoft-smtp-off = { $account }: your organisation has switched off sending by mail programs (Authenticated SMTP) for this mailbox, so the message was not sent. Its administrator can turn it on for you: aka.ms/smtp_auth_disabled.
 sync-said-microsoft-other-host = { $account }: this account signs in with Microsoft, but its server is { $detail }, not Microsoft's: Sioul sent it nothing. Remove the account and add its address again.
+sync-said-google-other-host = { $account }: this account signs in with Google, but its server is { $detail }, not Google's: Sioul sent it nothing. Remove the account and add its address again.
 microsoft-cancelled = Stopped: nothing changed.
 microsoft-timeout = Microsoft did not answer within five minutes: nothing changed.
 microsoft-declined = You declined on Microsoft's page: nothing changed.

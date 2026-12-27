@@ -139,12 +139,17 @@ impl OAuth {
         tokio::task::spawn_blocking(move || self.token(&login, fresh)).await.map_err(|e| SyncError::Network(e.to_string()))?
     }
 
-    /// Whether a server may be given this provider's token: Microsoft's
-    /// only to Microsoft's own servers, named exactly (a configuration that
-    /// names another is refused before any token is asked). Google's as before.
+    /// Whether a server may be given this provider's token: each provider's
+    /// only to its own servers, named exactly (a configuration that names
+    /// another, whoever wrote it, is refused before any token is asked):
+    /// Microsoft's to Microsoft's, Google's to Google's (a hardening of
+    /// 27 December 2026: the token opens the whole mailbox).
     pub(crate) fn may_reach(self, host: &str, smtp: bool) -> Result<(), SyncError> {
         match self {
-            OAuth::Google => Ok(()),
+            OAuth::Google if crate::google::is_mail_host(host, smtp) => Ok(()),
+            // A test build's stand-in token, for a local server (never in Sioul's builds).
+            OAuth::Google if crate::google::test_token().is_some() => Ok(()),
+            OAuth::Google => Err(SyncError::Said(crate::google::OTHER_HOST, host.to_string())),
             OAuth::Microsoft { .. } if (smtp && crate::microsoft::is_smtp_host(host)) || (!smtp && crate::microsoft::is_imap_host(host)) => Ok(()),
             // A test build's stand-in token, for a local server (never in Sioul's builds).
             OAuth::Microsoft { .. } if crate::microsoft::test_token().is_some() => Ok(()),
@@ -212,6 +217,21 @@ mod tests {
         let challenge = STANDARD.decode("eyJzdGF0dXMiOiI0MDEiLCJzY2hlbWVzIjoiYmVhcmVyIG1hYyIsInNjb3BlIjoiaHR0cHM6Ly9tYWlsLmdvb2dsZS5jb20vIn0K").unwrap();
         assert_eq!(reason(&challenge), "401 https://mail.google.com/");
         assert_eq!(reason(b"no JSON here"), "no JSON here");
+    }
+
+    /// Google's token goes to Google's two mail servers alone, as Microsoft's to
+    /// Microsoft's: any other name, whoever wrote it in the settings, is refused
+    /// before a token is asked, said with the server's name.
+    #[test]
+    fn google_s_token_reaches_google_s_servers_alone() {
+        assert_eq!(OAuth::Google.may_reach("imap.gmail.com", false), Ok(()));
+        assert_eq!(OAuth::Google.may_reach("SMTP.gmail.com", true), Ok(()));
+        if crate::google::test_token().is_none() && crate::microsoft::test_token().is_none() {
+            assert_eq!(OAuth::Google.may_reach("imap.attacker.example", false), Err(SyncError::Said(crate::google::OTHER_HOST, "imap.attacker.example".into())));
+            assert!(OAuth::Google.may_reach("smtp.gmail.com", false).is_err(), "the sending server's name is no receiving server");
+            assert!(OAuth::Google.may_reach("imap.gmail.com.attacker.example", false).is_err());
+            assert!(OAuth::Microsoft { personal: true }.may_reach("imap.gmail.com", false).is_err(), "each provider's to its own");
+        }
     }
 
     #[test]

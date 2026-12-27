@@ -83,6 +83,26 @@ const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const REVOKE: &str = "https://oauth2.googleapis.com/revoke";
 /// What a refused refresh token says (`SyncError::Login`): the account must be signed in again.
 pub const SIGN_IN_AGAIN: &str = "google-again";
+/// A mail account signed in with Google whose settings name a server that
+/// is not Google's (its name follows): given no token (`sasl::OAuth::may_reach`).
+pub const OTHER_HOST: &str = "sync-said-google-other-host";
+
+/// Whether a mail server is Google's own, named exactly: its IMAP server, or
+/// its sending server (`smtp`), the names discovery writes.
+pub fn is_mail_host(host: &str, smtp: bool) -> bool {
+    host.eq_ignore_ascii_case(if smtp { crate::discover::GOOGLE_SMTP } else { crate::discover::GOOGLE_IMAP })
+}
+
+/// A local stand-in's token, in test builds only (`insecure-test-tls`, never
+/// in Sioul's builds): with it, an account signed in with Google may be
+/// pointed at a local server for a test (`sasl::OAuth::may_reach`).
+pub(crate) fn test_token() -> Option<String> {
+    #[cfg(feature = "insecure-test-tls")]
+    if let Some(token) = std::env::var_os("SIOUL_TEST_GOOGLE_TOKEN") {
+        return Some(token.to_string_lossy().to_string());
+    }
+    None
+}
 /// The same, about a week after signing in with your own key: Google ended it
 /// because your project is still in testing, and says it will again.
 pub const IN_TESTING: &str = "google-testing";

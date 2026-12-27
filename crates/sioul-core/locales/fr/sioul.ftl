@@ -9714,6 +9714,7 @@ sync-said-microsoft-not-connected-personal = { $account } : Outlook.com a lais
 sync-said-microsoft-not-connected-work = { $account } : Microsoft a laissé Sioul se connecter, mais la boîte ne s’est pas ouverte. Votre organisation y a peut-être coupé IMAP (son administrateur peut le rétablir), ou la page de Microsoft a connecté un autre de vos comptes : reconnectez-vous et choisissez celui-ci.
 sync-said-microsoft-smtp-off = { $account } : votre organisation a coupé l’envoi par les logiciels de courriel (SMTP authentifié) pour cette boîte, et le courriel n’est pas parti. Son administrateur peut le rétablir pour vous : aka.ms/smtp_auth_disabled.
 sync-said-microsoft-other-host = { $account } : ce compte se connecte avec Microsoft, mais son serveur est { $detail }, pas celui de Microsoft : Sioul ne lui a rien envoyé. Retirez le compte et ajoutez de nouveau son adresse.
+sync-said-google-other-host = { $account } : ce compte se connecte avec Google, mais son serveur est { $detail }, pas celui de Google : Sioul ne lui a rien envoyé. Retirez le compte et ajoutez de nouveau son adresse.
 microsoft-cancelled = Arrêté : rien n’a changé.
 microsoft-timeout = Microsoft n’a pas répondu en cinq minutes : rien n’a changé.
 microsoft-declined = Vous avez refusé sur la page de Microsoft : rien n’a changé.
