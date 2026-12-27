@@ -427,6 +427,23 @@ def sioul_env(grab, folder):
     return env
 
 
+def private_runtime():
+    """A runtime folder of this run's own (XDG_RUNTIME_DIR, mode 0700), made by
+    mkdtemp in the sandbox's /tmp, where a socket's path stays short; the
+    caller removes it (`shutil.rmtree`)."""
+    return pathlib.Path(tempfile.mkdtemp(prefix="sioul-run.", dir="/tmp"))
+
+
+def x_sockets():
+    """X's socket folder, sticky and writable by all as X wants it. X clients
+    look for it at one fixed path, so it cannot be a temporary name: it is made
+    only inside the sandbox, whose /tmp is a tmpfs of its own
+    (`sandbox(own_network=True)`), never the computer's."""
+    sockets = pathlib.Path("/tmp/.X11-unix")
+    sockets.mkdir(exist_ok=True)
+    os.chmod(sockets, 0o1777)
+
+
 def sandbox(profile, own_network=False, no_devices=False):
     """Bubblewrap: the profile as the home of a user "demo", the real home out of reach;
     with `own_network`, a network and a /tmp of its own (Weston's and Xwayland's sockets);
@@ -626,11 +643,8 @@ def share_inside(profile, app):
     server.run = "share"
     threading.Thread(target=server.serve_forever, daemon=True).start()
     pin(pathlib.Path(f"{HOME}/.config/sioul/config.toml"), server.server_address[1])
-    # The sandbox's own /tmp: a socket's path must be short, and X's live there.
-    runtime = pathlib.Path("/tmp/sioul-runtime")
-    runtime.mkdir(mode=0o700, exist_ok=True)
-    pathlib.Path("/tmp/.X11-unix").mkdir(exist_ok=True)
-    os.chmod("/tmp/.X11-unix", 0o1777)
+    runtime = private_runtime()
+    x_sockets()
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime))
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
@@ -671,6 +685,7 @@ def share_inside(profile, app):
             weston.kill()
         weston_log.close()
         server.shutdown()
+        shutil.rmtree(runtime, ignore_errors=True)
         (profile / "share.json").write_text(json.dumps(said, indent=1))
 
 
@@ -731,8 +746,7 @@ def devices_inside(profile, app):
     chosen = 'camera = "fake_device_2"\nmicrophone = "Fake Audio Input 1"\n'
     text = config.read_text()
     config.write_text(text.replace("\n[calls]\n", "\n[calls]\n" + chosen, 1) if "\n[calls]\n" in text else text + "\n[calls]\n" + chosen)
-    runtime = pathlib.Path("/tmp/sioul-runtime")
-    runtime.mkdir(mode=0o700, exist_ok=True)
+    runtime = private_runtime()
     said = {"reports": []}
     try:
         env = sioul_env("site-devices", profile)
@@ -757,6 +771,7 @@ def devices_inside(profile, app):
             said[key] = json.loads(found.group(1)) if found else None
     finally:
         server.shutdown()
+        shutil.rmtree(runtime, ignore_errors=True)
         (profile / "devices.json").write_text(json.dumps(said, indent=1))
 
 

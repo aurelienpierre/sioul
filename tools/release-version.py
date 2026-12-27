@@ -65,7 +65,8 @@ def set_version(root: Path, version: str) -> str:
         raise Refused(f"Not a version: '{version}' (0.0.1, 1.2.3-rc.1).")
     manifest = root / "Cargo.toml"
     text = manifest.read_text(encoding="utf-8")
-    section = re.search(r"(?ms)^\[workspace\.package\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    # The table's body: up to the next table's line, or the end of the file.
+    section = re.search(r"(?ms)^\[workspace\.package\][ \t]*\n(.*?)(?=(?:^\[)|\Z)", text)
     if not section:
         raise Refused(f"{manifest} has no [workspace.package] table.")
     body, n = re.subn(r'(?m)^(version[ \t]*=[ \t]*")[^"]*(")', lambda m: m.group(1) + version + m.group(2), section.group(1), count=1)
@@ -99,6 +100,18 @@ def self_test() -> None:
         written = (root / "Cargo.toml").read_text(encoding="utf-8")
         assert 'version = "9.9.9"' in written and "[profile.release]" in written, "only [workspace.package]'s line changes"
         assert check(root, "v0.2.5") == "0.2.5"
+        # [workspace.package] last, with no newline at the end: its body runs to the end of the file.
+        (root / "Cargo.toml").write_text('[workspace]\nmembers = []\n\n[workspace.package]\nversion = "0.3.0"\nedition = "2024"', encoding="utf-8")
+        assert set_version(root, "0.3.1") == "0.3.1"
+        assert (root / "Cargo.toml").read_text(encoding="utf-8").endswith('version = "0.3.1"\nedition = "2024"'), "the last table's line changes, nothing after"
+        # A version line in the next table is never taken for the package's own.
+        (root / "Cargo.toml").write_text('[workspace.package]\nedition = "2024"\n[workspace.dependencies]\nversion = "1.0.0"\n', encoding="utf-8")
+        try:
+            set_version(root, "0.3.2")
+            raise AssertionError("a table with no version line of its own is refused")
+        except Refused as e:
+            assert "no version line" in str(e), e
+        assert 'version = "1.0.0"' in (root / "Cargo.toml").read_text(encoding="utf-8"), "the next table is left alone"
     print("release-version.py: self-test passed")
 
 

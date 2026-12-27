@@ -74,10 +74,21 @@ class Keep(urllib.request.HTTPRedirectHandler):
         return new
 
 
+def verified():
+    """TLS that checks the server's certificate and its name: the default
+    context's own settings, set again here so that nothing can turn them off
+    on the way. No source is exempt: one whose certificate fails is "silent",
+    with the reason, to check by hand."""
+    context = ssl.create_default_context()
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
+
 def ask(url, timeout):
     """(verdict, status, final address, detail)."""
     # Cookies kept along the way: many sign-in pages redirect to set one first.
-    opener = urllib.request.build_opener(Keep(), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    opener = urllib.request.build_opener(Keep(), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.HTTPSHandler(context=verified()))
     request = urllib.request.Request(url, headers=HEADERS)
     try:
         with opener.open(request, timeout=timeout) as answer:

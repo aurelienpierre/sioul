@@ -191,10 +191,8 @@ def inside(profile, app):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     pin(pathlib.Path(f"{HOME}/.config/sioul/config.toml"), server.server_address[1])
-    runtime = pathlib.Path("/tmp/sioul-runtime")
-    runtime.mkdir(mode=0o700, exist_ok=True)
-    pathlib.Path("/tmp/.X11-unix").mkdir(exist_ok=True)
-    os.chmod("/tmp/.X11-unix", 0o1777)
+    runtime = sites.private_runtime()
+    sites.x_sockets()
     base = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "SESSION_MANAGER")}
     # Mesa's software renderers only: OpenGL and EGL from Mesa, never another
     # vendor's library (NVIDIA's crashed Xwayland, with no device to open).
@@ -239,6 +237,7 @@ def inside(profile, app):
             weston.kill()
         weston_log.close()
         server.shutdown()
+        shutil.rmtree(runtime, ignore_errors=True)
         (profile / "colour.json").write_text(json.dumps(said))
 
 
