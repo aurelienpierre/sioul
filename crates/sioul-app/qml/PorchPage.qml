@@ -380,9 +380,13 @@ Item {
 
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onSitesChanged() {
             page.readNotices()
+        }
+        function onThingWritten(token, answer) {
+            page.letterHeard(token, answer)
         }
     }
     // The message being read, by its file; it stays open across refreshes.
@@ -602,17 +606,37 @@ Item {
     }
 
     // A letter's own actions (its row's menu): a task for its date, its
-    // appointment in the agenda, done (filed with its project).
+    // appointment in the agenda, done (filed with its project). Made by the
+    // forms' thread, never the window's (`datedAct`, `dated::act`): each asked
+    // and not yet answered kept by its token, its act and its letter, a press
+    // while its own is asked making nothing more; on the answer, its problem
+    // said in the status line and the Porch read again.
+    property var letterPending: ({})
     function letterAct(id, letter) {
-        let problem = ""
-        if (id === "task")
-            problem = page.sioul.letterTask(letter.id)
-        else if (id === "open-task")
+        if (id === "open-task") {
             page.window.openTask(letter.task)
-        else if (id === "event")
-            problem = page.sioul.letterEvent(letter.id)
-        else if (id === "done")
-            problem = page.sioul.letterDone(letter.id, letter.project || "")
+            page.readNotices()
+            return
+        }
+        const act = { task: "letter-task", event: "letter-event", done: "letter-done" }[id]
+        if (act === undefined)
+            return
+        const what = act + " " + letter.id
+        if (Object.keys(page.letterPending).some(token => page.letterPending[token] === what))
+            return
+        const token = what + " " + Date.now()
+        const pending = Object.assign({}, page.letterPending)
+        pending[token] = what
+        page.letterPending = pending
+        page.sioul.datedAct(token, act, JSON.stringify(act === "letter-done" ? { id: letter.id, project: letter.project || "" } : { id: letter.id }))
+    }
+    function letterHeard(token, answer) {
+        if (!Object.prototype.hasOwnProperty.call(page.letterPending, token))
+            return
+        const pending = Object.assign({}, page.letterPending)
+        delete pending[token]
+        page.letterPending = pending
+        const problem = JSON.parse(answer || "{}").problem || ""
         if (problem !== "")
             page.sioul.status = problem
         page.readNotices()

@@ -72,12 +72,39 @@ ColumnLayout {
         section.problem = JSON.parse(text || "{}").problem || ""
         section.reload()
     }
+    // A letter's task, its appointment and its Done, made by the forms' thread, never the
+    // window's (`datedAct`, `dated::act`): each asked and not yet answered, by its token, its act
+    // and its letter. A press while its own act is asked makes nothing more; the answer's
+    // problem is said, and the letters are read again.
+    property var datedPending: ({})
+    function asking(act, id) {
+        return Object.keys(section.datedPending).some(token => section.datedPending[token] === act + " " + id)
+    }
+    function datedAct(act, args) {
+        if (section.asking(act, args.id))
+            return
+        const token = act + " " + args.id + " " + Date.now()
+        const pending = Object.assign({}, section.datedPending)
+        pending[token] = act + " " + args.id
+        section.datedPending = pending
+        section.sioul.datedAct(token, act, JSON.stringify(args))
+    }
+    function datedHeard(token, answer) {
+        if (!Object.prototype.hasOwnProperty.call(section.datedPending, token))
+            return
+        const pending = Object.assign({}, section.datedPending)
+        delete pending[token]
+        section.datedPending = pending
+        section.problem = JSON.parse(answer || "{}").problem || ""
+        section.reload()
+    }
     Connections {
         target: section.sioul
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
             section.forHeard(token, answer)
+            section.datedHeard(token, answer)
         }
     }
 
@@ -233,13 +260,11 @@ ColumnLayout {
                         onClicked: Qt.openUrlExternally(typeof section.sioul.openableUrl === "function" ? section.sioul.openableUrl(card.modelData.file) : section.theme.fileUrl(card.modelData.file))
                     }
                     Button {
+                        objectName: "letterTask"
                         visible: card.modelData.deadline !== "" && card.modelData.task === ""
                         highlighted: true
                         text: section.sioul.text("letters-task")
-                        onClicked: {
-                            section.problem = section.sioul.letterTask(card.modelData.id)
-                            section.reload()
-                        }
+                        onClicked: section.datedAct("letter-task", { id: card.modelData.id })
                     }
                     Button {
                         visible: card.modelData.task !== ""
@@ -248,9 +273,10 @@ ColumnLayout {
                         onClicked: section.window.openTask(card.modelData.task)
                     }
                     Button {
+                        objectName: "letterEvent"
                         visible: card.modelData.appointment
                         text: section.sioul.text("letters-event")
-                        onClicked: section.problem = section.sioul.letterEvent(card.modelData.id)
+                        onClicked: section.datedAct("letter-event", { id: card.modelData.id })
                     }
                     Button {
                         text: section.sioul.text("payment-from")
@@ -289,11 +315,9 @@ ColumnLayout {
                         currentIndex: Math.max(0, choices.findIndex(c => c.id === card.modelData.project))
                     }
                     Button {
+                        objectName: "letterDone"
                         text: section.sioul.text("letters-done")
-                        onClicked: {
-                            section.problem = section.sioul.letterDone(card.modelData.id, projectChoice.choices[projectChoice.currentIndex].id)
-                            section.reload()
-                        }
+                        onClicked: section.datedAct("letter-done", { id: card.modelData.id, project: projectChoice.choices[projectChoice.currentIndex].id })
                     }
                 }
             }

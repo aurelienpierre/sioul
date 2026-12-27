@@ -180,11 +180,27 @@ Item {
         professional.close()
     }
 
-    // Fetched at the pharmacy today: the next visit is counted from today.
+    // Fetched at the pharmacy today: the next visit is counted from today. Written by the
+    // forms' thread, never the window's (`datedAct("refilled")`, `dated::act`): each asked and
+    // not yet answered kept by its token, its prescription, a press while its own is asked
+    // making nothing more; on the answer, its problem said in the status line, the week made again.
+    property var fetchedPending: ({})
     function fetched(id) {
-        const problem = page.sioul.refilled(id)
-        if (problem !== "")
-            page.sioul.status = problem
+        if (Object.keys(page.fetchedPending).some(token => page.fetchedPending[token] === id))
+            return
+        const token = "refilled " + id + " " + Date.now()
+        const pending = Object.assign({}, page.fetchedPending)
+        pending[token] = id
+        page.fetchedPending = pending
+        page.sioul.datedAct(token, "refilled", JSON.stringify({ id: id }))
+    }
+    function fetchedHeard(token, answer) {
+        if (!Object.prototype.hasOwnProperty.call(page.fetchedPending, token))
+            return
+        const pending = Object.assign({}, page.fetchedPending)
+        delete pending[token]
+        page.fetchedPending = pending
+        page.said(JSON.parse(answer || "{}").problem || "")
         page.reload()
     }
 
@@ -284,9 +300,13 @@ Item {
 
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onHealthViewChanged() {
             page.takeView()
+        }
+        function onThingWritten(token, answer) {
+            page.fetchedHeard(token, answer)
         }
 
         // A dose marked, a medicine or a day changed on another device: shown at once.

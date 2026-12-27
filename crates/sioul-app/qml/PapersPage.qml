@@ -46,6 +46,30 @@ Item {
     // The paper to show once the page is read: its id.
     property string wanted: ""
 
+    // A paper's renewal planned as a task, made by the forms' thread, never the window's
+    // (`datedAct("plan-renewal")`, `dated::act`): each asked and not yet answered, by its token,
+    // its paper. A press while its paper is asked makes nothing more; the answer's problem is
+    // said, and the papers are read again.
+    property var renewalPending: ({})
+    function planRenewal(id) {
+        if (Object.keys(page.renewalPending).some(token => page.renewalPending[token] === id))
+            return
+        const token = "plan-renewal " + id + " " + Date.now()
+        const pending = Object.assign({}, page.renewalPending)
+        pending[token] = id
+        page.renewalPending = pending
+        page.sioul.datedAct(token, "plan-renewal", JSON.stringify({ id: id }))
+    }
+    function renewalHeard(token, answer) {
+        if (!Object.prototype.hasOwnProperty.call(page.renewalPending, token))
+            return
+        const pending = Object.assign({}, page.renewalPending)
+        delete pending[token]
+        page.renewalPending = pending
+        page.problem = JSON.parse(answer || "{}").problem || ""
+        page.reload()
+    }
+
     function reload() {
         papersPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.papers())
@@ -102,6 +126,7 @@ Item {
 
         // A paper changed, made or taken out on its side card.
         function onThingWritten(token, answer) {
+            page.renewalHeard(token, answer)
             if (page.visible && JSON.parse(answer || "{}").kind === "paper")
                 page.reload()
         }
@@ -323,12 +348,10 @@ Item {
                                     spacing: 10
 
                                     Button {
+                                        objectName: "paperPlanRenewal"
                                         visible: row.modelData.can_renew && row.attention
                                         text: page.sioul.text("papers-plan-renewal")
-                                        onClicked: {
-                                            page.problem = page.sioul.planRenewal(row.modelData.id)
-                                            page.reload()
-                                        }
+                                        onClicked: page.planRenewal(row.modelData.id)
                                     }
                                     Button {
                                         visible: row.modelData.renewal !== ""

@@ -255,10 +255,6 @@ pub mod qobject {
         #[qinvokable]
         fn papers(self: &Sioul) -> QString;
 
-        /// A paper's renewal planned as a task; returns what went wrong, else "".
-        #[qinvokable]
-        fn plan_renewal(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
         /// A bookmarks' call (`bookmarks::call`), made on the bookmarks' own
         /// thread, never on the window's (everything it does opens the sealed
         /// store): its ticket now, its answer by `bookmarks_answered`. Actions:
@@ -943,13 +939,6 @@ pub mod qobject {
         /// today, whose doses come from the Health job (`dose_cards`).
         #[qinvokable]
         fn dose_day(self: &Sioul, date: &QString) -> QString;
-
-        /// A date asked's card (the unified agenda, part 4: `dated::card`):
-        /// a letter's, a contract's notice day, a paper's, a payment's, an
-        /// invoice's, a prescription's; in its own page's words, with what its
-        /// form takes. Reads only.
-        #[qinvokable]
-        fn dated_card(self: &Sioul, kind: &QString, key: &QString) -> QString;
 
         /// A date asked's act from its card (DatedCard.qml) or the Projects
         /// page's « Payée », made by the forms' thread, never the window's
@@ -2103,10 +2092,6 @@ pub mod qobject {
         #[qinvokable]
         fn remove_health(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
-        /// A prescription's medicines fetched today; returns what went wrong, else "".
-        #[qinvokable]
-        fn refilled(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
         /// A dose marked taken, or not, as it happens: taken late or early, it
         /// may move the next ones (a medicine counted from its last dose). One
         /// of a day to come is refused (`health::may_answer`). Returns what
@@ -2461,18 +2446,6 @@ pub mod qobject {
         /// Paper letters not done with, as JSON (`letters::view`).
         #[qinvokable]
         fn letters(self: &Sioul) -> QString;
-
-        /// A paper letter's date as a task; returns what went wrong, else "".
-        #[qinvokable]
-        fn letter_task(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
-        /// A paper letter's appointment in the agenda; returns what went wrong, else "".
-        #[qinvokable]
-        fn letter_event(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
-        /// Done with a paper letter: its project set (if `project`), its scan filed; returns what went wrong, else "".
-        #[qinvokable]
-        fn letter_done(self: Pin<&mut Sioul>, id: &QString, project: &QString) -> QString;
 
         /// A paper letter's tags, as typed ("car, home"; docs/looks.md); returns what went wrong, else "".
         #[qinvokable]
@@ -8105,10 +8078,6 @@ impl qobject::Sioul {
         QString::from(&crate::papers::view(&crate::mail::hidden_later(&self.shared())))
     }
 
-    fn plan_renewal(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::papers::plan_renewal(&self.qt_thread(), &self.shared(), &id.to_string()))
-    }
-
     fn bookmarks_call(&self, action: &QString, args: &QString) -> i32 {
         let (action, args) = (action.to_string(), args.to_string());
         // The list leaves out a bookmark whose removal waits for its Undo's seconds (in memory).
@@ -9167,10 +9136,6 @@ impl qobject::Sioul {
 
     fn invitation_of(&self, key: &QString) -> QString {
         QString::from(&crate::pim::invitation_of(&self.shared(), &key.to_string()))
-    }
-
-    fn dated_card(&self, kind: &QString, key: &QString) -> QString {
-        QString::from(&crate::dated::card(&self.shared(), &kind.to_string(), &key.to_string()))
     }
 
     fn dated_act(&self, token: &QString, act: &QString, json: &QString) {
@@ -10371,18 +10336,6 @@ impl qobject::Sioul {
         QString::from(&crate::letters::view_hiding(&crate::mail::hidden_later(&self.shared())))
     }
 
-    fn letter_task(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::letters::make_task(&self.qt_thread(), &self.shared(), &id.to_string()))
-    }
-
-    fn letter_event(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::letters::make_event(&self.qt_thread(), &self.shared(), &id.to_string()))
-    }
-
-    fn letter_done(self: Pin<&mut Self>, id: &QString, project: &QString) -> QString {
-        QString::from(&crate::letters::done(&id.to_string(), &project.to_string()))
-    }
-
     fn set_letter_tags(self: Pin<&mut Self>, id: &QString, tags: &QString) -> QString {
         QString::from(&crate::letters::set_tags(&id.to_string(), &tags.to_string()))
     }
@@ -10928,10 +10881,6 @@ impl qobject::Sioul {
 
     fn remove_health(self: Pin<&mut Self>, id: &QString) -> QString {
         QString::from(&crate::health::remove(&self.shared().hours, &id.to_string()))
-    }
-
-    fn refilled(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::health::refilled(&self.shared().hours, &id.to_string()))
     }
 
     fn set_dose_taken(self: Pin<&mut Self>, key: &QString, taken: bool) -> QString {
@@ -14640,14 +14589,18 @@ mod tests {
     /// a prescription fetched), and the Projects page's « Payée », are made by the forms' thread
     /// (`dated_act` → `dated::act`, told by `thing_written` with their token): `set_invoice_paid`
     /// is gone, DatedCard.qml and ProjectsPage.qml call no synchronous door (implementer 83, the
-    /// window's thread). LettersSection, PorchPage, PapersPage and HealthPage still call theirs.
+    /// window's thread). LettersSection, PorchPage, PapersPage, HealthPage and main.qml's demo
+    /// steps act through `dated_act` too, and main.qml opens a dated card on its `dated-card`
+    /// answer (implementer 89): the synchronous doors are gone.
     /// The official calendars a subscription offers are asked the same way (`subscribe-officials`).
     #[test]
     fn a_date_asked_s_card_reads_and_acts_off_the_window_s_thread() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let code = backend.split("\nmod tests {").next().unwrap();
-        assert!(!code.contains("fn set_invoice_paid("), "a synchronous door left");
+        for door in ["fn set_invoice_paid(", "fn dated_card(", "fn letter_task(", "fn letter_event(", "fn letter_done(", "fn plan_renewal(", "fn refilled("] {
+            assert!(!code.contains(door), "a synchronous door left: {door}");
+        }
         assert!(code.contains("fn dated_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));
         let act = code.split("    fn dated_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
         for part in ["shared.form_writes.clone()", "queue.put(", "std::panic::catch_unwind(", "crate::dated::act(&qt, &shared, &act, &json)", "thing_written("] {
@@ -14667,11 +14620,19 @@ mod tests {
         ] {
             assert!(acts.contains(part), "{part}: {acts}");
         }
-        let card = std::fs::read_to_string(dir.join("qml/DatedCard.qml")).unwrap();
-        for door in [".datedCard(", ".letterTask(", ".letterEvent(", ".letterDone(", ".planRenewal(", ".setInvoicePaid(", ".refilled("] {
-            assert!(!card.contains(door), "DatedCard.qml calls {door}");
+        for file in ["DatedCard.qml", "LettersSection.qml", "PorchPage.qml", "PapersPage.qml", "HealthPage.qml", "main.qml"] {
+            let text = std::fs::read_to_string(dir.join("qml").join(file)).unwrap();
+            for door in ["sioul.datedCard(", "sioul.letterTask(", "sioul.letterEvent(", "sioul.letterDone(", "sioul.planRenewal(", "sioul.setInvoicePaid(", "sioul.refilled("] {
+                assert!(!text.contains(door), "{file} calls {door}");
+            }
         }
+        let card = std::fs::read_to_string(dir.join("qml/DatedCard.qml")).unwrap();
         assert!(card.contains("kind: \"dated-card\"") && card.contains("card.sioul.datedAct(token, act, JSON.stringify(args))"), "the card asks and acts");
+        let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
+        assert!(main.contains("sioul.askSaid(\"dated-card\", args)") && main.contains("function onAnswered(key, answer) {\n            window.datedHeard(key, answer)"), "a dated card opens on its answer");
+        for (file, act) in [("LettersSection.qml", "section.sioul.datedAct(token, act, JSON.stringify(args))"), ("PorchPage.qml", "page.sioul.datedAct(token, act,"), ("PapersPage.qml", "page.sioul.datedAct(token, \"plan-renewal\""), ("HealthPage.qml", "page.sioul.datedAct(token, \"refilled\"")] {
+            assert!(std::fs::read_to_string(dir.join("qml").join(file)).unwrap().contains(act), "{file} acts through datedAct");
+        }
         let projects = std::fs::read_to_string(dir.join("qml/ProjectsPage.qml")).unwrap();
         assert!(!projects.contains(".setInvoicePaid(") && projects.contains("page.sioul.datedAct(token, \"invoice-paid\""), "the Projects page's « Payée »");
         // The official calendars a subscription offers, asked too (`subscribe-officials`).

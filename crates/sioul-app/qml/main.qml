@@ -1227,10 +1227,33 @@ SioulWindow {
             kind = "payment"
             key = uri
         }
-        if (kind === "" || key === "" || JSON.parse(sioul.datedCard(kind, key) || "{}").there !== true)
+        if (kind === "" || key === "" || item.datedGone === true || typeof sioul.askSaid !== "function")
             return false
-        window.openCard({ kind: "dated", datedKind: kind, srcKey: key, title: item.title || "" }, fromCard)
+        // Read off the window's thread (`askSaid("dated-card")`, `dated::card`), opened on its
+        // answer: the last asked alone. Gone, or not read, it opens where it lives, as before.
+        const args = JSON.stringify({ kind: kind, key: key })
+        window.datedOpening = { asked: "dated-card " + args, item: item, fromCard: fromCard, kind: kind, key: key }
+        sioul.askSaid("dated-card", args)
         return true
+    }
+    property var datedOpening: null
+    function datedHeard(asked, answer) {
+        const opening = window.datedOpening
+        if (opening === null || asked !== opening.asked)
+            return
+        window.datedOpening = null
+        if (JSON.parse(answer || "{}").there === true)
+            window.openCard({ kind: "dated", datedKind: opening.kind, srcKey: opening.key, title: opening.item.title || "" }, opening.fromCard)
+        else
+            window.openThing(Object.assign({}, opening.item, { datedGone: true }), opening.fromCard)
+    }
+    Connections {
+        target: sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            window.datedHeard(key, answer)
+        }
     }
 
     // A paper letter on its page (LettersPage.qml), its card in view: from
@@ -4626,9 +4649,9 @@ SioulWindow {
             ]
             // Each letter's date as a task, then each done and filed.
             readonly property var lettersAct: [
-                () => JSON.parse(sioul.letters()).letters.forEach(l => sioul.status = sioul.letterTask(l.id)),
+                () => JSON.parse(sioul.letters()).letters.forEach(l => sioul.datedAct("demo letter-task " + l.id, "letter-task", JSON.stringify({ id: l.id }))),
                 () => {},
-                () => JSON.parse(sioul.letters()).letters.forEach(l => sioul.status = sioul.letterDone(l.id, "")),
+                () => JSON.parse(sioul.letters()).letters.forEach(l => sioul.datedAct("demo letter-done " + l.id, "letter-done", JSON.stringify({ id: l.id, project: "" }))),
                 () => {},
                 () => window.close()
             ]
@@ -6085,7 +6108,7 @@ SioulWindow {
                 () => {},
                 () => grabber.save("paper-card"),
                 () => cardHost.close(),
-                () => sioul.status = sioul.planRenewal("passeport"),
+                () => papersPage.planRenewal("passeport"),
                 () => papersPage.reload(),
                 () => {},
                 () => grabber.save("papers-renewal"),
