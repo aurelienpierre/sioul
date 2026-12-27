@@ -304,7 +304,9 @@ pub fn unconfirmed_all_in(path: &Path, secret: &str, hosts: &[String], address: 
     let empty = Given::default();
     let given = bound.secret.get(secret).unwrap_or(&empty);
     let mut out: Vec<String> = hosts.into_iter().filter(|h| !given.hosts.contains(h)).collect();
-    out.extend(if given.hosts.is_empty() && given.address.is_empty() { None } else { address_unconfirmed(secret, &given.address, &address) });
+    // Never bound: its address's domain is named too (where calendars are looked for), the vault's e-mail whole.
+    let never = given.hosts.is_empty() && given.address.is_empty();
+    out.extend(if never { (!address.is_empty()).then(|| if secret == VAULT { address.clone() } else { domain_of(&address) }) } else { address_unconfirmed(secret, &given.address, &address) });
     if out.is_empty() && !bound.secret.contains_key(secret) {
         // Never bound and naming nothing: still the person's to give.
         out.push(secret.to_string());
@@ -488,6 +490,7 @@ mod tests {
         // A keyring entry left over, never bound: refused, named, never bound by reading it.
         let left = ["imap.left.example".to_string()];
         assert_eq!(unconfirmed_in(&path, "kim on imap.left.example", &left, "kim@left.example").unwrap().as_deref(), Some("imap.left.example"));
+        assert_eq!(unconfirmed_all_in(&path, "kim on imap.left.example", &left, "kim@left.example").unwrap(), ["imap.left.example", "left.example"], "its address's domain named too");
         assert_eq!(given_in(&path, "kim on imap.left.example"), None, "nothing bound by a read");
         assert!(!may_take_found_in(&path, "kim on imap.left.example", "smtp.left.example", "kim@left.example").unwrap(), "nor by a sending server found");
         // The vault: its server, or its e-mail, changed together or alone, is named.
