@@ -154,9 +154,11 @@ fn save(path: &Path, bound: &Bound) -> Result<(), SyncError> {
     }
     let text = format!("# Sioul: the servers each secret of this device was given for (names only, never shared).\n{}", toml::to_string(&Bound { version: VERSION, ..bound.clone() }).unwrap_or_default());
     let temporary = path.with_extension("toml.new");
-    crate::files::write(&temporary, text).and_then(|()| crate::files::rename(&temporary, path)).map_err(disk)?;
+    // Whole or nothing, private from its creation and put on the disk: a power cut never leaves half a list.
+    crate::files::write_whole(path, &temporary, text).map_err(disk)?;
     if bound.migrated && !mark_of(path).present_file() {
-        crate::files::write(mark_of(path), "Sioul bound every secret to its servers on this device once (bound.toml).\n").map_err(disk)?;
+        let mark = mark_of(path);
+        crate::files::write_whole(&mark, &mark.with_extension("new"), "Sioul bound every secret to its servers on this device once (bound.toml).\n").map_err(disk)?;
     }
     Ok(())
 }

@@ -1507,3 +1507,6 @@ sioul-sync/src/geocode.rs	wait_turn_at	1	crate::files::write(path, millis().to_s
 # sioul-sync/src/hours.rs: the opening hours looked up today (state): no item.
 sioul-sync/src/hours.rs	today	1	crate::files::remove_file(Self::path(state))
 sioul-sync/src/hours.rs	save	1	crate::files::write(Self::path(state), text)
+# sioul-sync/src/bound.rs: the servers each secret of this device was given for (TOML in Sioul's state, never shared) and the mark that the once-per-device binding ran, written whole (files::write_whole: private from its creation, put on the disk, then moved): no calendar's item. The door of events' writers (vdir::write_item…) holds calendars' items only.
+sioul-sync/src/bound.rs	save	1	crate::files::write_whole(path, &temporary, text)
+sioul-sync/src/bound.rs	save	1	crate::files::write_whole(&mark, &mark.with_extension("new")
