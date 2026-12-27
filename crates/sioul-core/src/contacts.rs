@@ -1518,6 +1518,8 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
     // The entries that say the line they were read from, each paired with that line first: at
     // its place when that line still shows its value, else the first unused one showing it.
     let mut paired: Vec<Option<usize>> = vec![None; wanted.len()];
+    // The addresses given another TYPE, for their own 3.0 `LABEL` at the end (`own_label`).
+    let mut retyped: Vec<usize> = Vec::new();
     for (k, (_, value)) in wanted.iter().enumerate() {
         let Some(read) = was.get(k).and_then(Option::as_ref).filter(|_| !value.is_empty()) else { continue };
         let fits = |i: &usize| !used.contains(i) && shown(&original[*i]) == read.was;
@@ -1553,6 +1555,7 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
                     // value is the same, so its group's country code stays (`stale_labels`).
                     if property == "ADR" && !own_words(label.trim()) {
                         stale_labels(original, out, i, &original[i]);
+                        retyped.push(i);
                     }
                     relabel(original, out, added, i, label);
                 }
@@ -1591,7 +1594,49 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             }
         }
     }
+    // Once every line is as it will be written: an address given another TYPE that would take a
+    // later address's label gets its own (review 80 R80-8).
+    retyped.sort_unstable();
+    for i in retyped {
+        own_label(out, added, i);
+    }
     changed
+}
+
+/// Address line `i` given another TYPE (`relabel`), its own label taken out (`stale_labels`):
+/// when ez-vcard would now give it the 3.0 `LABEL` of a later address of its new TYPE (the
+/// first `LABEL` of a TYPE set goes to the first address of that set with none yet,
+/// `label_given`), so that the phone would show that address's street for it (review 80
+/// R80-8), it gets a `LABEL` of its own, of its TYPE, its text its parts as the card shows
+/// them, in the place of the label it would take; that label and each later one of the same
+/// TYPE go one place down, the last written at the end, so that each still goes to the
+/// address it went to. No address line moves (review 82 R82-3: moving one reordered the card's
+/// rows under the caret), and every label line keeps its words byte for byte.
+fn own_label(out: &mut [Option<String>], added: &mut Vec<String>, i: usize) {
+    let Some(address) = out[i].clone() else { return };
+    // The card as it will be written: its lines kept, in their order, then those added.
+    let kept: Vec<usize> = (0..out.len()).filter(|&x| out[x].is_some()).collect();
+    let mut after: Vec<String> = kept.iter().filter_map(|&x| out[x].clone()).collect();
+    after.extend(added.iter().cloned());
+    let Some(at) = kept.iter().position(|&x| x == i) else { return };
+    let Some(taken) = label_given(&after, at) else { return };
+    let types = label_types(&address);
+    let words: Vec<String> = types.iter().map(|t| t.to_uppercase()).collect();
+    let own = format!("LABEL{}:{}", if words.is_empty() { String::new() } else { format!(";TYPE={}", words.join(",")) }, lines::escape(&shown(&address)));
+    // The labels of its TYPE from the one it would take on, each moved one place down.
+    let same: Vec<usize> = (taken..after.len()).filter(|&y| lines::name(&after[y]) == "LABEL" && label_types(&after[y]) == types).collect();
+    let mut put = |y: usize, line: String| {
+        if y < kept.len() {
+            out[kept[y]] = Some(line);
+        } else {
+            added[y - kept.len()] = line;
+        }
+    };
+    let mut next = own;
+    for &y in &same {
+        put(y, std::mem::replace(&mut next, after[y].clone()));
+    }
+    added.push(next);
 }
 
 /// The lines that still say where address line `i` was, once its value changed to `now` or it is
@@ -1634,12 +1679,11 @@ fn stale_labels(original: &[String], out: &mut [Option<String>], i: usize, now: 
 /// words aside, which it reads as the value's encoding). The n-th `LABEL` of a TYPE set is
 /// thus the n-th address's of that set; one that finds none is no address's. None: no label.
 fn label_given(card: &[String], i: usize) -> Option<usize> {
-    let types = |l: &str| -> std::collections::BTreeSet<String> { types_of(&split_line(l)).into_iter().filter(|w| !matches!(w.as_str(), "quoted-printable" | "base64" | "b" | "8bit" | "7bit")).collect() };
     let address = |l: &str| lines::name(l) == "ADR";
     let mut given: Vec<bool> = card.iter().map(|l| address(l) && lines::param(l, "LABEL").is_some()).collect();
     for (j, label) in card.iter().enumerate().filter(|(_, l)| lines::name(l) == "LABEL") {
-        let wanted = types(label);
-        if let Some(at) = (0..card.len()).find(|&at| address(&card[at]) && !given[at] && types(&card[at]) == wanted) {
+        let wanted = label_types(label);
+        if let Some(at) = (0..card.len()).find(|&at| address(&card[at]) && !given[at] && label_types(&card[at]) == wanted) {
             given[at] = true;
             if at == i {
                 return Some(j);
@@ -1647,6 +1691,12 @@ fn label_given(card: &[String], i: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// A line's TYPE words as a set, as ez-vcard pairs a `LABEL` with its address (`label_given`):
+/// PREF among them, 2.1's bare encoding words aside.
+fn label_types(line: &str) -> std::collections::BTreeSet<String> {
+    types_of(&split_line(line)).into_iter().filter(|w| !matches!(w.as_str(), "quoted-printable" | "base64" | "b" | "8bit" | "7bit")).collect()
 }
 
 /// Whether `label`, as the form or an agent gives it, says what line `i` already says it is
@@ -3532,9 +3582,55 @@ mod tests {
         street[0]["value"] = "4 rue D\n69004 Lyon\nFrance".into();
         let grouped_street = kept(&with_field(&atelier, "addresses", &street).unwrap().unwrap());
         assert!(grouped_street.contains(&"item1.ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France".to_string()), "{grouped_street:?}");
-        // Its old street's label goes (R80-1); which label the phone then gives it, ez-vcard
-        // pairing by TYPE and order, waits for 0.6.2 (R80-8).
+        // Its old street's label goes (R80-1). Which label the phone then gives it, ez-vcard
+        // pairing by TYPE and order, is R80-8's for a TYPE changed only
+        // (`a_retyped_address_gets_its_own_label`); a street changed is not covered yet.
         assert!(!grouped_street.contains(&"LABEL;TYPE=HOME:1 rue A\\n69000 Lyon".to_string()), "« Atelier » given another street: {grouped_street:?}");
+    }
+
+    /// R80-8: an address given another TYPE, a later address of that TYPE having its 3.0
+    /// `LABEL`, would take that label (ez-vcard gives the first `LABEL` of a TYPE to the first
+    /// address of that TYPE with none yet): it gets its own label, made from its parts, in that
+    /// label's place, and the labels of its TYPE after it go one place down, so that each address
+    /// keeps its own once read back. No address line moves (R82-3), nor any other line.
+    #[test]
+    fn a_retyped_address_gets_its_own_label() {
+        let kept = |text: &str| lines::unfold(text).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>();
+        let addresses = |card: &[String]| card.iter().enumerate().filter(|(_, l)| lines::name(l) == "ADR").map(|(i, _)| i).collect::<Vec<_>>();
+        let given = |card: &[String], i: usize| label_given(card, i).map(|j| card[j].clone());
+        // WORK then HOME, the first said « home ».
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l8\r\nFN:Lou\r\nADR;TYPE=WORK:;;1 rue A;Lyon;;69000;France\r\nLABEL;TYPE=WORK:1 rue A\\n69000 Lyon\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nEND:VCARD\r\n";
+        let mut entries = card_fields(card)["addresses"].clone();
+        entries[0]["label"] = "home".into();
+        let written = with_field(card, "addresses", &entries).unwrap().unwrap();
+        let after = kept(&written);
+        let at = addresses(&after);
+        assert_eq!(at.iter().map(|&i| after[i].clone()).collect::<Vec<_>>(), vec!["ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France".to_string(), "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France".to_string()], "the addresses in their order: {after:?}");
+        assert_eq!(given(&after, at[0]), Some("LABEL;TYPE=HOME:1 rue A\\n69000 Lyon\\nFrance".to_string()), "its own, from its parts: {after:?}");
+        assert_eq!(given(&after, at[1]), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "the second keeps its own: {after:?}");
+        assert!(!after.iter().any(|l| l.starts_with("LABEL;TYPE=WORK")), "its old label gone: {after:?}");
+        // Read back: both say « home » with their own streets, and the card reads as written
+        // (nothing more to write).
+        let read = card_fields(&written)["addresses"].clone();
+        assert_eq!((read[0]["label"].clone(), read[0]["value"].clone(), read[1]["label"].clone(), read[1]["value"].clone()), (serde_json::json!("home"), serde_json::json!("1 rue A\n69000 Lyon\nFrance"), serde_json::json!("home"), serde_json::json!("2 rue B\n69002 Lyon\nFrance")));
+        assert_eq!(with_field(&written, "addresses", &read).unwrap(), None, "read back, nothing to write");
+        // Three: WORK, then two HOME with their labels; the first said « home »: each label of
+        // HOME one place down, the last at the end, each address its own.
+        let three = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l9\r\nFN:Lou\r\nADR;TYPE=WORK:;;1 rue A;Lyon;;69000;France\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nADR;TYPE=HOME:;;3 rue C;Lyon;;69003;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nNOTE:between\r\nLABEL;TYPE=HOME:3 rue C\\n69003 Lyon\r\nEND:VCARD\r\n";
+        let mut entries = card_fields(three)["addresses"].clone();
+        entries[0]["label"] = "home".into();
+        let after = kept(&with_field(three, "addresses", &entries).unwrap().unwrap());
+        let at = addresses(&after);
+        assert_eq!(at, vec![4, 5, 6], "no address line moved: {after:?}");
+        assert_eq!(after[8], "NOTE:between", "the other lines in their place: {after:?}");
+        assert_eq!(given(&after, at[0]), Some("LABEL;TYPE=HOME:1 rue A\\n69000 Lyon\\nFrance".to_string()), "{after:?}");
+        assert_eq!(given(&after, at[1]), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "{after:?}");
+        assert_eq!(given(&after, at[2]), Some("LABEL;TYPE=HOME:3 rue C\\n69003 Lyon".to_string()), "{after:?}");
+        // A TYPE no later address has a label of: no label made.
+        let mut work = card_fields(card)["addresses"].clone();
+        work[1]["label"] = "work".into();
+        let alone = kept(&with_field(card, "addresses", &work).unwrap().unwrap());
+        assert!(!alone.iter().any(|l| l.contains("2 rue B\\n69002 Lyon\\nFrance")), "{alone:?}");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
