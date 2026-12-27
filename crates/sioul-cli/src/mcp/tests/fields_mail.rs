@@ -329,6 +329,8 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
         (json!({ "attachments": [closed.display().to_string()] }), "kept from agents"),
         (json!({ "attachments": [hidden.join("secret.txt").display().to_string()] }), "no file an agent may attach"),
         (json!({ "attachments": ["store/quince-notes.txt"] }), "no file an agent may attach"),
+        // One of Sioul's own lists, on a device whose lists still live in the notes folder: never a note.
+        (json!({ "attachments": [home().root.join("store").join("sioul-cases.toml").display().to_string()] }), "no file an agent may attach"),
         (json!({ "to": ["not an address"] }), "not one address"),
         (json!({ "links": ["sioul:project/taxes"] }), "closed to agents"),
         (json!({ "body": "[code hidden] in it" }), "what Sioul hides"),

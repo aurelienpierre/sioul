@@ -98,7 +98,8 @@ pub fn get_draft(s: &Session, args: &Args) -> Result<Answer, String> {
 }
 
 /// A file a draft may carry (a hardening of 27 December 2026): one regular
-/// file there now, never a link nor in a hidden folder, that the agent may
+/// file there now, never a link nor in a hidden folder, never one of Sioul's
+/// own lists or folders, that the agent may
 /// read by the access rules: a paper's or a letter's own file open to agents,
 /// or a file of the notes folder whose note is open to agents
 /// (`Consent::allows_note`: its project, things in no project). Never any
@@ -132,11 +133,16 @@ fn attachable(s: &Session, consent: &sioul_core::consent::Consent, path: &Path) 
             return open(links::letter_uri(&letter.id));
         }
     }
-    // A file of the notes folder, outside its hidden folders: as its note is open to agents.
-    let hidden = |rest: &Path| rest.components().any(|c| matches!(c, std::path::Component::Normal(n) if n.to_string_lossy().starts_with('.')));
+    // A file of the notes folder, outside its hidden folders and Sioul's own lists (on a device
+    // whose lists still live there: clients, budgets, bank lines, contracts…, all named `sioul-…`),
+    // and outside Sioul's own folders unless the notes folder itself lies in them: as its note
+    // is open to agents.
+    let hidden = |rest: &Path| rest.components().any(|c| matches!(c, std::path::Component::Normal(n) if { let n = n.to_string_lossy(); n.starts_with('.') || n.starts_with("sioul-") }));
+    let own: Vec<PathBuf> = [sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir()].into_iter().flat_map(|d| [resolved(d.clone()), d]).collect();
     if let Some(notes) = s.config.notes_root_path().map(resolved)
         && let Ok(rest) = real.strip_prefix(&notes)
         && !hidden(rest)
+        && (own.iter().any(|d| notes.starts_with(d)) || !(own.iter().any(|d| real.starts_with(d)) || crate::files::is_sealed(&real)))
     {
         return if consent.allows_note(&rest.to_string_lossy().replace('\\', "/")) { Ok(path.to_path_buf()) } else { Err(super::access::kept("This file")) };
     }
