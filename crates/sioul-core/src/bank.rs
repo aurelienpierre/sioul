@@ -662,6 +662,9 @@ impl Bank {
         let text_of = |v: Option<&toml::Value>| v.and_then(toml::Value::as_str).unwrap_or("").to_string();
         let list = |name: &str| table.get(name).and_then(toml::Value::as_array).cloned().unwrap_or_default();
         let mut unread = Unread { file: crate::later::Later::of(&table, &FILE_KEYS), ..Unread::default() };
+        // A line's unknown keys are kept by its account and id; lines with no id, or one another line
+        // of the account shares, keep none, never another line's (review 94 R94-12).
+        let (mut seen, mut repeated) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
         let accounts = list("account")
             .iter()
             .filter_map(|a| {
@@ -680,12 +683,18 @@ impl Bank {
                 let m = m.as_table()?;
                 let movement = Movement { account: text_of(m.get("account")), date: date_of(m.get("date"))?, amount: money_of(m.get("amount"))?, label: text_of(m.get("label")), id: text_of(m.get("id")) };
                 let other = crate::later::Later::of(m, &MOVEMENT_KEYS);
-                if !other.is_empty() {
-                    unread.movements.insert((movement.account.clone(), movement.id.clone()), other);
+                let key = (movement.account.clone(), movement.id.clone());
+                if movement.id.is_empty() || !seen.insert(key.clone()) {
+                    repeated.insert(key);
+                } else if !other.is_empty() {
+                    unread.movements.insert(key, other);
                 }
                 Some(movement)
             })
             .collect();
+        for key in &repeated {
+            unread.movements.remove(key);
+        }
         Ok(Bank { root: root.to_path_buf(), accounts, movements, unread })
     }
 
@@ -1212,6 +1221,16 @@ mod tests {
         let bank = Bank::load(&root).unwrap();
         assert_eq!((bank.accounts.len(), bank.movements.len()), (1, 3));
         assert_eq!(bank.accounts[0].balance, Some(("2026-12-01".parse().unwrap(), Money(1000))));
+        // Two lines sharing an id, one with a key of its own (review 94 R94-12): never written under the other.
+        std::fs::write(
+            &path,
+            "[[movement]]\naccount = \"acc\"\ndate = 2026-12-01\namount = -5.0\nlabel = \"CB SHOP\"\nid = \"same\"\nnote = \"mine\"\n\n\
+             [[movement]]\naccount = \"acc\"\ndate = 2026-12-02\namount = -6.0\nlabel = \"CB SHOP\"\nid = \"same\"\n",
+        )
+        .unwrap();
+        Bank::change(&root, |_| {}).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.matches("note").count() <= 1, "{text}");
         let _ = std::fs::remove_dir_all(&root);
     }
 }
