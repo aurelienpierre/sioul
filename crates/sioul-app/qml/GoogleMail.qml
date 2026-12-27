@@ -163,7 +163,7 @@ ColumnLayout {
                 form.started()
                 form.problem = ""
                 if (form.againId !== "")
-                    form.sioul.setAccountPassword(form.againId, appPassword.text)
+                    form.sioul.setAccountPassword(form.againId, appPassword.text, "")
                 else
                     form.sioul.addAccount(form.address, form.found.host, form.found.port, form.found.security, form.found.login, appPassword.text)
             }

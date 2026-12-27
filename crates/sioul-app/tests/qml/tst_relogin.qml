@@ -57,6 +57,9 @@ Item {
         signal accountAdded
         signal phoneAccountChosen(string name, string kind)
         signal accountPasswordDone(string id, string problem)
+        signal accountPasswordServer(string id, string named)
+        // What each OK confirmed (the servers its dialog named).
+        property var confirmed: []
 
         // Words longer than a phone's line for the keys named (a test of narrow widths), else the key.
         property var long: ({})
@@ -93,8 +96,9 @@ Item {
         function accountsNow() {
             return mock.fresh
         }
-        function setAccountPassword(id, password) {
+        function setAccountPassword(id, password, confirmed) {
             mock.asked = mock.asked.concat([id])
+            mock.confirmed = mock.confirmed.concat([confirmed])
         }
     }
 
@@ -226,6 +230,33 @@ Item {
             tryCompare(dialog, "opened", true, 2000)
             compare(dialog.account.id, "yahoo")
             verify(dialog.appPassword, "Yahoo's guide and page in it")
+            dialog.close()
+            tryCompare(dialog, "visible", false, 2000)
+        }
+
+        // What the password would go to that it was never given for on this device: named
+        // in the dialog, and only that is confirmed by its OK; a server named since the
+        // dialog opened (by anyone) comes back named, and the next OK confirms it too.
+        function test_the_dialog_names_where_the_password_goes_and_confirms_only_that() {
+            const home = account("home", "imap.example.org", "", "", false, true)
+            home.waiting = "imap.example.org, smtp.example.org"
+            show([home])
+            shown("passwordButton")[0].clicked()
+            const dialog = walk(page, i => i instanceof Loader && i.item instanceof AccountPassword, [])[0].item
+            tryCompare(dialog, "opened", true, 2000)
+            const servers = named(dialog.contentItem, "passwordServers")[0]
+            verify(servers.visible && servers.text.indexOf("smtp.example.org") >= 0, "named before it goes")
+            mock.confirmed = []
+            const field = walk(dialog.contentItem, i => i.echoMode === TextInput.Password, [])[0]
+            field.text = "secret"
+            dialog.keep()
+            compare(mock.confirmed[0], "imap.example.org, smtp.example.org", "what the dialog named, alone")
+            mock.accountPasswordServer("home", "smtp.elsewhere.example")
+            verify(servers.text.indexOf("smtp.elsewhere.example") >= 0, "the server named since, said")
+            dialog.keep()
+            compare(mock.confirmed[1], "imap.example.org, smtp.example.org, smtp.elsewhere.example")
+            mock.accountPasswordServer("other", "nowhere.example")
+            verify(servers.text.indexOf("nowhere.example") < 0, "another account's word is not this one's")
             dialog.close()
             tryCompare(dialog, "visible", false, 2000)
         }

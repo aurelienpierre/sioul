@@ -545,6 +545,28 @@ mod tests {
         assert_eq!(named, [("jane@example.org on example.org".to_string(), Given { hosts: vec!["example.org".into(), "smtp.example.org".into()], address: "jane@example.org".into() })]);
     }
 
+    /// The sign-in dialog's confirmation: the password is kept only when all it would
+    /// go to beyond what it was given for is what the dialog named; a server changed
+    /// between the dialog's showing and its OK is named, never bound.
+    #[test]
+    fn only_what_the_dialog_named_is_confirmed() {
+        sioul_core::config::stand_ins_only();
+        let mut account = Account::imap("named", "named@example.org", "imap.named.example", 993, sioul_core::config::Security::Tls, None);
+        account.smtp_host = Some("smtp.named.example".into());
+        bind(&account).unwrap();
+        assert_eq!(pending(&account).unwrap(), Vec::<String>::new());
+        account.smtp_host = Some("smtp.new.example".into());
+        assert_eq!(pending(&account).unwrap(), ["smtp.new.example"], "what the dialog names");
+        assert_eq!(not_confirmed(&account, &["smtp.new.example".to_string()]).unwrap(), None, "named, confirmed");
+        // Changed again while the dialog was open: named, not confirmed by the earlier word.
+        account.url = Some("https://dav.other.example/".into());
+        assert_eq!(not_confirmed(&account, &["smtp.new.example".to_string()]).unwrap().as_deref(), Some("dav.other.example"));
+        let mut google = account.clone();
+        google.auth = Some("google".into());
+        assert!(pending(&google).unwrap().is_empty(), "no password, nothing to name");
+        let _ = forget_in(&path(), "named@example.org on imap.named.example");
+    }
+
     #[test]
     fn names_are_read_from_servers_and_addresses() {
         assert_eq!(name_of_url("https://user@DAV.example.org:8443/remote.php/dav"), "dav.example.org");

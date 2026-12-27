@@ -22,6 +22,10 @@ SafeDialog {
     property var account: null
     property string problem: ""
     property string note: ""
+    // What the password, given here, goes to that it was not given for on this device
+    // (the account's `waiting`, and what Sioul named since): named here, and the
+    // password is bound to that alone (backend.rs, `give_password`).
+    property string waiting: ""
     // Bitwarden: "missing" (no account set), "locked" or "unlocked".
     property string vault: "missing"
     // What asks a security key (VaultUnlock.qml's `keys`): the window's, none on a phone.
@@ -37,6 +41,7 @@ SafeDialog {
 
     function ask(account) {
         dialog.account = account
+        dialog.waiting = account && account.waiting ? account.waiting : ""
         dialog.problem = ""
         dialog.note = ""
         dialog.vault = dialog.sioul.bitwardenState()
@@ -64,7 +69,7 @@ SafeDialog {
         if (password.text === "" || dialog.sioul.formBusy)
             return
         dialog.problem = ""
-        dialog.sioul.setAccountPassword(dialog.account.id, password.text)
+        dialog.sioul.setAccountPassword(dialog.account.id, password.text, dialog.waiting)
     }
 
     parent: Overlay.overlay
@@ -81,6 +86,12 @@ SafeDialog {
 
     Connections {
         target: dialog.sioul
+
+        function onAccountPasswordServer(id, named) {
+            if (dialog.account === null || id !== dialog.account.id)
+                return
+            dialog.waiting = dialog.waiting === "" ? named : dialog.waiting + ", " + named
+        }
 
         function onAccountPasswordDone(id, problem) {
             if (dialog.account === null || id !== dialog.account.id)
@@ -113,6 +124,16 @@ SafeDialog {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: dialog.theme.warm
+        }
+        // Where it goes that it was not given for on this device: named, before it goes.
+        Label {
+            objectName: "passwordServers"
+            visible: dialog.waiting !== ""
+            Layout.fillWidth: true
+            text: dialog.waiting === "" ? "" : dialog.sioul.textWith("account-password-servers", "servers", dialog.waiting)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.text
         }
         // The page where the provider makes app passwords, in the system's browser.
         Button {

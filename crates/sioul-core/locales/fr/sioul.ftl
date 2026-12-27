@@ -3790,6 +3790,7 @@ account-app-password = Mot de passe d’application…
 account-password-refused-line = Un serveur de ce compte a refusé son mot de passe. Sioul ne l’envoie plus tant que vous ne l’avez pas redonné.
 account-password-title = Mot de passe de { $account }
 account-password-help = Les mots de passe ne voyagent jamais entre vos appareils : celui-ci est gardé dans le trousseau de cet appareil, une fois accepté par son serveur.
+account-password-servers = Donné ici, il ira à { $servers }, pour qui il n’a jamais été donné sur cet appareil.
 account-password-vault = Depuis Bitwarden…
 account-password-from = Depuis Bitwarden : { $name }.
 account-password-use = Utiliser

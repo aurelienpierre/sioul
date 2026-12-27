@@ -479,7 +479,7 @@ pub mod qobject {
         /// device arrives without it): tested with its server, then kept;
         /// `account_password_done` says how it went.
         #[qinvokable]
-        fn set_account_password(self: Pin<&mut Sioul>, id: &QString, password: &QString);
+        fn set_account_password(self: Pin<&mut Sioul>, id: &QString, password: &QString, confirmed: &QString);
 
         /// Ranks an account's mail: "above", "average" or "below".
         #[qinvokable]
@@ -4224,6 +4224,12 @@ pub mod qobject {
         #[qsignal]
         fn account_password_done(self: Pin<&mut Sioul>, id: QString, problem: QString);
 
+        /// An account's password not kept because it would go to `named`, which
+        /// its dialog did not name (`sioul_sync::bound`): the dialog names it, and
+        /// the next OK confirms it.
+        #[qsignal]
+        fn account_password_server(self: Pin<&mut Sioul>, id: QString, named: QString);
+
         /// Paper letters were read: the Porch shows them again.
         #[qsignal]
         fn letters_changed(self: Pin<&mut Sioul>);
@@ -5258,7 +5264,19 @@ pub(crate) fn accounts_view(shared: &Shared) -> String {
     let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
     let config = load_config();
     let wanted = passwords_wanted(shared, &config);
-    json(&view::accounts(&config, tr(), &statuses, &wanted))
+    json(&with_waiting(&config, view::accounts(&config, tr(), &statuses, &wanted)))
+}
+
+/// Each password account's `waiting`: what its password would go to that it
+/// was not given for on this device (`sioul_sync::bound::pending`), named on
+/// its sign-in dialog.
+fn with_waiting(config: &Config, mut views: Vec<view::AccountView>) -> Vec<view::AccountView> {
+    for shown in views.iter_mut().filter(|v| v.password_based) {
+        if let Some(account) = config.every_account().find(|a| a.id == shown.id) {
+            shown.waiting = sioul_sync::bound::pending(account).unwrap_or_default().join(", ");
+        }
+    }
+    views
 }
 
 /// The agendas' setup (`agendas_setup`): readable from any thread.
@@ -6247,7 +6265,7 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
     Views {
         porch,
         budgets,
-        accounts: json(&view::accounts(&world.config, tr(), &statuses, &wanted)),
+        accounts: json(&with_waiting(&world.config, view::accounts(&world.config, tr(), &statuses, &wanted))),
         blocked: json(&world.senders.blocked.entries()),
         shown,
     }
@@ -6624,11 +6642,17 @@ pub(crate) fn start_new_watchers(qt: &QtThread, shared: &Arc<Shared>) {
 
 /// An account's password given on this device: tested with its server (its
 /// mail, or its calendars and contacts), kept in the keyring, its sync started
-/// again; `account_password_done` says how it went.
-fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String) {
+/// again; `account_password_done` says how it went. `confirmed`: what its
+/// dialog named that the password was not given for before (comma
+/// separated, `AccountView::waiting`); anything else the settings name now
+/// that it was not given for (changed while the dialog was open, by anyone)
+/// stops it before the server is asked, named (`account_password_server`),
+/// never bound (`sioul_sync::bound::not_confirmed`).
+fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String, confirmed: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("backend", move || {
         let config = load_config();
+        let mut unnamed: Option<String> = None;
         let outcome = match config.every_account().find(|a| a.id == id).cloned() {
             None => Err(say("account-unknown", &[("id", id.clone())])),
             Some(mut account) => {
@@ -6640,13 +6664,26 @@ fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: Stri
                 if switched {
                     account.auth = None;
                 }
-                let tested = if account.is_dav() {
+                // Only to what the dialog named, beyond what it was given for: Google's own two servers
+                // need no naming when its app password replaces its sign-in.
+                let named: Vec<String> = confirmed.split(',').map(str::trim).filter(|c| !c.is_empty()).map(str::to_string).collect();
+                let google_own = switched && sioul_sync::bound::hosts_of(&account).iter().all(|h| h == sioul_sync::discover::GOOGLE_IMAP || h == sioul_sync::discover::GOOGLE_SMTP);
+                let waiting = if google_own { Ok(None) } else { sioul_sync::bound::not_confirmed(&account, &named) };
+                let waiting = match waiting {
+                    Ok(None) => Ok(()),
+                    Ok(Some(first)) => {
+                        unnamed = Some(first.clone());
+                        Err(sioul_sync::bound::unconfirmed_error(&first))
+                    }
+                    Err(e) => Err(e),
+                };
+                let tested = waiting.and_then(|()| if account.is_dav() {
                     let address = account.address.clone().unwrap_or_default();
                     let login = account.login().unwrap_or(address.as_str()).to_string();
                     sioul_sync::dav::test(&address, &login, &password, account.url.as_deref(), None).map(|_| ())
                 } else {
                     sioul_sync::test(&account, &password).map(|_| ())
-                };
+                });
                 tested
                     .and_then(|()| secret::save(&account, &password))
                     .map_err(|e| e.sentence(tr(), &account.id))
@@ -6681,6 +6718,9 @@ fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: Stri
             sioul.as_mut().set_form_busy(false);
             if problem.is_empty() {
                 sioul.as_mut().set_status(QString::from(&say("account-password-kept", &[("account", id.clone())])));
+            }
+            if let Some(named) = unnamed {
+                sioul.as_mut().account_password_server(QString::from(&id), QString::from(&named));
             }
             sioul.as_mut().account_password_done(QString::from(&id), QString::from(&problem));
         });
@@ -8555,9 +8595,9 @@ impl qobject::Sioul {
         show(&self.qt_thread(), &self.shared());
     }
 
-    fn set_account_password(mut self: Pin<&mut Self>, id: &QString, password: &QString) {
+    fn set_account_password(mut self: Pin<&mut Self>, id: &QString, password: &QString, confirmed: &QString) {
         self.as_mut().set_form_busy(true);
-        give_password(&self.qt_thread(), &self.shared(), id.to_string(), password.to_string());
+        give_password(&self.qt_thread(), &self.shared(), id.to_string(), password.to_string(), confirmed.to_string());
     }
 
     fn remove_account(mut self: Pin<&mut Self>, id: &QString, delete_mail: bool) {
@@ -13743,8 +13783,12 @@ mod tests {
         assert!(removed.find("control.stop();").unwrap() < forgotten, "removed: its mail's watcher stopped first");
         assert!(removed.find("pim::stop_dav_watcher(&shared, &id);").expect("its calendars' watcher stopped") < forgotten, "removed: its calendars' watcher stopped first (R48-6)");
         assert_eq!(removed.matches("pim::stop_dav_watcher(").count(), 1, "stopped in one place");
-        let given = source.split("\nfn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let given = source.split("\nfn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String, confirmed: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(given.contains("forget_said(&shared, &account.id);") && !given.contains("statuses.remove("), "a password given: its calendars' line in Agenda ⚙ goes too (R48-6)");
+        // A hardening of 27 December 2026: only what the dialog named, beyond what it was given for, before the server is asked.
+        let checked = given.find("sioul_sync::bound::not_confirmed(&account, &named)").expect("checked against what the dialog named");
+        assert!(checked < given.find("sioul_sync::dav::test(").unwrap() && checked < given.find("sioul_sync::test(&account, &password)").unwrap(), "before any server is asked");
+        assert!(given.contains("let tested = waiting.and_then(") && given.contains("sioul.as_mut().account_password_server(QString::from(&id), QString::from(&named));"), "refused, named to the dialog");
         for (name, file) in [("gmail.rs", include_str!("gmail.rs")), ("outlook.rs", include_str!("outlook.rs"))] {
             let code = file.split("\n#[cfg(test)]").next().unwrap();
             assert!(code.contains("forget_said(&shared, &account.id);") && !code.contains("statuses.remove("), "{name}: in the one place");

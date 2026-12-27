@@ -52,6 +52,7 @@ Item {
         signal accountAdded
         signal phoneAccountChosen(string name, string kind)
         signal accountPasswordDone(string id, string problem)
+        signal accountPasswordServer(string id, string named)
 
         function text(key) {
             return key
@@ -104,7 +105,7 @@ Item {
             return ""
         }
         // The account's password dialog keeps a password taken (tested by its server, not here).
-        function setAccountPassword(id, password) {
+        function setAccountPassword(id, password, confirmed) {
         }
         function changeSetting(key, shown, value) {
             return ""

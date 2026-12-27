@@ -3760,6 +3760,7 @@ account-app-password = App password…
 account-password-refused-line = A server of this account refused its password. Sioul sends it no more until you give it again.
 account-password-title = Password for { $account }
 account-password-help = Passwords never travel between your devices: this one is kept in this device's keyring, once its server has accepted it.
+account-password-servers = Given here, it goes to { $servers }, which it was never given for on this device.
 account-password-vault = From Bitwarden…
 account-password-from = From Bitwarden: { $name }.
 account-password-use = Use

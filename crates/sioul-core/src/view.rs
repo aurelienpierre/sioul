@@ -1331,6 +1331,12 @@ pub struct AccountView {
     /// refused, `hostclock`): its card offers to give one prominently (an
     /// account come from another device arrives without one).
     pub password_wanted: bool,
+    /// What its password, given now, would go to that it was not given for
+    /// on this device (servers, an address's domain), comma separated; ""
+    /// for none. Filled by the window from the device's own record
+    /// (`sioul_sync::bound::pending`); its sign-in dialog names them, and
+    /// the password given there is bound to them alone.
+    pub waiting: String,
     /// Its sign-in was refused, whatever it signs in with, and whatever its
     /// sync said since (a network error, a wait): an account signed in with
     /// Google or Microsoft shows its "Sign in again" then too.
@@ -1425,6 +1431,7 @@ pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (Str
                 password_based: a.auth.is_none() && a.kind != AccountKind::Portal && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
                 password_wanted: wanted.contains(&a.id) && a.auth.is_none() && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
                 sign_in_refused: wanted.contains(&a.id),
+                waiting: String::new(),
                 name: a.name.clone().unwrap_or_default(),
                 signature: a.signature.clone().unwrap_or_default(),
                 enabled: a.enabled,
