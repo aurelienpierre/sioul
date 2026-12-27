@@ -112,11 +112,12 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
     let named = |what: &str| if block.is_empty() { Err(format!("{what} names its block: `now` gives it (meal:1, nap:0, an added one's key). Nothing was changed.")) } else { Ok(block.to_string()) };
     let edit = |key: String, action: &str| DayEdit { key, action: action.to_string(), from: at.to_string(), ..DayEdit::default() };
     let word = action.replace('_', "-");
-    // The record of sleep follows what was said (`sleep::said_between`), its year's file in the
-    // same Undo as the day's (the night of the evening before is of the same year but on 1 January).
+    // The record of sleep follows what was said (`sleep::said_between`), its year files in the
+    // same Undo as the day's: yesterday's evening's (a morning's statement names last night)
+    // and today's (on 1 January, a nap or a bedtime that evening; review 92 R92-14).
     let record = sioul_core::sleep::folder();
-    let year = record.join(format!("{}.toml", now.date().yesterday().unwrap_or(now.date()).year()));
-    let (before_days, before_record) = (crate::files::read_to_string(path).ok(), crate::files::read_to_string(&year).ok());
+    let years = record_years(&record, &[now.date().yesterday().unwrap_or(now.date()), now.date()]);
+    let before_days = crate::files::read_to_string(path).ok();
     let days_before = Days::load(path);
     let wrote = (|| -> Result<(), String> {
             Days::change_file(path, now.date(), |days| -> Result<(), String> {
@@ -158,17 +159,40 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
             })?
         })();
     wrote?;
-    if s.config.sleep.noted() {
-        sioul_core::sleep::said_between(&record, &days_before, &Days::load(path), now.time_zone())?;
-    }
-    let changes: Vec<sioul_core::agentwrites::FileChange> = [sioul_core::agentwrites::FileChange::of(path, before_days), sioul_core::agentwrites::FileChange::of(&year, before_record)].into_iter().filter(|c| c.before != c.after).collect();
+    // The day is written: a record that cannot follow never takes its Undo away, and is said (R92-4).
+    let problem = if s.config.sleep.noted() { sioul_core::sleep::said_between(&record, &days_before, &Days::load(path), now.time_zone()).err() } else { None };
+    let changes = changes_of(path, before_days, years);
     if changes.is_empty() {
-        return Ok(None);
+        return problem.map_or(Ok(None), |p| Err(format!("The record of sleep could not be written: {p}")));
     }
     let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
     let line = s.say("agent-need-said", &[("what", s.tr.text(&format!("need-say-{word}"), None)), ("time", time)]);
     super::items::say_in_window(line.clone(), changes);
-    Ok(Some(line))
+    Ok(Some(with_record_problem(line, problem)))
+}
+
+/// The record's year files of `days` (each once), each with its text before a change, for the
+/// window's one Undo of an agent's change of a day (`changes_of`).
+fn record_years(record: &std::path::Path, days: &[jiff::civil::Date]) -> Vec<(std::path::PathBuf, Option<String>)> {
+    let mut years: Vec<i16> = days.iter().map(|d| d.year()).collect();
+    years.sort_unstable();
+    years.dedup();
+    years.into_iter().map(|y| record.join(format!("{y}.toml"))).map(|p| (p.clone(), crate::files::read_to_string(&p).ok())).collect()
+}
+
+/// The files an agent's change of a day changed: the days' file and the record's years, each
+/// only when it changed.
+fn changes_of(days: &std::path::Path, before_days: Option<String>, years: Vec<(std::path::PathBuf, Option<String>)>) -> Vec<sioul_core::agentwrites::FileChange> {
+    std::iter::once(sioul_core::agentwrites::FileChange::of(days, before_days)).chain(years.into_iter().map(|(p, before)| sioul_core::agentwrites::FileChange::of(&p, before))).filter(|c| c.before != c.after).collect()
+}
+
+/// The line said, with what kept the record of sleep from following, when something did: the
+/// day changed all the same, with its Undo (review 92 R92-4).
+fn with_record_problem(line: String, problem: Option<String>) -> String {
+    match problem {
+        Some(p) => format!("{line} The day changed; the record of sleep could not be written: {p}"),
+        None => line,
+    }
 }
 
 /// `need_day`: one change of one day's meal, nap or night, as the Health
@@ -202,25 +226,28 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let held = held_today(&now);
     let path = Days::default_path();
     // A bedtime or a waking said goes to the record of sleep too (`sleep::said_between`), its
-    // year's file in the same Undo as the day's.
+    // year files (the day's, and the evening before's) in the same Undo as the day's.
     let record = sioul_core::sleep::folder();
-    let year = record.join(format!("{}.toml", date.year()));
-    let (before_days, before_record) = (crate::files::read_to_string(&path).ok(), crate::files::read_to_string(&year).ok());
+    let years = record_years(&record, &[date.yesterday().unwrap_or(date), date]);
+    let before_days = crate::files::read_to_string(&path).ok();
     let seen = Days::change_file(&path, now.date(), |days| {
         let before = days.clone();
         needs.change_day(days, date, &edit, &now, &held).map(|()| (before, days.clone()))
     })?
     .map_err(|problem| format!("That day's change was refused ({problem:?}): nothing was changed."))?;
-    if s.config.sleep.noted() {
-        sioul_core::sleep::said_between(&record, &seen.0, &seen.1, now.time_zone())?;
-    }
-    let changes: Vec<sioul_core::agentwrites::FileChange> = [sioul_core::agentwrites::FileChange::of(&path, before_days), sioul_core::agentwrites::FileChange::of(&year, before_record)].into_iter().filter(|c| c.before != c.after).collect();
+    // The day is written: a record that cannot follow never takes its Undo away, and is said (R92-4).
+    let problem = if s.config.sleep.noted() { sioul_core::sleep::said_between(&record, &seen.0, &seen.1, now.time_zone()).err() } else { None };
+    let changes = changes_of(&path, before_days, years);
     let said = (!changes.is_empty()).then(|| {
         let line = s.say("agent-day-changed", &[("day", date.to_string())]);
         super::items::say_in_window(line.clone(), changes);
         line
     });
-    Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some() }) })
+    let text = match &problem {
+        Some(p) => with_record_problem(super::settings::told(said.clone()), Some(p.clone())),
+        None => super::settings::told(said.clone()),
+    };
+    Ok(Answer { text, data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some(), "record_problem": problem }) })
 }
 
 /// With Health switched off (Settings ▸ Features), its medicines and prescriptions left out;
@@ -353,5 +380,28 @@ mod tests {
         assert_eq!(schedule_words(&day), "every day at 08:00, 20:00 (2 tablets)");
         let days = Schedule::Days { days: 2, time: "09:00".into(), from: "2026-12-01".parse().unwrap() };
         assert_eq!(schedule_words(&days), "every 2 days at 09:00, from 2026-12-01");
+    }
+
+    /// An agent's change of a day that the record cannot follow keeps the day's Undo and says
+    /// it (review 92 R92-4); the record's years are both the evening before's and the day's,
+    /// each once, and a file that did not change is not in the Undo (R92-14).
+    #[test]
+    fn the_record_s_problem_is_said_and_its_years_are_both() {
+        assert_eq!(with_record_problem("Said.".into(), None), "Said.");
+        let said = with_record_problem("Said.".into(), Some("2027.toml: written by a newer Sioul".into()));
+        assert!(said.starts_with("Said. The day changed;") && said.contains("could not be written: 2027.toml"), "{said}");
+        let dir = std::env::temp_dir().join(format!("sioul-mcp-record-years-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("2026.toml"), "format = 1\n").unwrap();
+        let (eve, day) = ("2026-12-31".parse().unwrap(), "2027-01-01".parse().unwrap());
+        let years = record_years(&dir, &[eve, day]);
+        assert_eq!(years.iter().map(|(p, b)| (p.file_name().unwrap().to_string_lossy().to_string(), b.is_some())).collect::<Vec<_>>(), [("2026.toml".to_string(), true), ("2027.toml".to_string(), false)]);
+        assert_eq!(record_years(&dir, &[day, day]).len(), 1, "one year once");
+        let days = dir.join("health-days.toml");
+        std::fs::write(dir.join("2027.toml"), "format = 1\n").unwrap();
+        let changed = changes_of(&days, None, years);
+        assert_eq!(changed.len(), 1, "only the year file that changed: {changed:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
