@@ -97,12 +97,6 @@ static SHOWN: Mutex<Option<Option<Note>>> = Mutex::new(None);
 /// Presses one at a time: two in a row act in their order.
 static ACTING: Mutex<()> = Mutex::new(());
 
-/// Whether the card says block `key` now: its notice at its time is then not posted on a
-/// phone (the card is the second notice, design §9.2).
-pub(crate) fn says(key: &str) -> bool {
-    cfg!(target_os = "android") && SHOWN.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(Option::as_ref).is_some_and(|n| n.key == key)
-}
-
 /// The card made to follow the moment as it is now: put up, changed or taken away. On a
 /// phone only; at the window's minute and after each statement (`wake::schedule`'s
 /// making, never on the window's thread), and after a press. Returns it.
@@ -111,32 +105,38 @@ pub(crate) fn follow(hours: &crate::hours::Hours) -> Option<serde_json::Value> {
         return None;
     }
     let note = note_of(&crate::health::need_moment(hours, &Zoned::now()));
+    // Under the lock, so that the card put up last is the latest; what Java posted decides what
+    // is shown: a card refused, its channel off or notifications off is no card, and the
+    // block's notice at its time comes as before (`health::tell_needs`, review 92 R92-12).
     let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
     if shown.as_ref() != Some(&note) {
-        put(note.as_ref());
-        *shown = Some(note.clone());
+        let posted = put(note.as_ref());
+        *shown = Some(note.clone().filter(|_| posted));
     }
-    note.map(|n| serde_json::to_value(n).unwrap_or_default())
+    shown.clone().flatten().map(|n| serde_json::to_value(n).unwrap_or_default())
 }
 
 #[cfg(target_os = "android")]
 // SAFETY: declared as android/main.cpp defines it: extern "C", the same types.
 unsafe extern "C" {
     /// The card in Android's notifications, put up or changed; "" takes it away
-    /// (android/main.cpp, NeedNote.java). Any thread.
-    fn sioul_android_need_note(json: *const c_char);
+    /// (android/main.cpp, NeedNote.java). Whether a card is shown now (posted, on a
+    /// channel and with notifications that show it). Any thread.
+    fn sioul_android_need_note(json: *const c_char) -> bool;
 }
 
-/// The card put up, changed, or taken away: Android's notification.
+/// The card put up, changed, or taken away: Android's notification. Whether a card shows.
 #[cfg(target_os = "android")]
-fn put(note: Option<&Note>) {
-    let Ok(text) = std::ffi::CString::new(note.map_or_else(String::new, |n| crate::backend::json(n))) else { return };
+fn put(note: Option<&Note>) -> bool {
+    let Ok(text) = std::ffi::CString::new(note.map_or_else(String::new, |n| crate::backend::json(n))) else { return false };
     // SAFETY: a zero-terminated text, valid for the call.
-    unsafe { sioul_android_need_note(text.as_ptr()) };
+    unsafe { sioul_android_need_note(text.as_ptr()) }
 }
 
 #[cfg(not(target_os = "android"))]
-fn put(_note: Option<&Note>) {}
+fn put(_note: Option<&Note>) -> bool {
+    false
+}
 
 /// A press as Java hands it: "eat", "up", …, or "up@<Unix seconds>" for a waking kept
 /// before the first unlock and said at the minute it was pressed; then "|<key>" for the
@@ -168,10 +168,9 @@ pub unsafe extern "C" fn sioul_need_action(hours: *const std::ffi::c_void, actio
     let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: as the caller promises.
     let action = unsafe { crate::alarms::key_of(action) };
-    let answer = std::panic::catch_unwind(|| {
-        let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
-        pressed(&action, &hours).map(|note| note.to_string()).unwrap_or_default()
-    })
+    // The press's time, read before anything waits (review 92 R92-8).
+    let stamp = jiff::Timestamp::now().as_second();
+    let answer = std::panic::catch_unwind(|| pressed(&action, &hours, stamp).map(|note| note.to_string()).unwrap_or_default())
     .unwrap_or_else(|_| {
         eprintln!("Sioul: the needs' card: \"{action}\" broke");
         String::new()
@@ -179,20 +178,27 @@ pub unsafe extern "C" fn sioul_need_action(hours: *const std::ffi::c_void, actio
     crate::alarms::handed(answer)
 }
 
-/// `sioul_need_action`'s order: said, the wakings, the card, the exchange, the card again.
-fn pressed(action: &str, hours: &crate::hours::Hours) -> Option<serde_json::Value> {
-    let now = Zoned::now();
-    match press_of(action, now.timestamp().as_second()) {
-        Some((word, key, at)) => {
-            let at = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(now.time_zone().clone())).unwrap_or(now);
-            if let Err(e) = crate::health::statement_away(&word, &key, &at) {
-                eprintln!("Sioul: the needs' card: \"{word}\": {e}");
+/// `sioul_need_action`'s order, the press dated `stamp` (read before anything waited): said,
+/// the wakings, the card, under `ACTING` alone, so that two presses act in their order;
+/// then, the lock let go, the exchange and do-not-disturb, which may wait, and the card
+/// again (review 92 R92-8: no I/O that waits under the lock).
+fn pressed(action: &str, hours: &crate::hours::Hours, stamp: i64) -> Option<serde_json::Value> {
+    let here = Zoned::now();
+    let now = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(here.time_zone().clone())).unwrap_or(here);
+    {
+        let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
+        match press_of(action, now.timestamp().as_second()) {
+            Some((word, key, at)) => {
+                let at = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(now.time_zone().clone())).unwrap_or(now);
+                if let Err(e) = crate::health::statement_away(&word, &key, &at) {
+                    eprintln!("Sioul: the needs' card: \"{word}\": {e}");
+                }
             }
+            None => eprintln!("Sioul: the needs' card: \"{action}\" is no statement"),
         }
-        None => eprintln!("Sioul: the needs' card: \"{action}\" is no statement"),
+        crate::wake::schedule(hours);
+        follow(hours);
     }
-    crate::wake::schedule(hours);
-    follow(hours);
     drop(crate::share::exchange_here(hours, false));
     // What reaches the phone follows the night or the meal said: its do-not-disturb too.
     crate::everywhere::apply(hours);

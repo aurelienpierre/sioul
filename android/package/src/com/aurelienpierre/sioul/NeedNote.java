@@ -4,6 +4,7 @@
 package com.aurelienpierre.sioul;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -119,19 +120,25 @@ final class NeedNote
         }
     }
 
-    /** Rust's card, JSON as neednote.rs writes it: put up, or changed in place; "" takes it away. Any thread. */
-    static synchronized void show(Context context, String json)
+    /**
+     * Rust's card, JSON as neednote.rs writes it: put up, or changed in place;
+     * "" takes it away. Whether a card shows now: posted, on a channel that
+     * shows it, with Sioul's notifications on. When not (a card that does not
+     * read, the channel turned off, notifications off), Rust posts the block's
+     * notice at its time as before (review 92 R92-12). Any thread.
+     */
+    static synchronized boolean show(Context context, String json)
     {
         NotificationManager notifications = context.getSystemService(NotificationManager.class);
         if (json == null || json.isEmpty()) {
             notifications.cancel(NOTE);
             Notices.tidy(context, java.util.Collections.emptyList(), java.util.Collections.singleton(Notices.key(NOTE, null)));
-            return;
+            return false;
         }
         final Card card = Card.of(json);
         if (card == null) {
             Log.e(DoseAlarms.TAG, "Needs: a card that does not read; the one shown stays.");
-            return;
+            return false;
         }
         // Low: in the shade and the status bar, without sound or banner.
         notifications.createNotificationChannel(Channels.quiet(CHANNEL, card.channel, NotificationManager.IMPORTANCE_LOW));
@@ -152,6 +159,14 @@ final class NeedNote
             built.addAction(button(context, card.actions[i], card.labels[i], card.key));
         notifications.notify(NOTE, built.build());
         Notices.tidy(context, java.util.Collections.singletonList(new Notices.Child(NOTE, null, GROUP, 0)), java.util.Collections.emptySet());
+        NotificationChannel channel = notifications.getNotificationChannel(CHANNEL);
+        return shows(notifications.areNotificationsEnabled(), channel == null ? NotificationManager.IMPORTANCE_NONE : channel.getImportance());
+    }
+
+    /** Whether a card posted shows: notifications on, its channel not turned off. Pure (NeedCardCheck). */
+    static boolean shows(boolean enabled, int importance)
+    {
+        return enabled && importance != NotificationManager.IMPORTANCE_NONE;
     }
 
     /** A button: CardPress started, by no other app, with the block it names. */

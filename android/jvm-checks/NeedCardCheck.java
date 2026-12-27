@@ -81,6 +81,11 @@ public final class NeedCardCheck
         // Nothing now: the card goes; JSON that does not read: the one shown stays.
         expect("\"\" takes the card away", NeedNote.Card.of("") == null && NeedNote.Card.of(null) == null);
         expect("JSON that does not read", NeedNote.Card.of("{") == null);
+        // A card posted shows only with notifications on and its channel not turned off: else
+        // Rust posts the block's notice as before (review 92 R92-12).
+        expect("shown: on, low", NeedNote.shows(true, android.app.NotificationManager.IMPORTANCE_LOW));
+        expect("not shown: its channel off", !NeedNote.shows(true, android.app.NotificationManager.IMPORTANCE_NONE));
+        expect("not shown: notifications off", !NeedNote.shows(false, android.app.NotificationManager.IMPORTANCE_LOW));
         // A word, from an action.
         expect("a word from its action", "eat".equals(NeedNote.word(NeedNote.PREFIX + "eat")));
         expect("another action has no word", NeedNote.word(TimeNote.PAUSE).isEmpty() && NeedNote.word(null).isEmpty() && NeedNote.word(NeedNote.UP).isEmpty());
@@ -94,6 +99,10 @@ public final class NeedCardCheck
         String note = code(read(sources.resolve("NeedNote.java")));
         expect("its buttons start CardPress, never a broadcast", note.contains("PendingIntent.getService(") && !note.contains("getBroadcast("));
         expect("it stays only while the night goes on", note.contains(".setOngoing(card.ongoing)"));
+        expect("it says whether it shows", note.contains("static synchronized boolean show(Context context, String json)") && note.contains("return shows(notifications.areNotificationsEnabled(),"));
+        String bridge = read(root.resolve(Paths.get("android", "main.cpp")));
+        expect("main.cpp hands Rust whether it shows", bridge.contains("extern \"C\" bool sioul_android_need_note(const char *json)") && bridge.contains("\"(Landroid/content/Context;Ljava/lang/String;)Z\""));
+        expect("its group is summed on Android 16", Arrays.asList(Notices.GROUPS).contains(NeedNote.GROUP));
         expect("low importance: no sound, no banner", note.contains("NotificationManager.IMPORTANCE_LOW"));
         expect("on the lock screen whole", note.contains("Notification.VISIBILITY_PUBLIC"));
         String receiver = code(read(sources.resolve("NeedReceiver.java")));

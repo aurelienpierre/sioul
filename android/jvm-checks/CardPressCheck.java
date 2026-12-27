@@ -120,6 +120,16 @@ public final class CardPressCheck
         int wakingSaid = wake.indexOf("NeedReceiver.act(app, \"up\", \"\", at)");
         expect("the ring stops before the waking is said", stopped > 0 && wakingSaid > stopped);
         expect("a try says nothing", wake.contains("NeedNote.UP.equals(action) && !trial"));
+        // The needs' card's own « Je me lève » stops a waking that rings, before the waking is said (review 92 R92-9).
+        int cardStop = wake.indexOf("if (\"up\".equals(word) && WakeRinger.ringing() && !WakeRinger.trying())");
+        int cardSaid = wake.indexOf("NeedReceiver.act(app, word,");
+        expect("the needs' card's « Je me lève » stops the ring first", cardStop > 0 && wake.indexOf("WakeRinger.stop(app, false, false);", cardStop) > cardStop && cardSaid > cardStop);
+        // At boot, the wakings kept are said after the doses' hand, a refused start caught (review 92 R92-11).
+        String boot = code(read(sources.resolve("WakeReceiver.java")));
+        int doses = boot.indexOf("ask(app, false, action, true);");
+        int kept = boot.indexOf("setAction(NeedNote.KEPT)");
+        expect("the wakings kept after the doses' boot hand", doses > 0 && kept > doses);
+        expect("a refused start never stops the receiver", doses > 0 && kept > doses && boot.substring(doses, kept).contains("try {") && boot.indexOf("catch (RuntimeException e)", kept) > kept);
         String note = body(ringer, "private static Notification note(");
         expect("the waking's card's first button is « Je me lève », a try's Stop", note.contains("trial ? action(context, WakeAlarms.STOP, stop, \"stop\", true) : action(context, NeedNote.UP, stop, \"up\", false)"));
         expect("the waking's card swiped away stops and says nothing", note.contains(".setDeleteIntent(button(context, WakeAlarms.STOP, stop, trial))"));

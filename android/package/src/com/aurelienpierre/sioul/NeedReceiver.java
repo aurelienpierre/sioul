@@ -76,7 +76,7 @@ final class NeedReceiver
      * alarms' start after it (WakeReceiver). Blocks: never on Android's main
      * thread.
      */
-    static void saidKept(Context app)
+    static synchronized void saidKept(Context app)
     {
         if (!WakeAlarms.unlocked(app))
             return;

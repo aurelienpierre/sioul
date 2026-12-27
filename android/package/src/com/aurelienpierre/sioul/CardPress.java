@@ -114,6 +114,10 @@ public final class CardPress extends Service
                 break;
             }
             final String word = NeedNote.word(action);
+            // The needs' card's « Je me lève » while the waking rings: the ring stops first, on this
+            // thread, as the ringer's own button does (review 92 R92-9); a try rings on.
+            if ("up".equals(word) && WakeRinger.ringing() && !WakeRinger.trying())
+                WakeRinger.stop(app, false, false);
             final String key = intent.getStringExtra(NeedNote.KEY);
             final long at = intent.getLongExtra(NeedNote.AT, 0);
             later("need", () -> NeedReceiver.act(app, word, key == null ? "" : key, at));

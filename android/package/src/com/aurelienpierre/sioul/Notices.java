@@ -548,11 +548,11 @@ final class Notices
      * The groups whose summaries Sioul keeps (Android 16): its notices' two,
      * the background service's card's, the time running's, the line of what
      * Sioul holds of other apps' notifications and the notice of people's
-     * messages that waited (HeldNotices). The alarm at
+     * messages that waited (HeldNotices), the needs' card's (NeedNote). The alarm at
      * waking's is left without one: a full-screen alarm while it rings, its
      * "rings again" line a minute after its time at most.
      */
-    static final String[] GROUPS = { GROUP + INFORMATIVE, GROUP + ACTIONABLE, StepService.GROUP, TimeNote.GROUP, SealService.GROUP, HeldNotices.GROUP_HELD, HeldNotices.GROUP_WAITED };
+    static final String[] GROUPS = { GROUP + INFORMATIVE, GROUP + ACTIONABLE, StepService.GROUP, TimeNote.GROUP, SealService.GROUP, HeldNotices.GROUP_HELD, HeldNotices.GROUP_WAITED, NeedNote.GROUP };
 
     /**
      * The channel a group's summary goes to while Android does not show its

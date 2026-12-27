@@ -1102,19 +1102,23 @@ extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativ
 }
 
 // The needs' card in Android's notifications (crates/sioul-app/src/neednote.rs):
-// JSON as NeedNote.java reads it, put up or changed; "" takes it away. Any thread.
-extern "C" void sioul_android_need_note(const char *json)
+// JSON as NeedNote.java reads it, put up or changed; "" takes it away. Whether a
+// card shows now (posted on a channel and with notifications that show it): when
+// not, Rust posts the block's notice at its time as before (review 92 R92-12). Any thread.
+extern "C" bool sioul_android_need_note(const char *json)
 {
     JNIEnv *env = jni();
     const jobject context = appContext.load();
     if (!env || !context || !json)
-        return;
+        return false;
     const LocalFrame frame(env);
-    const jmethodID show = needMethod(env, "show", "(Landroid/content/Context;Ljava/lang/String;)V");
+    const jmethodID show = needMethod(env, "show", "(Landroid/content/Context;Ljava/lang/String;)Z");
     if (!show)
-        return;
-    env->CallStaticVoidMethod(needNote, show, context, javaText(env, json));
-    threw(env);
+        return false;
+    const jboolean shown = env->CallStaticBooleanMethod(needNote, show, context, javaText(env, json));
+    if (threw(env))
+        return false;
+    return shown == JNI_TRUE;
 }
 
 // NeedReceiver.java's side: a button of the needs' card, or the alarm's « Je me lève »,

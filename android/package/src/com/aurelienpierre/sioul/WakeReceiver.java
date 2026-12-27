@@ -84,11 +84,18 @@ public final class WakeReceiver extends BroadcastReceiver
                 WakeAlarms.rang(app, missed);
             }
             WakeAlarms.arm(app, action);
-            // A « Je me lève » pressed before the first unlock: said now, at its minute (NeedReceiver).
-            if (Intent.ACTION_BOOT_COMPLETED.equals(action))
-                app.startService(new Intent(app, CardPress.class).setAction(NeedNote.KEPT));
             // The doses too, once unlocked: a change of zone before the first unlock was handed nothing (the A5 check, L3).
             ask(app, false, action, true);
+            // A « Je me lève » pressed before the first unlock: said now, at its minute (NeedReceiver), in
+            // CardPress, which keeps the process while it is said; after the doses' hand, and never in
+            // its way: a start Android refuses is said in the log, the next press says it (review 92 R92-11).
+            if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+                try {
+                    app.startService(new Intent(app, CardPress.class).setAction(NeedNote.KEPT));
+                } catch (RuntimeException e) {
+                    Log.w(DoseAlarms.TAG, "Needs: the wakings kept wait for the next press", e);
+                }
+            }
             return;
         }
         case Intent.ACTION_MY_PACKAGE_REPLACED:
