@@ -491,6 +491,30 @@ fn turns_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     turns_at(sharing, memory, now_ms, TURNS_SHARED)
 }
 
+/// The record of sleep (`sioul_core::sleep`, health in the plan H6): each
+/// night and nap said by its id (its day and its block), one entry per
+/// field, so that a bedtime said on one device and a waking said on another
+/// are one entry, and a deletion, the removal of a keyed entry, travels.
+static SLEEP_RULES: Rules = Rules { keyed: &[keyed("sleep", &["id"])], whole: &[], local: &[], next: None };
+
+/// The store of the record of sleep, one file a year (`sleep/<year>.toml`).
+pub const SLEEP: &str = "data/sleep/";
+
+/// What a device's entry says once its Sioul has the record of sleep (`devices::Entry::sleep`).
+pub const SLEEP_SHARED: u32 = 1;
+
+/// Whether the record of sleep travels: at least one other device counts
+/// (`present`), and every one of them says in its sealed entry that its Sioul
+/// has the store (`devices::Entry::sleep`), as the turns wait
+/// (`turns_shared`): until then each device keeps the nights and naps said
+/// on it, and an older Sioul (0.6.0 and before), which has no such store,
+/// never holds a record it would keep waiting at every exchange. Once open,
+/// the entries of both merge by their ids.
+fn sleep_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.sleep >= SLEEP_SHARED))
+}
+
 /// Whether every other device that counts (at least one) says the turns'
 /// `level` in its sealed entry.
 fn turns_at(sharing: &Sharing, memory: &Memory, now_ms: i64, level: u32) -> bool {
@@ -1661,6 +1685,9 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // `data/time/`, never in it, so that an older Sioul reads every month of time as
         // before; travels once every other device says it has the store (`turns_shared`).
         folder("time", TURNS, d.join("turns"), Shape::Toml(&TURNS_RULES), &[]),
+        // The record of sleep, one file a year (health in the plan H6): the health part, sealed
+        // with it; travels once every other device says it has the store (`sleep_shared`).
+        folder("health", SLEEP, d.join("sleep"), Shape::Toml(&SLEEP_RULES), &[]),
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
         folder("drafts", INVOICES, d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
@@ -4322,6 +4349,12 @@ struct Memory {
     /// Missing: not yet. An older Sioul writes the memory back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     turns_minutes_open: bool,
+    /// The record of sleep (`SLEEP`) travelled from here once every device
+    /// said it has the store (`sleep_shared`): from then on it stays in this
+    /// device's exchanges, as `turns_open` keeps the turns. Missing: not yet.
+    /// An older Sioul reads a memory with it and writes it back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sleep_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -7981,6 +8014,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if turns && !memory.turns_minutes_open && turns_at(sharing, &memory, now_ms, TURNS_MINUTES) {
         memory.turns_minutes_open = true;
     }
+    let sleep = stores.iter().any(|s| s.name == SLEEP);
+    if sleep && !memory.sleep_open && sleep_shared(sharing, &memory, now_ms) {
+        memory.sleep_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -8005,6 +8042,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == APART && !memory.apart_open)
             || (s.name == BACKGROUND && !memory.background_open)
             || (s.name == TURNS && !(memory.turns_open && memory.turns_minutes_open))
+            || (s.name == SLEEP && !memory.sleep_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

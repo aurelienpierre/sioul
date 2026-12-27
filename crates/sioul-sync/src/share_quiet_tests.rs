@@ -1992,6 +1992,58 @@ fn the_turns_wait_for_a_device_that_has_the_store() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The record of sleep (`SLEEP`, health in the plan H6): kept on each device
+/// while one of them has no such store (an older Sioul never holds a record it
+/// would keep waiting, and nothing of it reaches that device); once every
+/// device says it has it, a bedtime said on one and a waking said on the other
+/// are one entry, and an entry deleted on one leaves the other.
+#[test]
+fn the_record_of_sleep_waits_for_a_device_that_has_it() {
+    use sioul_core::sleep::{Entry, NIGHT, all_in, delete_in, write_said_in};
+    let base = scratch("sleep-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.sleep = SLEEP_SHARED;
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let dir = |c: &Computer| c.roots.data.join("sleep");
+    let night = |down: &str, up: &str| Entry { id: "2026-12-14-night".into(), kind: NIGHT.into(), day: "2026-12-14".into(), down: down.into(), up: up.into(), ..Entry::default() };
+    let held = |c: &Computer| all_in(&dir(c)).into_iter().map(|e| (e.id, e.down, e.up)).collect::<Vec<_>>();
+    // The bedtime said on the desk, the waking on the phone, each as its statement writes it.
+    write_said_in(&dir(&desk), &night("2026-12-14T23:10:00+01:00", ""), &["down"]).unwrap();
+    write_said_in(&dir(&phone), &night("", "2026-12-15T07:05:00+01:00"), &["up"]).unwrap();
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let one = |down: &str, up: &str| vec![("2026-12-14-night".to_string(), down.to_string(), up.to_string())];
+    assert_eq!(held(&desk), one("2026-12-14T23:10:00+01:00", ""), "the desk keeps its own while the phone has no store");
+    assert_eq!(held(&phone), one("", "2026-12-15T07:05:00+01:00"), "nothing travels to a device without the store");
+    // The phone updated: its entry says it has the store; the next exchanges make one entry of both.
+    entry(&phone, &folder, &key, |e| e.sleep = SLEEP_SHARED);
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c), one("2026-12-14T23:10:00+01:00", "2026-12-15T07:05:00+01:00"), "{}: one entry", c.id);
+    }
+    // Deleted on the phone: gone from both, and the days' file cleared does not bring it back.
+    let days = phone.roots.data.join("health-days.toml");
+    delete_in(&dir(&phone), &days, "2026-12-14-night", jiff::civil::date(2026, 12, 15)).unwrap().expect("there");
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert!(held(c).is_empty(), "{}: the deletion travels", c.id);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

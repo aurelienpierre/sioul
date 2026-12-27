@@ -253,6 +253,14 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub turns: u32,
+    /// Whether its Sioul has the record of sleep (`share::SLEEP`,
+    /// `sioul_core::sleep`): 1 from a build that has it (0.6.1), 0 from an
+    /// older one, which keeps none. The store travels only once every other
+    /// device that counts says 1 (`share::sleep_shared`), as the turns do. An
+    /// older Sioul reads the entry as before, the field unknown to it passed
+    /// over.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sleep: u32,
     /// Whether its Sioul has the stores of your answers kept on every device
     /// (`share::UNSUBSCRIBED`, the lists you left; `share::SET_ASIDE`, the
     /// conflicts set aside): 1 from a build that has them (the sync audit of
