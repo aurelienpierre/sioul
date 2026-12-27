@@ -85,7 +85,7 @@ msgstr "Les noms viennent d’abord, avec une ligne sous chacun, et un champ de 
 #. paragraph
 #: docs/guide/contacts.md:29
 msgid "The page's head is the one every page has: the tabs **List** and **Map**, with ⋮ (**Find duplicates**, **Import…**, **Select**) and ⚙ at their right; then one line: the search, **Address books** (ticked together, once you have more than one), **Group** (ticked together: a card in any one of those ticked shows, **In no group** adds the cards in none), **More criteria…** (whether a card has or lacks a phone number, an e-mail address, a postal address or a title, Mr, Mrs…, and how many show: \"132 of 840\"), and the order, **By name** or **By modification** (when each card was last changed, as its file says; a card that says nothing comes last). Each is kept on this device until you change it; a filter set says its value. **Show all** takes the filters off; the search stays until you clear it, and is never kept on disk. On a phone, and beside an open card, the filters fold behind one **Filters** button, which says how many are set (\"Filters (2)\")."
-msgstr "L’en-tête de la page est celui de chaque page : les onglets **Liste** et **Carte**, avec ⋮ (**Chercher les doublons**, **Importer…**, **Sélectionner**) et ⚙ à leur droite ; puis une seule ligne : la recherche, **Carnets** (cochés ensemble, dès que vous en avez plus d’un), **Groupe** (cochés ensemble : une fiche dans l’un quelconque de ceux cochés se montre, **Dans aucun groupe** ajoute les fiches qui n’en ont aucun), **Plus de critères…** (si une fiche a ou n’a pas de numéro de téléphone, d’adresse électronique, d’adresse postale ou de civilité, M., Mme…, et combien se montrent : « 132 sur 840 »), et l’ordre, **Par nom** ou **Par modification** (quand chaque fiche a changé pour la dernière fois, comme le dit son fichier ; une fiche qui n’en dit rien vient à la fin). Chacun est gardé sur cet appareil jusqu’à ce que vous le changiez ; un filtre mis dit sa valeur. **Tout montrer** retire les filtres ; la recherche reste jusqu’à ce que vous l’effaciez, et n’est jamais gardée sur le disque. Sur un téléphone, et à côté d’une fiche ouverte, les filtres se replient derrière un seul bouton **Filtres**, qui dit combien sont mis (« Filtres (2) »)."
+msgstr "L’en-tête de la page est celui de chaque page : les onglets **Liste** et **Carte**, avec ⋮ (**Chercher les doublons**, **Importer…**, **Sélectionner**) et ⚙ à leur droite ; puis une seule ligne : la recherche, **Carnets** (cochés ensemble, dès que vous en avez plus d’un), **Groupe** (cochés ensemble : une fiche dans l’un quelconque de ceux cochés se montre, **Dans aucun groupe** ajoute les fiches qui n’en ont aucun), **Plus de critères…** (si une fiche a ou n’a pas de numéro de téléphone, d’adresse électronique, d’adresse postale ou de civilité, M., Mme…, et combien se montrent : « 132 sur 840 »), et l’ordre, **Par nom** ou **Par modification** (quand chaque fiche a changé pour la dernière fois, comme le dit son fichier ; une fiche qui n’en dit rien vient à la fin). Chacun est gardé sur cet appareil jusqu’à ce que vous le changiez ; un filtre mis dit sa valeur. **Tout montrer** retire les filtres ; la recherche reste jusqu’à ce que vous l’effaciez, et n’est jamais gardée sur le disque. Sur un téléphone, et à côté d’une fiche ouverte, les filtres se replient derrière un seul bouton **Filtres**, qui dit combien sont mis (« Filtres (2) »)."
 
 #. paragraph
 #: docs/guide/contacts.md:31
@@ -480,7 +480,7 @@ msgstr "Plusieurs contacts à la fois"
 #. paragraph
 #: docs/guide/contacts.md:150
 msgid "**Select**, in the head's ⋮, gives each row a box; **Select the 132 shown** takes all that the filters show. Another filter or another search keeps ticked only the cards still shown, and **Done** puts the boxes away. On a phone, the bar keeps to one row: the count is itself a box, which takes all that the filters show, or none once they are all ticked. Then **With them…**:"
-msgstr "**Sélectionner**, dans le ⋮ de l’en-tête, donne une case à chaque ligne ; **Sélectionner les 132 montrés** prend tout ce que montrent les filtres. Un autre filtre ou une autre recherche ne laisse cochées que les fiches encore montrées, et **Terminé** range les cases. Sur un téléphone, la barre tient en une ligne : le compte est lui-même une case, qui prend tout ce que montrent les filtres, ou rien une fois tous cochés. Puis **Avec eux…** :"
+msgstr "**Sélectionner**, dans le ⋮ de l’en-tête, donne une case à chaque ligne ; **Sélectionner les 132 montrés** prend tout ce que montrent les filtres. Un autre filtre ou une autre recherche ne laisse cochées que les fiches encore montrées, et **Terminé** range les cases. Sur un téléphone, la barre tient en une ligne : le compte est lui-même une case, qui prend tout ce que montrent les filtres, ou rien une fois tous cochés. Puis **Avec eux…** :"
 
 #. item
 #: docs/guide/contacts.md:152
@@ -520,7 +520,7 @@ msgstr "Importer des contacts"
 #. paragraph
 #: docs/guide/contacts.md:162
 msgid "**Import…**, in the head's ⋮, reads a vCard file (`.vcf`, as Google, a phone or a Nextcloud writes it) or a CSV file (`.csv`, as a spreadsheet or an address book exports it). On a computer, a `.vcf` file opened with Sioul goes to the same window (a `.csv` file through \"Open with\"). On Android, **Import…** takes the file from wherever Android's file chooser reaches (Sioul reads a copy Android hands it, removed once read); opening the file with Sioul from where it is (Files, a message) works too. The file is read on this device; nothing is sent anywhere. A file of more than 32 MB is not read. The window says how it read it: its encoding, and any limit reached (20,000 cards or rows, 200 columns, a card of more than 2 MB, a cell of more than 64 KB), a quote never closed, a row with more cells than columns, each in a sentence."
-msgstr "**Importer…**, dans le ⋮ de l’en-tête, lit un fichier vCard (`.vcf`, comme l’écrivent Google, un téléphone ou un Nextcloud) ou un fichier CSV (`.csv`, comme l’exporte un tableur ou un carnet d’adresses). Sur un ordinateur, un fichier `.vcf` ouvert avec Sioul arrive dans la même fenêtre (un fichier `.csv` par « Ouvrir avec »). Sur Android, **Importer…** prend le fichier partout où va le sélecteur de fichiers d’Android (Sioul lit une copie qu’Android lui donne, retirée une fois lue) ; ouvrir le fichier avec Sioul depuis l’endroit où il est (Fichiers, un message) marche aussi. Le fichier est lu sur cet appareil ; rien n’est envoyé nulle part. Un fichier de plus de 32 Mo n’est pas lu. La fenêtre dit comment elle l’a lu : son encodage, et chaque limite atteinte (20 000 fiches ou lignes, 200 colonnes, une fiche de plus de 2 Mo, une cellule de plus de 64 Ko), un guillemet jamais fermé, une ligne avec plus de cellules que de colonnes, chacun en une phrase."
+msgstr "**Importer…**, dans le ⋮ de l’en-tête, lit un fichier vCard (`.vcf`, comme l’écrivent Google, un téléphone ou un Nextcloud) ou un fichier CSV (`.csv`, comme l’exporte un tableur ou un carnet d’adresses). Sur un ordinateur, un fichier `.vcf` ouvert avec Sioul arrive dans la même fenêtre (un fichier `.csv` par « Ouvrir avec »). Sur Android, **Importer…** prend le fichier partout où va le sélecteur de fichiers d’Android (Sioul lit une copie qu’Android lui donne, retirée une fois lue) ; ouvrir le fichier avec Sioul depuis l’endroit où il est (Fichiers, un message) marche aussi. Le fichier est lu sur cet appareil ; rien n’est envoyé nulle part. Un fichier de plus de 32 Mo n’est pas lu. La fenêtre dit comment elle l’a lu : son encodage, et chaque limite atteinte (20 000 fiches ou lignes, 200 colonnes, une fiche de plus de 2 Mo, une cellule de plus de 64 Ko), un guillemet jamais fermé, une ligne avec plus de cellules que de colonnes, chacun en une phrase."
 
 #. item
 #: docs/guide/contacts.md:164
@@ -555,7 +555,7 @@ msgstr "Les doublons"
 #. paragraph
 #: docs/guide/contacts.md:173
 msgid "**Find duplicates**, in the head's ⋮, looks for two things, and changes nothing until you click:"
-msgstr "**Chercher les doublons**, dans le ⋮ de l’en-tête, cherche deux choses, et ne change rien avant votre clic :"
+msgstr "**Chercher les doublons**, dans le ⋮ de l’en-tête, cherche deux choses, et ne change rien avant votre clic :"
 
 #. item
 #: docs/guide/contacts.md:175
@@ -595,7 +595,7 @@ msgstr "La carte"
 #. paragraph
 #: docs/guide/contacts.md:187
 msgid "The tab **Map** shows everyone with a postal address on one map, a pin each; a pin opens the card, and the tab **List** brings the list back."
-msgstr "L’onglet **Carte** montre sur une seule carte toutes les personnes qui ont une adresse postale, une épingle chacune ; une épingle ouvre la fiche, et l’onglet **Liste** ramène la liste."
+msgstr "L’onglet **Carte** montre sur une seule carte toutes les personnes qui ont une adresse postale, une épingle chacune ; une épingle ouvre la fiche, et l’onglet **Liste** ramène la liste."
 
 #. paragraph
 #: docs/guide/contacts.md:189

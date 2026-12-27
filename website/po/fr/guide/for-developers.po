@@ -36,12 +36,12 @@ msgstr "La mise en place, une fois"
 #. item
 #: docs/guide/for-developers.md:13
 msgid "**The GitHub extension, with a token that reads.** In **Settings ▸ Extensions**, GitHub's line: **Enable**, then **Sign in…**. **Make one on github.com** opens GitHub's page with its rights filled in (issues, pull requests and metadata, read only, for a year); choose the repositories, all of yours or some, make the token, and paste it into Sioul's form. It stays in your system's keyring. When it ends, GitHub refuses it, Sioul says so, and a new one goes in the same place. If you used Sioul's own GitHub connector (Sioul 0.1.0), **Enable** moves your list and your token, binding the same tasks rather than copying them. [Extensions](settings.md#extensions)"
-msgstr "**L’extension GitHub, avec un jeton qui lit.** Dans **Réglages ▸ Extensions**, la ligne de GitHub : **Activer**, puis **Se connecter…**. **En créer un sur github.com** ouvre la page de GitHub avec ses droits remplis (tickets, pull requests et métadonnées, en lecture seule, pour un an) ; choisissez les dépôts, tous les vôtres ou certains, créez le jeton, et collez-le dans le formulaire de Sioul. Il reste dans le trousseau de votre système. Quand il prend fin, GitHub le refuse, Sioul le dit, et un nouveau va au même endroit. Si vous utilisiez le connecteur GitHub propre à Sioul (Sioul 0.1.0), **Activer** déplace votre liste et votre jeton, en reliant les mêmes tâches au lieu de les copier. [Extensions](settings.md#extensions)"
+msgstr "**L’extension GitHub, avec un jeton qui lit.** Dans **Réglages ▸ Extensions**, la ligne de GitHub : **Activer**, puis **Se connecter…**. **En créer un sur github.com** ouvre la page de GitHub avec ses droits remplis (tickets, pull requests et métadonnées, en lecture seule, pour un an) ; choisissez les dépôts, tous les vôtres ou certains, créez le jeton, et collez-le dans le formulaire de Sioul. Il reste dans le trousseau de votre système. Quand il prend fin, GitHub le refuse, Sioul le dit, et un nouveau va au même endroit. Si vous utilisiez le connecteur GitHub propre à Sioul (Sioul 0.1.0), **Activer** déplace votre liste et votre jeton, en reliant les mêmes tâches au lieu de les copier. [Extensions](settings.md#extensions)"
 
 #. item
 #: docs/guide/for-developers.md:14
 msgid "**What comes.** Four sets, each brought only when you give it a task list on the extension's line: **Assigned to you**, **Reviews asked of you**, **Opened by you**, **Mentioning you**; a set without a list stays **Not brought**. They are refreshed with the other extensions, and soon after GitHub's own notification mail arrives. A list counts as work if you set it so: its tasks then come in your working hours."
-msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vous lui donnez une liste de tâches sur la ligne de l’extension : **Qui vous sont attribués**, **Relectures qui vous sont demandées**, **Ouverts par vous**, **Qui vous mentionnent** ; un ensemble sans liste reste **Pas apporté**. Ils sont mis à jour avec les autres extensions, et peu après l’arrivée des courriels de notification de GitHub. Une liste compte comme du travail si vous la réglez ainsi : ses tâches viennent alors à vos heures de travail."
+msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vous lui donnez une liste de tâches sur la ligne de l’extension : **Qui vous sont attribués**, **Relectures qui vous sont demandées**, **Ouverts par vous**, **Qui vous mentionnent** ; un ensemble sans liste reste **Pas apporté**. Ils sont mis à jour avec les autres extensions, et peu après l’arrivée des courriels de notification de GitHub. Une liste compte comme du travail si vous la réglez ainsi : ses tâches viennent alors à vos heures de travail."
 
 #. item
 #: docs/guide/for-developers.md:15
@@ -71,7 +71,7 @@ msgstr "**À vous** : une date, une durée, des étapes, un type, un projet, d
 #. item
 #: docs/guide/for-developers.md:22
 msgid "**No longer yours** (unassigned, the review given): it is dropped here once, never deleted, and never disappears without a trace."
-msgstr "**Plus à vous** (plus attribué, la relecture donnée) : il est abandonné ici une fois, jamais supprimé, et ne disparaît jamais sans trace."
+msgstr "**Plus à vous** (plus attribué, la relecture donnée) : il est abandonné ici une fois, jamais supprimé, et ne disparaît jamais sans trace."
 
 #. item
 #: docs/guide/for-developers.md:23

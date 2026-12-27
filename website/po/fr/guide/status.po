@@ -21,7 +21,7 @@ msgstr "Ce qui est construit, et jusqu’où c’est essayé"
 #. paragraph
 #: docs/guide/status.md:7
 msgid "This guide describes Sioul as it is being developed (the code on `main`). The version you can download is the latest one on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest). This page was checked against **0.4.0, published on 10 December 2026**: on that day, `main` held 20 commits that 0.4.0 does not have, which [Since 0.4.0](#since-0-4-0) lists; later versions hold them. This page says, for each significant part of Sioul, where it stands:"
-msgstr "Ce guide décrit Sioul tel qu’il se développe (le code de `main`). La version que vous pouvez télécharger est la dernière de [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest). Cette page a été vérifiée avec **la 0.4.0, publiée le 10 décembre 2026** : ce jour-là, `main` avait 20 commits que la 0.4.0 n’a pas, que [Depuis la 0.4.0](#since-0-4-0) liste ; les versions suivantes les ont. Cette page dit, pour chaque partie importante de Sioul, où elle en est :"
+msgstr "Ce guide décrit Sioul tel qu’il se développe (le code de `main`). La version que vous pouvez télécharger est la dernière de [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest). Cette page a été vérifiée avec **la 0.4.0, publiée le 10 décembre 2026** : ce jour-là, `main` avait 20 commits que la 0.4.0 n’a pas, que [Depuis la 0.4.0](#since-0-4-0) liste ; les versions suivantes les ont. Cette page dit, pour chaque partie importante de Sioul, où elle en est :"
 
 #. item
 #: docs/guide/status.md:9
@@ -1029,7 +1029,7 @@ msgstr "Les tickets et les pull requests de [GitHub](for-developers.md) comme t�
 #: docs/guide/status.md:123
 msgctxt "column: Tried for real"
 msgid "not with GitHub itself; the extension not yet offered in the list"
-msgstr "pas avec GitHub lui-même ; l’extension pas encore proposée dans la liste"
+msgstr "pas avec GitHub lui-même ; l’extension pas encore proposée dans la liste"
 
 #. cell
 #: docs/guide/status.md:123

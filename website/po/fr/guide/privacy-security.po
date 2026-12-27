@@ -442,7 +442,7 @@ msgstr "Les résultats sont gardés avec le courriel, sous un nom que seule votr
 #. paragraph
 #: docs/guide/privacy-security.md:119
 msgid "**Old mail is never taken for a forgery.** Keys change and servers move: a message checked long after it arrived (more than a week; a first sync of old mail, a message moved) may no longer verify, though nothing in it changed. Such a late check keeps only what passes; what your provider recorded when the message arrived, and Sioul's own check at arrival, count for the rest. A later check can confirm a message, never condemn it."
-msgstr "**Un ancien courriel n’est jamais pris pour un faux.** Les clés changent et les serveurs déménagent : un courriel vérifié longtemps après son arrivée (plus d’une semaine ; une première synchronisation d’anciens courriels, un courriel déplacé) peut ne plus se vérifier, alors que rien n’y a changé. Une vérification aussi tardive ne garde que ce qui réussit ; ce que votre fournisseur a consigné à l’arrivée du courriel, et la vérification de Sioul à l’arrivée, comptent pour le reste. Une vérification plus tardive peut confirmer un courriel, jamais le condamner."
+msgstr "**Un ancien courriel n’est jamais pris pour un faux.** Les clés changent et les serveurs déménagent : un courriel vérifié longtemps après son arrivée (plus d’une semaine ; une première synchronisation d’anciens courriels, un courriel déplacé) peut ne plus se vérifier, alors que rien n’y a changé. Une vérification aussi tardive ne garde que ce qui réussit ; ce que votre fournisseur a consigné à l’arrivée du courriel, et la vérification de Sioul à l’arrivée, comptent pour le reste. Une vérification plus tardive peut confirmer un courriel, jamais le condamner."
 
 #. paragraph
 #: docs/guide/privacy-security.md:121

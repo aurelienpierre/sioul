@@ -290,7 +290,7 @@ msgstr "Linux (AppImage, Flatpak), Windows 10 et 11, macOS 13 et suivants ; An
 #: docs/guide/compatibility.md:33
 msgctxt "column: How sure"
 msgid "Linux in daily use; Windows built and tested by GitHub and run by a person with the extensions; macOS built and tested by GitHub, not yet run by a person; Android in daily use on one phone, with fewer parts ([Platform limits](#platform-limits))"
-msgstr "Linux utilisé chaque jour ; Windows construit et testé par GitHub et lancé par une personne avec les extensions ; macOS construit et testé par GitHub, pas encore lancé par une personne ; Android utilisé chaque jour sur un téléphone, avec moins de parties ([Les limites selon le système](#platform-limits))"
+msgstr "Linux utilisé chaque jour ; Windows construit et testé par GitHub et lancé par une personne avec les extensions ; macOS construit et testé par GitHub, pas encore lancé par une personne ; Android utilisé chaque jour sur un téléphone, avec moins de parties ([Les limites selon le système](#platform-limits))"
 
 #. heading
 #: docs/guide/compatibility.md:35
@@ -336,7 +336,7 @@ msgstr "la même fenêtre que sous Linux ; sous Windows, la fenêtre fermée, 
 #: docs/guide/compatibility.md:41
 msgctxt "column: How sure"
 msgid "built and tested by GitHub at each change; Windows **run by a person** (the Planity and Skolengo extensions, late November and December 2026), macOS **not yet**; the antivirus on Windows built, never run there"
-msgstr "construits et testés par GitHub à chaque changement ; Windows **lancé par une personne** (les extensions Planity et Skolengo, fin novembre et décembre 2026), macOS **pas encore** ; l’antivirus sous Windows construit, jamais lancé là"
+msgstr "construits et testés par GitHub à chaque changement ; Windows **lancé par une personne** (les extensions Planity et Skolengo, fin novembre et décembre 2026), macOS **pas encore** ; l’antivirus sous Windows construit, jamais lancé là"
 
 #. cell
 #: docs/guide/compatibility.md:42
@@ -860,7 +860,7 @@ msgstr "Ce que font les autres programmes (lu, signalé, déplacé, supprimé) r
 #. item
 #: docs/guide/compatibility.md:83
 msgid "Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. The computer you are using does it at once. The rest of the time, while a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you used last, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client))."
-msgstr "Vos filtres et votre propre filtre à indésirables trient la boîte de réception sur le serveur : les autres programmes la trouvent triée. L’ordinateur dont vous vous servez trie tout de suite. Le reste du temps, tant qu’un téléphone reste à jour en arrière-plan, c’est lui qui trie, tous les quarts d’heure, et toutes les heures la nuit ; sinon, l’ordinateur dont vous vous êtes servi en dernier, tant que Sioul ou `sioul watch` y tourne ([Comment Sioul est construit](how-it-is-built.md#mail-sorted-for-every-client))."
+msgstr "Vos filtres et votre propre filtre à indésirables trient la boîte de réception sur le serveur : les autres programmes la trouvent triée. L’ordinateur dont vous vous servez trie tout de suite. Le reste du temps, tant qu’un téléphone reste à jour en arrière-plan, c’est lui qui trie, tous les quarts d’heure, et toutes les heures la nuit ; sinon, l’ordinateur dont vous vous êtes servi en dernier, tant que Sioul ou `sioul watch` y tourne ([Comment Sioul est construit](how-it-is-built.md#mail-sorted-for-every-client))."
 
 #. item
 #: docs/guide/compatibility.md:84
@@ -2706,7 +2706,7 @@ msgstr "Courriels triés sur le serveur"
 #: docs/guide/compatibility.md:235
 msgctxt "column: Linux"
 msgid "at once while you use Sioul there; else while Sioul or `sioul watch` runs, unless a phone does it"
-msgstr "tout de suite pendant que vous vous servez de Sioul sur cet ordinateur ; sinon tant que Sioul ou `sioul watch` tourne, sauf si un téléphone s’en charge"
+msgstr "tout de suite pendant que vous vous servez de Sioul sur cet ordinateur ; sinon tant que Sioul ou `sioul watch` tourne, sauf si un téléphone s’en charge"
 
 #. cell
 #: docs/guide/compatibility.md:235 docs/guide/compatibility.md:238
@@ -2718,7 +2718,7 @@ msgstr "de même"
 #: docs/guide/compatibility.md:235
 msgctxt "column: Android"
 msgid "every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone while you are away from them"
-msgstr "tous les quarts d’heure, et toutes les heures la nuit, tant que le téléphone partage et reste à jour en arrière-plan ; vos ordinateurs le lui laissent quand vous n’êtes pas devant eux"
+msgstr "tous les quarts d’heure, et toutes les heures la nuit, tant que le téléphone partage et reste à jour en arrière-plan ; vos ordinateurs le lui laissent quand vous n’êtes pas devant eux"
 
 #. cell
 #: docs/guide/compatibility.md:236
@@ -2884,7 +2884,7 @@ msgstr "Déplacer le dossier de partage sous Windows"
 #. paragraph
 #: docs/guide/compatibility.md:247
 msgid "While Sioul runs, in its window or in the notification area, Windows refuses to rename or move the sharing folder, or a folder that holds it, and says that a file in it is open: Sioul watches its folders to see their changes at once, and Windows allows no rename above a folder being watched. Quit Sioul first (its icon in the notification area ▸ Quit Sioul), move the folder, then start Sioul again."
-msgstr "Tant que Sioul tourne, dans sa fenêtre ou dans la zone de notification, Windows refuse de renommer ou de déplacer le dossier de partage, ou un dossier qui le contient, et dit qu’un fichier y est ouvert : Sioul surveille ses dossiers pour voir leurs changements aussitôt, et Windows ne permet aucun renommage au-dessus d’un dossier surveillé. Quittez d’abord Sioul (son icône dans la zone de notification ▸ Quitter Sioul), déplacez le dossier, puis relancez Sioul."
+msgstr "Tant que Sioul tourne, dans sa fenêtre ou dans la zone de notification, Windows refuse de renommer ou de déplacer le dossier de partage, ou un dossier qui le contient, et dit qu’un fichier y est ouvert : Sioul surveille ses dossiers pour voir leurs changements aussitôt, et Windows ne permet aucun renommage au-dessus d’un dossier surveillé. Quittez d’abord Sioul (son icône dans la zone de notification ▸ Quitter Sioul), déplacez le dossier, puis relancez Sioul."
 
 #. heading
 #: docs/guide/compatibility.md:249
@@ -3000,7 +3000,7 @@ msgstr ""
 #. paragraph
 #: docs/guide/compatibility.md:278
 msgid "Every line goes to `sioul.log`, the window's `qml:` lines too; web pages' console lines (`js:`: sign-in pages, captured sites) stay out, as they do without these settings. Started with its error output sent to a file of your own (`2> sioul-err.txt`, or `Start-Process … -RedirectStandardError`), Sioul writes there instead of `sioul.log`, the window's lines included. A new or empty file gets the UTF-8 mark too, so Notepad and `Get-Content` show its accents as written; a file that already holds lines (`2>>`) does not: read it with `Get-Content -Encoding UTF8`."
-msgstr "Chaque ligne va dans `sioul.log`, celles de la fenêtre (`qml:`) aussi ; les lignes de console des pages web (`js:` : pages de connexion, sites capturés) restent dehors, comme sans ces réglages. Lancé avec sa sortie d’erreur envoyée dans un fichier à vous (`2> sioul-err.txt`, ou `Start-Process … -RedirectStandardError`), Sioul écrit là plutôt que dans `sioul.log`, les lignes de la fenêtre comprises. Un fichier nouveau ou vide reçoit lui aussi la marque UTF-8 : le Bloc-notes et `Get-Content` montrent ses accents tels qu’ils sont écrits ; un fichier qui contient déjà des lignes (`2>>`) ne la reçoit pas : lisez-le avec `Get-Content -Encoding UTF8`."
+msgstr "Chaque ligne va dans `sioul.log`, celles de la fenêtre (`qml:`) aussi ; les lignes de console des pages web (`js:` : pages de connexion, sites capturés) restent dehors, comme sans ces réglages. Lancé avec sa sortie d’erreur envoyée dans un fichier à vous (`2> sioul-err.txt`, ou `Start-Process … -RedirectStandardError`), Sioul écrit là plutôt que dans `sioul.log`, les lignes de la fenêtre comprises. Un fichier nouveau ou vide reçoit lui aussi la marque UTF-8 : le Bloc-notes et `Get-Content` montrent ses accents tels qu’ils sont écrits ; un fichier qui contient déjà des lignes (`2>>`) ne la reçoit pas : lisez-le avec `Get-Content -Encoding UTF8`."
 
 #. paragraph
 #: docs/guide/compatibility.md:280
@@ -3075,7 +3075,7 @@ msgstr "Bitwarden sur votre propre serveur ou Vaultwarden."
 #. item
 #: docs/guide/compatibility.md:298
 msgid "macOS, run by a person; Windows beyond the extensions."
-msgstr "macOS, lancé par une personne ; Windows au-delà des extensions."
+msgstr "macOS, lancé par une personne ; Windows au-delà des extensions."
 
 #. item
 #: docs/guide/compatibility.md:299

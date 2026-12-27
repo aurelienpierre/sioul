@@ -475,7 +475,7 @@ msgstr "Elles vont dans la liste que vous choisissez sous **Les démarches vont 
 #. paragraph
 #: docs/guide/health.md:167
 msgid "Only the errands Sioul makes are errands: Sioul marks each task it makes for a prescription, and remembers it. A task you tag \"health\" yourself, or title \"Pharmacy: …\", stays your own task: the agenda shows it by its own title, and rules and an AI agent treat it as any other task."
-msgstr "Seules les démarches que Sioul fait sont des démarches : Sioul marque chaque tâche qu’il fait pour une ordonnance, et s’en souvient. Une tâche à laquelle vous donnez vous-même la catégorie « santé », ou que vous intitulez « Pharmacie : … », reste la vôtre : l’agenda la montre sous son propre titre, et les règles comme un agent IA la traitent comme toute autre tâche."
+msgstr "Seules les démarches que Sioul fait sont des démarches : Sioul marque chaque tâche qu’il fait pour une ordonnance, et s’en souvient. Une tâche à laquelle vous donnez vous-même la catégorie « santé », ou que vous intitulez « Pharmacie : … », reste la vôtre : l’agenda la montre sous son propre titre, et les règles comme un agent IA la traitent comme toute autre tâche."
 
 #. title
 #: docs/guide/health.md:169

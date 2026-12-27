@@ -91,7 +91,7 @@ msgstr "**Sur chaque page**, le ⚙ au bout de la première ligne contient les r
 #. paragraph
 #: docs/guide/first-steps.md:33
 msgid "**A card** shows one thing: a message, a note, a task, an appointment, a contact, a bookmark, a supply. It closes with the **✕** at its top right, or with Escape and Back. Its foot holds that thing's own actions only, and a card that has none gives its whole height to what it shows."
-msgstr "**Une fiche** montre une seule chose : un courriel, une note, une tâche, un rendez-vous, un contact, un signet, un stock. Elle se ferme par le **✕** en haut à droite, ou avec Échap et Retour. Son pied ne porte que les actions propres à cette chose, et une fiche qui n’en a aucune donne toute sa hauteur à ce qu’elle montre."
+msgstr "**Une fiche** montre une seule chose : un courriel, une note, une tâche, un rendez-vous, un contact, un signet, un stock. Elle se ferme par le **✕** en haut à droite, ou avec Échap et Retour. Son pied ne porte que les actions propres à cette chose, et une fiche qui n’en a aucune donne toute sa hauteur à ce qu’elle montre."
 
 #. heading
 #: docs/guide/first-steps.md:35
@@ -226,7 +226,7 @@ msgstr "Envoyer, dans la fenêtre de rédaction"
 #. paragraph
 #: docs/guide/first-steps.md:51
 msgid "**In a list** (the Porch, Mail's messages, the Agenda's What comes, Tasks, Contacts, Notes), Tab reaches a row, then the row's own buttons. The arrows go from row to row without stopping on those buttons, a Porch section's title included, and a screen reader says each row in words as the focus lands on it (on the Porch: who, what and when). In these lists no letter or digit does anything, whatever the keyboard's layout."
-msgstr "**Dans une liste** (le Porche, les courriels des Courriels, Ce qui vient dans l’Agenda, les Tâches, les Contacts, les Notes), Tab atteint une ligne, puis les boutons propres à la ligne. Les flèches vont de ligne en ligne sans s’arrêter sur ces boutons, le titre d’une section du Porche compris, et un lecteur d’écran dit chaque ligne en mots quand le focus s’y pose (sur le Porche : qui, quoi et quand). Dans ces listes, aucune lettre ni aucun chiffre n’a d’effet, quelle que soit la disposition du clavier."
+msgstr "**Dans une liste** (le Porche, les courriels des Courriels, Ce qui vient dans l’Agenda, les Tâches, les Contacts, les Notes), Tab atteint une ligne, puis les boutons propres à la ligne. Les flèches vont de ligne en ligne sans s’arrêter sur ces boutons, le titre d’une section du Porche compris, et un lecteur d’écran dit chaque ligne en mots quand le focus s’y pose (sur le Porche : qui, quoi et quand). Dans ces listes, aucune lettre ni aucun chiffre n’a d’effet, quelle que soit la disposition du clavier."
 
 #. cell
 #: docs/guide/first-steps.md:53
@@ -250,7 +250,7 @@ msgstr "++up++ ++down++"
 #: docs/guide/first-steps.md:55
 msgctxt "column: What they do"
 msgid "The row above or below; on the first or the last row, the focus stays where it is"
-msgstr "La ligne au-dessus ou au-dessous ; sur la première ou la dernière ligne, le focus reste où il est"
+msgstr "La ligne au-dessus ou au-dessous ; sur la première ou la dernière ligne, le focus reste où il est"
 
 #. cell
 #: docs/guide/first-steps.md:56
@@ -286,7 +286,7 @@ msgstr "++space++ ou ++enter++"
 #: docs/guide/first-steps.md:58
 msgctxt "column: What they do"
 msgid "Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it"
-msgstr "Ouvre la ligne : un courriel, la fiche d’un rendez-vous, un contact, une note, le détail d’une tâche ; sur le titre d’une section du Porche, la plie ou la déplie"
+msgstr "Ouvre la ligne : un courriel, la fiche d’un rendez-vous, un contact, une note, le détail d’une tâche ; sur le titre d’une section du Porche, la plie ou la déplie"
 
 #. cell
 #: docs/guide/first-steps.md:59

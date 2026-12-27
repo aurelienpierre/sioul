@@ -71,7 +71,7 @@ msgstr "Si Sioul s’arrêtait demain, vos courriels, votre agenda, vos contacts
 #. paragraph
 #: docs/guide/without-sioul.md:21
 msgid "Which apps read and write each kind of thing Sioul keeps, on Windows, Linux, macOS, iOS and Android, and what to know before editing the same items elsewhere: [Every app that reads what you keep](every-app.md)."
-msgstr "Quelles applications lisent et écrivent chaque chose que Sioul garde, sur Windows, Linux, macOS, iOS et Android, et ce qu’il faut savoir avant de modifier les mêmes éléments ailleurs : [Toutes les applications qui lisent ce que vous gardez](every-app.md)."
+msgstr "Quelles applications lisent et écrivent chaque chose que Sioul garde, sur Windows, Linux, macOS, iOS et Android, et ce qu’il faut savoir avant de modifier les mêmes éléments ailleurs : [Toutes les applications qui lisent ce que vous gardez](every-app.md)."
 
 #. heading
 #: docs/guide/without-sioul.md:23

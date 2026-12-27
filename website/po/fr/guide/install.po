@@ -339,7 +339,7 @@ msgstr "Mesuré les 7 et 8 novembre 2026, en usage quotidien, avec les applicati
 #. paragraph
 #: docs/guide/install.md:56
 msgid "**On a laptop with 8 cores**, Sioul's window open for 17 hours, its processor time over its whole life (`ps`):"
-msgstr "**Sur un ordinateur portable à 8 cœurs**, la fenêtre de Sioul ouverte 17 heures, son temps de processeur sur toute sa vie (`ps`) :"
+msgstr "**Sur un ordinateur portable à 8 cœurs**, la fenêtre de Sioul ouverte 17 heures, son temps de processeur sur toute sa vie (`ps`) :"
 
 #. cell
 #: docs/guide/install.md:58 docs/guide/install.md:94
@@ -464,7 +464,7 @@ msgstr "5,2 Go"
 #. paragraph
 #: docs/guide/install.md:65
 msgid "Memory is summed over each app's processes; pages they share are counted in each, which favours Sioul's single process a little."
-msgstr "La mémoire est additionnée sur les processus de chaque application ; les pages qu’ils partagent sont comptées dans chacun, ce qui avantage un peu le processus unique de Sioul."
+msgstr "La mémoire est additionnée sur les processus de chaque application ; les pages qu’ils partagent sont comptées dans chacun, ce qui avantage un peu le processus unique de Sioul."
 
 #. paragraph
 #: docs/guide/install.md:67
@@ -654,7 +654,7 @@ msgstr "Une moyenne sur toute une journée, à mettre à côté de celle de Sign
 #. paragraph
 #: docs/guide/install.md:92
 msgid "**On a phone** (Android 16, eight efficiency cores, on 5G), 16 hours 20 minutes off its charger, 14 hours 22 minutes of them with the screen off, Android's own estimate (`dumpsys batterystats`):"
-msgstr "**Sur un téléphone** (Android 16, huit cœurs basse consommation, en 5G), 16 heures 20 hors de son chargeur, dont 14 heures 22 écran éteint, d’après l’estimation d’Android lui-même (`dumpsys batterystats`) :"
+msgstr "**Sur un téléphone** (Android 16, huit cœurs basse consommation, en 5G), 16 heures 20 hors de son chargeur, dont 14 heures 22 écran éteint, d’après l’estimation d’Android lui-même (`dumpsys batterystats`) :"
 
 #. cell
 #: docs/guide/install.md:94
@@ -672,7 +672,7 @@ msgstr "Radio mobile tenue active"
 #: docs/guide/install.md:96
 msgctxt "column: App"
 msgid "**Sioul**: mail for several addresses, calendars, contacts, texts and calls, the exchange with the computer"
-msgstr "**Sioul** : le courriel de plusieurs adresses, les agendas, les contacts, les SMS et les appels, l’échange avec l’ordinateur"
+msgstr "**Sioul** : le courriel de plusieurs adresses, les agendas, les contacts, les SMS et les appels, l’échange avec l’ordinateur"
 
 #. cell
 #: docs/guide/install.md:96
@@ -755,7 +755,7 @@ msgstr "234 mAh"
 #. paragraph
 #: docs/guide/install.md:102
 msgid "Sioul used the most of the apps on that phone, since it does the work of several, and stayed under 1 % of the battery for the day. Android's estimate leaves the mobile radio out, and Sioul kept it awake longest: its background step woke the phone about every five minutes. Since 10 November 2026, while nothing happens, no other device of yours is in use, no medicine dose comes within the week and the phone does not screen calls, its looks go to ten minutes, then fifteen, each with its mail: four wakes an hour instead of twelve, by the code's count, to be measured again on the phone."
-msgstr "Sioul a consommé le plus des applications de ce téléphone, puisqu’il fait le travail de plusieurs, et il est resté sous 1 % de la batterie pour la journée. L’estimation d’Android laisse de côté la radio mobile, et c’est Sioul qui l’a tenue éveillée le plus longtemps : son étape d’arrière-plan réveillait le téléphone environ toutes les cinq minutes. Depuis le 10 novembre 2026, tant que rien ne se passe, qu’aucun autre de vos appareils ne sert, qu’aucun médicament n’est prévu dans la semaine et que le téléphone ne filtre pas les appels, ses coups d’œil passent à dix minutes, puis quinze, chacun avec son courriel : quatre réveils par heure au lieu de douze, d’après le compte du code, à mesurer à nouveau sur le téléphone."
+msgstr "Sioul a consommé le plus des applications de ce téléphone, puisqu’il fait le travail de plusieurs, et il est resté sous 1 % de la batterie pour la journée. L’estimation d’Android laisse de côté la radio mobile, et c’est Sioul qui l’a tenue éveillée le plus longtemps : son étape d’arrière-plan réveillait le téléphone environ toutes les cinq minutes. Depuis le 10 novembre 2026, tant que rien ne se passe, qu’aucun autre de vos appareils ne sert, qu’aucun médicament n’est prévu dans la semaine et que le téléphone ne filtre pas les appels, ses coups d’œil passent à dix minutes, puis quinze, chacun avec son courriel : quatre réveils par heure au lieu de douze, d’après le compte du code, à mesurer à nouveau sur le téléphone."
 
 #. paragraph
 #: docs/guide/install.md:104

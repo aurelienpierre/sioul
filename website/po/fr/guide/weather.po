@@ -11,7 +11,7 @@ msgstr ""
 #: docs/guide/weather.md:2
 msgctxt "front:description"
 msgid "The weather and the air quality in Sioul's status line - the weather at a place you choose, now and hour by hour, the air's level beside each hour as an icon, and one line for effort outdoors only when the air, a pollen or desert dust is high; the air turned off in Settings."
-msgstr "La météo et la qualité de l’air dans la ligne d’état de Sioul - le temps qu’il fait en un lieu que vous choisissez, maintenant et heure par heure, le niveau de l’air à côté de chaque heure en icône, et une ligne pour l’effort dehors seulement quand l’air, un pollen ou les poussières du désert sont élevés ; l’air s’éteint dans les Réglages."
+msgstr "La météo et la qualité de l’air dans la ligne d’état de Sioul - le temps qu’il fait en un lieu que vous choisissez, maintenant et heure par heure, le niveau de l’air à côté de chaque heure en icône, et une ligne pour l’effort dehors seulement quand l’air, un pollen ou les poussières du désert sont élevés ; l’air s’éteint dans les Réglages."
 
 #. heading
 #: docs/guide/weather.md:5
@@ -31,17 +31,17 @@ msgstr "La ligne d’état montre le temps qu’il fait en un lieu que vous choi
 #. item
 #: docs/guide/weather.md:10
 msgid "Beside each hour, the air quality as a small icon: one dot for good air, up to six for extremely poor. Point at it, or let a screen reader say it: \"Moderate air\"."
-msgstr "À côté de chaque heure, la qualité de l’air en petite icône : un point pour un air bon, jusqu’à six pour un air extrêmement mauvais. Pointez-la, ou laissez un lecteur d’écran la dire : « Air dégradé »."
+msgstr "À côté de chaque heure, la qualité de l’air en petite icône : un point pour un air bon, jusqu’à six pour un air extrêmement mauvais. Pointez-la, ou laissez un lecteur d’écran la dire : « Air dégradé »."
 
 #. item
 #: docs/guide/weather.md:11
 msgid "One line for effort outdoors appears only when something is high, and says what and from when: \"Outdoor effort: high grass pollen this afternoon.\" Nothing high, no line."
-msgstr "Une ligne pour l’effort dehors n’apparaît que quand quelque chose est élevé, et dit quoi et à partir de quand : « Effort dehors : pollens de graminées élevés cet après-midi. » Rien d’élevé, pas de ligne."
+msgstr "Une ligne pour l’effort dehors n’apparaît que quand quelque chose est élevé, et dit quoi et à partir de quand : « Effort dehors : pollens de graminées élevés cet après-midi. » Rien d’élevé, pas de ligne."
 
 #. item
 #: docs/guide/weather.md:12
 msgid "The status line says the air only when it is moderate or worse; good or fair air stays in the pop-up."
-msgstr "La ligne d’état ne dit l’air que quand il est dégradé ou pire ; un air bon ou moyen reste dans le panneau de la météo."
+msgstr "La ligne d’état ne dit l’air que quand il est dégradé ou pire ; un air bon ou moyen reste dans le panneau de la météo."
 
 #. item
 #: docs/guide/weather.md:13
@@ -66,7 +66,7 @@ msgstr "Ce que montre le panneau"
 #. item
 #: docs/guide/weather.md:21
 msgid "**Now**, then the **next four hours**, then the **parts of the days to come** (this evening, tonight, tomorrow morning…): each with its weather's icon, its temperature (the lowest and highest over a part of a day), a raindrop with the chance of rain when it is 20 % or more, and the air's level icon (over a part of a day, its worst hour's)."
-msgstr "**Maintenant**, puis les **quatre prochaines heures**, puis les **moments des jours à venir** (ce soir, cette nuit, demain matin…) : chacun avec l’icône de son temps, sa température (la plus basse et la plus haute sur un moment de la journée), une goutte avec la probabilité de pluie quand elle atteint 20 %, et l’icône du niveau de l’air (sur un moment de la journée, celui de sa pire heure)."
+msgstr "**Maintenant**, puis les **quatre prochaines heures**, puis les **moments des jours à venir** (ce soir, cette nuit, demain matin…) : chacun avec l’icône de son temps, sa température (la plus basse et la plus haute sur un moment de la journée), une goutte avec la probabilité de pluie quand elle atteint 20 %, et l’icône du niveau de l’air (sur un moment de la journée, celui de sa pire heure)."
 
 #. item
 #: docs/guide/weather.md:22
@@ -86,7 +86,7 @@ msgstr "**Changer de lieu**."
 #. paragraph
 #: docs/guide/weather.md:26
 msgid "The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round."
-msgstr "La prévision est redemandée quand elle a une demi-heure, tant que Sioul tourne ; l’air, les pollens et les poussières avec elle, dans le même passage."
+msgstr "La prévision est redemandée quand elle a une demi-heure, tant que Sioul tourne ; l’air, les pollens et les poussières avec elle, dans le même passage."
 
 #. heading
 #: docs/guide/weather.md:28
@@ -96,7 +96,7 @@ msgstr "Le niveau de l’air"
 #. paragraph
 #: docs/guide/weather.md:30
 msgid "The air is the European Air Quality Index, hour by hour: six bands, from the cleanest to the most polluted, each named as the European Environment Agency names it (in French, as France's ATMO index does). The icon counts them as a die does:"
-msgstr "L’air, c’est l’indice européen de la qualité de l’air, heure par heure : six classes, de la plus propre à la plus polluée, chacune nommée comme l’Agence européenne pour l’environnement la nomme (en français, comme l’indice ATMO). L’icône les compte comme un dé :"
+msgstr "L’air, c’est l’indice européen de la qualité de l’air, heure par heure : six classes, de la plus propre à la plus polluée, chacune nommée comme l’Agence européenne pour l’environnement la nomme (en français, comme l’indice ATMO). L’icône les compte comme un dé :"
 
 #. cell
 #: docs/guide/weather.md:32
@@ -185,7 +185,7 @@ msgstr "Air extrêmement mauvais"
 #. paragraph
 #: docs/guide/weather.md:41
 msgid "From moderate on, the icon is drawn a little darker, and the status line says the air in two words (\"Moderate air\") beside the weather while the hour under way or one of the next four is moderate or worse. On a narrow window and on a phone, the line keeps its room: the air is in the pop-up, and on the phone's card."
-msgstr "À partir de « dégradé », l’icône est un peu plus foncée, et la ligne d’état dit l’air en deux mots (« Air dégradé ») à côté de la météo tant que l’heure en cours ou l’une des quatre suivantes est dégradée ou pire. Sur une fenêtre étroite et sur un téléphone, la ligne garde sa place : l’air est dans le panneau, et sur la carte du téléphone."
+msgstr "À partir de « dégradé », l’icône est un peu plus foncée, et la ligne d’état dit l’air en deux mots (« Air dégradé ») à côté de la météo tant que l’heure en cours ou l’une des quatre suivantes est dégradée ou pire. Sur une fenêtre étroite et sur un téléphone, la ligne garde sa place : l’air est dans le panneau, et sur la carte du téléphone."
 
 #. heading
 #: docs/guide/weather.md:43
@@ -195,7 +195,7 @@ msgstr "La ligne pour l’effort dehors"
 #. paragraph
 #: docs/guide/weather.md:45
 msgid "It looks at the rows the pop-up shows, and names each thing that is high, with the first row it is high in:"
-msgstr "Elle regarde les lignes que montre le panneau, et nomme chaque chose élevée, avec la première ligne où elle l’est :"
+msgstr "Elle regarde les lignes que montre le panneau, et nomme chaque chose élevée, avec la première ligne où elle l’est :"
 
 #. cell
 #: docs/guide/weather.md:47
@@ -231,7 +231,7 @@ msgstr "Un pollen (aulne, bouleau, graminées, armoise, olive, ambroisie)"
 #: docs/guide/weather.md:50
 msgctxt "column: Said from"
 msgid "its \"high\" level, over the row (a part of a day: its mean)"
-msgstr "son niveau « élevé », sur la ligne (un moment de la journée : sa moyenne)"
+msgstr "son niveau « élevé », sur la ligne (un moment de la journée : sa moyenne)"
 
 #. cell
 #: docs/guide/weather.md:51
@@ -248,7 +248,7 @@ msgstr "45 µg/m³"
 #. paragraph
 #: docs/guide/weather.md:53
 msgid "\"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon.\" It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone."
-msgstr "« Effort dehors : air dégradé dès 15:00, pollens de graminées élevés cet après-midi. » Elle dit ce qui est élevé et quand, rien de plus : vous savez ce qu’un effort dehors vous coûte, et quand le déplacer. Les pollens ne sont mesurés qu’en Europe, à leur saison ; ailleurs la ligne ne parle que de l’air et des poussières."
+msgstr "« Effort dehors : air dégradé dès 15:00, pollens de graminées élevés cet après-midi. » Elle dit ce qui est élevé et quand, rien de plus : vous savez ce qu’un effort dehors vous coûte, et quand le déplacer. Les pollens ne sont mesurés qu’en Europe, à leur saison ; ailleurs la ligne ne parle que de l’air et des poussières."
 
 #. paragraph
 #: docs/guide/weather.md:55
@@ -263,7 +263,7 @@ msgstr "Éteindre l’air"
 #. paragraph
 #: docs/guide/weather.md:59
 msgid "**Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust**: untick it, and the air, pollens and dust are no longer asked for nor shown, anywhere, and what was kept of them is removed. Tick it again to have them back. The setting travels with your other settings to your other devices."
-msgstr "**Réglages ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** : décochez-la, et l’air, les pollens et les poussières ne sont plus demandés ni affichés, nulle part, et ce qui en était gardé est effacé. Cochez-la de nouveau pour les retrouver. Le réglage voyage avec vos autres réglages vers vos autres appareils."
+msgstr "**Réglages ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** : décochez-la, et l’air, les pollens et les poussières ne sont plus demandés ni affichés, nulle part, et ce qui en était gardé est effacé. Cochez-la de nouveau pour les retrouver. Le réglage voyage avec vos autres réglages vers vos autres appareils."
 
 #. heading
 #: docs/guide/weather.md:61
@@ -273,7 +273,7 @@ msgstr "Ce qui quitte votre appareil"
 #. paragraph
 #: docs/guide/weather.md:63
 msgid "With a place chosen, Sioul asks Open-Meteo for the forecast, and for the air, pollens and dust in one request to another of its services, with that place's coordinates alone, rounded to two decimals (about a kilometre), at most every half hour; no account, no key. To find a place, the name you type goes to Open-Meteo's search. Without a place, or with the air quality off, nothing is asked for the air ([Privacy and security](privacy-security.md))."
-msgstr "Avec un lieu choisi, Sioul demande à Open-Meteo la prévision, et l’air, les pollens et les poussières en une seule demande à un autre de ses services, avec les seules coordonnées de ce lieu, arrondies à deux décimales (environ un kilomètre), au plus une fois par demi-heure ; sans compte, sans clé. Pour trouver un lieu, le nom que vous tapez va à la recherche d’Open-Meteo. Sans lieu, ou avec la qualité de l’air éteinte, rien n’est demandé pour l’air ([Vie privée et sécurité](privacy-security.md))."
+msgstr "Avec un lieu choisi, Sioul demande à Open-Meteo la prévision, et l’air, les pollens et les poussières en une seule demande à un autre de ses services, avec les seules coordonnées de ce lieu, arrondies à deux décimales (environ un kilomètre), au plus une fois par demi-heure ; sans compte, sans clé. Pour trouver un lieu, le nom que vous tapez va à la recherche d’Open-Meteo. Sans lieu, ou avec la qualité de l’air éteinte, rien n’est demandé pour l’air ([Vie privée et sécurité](privacy-security.md))."
 
 #. heading
 #: docs/guide/weather.md:65
@@ -283,7 +283,7 @@ msgstr "Avec un agent d’IA"
 #. paragraph
 #: docs/guide/weather.md:67
 msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the weather and the air as Sioul last fetched them, with every value: each hour's temperature, chance of rain and air, each pollutant's measure, the dust and the pollens, and the same line as the window. It turns **Show the air quality, pollen and desert dust** on or off only when you ask it to, and the window says so, with **Undo**."
-msgstr "Un agent que vous connectez ([Avec un agent d’IA](ai-agent.md)) lit la météo et l’air tels que Sioul les a reçus en dernier, avec chaque valeur : la température de chaque heure, la probabilité de pluie et l’air, la mesure de chaque polluant, les poussières et les pollens, et la même ligne que la fenêtre. Il n’allume ou n’éteint **Afficher la qualité de l’air, les pollens et les poussières** que quand vous le lui demandez, et la fenêtre le dit, avec **Annuler**."
+msgstr "Un agent que vous connectez ([Avec un agent d’IA](ai-agent.md)) lit la météo et l’air tels que Sioul les a reçus en dernier, avec chaque valeur : la température de chaque heure, la probabilité de pluie et l’air, la mesure de chaque polluant, les poussières et les pollens, et la même ligne que la fenêtre. Il n’allume ou n’éteint **Afficher la qualité de l’air, les pollens et les poussières** que quand vous le lui demandez, et la fenêtre le dit, avec **Annuler**."
 
 #. heading
 #: docs/guide/weather.md:69
@@ -293,27 +293,27 @@ msgstr "Pourquoi c’est ainsi"
 #. item
 #: docs/guide/weather.md:71
 msgid "**Hour by hour, for every place.** The European Air Quality Index is computed from hourly measures of each pollutant since the European Environment Agency revised it in December 2024, its bands drawn from the World Health Organization's 2021 guidelines (fine particles: 5 µg/m³ over a year, 15 over a day). France's ATMO index is a day's index, published for today and tomorrow, and its numbers are those of the European index before that revision; France's national air council asked in May 2026 that it be adapted to the revised one. To move an outing by an hour or two, and anywhere, Sioul uses the European index hour by hour, from Open-Meteo, and names its bands in French as the ATMO index does."
-msgstr "**Heure par heure, partout.** L’indice européen de la qualité de l’air se calcule à partir des mesures horaires de chaque polluant depuis que l’Agence européenne pour l’environnement l’a révisé en décembre 2024, ses classes tirées des lignes directrices 2021 de l’Organisation mondiale de la santé (particules fines : 5 µg/m³ sur un an, 15 sur un jour). L’indice ATMO français est un indice du jour, publié pour aujourd’hui et demain, et ses seuils sont ceux de l’indice européen d’avant cette révision ; le Conseil national de l’air a demandé en mai 2026 qu’il soit adapté à l’indice révisé. Pour avancer ou retarder une sortie d’une heure ou deux, et partout, Sioul prend l’indice européen heure par heure, d’Open-Meteo, et nomme ses classes en français comme l’indice ATMO."
+msgstr "**Heure par heure, partout.** L’indice européen de la qualité de l’air se calcule à partir des mesures horaires de chaque polluant depuis que l’Agence européenne pour l’environnement l’a révisé en décembre 2024, ses classes tirées des lignes directrices 2021 de l’Organisation mondiale de la santé (particules fines : 5 µg/m³ sur un an, 15 sur un jour). L’indice ATMO français est un indice du jour, publié pour aujourd’hui et demain, et ses seuils sont ceux de l’indice européen d’avant cette révision ; le Conseil national de l’air a demandé en mai 2026 qu’il soit adapté à l’indice révisé. Pour avancer ou retarder une sortie d’une heure ou deux, et partout, Sioul prend l’indice européen heure par heure, d’Open-Meteo, et nomme ses classes en français comme l’indice ATMO."
 
 #. item
 #: docs/guide/weather.md:72
 msgid "**An icon, not a word.** A word such as \"fair\" beside a temperature and a percentage did not say what it measured. The icon's dots grow with the pollution, and its name says \"Fair air\" to whoever points at it or uses a screen reader. The raindrop says which number is the chance of rain."
-msgstr "**Une icône, pas un mot.** Un mot comme « moyen » à côté d’une température et d’un pourcentage ne disait pas ce qu’il mesurait. Les points de l’icône augmentent avec la pollution, et son nom dit « Air moyen » à qui la pointe ou utilise un lecteur d’écran. La goutte dit quel nombre est la probabilité de pluie."
+msgstr "**Une icône, pas un mot.** Un mot comme « moyen » à côté d’une température et d’un pourcentage ne disait pas ce qu’il mesurait. Les points de l’icône augmentent avec la pollution, et son nom dit « Air moyen » à qui la pointe ou utilise un lecteur d’écran. La goutte dit quel nombre est la probabilité de pluie."
 
 #. item
 #: docs/guide/weather.md:73
 msgid "**What is high, not what to do.** From moderate air on, the European Environment Agency asks sensitive people to consider reducing intense activities outdoors, and everyone from poor air on; pollen levels are classed by the share of allergic people with symptoms (MeteoSwiss: alder and birch high from 70 grains/m³, grass from 50, mugwort from 15, ragweed from 11; olive beyond 200 for the Spanish Aerobiology Network); and studies find no single threshold that fits everyone. So the line names the level and the time, for any effort, a walk, a ride, a run or carrying shopping, and leaves the rest to you. It makes no medical claim."
-msgstr "**Ce qui est élevé, pas quoi faire.** À partir d’un air dégradé, l’Agence européenne pour l’environnement invite les personnes sensibles à envisager de réduire les activités intenses dehors, et tout le monde à partir d’un air mauvais ; les niveaux de pollen sont classés selon la part des personnes allergiques qui ont des symptômes (MétéoSuisse : aulne et bouleau élevés dès 70 grains/m³, graminées dès 50, armoise dès 15, ambroisie dès 11 ; olive au-delà de 200 pour le Réseau espagnol d’aérobiologie) ; et les études ne trouvent pas de seuil unique qui convienne à tout le monde. La ligne nomme donc le niveau et l’heure, pour tout effort, marcher, rouler, courir ou porter des courses, et vous laisse le reste. Elle n’affirme rien de médical."
+msgstr "**Ce qui est élevé, pas quoi faire.** À partir d’un air dégradé, l’Agence européenne pour l’environnement invite les personnes sensibles à envisager de réduire les activités intenses dehors, et tout le monde à partir d’un air mauvais ; les niveaux de pollen sont classés selon la part des personnes allergiques qui ont des symptômes (MétéoSuisse : aulne et bouleau élevés dès 70 grains/m³, graminées dès 50, armoise dès 15, ambroisie dès 11 ; olive au-delà de 200 pour le Réseau espagnol d’aérobiologie) ; et les études ne trouvent pas de seuil unique qui convienne à tout le monde. La ligne nomme donc le niveau et l’heure, pour tout effort, marcher, rouler, courir ou porter des courses, et vous laisse le reste. Elle n’affirme rien de médical."
 
 #. item
 #: docs/guide/weather.md:74
 msgid "**Calm.** Exercise outdoors keeps more benefit than harm except in very polluted air: in a model of fine particles against the benefits of activity, half an hour of cycling a day broke even only at 160 µg/m³ (Tainio et al. 2016), far beyond the worst band's limit of 140. So there is no colour, no alarm, and no line at all while nothing is high."
-msgstr "**Le calme.** L’exercice en plein air garde plus de bienfaits que de torts, sauf dans un air très pollué : dans un modèle des particules fines face aux bienfaits de l’activité, une demi-heure de vélo par jour ne s’équilibrait qu’à 160 µg/m³ (Tainio et al. 2016), bien au-delà du seuil de la pire classe, 140. Alors ni couleur, ni alarme, et pas de ligne du tout tant que rien n’est élevé."
+msgstr "**Le calme.** L’exercice en plein air garde plus de bienfaits que de torts, sauf dans un air très pollué : dans un modèle des particules fines face aux bienfaits de l’activité, une demi-heure de vélo par jour ne s’équilibrait qu’à 160 µg/m³ (Tainio et al. 2016), bien au-delà du seuil de la pire classe, 140. Alors ni couleur, ni alarme, et pas de ligne du tout tant que rien n’est élevé."
 
 #. item
 #: docs/guide/weather.md:75
 msgid "**Asked with the weather, set in Settings.** The air, pollens and dust come in one request, made in the same round as the forecast's, never alone, with the same coordinates. The weather shows on every page, so its switch lives in Settings, once; the card keeps only the weather."
-msgstr "**Demandé avec la météo, réglé dans les Réglages.** L’air, les pollens et les poussières viennent en une seule demande, faite dans le même passage que la prévision, jamais seule, avec les mêmes coordonnées. La météo s’affiche sur chaque page, son interrupteur vit donc dans les Réglages, une seule fois ; le panneau ne garde que la météo."
+msgstr "**Demandé avec la météo, réglé dans les Réglages.** L’air, les pollens et les poussières viennent en une seule demande, faite dans le même passage que la prévision, jamais seule, avec les mêmes coordonnées. La météo s’affiche sur chaque page, son interrupteur vit donc dans les Réglages, une seule fois ; le panneau ne garde que la météo."
 
 #. paragraph
 #: docs/guide/weather.md:77
