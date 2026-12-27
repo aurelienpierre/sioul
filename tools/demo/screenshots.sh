@@ -64,10 +64,10 @@ fi
 
 # The moment the pictures show: a weekday at 14:xx (else another hour of
 # work), in a zone a whole number of hours from UTC (moment.py, which
-# run.sh shares).
-read -r now zone < <(python3 "$repo/tools/demo/moment.py")
+# run.sh shares), one whose offset real zones have: Settings ▸ Hours shows it.
+read -r now zone < <(python3 "$repo/tools/demo/moment.py" --plain)
 if [[ "$now" == none ]]; then
-    echo "No weekday is within a day of now (Saturday 16:00 to Sunday 10:00, UTC): try again later." >&2
+    echo "No weekday's hour of work is close enough in a zone that exists (UTC-12:00 to UTC+14:00) from Saturday 05:00 to Sunday 19:00, UTC: try again later." >&2
     exit 1
 fi
 echo "Pictures of $now (TZ=$zone), in $language, in $scratch"
