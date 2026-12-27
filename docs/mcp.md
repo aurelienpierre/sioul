@@ -714,7 +714,7 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 | `message_id` | read only | Bare. |
 | `in_reply_to` | read only | Its sender's words. |
 | `references` | read only | Its sender's words. |
-| `headers` | read only | Every header, encoded words read, masked; none of hostile mail to a shielded address. |
+| `headers` | read only | Every header, encoded words read, masked (this installation's own checks named `sioul.invalid`, never by its id); none of hostile mail to a shielded address. |
 | `text` | read only | Masked, cut past 60,000 characters; null for hostile or encrypted mail. |
 | `html` | read only | Made safe and masked, when `html` is asked; else null. |
 | `encrypted` | read only | OpenPGP: its text is not given. |

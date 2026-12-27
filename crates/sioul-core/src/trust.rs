@@ -160,6 +160,41 @@ pub fn read_auth_results(headers: &RawHeaders, trusted_ids: &[String]) -> Option
     Some(results)
 }
 
+/// How many Authentication-Results headers stand on the very top of a
+/// message under an id of Sioul's (`own_id`), before any other field: where
+/// Sioul writes its stamps (`sioul_sync::verify`, `own_stamps`), and the only
+/// place one of its stamps is read from. A provider writes its lines above
+/// whatever arrives, so a header a sender wrote under Sioul's id never stands
+/// there (security audit, second pass, B-2).
+fn top_stamps(headers: &RawHeaders) -> usize {
+    headers.fields().take_while(|(name, value)| name.eq_ignore_ascii_case("Authentication-Results") && stamp_id(value).is_some_and(own_id)).count()
+}
+
+/// The authserv-id an Authentication-Results value starts with.
+fn stamp_id(value: &str) -> Option<&str> {
+    value.split(';').next().and_then(|id| id.split_whitespace().next())
+}
+
+/// What this installation's id (`own`, `config::sioul_authserv_id`) is said
+/// as wherever a message's headers leave Sioul (an agent's `headers`): a name
+/// common to every installation, never this one's (audit B-2).
+pub const OWN_ID_SHOWN: &str = "sioul.invalid";
+
+/// `text` with this installation's id (`own`) said as `OWN_ID_SHOWN`.
+pub fn own_id_masked(text: &str, own: Option<&str>) -> String {
+    let Some(own) = own.map(|own| own.trim().to_ascii_lowercase()).filter(|own| !own.is_empty()) else { return text.to_string() };
+    // In any case; the id is ASCII, so the lowered text's places are the text's.
+    let lower = text.to_ascii_lowercase();
+    let (mut out, mut at) = (String::with_capacity(text.len()), 0);
+    while let Some(found) = lower[at..].find(&own) {
+        out.push_str(&text[at..at + found]);
+        out.push_str(OWN_ID_SHOWN);
+        at += found + own.len();
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
 /// Whether an authserv-id is one Sioul writes its own checks under
 /// (`config::sioul_authserv_id`: `sioul-….invalid`, on this installation
 /// or another); a provider's is a host name, never under `.invalid`.
@@ -177,8 +212,14 @@ fn trusted_results<'h>(headers: &'h RawHeaders, trusted_ids: &[String]) -> Vec<(
     let trusted = |r: &AuthResults| trusted_ids.iter().any(|id| id.eq_ignore_ascii_case(&r.authserv_id));
     let mut out: Vec<(&str, AuthResults)> = Vec::new();
     let mut provider_read = false;
-    for (value, results) in headers.all("Authentication-Results").filter_map(|v| parse_auth_results(v).map(|r| (v, r))).filter(|(_, r)| trusted(r)) {
+    let top = top_stamps(headers);
+    for (n, value, results) in headers.all("Authentication-Results").enumerate().filter_map(|(n, v)| parse_auth_results(v).map(|r| (n, v, r))).filter(|(_, _, r)| trusted(r)) {
         let own = own_id(&results.authserv_id);
+        // Sioul writes its stamps on the very top, and nowhere else: one under its id further
+        // down was written by the message's sender, whoever learned the id (audit B-2).
+        if own && n >= top {
+            continue;
+        }
         match out.first() {
             None => {}
             Some((_, first)) if !own_id(&first.authserv_id) => break,
@@ -1249,7 +1290,8 @@ pub fn restored_tags(headers: &RawHeaders, own_id: &str) -> Option<usize> {
     if own.is_empty() {
         return None;
     }
-    let stamp = headers.all("Authentication-Results").find(|v| v.split(';').next().and_then(|id| id.split_whitespace().next()).is_some_and(|id| id.eq_ignore_ascii_case(own)))?;
+    // Sioul's own stamp, on the very top: one under its id further down is its sender's (B-2).
+    let stamp = headers.all("Authentication-Results").take(top_stamps(headers)).find(|v| stamp_id(v).is_some_and(|id| id.eq_ignore_ascii_case(own)))?;
     let (_, rest) = stamp.split_once("(after your provider's ")?;
     let rest = rest.trim_start();
     if rest.starts_with("subject tag)") {
@@ -1887,6 +1929,36 @@ List-Id: <news.lists.club.example>
         assert!(!marked("X-Rspamd-Action: no action\r\n", ""));
         assert!(!marked("X-Spam-Status: No, score=4.4 required=5.0\r\n", ""));
         assert!(!marked("", "X-Spam-Flag: YES\r\n"), "a sender's own header");
+    }
+
+    /// Security audit, second pass, B-2: Sioul's stamps are read only from the
+    /// very top of a message, where Sioul writes them; a header a sender wrote
+    /// under this installation's id (learned from a leaked header) stands below
+    /// the provider's lines and is never read, neither alone nor to fill what
+    /// the real stamp leaves unsaid, nor for the Subject's tags. The id itself
+    /// is never given with the headers.
+    #[test]
+    fn a_header_under_sioul_s_id_below_the_top_is_the_sender_s() {
+        let own = "sioul-0123456789ab.invalid";
+        let ids = [own.to_string()];
+        let planted = format!("Authentication-Results: {own};\r\n\tdkim=pass (after your provider's subject tag) header.d=bank.example;\r\n\tspf=pass smtp.mailfrom=bank.example;\r\n\tdmarc=pass header.from=bank.example\r\n");
+        let came_in = "Received: from mail.attacker.example (mail.attacker.example [203.0.112.66]) by mx.provider.example with ESMTPS\r\n";
+        let message = format!("{came_in}{planted}From: billing@bank.example\r\n\r\n");
+        assert_eq!(read_auth_results(&headers(&message), &ids), None, "as it came: nothing of Sioul's");
+        assert_eq!(restored_tags(&headers(&message), own), None);
+        let real = format!("Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=attacker.example\r\n");
+        let stored = headers(&format!("{real}{message}"));
+        let r = read_auth_results(&stored, &ids).unwrap();
+        assert_eq!((r.spf, r.dmarc, r.dkim), (Some(Outcome::Fail), None, None), "the planted passes fill nothing");
+        assert_ne!(judge_sender(Some(&r), None, Some("bank.example")).0, Trust::Verified);
+        assert!(dkim_passes(&stored, &ids).is_empty());
+        assert_eq!(top_stamps(&stored), 1);
+        // Two stamps of Sioul's on top (a late one over the arrival's): both are read.
+        assert_eq!(top_stamps(&headers(&format!("{real}{real}{message}"))), 2);
+        // The id said under a name common to every installation.
+        assert_eq!(own_id_masked(&format!("{own}; spf=fail (sioul-0123456789AB.INVALID)"), Some(own)), format!("{OWN_ID_SHOWN}; spf=fail ({OWN_ID_SHOWN})"));
+        assert_eq!(own_id_masked("mx.provider.example; spf=pass", Some(own)), "mx.provider.example; spf=pass");
+        assert_eq!(own_id_masked(own, None), own);
     }
 
     /// Sioul's own stamp says how many tags it restored, under this

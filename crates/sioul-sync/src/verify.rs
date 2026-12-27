@@ -198,11 +198,12 @@ impl Verifier {
         Some((out, header))
     }
 
-    /// Whether the message already carries Sioul's results.
+    /// Whether the message already carries Sioul's results: a stamp under
+    /// this installation's id on its very top, where Sioul writes it
+    /// (`trust::own_stamps`). One its sender wrote under that id, anywhere
+    /// below, never spares a message its checks (security audit, second pass, B-2).
     pub fn stamped(&self, raw: &[u8]) -> bool {
-        let head = &raw[..raw.len().min(16 * 1024)];
-        let needle = format!("Authentication-Results: {}", self.id);
-        String::from_utf8_lossy(head).contains(&needle)
+        !trust::own_stamps(raw, &self.id).0.is_empty()
     }
 
     async fn results(&self, raw: &[u8], whole: bool) -> Option<String> {
@@ -755,6 +756,27 @@ mod tests {
         let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
         assert!(stamp.contains("spf=pass") && stamp.contains("dmarc=pass"), "the provider's own line: {stamp}");
         assert_eq!(judged(&stamp, &id), sioul_core::trust::Trust::Verified);
+    }
+
+    /// Security audit, second pass, B-2: a message carrying a header under this
+    /// installation's id, written by its sender, is checked all the same, Sioul's
+    /// stamp put on top, and judged by that stamp alone.
+    #[tokio::test]
+    async fn a_header_under_this_installation_s_id_is_checked_all_the_same() {
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let planted = format!("Authentication-Results: {id};\r\n\tdkim=pass header.d=notif.post.example;\r\n\tspf=pass smtp.mailfrom=notif.post.example;\r\n\tdmarc=pass header.from=notif.post.example\r\n");
+        let raw = format!(
+            "Return-Path: <bounce@notif.post.example>\r\nReceived: from mail.bulk.example (mail.bulk.example [{SENDER_IP}]) by mx.provider.example with ESMTPS; Wed, 04 Nov 2026 09:10:02 +0100\r\n\
+             {planted}From: Notices <notification@notif.post.example>\r\nTo: noa@example.org\r\nSubject: Pay\r\nDate: Wed, 04 Nov 2026 09:10:00 +0100\r\n\r\nPay here.\r\n"
+        );
+        assert!(!verifier.stamped(raw.as_bytes()), "a sender's header under the id spares no check");
+        assert_ne!(judged_raw(raw.as_bytes(), &id), sioul_core::trust::Trust::Verified, "nor is it read");
+        let now = sioul_core::trust::arrived_at(&RawHeaders::parse(raw.as_bytes())).unwrap() + 60;
+        let stored = verifier.stamp_with(raw.as_bytes(), now, &stand_in_dns("v=spf1 -all")).await;
+        assert!(stored.starts_with(format!("Authentication-Results: {id}").as_bytes()) && verifier.stamped(&stored));
+        assert_eq!(judged_raw(&stored, &id), sioul_core::trust::Trust::Forged, "{}", String::from_utf8_lossy(&stored[..400]));
     }
 
     /// A report your provider's filter made around the original

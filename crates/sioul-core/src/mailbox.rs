@@ -1522,7 +1522,9 @@ mod tests {
             let path = if flags.is_empty() { dir.join("new").join(name) } else { dir.join("cur").join(format!("{name}{}2,{flags}", maildir::INFO)) };
             let date = jiff::Timestamp::from_second(date).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
             let proven = if extra.contains("Authentication-Results:") { "" } else { "Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org\r\n" };
-            std::fs::write(&path, format!("Message-ID: <{id}>\r\nFrom: {from}\r\nTo: {to}\r\nDate: {date}\r\nSubject: {subject}\r\n{proven}{extra}\r\n{text}\r\n")).unwrap();
+            // Sioul's stamps stand on the very top, where Sioul writes them and alone reads them (`trust::top_stamps`).
+            let (top, extra) = if extra.starts_with("Authentication-Results: sioul-") { (extra, "") } else { ("", extra) };
+            std::fs::write(&path, format!("{top}Message-ID: <{id}>\r\nFrom: {from}\r\nTo: {to}\r\nDate: {date}\r\nSubject: {subject}\r\n{proven}{extra}\r\n{text}\r\n")).unwrap();
             std::fs::File::options().write(true).open(&path).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(arrived as u64)).unwrap();
             path
         }

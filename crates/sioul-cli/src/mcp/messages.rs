@@ -203,7 +203,9 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     let raw = |name: &str| if hostile { String::new() } else { card.headers.first(name).map(str::trim).unwrap_or_default().to_string() };
     record.insert("in_reply_to".into(), json!(raw("In-Reply-To")));
     record.insert("references".into(), json!(raw("References").split_whitespace().map(str::to_string).collect::<Vec<String>>()));
-    let header_lines: Vec<[String; 2]> = values.iter().map(|(name, value)| [one_line(name), one_line(&carried.hide_as(value, mask::of(s)))]).collect();
+    // This installation's id under its own stamp never leaves with the headers (audit B-2).
+    let own = sioul_core::trust::own_stamp_id();
+    let header_lines: Vec<[String; 2]> = values.iter().map(|(name, value)| [one_line(name), one_line(&sioul_core::trust::own_id_masked(&carried.hide_as(value, mask::of(s)), own.as_deref()))]).collect();
     record.insert("headers".into(), json!(header_lines));
     let attachments: Vec<Value> = reading
         .as_ref()
