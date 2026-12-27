@@ -1302,6 +1302,11 @@ mod tests {
         let said = replied(reply, &failing, &trusted, &[]).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), asked, "nothing written");
         assert_eq!(said, say("holder-replied-unproven", &[("who", "Sam".into()), ("child", "Léa".into()), ("title", "Dentist".into())]));
+        // The forger's own server passing SPF for its own domain, DMARC failing under "none" (audit B-3, B-4):
+        // nothing aligned proves it, nothing written.
+        let own_server = message("spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=example.org policy.dmarc=none");
+        assert_eq!(replied(reply, &own_server, &trusted, &[]).unwrap(), said);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), asked, "nothing written");
         // Proven (SPF passing, nothing forged): the answer is written, at its DTSTAMP.
         let passing = message("spf=pass smtp.mailfrom=example.org; dkim=fail header.d=example.org; dmarc=none header.from=example.org");
         replied(reply, &passing, &trusted, &[]).unwrap();

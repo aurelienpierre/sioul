@@ -4683,7 +4683,8 @@ pub fn answered_into(stored_text: &str, message: &str, me: &str, answer: &str, o
     };
     // Sioul's own lines of the copy's time of the same instant, carried over.
     let carried = |event: Vec<String>, copy: Option<&Vec<String>>| -> Vec<String> {
-        let ours: Vec<String> = copy.map(|c| own_lines(c).filter(|l| lines::name(l).starts_with("X-SIOUL-") && !organizers(&lines::name(l))).filter(|l| !event.contains(l)).cloned().collect()).unwrap_or_default();
+        // Your reminders and your ties too (`X-SIOUL-LINK` reads as `LINK`): the message brings none (B-4).
+        let ours: Vec<String> = copy.map(|c| own_lines(c).filter(|l| senders_own(l) && !organizers(&lines::name(l))).filter(|l| !event.contains(l)).cloned().collect()).unwrap_or_default();
         with_lines(&event, &ours)
     };
     let series_there = there.events.iter().position(|e| which_time(e).is_empty());
@@ -4841,8 +4842,28 @@ fn exdate_time(value: &str, zone: Option<&str>) -> String {
 /// Adds an invitation's event to a calendar file, as the organizer sent it,
 /// METHOD removed (RFC 4791 §4.1 forbids it in stored objects), each event's
 /// SEQUENCE kept on Sioul's own line beside it too (`ORGANIZER_SEQUENCE`):
-/// what its next update is compared with.
+/// what its next update is compared with. Never what only the person writes
+/// (security audit, second pass, B-4): the organizer's lines of Sioul's own
+/// (`X-SIOUL-…`: a reminder, a tie to a project, who takes a child, time for
+/// you), its ties to Sioul's things, messages or files (`senders_own`), and
+/// its alarms (`VALARM`: RFC 5546 leaves a guest's reminders to the guest).
+/// The person's own lines of a copy are carried over by `answered_into`.
 pub fn stored(text: &str) -> String {
+    let kept: Vec<String> = lines::unfold(text).into_iter().filter(|l| lines::name(l) != "METHOD" && !senders_own(l)).collect();
+    let mut cut = cut(&lines::fold(&kept));
+    for event in &mut cut.events {
+        *event = with_organizers_sequence(&without_alarms(event));
+    }
+    if cut.events.is_empty() {
+        return lines::fold(&kept);
+    }
+    // In its order: the head, its events (`Cut::text`); a file with none, as it came.
+    cut.text()
+}
+
+/// A calendar's object as it came, METHOD removed (`calendar_objects`: a file
+/// opened, a calendar subscribed to, an extension's), its SEQUENCE kept as `stored` keeps it.
+fn kept_as_sent(text: &str) -> String {
     let kept: Vec<String> = lines::unfold(text).into_iter().filter(|l| lines::name(l) != "METHOD").collect();
     let mut cut = cut(&lines::fold(&kept));
     for event in &mut cut.events {
@@ -4851,8 +4872,44 @@ pub fn stored(text: &str) -> String {
     if cut.events.is_empty() {
         return lines::fold(&kept);
     }
-    // In its order: the head, its events (`Cut::text`); a file with none, as it came.
     cut.text()
+}
+
+/// A line only the person writes into an event (`stored`): one of Sioul's own
+/// (`X-SIOUL-…`, by the name as written: `X-SIOUL-LINK` reads as `LINK`), or a
+/// tie (`LINK`, `RELATED-TO`, `CONCEPT`, `REFID`) naming one of Sioul's things,
+/// a message or a file (`sioul:`, `mid:`, `file:`).
+fn senders_own(line: &str) -> bool {
+    lines::raw_name(line).starts_with("X-SIOUL-") || ties_here(line)
+}
+
+/// A tie naming one of Sioul's things, a message or a file (`senders_own`).
+fn ties_here(line: &str) -> bool {
+    let value = lines::value(line).trim().to_ascii_lowercase();
+    matches!(lines::name(line).as_str(), "LINK" | "RELATED-TO" | "CONCEPT" | "REFID") && ["sioul:", "mid:", "file:"].iter().any(|scheme| value.starts_with(scheme))
+}
+
+/// An event without its alarms (`VALARM`, whole, wherever it is nested).
+fn without_alarms(event: &[String]) -> Vec<String> {
+    let mut depth = 0usize;
+    event
+        .iter()
+        .filter(|line| {
+            let (name, upper) = (lines::name(line), lines::value(line).trim().to_ascii_uppercase());
+            if name == "BEGIN" && (depth > 0 || upper == "VALARM") {
+                depth += 1;
+                return false;
+            }
+            if depth > 0 {
+                if name == "END" {
+                    depth -= 1;
+                }
+                return false;
+            }
+            true
+        })
+        .cloned()
+        .collect()
 }
 
 // ------------------------------------------------------------ a calendar file opened
@@ -5073,7 +5130,7 @@ pub fn calendar_objects(text: &str, uid_of: &dyn Fn(&[String]) -> String, most: 
         if weight > most {
             return Err(FileProblem::TooLarge);
         }
-        objects.push((uid, stored(&Cut { head, events }.text())));
+        objects.push((uid, kept_as_sent(&Cut { head, events }.text())));
     }
     if objects.is_empty() {
         return Err(FileProblem::NoEvent);
@@ -7441,5 +7498,37 @@ mod tests {
         assert_eq!(band[0].summary, "Sam", "the agenda's name, nothing of what the event says");
         let free = file_occurrences_marked(&write_temp("sam-free.ics", &ics("sam-2", "TRANSP:TRANSPARENT\r\n")), &calendar(), &marks, from, to, &paris(), &[]);
         assert!(free.is_empty(), "a band its own event marks free is left out");
+    }
+
+    /// Security audit, second pass, B-4: an invitation accepted or added keeps
+    /// none of what only the person writes: the organizer's lines of Sioul's own
+    /// (a tie to a project, a reminder, who takes a child, an area), its ties to a
+    /// message or a file, its alarms. An update of the copy keeps the person's own
+    /// reminder and ties, and takes none of the message's.
+    #[test]
+    fn an_invitation_brings_none_of_the_sender_s_own_lines() {
+        let me = "me@example.org";
+        let invite = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nX-SIOUL-AREA:work\r\nBEGIN:VEVENT\r\nUID:planted-1\r\nSEQUENCE:0\r\nDTSTAMP:20261101T080000Z\r\n\
+            DTSTART:20261110T090000Z\r\nDTEND:20261110T100000Z\r\nSUMMARY:Review\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.org\r\n\
+            X-SIOUL-LINK:sioul:project/taxes\r\nX-SIOUL-REMIND;HOW=RING:5\r\nX-SIOUL-TAKEN-BY;CN=Sam:mailto:sam@example.org\r\nLINK;VALUE=URI:mid:secret@example.org\r\n\
+            RELATED-TO;VALUE=URI:file:///home/x/notes.md\r\nLINK;VALUE=URI:https://example.org/agenda\r\n\
+            BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nDESCRIPTION:Now\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        for kept in [stored(invite), stored_answered(invite, me, "ACCEPTED")] {
+            for gone in ["X-SIOUL-LINK", "X-SIOUL-REMIND", "X-SIOUL-TAKEN-BY", "X-SIOUL-AREA", "mid:secret", "file:///", "VALARM", "TRIGGER"] {
+                assert!(!kept.contains(gone), "{gone}: {kept}");
+            }
+            assert!(kept.contains("LINK;VALUE=URI:https://example.org/agenda") && kept.contains("SUMMARY:Review") && kept.contains("X-SIOUL-SEQUENCE:0"), "the rest as sent: {kept}");
+        }
+        // An update of your copy: your reminder and your tie kept, the message's never taken.
+        let copy = stored_answered(invite, me, "ACCEPTED");
+        let mine = copy.replace("SUMMARY:Review\r\n", "SUMMARY:Review\r\nX-SIOUL-LINK:sioul:project/mine\r\nX-SIOUL-REMIND:10\r\n");
+        let update = invite.replace("SEQUENCE:0", "SEQUENCE:1").replace("DTSTART:20261110T090000Z", "DTSTART:20261110T100000Z").replace("DTEND:20261110T100000Z", "DTEND:20261110T110000Z").replace("DTSTAMP:20261101T080000Z", "DTSTAMP:20261102T080000Z");
+        let Answered::Written(updated) = answered_into(&mine, &update, me, "ACCEPTED", &[]) else { panic!("the update written") };
+        assert!(updated.contains("DTSTART:20261110T100000Z") && updated.contains("X-SIOUL-LINK:sioul:project/mine") && updated.contains("X-SIOUL-REMIND:10"), "{updated}");
+        for gone in ["sioul:project/taxes", "TAKEN-BY", "mid:secret", "VALARM", "HOW=RING"] {
+            assert!(!updated.contains(gone), "{gone}: {updated}");
+        }
+        // A calendar file opened or subscribed to is read as it came (`calendar_objects`): not an invitation.
+        assert!(kept_as_sent(invite).contains("X-SIOUL-LINK:sioul:project/taxes") && kept_as_sent(invite).contains("BEGIN:VALARM"));
     }
 }
