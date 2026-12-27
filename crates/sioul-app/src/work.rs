@@ -5724,7 +5724,7 @@ pub(crate) fn uri_of(kind: &str, id: &str) -> String {
         "project" | "case" => links::project_uri(id),
         "site" => links::site_uri(id),
         "bookmark" => sioul_core::bookmarks::uri(id),
-        // The types kept in a form, whose « Lier à… » never offers the thing itself (TieHold.qml).
+        // The types of the side card, whose « Lier à… » never offers the thing itself.
         "paper" => links::paper_uri(id),
         "supply" => links::supply_uri(id),
         "budget" => links::budget_whole_uri(id),

@@ -22,6 +22,12 @@ Item {
     width: 1100
     height: 700
 
+    // The window's side card, as the page opens it (`openCard`): the references asked.
+    property var cards: []
+    function openCard(ref) {
+        root.cards = root.cards.concat([ref])
+    }
+
     Theme {
         id: testTheme
     }
@@ -160,6 +166,22 @@ Item {
             tryVerify(() => page.shown.store === "open")
             compare(page.folder, "Recipes/Bread", "kept between sessions")
             compare(titles(), "Rye loaf, Sourdough starter")
+        }
+
+        // « Nouveau ▸ Un signet vers un fichier… » (main.qml's `bookmark-file`): the new bookmark's
+        // side card where you are, in the folder shown, its file's chooser first (`choose`), as a web
+        // one's card with no chooser; no form of the page's own (its « Lier à… », TieHold.qml, gone
+        // with it on 27 December 2026: the card's own holds the ties).
+        function test_a_file_s_bookmark_starts_on_the_side_card_its_chooser_first() {
+            root.cards = []
+            const folder = page.folder
+            page.startAdd({ title: "Bail", tie: "sioul:project/p1" }, "file")
+            page.startAdd(null, "web")
+            compare(root.cards.length, 2)
+            compare(JSON.stringify(root.cards[0]), JSON.stringify({ kind: "bookmark", making: true, fill: { folder: folder, title: "Bail", tie: "sioul:project/p1" }, choose: "file" }))
+            compare(JSON.stringify(root.cards[1]), JSON.stringify({ kind: "bookmark", making: true, fill: { folder: folder, title: "", tie: "" } }), "a web one: no chooser")
+            compare(findChild(page, "bookmarkAddSave"), null, "no form of its own")
+            compare(findChild(page, "formLinkTo"), null)
         }
 
         // Kept, then removed on another device: back to every bookmark once the store answered;

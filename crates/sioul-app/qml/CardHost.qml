@@ -173,6 +173,8 @@ Item {
             read: ref.read || "",
             // A supply's code read from the Stocks page, for its block ({read, lookUp, made}).
             code: ref.code || null,
+            // A new one's stand-in chooser first (a file's bookmark: "file").
+            choose: ref.choose || "",
             keys: ref.kind === "dose" ? host.keysOf(ref) : []
         }
     }
@@ -223,6 +225,10 @@ Item {
             if (host.thingCard.openedAt === host.opened)
                 return
             host.thingCard.openedAt = host.opened
+            // A new one's chooser first, for what stands in for its asked field (a file's
+            // bookmark from the Bookmarks page): taken once, as its card shows (set before it is
+            // asked: its answer may come at once).
+            host.thingCard.chooseAsked = host.ref.making ? host.ref.choose || "" : ""
             if (host.ref.making)
                 host.thingCard.startNew(host.ref.kind, host.ref.fill || ({}), host.ref.details === true)
             else if (host.thingCard.kind !== host.ref.kind || host.thingCard.thingId !== (host.ref.itemId || host.ref.srcKey) || host.thingCard.making)

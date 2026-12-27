@@ -190,12 +190,7 @@ pub(crate) fn add(asked: &str) -> String {
             }
             new.address = Some(address);
         } else {
-            let path = crate::backend::local_path(&file);
-            let bytes = crate::files::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
-            let work = sioul_core::config::cache_dir().join("ocr").join("bookmark");
-            let text = if name.to_ascii_lowercase().ends_with(".pdf") { sioul_sync::ocr::text_of(&path, &work, &[]).unwrap_or_default() } else { String::new() };
-            new.file = Some((name, bytes, text));
+            new.file = Some(file_of(&file)?);
         }
         bookmarks::add(door.as_ref(), new).map(|m| m.id).map_err(|e| words(&e))
     })();
@@ -288,21 +283,43 @@ pub(crate) fn write_field(id: &str, field: &str, value: &Value) -> Result<(), St
     door().and_then(|door| bookmarks::change(door.as_ref(), id, edit)).map(|_| ()).map_err(|e| words(&e))
 }
 
-/// What a new bookmark's card makes: its address as typed (« https:// » put before one typed
-/// without its scheme), refused in words when it is not the web's; its title (its address's
-/// when none), folder, categories and note as the card held them.
+/// A file kept as a bookmark: its own name, its bytes, and a PDF's text read (OCR when it has
+/// none), from its address (`file://…`) or its path. What went wrong in words. I/O: reads the
+/// file; never on the window's thread.
+fn file_of(file: &str) -> Result<(String, Vec<u8>, String), String> {
+    let path = crate::backend::local_path(file);
+    let bytes = crate::files::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
+    let work = sioul_core::config::cache_dir().join("ocr").join("bookmark");
+    let text = if name.to_ascii_lowercase().ends_with(".pdf") { sioul_sync::ocr::text_of(&path, &work, &[]).unwrap_or_default() } else { String::new() };
+    Ok((name, bytes, text))
+}
+
+/// What a new bookmark's card makes: a file chosen on it (`file`, which stands in for the
+/// address: a file's bookmark, the file kept in the store), else its address as typed
+/// (« https:// » put before one typed without its scheme), refused in words when it is not the
+/// web's; its title (its address's or its file's when none), folder, categories and note as
+/// the card held them. I/O: a file chosen is read.
 pub(crate) fn new_of(record: &Value) -> Result<New, String> {
     let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    let categories = record["categories"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    let mut new = New { title: text("title"), folder: text("folder"), categories, note: text("note"), ..New::default() };
+    let file = text("file");
+    if !file.is_empty() {
+        new.file = Some(file_of(&file)?);
+        return Ok(new);
+    }
     let address = text("address");
     let address = if address.contains("://") { address } else { format!("https://{address}") };
     if !bookmarks::web_address(&address) {
         return Err(tr().text("bookmarks-not-an-address", None));
     }
-    let categories = record["categories"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
-    Ok(New { title: text("title"), address: Some(address), folder: text("folder"), categories, note: text("note"), ..New::default() })
+    new.address = Some(address);
+    Ok(new)
 }
 
-/// A new web bookmark made from its side card (`new_of`). Its id. I/O: the sealed store.
+/// A new bookmark made from its side card (`new_of`): a web one, or a file's. Its id. I/O: the
+/// sealed store, the file chosen.
 pub(crate) fn card_make(record: &Value) -> Result<String, String> {
     let new = new_of(record)?;
     door().and_then(|door| bookmarks::add(door.as_ref(), new)).map(|mark| mark.id).map_err(|e| words(&e))
@@ -557,6 +574,17 @@ mod tests {
         assert_eq!((new.address.as_deref(), new.folder.as_str(), new.categories.clone(), new.note.as_str()), (Some("https://library.example.org/hours"), "Town", vec!["Library".to_string(), "Hours".to_string()], "Closed on Mondays"));
         assert_eq!(new_of(&json!({ "address": "file:///etc/passwd" })).err(), Some(tr().text("bookmarks-not-an-address", None)));
         assert!(new_of(&json!({ "address": "" })).is_err(), "no address");
+        // A file chosen on the new card stands in for the address: kept whole, by its own name.
+        let folder = sioul_core::config::cache_dir().join("bookmark-file-test");
+        crate::files::create_dir_all(&folder).unwrap();
+        let path = folder.join("Lease 2026.txt");
+        crate::files::write(&path, b"The lease").unwrap();
+        // Its path as the system's chooser gives it, made a path by `backend::local_path` (as on every system).
+        let file = new_of(&json!({ "address": "", "file": path.display().to_string(), "title": "", "folder": "Home", "categories": [] })).unwrap();
+        assert_eq!((file.address.clone(), file.folder.as_str()), (None, "Home"), "no address made up");
+        let (name, bytes, text) = file.file.clone().expect("its file");
+        assert_eq!((name.as_str(), bytes.as_slice(), text.as_str()), ("Lease 2026.txt", b"The lease".as_slice(), ""));
+        assert!(new_of(&json!({ "address": "", "file": folder.join("gone.txt").display().to_string() })).is_err(), "a file that cannot be read: refused, nothing made");
         let title = edit_of("title", &json!("Hours")).unwrap();
         assert_eq!((title.title.as_deref(), title.folder.is_none(), title.note.is_none(), title.categories.is_none()), (Some("Hours"), true, true, true), "one field alone");
         assert!(edit_of("title", &json!("  ")).is_err(), "never emptied");

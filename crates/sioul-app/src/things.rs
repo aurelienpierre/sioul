@@ -611,6 +611,12 @@ fn title_of(sheet: &Sheet, record: &Value) -> String {
     if asked.only_new && sheet.places("title") && !words("title").is_empty() {
         return words("title");
     }
+    // Made from what stands in for its asked field (a file's bookmark): that file's name.
+    if words(asked.field).is_empty()
+        && let Some(file) = sheet.stand_in().map(|s| words(s.field)).filter(|f| !f.is_empty())
+    {
+        return crate::backend::local_path(&file).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or(file);
+    }
     words(asked.field)
 }
 
@@ -1428,7 +1434,9 @@ pub(crate) fn made_record(sheet: &Sheet, now: &Value, fill: &Value, held: &Value
         }
     }
     let asked = sheet.asked();
-    if field_value(&record, asked.field).as_str().is_none_or(|t| t.trim().is_empty()) {
+    let said = |field: &str| field_value(&record, field).as_str().is_some_and(|t| !t.trim().is_empty());
+    // What stands in for it (a file's bookmark: its file, no address) makes it too.
+    if !said(asked.field) && !sheet.stand_in().is_some_and(|s| said(s.field)) {
         return Err(say("thing-not-made-empty", &[("field", tr().text(asked.word, None))]));
     }
     Ok(record)
@@ -2776,6 +2784,7 @@ mod tests {
         let sheet = sheets::sheet("bookmark").unwrap();
         assert_eq!(title_of(sheet, &json!({ "address": "https://library.example.org", "title": "Library" })), "Library");
         assert_eq!(title_of(sheet, &json!({ "address": "https://library.example.org", "title": "" })), "https://library.example.org", "a new one, no title said");
+        assert_eq!(title_of(sheet, &json!({ "address": "", "file": "file:///home/demo/Scans/Lease%202026.pdf", "title": "" })), "Lease 2026.pdf", "a file's, by its file's name");
         assert_eq!(title_of(sheets::sheet("project").unwrap(), &json!({ "title": "Garden" })), "Garden");
         assert!(MOVED.contains(&"bookmark") && !OWN_UNDO.contains(&"bookmark"));
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
@@ -2787,6 +2796,24 @@ mod tests {
         let later = later_of("bookmark", "aaaaaaaaaaaaaaaa", &json!({ "id": "aaaaaaaaaaaaaaaa" })).expect("removed once Undo's seconds are past");
         assert_eq!(later.hides, sioul_core::bookmarks::uri("aaaaaaaaaaaaaaaa"), "left out of its list meanwhile");
         assert!(body("fn later_of(").contains("crate::bookmarks::remove_later(&id)"));
+    }
+
+    /// A file's bookmark is made on the new card from its file alone, no address (its file spot
+    /// stands in for the asked address, `Sheet::stand_in`); with neither, nothing is made, said
+    /// by the address's word; an address alone still makes a web one.
+    #[test]
+    fn a_file_s_bookmark_is_made_from_its_file_alone() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("bookmark").unwrap();
+        let fill = json!({ "folder": "Home" });
+        let record = made_record(sheet, &json!({}), &fill, &json!({ "file": "file:///home/demo/Scans/lease.pdf", "capture": true })).unwrap();
+        assert_eq!((record["file"].clone(), record["folder"].clone()), (json!("file:///home/demo/Scans/lease.pdf"), json!("Home")));
+        assert_eq!(field_value(&record, "address").as_str().unwrap_or_default(), "", "no address made up");
+        let refused = made_record(sheet, &json!({}), &fill, &json!({ "file": "  " })).unwrap_err();
+        assert_eq!(refused, say("thing-not-made-empty", &[("field", tr().text("thing-bookmark-address", None))]));
+        assert!(made_record(sheet, &json!({}), &fill, &json!({ "address": "library.example.org" })).is_ok(), "a web one, as before");
+        // No other type is made without its asked field.
+        assert!(made_record(sheets::sheet("project").unwrap(), &json!({}), &json!({}), &json!({ "file": "file:///x.pdf" })).is_err());
     }
 
     /// A sequence's card holds its steps one a line, as its form wrote them, and its writer

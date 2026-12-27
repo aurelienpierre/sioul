@@ -213,20 +213,15 @@ Item {
         })
     }
 
-    // A new bookmark (the demo's pictures, « Nouveau »): a web one on its side card where you
-    // are, in the folder shown, its title and its tie from Add… (`fill`, `work::add_fill`);
-    // a file's (`kind` "file") in this page's form, its chooser first.
+    // A new bookmark (the demo's pictures, « Nouveau »): on its side card where you are, in the
+    // folder shown, its title and its tie from Add… (`fill`, `work::add_fill`); a file's (`kind`
+    // "file") on the same card, its file's chooser first (its `file` spot, made from the file
+    // chosen once the card is left: `sheets::Sheet::stand_in`).
     function startAdd(fill, kind) {
-        if (kind !== "file") {
-            page.window.openCard({ kind: "bookmark", making: true, fill: { folder: page.folder, title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } })
-            return
-        }
-        addForm.begin(page.folder)
-        if (fill) {
-            titleField.text = fill.title || ""
-            addForm.tie = fill.tie || ""
-        }
-        fileChooser.open()
+        const ref = { kind: "bookmark", making: true, fill: { folder: page.folder, title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } }
+        if (kind === "file")
+            ref.choose = "file"
+        page.window.openCard(ref)
     }
 
     function closeView() {
@@ -515,138 +510,6 @@ Item {
         }
     }
 
-    // Add a file: its chooser, then its title, folder and categories.
-    SafeDialog {
-        id: addForm
-
-        property string chosen: ""
-        property string problem: ""
-        // The address of what Add… made it from, tied once made ("" for none).
-        property string tie: ""
-        // Asked, not answered yet (a PDF is read first): Add waits.
-        property bool busy: false
-
-        function begin(folder) {
-            addForm.tie = ""
-            tieHold.clear()
-            addForm.busy = false
-            addForm.chosen = ""
-            addForm.problem = ""
-            titleField.text = ""
-            folderField.text = folder
-            categoriesField.text = ""
-            addForm.open()
-        }
-
-        function make() {
-            if (addForm.busy)
-                return
-            const asked = { title: titleField.text, folder: folderField.text, categories: categoriesField.text, note: "", file: addForm.chosen }
-            // What Add… gave and what « Lier à… » holds, once each.
-            const ties = (addForm.tie !== "" ? [addForm.tie] : []).concat(tieHold.ties.filter(t => t !== addForm.tie))
-            addForm.busy = true
-            page.call("add", { asked: JSON.stringify(asked) }, text => {
-                addForm.busy = false
-                const answer = JSON.parse(text)
-                addForm.problem = answer.problem
-                if (answer.problem !== "")
-                    return
-                // Tied to what it was made from (Add…) and to what « Lier à… » held, as "Link to…" ties.
-                if (answer.id)
-                    for (const tie of ties)
-                        page.sioul.linkThings(tie, page.sioul.uriOf("bookmark", answer.id))
-                addForm.tie = ""
-                tieHold.clear()
-                addForm.close()
-                page.reload()
-            })
-        }
-
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        width: Math.min(560, (parent ? addForm.roomWidth : 560) - 2 * page.theme.gap)
-        title: page.sioul.text("bookmarks-add")
-
-        contentItem: ColumnLayout {
-            spacing: 10
-
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("bookmarks-help")
-                wrapMode: Text.Wrap
-                color: page.theme.muted
-            }
-            RowLayout {
-                Layout.fillWidth: true
-
-                Button {
-                    text: page.sioul.text("bookmarks-choose-file")
-                    onClicked: fileChooser.open()
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: addForm.chosen.substring(addForm.chosen.lastIndexOf("/") + 1)
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
-                    color: page.theme.text
-                }
-            }
-            TextField {
-                id: titleField
-
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("bookmarks-field-title-hint")
-            }
-            TextField {
-                id: folderField
-
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("bookmarks-field-folder-hint")
-            }
-            TextField {
-                id: categoriesField
-
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("bookmarks-field-categories-hint")
-            }
-            Label {
-                visible: addForm.problem !== ""
-                Layout.fillWidth: true
-                text: addForm.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: page.theme.warm
-            }
-            RowLayout {
-                Layout.fillWidth: true
-
-                Item {
-                    Layout.fillWidth: true
-                }
-                // « Lier à… »: what it is kept with (creation design §2, step 8).
-                TieHold {
-                    id: tieHold
-
-                    sioul: page.sioul
-                    theme: page.theme
-                    // Add only makes bookmarks: none of its own to leave out yet (review 9 R9-4).
-                    kind: "bookmark"
-                }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: addForm.close()
-                }
-                Button {
-                    objectName: "bookmarkAddSave"
-                    text: page.sioul.text("ui-add")
-                    enabled: !addForm.busy && addForm.chosen !== ""
-                    onClicked: addForm.make()
-                }
-            }
-        }
-    }
-
     // A folder made, renamed or moved (TreeDialog.qml, the one dialog of every tree).
     TreeDialog {
         id: folderAsk
@@ -679,12 +542,6 @@ Item {
         onConfirmed: page.removeFolder(folderDelete.path, true)
     }
 
-
-    FileDialog {
-        id: fileChooser
-
-        onAccepted: addForm.chosen = String(fileChooser.selectedFile)
-    }
 
     FolderDialog {
         id: exportFolder

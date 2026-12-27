@@ -55,6 +55,13 @@ CardFrame {
     property bool makeAsked: false
     // What it was opened with (« Ajouter », a page): {title, tie, …its fields}.
     property var fill: ({})
+    // What may make a new one in place of its asked field (`Sheet::stand_in`: a file's
+    // bookmark, its file chosen, no address), and whether it is chosen.
+    readonly property var standIn: card.making ? card.spots.find(s => s.only_new === true && s.editor === "file" && s.from === card.askedSpot.field) || null : null
+    readonly property bool standInHeld: card.standIn !== null && String(card.held[card.standIn.field] || "") !== ""
+    // That stand-in's chooser to open as the new card shows (the Bookmarks page's « Ajouter un
+    // fichier »: its chooser first), given by the host (`CardHost.thingFollows`): its field, or "".
+    property string chooseAsked: ""
     // The details asked in « + Détail », shown until the card goes to another thing.
     property var added: ({})
     // « Tous les détails »: every field shown, ready (not remembered from one card to the next,
@@ -136,7 +143,8 @@ CardFrame {
     titleWritable: card.there && card.fixed.indexOf(card.askedSpot.field) < 0
     // A contact's first ties under its fields, as the frame draws them (card-unity §3.2).
     tiesUri: card.there && !card.making && card.kind === "contact" ? card.thing.uri || "" : ""
-    titlePlaceholder: card.making ? card.askedSpot.word : ""
+    // A file chosen in place of its address: its name until a title is typed.
+    titlePlaceholder: card.making ? (card.standInHeld ? card.wordsOf(card.standIn, card.held[card.standIn.field]) : card.askedSpot.word) : ""
     heldCount: card.heldTies.length
     toolSource: card.there && !card.making && (card.thing.uri || "") !== "" ? { uri: card.thing.uri, kind: card.kind, key: card.thing.id, title: card.thing.title } : null
     // A thing that is never removed (your own card, `record.stays`): Delete greyed.
@@ -530,6 +538,15 @@ CardFrame {
             if (card.making && card.titleEditing)
                 card.titleFocus()
         })
+        // Its stand-in's chooser first, when asked (a file's bookmark): its pill shown, the
+        // system's chooser open; the file chosen is held, and makes it as the card is left.
+        if (card.chooseAsked !== "" && card.standIn !== null && card.standIn.field === card.chooseAsked) {
+            const added = Object.assign({}, card.added)
+            added[card.standIn.field] = true
+            card.added = added
+            card.chooseFile(card.standIn)
+        }
+        card.chooseAsked = ""
         if (card.makeAsked) {
             card.makeAsked = false
             Qt.callLater(card.makeNow)
@@ -818,7 +835,8 @@ CardFrame {
     // `leaving`: the card is being left; what it needs and lacks is then said, never asked.
     function makeNow(leaving) {
         const typed = card.typedTitle.trim()
-        if (!card.making || card.makingToken !== "" || typed === "")
+        // No title, but what stands in for it chosen (a file's bookmark): made from that.
+        if (!card.making || card.makingToken !== "" || (typed === "" && !card.standInHeld))
             return
         if (!card.there) {
             card.makeAsked = true
@@ -837,7 +855,8 @@ CardFrame {
                 held[field] = read[field]
         }
         const title = !whole && (card.lineRead.title || "").trim() !== "" ? card.lineRead.title.trim() : typed
-        held[card.askedSpot.field] = title
+        if (title !== "")
+            held[card.askedSpot.field] = title
         // A value it cannot be made without (a movement's amount): its editor opens instead.
         const needs = card.thing.sheet.needs || ""
         const said = v => v !== null && v !== undefined && v !== "" && v !== 0
@@ -883,7 +902,8 @@ CardFrame {
         const stays = card.makingOpened === card.host.opened && card.host.ref !== null && card.host.ref.card === "thing" && card.host.ref.making === true
         // A new web bookmark's page captured at once unless unticked (« La capturer maintenant »):
         // its view on the Bookmarks page, the capture bar under way.
-        const capture = card.kind === "bookmark" && (card.held.capture !== undefined ? card.held.capture === true : card.valueOf("capture") === true)
+        // A file's bookmark has no page to capture.
+        const capture = card.kind === "bookmark" && !card.standInHeld && (card.held.capture !== undefined ? card.held.capture === true : card.valueOf("capture") === true)
         card.making = false
         if (stays) {
             card.host.ref = Object.assign({}, card.host.ref, { itemId: read.id, making: false, title: card.typedTitle })
@@ -908,7 +928,7 @@ CardFrame {
         if (card.typing !== null || card.focusInside())
             card.caretAway.forceActiveFocus()
         card.endTitle()
-        if (card.making && card.typedTitle.trim() !== "")
+        if (card.making && (card.typedTitle.trim() !== "" || card.standInHeld))
             card.makeNow(true)
     }
 

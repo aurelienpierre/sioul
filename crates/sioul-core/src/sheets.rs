@@ -97,7 +97,9 @@ pub struct Spot {
     /// Its name on the card: a message id of both catalogues.
     pub word: &'static str,
     /// The list a choice is made from (`Editor::Choice`, `Choices`), or a flag's value when
-    /// ticked, or the record's key holding an amount's currency (`Editor::Amount`).
+    /// ticked, or the record's key holding an amount's currency (`Editor::Amount`), or, for a
+    /// new thing's file, the asked field it stands in for (`Sheet::stand_in`: a file's
+    /// bookmark, made from its file with no address).
     pub from: &'static str,
     /// Offered on a new thing only (a project's switch for agents, a supply's first count).
     pub only_new: bool,
@@ -451,6 +453,9 @@ const BOOKMARK: Sheet = Sheet {
     spots: &[
         // Its address, given once: another address is another bookmark.
         spot("address", Place::Asked, Line, "thing-bookmark-address", "", true),
+        // Or a file, chosen once in its place: a file's bookmark, its file kept in the store
+        // (the Bookmarks page's « Ajouter un fichier » opens its chooser first).
+        spot("file", Place::Detail, File, "thing-bookmark-file", "address", true),
         pill("folder", Choice, "bookmarks-field-folder", "folders"),
         pill("categories", Category, "bookmarks-field-categories", "bookmark-categories"),
         detail("title", Line, "bookmarks-field-title", ""),
@@ -581,6 +586,13 @@ impl Sheet {
         self.spots.iter().find(|s| s.place == Place::Asked).unwrap_or(&self.spots[0])
     }
 
+    /// What a new thing may be made from in place of its asked field: a file chosen on a new
+    /// card (a file's bookmark, which has no address). None for most types.
+    pub fn stand_in(&self) -> Option<&'static Spot> {
+        let asked = self.asked().field;
+        self.spots.iter().find(|s| s.only_new && s.editor == Editor::File && s.from == asked)
+    }
+
     /// Its place for `field`, by the field or one of its parts (`billing` for `billing.kind`).
     pub fn places(&self, field: &str) -> bool {
         self.spots.iter().any(|s| s.field == field || s.field.split('.').next() == Some(field))
@@ -663,6 +675,23 @@ mod tests {
             }
         }
         assert!(sheet("task").is_none() && sheet("event").is_none(), "a task and an event keep their own cards");
+    }
+
+    /// A file's bookmark is made from its file in place of its address (the Bookmarks page's
+    /// « Ajouter un fichier » on the new card, decided 26 December 2026): its spot on a new card only, a
+    /// file chosen, standing in for the address; no other type has one.
+    #[test]
+    fn a_bookmark_s_file_stands_in_for_its_address() {
+        let bookmark = sheet("bookmark").unwrap();
+        let file = bookmark.stand_in().expect("a bookmark's file");
+        assert_eq!((file.field, file.editor, file.place, file.only_new, file.from), ("file", Editor::File, Place::Detail, true, "address"));
+        let tr = crate::i18n::Translator::new("en");
+        let spots = |making: bool| bookmark.view(&tr, making)["spots"].as_array().unwrap().iter().map(|s| s["field"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert!(spots(true).contains(&"file".to_string()), "on a new bookmark's card");
+        assert!(!spots(false).contains(&"file".to_string()), "never on a bookmark's card: another file is another bookmark");
+        for other in SHEETS.iter().filter(|s| s.kind != "bookmark") {
+            assert!(other.stand_in().is_none(), "{}: no stand-in", other.kind);
+        }
     }
 
     /// Every word a card says is in English and in French.

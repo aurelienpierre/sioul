@@ -222,7 +222,6 @@ fn main() {
         "qml/AddMenu.qml",
         "qml/ThingActions.qml",
         "qml/LinkPicker.qml",
-        "qml/TieHold.qml",
         "qml/ProjectsPage.qml",
         "qml/ProjectMail.qml",
         "qml/ProjectCloseDialog.qml",

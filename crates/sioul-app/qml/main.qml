@@ -738,7 +738,7 @@ SioulWindow {
             window.page = 6
             notesPage.startMemo()
         } else if (kind === "bookmark-file") {
-            // A file's bookmark: its chooser first, in the Bookmarks page's form.
+            // A file's bookmark: its side card, its file's chooser first, in the Bookmarks page's folder.
             window.page = 18
             if (window.bookmarksPage)
                 bookmarksPage.startAdd(null, "file")

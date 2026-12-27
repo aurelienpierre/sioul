@@ -229,6 +229,7 @@ Item {
         const w = mock.text
         const all = [
             { field: "address", place: "asked", editor: "line", word: w("thing-bookmark-address"), from: "", only_new: true },
+            { field: "file", place: "detail", editor: "file", word: w("thing-bookmark-file"), from: "address", only_new: true },
             { field: "folder", place: "pill", editor: "choice", word: w("bookmarks-field-folder"), from: "folders", only_new: false },
             { field: "categories", place: "pill", editor: "category", word: w("bookmarks-field-categories"), from: "bookmark-categories", only_new: false },
             { field: "title", place: "detail", editor: "line", word: w("bookmarks-field-title"), from: "", only_new: false },
@@ -481,9 +482,12 @@ Item {
             const sent = JSON.parse(edit)
             mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties), token: token }])
             // A bookmark from its address: its id; the card goes on as its card.
+            // A file's: from its file alone (`Sheet::stand_in`), by its file's name.
             if (kind === "bookmark") {
-                mock.bookmarks = Object.assign({}, mock.bookmarks, { "bm-new": { address: "https://" + sent.held.address, file: "", title: sent.held.address, folder: (sent.fill || {}).folder || "", categories: [], note: "", captures: [], file_text: "" } })
-                Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: "bm-new", uri: "sioul:bookmark/bm-new", problem: "" })))
+                const file = sent.held.file ? decodeURIComponent(String(sent.held.file).split("/").pop()) : ""
+                const id = file !== "" ? "bm-file" : "bm-new"
+                mock.bookmarks = Object.assign({}, mock.bookmarks, { [id]: { address: file !== "" ? "" : "https://" + sent.held.address, file: file, title: file || sent.held.address, folder: (sent.fill || {}).folder || "", categories: [], note: "", captures: [], file_text: "" } })
+                Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: id, uri: "sioul:bookmark/" + id, problem: "" })))
                 return
             }
             // A site: a known site's word or an https address (`sites::made_from`); anything else
@@ -2476,6 +2480,48 @@ Item {
             title.accepted()
             tryVerify(() => !unticked.making, 5000)
             compare(root.opened, [], "unticked: no capture")
+        }
+
+        // A file's bookmark on the same card (the Bookmarks page's « Un signet vers un fichier… »,
+        // TieHold.qml's form gone, 27 December 2026): its `file` spot's chooser first, the file
+        // chosen held (its name in the title's place), made from it alone as the card is left, no
+        // address sent and nothing captured. A new web one opens no chooser, and a card left with
+        // nothing typed or chosen makes nothing.
+        function test_a_file_s_bookmark_is_made_on_its_card_from_its_file() {
+            mock.makes = []
+            const plain = createTemporaryObject(hostComponent, win.contentItem)
+            verify(plain.startNew("bookmark", { folder: "Ville" }))
+            tryVerify(() => plain.thingCard !== null && plain.thingCard.making && plain.thingCard.there, 5000)
+            compare(plain.thingCard.filePickerMade, null, "a web one: no chooser")
+            verify(!plain.thingCard.standInHeld)
+            plain.thingCard.leave()
+            compare(mock.makes.length, 0, "nothing typed nor chosen: nothing made")
+
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "bookmark", making: true, fill: { folder: "Ville", title: "", tie: "sioul:project/p1" }, choose: "file" }))
+            compare(host.ref.choose, "file", "the host keeps what to choose first")
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there && host.thingCard.kind === "bookmark", 5000)
+            const card = host.thingCard
+            tryVerify(() => card.filePickerMade !== null, 2000, "its file's chooser first")
+            compare(card.fileSpot.field, "file")
+            compare(card.chooseAsked, "", "taken once")
+            // The system's chooser answers (its `onAccepted`): the file held, not written.
+            card.change(card.fileSpot, "file:///home/demo/Scans/Bail%202026.pdf")
+            card.filePickerMade.close()
+            verify(card.standInHeld)
+            compare(card.titlePlaceholder, "Bail 2026.pdf", "its name in the title's place")
+            verify(root.find(card, "thingPill-file") !== null, "its pill shown")
+            compare(mock.makes.length, 0, "nothing made before the card is left")
+            root.opened = []
+            card.leave()
+            compare(mock.makes.length, 1)
+            const made = mock.makes[0]
+            compare([made.kind, made.edit.file, made.edit.address === undefined, made.fill.folder, made.fill.tie === undefined], ["bookmark", "file:///home/demo/Scans/Bail%202026.pdf", true, "Ville", true])
+            compare(made.ties, ["sioul:project/p1"], "Add…'s tie held by the card's « Lier à… »")
+            tryVerify(() => !card.making && card.thingId === "bm-file", 5000, "the card goes on as the bookmark's")
+            compare(root.opened, [], "a file: nothing captured")
+            verify(card.spots.every(s => s.field !== "file"), "no file spot once made: another file is another bookmark")
+            mock.makes = []
         }
 
         // A site's Delete on a phone asks first, as its menu always did (its sign-in on this
