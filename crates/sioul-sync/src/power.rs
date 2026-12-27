@@ -1117,7 +1117,7 @@ mod tests {
         let shared = source.split("#[cfg(all(unix, not(any(target_os = \"macos\", target_os = \"android\"))))]\nmod imp {").next().unwrap();
         assert_eq!(shared.matches("reader.read()").count(), 1, "read once, on the thread");
         let thread = shared.split("fn start(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        assert!(thread.contains("spawn(move || {\n            let mut reader = reader();") && thread.contains("reader.read()"), "the reader made and read on the thread it starts");
+        assert!(thread.contains("try_spawn_named(\"sioul-system\", move || {\n            let mut reader = reader();") && thread.contains("reader.read()"), "the reader made and read on the thread it starts");
         for public in ["pub fn read() -> Power {", "pub fn supply() -> Power {", "pub fn kept_session()", "pub fn kept_power()"] {
             let body = shared.split(public).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
             assert!(!body.contains("Reader") && !body.contains("Connection"), "{public} reads what is kept");
