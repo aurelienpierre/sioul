@@ -3185,7 +3185,52 @@ fn whole_format(original: &'static Rules, entry: &str, below: u32) -> u32 {
 /// (`account`, keyed from format 1): no whole list of it was ever sent.
 fn sent_whole_in(original: &'static Rules, entry: &str, below: u32) -> Option<u32> {
     let path: Vec<&str> = entry.split(SEP).collect();
-    (1..=below.max(1)).rev().find(|format| keyed_named(original.at(*format), &path).is_none())
+    let below = below.max(1);
+    if keyed_named(original.at(below), &path).is_none() {
+        return Some(below);
+    }
+    // Along the chain from format 1, never `below` times (a store this
+    // version does not know is named at `u32::MAX`): the lists a format
+    // divides, the next one divides too.
+    let mut found = None;
+    let mut rules = original;
+    for format in 1..below {
+        if keyed_named(rules, &path).is_none() {
+            found = Some(format);
+        }
+        match rules.next {
+            Some(next) => rules = next,
+            None => break,
+        }
+    }
+    found
+}
+
+/// A record's entry that its own format `f` cannot name so, sent only by an
+/// older Sioul over a newer memory, or by a step that forgot `whole_format`
+/// (review 60 R60-1, R60-7, F-8): `Some(Some(g))` for a whole list labelled
+/// with a format whose rules divide it, translated as the whole list of
+/// format `g` that it is (`whole_format`), never written whole; `Some(None)`
+/// for one passed over: such a whole list that no format sends whole, or its
+/// take-out (a whole list is never taken out), and an element of a list that
+/// `f` sends whole (written there, it would fail the whole file's write:
+/// « not a list »). `None`: as labelled, a value at that place that is no
+/// list (a hand edit) among them, as before.
+fn mislabelled(stores: &[Store], key: &str, f: u32, value: Option<&str>) -> Option<Option<u32>> {
+    let (store, _) = locate(stores, file_of(key))?;
+    let Shape::Toml(original) = store.shape else { return None };
+    let entry = entry_of(key);
+    let path: Vec<&str> = entry.split(SEP).collect();
+    let rules = original.at(f.max(1));
+    if let Some(at) = path.iter().position(|part| part.starts_with(MARK)) {
+        return (at > 0 && keyed_named(rules, &path[..at]).is_none()).then_some(None);
+    }
+    keyed_named(rules, &path)?;
+    match value.map(|v| leaf_value(v).ok().is_some_and(|v| v.is_array())) {
+        None => Some(None),
+        Some(true) => Some(sent_whole_in(original, entry, f.max(1))),
+        Some(false) => None,
+    }
 }
 
 /// The rules in format 1 of the file a key names, for `whole_format`: only
@@ -7022,6 +7067,16 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
         // The record's format, and the one this device names the part in (`named_at`):
         // format 1 for format 2, or the settings' format 2 for their format 3.
         let (f, g) = ((*f).max(1), named_at(memory, store.part));
+        // A whole list labelled with a format whose rules divide it (an older Sioul
+        // put back over a newer memory restates `#topic` as 3): never passed through
+        // as the same entry, which would write it whole over every change since;
+        // translated as the whole list it is, from the last format that sends it
+        // whole, its floor applying (review 60 R60-1, R60-7).
+        let f = match mislabelled(stores, key, f, value.as_deref()) {
+            Some(Some(whole)) => whole,
+            Some(None) => continue,
+            None => f,
+        };
         let (rules, next) = (original.at(f), original.at(g));
         let renaming = renamed(rules, next, entry);
         if matches!(renaming, Renamed::Same) {
@@ -8660,7 +8715,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Nor one for a store that left (`RETIRED`), which an older device may still send.
     // Nor one for a setting this device keeps as its own, which an older device may still send (`local_now`).
     let off = |key: &str| retired(key) || (locate(stores, file_of(key)).is_none() && known_part(file_of(key)).is_some()) || local_now(stores, key);
-    let mut winners: BTreeMap<String, (Option<String>, u64, String)> = std::mem::take(&mut memory.pending)
+    // A change that failed to write and named a whole list this device's rules
+    // divide (a device updated from a build that wrote a mislabelled one
+    // there): translated below, never written whole (review 60 R60-1).
+    let (pending_whole, pending): (Vec<_>, Vec<_>) = std::mem::take(&mut memory.pending).into_iter().partition(|(key, _)| stale_whole(stores, key));
+    let mut winners: BTreeMap<String, (Option<String>, u64, String)> = pending
         .into_iter()
         .filter(|(key, (_, c, w))| !off(key) && newer(*c, w, memory.entries.get(key).map(|k| (k.c, k.w.as_str()))))
         .collect();
@@ -8680,6 +8739,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             older_format.insert(key, (value, c, w.to_string(), f.max(1)));
         }
     };
+    for (key, (value, c, w)) in pending_whole {
+        if off(&key) {
+            continue;
+        }
+        if let Some(Some(whole)) = mislabelled(originals, &key, named_key(&memory, &key), value.as_deref()) {
+            later(&mut older_format, key, value, c, &w, whole);
+        }
+    }
     // A record in a format whose names this device does not write yet:
     // format 2 before it switched, a part's later format (the settings' 3)
     // before it took it (`named_key`).
@@ -8693,6 +8760,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     for key in ready {
         let Some((value, c, w, f)) = memory.waiting.remove(&key) else { continue };
         if off(&key) {
+            continue;
+        }
+        // A whole list labelled with a format that divides it, waited until this
+        // device took that format: translated, never written whole (review 60 R60-1).
+        if let Some(relabelled) = mislabelled(originals, &key, f, value.as_deref()) {
+            if let Some(whole) = relabelled {
+                later(&mut older_format, key, value, c, &w, whole);
+            }
             continue;
         }
         if divided_otherwise(&memory, &key, f) {
@@ -8884,6 +8959,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                         // waits until then.
                         ask_switch(&mut memory, &change.k, change.f);
                         wait(&mut memory.waiting, change.k, (change.v, record.c, computer.clone(), change.f));
+                    } else if rebuilt(file_of(&change.k))
+                        && !off(&change.k)
+                        && let Some(relabelled) = mislabelled(originals, &change.k, change.f, change.v.as_deref())
+                    {
+                        // Its own whole list mislabelled (an older build of it, put back): as the others' (review 60 R60-1).
+                        if let Some(whole) = relabelled {
+                            later(&mut older_format, change.k, change.v, record.c, computer, whole);
+                        }
                     } else if rebuilt(file_of(&change.k)) && !off(&change.k) && divided_otherwise(&memory, &change.k, change.f) {
                         later(&mut older_format, change.k, change.v, record.c, computer, change.f);
                     } else if rebuilt(file_of(&change.k)) && !off(&change.k) && !below_whole_floor(&memory, &change.k, record.c) && newer(record.c, computer, winners.get(&change.k).map(|(_, c, w)| (*c, w.as_str()))) && memory.entries.get(&change.k).is_none_or(|k| (record.c, computer.as_str()) > (k.c, k.w.as_str())) {
@@ -8981,7 +9064,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 // pinned sites, the settings' format 2 topics): what it holds,
                 // at its clock (`WholeList`), whatever this device writes,
                 // before its record is applied or translated.
-                note_whole_record(originals, &mut memory, &change.k, change.v.as_deref(), record.c, format);
+                // A whole list labelled with a format that divides it is noted as the
+                // list it is (`mislabelled`, review 60 R60-1).
+                let relabelled = mislabelled(originals, &change.k, format, change.v.as_deref());
+                note_whole_record(originals, &mut memory, &change.k, change.v.as_deref(), record.c, relabelled.flatten().unwrap_or(format));
                 // Format 2 while this device writes format 1, or a part's later
                 // format before this device took it (the settings' 3): another
                 // device writes it already; this one does from its next
@@ -8990,6 +9076,19 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     ask_switch(&mut memory, &change.k, format);
                     wait(&mut memory.waiting, change.k, (change.v, record.c, computer.clone(), format));
                     continue;
+                }
+                // Never handed to the writing as labelled (`mislabelled`): a whole list
+                // labelled with a format that divides it is translated from the last
+                // format that sends it whole, never written whole over every change
+                // since; an element of a list its own format sends whole is passed
+                // over, the settings' other changes written (review 60 R60-1, F-8).
+                match relabelled {
+                    Some(Some(whole)) => {
+                        later(&mut older_format, change.k, change.v, record.c, computer, whole);
+                        continue;
+                    }
+                    Some(None) => continue,
+                    None => {}
                 }
                 // An older format for a file this device's format divides
                 // otherwise (format 1 once it writes format 2, the settings'

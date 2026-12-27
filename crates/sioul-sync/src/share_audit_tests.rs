@@ -2000,3 +2000,155 @@ fn a_settings_file_born_again_at_the_part_switch_takes_nothing_out() {
         assert_eq!(topics(g.c(i)), [bank.clone()].into(), "device {i}: the topic kept");
     }
 }
+
+// ---------------------------------------------------------------- a whole list mislabelled (review 60 R60-1)
+
+/// The topics' whole list of a settings file, as format 2 names it (`config/config.toml#topic`'s value).
+fn whole_topics(text: &str) -> String {
+    toml_entries(text, CONFIG_RULES.at(2)).unwrap().into_iter().find(|(entry, _)| entry == "topic").map(|(_, value)| value).unwrap_or_default()
+}
+
+/// `c`'s settings with `edit` made to its topics, the file written whole as a page writes it.
+fn edit_topics(c: &Computer, edit: impl FnOnce(&mut Vec<toml::Value>)) {
+    let mut table: toml::Table = c.read("config/config.toml").parse().unwrap();
+    let mut list = table.get("topic").and_then(toml::Value::as_array).cloned().unwrap_or_default();
+    edit(&mut list);
+    table.insert("topic".into(), toml::Value::Array(list));
+    c.write("config/config.toml", &toml::to_string(&table).unwrap());
+}
+
+/// The name of each topic in `c`'s settings, by id.
+fn topic_names(c: &Computer) -> BTreeMap<String, String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    let field = |t: &toml::Value, name: &str| t.get(name).and_then(toml::Value::as_str).unwrap_or_default().to_string();
+    table.get("topic").and_then(toml::Value::as_array).map(|list| list.iter().map(|t| (field(t, "id"), field(t, "name"))).collect()).unwrap_or_default()
+}
+
+/// Review 60 R60-1, R60-7, F-6, F-7: a whole list labelled with a format whose rules divide it
+/// (an older Sioul put back over a newer memory restates `#topic` as 3), holding the list as it
+/// stood at the switch, older than the list now. Read by devices at format 3 from the records,
+/// from what waited for that format (`Memory::waiting`) and from what failed to write
+/// (`Memory::pending`), it sets only what changed since the floor: the topic added since stays,
+/// the one renamed since keeps its new name, the one taken out since stays out, on both
+/// devices; and the list is noted as the list it is (`Memory::lists`). Written whole as
+/// labelled, it took all three back.
+#[test]
+fn a_whole_list_mislabelled_in_a_format_that_divides_it_replaces_nothing() {
+    for path in ["records", "waiting", "pending"] {
+        // The topics whole until the switch (the second device older until then), then both at 3.
+        let mut g = Group::new(&format!("mislabelled-{path}"), &[true, false]);
+        let bank = add_topic(g.c(0), "Bank");
+        let health = add_topic(g.c(0), "Health");
+        let travel = add_topic(g.c(0), "Travel");
+        g.round();
+        g.round();
+        let at_switch = whole_topics(&g.c(0).read("config/config.toml"));
+        assert_eq!(topics(g.c(1)), ids(&[bank.as_str(), health.as_str(), travel.as_str()]), "{path}: the list whole on both before the switch");
+        g.devices[1].1 = true;
+        g.open();
+        // Since the switch: one added, one renamed, one taken out.
+        let taxes = add_topic(g.c(1), "Taxes");
+        g.round();
+        edit_topics(g.c(0), |list| {
+            list.retain(|t| t.get("id").and_then(toml::Value::as_str) != Some(travel.as_str()));
+            for t in list.iter_mut().filter(|t| t.get("id").and_then(toml::Value::as_str) == Some(health.as_str())) {
+                t.as_table_mut().unwrap().insert("name".into(), toml::Value::String("Health care".into()));
+            }
+        });
+        g.round();
+        g.round();
+        let now = ids(&[bank.as_str(), health.as_str(), taxes.as_str()]);
+        for i in 0..2 {
+            assert_eq!(topics(g.c(i)), now, "{path}: device {i} before: {}", g.c(i).read("config/config.toml"));
+        }
+        assert_ne!(at_switch, whole_topics(&g.c(0).read("config/config.toml")), "{path}: the list injected is older than the list now");
+        // The list as it stood at the switch, labelled 3, at a fresh clock.
+        let stranger = uuid::Uuid::new_v4().to_string();
+        let clock = ((g.now + MINUTE) as u64) << 16;
+        match path {
+            "records" => super::tests::append_to(&round_file(&g.folder, &stranger, 1), &super::tests::record_of(&g.key, &stranger, 1, clock, &Change { k: WHOLE_TOPICS.into(), v: Some(at_switch.clone()), b: String::new(), build: String::new(), f: 3 })),
+            _ => {
+                let mut memory = Memory::load_all(&g.c(0).memory, &g.c(0).id);
+                if path == "waiting" {
+                    memory.waiting.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone(), 3));
+                } else {
+                    memory.pending.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone()));
+                }
+                memory.save(&g.c(0).memory).unwrap();
+            }
+        }
+        g.now += 2 * MINUTE;
+        g.round();
+        g.round();
+        g.round();
+        for i in 0..2 {
+            assert_eq!(topics(g.c(i)), now, "{path}: device {i}: nothing taken back, nothing taken out: {}", g.c(i).read("config/config.toml"));
+            assert_eq!(topic_names(g.c(i)).get(&health).map(String::as_str), Some("Health care"), "{path}: device {i}: the rename since kept");
+        }
+        if path == "records" {
+            for i in 0..2 {
+                let memory = Memory::read_all(&g.c(i).memory, &g.c(i).id);
+                assert!(memory.lists.get(WHOLE_TOPICS).is_some_and(|list| list.seen.contains(&clock)), "{path}: device {i}: noted as the list it is (F-7)");
+            }
+        }
+        assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && change.f >= 3), "{path}: no device writes the whole list in a format that divides it");
+    }
+}
+
+/// Review 60 F-8: an element of a list that its record's own format sends whole (a rotation by
+/// its id, labelled 3, sent only by an older Sioul over a newer memory) is passed over by a
+/// device at format 3, never written there, where it would fail the whole settings file's
+/// write (« rotation: not a list »): the other change of the same exchange is written, and the
+/// rotations stay as they are.
+#[test]
+fn an_element_of_a_list_its_own_format_sends_whole_is_never_written() {
+    let mut g = Group::new("element-mislabelled", &[true, true]);
+    g.open();
+    let rotation = "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n";
+    g.c(0).write("config/config.toml", &format!("{}\n{rotation}", g.c(0).read("config/config.toml")));
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert!(g.c(i).read("config/config.toml").contains("about = \"school\""), "device {i}: the rotation, whole");
+    }
+    let stranger = uuid::Uuid::new_v4().to_string();
+    let clock = ((g.now + MINUTE) as u64) << 16;
+    let change = |n: u64, k: &str, v: Option<&str>| super::tests::record_of(&g.key, &stranger, n, clock + n, &Change { k: k.into(), v: v.map(str::to_string), b: String::new(), build: String::new(), f: 3 });
+    let language = toml_entries("language = \"fr\"\n", CONFIG_RULES.at(3)).unwrap().into_iter().find(|(entry, _)| entry == "language").unwrap().1;
+    super::tests::append_to(&round_file(&g.folder, &stranger, 1), &(change(1, "config/config.toml#rotation\u{1f}\u{1e}r1", None) + &change(2, "config/config.toml#rotation\u{1f}\u{1e}r2", Some("id = \"r2\"\nabout = \"music\"\n")) + &change(3, "config/config.toml#language", Some(&language))));
+    g.now += 2 * MINUTE;
+    g.round();
+    g.round();
+    for i in 0..2 {
+        let text = g.c(i).read("config/config.toml");
+        assert_eq!(language_of(&text).as_deref(), Some("fr"), "device {i}: the other change written: {text}");
+        assert!(text.contains("about = \"school\"") && !text.contains("music"), "device {i}: the rotations as they were: {text}");
+        assert!(Memory::read_all(&g.c(i).memory, &g.c(i).id).pending.keys().all(|key| !key.contains("rotation")), "device {i}: nothing left failing to write");
+    }
+}
+
+/// The language a settings text says.
+fn language_of(text: &str) -> Option<String> {
+    let table: toml::Table = text.parse().unwrap_or_default();
+    table.get("language").and_then(toml::Value::as_str).map(str::to_string)
+}
+
+/// Review 60 R60-1, F-8: how a record's entry is read by its own format (`mislabelled`).
+#[test]
+fn a_record_s_own_format_says_how_its_entry_is_read() {
+    let base = scratch("mislabelled-unit");
+    let c = Computer::new(&base, "a");
+    let all = stores(&Config::default(), &c.roots);
+    let list = whole_topics("[[topic]]\nid = \"bank\"\nname = \"Bank\"\n");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 2, Some(&list)), None, "format 2 sends the topics whole: as labelled");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, Some(&list)), Some(Some(2)), "format 3 divides them: the whole list of format 2 it is");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, None), Some(None), "never a whole list's take-out");
+    assert_eq!(mislabelled(&all, WHOLE_TOPICS, 3, Some("v = \"a hand edit\"\n")), None, "a value that is no list: as before");
+    assert_eq!(mislabelled(&all, "config/config.toml#topic\u{1f}\u{1e}bank", 3, None), None, "an element of a list its format divides");
+    assert_eq!(mislabelled(&all, "config/config.toml#topic\u{1f}\u{1e}bank", 2, None), Some(None), "an element of a list format 2 sends whole");
+    assert_eq!(mislabelled(&all, "config/config.toml#rotation\u{1f}\u{1e}r1", 3, None), Some(None), "a rotation by its id, labelled 3");
+    assert_eq!(mislabelled(&all, "config/config.toml#language", 3, Some("v = \"fr\"\n")), None);
+    assert_eq!(mislabelled(&all, "data/links.toml#link\u{1f}\u{1e}x", 1, None), None, "a list keyed from format 1");
+    assert_eq!(mislabelled(&all, "files/notes/a.md", 3, None), None, "a file sealed apart");
+    let _ = std::fs::remove_dir_all(&base);
+}
