@@ -213,6 +213,8 @@ pub(crate) fn save_made(id: &str, edit: &str) -> Result<String, String> {
             notes: edit.notes.trim().to_string(),
             paper: old.paper.clone(),
             ended,
+            // What a later version wrote in it stays (security audit, second pass, B-5).
+            other: old.other.clone(),
         };
         contracts.put(contract)
     })

@@ -2035,6 +2035,7 @@ mod tests {
             measure: "protection".into(),
             unchecked: true,
             tags: vec!["home".into()],
+            other: crate::later::Later::default(),
         };
         check("paper", serde_json::to_value(paper).unwrap());
         let contract = crate::contracts::Contract {
@@ -2053,6 +2054,7 @@ mod tests {
             notes: "n".into(),
             paper: "p".into(),
             ended: Some(day),
+            other: crate::later::Later::default(),
         };
         check("contract", serde_json::to_value(contract).unwrap());
         let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into() };

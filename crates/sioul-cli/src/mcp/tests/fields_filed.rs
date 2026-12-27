@@ -138,6 +138,7 @@ fn every_field_of_a_paper_is_read_and_written_through_mcp() {
         measure: String::new(),
         unchecked: true,
         tags: vec!["bank".into()],
+        other: sioul_core::later::Later::default(),
     };
     Wallet::change_at(&places, |w| w.put(sample.clone())).unwrap();
     let list = places.records.join(MANIFEST);
@@ -486,6 +487,7 @@ fn every_field_of_a_contract_is_read_and_written_through_mcp() {
         notes: "The old meter.".into(),
         paper: String::new(),
         ended: None,
+        other: sioul_core::later::Later::default(),
     };
     Contracts::change(&root, |all| all.put(sample.clone())).unwrap();
     let list = root.join(MANIFEST);

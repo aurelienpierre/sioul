@@ -251,6 +251,8 @@ fn save_edit(id: &str, edit: &PaperEdit) -> Result<String, String> {
             measure: String::new(),
             unchecked,
             tags: edit.tags.as_deref().map_or_else(|| old.tags.clone(), sioul_core::looks::tags_written),
+            // What a later version wrote in it stays (security audit, second pass, B-5).
+            other: old.other.clone(),
         };
         wallet.put(paper)
     });

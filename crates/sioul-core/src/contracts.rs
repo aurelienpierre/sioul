@@ -150,6 +150,10 @@ pub struct Contract {
     /// It ended then: kept as a record.
     #[serde(default, deserialize_with = "crate::budget::dates::optional")]
     pub ended: Option<Date>,
+    /// What a later version writes in a contract, kept as it is and written
+    /// back (`later::Later`; security audit, second pass, B-5).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 impl Contract {
@@ -277,6 +281,7 @@ impl Contracts {
                     t[name] = date(d);
                 }
             }
+            c.other.write_into(&mut t);
             list.push(t);
         }
         doc.insert("contract", toml_edit::Item::ArrayOfTables(list));
@@ -357,4 +362,38 @@ mod tests {
         }
     }
 
+    /// Security audit, second pass, B-5: what a later version writes in a
+    /// contract is kept when this version writes the list, whichever contract
+    /// it changed, and when it changes that very one.
+    #[test]
+    fn a_newer_key_survives_this_version_s_writes() {
+        let root = std::env::temp_dir().join(format!("sioul-contracts-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Contracts::change(&root, |all| {
+            all.put(Contract { id: "a".into(), title: "A".into(), ..Contract::default() });
+            all.put(Contract { id: "b".into(), title: "B".into(), ..Contract::default() });
+        })
+        .unwrap();
+        let path = root.join(MANIFEST);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, text.replacen("id = \"a\"\n", "id = \"a\"\nlater_key = \"kept\"\nsince = 2026-12-01\n", 1)).unwrap();
+        Contracts::change(&root, |all| {
+            let mut b = all.get("b").cloned().unwrap();
+            b.title = "B2".into();
+            all.put(b);
+        })
+        .unwrap();
+        Contracts::change(&root, |all| {
+            let old = all.get("a").cloned().unwrap();
+            all.put(Contract { title: "A2".into(), ..old });
+        })
+        .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("later_key = \"kept\"") && text.contains("since = 2026-12-01") && text.contains("title = \"A2\""), "{text}");
+        let read = Contracts::load(&root).unwrap();
+        assert_eq!(read.get("a").unwrap().other.keys().count(), 2);
+        assert!(read.get("b").unwrap().other.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

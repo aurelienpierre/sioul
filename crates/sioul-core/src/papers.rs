@@ -244,6 +244,12 @@ pub struct Paper {
     /// rewriting the wallet drops them.
     #[serde(default, deserialize_with = "crate::looks::tags_lenient")]
     pub tags: Vec<String>,
+    /// What a later version writes in a paper, kept as it is and written back
+    /// (`later::Later`): an older device rewriting the wallet no longer strips
+    /// a newer one's keys, which the sharing would carry everywhere
+    /// (security audit, second pass, B-5).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 /// Where a paper stands, today.
@@ -489,6 +495,7 @@ impl Wallet {
             if let Some(tags) = crate::looks::tags_array(&paper.tags) {
                 table["tags"] = toml_edit::value(tags);
             }
+            paper.other.write_into(&mut table);
             list.push(table);
         }
         doc.insert("paper", toml_edit::Item::ArrayOfTables(list));
@@ -622,6 +629,50 @@ mod tests {
         let hand = Wallet::load(&root).unwrap();
         assert_eq!(hand.get("a").unwrap().tags, ["car", "Home"]);
         assert!(hand.get("b").unwrap().tags.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Security audit, second pass, B-5: what a later version writes in a paper
+    /// (a key, a date, a table) is kept when this version writes the wallet,
+    /// whichever paper it changed, and when it changes that very paper.
+    #[test]
+    fn a_newer_key_survives_this_version_s_writes() {
+        let root = std::env::temp_dir().join(format!("sioul-papers-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut wallet = Wallet::load(&root).unwrap();
+        wallet.put(Paper { id: "a".into(), title: "A".into(), ..Paper::default() });
+        wallet.put(Paper { id: "b".into(), title: "B".into(), ..Paper::default() });
+        wallet.save().unwrap();
+        let path = root.join(MANIFEST);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("id = \"a\"\n"), "{text}");
+        std::fs::write(&path, text.replacen("id = \"a\"\n", "id = \"a\"\nlater_key = \"kept\"\nsince = 2026-12-01\nshape = { side = 1 }\n", 1)).unwrap();
+        let kept = |wallet: &Wallet| {
+            let a = wallet.get("a").unwrap();
+            let mut keys: Vec<String> = a.other.keys().cloned().collect();
+            keys.sort();
+            keys
+        };
+        assert_eq!(kept(&Wallet::load(&root).unwrap()), ["later_key", "shape", "since"], "read into its catch-all");
+        // Another paper changed: every paper keeps what it held.
+        Wallet::change(&root, |w| {
+            let mut b = w.get("b").cloned().unwrap();
+            b.title = "B2".into();
+            w.put(b);
+        })
+        .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("later_key = \"kept\"") && text.contains("since = 2026-12-01") && text.contains("side = 1"), "{text}");
+        // That very paper changed, as the window and agents change it (`other` carried): kept too.
+        Wallet::change(&root, |w| {
+            let old = w.get("a").cloned().unwrap();
+            w.put(Paper { title: "A2".into(), ..old });
+        })
+        .unwrap();
+        let again = Wallet::load(&root).unwrap();
+        assert_eq!((again.get("a").unwrap().title.as_str(), kept(&again)), ("A2", vec!["later_key".to_string(), "shape".into(), "since".into()]));
+        assert!(again.get("b").unwrap().other.is_empty(), "nothing added where nothing was");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

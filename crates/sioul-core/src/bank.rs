@@ -597,7 +597,28 @@ pub struct Bank {
     pub root: PathBuf,
     pub accounts: Vec<Account>,
     pub movements: Vec<Movement>,
+    /// What a later version wrote in the file and this one does not read,
+    /// kept as it is and written back (`Unread`).
+    pub unread: Unread,
 }
+
+/// What a later version wrote in `sioul-bank.toml` that this one does not
+/// read (security audit, second pass, B-5): each account's other keys by
+/// its id, each movement's by its account and id, the file's other parts.
+/// Written back as they were, so that an older device rewriting the file
+/// never strips a newer one's keys, which the sharing would carry to every
+/// device as the latest word.
+#[derive(Debug, Clone, Default)]
+pub struct Unread {
+    accounts: std::collections::BTreeMap<String, crate::later::Later>,
+    movements: std::collections::BTreeMap<(String, String), crate::later::Later>,
+    file: crate::later::Later,
+}
+
+/// The keys this version reads of an account, of a movement, of the file.
+const ACCOUNT_KEYS: [&str; 5] = ["id", "title", "bank", "balance", "as_of"];
+const MOVEMENT_KEYS: [&str; 5] = ["account", "date", "amount", "label", "id"];
+const FILE_KEYS: [&str; 2] = ["account", "movement"];
 
 /// What an import added.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -640,21 +661,32 @@ impl Bank {
         });
         let text_of = |v: Option<&toml::Value>| v.and_then(toml::Value::as_str).unwrap_or("").to_string();
         let list = |name: &str| table.get(name).and_then(toml::Value::as_array).cloned().unwrap_or_default();
+        let mut unread = Unread { file: crate::later::Later::of(&table, &FILE_KEYS), ..Unread::default() };
         let accounts = list("account")
             .iter()
             .filter_map(|a| {
                 let a = a.as_table()?;
-                Some(Account { id: text_of(a.get("id")), title: text_of(a.get("title")), bank: text_of(a.get("bank")), balance: date_of(a.get("as_of")).zip(money_of(a.get("balance"))) })
+                let account = Account { id: text_of(a.get("id")), title: text_of(a.get("title")), bank: text_of(a.get("bank")), balance: date_of(a.get("as_of")).zip(money_of(a.get("balance"))) };
+                let other = crate::later::Later::of(a, &ACCOUNT_KEYS);
+                if !other.is_empty() {
+                    unread.accounts.insert(account.id.clone(), other);
+                }
+                Some(account)
             })
             .collect();
         let movements = list("movement")
             .iter()
             .filter_map(|m| {
                 let m = m.as_table()?;
-                Some(Movement { account: text_of(m.get("account")), date: date_of(m.get("date"))?, amount: money_of(m.get("amount"))?, label: text_of(m.get("label")), id: text_of(m.get("id")) })
+                let movement = Movement { account: text_of(m.get("account")), date: date_of(m.get("date"))?, amount: money_of(m.get("amount"))?, label: text_of(m.get("label")), id: text_of(m.get("id")) };
+                let other = crate::later::Later::of(m, &MOVEMENT_KEYS);
+                if !other.is_empty() {
+                    unread.movements.insert((movement.account.clone(), movement.id.clone()), other);
+                }
+                Some(movement)
             })
             .collect();
-        Ok(Bank { root: root.to_path_buf(), accounts, movements })
+        Ok(Bank { root: root.to_path_buf(), accounts, movements, unread })
     }
 
     /// A statement taken in: new movements added (by id), the balance kept
@@ -715,6 +747,9 @@ impl Bank {
                 t["balance"] = money(m);
                 t["as_of"] = date(d);
             }
+            if let Some(other) = self.unread.accounts.get(&a.id) {
+                other.write_into(&mut t);
+            }
             accounts.push(t);
         }
         doc.insert("account", toml_edit::Item::ArrayOfTables(accounts));
@@ -726,9 +761,13 @@ impl Bank {
             t["amount"] = money(m.amount);
             t["label"] = toml_edit::value(&m.label);
             t["id"] = toml_edit::value(&m.id);
+            if let Some(other) = self.unread.movements.get(&(m.account.clone(), m.id.clone())) {
+                other.write_into(&mut t);
+            }
             movements.push(t);
         }
         doc.insert("movement", toml_edit::Item::ArrayOfTables(movements));
+        self.unread.file.write_into(&mut doc);
         let path = self.root.join(MANIFEST);
         let temporary = self.root.join(format!("{MANIFEST}.new"));
         crate::files::write_whole(&path, &temporary, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
@@ -1140,5 +1179,39 @@ mod tests {
         ] {
             assert_eq!(masked_name(name), said, "{name}");
         }
+    }
+
+    /// Security audit, second pass, B-5: what a later version writes in the
+    /// bank's list (an account's key, a movement's, a part of the file) is
+    /// kept when this version writes it, a movement added or not.
+    #[test]
+    fn a_newer_key_survives_this_version_s_writes() {
+        let root = std::env::temp_dir().join(format!("sioul-bank-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join(MANIFEST);
+        std::fs::write(
+            &path,
+            "[[account]]\nid = \"acc\"\nbank = \"B\"\nbalance = 10.0\nas_of = 2026-12-01\ntail = \"1234\"\n\n\
+             [[movement]]\naccount = \"acc\"\ndate = 2026-12-01\namount = -5.0\nlabel = \"CB SHOP\"\nid = \"m1\"\ncategory = \"food\"\n\n\
+             [[movement]]\naccount = \"acc\"\ndate = 2026-12-01\namount = -7.0\nlabel = \"CB BAKERY\"\nid = \"m0\"\n\n\
+             [sync]\nstamp = 3\n",
+        )
+        .unwrap();
+        for _ in 0..2 {
+            Bank::change(&root, |bank| {
+                if !bank.movements.iter().any(|m| m.id == "m2") {
+                    bank.movements.push(Movement { account: "acc".into(), date: "2026-12-02".parse().unwrap(), amount: Money(-100), label: "CB OTHER".into(), id: "m2".into() });
+                }
+            })
+            .unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains("tail = \"1234\"") && text.contains("category = \"food\"") && text.contains("stamp = 3"), "{text}");
+            assert_eq!(text.matches("category").count(), 1, "kept on its own movement alone: {text}");
+        }
+        let bank = Bank::load(&root).unwrap();
+        assert_eq!((bank.accounts.len(), bank.movements.len()), (1, 3));
+        assert_eq!(bank.accounts[0].balance, Some(("2026-12-01".parse().unwrap(), Money(1000))));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

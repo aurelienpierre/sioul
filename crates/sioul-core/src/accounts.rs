@@ -777,6 +777,7 @@ mod tests {
                 m("paypal", "p2", "2026-10-06", -3000, "Jean Exemple · Paiement envoyé"),
                 m("elsewhere", "x1", "2026-10-06", -999, "NOT DECLARED"),
             ],
+            unread: crate::bank::Unread::default(),
         }
     }
 

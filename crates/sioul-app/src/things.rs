@@ -2278,6 +2278,16 @@ mod tests {
         assert!(uri("supply", "stamps").starts_with("sioul:supply/"));
     }
 
+    /// Security audit, second pass, B-5: a paper's or a contract's edit, the window's and an
+    /// agent's alike (both through `save_made`), builds the record anew from its form, and
+    /// carries over what a later version wrote in it (`other`), never strips it.
+    #[test]
+    fn an_edit_keeps_what_a_later_version_wrote() {
+        for (name, code) in [("papers.rs", include_str!("papers.rs")), ("contracts.rs", include_str!("contracts.rs"))] {
+            assert!(code.contains("            other: old.other.clone(),\n        };"), "{name}: the edit carries `other` from the record as it was");
+        }
+    }
+
     /// A paper's card holds what its writer takes: whom it is for as persons (their ties
     /// written), its tags as typed; every spot of its sheet a field of its record.
     #[test]
