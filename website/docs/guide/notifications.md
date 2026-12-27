@@ -114,7 +114,7 @@ Changing a circle's rule is an exception too ("Safe: always"): there is no secon
 ### Who is in which circle {#who-is-on-which-list}
 
 <figure markdown="span">
-  [![What reaches you, Who is in which circle unfolded: "Everyone in your address books is among your contacts, with nothing to set."; Always through, the switch Starred contacts are Always through, both ways, and its list, with Add your safe senders and Add a contact…; your people by name; then the lists Safe, Restricted and Blocked.](../assets/screens/attention-circles.png){ loading=lazy }](../assets/screens/attention-circles.png "Open the picture at full size")
+  [![What reaches you, Who is in which circle unfolded: "Everyone in your address books is among your contacts, with nothing to set."; Always through, four lines on what it does, the switch Starred contacts are Always through, both ways, off, and its list, Camille, Hugo and Maud Ferrand and Dr Elena Varga, each with Change and Take off the list, then Add your safe senders, Add someone by hand and the field Add a contact…; Your people, Léa (no card linked yet, with Link a card…) and Maud; then the lists Safe (three addresses and *@choir.example.org) and Restricted (*@shiny-gadgets.example.com), each with its field to add an address, a number or @domain.](../assets/screens/attention-circles.png){ loading=lazy }](../assets/screens/attention-circles.png "Open the picture at full size")
   <figcaption>Who is in which circle, folded under the exceptions.</figcaption>
 </figure>
 
@@ -130,7 +130,7 @@ Changing a circle's rule is an exception too ("Safe: always"): there is no secon
 ## What comes when, worked out {#by-time}
 
 <figure markdown="span">
-  [![What reaches you, What comes when, worked out, unfolded: one table, the rows down in their groups (Mail, Calls, Messages, What you set or asked for, Reminders, Your day, Sites), the seven times and the two layers across, Work marked as now, each cell a word: Now, Shown, Later, Held, Silent, Gathered, At its event, Porch; a dot on the cells an exception decides.](../assets/screens/attention-table.png){ loading=lazy }](../assets/screens/attention-table.png "Open the picture at full size")
+  [![What reaches you, What comes when, worked out, unfolded: one table, the rows down in their groups (Mail, Calls, Messages, What you set or asked for, Reminders, Your day, Sites, on a computer), a row for each circle in the first three, then the codes you asked for, doses, an event's alarms and the rest; across, the seven times and the two layers, Work, Admin, Leisure, Meals, Sleep, Pause, Free time, Time for you and Do not disturb, Work underlined as now and its column in bold; each cell a word: Now, Shown, Later, Never, Voicemail, Held, Silent, Gathered, At its event.](../assets/screens/attention-table.png){ loading=lazy }](../assets/screens/attention-table.png "Open the picture at full size")
   <figcaption>What comes when, worked out: every row at every time, read-only.</figcaption>
 </figure>
 
@@ -332,7 +332,7 @@ Each changed in its own place, on the thing itself:
 ## In the bar, and in the card Now {#the-button-and-its-card}
 
 <figure markdown="span">
-  [![The card What reaches you now, on a phone 412 points wide: its title; "Now: work, until 17:00."; "Mail from everyone comes at once."; three buttons side by side, Reachable, As usual (the state now, in the accent) and Do not disturb; Let what your phone holds through; the switch Mail every minute.](../assets/screens/reach-card.png){ loading=lazy }](../assets/screens/reach-card.png "Open the picture at full size")
+  [![The card Now, on a phone: Now, "Work until 12:00, as planned.", "Next: leisure until 12:10, then lunch.", and I'm getting up; You can say: I'm eating (breakfast, until 10:19, to choose), Free time (until you come back), Work done for today and Where I stopped…; then What reaches you: "Now: work, until 12:00."; "Mail from everyone comes at once."; three buttons side by side, Reachable, As usual (the state now, in the accent) and Do not disturb; Let everything through for 15 minutes; Let everything through until I stop it; Let what your phone holds through; the switch Mail every minute, off; Sounds…; at the foot, "This device does not share the time: what you say here holds for it alone.", with its ?.](../assets/screens/reach-card.png){ loading=lazy }](../assets/screens/reach-card.png "Open the picture at full size")
   <figcaption>What reaches you now: the state, and how to change it.</figcaption>
 </figure>
 
@@ -350,7 +350,7 @@ A right click, or a long press, on the door opens a short menu: **Reachable for 
 ### Reachable {#reachable}
 
 <figure markdown="span">
-  [![The card's lengths, once Reachable is chosen: How long, then 30 min, 1 h, 2 h, Until 17:00, Until tonight and Until I turn it off, in rows that wrap.](../assets/screens/reach-card-lengths.png){ loading=lazy }](../assets/screens/reach-card-lengths.png "Open the picture at full size")
+  [![The same card once Reachable is chosen, its button outlined: under the three, How long, then 30 min, 1 h, 2 h, Until 12:00, Until tonight and Until I turn it off, in rows that wrap; below them, Let everything through for 15 minutes, Let everything through until I stop it, Let what your phone holds through and the switch Mail every minute.](../assets/screens/reach-card-lengths.png){ loading=lazy }](../assets/screens/reach-card-lengths.png "Open the picture at full size")
   <figcaption>Reachable, and how long.</figcaption>
 </figure>
 
@@ -454,7 +454,7 @@ Its card says why ("Turned on from your phone.", "While you are busy."). A compu
 ## A person's sheet {#a-persons-sheet}
 
 <figure markdown="span">
-  [![How Dr Elena Varga reaches you: "Safe: their own choice."; Their list, Safe; Always through, ticked, with what it does; then What reaches you from them: "Their mail comes at once during work, admin, leisure, meals and free time. It is shown in Sioul without a notification during sleep and a pause. No address of theirs is known.", "Their calls ring at any time. This holds once a phone of yours screens calls.", "Their messages come at once at any time."; then Their own times: "On your Always through list, they have no times of their own: take them off it to set some."; Texts with them…; then Close.](../assets/screens/attention-sheet.png){ loading=lazy }](../assets/screens/attention-sheet.png "Open the picture at full size")
+  [![How Dr Elena Varga reaches you: "Safe: their own choice."; Their list, Safe; Always through, ticked, with what it does; then What reaches you from them: "Their mail comes at once during work, admin, leisure, meals and free time. It is shown in Sioul without a notification during sleep and a pause. No address of theirs is known.", "Their calls ring at any time. This holds once a phone of yours screens calls.", "Their messages come at once at any time."; then Their own times: "On your Always through list, they have no times of their own: take them off it to set some."; Texts with them…; ✕ at the top right.](../assets/screens/attention-sheet.png){ loading=lazy }](../assets/screens/attention-sheet.png "Open the picture at full size")
   <figcaption>How someone reaches you, from their card.</figcaption>
 </figure>
 
