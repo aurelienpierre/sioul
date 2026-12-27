@@ -257,8 +257,9 @@ pub struct Rules {
     /// a chain from format 1 (the rules a store is made with), each link one
     /// format later. Format 2 (`FORMAT`) names lists by ids and divides lists
     /// shared whole until then element by element; the settings' format 3
-    /// (`SETTINGS_FORMAT`) divides the topics and the availabilities by their
-    /// ids. A device writes a later format once every device in the sharing
+    /// divides the topics and the availabilities by their ids, and their
+    /// format 4 (`SETTINGS_FORMAT`) the rotations. A device writes a later
+    /// format once every device in the sharing
     /// reads it (`format_open`, `part_open`); until then, the rules of the
     /// format it writes, which an older Sioul reads.
     pub next: Option<&'static Rules>,
@@ -326,7 +327,6 @@ const fn with_ids(list: &'static str, by: &'static [&'static str]) -> Keyed {
 
 /// A keyed list whose elements are named by their own ids, none written into
 /// the file: one without an id, or sharing one, by what it holds (`Keyed::apart`).
-#[allow(dead_code)] // The settings' format 4 takes it (`CONFIG_RULES_4`).
 const fn by_own_ids(list: &'static str) -> Keyed {
     Keyed { list, by: &["id"], local: &[], also: &[], ids: false, apart: true }
 }
@@ -365,7 +365,7 @@ static CONFIG_RULES_2: Rules = Rules {
     local: CONFIG_LOCAL,
     next: Some(&CONFIG_RULES_3),
 };
-/// The settings' format 3 (`SETTINGS_FORMAT`): mail's topics (`[[topic]]`),
+/// The settings' format 3: mail's topics (`[[topic]]`),
 /// your availabilities (`[[agenda.availabilities]]`) and your times for you
 /// (`[[for_you]]`, added before format 3 shipped: the review of 22 December
 /// 2026, F-S3-3) one each, by their ids. Until then each of these lists travels whole, and two devices adding
@@ -386,6 +386,37 @@ static CONFIG_RULES_3: Rules = Rules {
         // Named as the topics are (`keyed`, never `with_ids`): Sioul writes every id, and a
         // list given ids at the switch would take the other path of the switch (`give_ids`).
         keyed("for_you", &["id"]),
+    ],
+    whole: &[],
+    local: CONFIG_LOCAL,
+    next: Some(&CONFIG_RULES_4),
+};
+/// The settings' format 4 (`SETTINGS_FORMAT`, review 41 R41-8, review 60): the
+/// custody planner's rotations (`[[rotation]]`) one each, by their own ids,
+/// beside all that format 3 divides, so that two devices changing two
+/// rotations in the same exchange keep both. No id is written into the file
+/// (`by_own_ids`, never `with_ids`, which would take the step through
+/// `give_ids` over the sites and routines): one without an id, or sharing
+/// one (a hand edit), is named by what it holds (`Keyed::apart`). Until then
+/// the list travels whole. A device writes it once every device in the
+/// sharing says it reads it (`part_open`); a Sioul that reads format 3 at
+/// most (0.6.0) holds the gate while it counts, and one that meets format 4
+/// all the same holds the settings (`share-newer`) until it is updated.
+static CONFIG_RULES_4: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+        keyed("topic", &["id"]),
+        keyed("agenda.availabilities", &["id"]),
+        keyed("for_you", &["id"]),
+        // Every rotation Sioul makes has its id (`rotation::save_in` replaces by it).
+        by_own_ids("rotation"),
     ],
     whole: &[],
     local: CONFIG_LOCAL,
@@ -1503,8 +1534,8 @@ pub fn part_format(part: &str) -> u32 {
         return 1;
     }
     #[cfg(test)]
-    if part == "settings" && tests::SETTINGS_BEFORE_3.with(std::cell::Cell::get) {
-        return 2;
+    if part == "settings" && tests::SETTINGS_READ.with(std::cell::Cell::get) > 0 {
+        return tests::SETTINGS_READ.with(std::cell::Cell::get);
     }
     match part {
         "settings" => SETTINGS_FORMAT,
@@ -1525,8 +1556,13 @@ pub fn part_format(part: &str) -> u32 {
 /// counts, the settings stay in format 2, the lists whole, which it reads.
 /// Meeting format 3 all the same (a device that no longer counted it), it
 /// holds the settings (`share-newer`): nothing of them is sent from it nor
-/// written there until it is updated.
-pub const SETTINGS_FORMAT: u32 = 3;
+/// written there until it is updated. Format 4 (`CONFIG_RULES_4`, review 41
+/// R41-8, review 60) divides the rotations by their ids the same way, the
+/// next step of the same chain (`switch_step`), its gate opened by every
+/// device saying it reads 4 (0.6.0 says 3). A whole list is said only in the
+/// last format that sends it whole (`whole_format`), and one labelled with a
+/// format that divides it is translated, never written whole (`mislabelled`).
+pub const SETTINGS_FORMAT: u32 = 4;
 
 /// The parts whose format goes past format 2, with the format this Sioul
 /// reads them in: what this device's entry says (`devices::Entry::part_formats`).
@@ -3244,6 +3280,20 @@ fn mislabelled(stores: &[Store], key: &str, f: u32, value: Option<&str>) -> Opti
         None => Some(None),
         Some(true) => Some(sent_whole_in(original, entry, f.max(1))),
         Some(false) => None,
+    }
+}
+
+/// Whether this exchange runs as a Sioul before `whole_format` (0.6.0, in a
+/// test: `tests::RESTATES_BELOW`), which restated a whole list in the format
+/// before the one its part is named in, whatever that format divides.
+fn restates_below() -> bool {
+    #[cfg(test)]
+    {
+        tests::RESTATES_BELOW.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        false
     }
 }
 
@@ -7409,7 +7459,14 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         }
         // The whole lists this device had the last word on, as the file holds them:
         // restated in the format before after the switch (`Memory::restated_wholes`).
-        for (name, path, _, before, after) in &files {
+        // Only at the step from format 2 (the topics, availabilities and times for
+        // you): restating exists for a store joining later that must learn what a
+        // list a Sioul noting no lists (0.5.4) took out. Every Sioul that reads
+        // format 3 notes its lists, the rotations a whole list took out go out as
+        // take-outs of their own (`taken_out`), and the only reader of a restated
+        // whole rotations' list would be a 0.6.0 holding the settings, which would
+        // write it over its file and over the change it holds (review F4, F-5).
+        for (name, path, _, before, after) in files.iter().filter(|_| from == 2) {
             let Ok(text) = crate::files::read_to_string(path) else { continue };
             let Ok(then) = toml_entries(&text, before) else { continue };
             for (entry, value) in then {
@@ -8303,11 +8360,23 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         // device writes it already (`Memory::part_switch`): the memory said in
         // its names, once (`switch_part`); until then each list stays whole.
         for (part, format) in PART_FORMATS {
-            // Only where the part's rules here have that step (a store of it
-            // divides otherwise), or where the part is not shared at all.
-            let steps = stores.iter().any(|s| s.part == *part && step_of(s, &memory).is_some()) || !stores.iter().any(|s| s.part == *part);
-            if steps && named_at(&memory, part) < *format && (memory.part_switch.contains(*part) || part_open(sharing, &memory, part, named_at(&memory, part) + 1, now_ms)) {
-                switch_part(sharing, &mut memory, stores, part, now_ms, &mut outcome.problems)?;
+            // A device not joined yet (a new one, or one that lost its memory) takes
+            // every step open in this one exchange, each a rename only: it has
+            // nothing to flush, and reads every record before anything of its own
+            // goes out. A joined device takes one step per exchange: each step's
+            // flush must reach the others first (review 60 R60-2).
+            loop {
+                let next = named_at(&memory, part) + 1;
+                // Only where the part's rules here have that step (a store of it
+                // divides otherwise), or where the part is not shared at all.
+                let steps = stores.iter().any(|s| s.part == *part && step_of(s, &memory).is_some()) || !stores.iter().any(|s| s.part == *part);
+                if !(steps && next <= *format && (memory.part_switch.contains(*part) || part_open(sharing, &memory, part, next, now_ms))) {
+                    break;
+                }
+                let joined = memory.joined;
+                if !switch_part(sharing, &mut memory, stores, part, now_ms, &mut outcome.problems)? || joined {
+                    break;
+                }
             }
         }
     }
@@ -11331,7 +11400,7 @@ fn append(sharing: &Sharing, memory: &mut Memory, changes: &[(String, Option<Str
                 // whole, whatever step the part is at since (`whole_format`, review 60 R60-1).
                 Some(part) if memory.restated_wholes.contains_key(key) => {
                     let below = named_at(memory, part).saturating_sub(1).max(1);
-                    original_rules(key).map_or(below, |original| whole_format(original, entry_of(key), below))
+                    if restates_below() { below } else { original_rules(key).map_or(below, |original| whole_format(original, entry_of(key), below)) }
                 }
                 Some(part) => written_format(part, memory),
                 None => 1,
@@ -13324,6 +13393,7 @@ mod tests {
             assert_eq!(whole_format(&CONFIG_RULES, entry, 1), 1, "{entry}: whole in format 1");
         }
         assert_eq!(whole_format(&CONFIG_RULES, "rotation", 3), 3, "the rotations: whole in format 3");
+        assert_eq!((whole_format(&CONFIG_RULES, "rotation", 4), whole_format(&CONFIG_RULES, "rotation", 9)), (3, 3), "and never in format 4, which divides them");
         assert_eq!(whole_format(&CONFIG_RULES, "quiet\u{1f}work", 7), 7, "a list no format divides");
         assert_eq!(sent_whole_in(&CONFIG_RULES, "account", 9), None, "keyed from format 1: never whole");
         assert_eq!(whole_format(&CONFIG_RULES, "account", 4), 4);
@@ -13380,10 +13450,15 @@ mod tests {
         /// (0.1.0 up to 72e996b7): the notes read in format 1 only
         /// (`part_format`), and its stores built without the setting.
         pub(super) static BEFORE_NEVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        /// An exchange as a Sioul before the settings' format 3 (0.5.4): the
-        /// settings read in format 2 at most (`part_format`), so that a record of
-        /// format 3 holds them (`share-newer`), as that older code does.
-        pub(super) static SETTINGS_BEFORE_3: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// An exchange as a Sioul that reads the settings in that format at most
+        /// (`part_format`; 0: this Sioul's `SETTINGS_FORMAT`): 2 for one before the
+        /// settings' format 3 (0.5.4), 3 for one before format 4 (0.6.0), so that a
+        /// record of a later format holds them (`share-newer`), as that older code does.
+        pub(super) static SETTINGS_READ: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        /// An exchange as 0.6.0, which restated a whole list in the format before
+        /// the one its part is named in (`restates_below`): over a memory of format
+        /// 4 put back, the topics' list as 3, a format that divides it.
+        pub(super) static RESTATES_BELOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// A computer of its own: its folders, its name, its memory.

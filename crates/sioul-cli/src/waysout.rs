@@ -56,7 +56,8 @@ pub(crate) enum ShareCommand {
         clients: bool,
     },
     /// The format this device writes each shared part in, past format 2 (`settings 3` once the
-    /// settings travel topic by topic): a build put back here must read it, or that part stops
+    /// settings travel topic by topic, `settings 4` once they travel rotation by rotation): a
+    /// build put back here must read it, or that part stops
     /// travelling until it is updated again. One line per part: its name and its format.
     /// With `--devices`, also what each other device of the sharing says it writes, from its
     /// sealed entry (the key from the keyring): `device <kind> <id> <part> <format>`, so that an

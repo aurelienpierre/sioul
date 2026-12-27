@@ -173,8 +173,10 @@ const SETTINGS: &[Setting] = &[
     // coordinator's note on CI 51643266336: they had no row).
     row("days_folder", How::Entry, "days_folder = \"Journées\"\n"),
     row("days_enter", How::Entry, "days_enter = \"task\"\n"),
-    // The custody planner's rotations: no rule keys them by id, so the list travels whole: two
-    // devices changing a rotation in the same exchange keep the later list.
+    // The custody planner's rotations: whole until the settings' format 4, as every row is checked
+    // here (two devices changing a rotation each in the same exchange keep the later list); by
+    // their ids from settings format 4, once every device reads it (`CONFIG_RULES_4`, the tests of
+    // format 4 below).
     row("rotation", How::Whole, "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n"),
 ];
 
@@ -803,22 +805,74 @@ static BEFORE_SETTINGS_3_2: Rules = Rules {
 };
 static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
 
+/// `config.toml`'s rules as a Sioul before the settings' format 4 read them
+/// (0.6.0): the chain ends at format 3, the rotations whole.
+static BEFORE_SETTINGS_4_3: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+        keyed("topic", &["id"]),
+        keyed("agenda.availabilities", &["id"]),
+        keyed("for_you", &["id"]),
+    ],
+    whole: &[],
+    local: CONFIG_LOCAL,
+    next: None,
+};
+static BEFORE_SETTINGS_4_2: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+    ],
+    whole: &[],
+    local: CONFIG_LOCAL,
+    next: Some(&BEFORE_SETTINGS_4_3),
+};
+static BEFORE_SETTINGS_4: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_4_2) };
+
 /// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
-/// the settings' format 3, or as a Sioul before it (0.5.4): its settings'
-/// rules end at format 2, it reads them in format 2 at most, so that a record
-/// of format 3 holds them (`share-newer`, `tests::SETTINGS_BEFORE_3`), and its
-/// entry says nothing past it.
+/// the settings' format `SETTINGS_FORMAT`, or as a Sioul before format 3
+/// (0.5.4): its settings' rules end at format 2, it reads them in format 2 at
+/// most, so that a record of format 3 holds them (`share-newer`,
+/// `tests::SETTINGS_READ`), and its entry says nothing past it.
 fn exchange_as(c: &Computer, folder: &Path, key: &[u8; 32], now: i64, newer: bool) {
+    exchange_reading(c, folder, key, now, if newer { SETTINGS_FORMAT } else { 2 });
+}
+
+/// An exchange of `c` as a Sioul that reads the settings in format `reads` at
+/// most: this Sioul (`SETTINGS_FORMAT`), 0.6.0 (3: its rules end at format 3,
+/// the rotations whole) or 0.5.4 (2: they end at format 2, its entry says
+/// nothing past it); a record of a later format holds its settings (`share-newer`).
+fn exchange_reading(c: &Computer, folder: &Path, key: &[u8; 32], now: i64, reads: u32) {
     let mut stores = stores(&Config::default(), &c.roots);
-    if !newer {
+    let older: Option<&'static Rules> = match reads {
+        2 => Some(&BEFORE_SETTINGS_3),
+        3 => Some(&BEFORE_SETTINGS_4),
+        _ => None,
+    };
+    if let Some(rules) = older {
         for store in stores.iter_mut().filter(|s| s.name == "config/config.toml") {
-            store.shape = Shape::Toml(&BEFORE_SETTINGS_3);
+            store.shape = Shape::Toml(rules);
         }
     }
-    says_formats(c, folder, key, ANSWERS_SHARED, if newer { SETTINGS_FORMAT } else { 0 });
-    super::tests::SETTINGS_BEFORE_3.with(|before| before.set(!newer));
+    says_formats(c, folder, key, ANSWERS_SHARED, if reads > 2 { reads } else { 0 });
+    super::tests::SETTINGS_READ.with(|read| read.set(if older.is_some() { reads } else { 0 }));
+    super::tests::RESTATES_BELOW.with(|below| below.set(reads == 3));
     let done = exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now);
-    super::tests::SETTINGS_BEFORE_3.with(|before| before.set(false));
+    super::tests::SETTINGS_READ.with(|read| read.set(0));
+    super::tests::RESTATES_BELOW.with(|below| below.set(false));
     done.unwrap();
 }
 
@@ -871,7 +925,7 @@ impl Group {
                 return;
             }
         }
-        panic!("the settings' format 3 never opened: {:?}", (0..self.devices.len()).map(|i| settings_named(self.c(i))).collect::<Vec<_>>());
+        panic!("the settings' format {SETTINGS_FORMAT} never opened: {:?}", (0..self.devices.len()).map(|i| settings_named(self.c(i))).collect::<Vec<_>>());
     }
 
     /// Every record every device wrote.
@@ -939,10 +993,10 @@ const WHOLE_TOPICS: &str = "config/config.toml#topic";
 /// known as stale once its rules divide it.
 #[test]
 fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
-    assert!(std::ptr::eq(CONFIG_RULES.at(1), &CONFIG_RULES) && std::ptr::eq(CONFIG_RULES.at(2), &CONFIG_RULES_2) && std::ptr::eq(CONFIG_RULES.at(3), &CONFIG_RULES_3) && std::ptr::eq(CONFIG_RULES.at(9), &CONFIG_RULES_3), "the chain, as far as it goes");
+    assert!(std::ptr::eq(CONFIG_RULES.at(1), &CONFIG_RULES) && std::ptr::eq(CONFIG_RULES.at(2), &CONFIG_RULES_2) && std::ptr::eq(CONFIG_RULES.at(3), &CONFIG_RULES_3) && std::ptr::eq(CONFIG_RULES.at(4), &CONFIG_RULES_4) && std::ptr::eq(CONFIG_RULES.at(9), &CONFIG_RULES_4), "the chain, as far as it goes");
     assert!(std::ptr::eq(TIME_RULES.at(3), &TIME_RULES_2), "a file with no format 3 stays at its last");
-    assert!(CONFIG_RULES.step(1).is_some() && CONFIG_RULES.step(2).is_some() && CONFIG_RULES.step(3).is_none() && TIME_RULES.step(2).is_none());
-    assert!(gives_ids(&CONFIG_RULES, &CONFIG_RULES_2) && !gives_ids(&CONFIG_RULES_2, &CONFIG_RULES_3), "format 3 writes no id into a file");
+    assert!(CONFIG_RULES.step(1).is_some() && CONFIG_RULES.step(2).is_some() && CONFIG_RULES.step(3).is_some() && CONFIG_RULES.step(4).is_none() && TIME_RULES.step(2).is_none());
+    assert!(gives_ids(&CONFIG_RULES, &CONFIG_RULES_2) && !gives_ids(&CONFIG_RULES_2, &CONFIG_RULES_3) && !gives_ids(&CONFIG_RULES_3, &CONFIG_RULES_4), "formats 3 and 4 write no id into a file");
     // Format 3 keeps every list format 2 divides, as format 2 divides it, and its own settings and whole tables (the review's N5).
     for before in CONFIG_RULES_2.keyed {
         assert!(CONFIG_RULES_3.keyed.iter().any(|after| after.list == before.list && after.by == before.by && after.ids == before.ids && after.local == before.local && after.also == before.also), "{}: kept in format 3", before.list);
@@ -1173,7 +1227,7 @@ fn a_whole_list_read_after_the_switch_takes_out_only_what_it_held() {
     for i in 0..2 {
         assert_eq!(topics(g.c(i)), ids(&["bank", "old", taxes.as_str()]), "device {i}: the whole list's word, and the topic added since kept: {}", g.c(i).read("config/config.toml"));
     }
-    assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && (change.v.is_none() || change.f >= SETTINGS_FORMAT)), "no device of format 3 writes the whole list, nor its take-out");
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && (change.v.is_none() || change.f >= 3)), "no device of format 3 or later writes the whole list, nor its take-out");
 }
 
 /// The danger the settings' format 3 must never meet (the sync audit of 12
@@ -1932,9 +1986,9 @@ fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_s
                 let mut stores = stores(&Config::default(), &c.roots);
                 stores.retain(|s| s.part != "settings");
                 says_formats(c, &g.folder, &g.key, ANSWERS_SHARED, if newer { SETTINGS_FORMAT } else { 0 });
-                super::tests::SETTINGS_BEFORE_3.with(|before| before.set(!newer));
+                super::tests::SETTINGS_READ.with(|read| read.set(if newer { 0 } else { 2 }));
                 let done = exchange(&Sharing { folder: &g.folder, computer: &c.id, key: &g.key, memory: &c.memory, files: true, hurry: None }, &stores, g.now);
-                super::tests::SETTINGS_BEFORE_3.with(|before| before.set(false));
+                super::tests::SETTINGS_READ.with(|read| read.set(0));
                 done.unwrap();
             } else {
                 exchange_as(c, &g.folder, &g.key, g.now, newer);
@@ -2026,7 +2080,8 @@ fn topic_names(c: &Computer) -> BTreeMap<String, String> {
 
 /// Review 60 R60-1, R60-7, F-6, F-7: a whole list labelled with a format whose rules divide it
 /// (an older Sioul put back over a newer memory restates `#topic` as 3), holding the list as it
-/// stood at the switch, older than the list now. Read by devices at format 3 from the records,
+/// stood at the switch, older than the list now. Read by devices at format 3 (a device of 0.6.0
+/// holding format 4 back) and at format 4, from the records,
 /// from what waited for that format (`Memory::waiting`) and from what failed to write
 /// (`Memory::pending`), it sets only what changed since the floor: the topic added since stays,
 /// the one renamed since keeps its new name, the one taken out since stays out, on both
@@ -2034,64 +2089,69 @@ fn topic_names(c: &Computer) -> BTreeMap<String, String> {
 /// labelled, it took all three back.
 #[test]
 fn a_whole_list_mislabelled_in_a_format_that_divides_it_replaces_nothing() {
-    for path in ["records", "waiting", "pending"] {
-        // The topics whole until the switch (the second device older until then), then both at 3.
-        let mut g = Group::new(&format!("mislabelled-{path}"), &[true, false]);
-        let bank = add_topic(g.c(0), "Bank");
-        let health = add_topic(g.c(0), "Health");
-        let travel = add_topic(g.c(0), "Travel");
-        g.round();
-        g.round();
-        let at_switch = whole_topics(&g.c(0).read("config/config.toml"));
-        assert_eq!(topics(g.c(1)), ids(&[bank.as_str(), health.as_str(), travel.as_str()]), "{path}: the list whole on both before the switch");
-        g.devices[1].1 = true;
-        g.open();
-        // Since the switch: one added, one renamed, one taken out.
-        let taxes = add_topic(g.c(1), "Taxes");
-        g.round();
-        edit_topics(g.c(0), |list| {
-            list.retain(|t| t.get("id").and_then(toml::Value::as_str) != Some(travel.as_str()));
-            for t in list.iter_mut().filter(|t| t.get("id").and_then(toml::Value::as_str) == Some(health.as_str())) {
-                t.as_table_mut().unwrap().insert("name".into(), toml::Value::String("Health care".into()));
-            }
-        });
-        g.round();
-        g.round();
-        let now = ids(&[bank.as_str(), health.as_str(), taxes.as_str()]);
-        for i in 0..2 {
-            assert_eq!(topics(g.c(i)), now, "{path}: device {i} before: {}", g.c(i).read("config/config.toml"));
-        }
-        assert_ne!(at_switch, whole_topics(&g.c(0).read("config/config.toml")), "{path}: the list injected is older than the list now");
-        // The list as it stood at the switch, labelled 3, at a fresh clock.
-        let stranger = uuid::Uuid::new_v4().to_string();
-        let clock = ((g.now + MINUTE) as u64) << 16;
-        match path {
-            "records" => super::tests::append_to(&round_file(&g.folder, &stranger, 1), &super::tests::record_of(&g.key, &stranger, 1, clock, &Change { k: WHOLE_TOPICS.into(), v: Some(at_switch.clone()), b: String::new(), build: String::new(), f: 3 })),
-            _ => {
-                let mut memory = Memory::load_all(&g.c(0).memory, &g.c(0).id);
-                if path == "waiting" {
-                    memory.waiting.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone(), 3));
-                } else {
-                    memory.pending.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone()));
+    // Readers at 3 (a third device of 0.6.0 holds format 4 back) and at 4.
+    for reader in [3, SETTINGS_FORMAT] {
+        for path in ["records", "waiting", "pending"] {
+            let case = format!("reader {reader}, {path}");
+            // The topics whole until the switch (the other devices older until then).
+            let mut g = Group::new(&format!("mislabelled-{reader}-{path}"), &[true, false, false]);
+            let bank = add_topic(g.c(0), "Bank");
+            let health = add_topic(g.c(0), "Health");
+            let travel = add_topic(g.c(0), "Travel");
+            g.round();
+            g.round();
+            let at_switch = whole_topics(&g.c(0).read("config/config.toml"));
+            assert_eq!(topics(g.c(1)), ids(&[bank.as_str(), health.as_str(), travel.as_str()]), "{case}: the list whole before the switch");
+            let reads = [SETTINGS_FORMAT, SETTINGS_FORMAT, reader];
+            g.reach(&reads, reader);
+            // Since the switch: one added, one renamed, one taken out.
+            let taxes = add_topic(g.c(1), "Taxes");
+            g.round_reading(&reads);
+            edit_topics(g.c(0), |list| {
+                list.retain(|t| t.get("id").and_then(toml::Value::as_str) != Some(travel.as_str()));
+                for t in list.iter_mut().filter(|t| t.get("id").and_then(toml::Value::as_str) == Some(health.as_str())) {
+                    t.as_table_mut().unwrap().insert("name".into(), toml::Value::String("Health care".into()));
                 }
-                memory.save(&g.c(0).memory).unwrap();
-            }
-        }
-        g.now += 2 * MINUTE;
-        g.round();
-        g.round();
-        g.round();
-        for i in 0..2 {
-            assert_eq!(topics(g.c(i)), now, "{path}: device {i}: nothing taken back, nothing taken out: {}", g.c(i).read("config/config.toml"));
-            assert_eq!(topic_names(g.c(i)).get(&health).map(String::as_str), Some("Health care"), "{path}: device {i}: the rename since kept");
-        }
-        if path == "records" {
+            });
+            g.round_reading(&reads);
+            g.round_reading(&reads);
+            let now = ids(&[bank.as_str(), health.as_str(), taxes.as_str()]);
             for i in 0..2 {
-                let memory = Memory::read_all(&g.c(i).memory, &g.c(i).id);
-                assert!(memory.lists.get(WHOLE_TOPICS).is_some_and(|list| list.seen.contains(&clock)), "{path}: device {i}: noted as the list it is (F-7)");
+                assert_eq!(topics(g.c(i)), now, "{case}: device {i} before: {}", g.c(i).read("config/config.toml"));
+                assert_eq!(settings_named(g.c(i)), reader, "{case}: device {i} reads at {reader}");
             }
+            assert_ne!(at_switch, whole_topics(&g.c(0).read("config/config.toml")), "{case}: the list injected is older than the list now");
+            // The list as it stood at the switch, labelled 3, at a fresh clock.
+            let stranger = uuid::Uuid::new_v4().to_string();
+            let clock = ((g.now + MINUTE) as u64) << 16;
+            match path {
+                "records" => super::tests::append_to(&round_file(&g.folder, &stranger, 1), &super::tests::record_of(&g.key, &stranger, 1, clock, &Change { k: WHOLE_TOPICS.into(), v: Some(at_switch.clone()), b: String::new(), build: String::new(), f: 3 })),
+                _ => {
+                    let mut memory = Memory::load_all(&g.c(0).memory, &g.c(0).id);
+                    if path == "waiting" {
+                        memory.waiting.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone(), 3));
+                    } else {
+                        memory.pending.insert(WHOLE_TOPICS.into(), (Some(at_switch.clone()), clock, stranger.clone()));
+                    }
+                    memory.save(&g.c(0).memory).unwrap();
+                }
+            }
+            g.now += 2 * MINUTE;
+            for _ in 0..3 {
+                g.round_reading(&reads);
+            }
+            for i in 0..2 {
+                assert_eq!(topics(g.c(i)), now, "{case}: device {i}: nothing taken back, nothing taken out: {}", g.c(i).read("config/config.toml"));
+                assert_eq!(topic_names(g.c(i)).get(&health).map(String::as_str), Some("Health care"), "{case}: device {i}: the rename since kept");
+            }
+            if path == "records" {
+                for i in 0..2 {
+                    let memory = Memory::read_all(&g.c(i).memory, &g.c(i).id);
+                    assert!(memory.lists.get(WHOLE_TOPICS).is_some_and(|list| list.seen.contains(&clock)), "{case}: device {i}: noted as the list it is (F-7)");
+                }
+            }
+            assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && change.f >= 3), "{case}: no device writes the whole list in a format that divides it");
         }
-        assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && change.f >= 3), "{path}: no device writes the whole list in a format that divides it");
     }
 }
 
@@ -2171,4 +2231,583 @@ fn formats_names_a_device_that_holds_the_settings_format_back() {
     g.open();
     let said = formats(&g.folder, &g.key, &g.c(0).memory, &desk, g.now);
     assert!(said.holders.is_empty(), "no device holds it back: {:?}", said.holders);
+}
+
+// ---------------------------------------------------------------- the settings' format 4
+
+/// The rotations' whole list's entry, and its take-out.
+const WHOLE_ROTATIONS: &str = "config/config.toml#rotation";
+
+/// The rotations in `c`'s settings, by id: what each is about.
+fn rotations(c: &Computer) -> BTreeMap<String, String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    let field = |t: &toml::Value, name: &str| t.get(name).and_then(toml::Value::as_str).unwrap_or_default().to_string();
+    table.get("rotation").and_then(toml::Value::as_array).map(|list| list.iter().map(|t| (field(t, "id"), field(t, "about"))).collect()).unwrap_or_default()
+}
+
+/// What each rotation of `c`'s settings is about, in order, ids or not.
+fn abouts(c: &Computer) -> Vec<String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    let mut all: Vec<String> = table.get("rotation").and_then(toml::Value::as_array).map(|list| list.iter().map(|t| t.get("about").and_then(toml::Value::as_str).unwrap_or_default().to_string()).collect()).unwrap_or_default();
+    all.sort();
+    all
+}
+
+/// The rotation of `id` in `c`'s settings, whole.
+fn rotation_table(c: &Computer, id: &str) -> Option<toml::Value> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    table.get("rotation").and_then(toml::Value::as_array).and_then(|list| list.iter().find(|t| t.get("id").and_then(toml::Value::as_str) == Some(id)).cloned())
+}
+
+/// A rotation of `id` about `about` written on `c` as the custody planner's form writes it
+/// (`sioul_core::rotation::save_in`: the entry of its id replaced, else added), or taken out.
+fn put_rotation(c: &Computer, id: &str, about: &str, remove: bool) {
+    put_rotation_for(c, id, about, sioul_core::rotation::MONTHS, remove);
+}
+
+/// `put_rotation`, laid `months` ahead.
+fn put_rotation_for(c: &Computer, id: &str, about: &str, months: u32, remove: bool) {
+    let rotation = sioul_core::rotation::Rotation { id: id.into(), about: about.into(), months, ..Default::default() };
+    sioul_core::rotation::save_in(&c.path("config/config.toml"), &rotation, remove).unwrap();
+}
+
+fn about(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    pairs.iter().map(|(id, about)| (id.to_string(), about.to_string())).collect()
+}
+
+/// `c`'s next exchange begins a full round, restating all it holds the last word on.
+fn owe_full_round(c: &Computer) {
+    let mut memory = Memory::load_all(&c.memory, &c.id);
+    memory.owed = true;
+    memory.save(&c.memory).unwrap();
+}
+
+/// An element added to the list at `list` (`for_you`, `agenda.availabilities`) of `c`'s
+/// settings, the file written whole as a page writes it.
+fn add_element(c: &Computer, list: &str, element: &str) {
+    let mut table: toml::Table = c.read("config/config.toml").parse().unwrap();
+    let element: toml::Table = element.parse().unwrap();
+    let mut at = &mut table;
+    let path: Vec<&str> = list.split('.').collect();
+    for name in &path[..path.len() - 1] {
+        at = at.entry(name.to_string()).or_insert_with(|| toml::Value::Table(toml::Table::new())).as_table_mut().unwrap();
+    }
+    let last = path[path.len() - 1].to_string();
+    at.entry(last).or_insert_with(|| toml::Value::Array(Vec::new())).as_array_mut().unwrap().push(toml::Value::Table(element));
+    c.write("config/config.toml", &toml::to_string(&table).unwrap());
+}
+
+/// How many records of the settings file every device of `g` wrote.
+fn settings_records(g: &Group) -> usize {
+    g.records().iter().filter(|change| change.k.starts_with("config/config.toml#")).count()
+}
+
+impl Group {
+    /// Each device once, in order, as a Sioul that reads the settings in `reads[i]` at most
+    /// (`exchange_reading`: `SETTINGS_FORMAT`, 3 for 0.6.0, 2 for 0.5.4).
+    fn round_reading(&mut self, reads: &[u32]) {
+        for (i, read) in reads.iter().enumerate() {
+            exchange_reading(&self.devices[i].0, &self.folder, &self.key, self.now, *read);
+            self.now += MINUTE;
+        }
+    }
+
+    /// Rounds as `reads` says until every device names its settings in `format`.
+    fn reach(&mut self, reads: &[u32], format: u32) {
+        for _ in 0..8 {
+            self.round_reading(reads);
+            if (0..reads.len()).all(|i| settings_named(self.c(i)) == format) {
+                return;
+            }
+        }
+        panic!("the settings' format {format} never reached: {:?}", (0..reads.len()).map(|i| settings_named(self.c(i))).collect::<Vec<_>>());
+    }
+}
+
+/// Review 41 R41-8: the chain goes one step further, format 4 keeps all that format 3
+/// divides and divides the rotations by their own ids (kept apart: `by_own_ids`); 0.6.0's
+/// rules (the test's) are format 3's; the whole list's entry is stale in format 4 only.
+#[test]
+fn settings_format_4_divides_the_rotations_by_their_ids() {
+    for before in CONFIG_RULES_3.keyed {
+        assert!(CONFIG_RULES_4.keyed.iter().any(|after| after.list == before.list && after.by == before.by && after.ids == before.ids && after.apart == before.apart && after.local == before.local && after.also == before.also), "{}: kept in format 4", before.list);
+    }
+    assert!(CONFIG_RULES_4.keyed.iter().any(|k| k.list == "rotation" && k.apart && !k.ids), "the rotations by their own ids, apart");
+    assert_eq!((CONFIG_RULES_4.local, CONFIG_RULES_4.whole), (CONFIG_RULES_3.local, CONFIG_RULES_3.whole));
+    let named = |rules: &Rules| rules.keyed.iter().map(|k| (k.list, k.by, k.ids, k.apart)).collect::<Vec<_>>();
+    assert_eq!(named(&BEFORE_SETTINGS_4_3), named(&CONFIG_RULES_3), "0.6.0 reads format 3 as this Sioul does");
+    assert_eq!(named(&BEFORE_SETTINGS_4_2), named(&CONFIG_RULES_2));
+    assert!(BEFORE_SETTINGS_4.step(3).is_none() && CONFIG_RULES.step(3).is_some(), "0.6.0 never steps past format 3");
+    assert_eq!((SETTINGS_FORMAT, part_format("settings")), (4, 4));
+    let text = "[[topic]]\nid = \"bank\"\nname = \"Bank\"\n\n[[rotation]]\nid = \"r1\"\nabout = \"school\"\n\n[[rotation]]\nid = \"r2\"\nabout = \"music\"\n";
+    let names = |format: u32| -> BTreeSet<String> { toml_entries(text, CONFIG_RULES.at(format)).unwrap().into_iter().map(|(e, _)| e).collect() };
+    assert!(names(3).contains("rotation") && names(3).contains("topic\u{1f}\u{1e}bank"), "format 3: the rotations whole, {:?}", names(3));
+    for entry in ["rotation\u{1f}\u{1e}r1", "rotation\u{1f}\u{1e}r2", "topic\u{1f}\u{1e}bank"] {
+        assert!(names(4).contains(entry), "format 4: {entry:?} by its id, {:?}", names(4));
+    }
+    assert!(!names(4).contains("rotation"), "never whole in format 4: {:?}", names(4));
+    // One rotation written into a file holding another keeps both, its pattern and holders whole.
+    let full = "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n\n[rotation.pattern]\nweeks = 2\nstart = \"2027-01-04\"\n\n[[rotation.holders]]\nname = \"A\"\n";
+    let r1 = toml_entries(full, CONFIG_RULES.at(4)).unwrap().into_iter().find(|(entry, _)| entry == "rotation\u{1f}\u{1e}r1").expect("r1, one entry");
+    let written = toml_write("[[rotation]]\nid = \"r2\"\nabout = \"music\"\n", CONFIG_RULES.at(4), &[(r1.0.as_str(), Some(r1.1.as_str()))], false).unwrap();
+    let read: toml::Table = written.parse().unwrap();
+    assert_eq!(read["rotation"].as_array().map(Vec::len), Some(2), "{written}");
+    assert!(written.contains("weeks = 2") && written.contains("name = \"A\"") && written.contains("about = \"music\""), "both, whole: {written}");
+    let base = scratch("format-4-stale");
+    let c = Computer::new(&base, "a");
+    let all = stores(&Config::default(), &c.roots);
+    let at = |settings: u32| shaped_as(&all, 2, &BTreeMap::from([("settings".to_string(), settings)]));
+    assert!(!stale_whole(&at(3), WHOLE_ROTATIONS) && stale_whole(&at(4), WHOLE_ROTATIONS), "the whole list's entry is stale in format 4 only");
+    assert!(!stale_whole(&at(4), "config/config.toml#rotation\u{1f}\u{1e}r1"));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Review 41 R41-8 (case 3, 5): two devices of format 4 changing two rotations in the same
+/// exchange keep both changes; a rotation taken out on one while the other changes another:
+/// both hold; never a take-out of the whole list.
+#[test]
+fn two_format_4_devices_changing_two_rotations_at_once_keep_both() {
+    let mut g = Group::new("format-4-concurrent", &[true, true]);
+    g.open();
+    put_rotation(g.c(0), "r1", "school", false);
+    put_rotation(g.c(0), "r2", "music", false);
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school"), ("r2", "music")]), "device {i}: {}", g.c(i).read("config/config.toml"));
+    }
+    put_rotation(g.c(0), "r1", "school, then the gym", false);
+    put_rotation(g.c(1), "r2", "music on Tuesdays", false);
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school, then the gym"), ("r2", "music on Tuesdays")]), "device {i}: both changes kept: {}", g.c(i).read("config/config.toml"));
+    }
+    put_rotation(g.c(0), "r1", "", true);
+    put_rotation(g.c(1), "r2", "music on Thursdays", false);
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r2", "music on Thursdays")]), "device {i}: one out, one changed");
+    }
+    let records = g.records();
+    assert!(records.iter().any(|change| change.k == format!("{WHOLE_ROTATIONS}\u{1f}\u{1e}r2") && change.f == SETTINGS_FORMAT && change.v.is_some()), "a rotation its own entry, in format 4");
+    assert!(!records.iter().any(|change| change.k == WHOLE_ROTATIONS && change.v.is_none()), "never a take-out of the whole list");
+}
+
+/// Review 41 R41-8, review 60 (cases 1, 2): a device of 0.6.0 (it reads the settings' format 3
+/// at most) holds format 4 back while it counts: both write format 3, the rotations whole, each
+/// rotation made on either reaching the other; once it is updated both take format 4, nothing
+/// lost, and each rotation travels as its own entry.
+#[test]
+fn the_settings_format_4_waits_for_a_0_6_0_device_then_opens() {
+    let mut g = Group::new("format-4-gate", &[true, false]);
+    g.reach(&[SETTINGS_FORMAT, 3], 3);
+    put_rotation(g.c(0), "r1", "school", false);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    put_rotation(g.c(1), "r2", "music", false);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school"), ("r2", "music")]), "device {i}: the list whole, both rotations: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(settings_named(g.c(i)), 3, "device {i}: still format 3");
+    }
+    let memory = Memory::read_all(&g.c(0).memory, &g.c(0).id);
+    assert_eq!(part_holders(&g.folder, &g.key, &g.c(0).id, &memory, "settings", SETTINGS_FORMAT, g.now), vec![(g.c(1).id.clone(), Holds::Older)], "0.6.0 holds format 4 back");
+    assert!(g.records().iter().all(|change| change.f <= 3), "nothing in format 4 while a device does not read it");
+    g.reach(&[SETTINGS_FORMAT, SETTINGS_FORMAT], SETTINGS_FORMAT);
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school"), ("r2", "music")]), "device {i}: nothing lost at the switch");
+        assert_eq!(written_part_formats(&g.c(i).memory, &g.c(i).id).get("settings"), Some(&SETTINGS_FORMAT), "device {i}: what the install's check reads");
+    }
+    put_rotation(g.c(0), "r1", "school, then the gym", false);
+    put_rotation(g.c(1), "r2", "music on Tuesdays", false);
+    g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+    g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+    for i in 0..2 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school, then the gym"), ("r2", "music on Tuesdays")]), "device {i}: both changes kept once switched");
+    }
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_ROTATIONS && change.v.is_none()), "never a take-out of the whole list");
+}
+
+/// Case 4: one rotation changed on two devices at once ends as the later version whole on both:
+/// no field of the earlier version survives, nothing else touched.
+#[test]
+fn one_rotation_changed_on_two_devices_keeps_the_later_whole() {
+    let mut g = Group::new("format-4-one-rotation", &[true, true]);
+    g.open();
+    put_rotation(g.c(0), "r1", "school", false);
+    put_rotation(g.c(0), "r2", "music", false);
+    g.round();
+    g.round();
+    // The first device changes what it is about, the second (later in the round) how far it is laid.
+    put_rotation_for(g.c(0), "r1", "school, then the gym", sioul_core::rotation::MONTHS, false);
+    put_rotation_for(g.c(1), "r1", "school", 6, false);
+    g.round();
+    g.round();
+    let later = rotation_table(g.c(1), "r1").expect("r1");
+    assert_eq!(later.get("about").and_then(toml::Value::as_str), Some("school"), "the later version: {later:?}");
+    for i in 0..2 {
+        assert_eq!(rotation_table(g.c(i), "r1"), Some(later.clone()), "device {i}: the later version whole, no field of the other");
+        assert_eq!(rotations(g.c(i)).get("r2").map(String::as_str), Some("music"), "device {i}: the other rotation untouched");
+    }
+}
+
+/// Cases 5, 6: a rotation taken out on one device and changed on the other at once ends the
+/// same on both devices, whichever exchanges first: the later word (taken out, or changed).
+#[test]
+fn a_rotation_deleted_on_one_device_and_changed_on_the_other_ends_alike() {
+    for first in [0, 1] {
+        let mut g = Group::new(&format!("format-4-delete-change-{first}"), &[true, true]);
+        g.open();
+        put_rotation(g.c(0), "r1", "school", false);
+        put_rotation(g.c(0), "r2", "music", false);
+        g.round();
+        g.round();
+        put_rotation(g.c(0), "r1", "", true);
+        put_rotation(g.c(1), "r1", "school, then the gym", false);
+        // The device exchanging later has the later word.
+        let second = 1 - first;
+        for i in [first, second] {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+        g.round();
+        g.round();
+        let expected = if second == 0 { about(&[("r2", "music")]) } else { about(&[("r1", "school, then the gym"), ("r2", "music")]) };
+        for i in 0..2 {
+            assert_eq!(rotations(g.c(i)), expected, "first {first}, device {i}: the later word: {}", g.c(i).read("config/config.toml"));
+        }
+    }
+}
+
+/// Case 7: a rotation changed on a device just before its step to format 4 goes out whole in
+/// format 3 at the step's flush; the other device, already at 4 and changing another rotation
+/// meanwhile, translates it against its floor: both changes kept on both.
+#[test]
+fn a_rotation_changed_just_before_the_step_reaches_the_other_device() {
+    let mut g = Group::new("format-4-before-step", &[true, false]);
+    g.reach(&[SETTINGS_FORMAT, 3], 3);
+    put_rotation(g.c(0), "r1", "school", false);
+    put_rotation(g.c(0), "r2", "music", false);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    // The second device updated: it takes format 4 first, the first still at 3.
+    for _ in 0..4 {
+        g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+        if settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (3, SETTINGS_FORMAT), "the second device stepped first (the first exchanged before its entry said 4)");
+    // At once: the second changes r1 in format 4, the first r2 just before its own step.
+    put_rotation(g.c(1), "r1", "school, then the gym", false);
+    put_rotation(g.c(0), "r2", "music on Tuesdays", false);
+    for _ in 0..3 {
+        g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+    }
+    for i in 0..2 {
+        assert_eq!(settings_named(g.c(i)), SETTINGS_FORMAT, "device {i}: format 4");
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school, then the gym"), ("r2", "music on Tuesdays")]), "device {i}: both changes kept: {}", g.c(i).read("config/config.toml"));
+    }
+}
+
+/// Review 60 R60-1 (case 12): the device that had the last word on the topics, the
+/// availabilities and the times for you at the step 2→3 restates them, after the step 3→4
+/// too, in format 2 alone, the last that sends them whole: the other device translates them
+/// against its floor, and what it added since stays. The rotations' whole list is never
+/// restated after the step 3→4 (F-5).
+#[test]
+fn a_whole_list_restated_after_the_second_part_step_takes_nothing_back() {
+    let mut g = Group::new("format-4-restated", &[true, false]);
+    let bank = add_topic(g.c(0), "Bank");
+    let text = g.c(0).read("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("{text}\n[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n\n[[for_you]]\nid = \"f1\"\nfrom = \"18:00\"\nto = \"19:00\"\n\n[[rotation]]\nid = \"r1\"\nabout = \"school\"\n"));
+    g.round();
+    g.round();
+    assert_eq!((topics(g.c(1)), availabilities(g.c(1)), times_for_you(g.c(1))), (ids(&[bank.as_str()]), ids(&["a1"]), ids(&["f1"])), "the lists whole on both before the switch");
+    g.devices[1].1 = true;
+    g.open();
+    let restated = Memory::read_all(&g.c(0).memory, &g.c(0).id).restated_wholes;
+    for key in [WHOLE_TOPICS, "config/config.toml#agenda\u{1f}availabilities", "config/config.toml#for_you"] {
+        assert!(restated.contains_key(key), "the first device had the last word on {key}: {:?}", restated.keys());
+    }
+    assert!(!restated.contains_key(WHOLE_ROTATIONS), "the rotations never restated (F-5)");
+    let rotation_records = g.records().iter().filter(|change| change.k == WHOLE_ROTATIONS).count();
+    // Since the step: one of each added on the second device.
+    let garden = add_topic(g.c(1), "Garden");
+    add_element(g.c(1), "agenda.availabilities", "id = \"a2\"\nname = \"Choir\"\n");
+    add_element(g.c(1), "for_you", "id = \"f2\"\nfrom = \"07:00\"\nto = \"07:30\"\n");
+    g.round();
+    g.round();
+    owe_full_round(g.c(0));
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&[bank.as_str(), garden.as_str()]), "device {i}: nothing taken back: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(availabilities(g.c(i)), ids(&["a1", "a2"]), "device {i}");
+        assert_eq!(times_for_you(g.c(i)), ids(&["f1", "f2"]), "device {i}");
+    }
+    let records = g.records();
+    for key in [WHOLE_TOPICS, "config/config.toml#agenda\u{1f}availabilities", "config/config.toml#for_you"] {
+        let said: Vec<u32> = records.iter().filter(|change| change.k == key).map(|change| change.f).collect();
+        assert!(!said.is_empty() && said.iter().all(|f| *f == 2), "{key}: every whole record in format 2: {said:?}");
+    }
+    assert_eq!(records.iter().filter(|change| change.k == WHOLE_ROTATIONS).count(), rotation_records, "no whole rotations' list after the step (F-5)");
+}
+
+/// Review 60 R60-2 (case 10): a new device joining once the others write format 4 takes every
+/// step in its first exchange (1→2→3→4 for the settings), reads every record before anything of
+/// its own goes out, never sends a settings record of its own in format 3, and ends with the
+/// others' rotations.
+#[test]
+fn a_device_joining_after_format_4_takes_it_in_its_first_exchange() {
+    let mut g = Group::new("format-4-joining", &[true, true]);
+    g.open();
+    put_rotation(g.c(0), "r1", "school", false);
+    g.round();
+    g.round();
+    let c = Computer::new(&g.base, "joining");
+    c.write("config/config.toml", "language = \"en\"\n");
+    exchange_as(&c, &g.folder, &g.key, g.now, true);
+    g.now += MINUTE;
+    assert_eq!(settings_named(&c), SETTINGS_FORMAT, "format 4 from its first exchange");
+    g.devices.push((c, true));
+    g.round();
+    g.round();
+    assert_eq!(rotations(g.c(2)), about(&[("r1", "school")]), "the others' rotations");
+    let own: Vec<Change> = records_of(&g.folder, &g.key, &g.c(2).id).into_iter().filter(|change| change.k.starts_with("config/config.toml#")).collect();
+    assert!(!own.is_empty() && own.iter().all(|change| change.f == SETTINGS_FORMAT), "its own language went out, in format 4 only: {own:?}");
+}
+
+/// A newcomer whose stale settings hold an older version of a rotation another device changed
+/// in format 4: every device ends with that device's version (review 60 R60-2, with floors).
+#[test]
+fn a_device_joining_after_format_4_never_overwrites_a_rotation() {
+    let mut g = Group::new("format-4-joining-stale", &[true, true]);
+    g.open();
+    put_rotation(g.c(0), "r1", "school", false);
+    g.round();
+    g.round();
+    put_rotation(g.c(0), "r1", "school, then the gym", false);
+    g.round();
+    g.round();
+    let c = Computer::new(&g.base, "joining");
+    c.write("config/config.toml", "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n");
+    g.devices.push((c, true));
+    for _ in 0..3 {
+        g.round();
+    }
+    for i in 0..3 {
+        assert_eq!(rotations(g.c(i)), about(&[("r1", "school, then the gym")]), "device {i}: the version changed in format 4: {}", g.c(i).read("config/config.toml"));
+    }
+}
+
+/// Review 60 R60-3, F-5 (case 9): a 0.6.0 tablet, forgotten while the others took format 4,
+/// comes back: it holds the settings, sends none of them and writes none of theirs; a full round
+/// of another device during the hold restates no rotations' list over its file, where its own
+/// change stays; updated, it steps 3→4, its change goes out and the rotation taken out
+/// elsewhere meanwhile stays out, on every device; nothing is left held, and the next round
+/// writes nothing of the settings.
+#[test]
+fn a_0_6_0_device_meeting_format_4_holds_the_settings_then_catches_up() {
+    let mut g = Group::new("format-4-held", &[true, true, false]);
+    let reads = |tablet: u32| [SETTINGS_FORMAT, SETTINGS_FORMAT, tablet];
+    g.reach(&reads(3), 3);
+    put_rotation(g.c(0), "r1", "school", false);
+    put_rotation(g.c(0), "r2", "music", false);
+    g.round_reading(&reads(3));
+    g.round_reading(&reads(3));
+    assert!((0..3).all(|i| rotations(g.c(i)) == about(&[("r1", "school"), ("r2", "music")])));
+    // The tablet forgotten on both others: the gate opens without it.
+    for i in 0..2 {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(2).id).unwrap();
+    }
+    for _ in 0..8 {
+        for i in 0..2 {
+            exchange_reading(g.c(i), &g.folder, &g.key, g.now, SETTINGS_FORMAT);
+            g.now += MINUTE;
+        }
+        if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (SETTINGS_FORMAT, SETTINGS_FORMAT), "the gate opened without the forgotten tablet");
+    put_rotation(g.c(0), "r1", "school, then the gym", false);
+    g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+    // The tablet comes back as 0.6.0: it holds the settings.
+    g.round_reading(&reads(3));
+    assert!(holds(&g.c(2).memory, "settings"), "0.6.0 holds the settings once it meets format 4");
+    let before = records_of(&g.folder, &g.key, &g.c(2).id).len();
+    put_rotation(g.c(2), "r2", "music on Tuesdays", false);
+    put_rotation(g.c(1), "r1", "", true);
+    owe_full_round(g.c(0));
+    g.round_reading(&reads(3));
+    g.round_reading(&reads(3));
+    let sent: Vec<Change> = records_of(&g.folder, &g.key, &g.c(2).id).into_iter().skip(before).filter(|change| change.k.starts_with("config/config.toml#")).collect();
+    assert!(sent.is_empty(), "nothing of the settings sent while held: {sent:?}");
+    assert_eq!(rotations(g.c(2)).get("r2").map(String::as_str), Some("music on Tuesdays"), "its own change kept over the other device's full round (F-5): {}", g.c(2).read("config/config.toml"));
+    assert_eq!(rotations(g.c(2)).get("r1").map(String::as_str), Some("school"), "nothing of format 4 written there while held");
+    // Updated: it steps, its change goes out, the take-out made meanwhile stays.
+    for _ in 0..4 {
+        g.round_reading(&reads(SETTINGS_FORMAT));
+    }
+    assert!(!holds(&g.c(2).memory, "settings"), "no longer held once updated");
+    for i in 0..3 {
+        assert_eq!(rotations(g.c(i)), about(&[("r2", "music on Tuesdays")]), "device {i}: the tablet's change in, the take-out made meanwhile kept: {}", g.c(i).read("config/config.toml"));
+    }
+    assert!(Memory::load_all(&g.c(2).memory, &g.c(2).id).held.keys().all(|key| !key.starts_with("config/config.toml#")), "nothing held left");
+    let quiet = settings_records(&g);
+    g.round_reading(&reads(SETTINGS_FORMAT));
+    assert_eq!(settings_records(&g), quiet, "the next round writes nothing of the settings");
+}
+
+/// Review 60 R60-5 (case 14): a hand-written list of rotations, two without an id and two
+/// sharing one, reaches the other device whole before the gate opens and after, each
+/// rotation an entry of its own once in format 4.
+#[test]
+fn rotations_without_ids_or_sharing_one_id_all_reach_every_device_in_format_4() {
+    let mut g = Group::new("format-4-apart", &[true, false]);
+    g.reach(&[SETTINGS_FORMAT, 3], 3);
+    let hand = "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n\n[[rotation]]\nabout = \"no id\"\n\n[[rotation]]\nabout = \"no id either\"\n\n[[rotation]]\nid = \"twin\"\nabout = \"first twin\"\n\n[[rotation]]\nid = \"twin\"\nabout = \"second twin\"\n";
+    let text = g.c(0).read("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("{text}\n{hand}"));
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    g.round_reading(&[SETTINGS_FORMAT, 3]);
+    let all = |extra: &[&str]| -> Vec<String> {
+        let mut out: Vec<String> = ["school", "no id", "no id either", "first twin", "second twin"].iter().chain(extra).map(|s| s.to_string()).collect();
+        out.sort();
+        out
+    };
+    assert_eq!(abouts(g.c(1)), all(&[]), "before the gate: the list whole");
+    g.reach(&[SETTINGS_FORMAT, SETTINGS_FORMAT], SETTINGS_FORMAT);
+    for i in 0..2 {
+        assert_eq!(abouts(g.c(i)), all(&[]), "device {i}: nothing collapsed at the step");
+    }
+    // In format 4: one more without an id on one, one changed on the other, both kept.
+    let text = g.c(0).read("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("{text}\n[[rotation]]\nabout = \"made by hand\"\n"));
+    put_rotation(g.c(1), "r1", "school, then the gym", false);
+    g.round();
+    g.round();
+    for i in 0..2 {
+        let mut expected = all(&["made by hand"]);
+        expected.retain(|a| a != "school");
+        expected.push("school, then the gym".into());
+        expected.sort();
+        assert_eq!(abouts(g.c(i)), expected, "device {i}: every rotation, each its own entry: {}", g.c(i).read("config/config.toml"));
+    }
+    let entries: BTreeSet<String> = Memory::read_all(&g.c(1).memory, &g.c(1).id).entries.iter().filter(|(key, known)| key.starts_with(&format!("{WHOLE_ROTATIONS}\u{1f}\u{1e}")) && !known.h.is_empty()).map(|(key, _)| key.clone()).collect();
+    assert_eq!(entries.len(), 6, "six rotations, six entries: {entries:?}");
+}
+
+/// Review 60 R60-6 (case 1): a device of 0.6.0 holding format 4 back is named on the existing
+/// line while this device writes format 3; once it reads 4 and both took it, no device is named.
+#[test]
+fn formats_names_a_0_6_0_device_that_holds_format_4_back() {
+    let mut g = Group::new("formats-held-4", &[true, false]);
+    g.reach(&[SETTINGS_FORMAT, 3], 3);
+    let (desk, phone) = (g.c(0).id.clone(), g.c(1).id.clone());
+    let said = formats(&g.folder, &g.key, &g.c(0).memory, &desk, g.now);
+    assert_eq!(said.holders, vec![(phone.clone(), Holds::Older)], "0.6.0 named");
+    g.reach(&[SETTINGS_FORMAT, SETTINGS_FORMAT], SETTINGS_FORMAT);
+    let said = formats(&g.folder, &g.key, &g.c(0).memory, &desk, g.now);
+    assert!(said.holders.is_empty(), "no device holds it back: {:?}", said.holders);
+}
+
+/// Review 60 R60-7, F-6 (case 8 from the other device's side): a device put back to 0.6.0 by
+/// hand over its memory of format 4, which had the last word on the topics, the availabilities
+/// and the times for you at the step 2→3, restates them as 3 (each precondition asserted), and
+/// sends its rotations' element take-outs as 3; the device at 4 keeps the topic, the
+/// availability and the time for you it added after the step, and takes nothing out.
+#[test]
+fn installing_0_6_0_back_over_format_4_takes_nothing_back_elsewhere() {
+    let mut g = Group::new("format-4-put-back", &[true, false]);
+    let bank = add_topic(g.c(0), "Bank");
+    let text = g.c(0).read("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("{text}\n[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n\n[[for_you]]\nid = \"f1\"\nfrom = \"18:00\"\nto = \"19:00\"\n"));
+    g.round();
+    g.round();
+    g.devices[1].1 = true;
+    g.open();
+    put_rotation(g.c(0), "r1", "school", false);
+    g.round();
+    g.round();
+    let restated = Memory::read_all(&g.c(0).memory, &g.c(0).id).restated_wholes;
+    for key in [WHOLE_TOPICS, "config/config.toml#agenda\u{1f}availabilities", "config/config.toml#for_you"] {
+        assert!(restated.contains_key(key), "the device put back had the last word on {key}");
+    }
+    // After the step to 4, the other device adds one of each.
+    let garden = add_topic(g.c(1), "Garden");
+    add_element(g.c(1), "agenda.availabilities", "id = \"a2\"\nname = \"Choir\"\n");
+    add_element(g.c(1), "for_you", "id = \"f2\"\nfrom = \"07:00\"\nto = \"07:30\"\n");
+    g.round();
+    g.round();
+    assert_eq!(topics(g.c(0)), ids(&[bank.as_str(), garden.as_str()]), "the put-back device held them first");
+    let before = records_of(&g.folder, &g.key, &g.c(0).id).len();
+    // Put back to 0.6.0 by hand: its settings written again, its full round forced.
+    let text = g.c(0).read("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("{text}\n# put back\n"));
+    owe_full_round(g.c(0));
+    for _ in 0..3 {
+        g.round_reading(&[3, SETTINGS_FORMAT]);
+    }
+    let sent: Vec<Change> = records_of(&g.folder, &g.key, &g.c(0).id).into_iter().skip(before).collect();
+    let topics_sent: Vec<u32> = sent.iter().filter(|change| change.k == WHOLE_TOPICS).map(|change| change.f).collect();
+    assert!(!topics_sent.is_empty() && topics_sent.iter().all(|f| *f == 3), "the put-back device restates the topics as 3 (precondition): {topics_sent:?}");
+    assert_eq!(topics(g.c(1)), ids(&[bank.as_str(), garden.as_str()]), "nothing taken back, nothing taken out: {}", g.c(1).read("config/config.toml"));
+    assert_eq!(availabilities(g.c(1)), ids(&["a1", "a2"]));
+    assert_eq!(times_for_you(g.c(1)), ids(&["f1", "f2"]));
+    assert_eq!(rotations(g.c(1)), about(&[("r1", "school")]), "the rotation kept: its element take-outs of format 3 passed over");
+}
+
+/// The format-3 test of three devices for the rotations: a 0.6.0 device that counts keeps
+/// every device at format 3, the rotations whole; updated, all step to 4; no rotation is ever
+/// lost, before, during and after.
+#[test]
+fn three_devices_of_formats_3_and_4_never_lose_a_rotation() {
+    let mut g = Group::new("format-4-three", &[false, true, true]);
+    let mut reads = vec![3, SETTINGS_FORMAT, SETTINGS_FORMAT];
+    g.reach(&reads, 3);
+    let mut settled: BTreeSet<String> = BTreeSet::new();
+    let check = |g: &Group, settled: &BTreeSet<String>, when: &str| {
+        for i in 0..3 {
+            let held: BTreeSet<String> = rotations(g.c(i)).into_keys().collect();
+            assert!(settled.is_subset(&held), "{when}: device {i} lost a rotation, {held:?} of {settled:?}: {}", g.c(i).read("config/config.toml"));
+        }
+    };
+    for (i, id) in [(0, "r-a"), (1, "r-b"), (2, "r-c"), (0, "r-d")] {
+        put_rotation(g.c(i), id, id, false);
+        for _ in 0..2 {
+            g.round_reading(&reads);
+            check(&g, &settled, &format!("gate closed, {id} added on {i}"));
+        }
+        settled.insert(id.to_string());
+        check(&g, &settled, &format!("gate closed, {id} travelled"));
+        assert!((0..3).all(|i| settings_named(g.c(i)) == 3), "the gate stays at 3 while 0.6.0 counts");
+    }
+    assert!(g.records().iter().all(|change| change.f <= 3), "nothing in format 4 while the gate is closed");
+    reads[0] = SETTINGS_FORMAT;
+    for n in 0..8 {
+        g.round_reading(&reads);
+        check(&g, &settled, &format!("the gate opening, round {n}"));
+        if (0..3).all(|i| settings_named(g.c(i)) == SETTINGS_FORMAT) {
+            break;
+        }
+    }
+    assert!((0..3).all(|i| settings_named(g.c(i)) == SETTINGS_FORMAT), "the three took format 4");
+    for adds in [vec![(1, "r-e"), (2, "r-f")], vec![(0, "r-g"), (1, "r-h"), (2, "r-i")]] {
+        for (i, id) in &adds {
+            put_rotation(g.c(*i), id, id, false);
+        }
+        for _ in 0..2 {
+            g.round_reading(&reads);
+            check(&g, &settled, "rotations added at once");
+        }
+        settled.extend(adds.iter().map(|(_, id)| id.to_string()));
+        check(&g, &settled, "rotations added at once, travelled");
+    }
+    assert_eq!(settled.len(), 9);
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_ROTATIONS && change.v.is_none()), "never a take-out of the whole list");
 }
