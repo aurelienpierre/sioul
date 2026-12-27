@@ -206,7 +206,7 @@ fn without_cancelled_turns(object: &str) -> String {
 /// person has none is tied to nobody.
 pub fn lessons(extension: &str, agenda: &AgendaReply, words: &Words, busy: bool, cards: &BTreeMap<String, String>) -> Result<Vec<Lesson>, Problem> {
     // Every event has its UID already (`reply::clean` refuses one without).
-    let objects = match agenda::calendar_objects(&agenda.calendar, &|_: &[String]| String::new(), agenda::kept_most(agenda.calendar.len())) {
+    let objects = match agenda::calendar_objects(&agenda.calendar, &|_: &[String]| String::new(), agenda::kept_most(agenda.calendar.len()), agenda::Came::Extension) {
         Ok(objects) => objects,
         Err(agenda::FileProblem::NoEvent) => return Ok(Vec::new()),
         Err(agenda::FileProblem::TooLarge) => return Err(Problem::TooLarge),
