@@ -45,9 +45,19 @@ struct Kept {
     blocks: Mutex<Option<(BlocksKey, Blocks)>>,
     slots: Mutex<Option<(Option<(SystemTime, u64)>, Slots)>>,
     held: Arc<sioul_core::sealed::OffWindow<(i64, jiff::civil::Date), HeldRead>>,
+    /// The subscribed calendars' rounds (`subscriptions::Rounds`): carried
+    /// here as this is the one handle a phone's process holds and hands to
+    /// each call (its background step's included).
+    rounds: crate::subscriptions::Rounds,
 }
 
 impl Hours {
+    /// The subscribed calendars' rounds of this handle's program: one round
+    /// at a time, the window's opening read once, the calendars held back.
+    pub(crate) fn rounds(&self) -> &crate::subscriptions::Rounds {
+        &self.0.rounds
+    }
+
     /// Whether two handles are the same one (the same caches).
     #[cfg(test)]
     pub(crate) fn same(&self, other: &Hours) -> bool {

@@ -909,7 +909,8 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // hours (`subscriptions::background_step`).
     let subscribed = (!asleep && !config.agenda.subscriptions.is_empty() && started - SUBSCRIBED_AT.load(Ordering::Relaxed) >= SUBSCRIBED_EVERY - 30).then(|| {
         SUBSCRIBED_AT.store(started, Ordering::Relaxed);
-        crate::spawn_named("steps", crate::subscriptions::background_step)
+        let hours = hours.clone();
+        crate::spawn_named("steps", move || crate::subscriptions::background_step(&hours))
     });
     let calendars = (config.agenda.availabilities.iter().any(|a| !a.mirrors.is_empty()) && started - CHECKED.load(Ordering::Relaxed) >= every - 30).then(|| {
         CHECKED.store(started, Ordering::Relaxed);

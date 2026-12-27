@@ -45,39 +45,49 @@ fn network_allows(config: &sioul_core::config::Config) -> bool {
     config.spam.downloads_on(metered)
 }
 
-/// A round running: one at a time, whoever asks.
-static RUNNING: AtomicBool = AtomicBool::new(false);
-/// The window's first minute passed: Sioul opened.
-static OPENED: AtomicBool = AtomicBool::new(false);
+/// What the rounds keep between two asks in one program: a handle, cloned as
+/// one, never a static (the rule of 6 December 2026). The window's is its
+/// `Shared::hours`'s, a phone's background service's that of the handle its
+/// Java side holds for the process (`hours::Hours::rounds`), handed to each
+/// step: one per process, as the statics it replaces were.
+#[derive(Clone, Default)]
+pub(crate) struct Rounds(Arc<RoundsKept>);
+
+#[derive(Default)]
+struct RoundsKept {
+    /// A round running: one at a time, whoever asks.
+    running: AtomicBool,
+    /// The window's first minute passed: Sioul opened.
+    opened: AtomicBool,
+    /// The calendars whose answer could not even be noted here (a full disk:
+    /// their state not written, F4), each with how many times in a row and
+    /// when it may be asked again: an hour, then two, four… a day at most.
+    held_back: std::sync::Mutex<std::collections::BTreeMap<String, (u32, i64)>>,
+}
 
 /// What a round read: each calendar asked, and what became of it.
 type Round = Vec<(String, Taken)>;
 
 /// A round running, set back when it ends, a panic in it included (F5): a
 /// round that fails never stops the next ones.
-struct Running;
+struct Running(Rounds);
 
 impl Running {
     /// The round's mark taken; none while another round runs.
-    fn take() -> Option<Running> {
-        (!RUNNING.swap(true, Ordering::Relaxed)).then_some(Running)
+    fn take(rounds: &Rounds) -> Option<Running> {
+        (!rounds.0.running.swap(true, Ordering::Relaxed)).then(|| Running(rounds.clone()))
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
-        RUNNING.store(false, Ordering::Relaxed);
+        self.0.0.running.store(false, Ordering::Relaxed);
     }
 }
 
-/// The calendars whose answer could not even be noted here (a full disk:
-/// their state not written, F4), each with how many times in a row and
-/// when it may be asked again: an hour, then two, four… a day at most.
-static HELD_BACK: std::sync::Mutex<std::collections::BTreeMap<String, (u32, i64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-
 /// One round: the folders made to follow the settings, then each calendar
 /// due (or `only` that one, whatever its time) asked and taken in.
-fn round(opening: bool, only: Option<&str>) -> Round {
+fn round(rounds: &Rounds, opening: bool, only: Option<&str>) -> Round {
     // Settings that do not read change nothing: no copy taken out, none read (F19).
     let Some(config) = crate::backend::config_read() else { return Vec::new() };
     subscribed::settle(&config);
@@ -88,13 +98,13 @@ fn round(opening: bool, only: Option<&str>) -> Round {
         if subscription.unread || only.is_some_and(|o| o != id) || (only.is_none() && !subscribed::due(id, subscription, now, opening, at_least())) {
             continue;
         }
-        let held_back = HELD_BACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(id).copied();
+        let held_back = rounds.0.held_back.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(id).copied();
         if only.is_none() && held_back.is_some_and(|(_, next)| now < next) {
             continue;
         }
         let answer = sioul_sync::feeds::fetch(&subscription.url, subscribed::validators(id, subscription));
         // Said by its id alone: its address never goes to a log.
-        let mut held = HELD_BACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut held = rounds.0.held_back.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match subscribed::take(id, subscription, answer, now) {
             Ok(taken) => {
                 held.remove(id);
@@ -137,7 +147,8 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     // A phone's window starts cold many times a day: no reading for its opening there (F23).
-    let opening = !OPENED.swap(true, Ordering::Relaxed) && !cfg!(target_os = "android");
+    let rounds = shared.hours.rounds();
+    let opening = !rounds.0.opened.swap(true, Ordering::Relaxed) && !cfg!(target_os = "android");
     // Nothing subscribed, nothing left here to take out: no round.
     let left = crate::files::read_dir(sioul_core::vdir::Kind::Calendars.root().join(subscribed::ACCOUNT)).is_ok_and(|mut d| d.next().is_some());
     // Settings that do not read: no round (F19).
@@ -149,10 +160,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     if !network_allows(&config) {
         return;
     }
-    let Some(running) = Running::take() else { return };
+    let Some(running) = Running::take(rounds) else { return };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("subscriptions", move || {
-        let done = round(opening, None);
+        let done = round(&running.0, opening, None);
         drop(running);
         after(&qt, &shared, &done);
     });
@@ -161,10 +172,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
 /// "Refresh now" on a calendar's line: read at once, whatever its time,
 /// and said in the status line. Returns "" (the round runs apart).
 pub(crate) fn refresh_now(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
-    let Some(running) = Running::take() else { return tr().text("subscribe-reading", None) };
+    let Some(running) = Running::take(shared.hours.rounds()) else { return tr().text("subscribe-reading", None) };
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
     crate::spawn_named("subscriptions", move || {
-        let done = round(false, Some(&id));
+        let done = round(&running.0, false, Some(&id));
         drop(running);
         let said = match done.first().map(|(_, taken)| taken) {
             Some(Taken::Changed) => tr().text("subscribe-refreshed", None),
@@ -182,13 +193,14 @@ pub(crate) fn refresh_now(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> Stri
 
 /// A phone's background step (`steps`): the calendars due read, those of
 /// holidays changed then kept as on a computer (the series that pause for
-/// them); no window to tell.
-pub(crate) fn background_step() {
+/// them); no window to tell. `hours`: the handle of the step's process,
+/// whose rounds it keeps (`Hours::rounds`).
+pub(crate) fn background_step(hours: &crate::hours::Hours) {
     if crate::backend::offline() || !crate::backend::config_read().is_some_and(|c| network_allows(&c)) {
         return;
     }
-    let Some(running) = Running::take() else { return };
-    let done = round(false, None);
+    let Some(running) = Running::take(hours.rounds()) else { return };
+    let done = round(&running.0, false, None);
     drop(running);
     let config = load_config();
     if done.iter().any(|(id, taken)| *taken == Taken::Changed && config.agenda.subscriptions.get(id).is_some_and(|s| s.holidays().is_some())) {
@@ -383,7 +395,7 @@ mod tests {
         let id = "f19-test";
         sioul_core::vdir::prepare_subscribed(id, "Classes", None).unwrap();
         assert!(crate::backend::config_read().is_none());
-        assert!(round(false, None).is_empty(), "nothing read");
+        assert!(round(&Rounds::default(), false, None).is_empty(), "nothing read");
         assert!(subscribed::folder(id).is_dir(), "its copy stays");
         let row = row(&load_config(), &subscribed::place(id));
         assert!(row["line"].as_str().unwrap_or_default().starts_with(&tr().text("subscribe-line-settings-unread", None)), "{row}");
@@ -420,15 +432,36 @@ mod tests {
     }
 
     /// The review's F5: a round that panics sets its mark back, so that the
-    /// next rounds run.
+    /// next rounds run. The mark is its program's (`Rounds`), never the
+    /// process's: another program's round runs beside it, and a test needs
+    /// no lock against another's.
     #[test]
     fn a_round_that_fails_does_not_stop_the_next() {
+        let rounds = Rounds::default();
         let held = std::panic::catch_unwind(|| {
-            let _running = Running::take();
+            let _running = Running::take(&rounds);
             panic!("a hostile answer");
         });
         assert!(held.is_err());
-        let next = Running::take();
+        let next = Running::take(&rounds);
         assert!(next.is_some(), "the next round runs");
+        assert!(Running::take(&rounds).is_none(), "one at a time");
+        let other = Rounds::default();
+        assert!(Running::take(&other).is_some(), "another program's rounds are its own");
+        let kept = crate::hours::Hours::default();
+        let running = Running::take(kept.rounds()).expect("the handle's rounds");
+        assert!(Running::take(kept.clone().rounds()).is_none(), "a handle's clone keeps the same rounds");
+        drop(running);
+        assert!(Running::take(kept.rounds()).is_some(), "set back as it ends");
+    }
+
+    /// A calendar held back after a failed answer is held back for its
+    /// program alone: a program's handle keeps it from one round to the next.
+    #[test]
+    fn a_calendar_held_back_is_its_program_s() {
+        let rounds = Rounds::default();
+        rounds.0.held_back.lock().unwrap().insert("f4-test".into(), (1, i64::MAX));
+        assert_eq!(rounds.clone().0.held_back.lock().unwrap().get("f4-test"), Some(&(1, i64::MAX)), "kept by the handle");
+        assert!(Rounds::default().0.held_back.lock().unwrap().is_empty(), "another program holds none back");
     }
 }
