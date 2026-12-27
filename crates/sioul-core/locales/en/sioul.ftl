@@ -340,6 +340,7 @@ sync-said-gone = { $account }: this message is no longer on the server.
 sync-said-no-sending-server = { $account }: no sending server was found for { $detail }, so nothing was sent. To give it the one your mail provider's help names, remove this address in Accounts and add it again, under “Sending server, when it cannot be found”: its mail stays. From a terminal: sioul account add, with --smtp-host.
 sync-said-search-slow = { $account }: the network answered too slowly to find the servers for { $detail } within half a minute. Try again later, or give the server name your mail provider's help gives.
 sync-said-server-unconfirmed = { $account }: its settings now name another server, { $detail }, which its password was never given for, so nothing went there. Give the password again (Password… on its card) to send it there.
+sync-said-bound-later = { $account }: a newer Sioul's record of which server each password was given for is on this device, and this version never writes over it, so nothing could be confirmed. Install the newer Sioul again on this device.
 send-server-moved = { $account }: { $from } showed a certificate for another name, so messages now leave through { $to }, the server this address's mail comes from, which took the sign-in.
 sync-said-open-first = { $account }: open the message first.
 sync-nothing = Nothing to fetch yet: your accounts are added in Accounts, at the bottom left.

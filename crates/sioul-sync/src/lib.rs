@@ -344,6 +344,10 @@ pub mod said {
     /// since (its name follows): nothing goes there until the password is given
     /// again in the window (`bound`).
     pub const SERVER_UNCONFIRMED: &str = "sync-said-server-unconfirmed";
+    /// The record of which server each secret was given for was written by a
+    /// later Sioul, which this one never writes over (`bound`): a confirmation
+    /// cannot be kept.
+    pub const BOUND_LATER: &str = "sync-said-bound-later";
     /// A search for an address's servers cut short at `discover::WHOLE` (its domain follows).
     pub const SEARCH_SLOW: &str = "sync-said-search-slow";
     /// A message seen on the server only, to be brought here before this act.

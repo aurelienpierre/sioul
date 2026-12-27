@@ -6315,7 +6315,7 @@ pub(crate) fn budget_detail_view(id: &str, anchor: &str, step: &str) -> String {
 fn migrate_at_start() {
     // Each secret bound to the servers the settings name, once per device (`sioul_sync::bound`):
     // first, before a watcher or an agent's change can read or move one.
-    if let Err(e) = sioul_sync::bound::migrate(&load_config()) {
+    if let Err(e) = sioul_sync::bound::migrate_at(&config_path()) {
         eprintln!("sioul: {}", e.sentence(tr(), "bound"));
     }
     // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.

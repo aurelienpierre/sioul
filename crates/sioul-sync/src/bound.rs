@@ -62,11 +62,62 @@ pub struct Given {
     /// The servers' names it may go to, lower case.
     #[serde(default)]
     pub hosts: Vec<String>,
-    /// The address it was saved for, lower case ("" for none): a mail
-    /// account's (its domain is where calendars are looked for and a sending
-    /// server found), the vault's e-mail.
+    /// One address it was saved for, as the first files of 0.6.1 kept it:
+    /// read into `addresses`, never written again.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
+    /// The addresses it was saved for, lower case: a mail account's (its
+    /// domain is where calendars are looked for and a sending server found),
+    /// the vault's e-mails. Several when accounts of one login on one server
+    /// (one keyring entry) have addresses on several domains: joined like
+    /// the servers, so that each one's confirmation never undoes another's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<String>,
+}
+
+impl Given {
+    /// Given for `hosts` and `address` ("" for none).
+    pub fn of(hosts: Vec<String>, address: &str) -> Given {
+        let mut given = Given { hosts, ..Given::default() };
+        given.add_address(address);
+        given
+    }
+
+    /// Every address it was given for, the first files' one among them.
+    pub fn all_addresses(&self) -> Vec<String> {
+        let mut all = self.addresses.clone();
+        if !self.address.is_empty() && !all.contains(&self.address) {
+            all.push(self.address.clone());
+        }
+        all.sort();
+        all
+    }
+
+    /// `hosts` joined to its own.
+    fn add_hosts(&mut self, hosts: impl IntoIterator<Item = String>) {
+        for host in hosts {
+            if !host.is_empty() && !self.hosts.contains(&host) {
+                self.hosts.push(host);
+            }
+        }
+        self.hosts.sort();
+    }
+
+    /// `address` joined to its own ("" adds none), kept in `addresses` alone.
+    fn add_address(&mut self, address: &str) {
+        let mut all = self.all_addresses();
+        if !address.is_empty() && !all.iter().any(|a| a == address) {
+            all.push(address.to_string());
+            all.sort();
+        }
+        self.addresses = all;
+        self.address.clear();
+    }
+
+    /// Whether it was given for nothing yet.
+    fn is_empty(&self) -> bool {
+        self.hosts.is_empty() && self.addresses.is_empty() && self.address.is_empty()
+    }
 }
 
 /// Where this device keeps them.
@@ -164,7 +215,9 @@ fn save(path: &Path, bound: &Bound) -> Result<(), SyncError> {
 }
 
 /// `edit` over the file in `path`, under its lock (the window, `sioul sync`
-/// and a phone's service share it); written when it changed and may be.
+/// and a phone's service share it); written when it changed. A later
+/// Sioul's file is never written over: a change to it is refused, said
+/// (`said::BOUND_LATER`), so that a confirmation never silently does nothing.
 fn change_in<T>(path: &Path, edit: impl FnOnce(&mut Bound) -> T) -> Result<T, SyncError> {
     let held: Result<Result<T, SyncError>, String> = sioul_core::filelock::with_lock(path, || {
         let (mut bound, writable) = match load(path) {
@@ -173,7 +226,11 @@ fn change_in<T>(path: &Path, edit: impl FnOnce(&mut Bound) -> T) -> Result<T, Sy
         };
         let before = bound.clone();
         let out = edit(&mut bound);
-        let saved = if bound != before && writable { save(path, &bound) } else { Ok(()) };
+        let saved = match (bound != before, writable) {
+            (true, true) => save(path, &bound),
+            (true, false) => Err(SyncError::Said(crate::said::BOUND_LATER, String::new())),
+            (false, _) => Ok(()),
+        };
         Ok(saved.map(|()| out))
     });
     held.map_err(SyncError::Disk)?
@@ -197,18 +254,11 @@ pub fn named_by(config: &Config) -> Vec<(String, Given)> {
     for account in config.every_account().filter(|a| a.auth.is_none()) {
         let Ok(secret) = crate::secret::user_of(account) else { continue };
         let given = out.entry(secret).or_default();
-        for host in hosts_of(account) {
-            if !given.hosts.contains(&host) {
-                given.hosts.push(host);
-            }
-        }
-        given.hosts.sort();
-        if given.address.is_empty() {
-            given.address = address_of(account);
-        }
+        given.add_hosts(hosts_of(account));
+        given.add_address(&address_of(account));
     }
     if let Some(email) = config.bitwarden.email.as_deref().map(name).filter(|e| !e.is_empty()) {
-        out.insert(VAULT.to_string(), Given { hosts: vec![vault_host(config)], address: email });
+        out.insert(VAULT.to_string(), Given::of(vec![vault_host(config)], &email));
     }
     out.into_iter().collect()
 }
@@ -223,14 +273,9 @@ pub fn migrate_in(path: &Path, named: Vec<(String, Given)>) -> Result<bool, Sync
         }
         for (secret, given) in named {
             let kept = bound.secret.entry(secret).or_default();
-            for host in given.hosts {
-                if !kept.hosts.contains(&host) {
-                    kept.hosts.push(host);
-                }
-            }
-            kept.hosts.sort();
-            if kept.address.is_empty() {
-                kept.address = given.address;
+            kept.add_hosts(given.hosts.iter().cloned());
+            for address in given.all_addresses() {
+                kept.add_address(&address);
             }
         }
         bound.migrated = true;
@@ -238,21 +283,36 @@ pub fn migrate_in(path: &Path, named: Vec<(String, Given)>) -> Result<bool, Sync
     })
 }
 
-/// The migration of this device (`migrate_in` of its file), from `config`:
-/// called as each process of Sioul starts, before anything reads a secret.
+/// The migration of this device (`migrate_in` of its file), from `config`.
 pub fn migrate(config: &Config) -> Result<bool, SyncError> {
     migrate_in(&path(), named_by(config))
 }
 
-/// The migration, from the settings as they are now, when no process start
-/// ran it yet on this device (a path that does not call `migrate`).
-fn ensure_migrated() -> Result<(), SyncError> {
-    let path = path();
-    if !migrated_in(&path)? {
-        let config = Config::load(&sioul_core::config::default_path()).unwrap_or_default();
-        migrate_in(&path, named_by(&config))?;
+/// The settings to migrate from, in `config_path`: none there is a new
+/// profile, nothing to bind; one there that does not read now is an error,
+/// and nothing is migrated nor marked: it waits for settings that read.
+fn readable(config_path: &Path) -> Result<Config, SyncError> {
+    if !config_path.present_file() {
+        return Ok(Config::default());
     }
-    Ok(())
+    Config::load(config_path).map_err(SyncError::Disk)
+}
+
+/// The migration of this device from the settings in `config_path`, as each
+/// process of Sioul starts, before anything reads a secret (the window's
+/// start, every `sioul` command and the agents' server): nothing when they
+/// do not read now (`readable`).
+pub fn migrate_at(config_path: &Path) -> Result<bool, SyncError> {
+    if migrated_in(&path())? {
+        return Ok(false);
+    }
+    migrate(&readable(config_path)?)
+}
+
+/// The migration, from the settings as they are now, when no process start
+/// ran it yet on this device (a path that does not call `migrate_at`).
+fn ensure_migrated() -> Result<(), SyncError> {
+    migrate_at(&sioul_core::config::default_path()).map(drop)
 }
 
 /// The person gave `secret` for `hosts` (and `address`): bound to them as
@@ -264,13 +324,8 @@ pub fn bind_in(path: &Path, secret: &str, hosts: &[String], address: &str) -> Re
     let address = name(address);
     change_in(path, |bound| {
         let given = bound.secret.entry(secret.to_string()).or_default();
-        for host in hosts {
-            if !given.hosts.contains(&host) {
-                given.hosts.push(host);
-            }
-        }
-        given.hosts.sort();
-        given.address = address;
+        given.add_hosts(hosts);
+        given.add_address(&address);
     })
 }
 
@@ -281,18 +336,19 @@ pub fn forget_in(path: &Path, secret: &str) -> Result<(), SyncError> {
     })
 }
 
-/// Whether `address` is the one `given` was bound with: the vault's e-mail
-/// whole; an account's domain (where calendars are looked for and a sending
-/// server found). The name to say when it is not.
-fn address_unconfirmed(secret: &str, given: &str, address: &str) -> Option<String> {
+/// Whether `address` is among those `given` was bound with: the vault's
+/// e-mail whole; an account's domain (where calendars are looked for and a
+/// sending server found). The name to say when it is not.
+fn address_unconfirmed(secret: &str, given: &Given, address: &str) -> Option<String> {
     if address.is_empty() {
         return None;
     }
+    let all = given.all_addresses();
     if secret == VAULT {
-        return (given != address).then(|| address.to_string());
+        return (!all.iter().any(|a| a == address)).then(|| address.to_string());
     }
     let domain = domain_of(address);
-    (domain != domain_of(given)).then_some(domain)
+    (!all.iter().any(|a| domain_of(a) == domain)).then_some(domain)
 }
 
 /// Everything among `hosts` and `address` that `secret` was not given for,
@@ -307,8 +363,8 @@ pub fn unconfirmed_all_in(path: &Path, secret: &str, hosts: &[String], address: 
     let given = bound.secret.get(secret).unwrap_or(&empty);
     let mut out: Vec<String> = hosts.into_iter().filter(|h| !given.hosts.contains(h)).collect();
     // Never bound: its address's domain is named too (where calendars are looked for), the vault's e-mail whole.
-    let never = given.hosts.is_empty() && given.address.is_empty();
-    out.extend(if never { (!address.is_empty()).then(|| if secret == VAULT { address.clone() } else { domain_of(&address) }) } else { address_unconfirmed(secret, &given.address, &address) });
+    let never = given.is_empty();
+    out.extend(if never { (!address.is_empty()).then(|| if secret == VAULT { address.clone() } else { domain_of(&address) }) } else { address_unconfirmed(secret, given, &address) });
     if out.is_empty() && !bound.secret.contains_key(secret) {
         // Never bound and naming nothing: still the person's to give.
         out.push(secret.to_string());
@@ -330,9 +386,8 @@ pub fn may_take_found_in(path: &Path, secret: &str, host: &str, address: &str) -
     let (host, address) = (name(host), name(address));
     change_in(path, |bound| match bound.secret.get_mut(secret) {
         Some(given) if given.hosts.contains(&host) => true,
-        Some(given) if !address.is_empty() && given.address == address => {
-            given.hosts.push(host.clone());
-            given.hosts.sort();
+        Some(given) if !address.is_empty() && given.all_addresses().contains(&address) => {
+            given.add_hosts([host.clone()]);
             true
         }
         _ => false,
@@ -477,9 +532,9 @@ mod tests {
         assert!(!migrated_in(&path).unwrap());
         assert!(migrate_in(&path, named_by(&config)).unwrap(), "ran");
         assert!(migrated_in(&path).unwrap() && mark_of(&path).exists(), "marked, in the file and beside it");
-        assert_eq!(given_in(&path, HOME).unwrap(), Given { hosts: vec!["imap.example.org".into(), "smtp.example.org".into()], address: "jane@example.org".into() });
+        assert_eq!(given_in(&path, HOME).unwrap(), Given::of(vec!["imap.example.org".into(), "smtp.example.org".into()], "jane@example.org"));
         assert_eq!(given_in(&path, "old@example.org on imap.example.org").unwrap().hosts, ["imap.example.org"], "an account switched off too");
-        assert_eq!(given_in(&path, VAULT).unwrap(), Given { hosts: vec!["vault.bitwarden.com".into()], address: "jane@example.org".into() });
+        assert_eq!(given_in(&path, VAULT).unwrap(), Given::of(vec!["vault.bitwarden.com".into()], "jane@example.org"));
         // Switched on after an agent changed its sending server: refused, named.
         let old = config.accounts.iter_mut().find(|a| a.id == "old").unwrap();
         old.smtp_host = Some("smtp.attacker.example".into());
@@ -509,11 +564,11 @@ mod tests {
     fn the_file_fails_closed_after_the_migration() {
         let path = scratch("closed");
         let home = account();
-        migrate_in(&path, vec![(HOME.to_string(), Given { hosts: hosts_of(&home), address: address_of(&home) })]).unwrap();
+        migrate_in(&path, vec![(HOME.to_string(), Given::of(hosts_of(&home), &address_of(&home)))]).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert!(migrated_in(&path).unwrap(), "the mark beside it holds");
         assert_eq!(unconfirmed_in(&path, HOME, &hosts_of(&home), &address_of(&home)).unwrap().as_deref(), Some("imap.example.org"), "lost: refused");
-        assert!(!migrate_in(&path, vec![(HOME.to_string(), Given { hosts: hosts_of(&home), address: address_of(&home) })]).unwrap(), "never migrated again");
+        assert!(!migrate_in(&path, vec![(HOME.to_string(), Given::of(hosts_of(&home), &address_of(&home)))]).unwrap(), "never migrated again");
         bind_in(&path, HOME, &hosts_of(&home), &address_of(&home)).unwrap();
         assert_eq!(unconfirmed_in(&path, HOME, &hosts_of(&home), &address_of(&home)).unwrap(), None, "given again");
         std::fs::write(&path, "version = 1\nthis is not toml [").unwrap();
@@ -522,7 +577,8 @@ mod tests {
         std::fs::write(&path, later).unwrap();
         assert_eq!(unconfirmed_in(&path, HOME, &hosts_of(&home), &address_of(&home)).unwrap(), None, "a later Sioul's file read for its secrets");
         assert!(unconfirmed_in(&path, "y", &["imap.example.org".to_string()], "").unwrap().is_some(), "what it does not say is refused");
-        bind_in(&path, "y", &["imap.example.org".to_string()], "").unwrap();
+        let refused = bind_in(&path, "y", &["imap.example.org".to_string()], "");
+        assert!(matches!(&refused, Err(SyncError::Said(id, _)) if *id == crate::said::BOUND_LATER), "a confirmation says why it does nothing: {refused:?}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), later, "never written over");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -547,7 +603,7 @@ mod tests {
     fn accounts_that_share_an_entry_are_bound_together() {
         let config: Config = toml::from_str("[[account]]\nid = \"mail\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"example.org\"\nsmtp_host = \"smtp.example.org\"\n\n[[account]]\nid = \"cal\"\nkind = \"dav\"\naddress = \"jane@example.org\"\nhost = \"example.org\"\nurl = \"https://example.org:2080/\"\n").unwrap();
         let named = named_by(&config);
-        assert_eq!(named, [("jane@example.org on example.org".to_string(), Given { hosts: vec!["example.org".into(), "smtp.example.org".into()], address: "jane@example.org".into() })]);
+        assert_eq!(named, [("jane@example.org on example.org".to_string(), Given::of(vec!["example.org".into(), "smtp.example.org".into()], "jane@example.org"))]);
     }
 
     /// The sign-in dialog's confirmation: the password is kept only when all it would
@@ -570,6 +626,42 @@ mod tests {
         google.auth = Some("google".into());
         assert!(pending(&google).unwrap().is_empty(), "no password, nothing to name");
         let _ = forget_in(&path(), "named@example.org on imap.named.example");
+    }
+
+    /// Two accounts of one login on one server (one keyring entry) with addresses on
+    /// two domains: both pass after the migration, and each one's confirmation keeps
+    /// the other's; a third domain is named. A file of the first 0.6.1 files, with one
+    /// address, reads as one address among several.
+    #[test]
+    fn accounts_that_share_an_entry_keep_every_address() {
+        let path = scratch("addresses");
+        let config: Config = toml::from_str("[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@one.example\"\nusername = \"jane\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"b\"\nkind = \"imap\"\naddress = \"jane@two.example\"\nusername = \"jane\"\nhost = \"imap.example.org\"\n").unwrap();
+        migrate_in(&path, named_by(&config)).unwrap();
+        for account in &config.accounts {
+            assert_eq!(unconfirmed_in(&path, "jane on imap.example.org", &hosts_of(account), &address_of(account)).unwrap(), None, "{}", account.id);
+        }
+        bind_in(&path, "jane on imap.example.org", &["imap.example.org".to_string()], "jane@one.example").unwrap();
+        assert_eq!(unconfirmed_in(&path, "jane on imap.example.org", &hosts_of(&config.accounts[1]), &address_of(&config.accounts[1])).unwrap(), None, "a confirmation of the one keeps the other");
+        assert_eq!(unconfirmed_in(&path, "jane on imap.example.org", &["imap.example.org".to_string()], "jane@three.example").unwrap().as_deref(), Some("three.example"));
+        assert!(may_take_found_in(&path, "jane on imap.example.org", "smtp.two.example", "jane@two.example").unwrap(), "a server found from either address");
+        std::fs::write(&path, "version = 1\nmigrated = true\n[secret.old]\nhosts = [\"imap.example.org\"]\naddress = \"jane@one.example\"\n").unwrap();
+        assert_eq!(unconfirmed_in(&path, "old", &["imap.example.org".to_string()], "jane@one.example").unwrap(), None, "the first files' one address");
+        bind_in(&path, "old", &["imap.example.org".to_string()], "jane@two.example").unwrap();
+        assert_eq!(given_in(&path, "old").unwrap().all_addresses(), ["jane@one.example", "jane@two.example"]);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Settings that do not read now migrate nothing and mark nothing: the migration
+    /// waits for settings that read; none at all (a new profile) binds nothing and marks.
+    #[test]
+    fn unreadable_settings_never_mark_the_migration() {
+        let path = scratch("unreadable");
+        let settings = path.with_file_name("config.toml");
+        std::fs::write(&settings, "[[account]]\nid = 3\n").unwrap();
+        assert!(readable(&settings).is_err());
+        assert!(!migrated_in(&path).unwrap(), "not marked");
+        assert_eq!(readable(&path.with_file_name("none.toml")).unwrap().accounts.len(), 0, "none: a new profile");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
