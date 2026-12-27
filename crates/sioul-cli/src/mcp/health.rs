@@ -112,9 +112,13 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
     let named = |what: &str| if block.is_empty() { Err(format!("{what} names its block: `now` gives it (meal:1, nap:0, an added one's key). Nothing was changed.")) } else { Ok(block.to_string()) };
     let edit = |key: String, action: &str| DayEdit { key, action: action.to_string(), from: at.to_string(), ..DayEdit::default() };
     let word = action.replace('_', "-");
-    super::settings::change_and_say(
-        path,
-        || -> Result<(), String> {
+    // The record of sleep follows what was said (`sleep::said_between`), its year's file in the
+    // same Undo as the day's (the night of the evening before is of the same year but on 1 January).
+    let record = sioul_core::sleep::folder();
+    let year = record.join(format!("{}.toml", now.date().yesterday().unwrap_or(now.date()).year()));
+    let (before_days, before_record) = (crate::files::read_to_string(path).ok(), crate::files::read_to_string(&year).ok());
+    let days_before = Days::load(path);
+    let wrote = (|| -> Result<(), String> {
             Days::change_file(path, now.date(), |days| -> Result<(), String> {
                 let today = needs.blocks_of(now.date(), now.time_zone(), days, &|_| 0);
                 let nap_going = today.iter().find(|k| k.kind == "nap" && k.taken && k.at <= stamp && stamp < k.end).map(|k| k.key.clone());
@@ -152,12 +156,19 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
                 };
                 needs.change_day(days, date, &change, now, held).map_err(refused)
             })?
-        },
-        |_: &()| {
-            let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
-            s.say("agent-need-said", &[("what", s.tr.text(&format!("need-say-{word}"), None)), ("time", time)])
-        },
-    )
+        })();
+    wrote?;
+    if s.config.sleep.noted() {
+        sioul_core::sleep::said_between(&record, &days_before, &Days::load(path), now.time_zone())?;
+    }
+    let changes: Vec<sioul_core::agentwrites::FileChange> = [sioul_core::agentwrites::FileChange::of(path, before_days), sioul_core::agentwrites::FileChange::of(&year, before_record)].into_iter().filter(|c| c.before != c.after).collect();
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    let line = s.say("agent-need-said", &[("what", s.tr.text(&format!("need-say-{word}"), None)), ("time", time)]);
+    super::items::say_in_window(line.clone(), changes);
+    Ok(Some(line))
 }
 
 /// `need_day`: one change of one day's meal, nap or night, as the Health
