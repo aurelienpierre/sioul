@@ -158,7 +158,7 @@ The plan places your tasks by itself, and writes no time into them. When a step 
 | **Gantt** | each open task on its days, the date asked as a small diamond, the days without room shaded | seeing whether a date will hold |
 
 <figure markdown="span">
-  [![The List: a search field, "By project", "Done too" and Select at the top; tasks grouped by project, a bigger task folded on one row with its next step under it, the others each with the date asked as days left, about how long it takes and what it waits for; then the tasks without a project.](../assets/screens/tasks-list.png){ loading=lazy }](../assets/screens/tasks-list.png "Open the picture at full size")
+  [![The List: the tabs Now, The day, Routines, List (chosen), Board and Gantt, with ⋮ and the Tasks settings; then Search, the filters "To do · Started", Area, Category, Project, Lists and More…, and the order "By project" at the right. The tasks grouped by project, each with its circle to tick, its category's icon and a coloured dot at the right: Fernhill Library — website, its bigger task "Fernhill: homepage mock-up" folded on one row with › and "next: Sketch two layouts for the homepage" under it, then "Invoice Fernhill for the mock-up stage" ("By 4 January: seven days left · About 15 minutes · Waits for: Send the mock-up to Iris") and "Fernhill: opening hours page"; Income tax 2026, three tasks, "Read the 2026 tax notice" ("By 17 January: two weeks left · About 20 minutes") first; then Without a project, from "Write a quote for the Greenfield Cooperative" ("By 31 December: three days left · About an hour") on.](../assets/screens/tasks-list.png){ loading=lazy }](../assets/screens/tasks-list.png "Open the picture at full size")
   <figcaption>The list, by project.</figcaption>
 </figure>
 

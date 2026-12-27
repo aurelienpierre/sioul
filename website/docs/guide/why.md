@@ -175,7 +175,7 @@ People with a disability or a long-term health condition work for themselves mor
 <div class="grid" markdown>
 
 <figure markdown="span">
-  [![The Tasks page on "Now": one step, the reason it comes now, and buttons to start it, mark it done, or put it off until tomorrow.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png "Open the picture at full size")
+  [![The Tasks page on "Now": one step, the reasons it comes now and about how long it takes, with buttons to start it, mark it done, put it off, see its details or say what makes it hard.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png "Open the picture at full size")
   <figcaption>Tasks: one next step, and why.</figcaption>
 </figure>
 

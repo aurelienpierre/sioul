@@ -414,10 +414,10 @@ msgstr "[Partager entre vos appareils](sharing.md)"
 #. paragraph
 #: docs/guide/why.md:178
 msgid ""
-"  [![The Tasks page on \"Now\": one step, the reason it comes now, and buttons to start it, mark it done, or put it off until tomorrow.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
+"  [![The Tasks page on \"Now\": one step, the reasons it comes now and about how long it takes, with buttons to start it, mark it done, put it off, see its details or say what makes it hard.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
 "  <figcaption>Tasks: one next step, and why.</figcaption>"
 msgstr ""
-"  [![La page Tâches sur « Maintenant » : une étape, la raison pour laquelle elle vient maintenant, et des boutons pour la commencer, la marquer comme faite, ou la remettre à demain.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Tâches sur « Maintenant » : une étape, les raisons pour lesquelles elle vient maintenant et à peu près combien de temps elle prend, avec des boutons pour la commencer, la marquer faite, la temporiser, voir ses détails ou dire ce qui la rend difficile.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Tâches : une étape suivante, et pourquoi.</figcaption>"
 
 #. paragraph
