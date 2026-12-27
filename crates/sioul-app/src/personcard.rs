@@ -239,12 +239,16 @@ fn same_listed(now: &[Vec<String>], read: &[Vec<String>]) -> bool {
 /// (`as_read`'s entries of no id, which `same_listed` paired with the store's, `now`), each by
 /// its place, when the list sent keeps the count of the list read: a second write sent before
 /// the first's answer changes the line the first added, never makes it again under another id
-/// (review 80 R80-3). Otherwise the list as sent.
+/// (review 80 R80-3). When the list sent adds or removes a line too, by their parts instead:
+/// a line sent with no id takes the id of the one store entry that says its parts, when that
+/// id is held by no line the card read nor sent (the store's id for a line the card read with
+/// none) and given to no other line sent (`same_listed`'s rule; review 82 R82-N3). Otherwise
+/// the list as sent.
 fn ids_given(field: &str, value: &Value, as_read: &Value, now: &Value) -> Value {
     let saying = |list: &Value| -> Vec<Value> { list.as_array().into_iter().flatten().filter(|e| !listed(field, &Value::Array(vec![(*e).clone()])).is_empty()).cloned().collect() };
     let (read, now) = (saying(as_read), saying(now));
     let Some(sent) = value.as_array().filter(|sent| sent.len() == read.len() && read.len() == now.len()) else {
-        return value.clone();
+        return by_parts(field, value, &read, &now);
     };
     Value::Array(
         sent.iter()
@@ -257,6 +261,38 @@ fn ids_given(field: &str, value: &Value, as_read: &Value, now: &Value) -> Value 
                     entry.insert("id".to_string(), now["id"].clone());
                 }
                 sent
+            })
+            .collect(),
+    )
+}
+
+/// `ids_given` for a list sent of another count than the list read: each line sent with no id
+/// given the id of the one store entry (`now`) whose every part but its id it says, when no
+/// line read nor sent holds that id and no earlier line sent was given it.
+fn by_parts(field: &str, value: &Value, read: &[Value], now: &[Value]) -> Value {
+    let Some(sent) = value.as_array() else { return value.clone() };
+    let parts = |entry: &Value| listed(field, &Value::Array(vec![entry.clone()])).into_iter().next();
+    let held: std::collections::BTreeSet<String> = sent.iter().chain(read).map(|e| text(&e["id"])).filter(|id| !id.is_empty()).collect();
+    let mut given = std::collections::BTreeSet::new();
+    Value::Array(
+        sent.iter()
+            .map(|entry| {
+                let mut entry = entry.clone();
+                let Some(says) = parts(&entry).filter(|_| text(&entry["id"]).is_empty()) else { return entry };
+                let matching: Vec<String> = now
+                    .iter()
+                    .map(|store| text(&store["id"]))
+                    .zip(now.iter().map(|store| parts(store)))
+                    .filter(|(id, store)| !id.is_empty() && !held.contains(id) && !given.contains(id) && store.as_ref().is_some_and(|p| p[1..] == says[1..]))
+                    .map(|(id, _)| id)
+                    .collect();
+                if let [id] = matching.as_slice()
+                    && let Some(fields) = entry.as_object_mut()
+                {
+                    fields.insert("id".to_string(), Value::String(id.clone()));
+                    given.insert(id.clone());
+                }
+                entry
             })
             .collect(),
     )
@@ -766,6 +802,53 @@ mod tests {
         // Nothing to write: the list as read; another field: none.
         assert_eq!(written_field(&path, "p-lea", "phones", &now, None).unwrap(), (None, Some(now.clone())));
         assert_eq!(written_field(&path, "p-lea", "usual_name", &json!("Léo"), None).unwrap().1, None);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Two writes of a person's list in flight, the first adding a line, the second adding or
+    /// removing another (review 82 R82-N3): the line the first added keeps the id the store gave
+    /// it, paired by its parts, never made again under a new one; the second's own new line gets
+    /// its own id. Before: ids were given by place only when the counts agreed, so the store's
+    /// first id went and a new one came.
+    #[test]
+    fn a_second_write_that_adds_a_line_keeps_the_first_s_line_and_its_id() {
+        let path = own_store("second-adds", STORE);
+        let record = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
+        let mut first = record["phones"].as_array().unwrap().clone();
+        first.push(json!({ "label": "home", "value": "+33 1 00 00 00 07" }));
+        written_field(&path, "p-lea", "phones", &json!(first), Some(&record["phones"])).unwrap();
+        let stored = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].clone();
+        let given = stored.as_array().unwrap().last().unwrap()["id"].as_str().unwrap_or_default().to_string();
+        assert!(!given.is_empty(), "the store gave the new line an id: {stored}");
+        // The second, sent over the first as sent (no id on its line), adds another line.
+        let mut second = first.clone();
+        second.push(json!({ "label": "work", "value": "+33 1 00 00 00 09" }));
+        written_field(&path, "p-lea", "phones", &json!(second), Some(&json!(first))).unwrap();
+        let now = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].clone();
+        let rows = now.as_array().unwrap();
+        assert_eq!(rows.len(), 4, "{now}");
+        let id_of = |value: &str| rows.iter().find(|r| r["value"] == value).and_then(|r| r["id"].as_str()).unwrap_or_default().to_string();
+        assert_eq!(id_of("+33 1 00 00 00 07"), given, "the first's line kept its id: {now}");
+        let new = id_of("+33 1 00 00 00 09");
+        assert!(!new.is_empty() && new != given, "the second's own line, its own id: {now}");
+        // A third, sent over the second as sent (two lines of no id), removes the first phone.
+        let third: Vec<Value> = second.iter().skip(1).cloned().collect();
+        written_field(&path, "p-lea", "phones", &json!(third), Some(&json!(second))).unwrap();
+        let after = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].clone();
+        let rows = after.as_array().unwrap();
+        assert_eq!(rows.len(), 3, "{after}");
+        let id_after = |value: &str| rows.iter().find(|r| r["value"] == value).and_then(|r| r["id"].as_str()).unwrap_or_default().to_string();
+        assert_eq!((id_after("+33 1 00 00 00 07"), id_after("+33 1 00 00 00 09")), (given.clone(), new.clone()), "both keep their ids: {after}");
+        // The pairing itself: by every part but the id, once each, never an id a line holds.
+        let line = |id: &str, label: &str, value: &str| json!({ "id": id, "label": label, "value": value });
+        let read_list = vec![line("a", "mobile", "1"), line("", "home", "2")];
+        let store_now = vec![line("a", "mobile", "1"), line("b", "home", "2")];
+        let paired = by_parts("phones", &json!([line("a", "mobile", "1"), line("", "home", "2"), line("", "home", "2"), line("", "work", "3")]), &read_list, &store_now);
+        assert_eq!(paired.as_array().unwrap().iter().map(|e| text(&e["id"])).collect::<Vec<_>>(), ["a", "b", "", ""], "its parts, once; another line new");
+        let changed = by_parts("phones", &json!([line("", "home", "4"), line("", "work", "3")]), &read_list, &store_now);
+        assert!(changed.as_array().unwrap().iter().all(|e| text(&e["id"]).is_empty()), "parts changed: new, as before: {changed}");
+        let held = by_parts("phones", &json!([line("b", "mobile", "1"), line("", "home", "2"), line("", "x", "5")]), &read_list, &store_now);
+        assert_eq!(text(&held[1]["id"]), "", "an id a line sent holds is never given again");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
