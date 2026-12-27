@@ -6843,6 +6843,20 @@ SioulWindow {
                 sioul.saveRule(JSON.stringify({ id: "demo-taxes", on: true, when: when([{ field: "sender-domain", test: "is", value: [tax] }, { field: "subject", test: "has-words", value: [fr ? "avis" : "notice"] }]), then: { type: "message", action: "tie-to-project", with: { project: "taxes-2026" } } }), false)
                 sioul.saveRule(JSON.stringify({ id: "demo-taxes-tell", on: false, when: when([{ field: "sender-domain", test: "is", value: [tax] }, { field: "subject", test: "has-words", value: [fr ? "avis" : "notice"] }]), then: { type: "none", action: "tell", with: { level: "now" } } }), false)
             }
+            // The demo's own rules and filters are the profile's, not an act the pictures show: this
+            // step comes back each tick while their Undo waits (ten seconds; at most 20 ticks), then
+            // the line they said is cleared, so no picture carries « Rule saved under … · Undo ».
+            property int settling: 0
+            function demoSettled() {
+                if (!grabber.rulesOnDemo())
+                    return
+                if (sioul.undoLine !== "" && grabber.settling < 20) {
+                    grabber.settling += 1
+                    grabber.step -= 1
+                    return
+                }
+                sioul.status = ""
+            }
             readonly property var rulesSteps: [
                 () => window.page = 2,
                 () => {
@@ -6850,6 +6864,7 @@ SioulWindow {
                         sioul.status = sioul.setMailFilters(JSON.stringify(grabber.demoFilters()), "")
                 },
                 () => grabber.demoRules(),
+                () => grabber.demoSettled(),
                 () => window.showRules(),
                 () => {},
                 () => {},
