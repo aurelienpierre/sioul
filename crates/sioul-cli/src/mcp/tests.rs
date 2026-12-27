@@ -1809,7 +1809,9 @@ fn an_automatic_reply_s_words_and_the_notes_folder_s_place_keep_their_guards() {
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
     // Opened by the person: the guard lets it through (this home then waits for its sealed store).
     let open = home.root.join("config/sioul/autoreply-words.toml");
-    write_config_with(&open, &std::fs::read_to_string(&home.config).unwrap(), "mcp.autoreplies", "true");
+    // « Turn automatic replies on » is a permission under « Turn rules on » (`Protection::Autoreplies`): both opened.
+    write_config_with(&open, &std::fs::read_to_string(&home.config).unwrap(), "mcp.rules_on", "true");
+    write_config_with(&open, &std::fs::read_to_string(&open).unwrap(), "mcp.autoreplies", "true");
     let mut opened = Server::new(&open, "en");
     let fits = call(&mut opened, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "presets.away-reply.params.text", "value": "Back on Monday." }));
     assert!(!text(&fits).contains("Turn automatic replies on"), "{fits}");
