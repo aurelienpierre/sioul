@@ -11,12 +11,19 @@
 //! that read them (their logical names, never a content); and the threads
 //! that called most, by their names (`thread_names`), whatever their calls:
 //! at rest the calls are routes, `stat`s and listings, which name no folder
-//! (perf/idle, 12 December 2026). Off, a call costs one load of a flag: no
-//! clock is read (`began` gives none).
+//! (perf/idle, 12 December 2026). Off, a call costs one look at its thread's
+//! handle: no clock is read (`began` gives none).
+//!
+//! No global state (the rule of 6 December 2026): the counts are a program's
+//! own (`Counts`), the variable read once where it starts (the window's
+//! `run`, the command line's `main`), and handed to its thread and to every
+//! thread started from it, as the time zone's keeper is
+//! (`thread_names::spawn_named`). A thread without them counts nothing.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 /// The kinds of call counted.
@@ -59,30 +66,109 @@ pub(crate) enum Part {
 
 const PARTS: [&str; 5] = ["look", "lock wait", "list read", "open", "decrypt"];
 
-static COUNTS: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
-static NANOS: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
-static PART_COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
-static PART_NANOS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
-/// By folder and the thread that read: the reads that opened a copy, and their time.
-static FOLDERS: Mutex<Option<HashMap<(String, String), (u64, u64)>>> = Mutex::new(None);
-/// By thread: its calls of every kind.
-static THREADS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
-/// By folder and the thread that wrote: the writes, so that a write at rest
-/// names its writer (the idle minute's test, 13 December 2026: 42 writes in
-/// a minute on CI, which the line could not attribute).
-static WRITES: Mutex<Option<HashMap<(String, String), u64>>> = Mutex::new(None);
+/// A program's counts of the door's calls, shared by the threads it hands
+/// them to (`install`, `thread_names::spawn_named`).
+#[derive(Clone, Default)]
+pub struct Counts(Arc<Tally>);
 
-static ON: LazyLock<bool> = LazyLock::new(|| {
-    let on = std::env::var_os("SIOUL_STORE_COUNTS").is_some();
-    if on {
-        let _ = std::thread::Builder::new().name("store-counts".to_string()).spawn(say_each_second);
+/// What a second counted, emptied as it is said.
+#[derive(Default)]
+struct Tally {
+    counts: [AtomicU64; 7],
+    nanos: [AtomicU64; 7],
+    part_counts: [AtomicU64; 5],
+    part_nanos: [AtomicU64; 5],
+    /// By folder and the thread that read: the reads that opened a copy, and their time.
+    folders: Mutex<HashMap<(String, String), (u64, u64)>>,
+    /// By thread: its calls of every kind.
+    threads: Mutex<HashMap<String, u64>>,
+    /// By folder and the thread that wrote: the writes, so that a write at rest
+    /// names its writer (the idle minute's test, 13 December 2026: 42 writes in
+    /// a minute on CI, which the line could not attribute).
+    writes: Mutex<HashMap<(String, String), u64>>,
+}
+
+/// A second's counts as taken: by kind, by part, by folder and reader, by
+/// thread, by folder and writer.
+type Taken = (Vec<(u64, u64)>, Vec<(u64, u64)>, HashMap<(String, String), (u64, u64)>, HashMap<String, u64>, HashMap<(String, String), u64>);
+
+thread_local! {
+    /// This thread's counts (`install`): none, nothing counted here.
+    static HERE: RefCell<Option<Counts>> = const { RefCell::new(None) };
+}
+
+impl Counts {
+    /// With `SIOUL_STORE_COUNTS` set, the program's counts, said each second
+    /// (`saying`); none otherwise. Read once, where the program starts.
+    pub fn of_environment() -> Option<Counts> {
+        std::env::var_os("SIOUL_STORE_COUNTS").is_some().then(Counts::saying)
     }
-    on
-});
 
-/// Whether calls are counted.
+    /// Counts said each second on the error output, by a thread of their own
+    /// ("store-counts") that ends once no thread holds them.
+    pub fn saying() -> Counts {
+        let counts = Counts::default();
+        let tally = Arc::downgrade(&counts.0);
+        crate::thread_names::spawn_named("store-counts", move || {
+            // Its own handle, carried from the thread that started it, would keep them for ever.
+            Counts::install(None);
+            say_each_second(&tally);
+        });
+        counts
+    }
+
+    /// `counts` are this thread's from now on (None: nothing counted here),
+    /// and those of the threads it starts (`thread_names::spawn_named`).
+    pub fn install(counts: Option<Counts>) {
+        let _ = HERE.try_with(|here| *here.borrow_mut() = counts);
+    }
+
+    /// This thread's counts, when it has them.
+    pub fn here() -> Option<Counts> {
+        HERE.try_with(|here| here.borrow().clone()).ok().flatten()
+    }
+
+    fn add(&self, kind: Kind, nanos: u64, folder: Option<&str>) {
+        let tally = &self.0;
+        tally.counts[kind as usize].fetch_add(1, Ordering::Relaxed);
+        tally.nanos[kind as usize].fetch_add(nanos, Ordering::Relaxed);
+        // The thread that called: who calls at rest, named (`thread_names`); the window's own is "main".
+        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        *tally.threads.lock().unwrap_or_else(PoisonError::into_inner).entry(thread.clone()).or_default() += 1;
+        if let (Kind::Write, Some(folder)) = (kind, folder) {
+            *tally.writes.lock().unwrap_or_else(PoisonError::into_inner).entry((folder.to_string(), thread)).or_default() += 1;
+            return;
+        }
+        if let Some(folder) = folder {
+            let mut folders = tally.folders.lock().unwrap_or_else(PoisonError::into_inner);
+            let seen = folders.entry((folder.to_string(), thread)).or_default();
+            seen.0 += 1;
+            seen.1 += nanos;
+        }
+    }
+
+    fn part(&self, part: Part, nanos: u64) {
+        self.0.part_counts[part as usize].fetch_add(1, Ordering::Relaxed);
+        self.0.part_nanos[part as usize].fetch_add(nanos, Ordering::Relaxed);
+    }
+
+    /// What was counted since the last take, emptied.
+    fn take(&self) -> Taken {
+        let take = |counts: &[AtomicU64], nanos: &[AtomicU64]| -> Vec<(u64, u64)> { counts.iter().zip(nanos).map(|(n, ns)| (n.swap(0, Ordering::Relaxed), ns.swap(0, Ordering::Relaxed))).collect() };
+        let tally = &self.0;
+        (
+            take(&tally.counts, &tally.nanos),
+            take(&tally.part_counts, &tally.part_nanos),
+            std::mem::take(&mut *tally.folders.lock().unwrap_or_else(PoisonError::into_inner)),
+            std::mem::take(&mut *tally.threads.lock().unwrap_or_else(PoisonError::into_inner)),
+            std::mem::take(&mut *tally.writes.lock().unwrap_or_else(PoisonError::into_inner)),
+        )
+    }
+}
+
+/// Whether calls are counted on this thread.
 pub(crate) fn on() -> bool {
-    *ON
+    HERE.try_with(|here| here.borrow().is_some()).unwrap_or(false)
 }
 
 /// When a counted call begins: none while calls are not counted.
@@ -95,39 +181,29 @@ pub(crate) fn began() -> Option<Instant> {
 pub(crate) fn add(kind: Kind, began: Option<Instant>, folder: Option<&str>) {
     let Some(began) = began else { return };
     let nanos = began.elapsed().as_nanos() as u64;
-    COUNTS[kind as usize].fetch_add(1, Ordering::Relaxed);
-    NANOS[kind as usize].fetch_add(nanos, Ordering::Relaxed);
-    // The thread that called: who calls at rest, named (`thread_names`); the window's own is "main".
-    let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
-    *THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).entry(thread.clone()).or_default() += 1;
-    if let (Kind::Write, Some(folder)) = (kind, folder) {
-        *WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default() += 1;
-        return;
-    }
-    if let Some(folder) = folder {
-        let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let seen = folders.get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default();
-        seen.0 += 1;
-        seen.1 += nanos;
-    }
+    let _ = HERE.try_with(|here| {
+        if let Some(counts) = here.borrow().as_ref() {
+            counts.add(kind, nanos, folder);
+        }
+    });
 }
 
 /// One part of a call that began at `began`.
 pub(crate) fn part(part: Part, began: Option<Instant>) {
     let Some(began) = began else { return };
-    PART_COUNTS[part as usize].fetch_add(1, Ordering::Relaxed);
-    PART_NANOS[part as usize].fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
+    let nanos = began.elapsed().as_nanos() as u64;
+    let _ = HERE.try_with(|here| {
+        if let Some(counts) = here.borrow().as_ref() {
+            counts.part(part, nanos);
+        }
+    });
 }
 
-fn say_each_second() {
+fn say_each_second(tally: &Weak<Tally>) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
-        let take = |counts: &[AtomicU64], nanos: &[AtomicU64]| -> Vec<(u64, u64)> { counts.iter().zip(nanos).map(|(n, ns)| (n.swap(0, Ordering::Relaxed), ns.swap(0, Ordering::Relaxed))).collect() };
-        let kinds = take(&COUNTS, &NANOS);
-        let parts = take(&PART_COUNTS, &PART_NANOS);
-        let folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
-        let threads = THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
-        let writes = WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
+        let Some(tally) = tally.upgrade() else { return };
+        let (kinds, parts, folders, threads, writes) = Counts(tally).take();
         if let Some(line) = said(&kinds, &parts, folders, threads) {
             eprintln!("{line}{}", writers(writes));
         }
@@ -200,6 +276,61 @@ mod tests {
         let threads: HashMap<String, u64> = [("minute", 1200), ("pool minute", 600), ("share-watcher", 211), ("health-tick", 40), ("main", 3)].into_iter().map(|(t, n)| (t.to_string(), n)).collect();
         let line = said(&kinds, &vec![(0, 0); PARTS.len()], HashMap::new(), threads).unwrap();
         assert!(line.ends_with("; busiest threads: minute 1200, pool minute 600, share-watcher 211, health-tick 40"), "{line}");
+    }
+
+    /// The counts are a program's own, never the process's: handed to its
+    /// thread, they go with every thread started from it (`spawn_named`,
+    /// `spawn_scoped`), a thread started without them counts nothing, and
+    /// another program's counts (another test's) see none of these calls.
+    /// A take empties them. Before (the rule of 6 December 2026, no global
+    /// state): one set of statics for the whole process, read from the
+    /// environment at each use.
+    #[test]
+    fn counts_go_with_the_threads_started_from_where_they_were_given() {
+        let counts = Counts::default();
+        let other = Counts::default();
+        Counts::install(Some(counts.clone()));
+        assert!(on() && began().is_some(), "counted on the thread given them");
+        crate::thread_names::spawn_named("counted", || {
+            assert!(on(), "a thread started from it counts");
+            add(Kind::Stat, began(), None);
+            part(Part::LockWait, began());
+            crate::thread_names::spawn_named("below", || add(Kind::Write, began(), Some("data/notes"))).join().unwrap();
+            std::thread::scope(|scope| crate::thread_names::spawn_scoped(scope, "scoped", || add(Kind::ReadOpened, began(), Some("data/mail/a/cur"))).join().unwrap());
+        })
+        .join()
+        .unwrap();
+        // A thread not started through `thread_names` (tests alone may) carries nothing.
+        std::thread::Builder::new()
+            .name("bare".into())
+            .spawn(|| {
+                assert!(!on() && began().is_none(), "nothing counted without them");
+                add(Kind::Stat, Some(Instant::now()), None);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        let elsewhere = other.clone();
+        crate::thread_names::spawn_named("elsewhere", move || {
+            Counts::install(Some(elsewhere));
+            add(Kind::List, began(), None);
+        })
+        .join()
+        .unwrap();
+        let (kinds, parts, folders, threads, writes) = counts.take();
+        assert_eq!(kinds[Kind::Stat as usize].0, 1, "the bare thread's call is not counted");
+        assert_eq!((kinds[Kind::Write as usize].0, kinds[Kind::ReadOpened as usize].0, kinds[Kind::List as usize].0), (1, 1, 0), "the other program's list is its own");
+        assert_eq!(parts[Part::LockWait as usize].0, 1);
+        assert_eq!(writes.get(&("data/notes".to_string(), "below".to_string())), Some(&1));
+        assert_eq!(folders.get(&("data/mail/a/cur".to_string(), "scoped".to_string())).map(|seen| seen.0), Some(1));
+        let mut names: Vec<&String> = threads.keys().collect();
+        names.sort();
+        assert_eq!(names, ["below", "counted", "scoped"]);
+        let (kinds, ..) = other.take();
+        assert_eq!(kinds.iter().map(|k| k.0).sum::<u64>(), 1, "the other program counted its own call alone");
+        assert_eq!(counts.take().0.iter().map(|k| k.0).sum::<u64>(), 0, "a take empties them");
+        Counts::install(None);
+        assert!(!on() && Counts::here().is_none());
     }
 
     /// A second's writes name their folder and their writer, the most first;

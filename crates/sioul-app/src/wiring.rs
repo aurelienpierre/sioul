@@ -153,7 +153,7 @@ fn devices_named(own: &str, entries: &[sioul_sync::devices::Entry]) -> std::coll
 
 /// A thread of its own, named so that a failure says which.
 fn spawn(name: &str, work: impl FnOnce() + Send + 'static) {
-    let _ = std::thread::Builder::new().name(name.to_string()).spawn(work);
+    let _ = sioul_core::thread_names::try_spawn_named(name, work);
 }
 
 /// What the table's switches write, one after the other on a thread of its own.
@@ -173,7 +173,7 @@ fn in_turn(work: impl FnOnce() + Send + 'static) {
     }
     let (switches, pressed) = std::sync::mpsc::channel::<Switch>();
     let _ = switches.send(job);
-    let made = std::thread::Builder::new().name("rules-switches".into()).spawn(move || {
+    let made = sioul_core::thread_names::try_spawn_named("rules-switches", move || {
         while let Ok(job) = pressed.recv() {
             // A panic on bad data leaves the next presses free to be written.
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));

@@ -329,7 +329,7 @@ pub(crate) fn spawn(s: &Session, job: Job) -> Result<Job, String> {
         Ok(mut child) => {
             let pid = child.id();
             // Its end waited for here, so that it leaves no zombie while this program runs.
-            let _ = std::thread::Builder::new().name("spam-job".into()).spawn(move || {
+            let _ = sioul_core::thread_names::try_spawn_named("spam-job", move || {
                 let _ = child.wait();
             });
             // Its own process writes its file from now on: this answer only says its id and process.
@@ -391,7 +391,7 @@ impl Running {
         let cancel = Cancel::new();
         // Asked to stop, it stops at its next step: fastText too, which says nothing while it learns.
         let (watched, stop) = (cancel.clone(), file(id, "stop"));
-        let _ = std::thread::Builder::new().name("spam-job-stop".into()).spawn(move || {
+        let _ = sioul_core::thread_names::try_spawn_named("spam-job-stop", move || {
             while !watched.cancelled() {
                 if stop.present() {
                     watched.cancel();

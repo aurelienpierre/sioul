@@ -167,7 +167,7 @@ fn ask_with(kind: &str, args: &str, work: Work, publish: Publish, said: bool) ->
     };
     let (asks, asked) = mpsc::channel();
     let _ = asks.send(ask);
-    if std::thread::Builder::new().name(format!("asked {kind}")).spawn(move || worker(&asked)).is_ok() {
+    if sioul_core::thread_names::try_spawn_named(&format!("asked {kind}"), move || worker(&asked)).is_ok() {
         all.workers.insert(kind.to_string(), asks);
     }
     kept

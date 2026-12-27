@@ -916,7 +916,7 @@ mod training {
             auto::Guard::clear(&Dirs::standard());
             *run = Run { cancel: Some(cancel.clone()), stopping: false, stage: None, progress: tr().text("spam-app-starting", None), fraction: -1.0, ended: String::new(), said: None };
         }
-        let started = std::thread::Builder::new().name("spam-training".into()).spawn(move || {
+        let started = sioul_core::thread_names::try_spawn_named("spam-training", move || {
             lower_priority(10);
             let config = load_config();
             let dirs = Dirs::standard();
@@ -1074,7 +1074,7 @@ mod training {
             return;
         }
         let hours_kept = hours.clone();
-        let started = std::thread::Builder::new().name("spam-by-itself".into()).spawn(move || {
+        let started = sioul_core::thread_names::try_spawn_named("spam-by-itself", move || {
             lower_priority(19);
             let _held = lock(&dirs, "phone.lock");
             crate::steps::java("learn-awake", "{\"on\":true}");
@@ -1116,7 +1116,7 @@ mod training {
         let watcher = {
             let (cancel, done, learning, halted) = (cancel.clone(), Arc::clone(&done), Arc::clone(&learning), Arc::clone(&halted));
             let (asked, stop_dirs, job) = (cancel.clone(), dirs.clone(), job.to_string());
-            std::thread::Builder::new().name("spam-supply".into()).spawn(move || {
+            sioul_core::thread_names::try_spawn_named("spam-supply", move || {
                 auto::watch_supply(
                     move || {
                         let p = power();

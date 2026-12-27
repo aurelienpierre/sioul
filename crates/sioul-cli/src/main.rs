@@ -467,6 +467,9 @@ fn main() -> ExitCode {
     // first file call that needs it, its key read from the keyring without
     // asking it to open; never made nor moved here (the window does).
     sioul_sync::storekey::open_on_demand("cli");
+    // The store's counts (SIOUL_STORE_COUNTS, docs/store.md, "Bench"), the variable read here
+    // once: this thread's, and every thread's started from it (`thread_names::spawn_named`).
+    sioul_core::sealed::Counts::install(sioul_core::sealed::Counts::of_environment());
     // The configuration and the language first, from the arguments as given:
     // the help itself is written in that language (help.rs).
     let early = help::Early::of(std::env::args_os());

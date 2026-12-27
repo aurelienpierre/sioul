@@ -137,14 +137,12 @@ pub fn unreadable(why: &str) -> String {
 impl Server {
     pub fn new(config_path: &Path, language: &str) -> Server {
         let path = config_path.to_path_buf();
-        let defaults = std::thread::Builder::new()
-            .name("agents-defaults".into())
-            .spawn(move || {
-                if let Err(e) = sioul_core::config::migrate_agents_defaults(&path) {
-                    eprintln!("{e}");
-                }
-            })
-            .ok();
+        let defaults = sioul_core::thread_names::try_spawn_named("agents-defaults", move || {
+            if let Err(e) = sioul_core::config::migrate_agents_defaults(&path) {
+                eprintln!("{e}");
+            }
+        })
+        .ok();
         Server { config_path: config_path.to_path_buf(), language: language.to_string(), client: String::new(), agreed: None, capabilities: json!({}), defaults: std::sync::Mutex::new(defaults) }
     }
 

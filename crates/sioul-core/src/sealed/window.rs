@@ -212,7 +212,7 @@ impl<K: Clone + Send + 'static, T: Clone + Send + 'static> OffWindow<K, T> {
             return Some(value);
         }
         if !self.making.swap(true, Ordering::AcqRel) {
-            let spawned = std::thread::Builder::new().name("off-window".to_string()).spawn(move || {
+            let spawned = crate::thread_names::try_spawn_named("off-window", move || {
                 // Made again at a next ask, whatever happens here: a `make` that panics never stops it for good.
                 struct Done(&'static std::sync::atomic::AtomicBool);
                 impl Drop for Done {
@@ -249,7 +249,7 @@ impl<K: Clone + Send + 'static, T: Clone + Send + 'static> OffWindow<K, T> {
         }
         if !self.making.swap(true, Ordering::AcqRel) {
             let this = std::sync::Arc::clone(self);
-            let spawned = std::thread::Builder::new().name("off-window".to_string()).spawn(move || {
+            let spawned = crate::thread_names::try_spawn_named("off-window", move || {
                 // Made again at a next ask, whatever happens here: a `make` that panics never stops it for good.
                 struct Done<K, T>(std::sync::Arc<OffWindow<K, T>>);
                 impl<K, T> Drop for Done<K, T> {

@@ -1282,11 +1282,11 @@ impl Teller {
         let (asks, asked) = std::sync::mpsc::channel();
         #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
         {
-            let _ = std::thread::Builder::new().name("sioul-notices".into()).spawn(move || linux::serve(&asked));
+            let _ = sioul_core::thread_names::try_spawn_named("sioul-notices", move || linux::serve(&asked));
         }
         #[cfg(not(all(unix, not(any(target_os = "macos", target_os = "android")))))]
         {
-            let _ = std::thread::Builder::new().name("sioul-notices".into()).spawn(move || elsewhere::serve(&asked));
+            let _ = sioul_core::thread_names::try_spawn_named("sioul-notices", move || elsewhere::serve(&asked));
         }
         Teller { asks }
     }

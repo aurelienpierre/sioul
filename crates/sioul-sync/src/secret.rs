@@ -121,7 +121,7 @@ fn limited<T: Send + 'static, E: From<Late> + Send + 'static>(limit: std::time::
         }
         let (answer, answered) = std::sync::mpsc::channel();
         let asked = now();
-        let spawned = std::thread::Builder::new().name("sioul-keyring".into()).spawn(move || {
+        let spawned = sioul_core::thread_names::try_spawn_named("sioul-keyring", move || {
             let out = f();
             // Late: the calls given up meanwhile may go again.
             if let Ok(mut late) = LATE.lock()

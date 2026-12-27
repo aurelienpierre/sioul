@@ -1284,7 +1284,7 @@ impl Stream {
         };
         let shared = Arc::new(Shared { ready: Mutex::new(VecDeque::new()), wake: Condvar::new(), stop: AtomicBool::new(false) });
         let (theirs, kind) = (Arc::clone(&shared), kind.to_owned());
-        std::thread::Builder::new().name("sioul-sound".into()).spawn(move || make(&kind, seed, &theirs)).ok()?;
+        crate::thread_names::try_spawn_named("sioul-sound", move || make(&kind, seed, &theirs)).ok()?;
         Some(Stream { shared, rate })
     }
 

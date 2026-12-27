@@ -122,7 +122,7 @@ pub fn connect_within(address: &str, limit: Duration) -> Result<Channel, dbus::E
     }
     let (sender, answer) = std::sync::mpsc::channel();
     let target = address.to_string();
-    let started = std::thread::Builder::new().name("sioul-bus-setup".into()).spawn(move || {
+    let started = sioul_core::thread_names::try_spawn_named("sioul-bus-setup", move || {
         let made = set_up(&target, limit);
         finished(number);
         // Given up meanwhile: dropped here, and the connection with it.

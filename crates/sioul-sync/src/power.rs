@@ -262,7 +262,7 @@ fn start(reader: impl FnOnce() -> imp::Reader + Send + 'static) {
         return;
     }
     STARTED.call_once(move || {
-        let _ = std::thread::Builder::new().name("sioul-system".into()).spawn(move || {
+        let _ = sioul_core::thread_names::try_spawn_named("sioul-system", move || {
             let mut reader = reader();
             loop {
                 let reading = reading_of(Instant::now(), || reader.read());

@@ -101,6 +101,8 @@ Qt is LGPL-3.0. Every licence above is compatible with Sioul's, GPL-3.0-or-later
 
 A thread with no keeper (the command line, Java's threads on a phone, a test's) reads the zone itself, on its own thread and at most once a second, holding nothing another thread waits on; so does a thread of the window before the keeper's first look. A change of the system's zone that nothing announces is seen within a minute; before the keeper, every reader looked each second, under one lock all of them waited on, the window's thread included. Tests: `zone::tests` (a reader reads no file, threads started share the keeper, a slow look never holds a reader, a setting written is shown at once and never overtaken by an older look, the record and the system's change followed, `zone.toml` read again only when its stamp changed, the next look when the record goes stale).
 
+**The store's counts** (`sealed::Counts`, `SIOUL_STORE_COUNTS`, [store.md](store.md#bench)) go the same way: the variable is read once where the window (`run`) or the command line (`main`) starts, and the counts are given to its thread and carried by `thread_names::spawn_named`, `try_spawn_named` and `spawn_scoped` with the keeper; a thread that does not carry them (Java's on a phone) counts nothing. That module's test refuses a thread started any other way outside the tests.
+
 ## Known hurdles
 - **Gmail**: full IMAP through OAuth is a restricted scope. Sioul's own key needs Google's restricted-scope review before it can ask for it; an unverified app lets 100 people in at most. Meanwhile, app passwords work, and so does signing in with Google with a key of your own ([google.md](google.md), "Mail").
 - **Proton**: IMAP needs Bridge, a paid feature. On the free plan Proton is a portal.

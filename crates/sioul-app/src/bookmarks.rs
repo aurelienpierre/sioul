@@ -50,7 +50,7 @@ pub(crate) fn call(qt: &QtThread, action: &str, args: &str) -> i32 {
     }
     let (sender, jobs) = mpsc::channel::<Job>();
     let _ = sender.send(job.take().expect("a job"));
-    if std::thread::Builder::new().name("bookmarks".into()).spawn(move || work(&jobs)).is_ok() {
+    if sioul_core::thread_names::try_spawn_named("bookmarks", move || work(&jobs)).is_ok() {
         *worker = Some(sender);
     }
     ticket

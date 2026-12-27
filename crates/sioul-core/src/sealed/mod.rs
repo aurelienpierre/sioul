@@ -62,11 +62,12 @@ pub use lock::ProfileLock;
 pub use moving::Moved;
 pub use pass::Pass;
 
-/// Whether the door's calls are counted (`SIOUL_STORE_COUNTS`): the store's
-/// asks by caller are said then (`Store::asks_line`).
+/// Whether the door's calls are counted on this thread (`SIOUL_STORE_COUNTS`,
+/// `Counts`): the store's asks by caller are said then (`Store::asks_line`).
 pub fn counting() -> bool {
     counts::on()
 }
+pub use counts::Counts;
 pub use store::Store;
 pub use storefile::{StoreFile, Way, Wrapped, new_id};
 pub use synced::{SyncLists, sync_lists, synced_roots};

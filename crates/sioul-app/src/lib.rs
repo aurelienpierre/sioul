@@ -685,6 +685,10 @@ fn gate(made: bool) -> bool {
 
 /// The window, until it is closed; returns what the program returns.
 pub fn run() -> i32 {
+    // The store's counts (SIOUL_STORE_COUNTS, docs/store.md, "Bench"), the variable read here
+    // once: given to the window's thread and, as the zone's keeper (below), to every thread
+    // started from it (`thread_names::spawn_named`).
+    sioul_core::sealed::Counts::install(sioul_core::sealed::Counts::of_environment());
     #[cfg(not(target_os = "android"))]
     if std::env::args().any(|a| a == "--store-gate") {
         return run_gate();

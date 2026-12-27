@@ -52,7 +52,7 @@ pub(crate) fn run(s: &Session, dirs: &Dirs, id: &str, ask: &report::TrainAsk, js
     let waited = AtomicBool::new(false);
     let watcher = {
         let (done, id, learning, halted) = (Arc::clone(&done), id.to_string(), Arc::clone(&learning), Arc::clone(&halted));
-        std::thread::Builder::new().name("spam-supply".into()).spawn(move || {
+        sioul_core::thread_names::try_spawn_named("spam-supply", move || {
             auto::watch_supply(
                 sioul_sync::power::supply,
                 |halt| {
@@ -124,7 +124,7 @@ pub(crate) fn outcome(result: &Result<(), String>, replaced: Option<bool>, stopp
 /// nothing else holds it back. Its settings read again each minute; silent.
 pub(crate) fn every_minute(s: &Session) {
     let (path, language) = (s.config_path.clone(), s.tr.language().to_string());
-    let _ = std::thread::Builder::new().name("spam-by-itself".into()).spawn(move || {
+    let _ = sioul_core::thread_names::try_spawn_named("spam-by-itself", move || {
         loop {
             std::thread::sleep(Duration::from_secs(60));
             let config = sioul_core::config::Config::load(&path).unwrap_or_default();

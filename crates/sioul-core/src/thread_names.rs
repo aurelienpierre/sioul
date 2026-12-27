@@ -11,30 +11,53 @@
 //! 2026). The test of this module refuses a thread started without one
 //! anywhere in Sioul's crates, outside their tests.
 
+/// What a thread is given by the thread that starts it: the time zone's
+/// keeper (`zone::install`), so that it reads the zone shown without reading
+/// a file, and the store's counts (`sealed::Counts`), so that its calls are
+/// counted where the program counts them. Nothing process-wide.
+struct Carried {
+    zone: Option<crate::zone::Zone>,
+    counts: Option<crate::sealed::Counts>,
+}
+
+impl Carried {
+    fn here() -> Carried {
+        Carried { zone: crate::zone::here(), counts: crate::sealed::Counts::here() }
+    }
+
+    fn install(self) {
+        crate::zone::install(self.zone);
+        crate::sealed::Counts::install(self.counts);
+    }
+}
+
 /// A thread named `name` doing `work`; as `std::thread::spawn`, it panics
 /// when the system refuses a thread. Name it for what it does or the module
-/// that starts it ("health-tick", "share-worker", "dav"). It is given the
-/// time zone's keeper of the thread that starts it (`zone::install`), so
-/// that it reads the zone shown without reading a file.
+/// that starts it ("health-tick", "share-worker", "dav"). It is given what
+/// the thread that starts it carries (`Carried`: the time zone's keeper, the
+/// store's counts).
 pub fn spawn_named<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::thread::JoinHandle<T> {
-    let zone = crate::zone::here();
-    std::thread::Builder::new()
-        .name(name.to_string())
-        .spawn(move || {
-            crate::zone::install(zone);
-            work()
-        })
-        .expect("failed to spawn thread")
+    try_spawn_named(name, work).expect("failed to spawn thread")
+}
+
+/// `spawn_named`, the system's refusal of a thread given back instead of a
+/// panic: for a worker started again at the next ask when it could not be.
+pub fn try_spawn_named<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::io::Result<std::thread::JoinHandle<T>> {
+    let carried = Carried::here();
+    std::thread::Builder::new().name(name.to_string()).spawn(move || {
+        carried.install();
+        work()
+    })
 }
 
 /// A thread of `scope` named `name` doing `work`: `spawn_named` for
 /// `std::thread::scope`'s threads, which may borrow from the caller.
 pub fn spawn_scoped<'scope, 'env, T: Send + 'scope>(scope: &'scope std::thread::Scope<'scope, 'env>, name: &str, work: impl FnOnce() -> T + Send + 'scope) -> std::thread::ScopedJoinHandle<'scope, T> {
-    let zone = crate::zone::here();
+    let carried = Carried::here();
     std::thread::Builder::new()
         .name(name.to_string())
         .spawn_scoped(scope, move || {
-            crate::zone::install(zone);
+            carried.install();
             work()
         })
         .expect("failed to spawn thread")
@@ -63,9 +86,10 @@ mod tests {
     }
 
     /// Where a code, its comments left out, starts a thread without a
-    /// name: a `thread::spawn`, a scope's own `spawn` (`s.spawn`,
-    /// `scope.spawn`), or a `thread::Builder` that spawns before it is
-    /// named. Each by its line.
+    /// name or without what its starter carries (`Carried`): a
+    /// `thread::spawn`, a scope's own `spawn` (`s.spawn`, `scope.spawn`),
+    /// or a `thread::Builder`, named or not (`try_spawn_named` names it and
+    /// carries). Each by its line.
     fn unnamed(code: &str) -> Vec<usize> {
         let lines: Vec<&str> = code.lines().map(|line| if line.trim_start().starts_with("//") { "" } else { line }).collect();
         let mut found = Vec::new();
@@ -81,24 +105,21 @@ mod tests {
         }
         let joined = lines.join("\n");
         for (at, _) in joined.match_indices("thread::Builder::new()") {
-            let rest = &joined[at..];
-            let until = rest.find(".spawn").unwrap_or(rest.len());
-            if !rest[..until].contains(".name(") {
-                found.push(joined[..at].matches('\n').count() + 1);
-            }
+            found.push(joined[..at].matches('\n').count() + 1);
         }
         found.sort_unstable();
         found
     }
 
-    /// The rule itself: each way of starting a thread without a name is
-    /// found; a named one, a process started and another type's `spawn`
-    /// are not, nor anything in a comment or in the tests' module.
+    /// The rule itself: each way of starting a thread without a name, or
+    /// without what its starter carries, is found; `spawn_named` and
+    /// `try_spawn_named`, a process started and another type's `spawn` are
+    /// not, nor anything in a comment or in the tests' module.
     #[test]
     fn a_thread_without_a_name_is_found() {
-        let code = "fn a() {\n    std::thread::spawn(move || 1);\n    std::thread::scope(|s| { s.spawn(|| 2); });\n    std::thread::scope(|scope| scope.spawn(run));\n    std::thread::Builder::new().stack_size(1).spawn(f);\n}\n";
-        assert_eq!(unnamed(code), [2, 3, 4, 5]);
-        let fine = "fn b() {\n    // std::thread::spawn(move || 1) was here\n    spawn_named(\"b\", move || 1);\n    std::thread::Builder::new()\n        .name(\"c\".into())\n        .spawn(f);\n    std::process::Command::new(\"x\").spawn();\n    tasks.spawn(job);\n}\n";
+        let code = "fn a() {\n    std::thread::spawn(move || 1);\n    std::thread::scope(|s| { s.spawn(|| 2); });\n    std::thread::scope(|scope| scope.spawn(run));\n    std::thread::Builder::new().stack_size(1).spawn(f);\n    std::thread::Builder::new()\n        .name(\"c\".into())\n        .spawn(f);\n}\n";
+        assert_eq!(unnamed(code), [2, 3, 4, 5, 6], "a named Builder carries neither the zone's keeper nor the counts");
+        let fine = "fn b() {\n    // std::thread::spawn(move || 1) was here\n    spawn_named(\"b\", move || 1);\n    let _ = try_spawn_named(\"c\", f);\n    std::process::Command::new(\"x\").spawn();\n    tasks.spawn(job);\n}\n";
         assert_eq!(unnamed(fine), Vec::<usize>::new());
         let with_tests = "fn c() {}\n\n#[cfg(test)]\n#[allow(unused)]\nmod tests {\n    fn t() { std::thread::spawn(|| ()); }\n}\n";
         assert_eq!(before_tests(with_tests), "fn c() {}\n\n");
@@ -139,7 +160,8 @@ mod tests {
         let mut offenders = Vec::new();
         for file in files {
             let name = file.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-            if name == "tests.rs" || name.ends_with("_tests.rs") {
+            // This module's own Builders are those that name and carry.
+            if name == "tests.rs" || name.ends_with("_tests.rs") || file.ends_with("sioul-core/src/thread_names.rs") {
                 continue;
             }
             let text = std::fs::read_to_string(&file).expect("a source file");
@@ -147,6 +169,6 @@ mod tests {
                 offenders.push(format!("{}:{line}", file.strip_prefix(&crates).unwrap_or(&file).display()));
             }
         }
-        assert!(offenders.is_empty(), "threads started without a name (sioul_core::thread_names::spawn_named or spawn_scoped; crate::spawn_named in the window):\n{}", offenders.join("\n"));
+        assert!(offenders.is_empty(), "threads started without a name or without what their starter carries (sioul_core::thread_names::spawn_named, try_spawn_named or spawn_scoped; crate::spawn_named in the window):\n{}", offenders.join("\n"));
     }
 }
