@@ -2072,7 +2072,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_draft",
         title: "Change a draft",
-        description: "Changes what `fields` gives of one draft of Sioul's Drafts, as get_draft gives them, merged over it: the account it goes from, to, cc, bcc (each one address), subject, body (Markdown), attachments (files of the notes folder or of Sioul's own), dropped, sign, encrypt (an answer to encrypted mail stays encrypted), links. It is NEVER sent: the person reads it in Sioul's window and sends it themselves. Said in Sioul's window with Undo; a message of this computer's outbox is never changed. A field given as it reads changes nothing; one read only is refused, saying why. Nothing else changes.",
+        description: "Changes what `fields` gives of one draft of Sioul's Drafts, as get_draft gives them, merged over it: the account it goes from, to, cc, bcc (each one address), subject, body (Markdown), attachments (a note of the notes folder, a paper's or a letter's file, each open to agents; never another file, nor Sioul's own: a message goes by forwarding it), dropped, sign, encrypt (an answer to encrypted mail stays encrypted), links. It is NEVER sent: the person reads it in Sioul's window and sends it themselves. Said in Sioul's window with Undo; a message of this computer's outbox is never changed. A field given as it reads changes nothing; one read only is refused, saying why. Nothing else changes.",
         writes: true,
         idempotent: true,
         open_world: false,

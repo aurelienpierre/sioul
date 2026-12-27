@@ -97,20 +97,50 @@ pub fn get_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: lines.join("\n"), data: json!({ "uri": links::draft_uri(&draft.id), "id": draft.id, "fields": record }) })
 }
 
-/// A file a draft may carry: one there now, inside the notes folder or
-/// Sioul's own data folder, however its path is written (a link out of them refused).
-fn attachable(s: &Session, path: &Path) -> Result<PathBuf, String> {
-    let wrong = || format!("“{}” is no file of the notes folder or of Sioul's own folder here: a draft carries only those.", one_line(&path.display().to_string()));
+/// A file a draft may carry (a hardening of 27 December 2026): one regular
+/// file there now, never a link nor in a hidden folder, that the agent may
+/// read by the access rules: a paper's or a letter's own file open to agents,
+/// or a file of the notes folder whose note is open to agents
+/// (`Consent::allows_note`: its project, things in no project). Never any
+/// other file, among them Sioul's own (a message, a record: a message goes
+/// by forwarding it). The draft's copy goes to the mail server's Drafts by
+/// itself, and to its recipients at Send: so only what the agent may read.
+fn attachable(s: &Session, consent: &sioul_core::consent::Consent, path: &Path) -> Result<PathBuf, String> {
+    let shown = one_line(&path.display().to_string());
+    let wrong = || format!("“{shown}” is no file an agent may attach: a draft carries a note of the notes folder, a paper's or a letter's file, each open to agents; a message goes by forwarding it.");
     if !path.is_absolute() {
         return Err(wrong());
     }
-    let real = crate::files::canonicalize(path).map_err(|_| wrong())?;
-    let roots: Vec<PathBuf> = s.config.notes_root_path().into_iter().chain(std::iter::once(sioul_core::config::data_dir())).filter_map(|root| crate::files::canonicalize(&root).ok()).collect();
-    let file = real.present_file();
-    if !file || !roots.iter().any(|root| real.starts_with(root)) {
+    // Never a link: the file itself, checked again once resolved.
+    if !crate::files::symlink_metadata(path).is_ok_and(|m| !m.file_type().is_symlink()) {
         return Err(wrong());
     }
-    Ok(path.to_path_buf())
+    let real = crate::files::canonicalize(path).map_err(|_| wrong())?;
+    if !real.present_file() {
+        return Err(wrong());
+    }
+    let resolved = |p: PathBuf| crate::files::canonicalize(&p).unwrap_or(p);
+    let open = |uri: String| if consent.allows(&uri) { Ok(path.to_path_buf()) } else { Err(super::access::kept("This file")) };
+    // A paper's or a letter's own file: as its paper or letter is open to agents.
+    if let Some(places) = s.config.places() {
+        let wallet = sioul_core::papers::Wallet::load_at(&places).unwrap_or_default();
+        if let Some(paper) = wallet.papers.iter().find(|p| wallet.file_path(p).map(resolved).is_some_and(|f| f == real)) {
+            return open(links::paper_uri(&paper.id));
+        }
+        let letters = sioul_core::letters::Letters::load_at(&places).unwrap_or_default();
+        if let Some(letter) = letters.list.iter().filter(|l| !l.file.is_empty()).find(|l| resolved(letters.file_path(l)) == real) {
+            return open(links::letter_uri(&letter.id));
+        }
+    }
+    // A file of the notes folder, outside its hidden folders: as its note is open to agents.
+    let hidden = |rest: &Path| rest.components().any(|c| matches!(c, std::path::Component::Normal(n) if n.to_string_lossy().starts_with('.')));
+    if let Some(notes) = s.config.notes_root_path().map(resolved)
+        && let Ok(rest) = real.strip_prefix(&notes)
+        && !hidden(rest)
+    {
+        return if consent.allows_note(&rest.to_string_lossy().replace('\\', "/")) { Ok(path.to_path_buf()) } else { Err(super::access::kept("This file")) };
+    }
+    Err(wrong())
 }
 
 /// The draft with the fields changed written in, each checked as
@@ -142,7 +172,7 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
             "attachments" => {
                 let asked = fields::read::<Vec<PathBuf>>(key, value)?;
                 // What it carries already stays as it is; a file added is checked.
-                new.attachments = asked.iter().map(|path| if draft.attachments.contains(path) { Ok(path.clone()) } else { attachable(s, path) }).collect::<Result<Vec<PathBuf>, String>>()?;
+                new.attachments = asked.iter().map(|path| if draft.attachments.contains(path) { Ok(path.clone()) } else { attachable(s, consent, path) }).collect::<Result<Vec<PathBuf>, String>>()?;
             }
             "dropped" => new.dropped = fields::read::<Vec<u32>>(key, value)?,
             "sign" => new.sign = fields::read::<bool>(key, value)?,

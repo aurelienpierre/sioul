@@ -280,7 +280,8 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     let path = Draft::by_id(&id).unwrap().path();
     let before = std::fs::read_to_string(&path).unwrap();
     // Every field the table writes, each changed.
-    let attach = sioul_core::config::data_dir().join("quince-notes.txt");
+    // A file of the notes folder in no project (open to agents here): the only kind a draft carries besides papers and letters.
+    let attach = home().root.join("store").join("quince-notes.txt");
     std::fs::write(&attach, "Bring the chairs.").unwrap();
     let changes = json!({
         "account": ACCOUNT,
@@ -312,10 +313,22 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     // Refused, saying why, nothing written.
     let outside = std::env::temp_dir().join(format!("sioul-quince-outside-{}.txt", std::process::id()));
     std::fs::write(&outside, "elsewhere").unwrap();
+    // Sioul's own folder (a message, a record, health): never, whatever the access (a hardening of 27 December 2026).
+    let own = sioul_core::config::data_dir().join("quince-own.txt");
+    std::fs::write(&own, "a record of Sioul's").unwrap();
+    // A note of a project closed to agents, and a file in a hidden folder of the notes.
+    let closed = home().root.join("store").join("taxes").join("notice.md");
+    let hidden = home().root.join("store").join(".hidden-quince");
+    std::fs::create_dir_all(&hidden).unwrap();
+    std::fs::write(hidden.join("secret.txt"), "hidden").unwrap();
     for (asked, says) in [
         (json!({ "id": "another" }), "read only"),
         (json!({ "outbox": true }), "read only"),
-        (json!({ "attachments": [outside.display().to_string()] }), "no file of the notes folder"),
+        (json!({ "attachments": [outside.display().to_string()] }), "no file an agent may attach"),
+        (json!({ "attachments": [own.display().to_string()] }), "no file an agent may attach"),
+        (json!({ "attachments": [closed.display().to_string()] }), "kept from agents"),
+        (json!({ "attachments": [hidden.join("secret.txt").display().to_string()] }), "no file an agent may attach"),
+        (json!({ "attachments": ["store/quince-notes.txt"] }), "no file an agent may attach"),
         (json!({ "to": ["not an address"] }), "not one address"),
         (json!({ "links": ["sioul:project/taxes"] }), "closed to agents"),
         (json!({ "body": "[code hidden] in it" }), "what Sioul hides"),
@@ -347,9 +360,10 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     assert!(path.exists(), "the window deletes it, not the agent");
     let gone = call(&mut server, "get_draft", json!({ "draft": "sioul:draft/nonesuch" }));
     assert_eq!(gone["isError"], true, "{gone}");
-    for file in [path, boxed_path, attach, outside] {
+    for file in [path, boxed_path, attach, outside, own] {
         let _ = std::fs::remove_file(file);
     }
+    let _ = std::fs::remove_dir_all(hidden);
 }
 
 /// Rule 4 of 15 December 2026: leaving a list is a special permission. Closed
