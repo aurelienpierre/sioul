@@ -190,16 +190,31 @@ pub const OWN_ID_SHOWN: &str = "sioul.invalid";
 
 /// `text` with this installation's id (`own`) said as `OWN_ID_SHOWN`.
 pub fn own_id_masked(text: &str, own: Option<&str>) -> String {
-    let Some(own) = own.map(|own| own.trim().to_ascii_lowercase()).filter(|own| !own.is_empty()) else { return text.to_string() };
-    // In any case; the id is ASCII, so the lowered text's places are the text's.
+    let own = own.map(|own| own.trim().to_ascii_lowercase()).filter(|own| !own.is_empty());
+    // In any case; an id is ASCII, so the lowered text's places are the text's. This installation's,
+    // and any of the shape Sioul makes (`sioul-` and twelve hex digits under `.invalid`: another
+    // device's, or this one's where this process cannot read it; review 94 R94-6).
     let lower = text.to_ascii_lowercase();
-    let (mut out, mut at) = (String::with_capacity(text.len()), 0);
-    while let Some(found) = lower[at..].find(&own) {
-        out.push_str(&text[at..at + found]);
-        out.push_str(OWN_ID_SHOWN);
-        at += found + own.len();
+    let shaped = |at: usize| -> Option<usize> {
+        let rest = lower.get(at..)?;
+        let hex = rest.strip_prefix("sioul-")?;
+        let digits = hex.bytes().take_while(u8::is_ascii_hexdigit).count();
+        (digits == 12 && hex[digits..].starts_with(".invalid")).then_some("sioul-".len() + 12 + ".invalid".len())
+    };
+    let (mut out, mut at, mut copied) = (String::with_capacity(text.len()), 0, 0);
+    while at < lower.len() {
+        let length = own.as_deref().filter(|own| lower[at..].starts_with(*own)).map(str::len).or_else(|| shaped(at));
+        match length {
+            Some(length) => {
+                out.push_str(&text[copied..at]);
+                out.push_str(OWN_ID_SHOWN);
+                at += length;
+                copied = at;
+            }
+            None => at += lower[at..].chars().next().map_or(1, char::len_utf8),
+        }
     }
-    out.push_str(&text[at..]);
+    out.push_str(&text[copied..]);
     out
 }
 
@@ -736,8 +751,16 @@ pub struct Boundary {
 /// SPF of its own on such mail (`sioul_sync::verify`), and only a signature
 /// proves its sender.
 pub fn boundary(headers: &RawHeaders) -> Option<Boundary> {
-    let received = headers.all("Received").find(|r| !above_entry(r))?;
-    if microsoft_hop(received) {
+    let mut microsoft = false;
+    let received = headers.all("Received").find(|r| {
+        let passed = above_entry(r);
+        microsoft |= passed && microsoft_hop(r);
+        !passed
+    })?;
+    // Past a hop between Microsoft 365's servers, only its Internet frontend's line is where mail
+    // comes in: one sent from inside Microsoft 365 (Outlook, its web app) has none, and the next
+    // line is its sender's (review 94 R94-5).
+    if microsoft_hop(received) || (microsoft && !microsoft_frontend(received)) {
         return None;
     }
     let ip = seen_ip(received).filter(is_public)?;
@@ -1039,6 +1062,11 @@ fn microsoft_hop(received: &str) -> bool {
     let Some(by) = received.split(" by ").nth(1).and_then(|b| b.split_whitespace().next()) else { return false };
     let by = by.trim_end_matches([';', '.']).to_ascii_lowercase();
     !by.ends_with(".mail.protection.outlook.com") && MICROSOFT_INSIDE.iter().any(|suffix| by.ends_with(suffix))
+}
+
+/// A line received by Microsoft 365's Internet frontend (`*.mail.protection.outlook.com`).
+fn microsoft_frontend(received: &str) -> bool {
+    received.split(" by ").nth(1).and_then(|b| b.split_whitespace().next()).is_some_and(|by| by.trim_end_matches([';', '.']).to_ascii_lowercase().ends_with(".mail.protection.outlook.com"))
 }
 
 /// "… with LMTP id …", LMTPS, LMTPA, LMTPSA (RFC 3848): the mailbox's own delivery.
@@ -1937,6 +1965,11 @@ List-Id: <news.lists.club.example>
         // The provider's own line on top (under its delivery, a line without `from`) is still where it came in.
         assert_eq!(entry(&format!("Received: by 2002:a05:6a10:1::1 with SMTP id x;\n{forged}\n")).as_deref(), Some("203.0.112.200"));
         assert_eq!(entry(&format!("Received: from host.provider.example ([127.0.0.1]) by host.provider.example with LMTP id 9\n{forged}\n")).as_deref(), Some("203.0.112.200"));
+        // Sent from inside Microsoft 365 (its mailbox's line from a link-local address, then its own
+        // hops): no frontend line, so none, never the sender's line below (review 94 R94-5).
+        let inside_365 = "Received: from AM0PR01MB0001.eurprd01.prod.outlook.com ([fe80::1]) by AM0PR01MB0001.eurprd01.prod.outlook.com ([fe80::1]) with mapi id 15.20.1\n\
+                          Received: from AM0PR01MB0002.eurprd01.prod.outlook.com (2603:10a6:208:1::2) by AM0PR01MB0001.eurprd01.prod.outlook.com (2603:10a6:208:1::1) with Microsoft SMTP Server id 15.20.1\n";
+        assert_eq!(entry(&format!("{inside_365}{forged}\n")), None);
         // A Microsoft 365 hop seen from an address outside Microsoft's own: never where it came in.
         assert!(microsoft_own(&"2603:10b6:408:fe::28".parse().unwrap()) && microsoft_own(&"10.13.182.135".parse().unwrap()) && !microsoft_own(&"203.0.112.77".parse().unwrap()));
     }
@@ -2040,7 +2073,9 @@ List-Id: <news.lists.club.example>
         // The id said under a name common to every installation.
         assert_eq!(own_id_masked(&format!("{own}; spf=fail (sioul-0123456789AB.INVALID)"), Some(own)), format!("{OWN_ID_SHOWN}; spf=fail ({OWN_ID_SHOWN})"));
         assert_eq!(own_id_masked("mx.provider.example; spf=pass", Some(own)), "mx.provider.example; spf=pass");
-        assert_eq!(own_id_masked(own, None), own);
+        assert_eq!(own_id_masked(own, None), OWN_ID_SHOWN, "the shape alone masks it (review 94 R94-6)");
+        assert_eq!(own_id_masked("sioul-fedcba987654.invalid; dkim=pass", Some(own)), format!("{OWN_ID_SHOWN}; dkim=pass"), "another device's");
+        assert_eq!(own_id_masked("sioul-123.invalid é sioul-0123456789abc.invalid", None), "sioul-123.invalid é sioul-0123456789abc.invalid", "not the shape");
     }
 
     /// Sioul's own stamp says how many tags it restored, under this
