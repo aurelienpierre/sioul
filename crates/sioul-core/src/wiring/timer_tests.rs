@@ -167,14 +167,93 @@ fn timer_starts_are_read_from_the_running_timer_and_the_measured_stretches() {
     let time = dir.join("time");
     let now = noon().timestamp().as_second();
     let session = |task: &str, start: i64, kind: Option<Kind>| Session { task: task.into(), start, minutes: 5, kind, ..Session::default() };
-    for kept in [session("a", now - 3_000, Some(Kind::Measured)), session("b", now - 2_000, Some(Kind::Corrected)), session("c", now - 1_000, Some(Kind::Typed)), session("d", now - 30 * 86_400, Some(Kind::Measured))] {
+    for kept in [session("a", now - 3_000, Some(Kind::Measured)), session("b", now - 2_000, Some(Kind::Corrected)), session("c", now - 1_000, Some(Kind::Typed)), session("d", now - 30 * 86_400, Some(Kind::Measured)), session("e", now - 1_500, Some(Kind::Measured))] {
         crate::timelog::record_in(&time, &kept).unwrap();
     }
     crate::timelog::keep_running_in(&time, Some(&Running { task: "a".into(), start: now - 60, planned: 25, ..Running::default() })).unwrap();
     let starts = crate::timelog::timer_starts_in(&time, now - crate::wiring::engine::NEWEST);
-    assert_eq!(starts, BTreeMap::from([("a".to_string(), now - 60), ("b".to_string(), now - 2_000)]));
+    // A stretch corrected by hand was read as measured before its correction: never a new start (R91-4).
+    assert_eq!(starts, BTreeMap::from([("a".to_string(), now - 60), ("e".to_string(), now - 1_500)]));
     // Stopped, the running one is a stretch measured: still read, by the same start.
     crate::timelog::finish_in(&time, now, false).unwrap();
     assert_eq!(crate::timelog::timer_starts_in(&time, now - crate::wiring::engine::NEWEST).get("a"), Some(&(now - 60)));
+    // Its start corrected by hand (the Time page, an agent's update_time), its minutes kept: corrected,
+    // so the task set back to « To do » meanwhile is not started again by a start nobody pressed.
+    let e = crate::timelog::sessions_in(&time).into_iter().find(|s| s.task == "e").unwrap();
+    assert!(crate::timelog::change_in(&time, &e.key(), |s| s.start = now - 1_200).unwrap());
+    let e = crate::timelog::sessions_in(&time).into_iter().find(|s| s.task == "e").unwrap();
+    assert_eq!((e.start, e.minutes, e.kind), (now - 1_200, 5, Some(Kind::Corrected)));
+    assert_eq!(crate::timelog::timer_starts_in(&time, now - crate::wiring::engine::NEWEST).get("e"), None);
+    // Given to another task by hand: corrected too; a note changed keeps it measured.
+    let a = crate::timelog::sessions_in(&time).into_iter().find(|s| s.task == "a" && s.start == now - 60).unwrap();
+    assert!(crate::timelog::change_in(&time, &a.key(), |s| s.note = "where I stopped".into()).unwrap());
+    assert_eq!(crate::timelog::sessions_in(&time).into_iter().find(|s| s.start == now - 60).unwrap().kind, Some(Kind::Measured));
+    assert!(crate::timelog::change_in(&time, &a.key(), |s| s.task = "f".into()).unwrap());
+    let moved = crate::timelog::sessions_in(&time).into_iter().find(|s| s.start == now - 60).unwrap();
+    assert_eq!((moved.task.as_str(), moved.kind), ("f", Some(Kind::Corrected)));
+    assert_eq!(crate::timelog::timer_starts_in(&time, now - crate::wiring::engine::NEWEST).get("f"), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// R91-1: where the engine does not follow a start, the timer's Start moves the task
+/// itself (`composed::module_starts`), as phase 12's `module_closes`: a health errand
+/// and its steps, which no rule writes; a device whose rules' list a newer Sioul wrote
+/// (its engine runs nothing); a Start before this device's first run of phase 24. Off:
+/// nobody. The module's move: a task to do in a list it may write, nothing else.
+#[test]
+fn the_module_keeps_what_the_engine_skips() {
+    use crate::composed::{module_starts, module_starts_with, started_by_module};
+    use crate::wiring::engine::{Claims, NEWEST};
+    crate::config::stand_ins_only();
+    let made = noon();
+    let task = |uid: &str, parent: &str, lines: &str| {
+        let text = crate::tasks::new_task(&crate::tasks::TaskEdit { title: uid.into(), parent: parent.into(), ..crate::tasks::TaskEdit::default() }, uid, &jiff::tz::TimeZone::UTC, &made).unwrap();
+        crate::tasks::task_of_text(&text.replace("END:VTODO", &format!("{lines}END:VTODO")), &jiff::tz::TimeZone::UTC).unwrap()
+    };
+    let tasks = vec![task("errand", "", "X-SIOUL-ERRAND:REFILL\r\n"), task("errand-step", "errand", ""), task("report", "", "")];
+    let none = Default::default();
+    let now = noon().timestamp().as_second();
+    assert_eq!(crate::wiring::declare::moved_in(TIMER_MARKS_STARTED), Some(crate::wiring::declare::TIMER));
+    // The engine follows a start after this device first ran phase 24, within the week.
+    let claims = Claims::of(Some(Moved::at(now - 3_600)), &[TIMER_MARKS_STARTED], now);
+    assert!(claims.engine_does(TIMER_MARKS_STARTED, now - 60));
+    assert!(!module_starts_with(claims.engine_does(TIMER_MARKS_STARTED, now - 60), &tasks, "report", &none), "the engine's");
+    assert!(module_starts_with(claims.engine_does(TIMER_MARKS_STARTED, now - 60), &tasks, "errand", &none), "an errand: the module's");
+    assert!(module_starts_with(true, &tasks, "errand-step", &none), "an errand's step: the module's");
+    // Started before this device's first run of phase 24: the engine drops it, the module keeps it.
+    let later = Claims::of(Some(Moved::at(now)), &[TIMER_MARKS_STARTED], now);
+    assert!(!later.engine_does(TIMER_MARKS_STARTED, now - 1));
+    assert!(module_starts_with(later.engine_does(TIMER_MARKS_STARTED, now - 1), &tasks, "report", &none), "before the phase ran here");
+    // A rules' list a newer Sioul wrote: this device's engine runs nothing (`Claims::here` keeps no `Moved`).
+    let newer = Claims::of(None, &[TIMER_MARKS_STARTED], now);
+    assert!(newer.is_on(TIMER_MARKS_STARTED) && !newer.engine_does(TIMER_MARKS_STARTED, now - 60));
+    assert!(module_starts_with(newer.engine_does(TIMER_MARKS_STARTED, now - 60), &tasks, "report", &none), "a newer Sioul's rules: the module's");
+    // Off: nobody, whoever would do it.
+    let off: crate::config::Config = toml::from_str("[presets.timer-marks-started]\non = false\n").unwrap();
+    assert!(!module_starts(&off, &tasks, "errand", now) && !module_starts(&off, &tasks, "report", now - 2 * NEWEST), "off: nobody");
+    assert!(!Claims::of(None, &[], now).is_on(TIMER_MARKS_STARTED));
+    // The module's move: a task to do goes among those started; one started, done, or in a list one may only read stays.
+    let text = |uid: &str, status: &str| crate::tasks::new_task(&crate::tasks::TaskEdit { title: uid.into(), ..crate::tasks::TaskEdit::default() }, uid, &jiff::tz::TimeZone::UTC, &made).unwrap().replace("STATUS:NEEDS-ACTION", &format!("STATUS:{status}"));
+    let report = text("report", "NEEDS-ACTION");
+    let moved = started_by_module(&tasks, "report", &report, &made).expect("a task to do moves");
+    assert_eq!(crate::tasks::task_of_text(&moved, &jiff::tz::TimeZone::UTC).unwrap().status, crate::tasks::Status::InProcess);
+    let mut shared = tasks.clone();
+    shared[2].read_only = true;
+    assert_eq!(started_by_module(&shared, "report", &report, &made), None, "a list one may only read");
+    let mut done = tasks.clone();
+    done[2].status = crate::tasks::Status::Completed;
+    assert_eq!(started_by_module(&done, "report", &text("report", "COMPLETED"), &made), None, "done");
+    assert_eq!(started_by_module(&tasks, "gone", &report, &made), None, "no such task");
+}
+
+/// R91-2 (decided 27 December 2026): the timer's preset is said in its rule's history alone,
+/// never in the status line, where its Undo would read as undoing the Start; every other
+/// preset and every rule of yours is said as before.
+#[test]
+fn the_timer_s_preset_is_said_in_its_history_alone() {
+    use crate::wiring::declare::said_quietly;
+    assert!(said_quietly(&format!("preset:{TIMER_MARKS_STARTED}")));
+    assert!(!said_quietly("preset:bigger-task-closes") && !said_quietly("preset:background-asks-told"));
+    assert!(!said_quietly(TIMER_MARKS_STARTED), "a rule of yours named like it is yours, said as before");
+    assert!(!said_quietly("rule-1"));
 }

@@ -234,6 +234,35 @@ fn the_timer_is_worked_and_read_through_mcp() {
     call(&mut server, "delete_task", json!({ "task": uid }));
 }
 
+/// R91-1: where the rules' engine does not follow a start (here, a start before
+/// this device first ran phase 24), the agent's `timer start` moves its task to
+/// do among those started itself, in the agent's Undo, as the window's Start
+/// does; the pass after it leaves it alone (a start before the phase is never
+/// the engine's), and Undo puts both the timer and the task back.
+#[test]
+fn an_agent_s_start_moves_the_task_itself_where_the_engine_does_not() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let uid = task(&mut server, "Zz kept, call the plumber", json!({}));
+    if !call(&mut server, "time", json!({}))["structuredContent"]["running"].is_null() {
+        call(&mut server, "timer", json!({ "action": "stop" }));
+    }
+    let status = |server: &mut super::super::protocol::Server| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["status"].as_str().map(str::to_string);
+    // This device has not run phase 24 yet: its moment is written by the first pass.
+    let _ = std::fs::remove_file(sioul_core::config::state_dir().join("rules").join(format!("presets-since-{}", sioul_core::wiring::declare::TIMER)));
+    let started = call(&mut server, "timer", json!({ "action": "start", "task": uid }));
+    assert_eq!(started["isError"], false, "{started}");
+    assert_eq!(status(&mut server).as_deref(), Some("in-process"), "moved in the agent's call itself");
+    // The first pass marks phase 24 after the start: the engine leaves this start to the module.
+    let pass = super::rules_pass_as_the_window();
+    assert!(!pass.done.iter().any(|d| d.act.wrote && d.act.result.ends_with(&uid)), "the engine writes nothing more");
+    assert!(said_about("started the timer on “Zz kept, call the plumber”").put_back(), "Undo");
+    assert!(call(&mut server, "time", json!({}))["structuredContent"]["running"].is_null(), "the timer gone");
+    assert_eq!(status(&mut server).as_deref(), Some("needs-action"), "the task back to do");
+    call(&mut server, "delete_task", json!({ "task": uid }));
+}
+
 /// The tasks in the background through `timer` and `time` (TODO 15p): the
 /// task in hand put in the background, its session noted and the timer
 /// free; read whole through `time`'s `background`, every field of the table;

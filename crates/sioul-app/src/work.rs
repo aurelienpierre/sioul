@@ -4665,12 +4665,35 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     // A busy task is busy while its timer runs: the phone's calls' table again.
     crate::calls::timer_changed(&shared.hours);
     // Started, a task to do goes among those started by the rules' preset (B.16 `timer-marks-started`,
-    // phase 24, TODO 15w), never here: its pass run at once rather than at the next minute, off the
-    // window's thread, and said with Undo as every rule's act (`arrivals::items_tick`); off, nothing moves.
-    let (qt_rules, shared_rules) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("timer-rules", move || crate::arrivals::items_tick(&qt_rules, &shared_rules));
+    // phase 24, TODO 15w): its pass run at once rather than at the next minute, off the window's
+    // thread, its act quiet and kept in the rule's history with Undo (`arrivals::items_tick`); off,
+    // nothing moves. What the engine skips stays this module's, first, on the same thread (R91-1).
+    let (qt_rules, shared_rules, uid_rules) = (qt.clone(), Arc::clone(shared), uid.to_string());
+    crate::spawn_named("timer-rules", move || {
+        start_by_module(&qt_rules, &shared_rules, &uid_rules, now);
+        crate::arrivals::items_tick(&qt_rules, &shared_rules);
+    });
     show_work(qt, shared);
     String::new()
+}
+
+/// The timer's Start moving its task among those started itself, where the
+/// rules' engine does not (`composed::module_starts`: a health errand, a
+/// device whose rules' list a newer Sioul wrote, a Start before this
+/// device's first run of phase 24), silently as before phase 24; the preset
+/// off, nothing. I/O: on the "timer-rules" thread, never the window's.
+fn start_by_module(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: i64) {
+    let loaded = loaded(shared);
+    let tasks = &loaded.tasks;
+    if !sioul_core::composed::module_starts(&load_config(), tasks, uid, at) {
+        return;
+    }
+    let now = sioul_core::zone::now();
+    if tasks.iter().any(|t| t.uid == uid && t.status == Status::NeedsAction && !t.read_only)
+        && let Err(e) = change(qt, shared, uid, |text| Ok(sioul_core::composed::started_by_module(tasks, uid, text, &now).unwrap_or_else(|| text.to_string())))
+    {
+        tell(qt, shared, e);
+    }
 }
 
 /// When to come back from the background: `minutes` from now, else `at`
@@ -7808,6 +7831,11 @@ mod tests {
         // TODO 15w: the status follows the start through the rules' preset alone, its pass run at once.
         assert!(!start.contains("set_status") && !start.contains("Status::InProcess"), "no status written in code");
         assert!(start.contains("crate::arrivals::items_tick(&qt_rules, &shared_rules)"), "the rules' pass at once");
+        // R91-1: what the engine skips stays the module's, decided on the rules' thread, before the pass.
+        let module = start.find("start_by_module(&qt_rules, &shared_rules, &uid_rules, now)").expect("the module's own move, on the rules' thread");
+        assert!(module < start.find("crate::arrivals::items_tick(&qt_rules, &shared_rules)").unwrap(), "the module first, then the pass");
+        let by_module = body("fn start_by_module(");
+        assert!(by_module.contains("sioul_core::composed::module_starts(&load_config(), tasks, uid, at)") && by_module.contains("Status::NeedsAction && !t.read_only"), "only where the engine does not, on a task to do it may write");
         let replan = body("fn replan_now(");
         assert!(replan.contains("focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst))"), "a plan read before the answer never sets the focus window back");
         let tick = include_str!("backend.rs");

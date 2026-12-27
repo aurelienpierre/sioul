@@ -1385,6 +1385,14 @@ pub(crate) fn focus(s: &Session, command: FocusCommand) -> Result<(), String> {
             } else {
                 timelog::keep_running(Some(&timelog::Running { task: task.uid.clone(), start: now, planned: minutes.max(1), busy, ..timelog::Running::default() }))?;
             }
+            // A task to do goes among those started through the rules' preset (B.16), at the window's or the
+            // phone's next pass; what the engine skips is moved here, as the window's Start does (R91-1).
+            if sioul_core::composed::module_starts(&s.config, &desk.loaded.tasks, &task.uid, now) {
+                let text = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+                if let Some(started) = sioul_core::composed::started_by_module(&desk.loaded.tasks, &task.uid, &text, &sioul_core::zone::now()) {
+                    vdir::write_item(std::path::Path::new(&task.key), &started)?;
+                }
+            }
             println!("{}", s.say("focus-started", &[("title", one_line(&task.title)), ("minutes", minutes.to_string())]));
             Ok(())
         }

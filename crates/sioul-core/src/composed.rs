@@ -587,6 +587,38 @@ pub fn module_closes_with(engine_closes: bool, tasks: &[Task], done: &str, recor
     !engine_closes || crate::wiring::objects::errands(tasks, recorded).contains(done)
 }
 
+/// Whether the timer's Start (the window's, an agent's `timer start`, the
+/// command line's `focus start`) moves the task `uid` among those started
+/// itself, its timer started at `at` (Unix seconds; phase 24, B.16): the
+/// preset on (off means off), and the rules' engine not doing it on this
+/// device (`wiring::engine::Claims::engine_does`: before this device first
+/// ran phase 24, or with a rules' list a newer Sioul wrote, whose engine runs
+/// nothing). Health's errands and their steps, which no rule reads nor
+/// writes (`wiring::objects::errands`), stay the module's, as phase 12's
+/// `module_closes` keeps them. Reads the rules' list and the engine's state:
+/// never on the window's thread.
+pub fn module_starts(config: &crate::config::Config, tasks: &[Task], uid: &str, at: i64) -> bool {
+    let claims = crate::wiring::engine::Claims::here(config);
+    claims.is_on(crate::wiring::declare::TIMER_MARKS_STARTED) && module_starts_with(claims.engine_does(crate::wiring::declare::TIMER_MARKS_STARTED, at), tasks, uid, &crate::wiring::objects::recorded_errands())
+}
+
+/// `module_starts`, its preset on: `engine_starts` whether the engine
+/// follows this start on this device, `recorded` the errands health's record keeps.
+pub fn module_starts_with(engine_starts: bool, tasks: &[Task], uid: &str, recorded: &BTreeSet<String>) -> bool {
+    !engine_starts || crate::wiring::objects::errands(tasks, recorded).contains(uid)
+}
+
+/// The task `uid` among `tasks` as the timer's Start moves it itself
+/// (`module_starts`): a task to do, in a list it may write, is « Started »
+/// (its new text); any other is left as it is (none).
+pub fn started_by_module(tasks: &[Task], uid: &str, text: &str, now: &Zoned) -> Option<String> {
+    let task = tasks.iter().find(|t| t.uid == uid)?;
+    if task.status != Status::NeedsAction || task.read_only {
+        return None;
+    }
+    tasks::set_status(text, Status::InProcess, &crate::zone::current(), now).ok()
+}
+
 /// Those bigger tasks marked done (`closing_with`).
 pub fn close_with(tasks: &[Task], done: &str, now: &Zoned) -> Result<Change, Refusal> {
     let zone = crate::zone::current();

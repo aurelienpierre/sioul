@@ -935,8 +935,8 @@ msgstr "Trois autres suivent les lieux ([Contacts](contacts.md#look-for-a-place)
 
 #. paragraph
 #: docs/guide/rules.md:272
-msgid "One follows the timer: **a task started with its timer** (on): when a task's timer starts, here, on your phone or through an AI agent, a task still to do goes among those started, said with **Undo**; set it back to **To do** and it stays so until its timer starts again."
-msgstr "Une suit le minuteur : **une tâche commencée avec son minuteur** (allumé) : quand le minuteur d’une tâche démarre, ici, sur votre téléphone ou par un agent IA, une tâche encore à faire passe parmi les commencées, ce qui est dit avec **Annuler** ; remettez-la **À faire** et elle le reste jusqu’au prochain démarrage de son minuteur."
+msgid "One follows the timer: **a task started with its timer** (on): when a task's timer starts, here, on your phone or through an AI agent, a task still to do goes among those started, quietly: nothing is said in the status line, and its **Undo** is in the rule's card, under **What it did lately**; set it back to **To do** and it stays so until its timer starts again."
+msgstr "Une suit le minuteur : **une tâche commencée avec son minuteur** (allumé) : quand le minuteur d’une tâche démarre, ici, sur votre téléphone ou par un agent IA, une tâche encore à faire passe parmi les commencées, sans bruit : rien n’est dit dans la ligne d’état, et son **Annuler** est sur la fiche de la règle, sous **Ce qu’elle a fait dernièrement** ; remettez-la **À faire** et elle le reste jusqu’au prochain démarrage de son minuteur."
 
 #. paragraph
 #: docs/guide/rules.md:274

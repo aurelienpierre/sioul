@@ -2832,6 +2832,19 @@ pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-
 /// in code before (TODO 15w).
 pub const TIMER_MARKS_STARTED: &str = "timer-marks-started";
 
+/// The presets whose acts put no sentence in the status line: each is kept
+/// in the rule's history with its Undo, as every act (R91-2, decided
+/// 27 December 2026): a Start moving its task among those started (B.16)
+/// said nothing before phase 24, and an Undo beside it would read as undoing
+/// the Start while the timer runs on.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED];
+
+/// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
+/// is said in the rule's history alone (`QUIET_PRESETS`).
+pub fn said_quietly(rule: &str) -> bool {
+    rule.strip_prefix("preset:").is_some_and(|id| QUIET_PRESETS.contains(&id))
+}
+
 /// Presets that moved into the engine in phase `TIMER`, acting from the
 /// moment this device first ran it: a task to do started with its timer
 /// (B.16), so that the timers of the week before are never followed again.

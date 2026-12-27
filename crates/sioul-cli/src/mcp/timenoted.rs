@@ -350,9 +350,18 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
         } else {
             timelog::keep_running_in(&dir, Some(&Running { task: task.uid.clone(), start: now, planned, busy, ..Running::default() }))?;
         }
-        let files = changes_since(&dir, &before);
-        // A task to do goes among those started through the rules' preset alone (B.16 `timer-marks-started`,
-        // TODO 15w), at the window's or the phone's next pass, as every rule's act: never in the agent's call.
+        let mut files = changes_since(&dir, &before);
+        // A task to do goes among those started through the rules' preset (B.16 `timer-marks-started`,
+        // TODO 15w), at the window's or the phone's next pass, as every rule's act. What the engine skips
+        // (a health errand, a rules' list a newer Sioul wrote, before this device ran phase 24) is moved
+        // here, in the agent's Undo, as before phase 24 (R91-1); the preset off, nothing.
+        if sioul_core::composed::module_starts(&s.config, &loaded.tasks, &task.uid, now) {
+            let text = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+            if let Some(started) = sioul_core::composed::started_by_module(&loaded.tasks, &task.uid, &text, &sioul_core::zone::now()) {
+                sioul_core::vdir::write_item(std::path::Path::new(&task.key), &started)?;
+                files.push(FileChange::of(std::path::Path::new(&task.key), Some(text)));
+            }
+        }
         let text = said(s.say("agent-timer-started", &[("what", one_line(&task.title))]), files);
         let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(&loaded, &r)));
         return Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": shown }) });

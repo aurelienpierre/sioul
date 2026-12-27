@@ -181,7 +181,7 @@ pub fn sessions() -> Vec<Session> {
 
 /// When each task's timer last started at `from` or later (Unix seconds),
 /// by its UID: the timer running in `dir` and the stretches the timer
-/// measured (`Kind::timed`), never one typed by hand. Only the months that
+/// measured (`Kind::Measured`), never one typed or corrected by hand. Only the months that
 /// can hold such a start are read (a month's file is named by its local
 /// month; one month before `from`'s is read too, for the zones). What the
 /// rules read as "its timer starts" (`wiring::objects::TIMER`, phase 24).
@@ -204,7 +204,9 @@ pub fn timer_starts_in(dir: &Path, from: i64) -> BTreeMap<String, i64> {
             continue;
         }
         let Some(month) = crate::files::read_to_string(&path).ok().and_then(|t| toml::from_str::<Month>(&t).ok()) else { continue };
-        for session in month.sessions.iter().filter(|s| Kind::timed(s.kind)) {
+        // Measured alone: a stretch corrected by hand was read as measured before its
+        // correction, and its start changed by hand is no new start (R91-4).
+        for session in month.sessions.iter().filter(|s| s.kind == Some(Kind::Measured)) {
             keep(&session.task, session.start);
         }
     }
@@ -254,6 +256,16 @@ pub fn update_in(dir: &Path, keys: &[String], change: impl Fn(&mut Session)) -> 
 /// moved to another month, written there first, then taken out of its old
 /// one, so that nothing is lost on the way. Returns whether it was found.
 pub fn change_in(dir: &Path, key: &str, change: impl Fn(&mut Session)) -> Result<bool, String> {
+    // A stretch the timer measured whose start or task is changed by hand is corrected, as one
+    // whose minutes are (`set_minutes`): no longer what the timer measured, and no new start of
+    // the timer for the rules (`timer_starts_in`, R91-4).
+    let change = |session: &mut Session| {
+        let (start, task) = (session.start, session.task.clone());
+        change(session);
+        if session.kind == Some(Kind::Measured) && (session.start != start || session.task != task) {
+            session.kind = Some(Kind::Corrected);
+        }
+    };
     let Some(found) = sessions_in(dir).into_iter().find(|s| s.key() == key) else { return Ok(false) };
     let path = month_file(dir, found.start);
     // The session as its month holds it now, read and changed under the month's

@@ -351,11 +351,20 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
             }
         }
     }
-    // What was written, and a quiet tell, which writes nothing but is said.
-    let done: Vec<engine::Done> = rules.done.iter().filter(|d| d.act.wrote || d.act.act == "tell").cloned().collect();
+    // What was written, and a quiet tell, which writes nothing but is said. A preset said in its
+    // history alone (`declare::said_quietly`: the timer's Start, R91-2) puts no sentence here: its
+    // accounts nudged and the tasks shown again, its Undo in the rule's history.
+    let (quiet, done): (Vec<engine::Done>, Vec<engine::Done>) = rules.done.iter().filter(|d| d.act.wrote || d.act.act == "tell").cloned().partition(|d| sioul_core::wiring::declare::said_quietly(&d.act.rule));
+    let quiet_accounts: BTreeSet<String> = quiet.iter().flat_map(|d| d.said.files.iter().filter_map(|f| crate::pim::account_of(&f.path))).collect();
+    for account in &quiet_accounts {
+        crate::pim::nudge(shared, account);
+    }
     if done.is_empty() {
         if !lines.is_empty() {
             crate::backend::tell(qt, shared, lines.join(" "));
+        }
+        if !quiet.is_empty() {
+            crate::work::show_work(qt, shared);
         }
         return;
     }
@@ -395,4 +404,21 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         if changed { tr().text("undo-too-late", None) } else { String::new() }
     });
     crate::work::show_work(qt, shared);
+}
+
+#[cfg(test)]
+mod tests {
+    /// R91-2: an act of a preset said in its history alone (the timer's Start moving its
+    /// task) puts no sentence and no Undo in the status line; its account is nudged and
+    /// the tasks shown again all the same.
+    #[test]
+    fn a_quiet_preset_s_act_says_nothing_in_the_status_line() {
+        let source = include_str!("arrivals.rs");
+        let from = source.find("fn said(qt: &QtThread").unwrap();
+        let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+        let split = body.find(".partition(|d| sioul_core::wiring::declare::said_quietly(&d.act.rule))").expect("quiet acts set apart");
+        assert!(split < body.find("lines.splice(0..0, done.iter()").unwrap(), "set apart before their lines are said");
+        assert!(body.contains("for account in &quiet_accounts {\n        crate::pim::nudge(shared, account);"), "their accounts nudged");
+        assert!(body.contains("if !quiet.is_empty() {\n            crate::work::show_work(qt, shared);"), "the tasks shown again");
+    }
 }

@@ -49,7 +49,7 @@ Every device holding the same record plans the same day: nothing learned is stor
   - A value the person does not move stays unsaid. It is never copied from the forecast, which would bring back the forecast's bias.
   - R: CB6–7 (van Gog 2012; Rachman 1994: anxiety over-predicted beforehand), G5–G6.
 - **Time records written before kinds existed read as "unknown"** and count as typed. The Time page says "not known how". R: TE4, TE15 (Roy, Christenfeld & McKenzie 2005: typed durations are memories; Johnson & Disney 1999).
-- **A timed record whose minutes you change becomes "corrected"**: on the Time page, or when Sioul cuts a timer left running all night. It still counts as timed: the case TE13 asks to catch at the source. G: corrected weighs as timed.
+- **A timed record whose minutes you change becomes "corrected"**: on the Time page, or when Sioul cuts a timer left running all night. So does one whose start or task you change by hand: it is no longer what the timer measured, and the rules never read its new start as a new start of the timer (`timelog::change_in`, rules phase 24). It still counts as timed: the case TE13 asks to catch at the source. G: corrected weighs as timed.
 
 ### The form {#the-form}
 
