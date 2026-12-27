@@ -46,7 +46,7 @@ Under its fields, the card shows what the supply holds:
 - **History**: what came in and went out, newest first, each saying why and what was left after it ("Used: 1 → 11", with its task); **The whole history** shows past the last ten.
 - At its foot: **Look it up** and **Compare prices**, once it has an EAN ([below](#look-it-up)); **Archive**: a supply with a history is never deleted; archived, it leaves the lists, and **Bring it back** returns it; **Add a field to every supply…** gives every supply a field of yours (a line, a text, a number, an amount, a day, a choice, yes or no), as clients' records have theirs, and lists those there with their ✕: taken off, a field hides; what was written in it stays.
 
-  [![A supply's card at a phone's width, Cat food, chicken: In stock, 15, "15 left · use by Saturday 30 January 2027", Received… and Count again…; Items: "3 · in on Tuesday 1 September · use by Saturday 30 January 2027 · batch L0912" first, then "12 · in on Wednesday 2 December · use by Tuesday 29 June 2027 · batch L1203", each with Details; Planned; History: Received 12, Used 9, Received 12.](../assets/screens/supply-items.png){ loading=lazy }](../assets/screens/supply-items.png "Open the picture at full size")
+  [![A supply's card at a phone's width, under Supplies and its back arrow: its type's icon above its title, Cat food, chicken; its fields as chips, Home, What it is for (still empty), Low at 6, Packaging 12 pouches of 85 g, EAN or UPC 9520123456788, Buying price before VAT, a unit €0.62, Buying price with VAT, a unit €0.65, Usually bought by 12, and + Detail; In stock, 15, "15 left · use by Tuesday 23 February 2027", Received… and Count again…; Items: "3 · in on Friday 25 September · use by Tuesday 23 February 2027 · batch L0912" first, then "12 · in on Saturday 26 December · use by Friday 23 July 2027 · batch L1203", each with Details; History: "Saturday 26 December · Received: 12 → 15", "Friday 18 December · Used: 9 → 3", "Friday 25 September · Received: 12 → 12"; then Look it up, Compare prices and Archive, half hidden under the bar of Add, Link to…, Ties and Delete, as icons; at the bottom, Work until 12:00, the weather and Too much.](../assets/screens/supply-items.png){ loading=lazy }](../assets/screens/supply-items.png "Open the picture at full size")
 
 ## Codes {#codes}
 
@@ -65,7 +65,7 @@ What it fills:
 
 A code never holds a name or a price. Codes a shop prints itself (starting with 2) and books are kept as they are.
 
-  [![The card "Read a code" on a phone: the camera's view with a frame in its middle and "Hold the code inside the frame."; under it the zoom (and the torch, on a phone that has one), then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png "Open the picture at full size")
+  [![The card "Read a code" on a phone, over the Supplies page (For now, All supplies and Inventory, Home behind it): the camera's view, empty here, with "Hold the code inside the frame." above an empty frame in its middle; under it the zoom, a slider at ×1.0, then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png "Open the picture at full size")
 
 ## Look it up and compare prices {#look-it-up}
 
