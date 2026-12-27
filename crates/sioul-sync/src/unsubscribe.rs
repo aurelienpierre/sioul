@@ -48,6 +48,15 @@ pub enum Outcome {
 /// the Internet (`sioul_core::unsubscribe::host_of`).
 pub fn one_click(url: &str) -> Result<Outcome, SyncError> {
     let host = sioul_core::unsubscribe::host_of(url).filter(|_| url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"))).ok_or_else(|| SyncError::Message(url.to_string()))?;
+    // Behind a proxy, the address reached is the proxy's: the list's own name is checked here
+    // first, as the calendar feeds do (`stalls::resolves_public`).
+    if let Some(proxy) = ureq::Proxy::try_from_env()
+        && let Ok(uri) = url.parse::<ureq::http::Uri>()
+        && !proxy.is_no_proxy(&uri)
+        && !crate::stalls::resolves_public(&uri)
+    {
+        return Err(SyncError::Network("not a public address".into()));
+    }
     post(&agent(), url, &host)
 }
 
