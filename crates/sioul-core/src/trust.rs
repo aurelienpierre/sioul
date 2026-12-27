@@ -662,13 +662,23 @@ pub struct Boundary {
     pub by: String,
 }
 
-/// Walking down from the top as `written_on_arrival` does, your provider's
-/// own hops passed (`inside_hop`), the first other line: where the message
+/// Walking down from the top, the lines your provider writes above where mail
+/// comes in passed (`above_entry`), the first other line: where the message
 /// came in, when the address its server saw reads (`seen_ip`) and is public.
 /// A line written another way gives none: the lines below it are the
 /// sender's to write, so no address of theirs is taken for where it came in.
+/// Nor does a line from a private or local address, a local program's
+/// submission, or a hop between Microsoft 365's servers seen from elsewhere:
+/// a message can come in on such a line from inside the provider (a script
+/// on a shared host, a colleague's mail client), and the first line from a
+/// public address below it is then one its sender wrote. Sioul checks no
+/// SPF of its own on such mail (`sioul_sync::verify`), and only a signature
+/// proves its sender.
 pub fn boundary(headers: &RawHeaders) -> Option<Boundary> {
-    let received = headers.all("Received").find(|r| !inside_hop(r))?;
+    let received = headers.all("Received").find(|r| !above_entry(r))?;
+    if microsoft_hop(received) {
+        return None;
+    }
     let ip = seen_ip(received).filter(is_public)?;
     let (first, rest) = from_clause(received)?;
     // qmail writes the name given in HELO apart, when it is not the reverse DNS name it writes first.
@@ -872,6 +882,51 @@ fn inside_hop(received: &str) -> bool {
     match seen_ip(received) {
         Some(ip) => !is_public(&ip),
         None => lmtp(received),
+    }
+}
+
+/// A `Received` line your provider writes above where mail comes in, and on
+/// which no message comes in (`boundary`): a line without `from` (a server
+/// handing the message to itself), but a local program's submission
+/// (`local_submission`); the delivery into the mailbox (LMTP) from no
+/// address on the Internet; a hop between Microsoft 365's servers
+/// (`microsoft_hop`) seen from an address of Microsoft's own
+/// (`microsoft_own`). A line from a private or local address is no longer
+/// passed here, as `inside_hop` passes it: a filter's or a relay's on the
+/// provider's own machines, it is also how a sender on them hands its
+/// message in (security audit, second pass, B-1).
+fn above_entry(received: &str) -> bool {
+    let from = received.trim_start().get(..5).is_some_and(|w| w.eq_ignore_ascii_case("from "));
+    if !from {
+        return !local_submission(received);
+    }
+    if microsoft_hop(received) {
+        return seen_ip(received).is_some_and(|ip| microsoft_own(&ip));
+    }
+    lmtp(received) && seen_ip(received).is_none_or(|ip| !is_public(&ip))
+}
+
+/// A line a local program writes as it hands in a message it was given on
+/// the machine itself: Postfix's pickup ("by host (Postfix, from userid
+/// 1000)"), qmail's injection ("(qmail 2227 invoked by uid 1000)", "invoked
+/// by alias"), sendmail's submission ("(from user@localhost) by host
+/// (8.15.2/Submit)"). Anyone with an account on that machine writes the rest.
+fn local_submission(received: &str) -> bool {
+    let lower = received.to_ascii_lowercase();
+    lower.trim_start().starts_with("(from ") || lower.contains("from userid") || lower.contains("invoked by ")
+}
+
+/// An address Microsoft 365's servers use between themselves: one no server
+/// on the Internet sends from (`is_public`), or one of Microsoft's own IPv6
+/// blocks (2603:1000::/24, 2a01:111::/32). A colleague's client handing its
+/// message to a Microsoft 365 server is seen from its own address.
+fn microsoft_own(ip: &IpAddr) -> bool {
+    match ip {
+        IpAddr::V6(v6) if v6.to_ipv4_mapped().is_none() => {
+            let [first, second, ..] = v6.segments();
+            !is_public(ip) || (first == 0x2603 && (second & 0xff00) == 0x1000) || (first == 0x2a01 && second == 0x0111)
+        }
+        _ => !is_public(ip),
     }
 }
 
@@ -1714,9 +1769,11 @@ List-Id: <news.lists.club.example>
         // Over IPv6, and from another Microsoft 365 tenant: its outbound servers are where the message came in.
         let tenant = format!("Received: from EUR05-DB8-obe.outbound.protection.outlook.com (2603:10a6:20b::7) by AM6EUR05FT036.mail.protection.outlook.com (2603:10a6:20b:1::9) with Microsoft SMTP Server id 15.20.1471.13 via Frontend Transport; Wed, 2 Jan 2019 17:40:34 +0000\n{forged}\n");
         assert_eq!(entry(&tenant).map(|e| e.0), Some("2603:10a6:20b::7".into()));
-        // qmail: its own delivery, then the line where the message came in; the HELO name in its own parentheses.
-        let qmail = format!("Received: (qmail 2227 invoked by uid 89); 1 Nov 2003 07:05:20 -0000\nReceived: from unknown (HELO mail-out.sender.example) (203.0.112.5) by mx.provider.example with SMTP; 1 Nov 2003 07:05:19 -0000\n{forged}\n");
+        // qmail: its note of the network, then the line where the message came in; the HELO name in its own parentheses.
+        let qmail = format!("Received: (qmail 2227 invoked from network); 1 Nov 2003 07:05:20 -0000\nReceived: from unknown (HELO mail-out.sender.example) (203.0.112.5) by mx.provider.example with SMTP; 1 Nov 2003 07:05:19 -0000\n{forged}\n");
         assert_eq!(entry(&qmail), Some(("203.0.112.5".into(), "mail-out.sender.example".into(), "mx.provider.example".into())));
+        // A program's injection on the machine itself ("invoked by uid"): anyone there writes the rest (B-1).
+        assert_eq!(entry(&qmail.replace("invoked from network", "invoked by uid 89")), None);
         // qmail without a HELO name of its own (it was the reverse DNS name), and with what an ident service said.
         let ident = format!("Received: from relay.sender.example (foobar@203.0.112.129) by mx.provider.example with SMTP; 14 Nov 2003 08:05:50 -0000\n{forged}\n");
         assert_eq!(entry(&ident), Some(("203.0.112.129".into(), "relay.sender.example".into(), "mx.provider.example".into())));
@@ -1728,6 +1785,36 @@ List-Id: <news.lists.club.example>
         // A sender cannot pass for a Microsoft hop: the frontend's line names the frontend.
         let posing = format!("Received: from x.prod.outlook.com (203.0.112.30) by BN8NAM12FT034.mail.protection.outlook.com (10.13.182.135) with Microsoft SMTP Server via Frontend Transport\n{forged}\n");
         assert_eq!(entry(&posing).map(|e| e.0), Some("203.0.112.30".into()));
+    }
+
+    /// Security audit, second pass, B-1: a message handed in from inside the
+    /// provider comes in on a line from a private or local address, a local
+    /// program's, or a Microsoft 365 server's seen from a client: the line
+    /// below it is the sender's, so none is where the message came in. The
+    /// cost, said: a provider whose filters or relays hand mail on over
+    /// private addresses gets no SPF of Sioul's own either (its own results,
+    /// and signatures, still count).
+    #[test]
+    fn a_message_handed_in_from_inside_has_no_way_in() {
+        let entry = |text: &str| boundary(&headers(text)).map(|b| b.ip.to_string());
+        let forged = "Received: from mail.bank.example (mail.bank.example [203.0.112.200]) by mx.provider.example with ESMTPS\n";
+        for inside in [
+            "Received: from localhost ([127.0.0.1] helo=mail.bank.example) by host.provider.example with esmtp (Exim 4.96)\n",
+            "Received: from localhost (localhost [127.0.0.1]) by host.provider.example (Postfix) with ESMTP id 1\n",
+            "Received: from [10.0.0.5] (port=40112 helo=web) by host.provider.example with esmtpa\n",
+            "Received: by host.provider.example (Postfix, from userid 1001) id 4AB2C\n",
+            "Received: (from user@localhost) by host.provider.example (8.15.2/8.15.2/Submit) id 1\n",
+            "Received: from laptop (203.0.112.77) by AM0PR01MB0001.eurprd01.prod.outlook.com (2603:10a6:208:1::1) with Microsoft SMTP Server id 15.20.1\n",
+        ] {
+            assert_eq!(entry(&format!("{inside}{forged}\n")), None, "{inside}");
+            // Under the mailbox's delivery too.
+            assert_eq!(entry(&format!("Received: from host.provider.example by host.provider.example with LMTP id 9\n{inside}{forged}\n")), None, "{inside}");
+        }
+        // The provider's own line on top (under its delivery, a line without `from`) is still where it came in.
+        assert_eq!(entry(&format!("Received: by 2002:a05:6a10:1::1 with SMTP id x;\n{forged}\n")).as_deref(), Some("203.0.112.200"));
+        assert_eq!(entry(&format!("Received: from host.provider.example ([127.0.0.1]) by host.provider.example with LMTP id 9\n{forged}\n")).as_deref(), Some("203.0.112.200"));
+        // A Microsoft 365 hop seen from an address outside Microsoft's own: never where it came in.
+        assert!(microsoft_own(&"2603:10b6:408:fe::28".parse().unwrap()) && microsoft_own(&"10.13.182.135".parse().unwrap()) && !microsoft_own(&"203.0.112.77".parse().unwrap()));
     }
 
     #[test]

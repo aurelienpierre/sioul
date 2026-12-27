@@ -265,7 +265,9 @@ impl Verifier {
         let results = AuthenticationResults::new(&self.id).with_dkim_results(signatures, judged.from());
         // Mail that never came from outside (your provider's own notices, a message
         // to yourself delivered inside one provider) has no server to check SPF on,
-        // so DMARC cannot judge it: only its signatures are recorded.
+        // so DMARC cannot judge it: only its signatures are recorded. Nor has mail
+        // handed in from inside the provider, whose way in no line of the provider's
+        // says: the line below is its sender's (`trust::boundary`; audit B-1).
         let Some(e) = entry else { return Some(said_after_tags(&results.to_header(), &marked, false, tags)) };
         let spf = self.authenticator.verify_spf(asked(SpfParameters::verify_mail_from(e.ip, &e.helo, &e.by, &mail_from), answers)).await;
         let spf_domain = if mail_from_domain.is_empty() { e.helo.clone() } else { mail_from_domain };
@@ -721,6 +723,37 @@ mod tests {
         let tagged = delivered(&signed, "***Possible-SPAM***", true);
         let stamp = verifier.results_with(&tagged, true, &stand_in_dns(spf_fail)).await.unwrap();
         assert!(stamp.contains("spf=fail") && stamp.contains("dkim=pass (after your provider's subject tag)") && stamp.contains("dmarc=pass (after your provider's subject tag)"), "{stamp}");
+        assert_eq!(judged(&stamp, &id), sioul_core::trust::Trust::Verified);
+    }
+
+    /// Security audit, second pass, B-1: a message handed in from inside the
+    /// provider (a script on the same shared host, through the local server;
+    /// a colleague's client inside Microsoft 365), unsigned, with a line of its
+    /// own below naming a server the claimed domain's SPF allows: no line of
+    /// the provider's says where it came in, so Sioul checks no SPF of its own
+    /// and no DMARC follows from it; never verified. The same line written by
+    /// the provider, on top, still proves the sender.
+    #[tokio::test]
+    async fn a_line_the_sender_wrote_is_never_where_spf_is_checked() {
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let spf_pass = "v=spf1 ip4:203.0.112.9 -all";
+        let written = format!("Received: from mail.bulk.example (mail.bulk.example [{SENDER_IP}]) by mx.provider.example with ESMTPS; Wed, 04 Nov 2026 09:10:02 +0100\r\n");
+        let unsigned = "From: Notices <notification@notif.post.example>\r\nTo: noa@example.org\r\nSubject: Proof of posting\r\nDate: Wed, 04 Nov 2026 09:10:00 +0100\r\n\r\nPay here.\r\n";
+        for inside in [
+            "Received: from localhost ([127.0.0.1] helo=mail.bulk.example) by host.provider.example with esmtp (Exim 4.96); Wed, 04 Nov 2026 09:10:03 +0100\r\n",
+            "Received: by host.provider.example (Postfix, from userid 1001) id 4AB2C; Wed, 04 Nov 2026 09:10:03 +0100\r\n",
+            "Received: from laptop (203.0.112.77) by AM0PR01MB0001.eurprd01.prod.outlook.com (2603:10a6:208:1::1) with Microsoft SMTP Server id 15.20.1; Wed, 04 Nov 2026 09:10:03 +0100\r\n",
+        ] {
+            let raw = format!("Return-Path: <bounce@notif.post.example>\r\n{inside}{written}{unsigned}");
+            let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
+            assert!(!stamp.contains("spf=pass") && !stamp.contains("dmarc=pass"), "{inside}: {stamp}");
+            assert_ne!(judged(&stamp, &id), sioul_core::trust::Trust::Verified, "{inside}");
+        }
+        let raw = format!("Return-Path: <bounce@notif.post.example>\r\n{written}{unsigned}");
+        let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
+        assert!(stamp.contains("spf=pass") && stamp.contains("dmarc=pass"), "the provider's own line: {stamp}");
         assert_eq!(judged(&stamp, &id), sioul_core::trust::Trust::Verified);
     }
 
