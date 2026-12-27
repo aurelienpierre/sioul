@@ -441,10 +441,12 @@
     window.addEventListener("sioul-devices", e => {
         const before = names;
         names = Object.assign({}, (e && e.detail) || {});
+        // A change that fails outside its own catch (the old track's constraints, the swap):
+        // the device stays as it was, said as "kept" (review 90 R90-5).
         if (names.camera !== before.camera)
-            change("video", names.camera).catch(quiet);
+            change("video", names.camera).catch(e => report("kept", { kind: "video", why: e && e.name }));
         if (names.microphone !== before.microphone)
-            change("audio", names.microphone).catch(quiet);
+            change("audio", names.microphone).catch(e => report("kept", { kind: "audio", why: e && e.name }));
         if (names.speaker !== before.speaker) {
             document.querySelectorAll("audio, video").forEach(element => {
                 if (!heard.has(element)) {

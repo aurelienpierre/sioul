@@ -738,10 +738,9 @@ SioulWindow {
             window.page = 6
             notesPage.startMemo()
         } else if (kind === "bookmark-file") {
-            // A file's bookmark: its side card, its file's chooser first, in the Bookmarks page's folder.
-            window.page = 18
-            if (window.bookmarksPage)
-                bookmarksPage.startAdd(null, "file")
+            // A file's bookmark: its side card where you are, as the web one, its file's chooser
+            // first, in the folder the Bookmarks page shows (review 90 R90-3).
+            cardHost.show({ kind: "bookmark", making: true, fill: { folder: window.bookmarksPage ? bookmarksPage.folder : "", title: "", tie: "" }, choose: "file" })
         } else if (kind === "bookmark" || kind === "bookmark-web") {
             // Its side card where you are, in the folder the Bookmarks page shows (card-unity step 12).
             cardHost.startNew("bookmark", window.bookmarksPage ? { folder: bookmarksPage.folder } : {})
@@ -6220,7 +6219,7 @@ SioulWindow {
             // with its caution, cancelled; then the bank's next file, whose card can
             // refuse the site as a whole; then the status line of a file that did not
             // come whole (docs/sites.md, "Downloads").
-            // Bookmarks (BookmarksPage.qml): the page, then the add form.
+            // Bookmarks (BookmarksPage.qml): the page, then a new web bookmark's side card.
             readonly property var bookmarkSteps: [() => window.page = 18].concat(grabber.held(2), [
                 () => grabber.save("bookmarks"),
                 () => {

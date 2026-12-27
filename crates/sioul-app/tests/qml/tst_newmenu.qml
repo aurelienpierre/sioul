@@ -395,8 +395,6 @@ Item {
                 "note-written": "the note", "memo": "the recorder",
                 // A line of today's page, in Tasks ▸ « La journée ».
                 "day-line": "the day's page",
-                // A file's bookmark: its chooser and its reading in Bookmarks (card-unity step 12).
-                "bookmark-file": "the file's form",
                 // Editors, not cards: an invoice's draft in Money, a letter's editor and scan in Letters.
                 "invoice": "the draft's editor", "letter-write": "the letter's editor", "letter-received": "the scan"
             }

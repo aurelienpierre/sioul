@@ -1518,8 +1518,9 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
     // The entries that say the line they were read from, each paired with that line first: at
     // its place when that line still shows its value, else the first unused one showing it.
     let mut paired: Vec<Option<usize>> = vec![None; wanted.len()];
-    // The addresses given another TYPE, for their own 3.0 `LABEL` at the end (`own_label`).
-    let mut retyped: Vec<usize> = Vec::new();
+    // The addresses given another street or another TYPE, each once, for their own 3.0 `LABEL`
+    // at the end (`own_label`).
+    let mut relabelled: Vec<usize> = Vec::new();
     for (k, (_, value)) in wanted.iter().enumerate() {
         let Some(read) = was.get(k).and_then(Option::as_ref).filter(|_| !value.is_empty()) else { continue };
         let fits = |i: &usize| !used.contains(i) && shown(&original[*i]) == read.was;
@@ -1542,6 +1543,9 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
                     let now = value_replaced(&original[i], property, value);
                     if property == "ADR" {
                         stale_labels(original, out, i, &now);
+                        // Its label taken out, ez-vcard would give it the next label of its TYPE,
+                        // a later address's (review 90 R90-2): its own, at the end.
+                        relabelled.push(i);
                     }
                     out[i] = Some(now);
                 }
@@ -1555,7 +1559,7 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
                     // value is the same, so its group's country code stays (`stale_labels`).
                     if property == "ADR" && !own_words(label.trim()) {
                         stale_labels(original, out, i, &original[i]);
-                        retyped.push(i);
+                        relabelled.push(i);
                     }
                     relabel(original, out, added, i, label);
                 }
@@ -1594,16 +1598,19 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             }
         }
     }
-    // Once every line is as it will be written: an address given another TYPE that would take a
-    // later address's label gets its own (review 80 R80-8).
-    retyped.sort_unstable();
-    for i in retyped {
+    // Once every line is as it will be written: an address given another street or another TYPE
+    // that would take a later address's label gets its own (review 80 R80-8, review 90 R90-2).
+    // Each once, in the card's order: a second call would find its own new label given to it,
+    // and write another in its place.
+    relabelled.sort_unstable();
+    relabelled.dedup();
+    for i in relabelled {
         own_label(out, added, i);
     }
     changed
 }
 
-/// Address line `i` given another TYPE (`relabel`), its own label taken out (`stale_labels`):
+/// Address line `i` given another street or another TYPE (`relabel`), its own label taken out (`stale_labels`):
 /// when ez-vcard would now give it the 3.0 `LABEL` of a later address of its new TYPE (the
 /// first `LABEL` of a TYPE set goes to the first address of that set with none yet,
 /// `label_given`), so that the phone would show that address's street for it (review 80
@@ -3510,8 +3517,10 @@ mod tests {
 
     /// R70-3: two addresses of no group and one TYPE, each with its `LABEL`, paired as ez-vcard
     /// pairs them (the n-th `LABEL` of a TYPE set the n-th address's): a change of the second
-    /// takes its own label out alone, a change of the first the first's, the second taken out
-    /// goes with its label alone; an address of `TYPE=HOME,PREF` is not given a `HOME` label.
+    /// takes its own label out alone; a change of the first takes the first's out and gives it
+    /// a label of its own, made from its parts, in the second's label's place, that label going
+    /// to the end, so that each keeps its own (review 90 R90-2); the second taken out goes with
+    /// its label alone; an address of `TYPE=HOME,PREF` is not given a `HOME` label.
     #[test]
     fn two_addresses_of_one_type_keep_each_its_label() {
         let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l4\r\nFN:Lou\r\nADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France\r\nLABEL;TYPE=HOME:1 rue A\\n69000 Lyon\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France\r\nEND:VCARD\r\n";
@@ -3533,11 +3542,30 @@ mod tests {
             but(&["LABEL;TYPE=HOME:2 rue B\\n69002 Lyon"], &[("ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
             "the second's label alone"
         );
+        // The first's street changed: its label out, its own in the second's label's place,
+        // the second's at the end; no address line moves.
+        let first = changed(0, "4 rue D\n69004 Lyon\nFrance");
         assert_eq!(
-            changed(0, "4 rue D\n69004 Lyon\nFrance"),
-            but(&["LABEL;TYPE=HOME:1 rue A\\n69000 Lyon"], &[("ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
-            "the first's label alone"
+            first,
+            [
+                "BEGIN:VCARD",
+                "VERSION:3.0",
+                "UID:l4",
+                "FN:Lou",
+                "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France",
+                "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France",
+                "LABEL;TYPE=HOME:4 rue D\\n69004 Lyon\\nFrance",
+                "ADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France",
+                "LABEL;TYPE=HOME:2 rue B\\n69002 Lyon",
+                "END:VCARD",
+            ]
+            .map(str::to_string)
+            .to_vec(),
+            "the first's label out, its own in its place"
         );
+        let at = |card: &[String], line: &str| card.iter().position(|l| l == line).unwrap();
+        assert_eq!(label_given(&first, at(&first, "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")).map(|j| first[j].clone()), Some("LABEL;TYPE=HOME:4 rue D\\n69004 Lyon\\nFrance".to_string()), "the first gets its own");
+        assert_eq!(label_given(&first, at(&first, "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France")).map(|j| first[j].clone()), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "the second keeps its own");
         assert_eq!(
             changed(2, "4 rue D\n69004 Lyon\nFrance"),
             but(&[], &[("ADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France", "ADR;TYPE=HOME,PREF:;;4 rue D;Lyon;;69004;France")]),
@@ -3582,10 +3610,12 @@ mod tests {
         street[0]["value"] = "4 rue D\n69004 Lyon\nFrance".into();
         let grouped_street = kept(&with_field(&atelier, "addresses", &street).unwrap().unwrap());
         assert!(grouped_street.contains(&"item1.ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France".to_string()), "{grouped_street:?}");
-        // Its old street's label goes (R80-1). Which label the phone then gives it, ez-vcard
-        // pairing by TYPE and order, is R80-8's for a TYPE changed only
-        // (`a_retyped_address_gets_its_own_label`); a street changed is not covered yet.
-        assert!(!grouped_street.contains(&"LABEL;TYPE=HOME:1 rue A\\n69000 Lyon".to_string()), "« Atelier » given another street: {grouped_street:?}");
+        // Its old street's label goes (R80-1), and it gets its own, made from its parts, in the
+        // place of the second's label, which ez-vcard would give it (it pairs by TYPE and order,
+        // never by group): the second keeps its own (review 90 R90-2).
+        second_keeps(&grouped_street, "« Atelier » given another street");
+        let first = grouped_street.iter().position(|l| l == "item1.ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France").unwrap();
+        assert_eq!(label_given(&grouped_street, first).map(|j| grouped_street[j].clone()), Some("LABEL;TYPE=HOME:4 rue D\\n69004 Lyon\\nFrance".to_string()), "its own: {grouped_street:?}");
     }
 
     /// R80-8: an address given another TYPE, a later address of that TYPE having its 3.0

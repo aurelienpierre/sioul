@@ -1590,6 +1590,20 @@ mod tests {
         assert!(backend.contains("crate::sites::bitwarden_fill(&self.shared(), &url.to_string(), &encoded, &id.to_string())"));
     }
 
+    /// A camera or a microphone changed from Sioul whose change fails outside its own catch (the
+    /// old track's constraints, the swap) is said through the « kept » line the Sites page
+    /// already turns into its sentence, never swallowed (review 90 R90-5).
+    #[test]
+    fn a_device_change_that_fails_is_said_as_kept() {
+        let calls = include_str!("calls.js");
+        let listener = calls.split("window.addEventListener(\"sioul-devices\"").nth(1).expect("the devices' listener");
+        for kind in ["video", "audio"] {
+            assert!(listener.contains(&format!(".catch(e => report(\"kept\", {{ kind: \"{kind}\", why: e && e.name }}))")), "{kind}: said as kept");
+        }
+        let page = include_str!("../qml/SitesPage.qml");
+        assert!(page.contains("said.what === \"kept\"") && page.contains("\"video\": \"camera\", \"audio\": \"microphone\""), "the page says it");
+    }
+
     /// The script is strict from its first statement (review of 22 November
     /// 2026, finding 6), so that a page's function it calls cannot read its
     /// caller's arguments (the password, the one-time code); otherwise word
