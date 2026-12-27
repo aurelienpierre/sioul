@@ -306,6 +306,9 @@ pub struct Config {
     /// The camera, microphone and speaker calls in sites use (docs/sites.md).
     #[serde(default)]
     pub calls: CallSettings,
+    /// The record of sleep (`[sleep]`, Health ⚙, docs/health.md « Sleep noted »).
+    #[serde(default)]
+    pub sleep: SleepSettings,
     /// The presets the rules' engine runs (the Rules page;
     /// `wiring::call`), each as you set it, by its id: `[presets.missed-call-task]`.
     /// Format 3; an older Sioul passes over it.
@@ -442,6 +445,23 @@ pub struct PresetSettings {
     /// rules-3-4, A2). Unsaid: as each device saw it. An older Sioul passes over it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<i64>,
+}
+
+/// The record of sleep (`[sleep]`): whether the nights and naps said are noted
+/// (`sleep::write_said_in`). No format bump: an older Sioul passes the table over.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+pub struct SleepSettings {
+    /// « Noter mes nuits et mes siestes »: unsaid, on. Off, the statements still move
+    /// the day and nothing is added to the record; what it holds stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noted: Option<bool>,
+}
+
+impl SleepSettings {
+    /// Whether the nights and naps said are noted: on unless turned off.
+    pub fn noted(&self) -> bool {
+        self.noted != Some(false)
+    }
 }
 
 /// The devices of calls in sites, by the names the system gives them; unsaid, the system's own.
