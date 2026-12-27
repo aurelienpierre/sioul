@@ -441,10 +441,10 @@ msgstr ""
 #. paragraph
 #: docs/guide/why.md:193
 msgid ""
-"  [![The Hours tab of the Settings page: working hours, then hours for your admin, each day of the week ticked or not, from a start to an end.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
+"  [![The Hours tab of the Settings page: the time zone, then working hours and hours for your admin, each day of the week ticked or not, from a start to an end.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
 "  <figcaption>Hours: work, your admin.</figcaption>"
 msgstr ""
-"  [![L’onglet Heures de la page Paramètres : les heures de travail, puis les heures pour vos démarches, chaque jour de la semaine coché ou non, d’un début à une fin.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
+"  [![L’onglet Heures de la page Paramètres : le fuseau horaire, puis les heures de travail et les heures pour vos démarches, chaque jour de la semaine coché ou non, d’un début à une fin.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Heures : travail, démarches.</figcaption>"
 
 #. heading

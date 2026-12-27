@@ -190,7 +190,7 @@ People with a disability or a long-term health condition work for themselves mor
 </figure>
 
 <figure markdown="span">
-  [![The Hours tab of the Settings page: working hours, then hours for your admin, each day of the week ticked or not, from a start to an end.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
+  [![The Hours tab of the Settings page: the time zone, then working hours and hours for your admin, each day of the week ticked or not, from a start to an end.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
   <figcaption>Hours: work, your admin.</figcaption>
 </figure>
 

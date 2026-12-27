@@ -11,14 +11,14 @@ description: Sioul's settings - one place for what belongs to Sioul as a whole, 
 The Settings page has a tab for each of the sections below, from **Display** to **AI agents**, across the top of the page. What sets a phone up is on its card in **Devices**. **Words**, after **What reaches you**, holds the words Sioul recognises things by ([further down](#words)). The arrow keys move from one tab to the next once the row of tabs has the focus. In a window too narrow for every name, the row scrolls sideways: its cut end fades, and the arrow at that end brings the next tab into view.
 
 <figure markdown="span">
-  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Devices, Invoices and AI agents; under Display, "Language and appearance" with Language, Colours, Show the places' names beside their icons and Show passwords as you type, each with its sentence; then "How text reads" with Font, Size and Line spacing.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png "Open the picture at full size")
+  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features; under Display, "Language and appearance" with Language (English), Colours (The system's), Font (The system's), Show the places' names beside their icons and Show passwords as you type, both off, each with its sentence; then the heading "How text reads".](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png "Open the picture at full size")
   <figcaption>A tab for each section, across the top.</figcaption>
 </figure>
 
 On a phone, and in a window as narrow, Settings opens on the list of its sections instead, each with one line saying what it holds. Tap one to open it; Back, or the arrow at the top left, brings you back to the list. A link to a setting, from a notice or another page, opens its section directly, and Back then returns where you were. Settings opens on the list again at your next visit.
 
 <figure markdown="span">
-  [![Settings on a phone: ☰ and Settings on the bar at the top, then the list of its sections, Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing and Devices, each with a line on what it holds and an arrow, then Invoices, half hidden; the status line at the bottom of the screen.](../assets/screens/settings-phone.png){ loading=lazy }](../assets/screens/settings-phone.png "Open the picture at full size")
+  [![Settings on a phone: ☰ and Settings on the bar at the top, then the list of its sections, Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing and Sealing, each with a line on what it holds and an arrow, then Calls, half hidden; at the bottom of the screen, a line of news, then the status line.](../assets/screens/settings-phone.png){ loading=lazy }](../assets/screens/settings-phone.png "Open the picture at full size")
   <figcaption>On a phone, the list of the sections.</figcaption>
 </figure>
 
@@ -44,7 +44,7 @@ On a phone, and in a window as narrow, Settings opens on the list of its section
 ## Hours
 
 <figure markdown="span">
-  [![The Hours tab of Settings: "Working hours", each day of the week ticked or not, with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00) and + to add one, with a sentence on what they do; then "Hours for your admin", set the same way.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
+  [![The Hours tab of Settings: first Time zone, "Follow this device", with what it decides; then "Working hours and quiet time": "Working hours", each day of the week ticked or not (Monday to Friday ticked), with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00), each with its ×, and + to add one, with a sentence on what they do; then "Hours for your admin", set the same way (Monday, 17:00–18:30).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
   <figcaption>Two weeks: work, your admin.</figcaption>
 </figure>
 
@@ -157,7 +157,7 @@ While this device does not share, it is the only one listed. See [Your devices](
 What your invoices print and how your books count, as your country asks. Your country comes first, then what it requires; the rest is folded under **More** and **The books**. Each value is saved when you leave its field, a choice at once, as everywhere in Settings.
 
 <figure markdown="span">
-  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; "VAT today: Small-business exemption (franchise)."; then More, folded.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png "Open the picture at full size")
+  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; "VAT today: Small-business exemption (franchise)."; then More and The books, folded, and the heading Your e-invoicing platform.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png "Open the picture at full size")
   <figcaption>Your country first, then what it asks.</figcaption>
 </figure>
 
