@@ -527,7 +527,10 @@ Item {
     // A row's state chosen in its menu: "It is forged", Spam, "It is genuine" or Not spam, each with its Undo.
     function setStanding(item, state) {
         const now = item.standing || "legitimate"
-        if (now === state)
+        // The state shown, chosen again, has nothing to do only once the message lies where it
+        // says: Legitimate, or Spam your filter moved into Junk. Spam on one it only flagged, or
+        // Usurped on one still in its lane, moves it, as the card does (`standing::act`).
+        if (now === state && (state === "legitimate" || (state === "spam" && item.moved === true)))
             return
         const action = state === "usurped" ? "forged" : state === "spam" ? "spam" : now === "usurped" ? "genuine" : "not-spam"
         page.sioul.act(item.key, action, "")

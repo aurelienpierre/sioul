@@ -52,6 +52,12 @@ Item {
     QtObject {
         id: mock
 
+        // The acts asked on a message ([key, action, target]), newest last.
+        property var actsDone: []
+        function act(key, action, target) {
+            mock.actsDone = mock.actsDone.concat([[key, action, target]])
+        }
+
         property string porch: root.porchWith([root.message(1, "The plan"), root.message(2, "Lunch")], [root.message(3, "A newsletter")])
         property string status: ""
         property string overlaps: "[]"
@@ -320,6 +326,29 @@ Item {
             compare(page.personsMade[0].name, "Léa")
             compare(mock.madeReadHere, 0, "nothing read on the window's thread")
             mock.made = "[]"
+        }
+
+        // The state a row shows, chosen again from its menu: Legitimate, or Spam your filter already
+        // moved into Junk, asks nothing; Spam on a message it only flagged (struck on the Porch, still
+        // in the inbox) moves it into Junk, and Usurped on one in the Forged lane into its folder, as
+        // the card does (`standing::act`). Before, the row did nothing (found 27 Dec 2026).
+        function test_the_state_shown_chosen_again_moves_what_does_not_lie_there() {
+            mock.actsDone = []
+            const flagged = Object.assign(root.message(4, "Win a cruise"), { standing: "spam", moved: false })
+            porch.setStanding(flagged, "spam")
+            compare(JSON.stringify(mock.actsDone), JSON.stringify([[flagged.key, "spam", ""]]), "flagged only: into Junk")
+            const moved = Object.assign(root.message(5, "Cheap watches"), { standing: "spam", moved: true })
+            porch.setStanding(moved, "spam")
+            compare(mock.actsDone.length, 1, "moved into Junk already: nothing more")
+            const kept = Object.assign(root.message(6, "The plan"), { standing: "legitimate" })
+            porch.setStanding(kept, "legitimate")
+            compare(mock.actsDone.length, 1, "legitimate shown, legitimate chosen: nothing")
+            const forged = Object.assign(root.message(7, "Your bank"), { standing: "usurped" })
+            porch.setStanding(forged, "usurped")
+            compare(JSON.stringify(mock.actsDone[1]), JSON.stringify([forged.key, "forged", ""]), "usurped, still in its lane: into its folder")
+            porch.setStanding(moved, "legitimate")
+            compare(JSON.stringify(mock.actsDone[2]), JSON.stringify([moved.key, "not-spam", ""]), "another state: its act, as before")
+            mock.actsDone = []
         }
 
         function test_a_message_s_row_offers_each_act_once() {
