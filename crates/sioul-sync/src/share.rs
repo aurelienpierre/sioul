@@ -305,16 +305,30 @@ pub struct Keyed {
     /// id derived from what it holds, the same on every device (`names`).
     /// `by` then says how format 1 named them, to read its records.
     pub ids: bool,
+    /// An element with no id of its own, or whose id another element of the
+    /// list holds too, is named by an id derived from what it holds
+    /// (`derived(list, leaf_text)`), never written into it (`by_own_ids`: the
+    /// settings' format 4 rotations, review 60 R60-5). Two such elements
+    /// travel as two entries; one changed takes its old name out and adds its
+    /// new one. Only without `ids`, whose elements are given ids instead.
+    pub apart: bool,
 }
 
 /// A keyed list as format 1 names its elements: by `by`, or by themselves.
 const fn keyed(list: &'static str, by: &'static [&'static str]) -> Keyed {
-    Keyed { list, by, local: &[], also: &[], ids: false }
+    Keyed { list, by, local: &[], also: &[], ids: false, apart: false }
 }
 
 /// A keyed list whose elements are named by their ids (format 2); `by`: as format 1 named them.
 const fn with_ids(list: &'static str, by: &'static [&'static str]) -> Keyed {
-    Keyed { list, by, local: &[], also: &[], ids: true }
+    Keyed { list, by, local: &[], also: &[], ids: true, apart: false }
+}
+
+/// A keyed list whose elements are named by their own ids, none written into
+/// the file: one without an id, or sharing one, by what it holds (`Keyed::apart`).
+#[allow(dead_code)] // The settings' format 4 takes it (`CONFIG_RULES_4`).
+const fn by_own_ids(list: &'static str) -> Keyed {
+    Keyed { list, by: &["id"], local: &[], also: &[], ids: false, apart: true }
 }
 
 /// Where things are on this computer, how text reads on its screen, the time
@@ -329,7 +343,7 @@ const fn with_ids(list: &'static str, by: &'static [&'static str]) -> Keyed {
 /// leave this device's memory unsaid, and an older device's changes to it
 /// are passed over (`local_now`).
 const CONFIG_LOCAL: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "rows", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account", "calls"];
-static CONFIG_RULES: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&CONFIG_RULES_2) };
+static CONFIG_RULES: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&CONFIG_RULES_2) };
 /// Format 2: pinned sites, routines and task kinds one each, by their ids;
 /// days off one each; the words you added to a list and those you took
 /// away, one each (docs/words.md). Until then each of these lists travels
@@ -337,7 +351,7 @@ static CONFIG_RULES: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id
 /// later list.
 static CONFIG_RULES_2: Rules = Rules {
     keyed: &[
-        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
         with_ids("site", &["id"]),
         with_ids("routine", &["id"]),
         with_ids("tasks.kind", &["id"]),
@@ -359,7 +373,7 @@ static CONFIG_RULES_2: Rules = Rules {
 /// it once every device in the sharing says it reads it (`part_open`).
 static CONFIG_RULES_3: Rules = Rules {
     keyed: &[
-        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
         with_ids("site", &["id"]),
         with_ids("routine", &["id"]),
         with_ids("tasks.kind", &["id"]),
@@ -383,7 +397,7 @@ static HEALTH_RULES: Rules = Rules {
     // health file without the field at every dose marked, and its
     // prescriptions, sent whole, would untie it on every device. Kept when
     // another device's prescription replaces this one's.
-    keyed: &[Keyed { list: "prescription", by: &["id"], local: &["paper"], also: &[], ids: false }, keyed("medicine", &["id"])],
+    keyed: &[Keyed { list: "prescription", by: &["id"], local: &["paper"], also: &[], ids: false, apart: false }, keyed("medicine", &["id"])],
     whole: &[],
     // An older Sioul's folder of a watch's files (until 8 October 2026), a
     // path on its own computer: never carried, as before.
@@ -691,7 +705,7 @@ static REMINDERS_RULES: Rules = Rules { keyed: &[], whole: &["dose.*.*"], local:
 // The projects' records keep their first names, `notes/sioul-cases.toml` and
 // `case`, which every version reads; a file renamed `sioul-projects.toml`, its
 // tables `[[project]]`, reads and is written under them (`sioul_core::projects`).
-static PROJECTS_RULES: Rules = Rules { keyed: &[Keyed { list: "case", by: &["id"], local: &[], also: &["project"], ids: false }], whole: &[], local: &[], next: None };
+static PROJECTS_RULES: Rules = Rules { keyed: &[Keyed { list: "case", by: &["id"], local: &[], also: &["project"], ids: false, apart: false }], whole: &[], local: &[], next: None };
 // The bank's movements: each account by its id, each movement by its account and the bank's own id.
 static BANK_RULES: Rules = Rules { keyed: &[keyed("account", &["id"]), keyed("movement", &["account", "id"])], whole: &[], local: &[], next: None };
 static LEDGER_RULES: Rules = Rules {
@@ -3290,7 +3304,7 @@ pub(crate) fn derived(list: &str, what: &str) -> String {
 /// and project), and the same on every device. Elements format 1 named
 /// alike are one entry, as they were in format 1.
 fn names(elements: &[toml::Value], keyed: &Keyed) -> Vec<String> {
-    if !keyed.ids {
+    if !keyed.ids && !keyed.apart {
         return elements.iter().map(|e| identity(e, keyed.by)).collect();
     }
     let mut ids: BTreeMap<&str, usize> = BTreeMap::new();
@@ -3301,6 +3315,9 @@ fn names(elements: &[toml::Value], keyed: &Keyed) -> Vec<String> {
         .iter()
         .map(|element| match own_id(element) {
             Some(id) if ids.get(id) == Some(&1) => id.to_string(),
+            // Apart (`Keyed::apart`): by what it holds, so that two without an id, or
+            // sharing one, stay two; never written into the element.
+            _ if keyed.apart => derived(keyed.list, &leaf_text(element)),
             _ => derived(keyed.list, &identity(element, keyed.by)),
         })
         .collect()
@@ -6921,7 +6938,7 @@ fn renamed<'r>(rules: &Rules, next: &'r Rules, entry: &str) -> Renamed<'r> {
     let path: Vec<&str> = entry.split(SEP).collect();
     match path.split_last() {
         Some((element, list)) if element.starts_with(MARK) && !list.is_empty() => match (keyed_named(rules, list), keyed_named(next, list)) {
-            (Some(before), Some(after)) if before.ids == after.ids && before.by == after.by => Renamed::Same,
+            (Some(before), Some(after)) if before.ids == after.ids && before.by == after.by && before.apart == after.apart => Renamed::Same,
             (_, Some(after)) => Renamed::Element(after),
             _ => Renamed::Same,
         },
@@ -13303,6 +13320,33 @@ mod tests {
         }
         assert!(original_rules("config/config.toml#topic").is_some_and(|rules| std::ptr::eq(rules, &CONFIG_RULES)));
         assert!(original_rules("data/health-days.toml#2027-01-04").is_none(), "only the settings restate whole lists");
+    }
+
+    /// Review 60 R60-5: a list kept apart (`Keyed::apart`, `by_own_ids`) names an element by its
+    /// own id when no other element holds it, and any other (no id, an empty one, one shared)
+    /// by what it holds, so that each travels as an entry of its own; two equal elements are one
+    /// name. Without it (the topics, `keyed`) as 0.6.0 names them. The step that changes only
+    /// `apart` translates.
+    #[test]
+    fn names_an_element_without_its_own_id_by_what_it_holds() {
+        let parse = |text: &str| -> Vec<toml::Value> { text.parse::<toml::Table>().unwrap()["rotation"].as_array().unwrap().clone() };
+        let elements = parse("[[rotation]]\nid = \"r1\"\nabout = \"school\"\n\n[[rotation]]\nabout = \"no id\"\n\n[[rotation]]\nid = \"\"\nabout = \"an empty id\"\n\n[[rotation]]\nid = \"twin\"\nabout = \"first\"\n\n[[rotation]]\nid = \"twin\"\nabout = \"second\"\n");
+        let apart = by_own_ids("rotation");
+        assert!(apart.apart && !apart.ids && apart.by == ["id"]);
+        let named = names(&elements, &apart);
+        assert_eq!(named[0], "r1", "a unique id kept");
+        for (i, element) in elements.iter().enumerate().skip(1) {
+            assert_eq!(named[i], derived("rotation", &leaf_text(element)), "{i}: by what it holds");
+        }
+        assert_eq!(named.iter().collect::<BTreeSet<_>>().len(), 5, "five rotations, five entries: {named:?}");
+        let same = parse("[[rotation]]\nabout = \"the same\"\n\n[[rotation]]\nabout = \"the same\"\n");
+        let twice = names(&same, &apart);
+        assert_eq!(twice[0], twice[1], "two equal elements: one name");
+        assert_eq!(names(&elements, &keyed("rotation", &["id"])), ["r1", "", "", "twin", "twin"], "without `apart`: as before");
+        static PLAIN: Rules = Rules { keyed: &[keyed("rotation", &["id"])], whole: &[], local: &[], next: None };
+        static APART: Rules = Rules { keyed: &[by_own_ids("rotation")], whole: &[], local: &[], next: None };
+        assert!(matches!(renamed(&PLAIN, &APART, "rotation\u{1f}\u{1e}r1"), Renamed::Element(_)), "only `apart` changed: translated");
+        assert!(matches!(renamed(&APART, &APART, "rotation\u{1f}\u{1e}r1"), Renamed::Same));
     }
 
     thread_local! {

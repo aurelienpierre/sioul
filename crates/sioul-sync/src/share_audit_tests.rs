@@ -656,7 +656,7 @@ fn each_store_travels_between_two_devices() {
 const BEFORE_CALLS: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "rows", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
 static OLDER_SETTINGS_2: Rules = Rules {
     keyed: &[
-        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
         with_ids("site", &["id"]),
         with_ids("routine", &["id"]),
         with_ids("tasks.kind", &["id"]),
@@ -669,7 +669,7 @@ static OLDER_SETTINGS_2: Rules = Rules {
     local: BEFORE_CALLS,
     next: None,
 };
-static OLDER_SETTINGS: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: BEFORE_CALLS, next: Some(&OLDER_SETTINGS_2) };
+static OLDER_SETTINGS: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: BEFORE_CALLS, next: Some(&OLDER_SETTINGS_2) };
 
 /// An exchange of `c` as a Sioul before `[calls]` became each device's own.
 fn exchange_before_calls(c: &Computer, folder: &Path, key: &[u8; 32], now: i64) {
@@ -788,7 +788,7 @@ fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
 /// availabilities whole.
 static BEFORE_SETTINGS_3_2: Rules = Rules {
     keyed: &[
-        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false },
         with_ids("site", &["id"]),
         with_ids("routine", &["id"]),
         with_ids("tasks.kind", &["id"]),
@@ -801,7 +801,7 @@ static BEFORE_SETTINGS_3_2: Rules = Rules {
     local: CONFIG_LOCAL,
     next: None,
 };
-static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
+static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
 
 /// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
 /// the settings' format 3, or as a Sioul before it (0.5.4): its settings'
