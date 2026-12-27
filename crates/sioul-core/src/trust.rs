@@ -800,6 +800,12 @@ pub const LATE_COMMENT: &str = "(checked late: only what passed is kept)";
 /// a late stamp too (`late_stamp`).
 pub const NO_WAY_IN: &str = "(no line of your provider's says where it came in)";
 
+/// Written beside `dkim=none` in a stamp of Sioul's when the whole message was
+/// read and carries no signature: said, so that no header under your
+/// provider's id, which its sender may have written, fills DKIM (review 94
+/// R94-8). Kept by a late stamp too (`late_stamp`).
+pub const NO_SIGNATURE: &str = "(no signature)";
+
 /// Written after the id of a stamp of Sioul's whose checks did not finish in
 /// time on arrival (`unfinished_stamp`): nothing proven, the message checked
 /// again at the next start (review 94 R94-2).
@@ -813,6 +819,24 @@ pub const UNFINISHED_COMMENT: &str = "(checks did not finish)";
 /// would carry no results at all, which say nothing either way.
 pub fn unfinished_stamp(own_id: &str) -> String {
     format!("Authentication-Results: {own_id} {UNFINISHED_COMMENT};\r\n\tnone\r\n")
+}
+
+/// Whether a stamp of Sioul's says only that the DNS did not answer: no
+/// method passed, at least one met a temporary error, and none said more
+/// (`none` aside). Such checks prove nothing of the message, so the stamp of
+/// checks that did not finish is written in their place and they are made
+/// again (review 94 R94-9: a captive portal, a flaky network).
+pub fn unanswered(stamp: &str) -> bool {
+    let outcomes: Vec<Outcome> = stamp
+        .trim_end_matches(['\r', '\n'])
+        .split(";\r\n\t")
+        .skip(1)
+        .filter_map(|part| part.split_once('='))
+        // The proofs alone: the reverse DNS and ARC prove nothing of the sender here.
+        .filter(|(method, _)| matches!(method.trim().to_ascii_lowercase().as_str(), "spf" | "dkim" | "dmarc"))
+        .filter_map(|(_, rest)| words_of(rest).first().map(|word| Outcome::parse(word)))
+        .collect();
+    outcomes.contains(&Outcome::TempError) && outcomes.iter().all(|o| matches!(o, Outcome::TempError | Outcome::None))
 }
 
 /// Whether a stamp of Sioul's (`own_stamps`) is one of checks that did not finish (`unfinished_stamp`).
@@ -854,7 +878,7 @@ pub fn late_stamp(header: &str) -> String {
     let first = first.strip_suffix("; none").unwrap_or(first);
     let first = if first.contains(LATE_COMMENT) { first.to_string() } else { format!("{first} {LATE_COMMENT}") };
     // What passed, and the methods no way in left unchecked (`NO_WAY_IN`), which no failure is.
-    let passed: Vec<&str> = parts.filter(|part| passes(part) || part.contains(NO_WAY_IN)).collect();
+    let passed: Vec<&str> = parts.filter(|part| passes(part) || part.contains(NO_WAY_IN) || part.contains(NO_SIGNATURE)).collect();
     if passed.is_empty() { format!("{first};\r\n\tnone\r\n") } else { format!("{first};\r\n\t{}\r\n", passed.join(";\r\n\t")) }
 }
 
@@ -1487,6 +1511,12 @@ mod tests {
         assert_eq!(soften_legacy(format!("{cut}{message}").as_bytes(), id, None), None);
         let r = read_auth_results(&RawHeaders::parse(format!("{cut}{message}").as_bytes()), &[id.to_string()]).unwrap();
         assert!(!r.late && r.arrival && r.spf.is_none() && r.dmarc.is_none(), "{r:?}");
+        // Checks the DNS did not answer (review 94 R94-9): SPF, DKIM, DMARC only temporary errors or none.
+        let stamp = |parts: &str| format!("Authentication-Results: {id};\r\n\t{parts}\r\n");
+        assert!(unanswered(&stamp("dkim=none (no signature);\r\n\tspf=temperror smtp.mailfrom=a.example;\r\n\tiprev=pass policy.iprev=203.0.112.9;\r\n\tdmarc=temperror header.from=a.example")));
+        assert!(!unanswered(&stamp("spf=temperror smtp.mailfrom=a.example;\r\n\tdkim=pass header.d=a.example")), "something passed");
+        assert!(!unanswered(&stamp("spf=fail smtp.mailfrom=a.example;\r\n\tdmarc=temperror header.from=a.example")), "a real answer");
+        assert!(!unanswered(&format!("Authentication-Results: {id}; none\r\n")) && !unanswered(&cut));
     }
 
     /// Reading (question 29): what Sioul's newest stamp leaves unsaid comes

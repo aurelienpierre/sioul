@@ -179,6 +179,8 @@ impl Verifier {
         let message = if unfinished { &raw[start..] } else { raw };
         let late = trust::checked_late(&RawHeaders::parse(message), now);
         match timeout(limit, self.results_with(message, true, answers)).await {
+            // Only the DNS's temporary errors on arrival: nothing proven, made again (review 94 R94-9).
+            Ok(Some(header)) if !late && trust::unanswered(&header) => [trust::unfinished_stamp(&self.id).as_bytes(), message].concat(),
             Ok(Some(header)) if late && unfinished => [trust::late_stamp(&header).as_bytes(), raw].concat(),
             Ok(Some(header)) => [self.as_of(message, &header, now).as_bytes(), message].concat(),
             Ok(None) => raw.to_vec(),
@@ -223,6 +225,19 @@ impl Verifier {
     pub fn stamped(&self, raw: &[u8]) -> bool {
         // Checks that did not finish on arrival: not done yet, made again (review 94 R94-2).
         trust::own_stamps(raw, &self.id).0.first().is_some_and(|stamp| !trust::unfinished(stamp))
+    }
+
+    /// Whether a stored message is to be checked at `now`: not stamped yet
+    /// (`stamped`), and, for one whose checks did not finish on arrival, only
+    /// while within `trust::ARRIVAL_WINDOW` of its arrival: past it, it stays
+    /// unproven and no start spends its twenty seconds on it again (review 94
+    /// R94-11: a sender's many messages whose keys never answer).
+    pub fn due(&self, raw: &[u8], now: i64) -> bool {
+        if self.stamped(raw) {
+            return false;
+        }
+        let (stamps, start) = trust::own_stamps(raw, &self.id);
+        stamps.is_empty() || !trust::checked_late(&RawHeaders::parse(&raw[start..]), now)
     }
 
     async fn results(&self, raw: &[u8], whole: bool) -> Option<String> {
@@ -288,8 +303,11 @@ impl Verifier {
         // so DMARC cannot judge it: only its signatures are recorded. Nor has mail
         // handed in from inside the provider, whose way in no line of the provider's
         // says: the line below is its sender's (`trust::boundary`; audit B-1).
-        // SPF and DMARC then said `none` with why, so that no header under your provider's id fills them (R94-3).
-        let Some(e) = entry else { return Some(said_after_tags(&no_way_in(&results.to_header()), &marked, false, tags)) };
+        // No signature on a message read whole: said, so that no header under your provider's id fills DKIM (R94-8).
+        let no_signature = whole && signatures.is_empty();
+        let said = |header: String| if no_signature { first_result(&header, &self.id, &format!("dkim=none {}", trust::NO_SIGNATURE)) } else { header };
+        // SPF, DMARC and ARC then said with why, so that no header under your provider's id fills them (R94-3, R94-8).
+        let Some(e) = entry else { return Some(said_after_tags(&no_way_in(&said(results.to_header()), arc.as_ref().map(|a| a.result())), &marked, false, tags)) };
         let spf = self.authenticator.verify_spf(asked(SpfParameters::verify_mail_from(e.ip, &e.helo, &e.by, &mail_from), answers)).await;
         let spf_domain = if mail_from_domain.is_empty() { e.helo.clone() } else { mail_from_domain };
         let dmarc = self.authenticator.verify_dmarc(asked(DmarcParameters::new(judged, signatures, &spf_domain, &spf), answers)).await;
@@ -309,7 +327,7 @@ impl Verifier {
         if whole || dmarc.result() == DmarcResult::Pass {
             results = results.with_dmarc_result(&dmarc);
         }
-        Some(said_after_tags(&results.to_header(), &marked, dmarc_after, tags))
+        Some(said_after_tags(&said(results.to_header()), &marked, dmarc_after, tags))
     }
 }
 
@@ -318,10 +336,29 @@ impl Verifier {
 /// (`trust::NO_WAY_IN`), so that `read_auth_results` never fills them from a
 /// header under your provider's id, which its sender may have written on
 /// that path (review 94 R94-3): only a signature proves its sender.
-fn no_way_in(header: &str) -> String {
+fn no_way_in(header: &str, arc: Option<&DkimResult>) -> String {
     let body = header.trim_end_matches(['\r', '\n']);
     let body = body.strip_suffix("; none").unwrap_or(body);
-    format!("{body};\r\n\tspf=none {};\r\n\tdmarc=none {}\r\n", trust::NO_WAY_IN, trust::NO_WAY_IN)
+    // Sioul's own ARC result (none for a header block alone), said too: never filled from your
+    // provider's id either (review 94 R94-8).
+    let arc = match arc {
+        Some(DkimResult::Pass) => "pass",
+        Some(DkimResult::Fail(_)) => "fail",
+        Some(DkimResult::Neutral(_)) => "neutral",
+        Some(DkimResult::PermError(_)) => "permerror",
+        Some(DkimResult::TempError(_)) => "temperror",
+        Some(DkimResult::None) | None => "none",
+    };
+    let why = trust::NO_WAY_IN;
+    format!("{body};\r\n\tspf=none {why};\r\n\tdmarc=none {why};\r\n\tarc={arc} {why}\r\n")
+}
+
+/// `header` (`AuthenticationResults::to_header`, under `id`) with `part` as its first result.
+fn first_result(header: &str, id: &str, part: &str) -> String {
+    let head = format!("Authentication-Results: {id}");
+    let rest = header.strip_prefix(&head).unwrap_or(header);
+    let rest = rest.strip_prefix("; none").unwrap_or(rest);
+    format!("{head};\r\n\t{part}{rest}")
 }
 
 /// The time of a check: now, Unix seconds.
@@ -376,15 +413,28 @@ pub fn verify_folder(root: &Path, again: bool) -> Vec<PathBuf> {
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return Vec::new() };
     runtime.block_on(async {
         let mut checked = Vec::new();
+        let mut asked = false;
         for sub in ["new", "cur"] {
             let Ok(entries) = crate::files::read_dir(root.join(sub)) else { continue };
             for path in entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.present_file()) {
                 let Ok(raw) = crate::files::read(&path) else { continue };
+                if !again && !verifier.due(&raw, now()) {
+                    continue;
+                }
+                // Once per run: whether the DNS answers at all, under the sender's domain; offline,
+                // nothing is checked now, so no stamp says only the network's failure (review 94 R94-9).
+                if !asked {
+                    let domain = RawHeaders::parse(&raw).first("From").and_then(|f| f.rsplit_once('@').map(|(_, d)| d.trim_end_matches(['>', ' ']).to_string())).unwrap_or_default();
+                    if !domain.is_empty() {
+                        if !verifier.answers(&domain).await {
+                            return checked;
+                        }
+                        asked = true;
+                    }
+                }
                 let stamped = if again {
                     let Some((stamped, _)) = verifier.restamp_with(&raw, now(), &Answers::default()).await else { continue };
                     stamped
-                } else if verifier.stamped(&raw) {
-                    continue;
                 } else {
                     verifier.stamp(&raw).await
                 };
@@ -785,16 +835,24 @@ mod tests {
             // SPF and DMARC said `none` with why: a header the sender wrote under the provider's id
             // fills neither (review 94 R94-3).
             assert!(stamp.contains("spf=none (no line") && stamp.contains("dmarc=none (no line"), "{stamp}");
-            let planted = format!("Return-Path: <bounce@notif.post.example>\r\n{inside}{written}Authentication-Results: mx.provider.example; spf=pass smtp.mailfrom=notif.post.example; dmarc=pass header.from=notif.post.example\r\n{unsigned}");
+            // Nor DKIM nor ARC: no signature and Sioul's own ARC result are said too (review 94 R94-8).
+            let seals = "ARC-Seal: i=2; a=rsa-sha256; cv=pass; d=provider.example; s=arc; b=AbC=\r\nARC-Seal: i=1; a=rsa-sha256; cv=none; d=provider.example; s=arc; b=AbC=\r\n";
+            let planted = format!(
+                "Return-Path: <bounce@notif.post.example>\r\n{inside}{written}{seals}Authentication-Results: mx.provider.example; spf=pass smtp.mailfrom=notif.post.example; dkim=pass header.d=notif.post.example; dmarc=pass header.from=notif.post.example; arc=pass\r\n{unsigned}"
+            );
             let stamp = verifier.results_with(planted.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
+            assert!(stamp.contains("dkim=none (no signature)") && stamp.contains("arc=") , "{stamp}");
             let read = RawHeaders::parse(format!("{stamp}{planted}").as_bytes());
-            let results = sioul_core::trust::read_auth_results(&read, &[id.clone(), "mx.provider.example".to_string()]);
+            let ids = [id.clone(), "mx.provider.example".to_string()];
+            let results = sioul_core::trust::read_auth_results(&read, &ids);
             assert_ne!(sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0, sioul_core::trust::Trust::Verified, "{inside}: the planted pass fills nothing");
-            assert_eq!(sioul_core::trust::late_stamp(&stamp).matches("(no line").count(), 2, "kept by a late stamp too");
+            assert!(!sioul_core::trust::authenticated(results.as_ref(), &read, &sioul_core::trust::sealers(&ids, &[]), Some("notif.post.example")), "{inside}: nor its ARC");
+            assert_eq!(sioul_core::trust::late_stamp(&stamp).matches("(no line").count(), 3, "kept by a late stamp too");
         }
         let raw = format!("Return-Path: <bounce@notif.post.example>\r\n{written}{unsigned}");
         let stamp = verifier.results_with(raw.as_bytes(), true, &stand_in_dns(spf_pass)).await.unwrap();
         assert!(stamp.contains("spf=pass") && stamp.contains("dmarc=pass"), "the provider's own line: {stamp}");
+        assert!(stamp.contains("dkim=none (no signature)"), "no signature said with a way in too (R94-8): {stamp}");
         assert_eq!(judged(&stamp, &id), sioul_core::trust::Trust::Verified);
     }
 
@@ -835,6 +893,8 @@ mod tests {
         let cut = verifier.stamp_within(&raw, now, &Answers::default(), std::time::Duration::ZERO).await;
         assert!(cut.starts_with(format!("Authentication-Results: {id} {UNFINISHED_COMMENT};").as_bytes()), "{}", String::from_utf8_lossy(&cut[..200]));
         assert!(!verifier.stamped(&cut), "checked again at the next start");
+        // Only within a week of its arrival: past it, it stays unproven, never tried again (review 94 R94-11).
+        assert!(verifier.due(&cut, now) && !verifier.due(&cut, now + 30 * 86_400) && !verifier.due(&raw_stamped_for_due(&verifier, &raw, now).await, now));
         let headers = RawHeaders::parse(&cut);
         let ids = [id.clone()];
         let results = sioul_core::trust::read_auth_results(&headers, &ids);
@@ -849,6 +909,37 @@ mod tests {
         let late = verifier.stamp_with(&cut, now + 30 * 86_400, &stand_in_dns("v=spf1 ip4:203.0.112.9 -all")).await;
         assert_eq!(own_stamps(&late, &id).0.len(), 2, "{}", String::from_utf8_lossy(&late[..400]));
         assert!(verifier.stamped(&late));
+    }
+
+    /// A message checked once, in time: what `due` says is done.
+    async fn raw_stamped_for_due(verifier: &Verifier, raw: &[u8], now: i64) -> Vec<u8> {
+        verifier.stamp_with(raw, now, &stand_in_dns("v=spf1 ip4:203.0.112.9 -all")).await
+    }
+
+    /// Review 94 R94-9: checks the DNS did not answer (temporary errors alone, a captive portal)
+    /// prove nothing of the message: the stamp of checks that did not finish, made again at the
+    /// next start; answered then, its own stamp in its place.
+    #[tokio::test]
+    async fn a_check_the_dns_did_not_answer_is_made_again() {
+        sioul_core::config::stand_ins_only();
+        use sioul_core::trust::{UNFINISHED_COMMENT, own_stamps};
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let raw = format!(
+            "Return-Path: <bounce@notif.post.example>\r\nReceived: from mail.bulk.example (mail.bulk.example [{SENDER_IP}]) by mx.provider.example with ESMTPS; Wed, 04 Nov 2026 09:10:02 +0100\r\n\
+             From: Notices <notification@notif.post.example>\r\nTo: noa@example.org\r\nSubject: Proof of posting\r\nDate: Wed, 04 Nov 2026 09:10:00 +0100\r\n\r\nPosted.\r\n"
+        );
+        let now = sioul_core::trust::arrived_at(&RawHeaders::parse(raw.as_bytes())).unwrap() + 60;
+        let refusing = stand_in_dns("v=spf1 ip4:203.0.112.9 -all");
+        for name in ["notif.post.example.", "_dmarc.notif.post.example."] {
+            refusing.txt.insert(name.into(), Txt::Error(mail_auth::Error::Dns(DnsError::Resolver("refused".into()))), Instant::now());
+        }
+        let cut = verifier.stamp_with(raw.as_bytes(), now, &refusing).await;
+        assert!(cut.starts_with(format!("Authentication-Results: {id} {UNFINISHED_COMMENT};").as_bytes()), "{}", String::from_utf8_lossy(&cut[..300]));
+        assert!(!verifier.stamped(&cut) && verifier.due(&cut, now));
+        let answered = verifier.stamp_with(&cut, now, &stand_in_dns("v=spf1 ip4:203.0.112.9 -all")).await;
+        assert_eq!(own_stamps(&answered, &id).0.len(), 1);
+        assert_eq!(judged_raw(&answered, &id), sioul_core::trust::Trust::Verified);
     }
 
     /// A report your provider's filter made around the original
