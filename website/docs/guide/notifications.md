@@ -473,8 +473,8 @@ On Android, in the card What reaches you now, **Let them through then** on a hel
 
 ## What never notifies {#what-never-notifies}
 
-- Mail in **Set aside** or **Hostile, set aside**: forged, borrowing a name, spam, from a sender you blocked, insults.
-- What your own spam filter flagged or moved, waiting in **Caught by your own spam filter** ([The Porch](porch.md#spam-and-your-own-filter)), on any device, nor on the home screen on Android.
+- Mail in **Spam**, **Forged** or **Hostile, set aside**: spam, from a sender you blocked, forged, borrowing a name, insults.
+- What your own spam filter flagged or moved, waiting in **Spam** too ([The Porch](porch.md#spam-and-your-own-filter)), on any device, nor on the home screen on Android.
 - Mail to your less important accounts; newsletters and mailing lists, unless an exception says they are told; what you send yourself; mail already read elsewhere; the two weeks of mail an address brings when you add it.
 - A code's message, as new mail: the code has its own notification.
 - The evening before an event: the Porch and the agenda show tomorrow's events; the time to leave and the event's own alarms come on the day.

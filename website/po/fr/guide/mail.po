@@ -987,8 +987,8 @@ msgstr "**Ce qu’il fait de chaque avis** : pour ce qu’il trouve **probable
 
 #. item
 #: docs/guide/mail.md:324
-msgid "**Move to spam**: as it arrives, the message goes into its address's Junk folder, **on the server**, where your other mail apps see it too; it waits on the Porch, in **Caught by your own spam filter**, where **Not spam** brings it back to the inbox. Only mail as it arrives: what is in the inbox already stays there, flagged;"
-msgstr "**Déplacer dans les indésirables** : à son arrivée, le courriel va dans le dossier Indésirables de son adresse, **sur le serveur**, où vos autres logiciels de courriel le voient aussi ; il attend sur le Porche, dans **Retenu par votre filtre à indésirables**, où **Pas indésirable** le ramène dans la boîte de réception. Seulement les courriels qui arrivent : ce qui est déjà dans la boîte de réception y reste, signalé ;"
+msgid "**Move to spam**: as it arrives, the message goes into its address's Junk folder, **on the server**, where your other mail apps see it too; it waits on the Porch, in **Spam**, where **Legitimate** brings it back to the inbox. Only mail as it arrives: what is in the inbox already stays there, flagged;"
+msgstr "**Déplacer dans les indésirables** : à son arrivée, le courriel va dans le dossier Indésirables de son adresse, **sur le serveur**, où vos autres logiciels de courriel le voient aussi ; il attend sur le Porche, dans **Indésirables**, où **Légitime** le ramène dans la boîte de réception. Seulement les courriels qui arrivent : ce qui est déjà dans la boîte de réception y reste, signalé ;"
 
 #. item
 #: docs/guide/mail.md:325

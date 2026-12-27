@@ -321,7 +321,7 @@ Under **Your own spam filter**, in the Mail page's ⚙. It judges strangers' mai
 </figure>
 
 - **What it does with each verdict**: for what it finds **probably spam**, **maybe spam** and **probably not spam**, one of three:
-    - **Move to spam**: as it arrives, the message goes into its address's Junk folder, **on the server**, where your other mail apps see it too; it waits on the Porch, in **Caught by your own spam filter**, where **Not spam** brings it back to the inbox. Only mail as it arrives: what is in the inbox already stays there, flagged;
+    - **Move to spam**: as it arrives, the message goes into its address's Junk folder, **on the server**, where your other mail apps see it too; it waits on the Porch, in **Spam**, where **Legitimate** brings it back to the inbox. Only mail as it arrives: what is in the inbox already stays there, flagged;
     - **Flag only**: it stays where it is, marked, and waits there too. Its mark shows in Mail as well: beside its subject in its folder, and in All addresses, where probably spam and maybe spam are under **Spam** and probably not spam stays in the list, marked;
     - **Do nothing**: it goes to its lane, as any message.
 

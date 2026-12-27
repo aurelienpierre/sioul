@@ -1583,13 +1583,13 @@ msgstr "Ce qui n’est jamais notifié"
 
 #. item
 #: docs/guide/notifications.md:476
-msgid "Mail in **Set aside** or **Hostile, set aside**: forged, borrowing a name, spam, from a sender you blocked, insults."
-msgstr "Les courriels de **Mis de côté** ou de **Hostile, mis de côté** : contrefaits, empruntant un nom, indésirables, d’un expéditeur que vous avez bloqué, injurieux."
+msgid "Mail in **Spam**, **Forged** or **Hostile, set aside**: spam, from a sender you blocked, forged, borrowing a name, insults."
+msgstr "Les courriels des sections **Indésirables**, **Usurpations** ou **Hostile, mis de côté** : indésirables, d’un expéditeur que vous avez bloqué, usurpés, empruntant un nom, injurieux."
 
 #. item
 #: docs/guide/notifications.md:477
-msgid "What your own spam filter flagged or moved, waiting in **Caught by your own spam filter** ([The Porch](porch.md#spam-and-your-own-filter)), on any device, nor on the home screen on Android."
-msgstr "Ce que votre propre filtre à indésirables a signalé ou déplacé, en attente dans **Retenu par votre filtre à indésirables** ([Le Porche](porch.md#spam-and-your-own-filter)), sur aucun appareil, ni sur l’écran d’accueil sur Android."
+msgid "What your own spam filter flagged or moved, waiting in **Spam** too ([The Porch](porch.md#spam-and-your-own-filter)), on any device, nor on the home screen on Android."
+msgstr "Ce que votre propre filtre à indésirables a signalé ou déplacé, en attente dans **Indésirables** aussi ([Le Porche](porch.md#spam-and-your-own-filter)), sur aucun appareil, ni sur l’écran d’accueil sur Android."
 
 #. item
 #: docs/guide/notifications.md:478
