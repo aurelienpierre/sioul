@@ -7516,6 +7516,7 @@ sleep-show-doctor = Montrer à un médecin
 sleep-doctor-note = Heures dites par la personne : des heures au lit, pas un sommeil mesuré.
 sleep-changed = Sommeil noté : changé.
 sleep-deleted = Sommeil noté : ligne retirée.
+sleep-set-aside = Un fichier du sommeil noté ne se lisait pas : il a été mis de côté, entier : { $files }.
 agent-sleep-changed = Un agent IA a changé votre sommeil noté ({ $what }), à votre demande.
 need-said-nap = Sieste jusqu’à { $until }.
 need-said-moved = { $name } à { $time }.

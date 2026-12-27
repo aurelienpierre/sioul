@@ -13,7 +13,7 @@ use crate::backend::{QtThread, Shared, json, say, tr};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Serialize;
-use sioul_core::needs::{DayBlock, Days};
+use sioul_core::needs::DayBlock;
 use sioul_core::sleep::{self, Entry, NIGHT};
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ pub(crate) fn noted() -> bool {
 /// its block before and after), put in the record (`sleep::said_from`) when
 /// the record is on. Called on the writer's own thread, right after the days'
 /// file. The id and the entry as it was, for Undo; nothing when nothing went.
-pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>) -> Option<(String, Option<Entry>)> {
+pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>) -> Option<(String, sleep::Before)> {
     if !noted() {
         return None;
     }
@@ -39,17 +39,22 @@ pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&
     }
 }
 
-/// `said` for a change made on the window's thread (a time typed on the
-/// night's card): the record written on a thread of its own.
-pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) {
+/// `said` for a change made on the window's thread (a time typed or dragged
+/// on the night's card): the record written on a thread of its own, none
+/// started when no time said changed. Its handle, for an Undo that must come
+/// after it (`health::drag_need`, review 92 R92-7).
+pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) -> Option<std::thread::JoinHandle<()>> {
+    if was.as_ref().map(|b| (&b.down, &b.up)) == wrote.as_ref().map(|b| (&b.down, &b.up)) {
+        return None;
+    }
     let key = key.to_string();
-    crate::spawn_named("sleep-noted", move || {
+    Some(crate::spawn_named("sleep-noted", move || {
         said(day, &key, was.as_ref(), wrote.as_ref());
-    });
+    }))
 }
 
 /// The record's Undo of `said`: the entry as it was put back.
-pub(crate) fn said_back(back: &Option<(String, Option<Entry>)>) {
+pub(crate) fn said_back(back: &Option<(String, sleep::Before)>) {
     if let Some((id, was)) = back
         && let Err(e) = sleep::put_back_in(&sleep::folder(), id, was.as_ref())
     {
@@ -138,8 +143,10 @@ fn day_words(day: Date) -> String {
 }
 
 /// The view of the record over `period` days ending `today` (`period` one of
-/// `PERIODS`, else the first), from `entries`, in `zone`.
-fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone) -> String {
+/// `PERIODS`, else the first), from `entries`, in `zone`; `aside`: the year
+/// files set aside because they did not read (`sleep::set_aside_in`), said in
+/// one line under the others (review 92 R92-5).
+fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone, aside: &[String]) -> String {
     let period = if PERIODS.contains(&period) { period } else { PERIODS[0] };
     let from = today.checked_sub(jiff::Span::new().days(period - 1)).unwrap_or(today);
     // A line begins at noon: the night of the evening before the first day is in the period's first line's eve.
@@ -179,6 +186,9 @@ fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone) -> Stri
             None => say("sleep-line-naps-count", &[("count", read.naps.to_string())]),
         });
     }
+    if !aside.is_empty() {
+        lines.push(say("sleep-set-aside", &[("files", aside.join(", "))]));
+    }
     json(&View {
         period,
         periods: PERIODS.iter().map(|&p| (p, tr().text(&format!("sleep-period-{p}"), None))).collect(),
@@ -195,7 +205,8 @@ pub(crate) fn view(args: &str) -> String {
     let asked: serde_json::Value = serde_json::from_str(args).unwrap_or_default();
     keep_now();
     let now = jiff::Zoned::now();
-    view_of(&sleep::all_in(&sleep::folder()), asked["period"].as_i64().unwrap_or(PERIODS[0]), now.date(), now.time_zone())
+    let dir = sleep::folder();
+    view_of(&sleep::all_in(&dir), asked["period"].as_i64().unwrap_or(PERIODS[0]), now.date(), now.time_zone(), &sleep::set_aside_in(&dir))
 }
 
 /// A line's card's act (`{"act": "change"|"delete", "id", "field", "value", "view"}`):
@@ -213,7 +224,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
             let _ = crate::asked::ask_said(qt, "sleep-noted", &view_args.clone(), Arc::new(move || view(&view_args)));
         };
         let done = match text("act").as_str() {
-            "delete" => sleep::delete_in(&dir, &Days::default_path(), &id, jiff::Zoned::now().date()).map(|gone| (gone, "sleep-deleted")),
+            // Marked deleted in the record alone; Undo puts its table back (review 92 R92-3).
+            "delete" => sleep::delete_in(&dir, &id).map(|gone| (gone, "sleep-deleted")),
             "change" => sleep::get_in(&dir, &id)
                 .ok_or_else(|| tr().text("thing-gone", None))
                 .and_then(|entry| sleep::typed(&entry, &text("field"), &text("value"), &TimeZone::system()))
@@ -259,7 +271,7 @@ mod tests {
             entry("2026-12-22-night", NIGHT, "2026-12-22T23:35:00+01:00", ""),
             entry("2026-12-22-nap-0", NAP, "2026-12-22T14:20:00+01:00", "2026-12-22T14:45:00+01:00"),
         ];
-        let view: serde_json::Value = serde_json::from_str(&view_of(&entries, 14, today, &zone)).unwrap();
+        let view: serde_json::Value = serde_json::from_str(&view_of(&entries, 14, today, &zone, &[])).unwrap();
         let days: Vec<&str> = view["rows"].as_array().unwrap().iter().map(|r| r["day"].as_str().unwrap()).collect();
         assert_eq!(days, ["2026-12-22", "2026-12-21"], "newest first; the 23rd, nothing said, no line");
         let first = &view["rows"][1]["bars"][0];
@@ -270,9 +282,17 @@ mod tests {
         let lines = view["lines"].as_array().unwrap();
         assert_eq!(lines.len(), 4, "{lines:?}");
         assert_eq!(view["period"], 14);
-        let empty: serde_json::Value = serde_json::from_str(&view_of(&[], 28, today, &zone)).unwrap();
+        let empty: serde_json::Value = serde_json::from_str(&view_of(&[], 28, today, &zone, &[])).unwrap();
         assert_eq!((empty["rows"].as_array().unwrap().len(), empty["lines"].as_array().unwrap().len()), (0, 0), "nothing said: nothing drawn, nothing said");
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&view_of(&[], 5, today, &zone)).unwrap()["period"], 14, "a period not offered: the first");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&view_of(&[], 5, today, &zone, &[])).unwrap()["period"], 14, "a period not offered: the first");
         assert_eq!((length(25), clock(25 * 60 + 30)), (say("sleep-length-minutes", &[("minutes", "25".into())]), "01:30".to_string()));
+        // A change of no time said starts no write (review 92 R92-7: the drag's Undo waits for one only).
+        let lunch = DayBlock { at: "12:40".into(), ..DayBlock::default() };
+        assert!(said_later(today, "meal:1", None, Some(lunch)).is_none());
+        let moved = DayBlock { wake: "08:00".into(), down: "23:10".into(), ..DayBlock::default() };
+        assert!(said_later(today, "sleep", Some(DayBlock { wake: "07:30".into(), ..moved.clone() }), Some(moved)).is_none());
+        // A year's file set aside: said in one line, its name given.
+        let aside: serde_json::Value = serde_json::from_str(&view_of(&[], 14, today, &zone, &["2026.toml.broken-1".to_string()])).unwrap();
+        assert_eq!(aside["lines"], serde_json::json!([say("sleep-set-aside", &[("files", "2026.toml.broken-1".into())])]));
     }
 }

@@ -491,11 +491,13 @@ fn turns_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     turns_at(sharing, memory, now_ms, TURNS_SHARED)
 }
 
-/// The record of sleep (`sioul_core::sleep`, health in the plan H6): each
-/// night and nap said by its id (its day and its block), one entry per
-/// field, so that a bedtime said on one device and a waking said on another
-/// are one entry, and a deletion, the removal of a keyed entry, travels.
-static SLEEP_RULES: Rules = Rules { keyed: &[keyed("sleep", &["id"])], whole: &[], local: &[], next: None };
+/// The record of sleep (`sioul_core::sleep`, health in the plan H6): one
+/// table per night or nap, by its id (its day and its block), each field an
+/// entry of its own as the days' file's (plain rules), so that a bedtime said
+/// on one device and a waking said on another are one entry, a time corrected
+/// on one and a waking filled on another both stay, and a deletion, a mark in
+/// the entry (`gone`), travels as a field (review 92 R92-1, R92-3).
+static SLEEP_RULES: Rules = Rules { keyed: &[], whole: &[], local: &[], next: None };
 
 /// The store of the record of sleep, one file a year (`sleep/<year>.toml`).
 pub const SLEEP: &str = "data/sleep/";

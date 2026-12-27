@@ -1,27 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! The record of sleep (docs/health.md, « Sleep noted »): the nights and the
+//! The record of sleep (docs/health.md, « Sleep noted »): the nights and
 //! naps as the person said them, two times each, lying down and getting up.
 //! Hours in bed, never hours slept; nothing else is kept: no length stored,
 //! no quality, no score, no count, no goal.
 //!
 //! One file a year, `sleep/<year>.toml` of Sioul's own data (the year of the
 //! entry's day), its own format number (`FORMAT`), readable and editable by
-//! hand. An entry is named by its day and its block (`id_of`:
-//! "2026-12-22-night", "2026-12-23-nap-0"), the same on every device, so that
-//! a bedtime said on the phone and a waking said on the computer are one
-//! entry once the sharing brings them together (`sioul_sync::share::SLEEP`,
-//! the health part, each entry by its id).
+//! hand: one table per entry, named by its day and its block (`id_of`:
+//! `[entry."2026-12-22-night"]`, `[entry."2026-12-23-nap-0"]`), its kind and
+//! its day read from that name. The sharing carries it field by field
+//! (`sioul_sync::share::SLEEP`, the health part, plain rules as the days'
+//! file), so that a bedtime said on the phone and a waking said on the
+//! computer are one entry, and a time corrected on one device and a waking
+//! filled on another both stay (review 92 R92-1).
 //!
 //! Written with the statement, right after the days' file, on the
 //! statement's own thread, under the year file's lock (`write_said_in`).
 //! `keep_in` also fills what is missing from the days' file at each exchange
 //! and each reading of the view: it only adds an entry or an empty time,
-//! never changes one, so that a crash between the two writes loses nothing
-//! and a time corrected in the record is never written over. A deletion
-//! (`delete_in`) takes the entry out and clears its times in the days' file
-//! in the same act, so that `keep_in` never brings it back.
+//! never changes one, never fills a time set or cleared in the record itself
+//! (`down_kept`, `up_kept`, R92-6) and never brings back an entry deleted, so
+//! that a crash between the two writes loses nothing and a correction is
+//! never written over. A deletion marks the entry deleted in the record
+//! itself (`gone`, its times cleared), a mark that travels: it touches no
+//! other file, the days' file least of all (the owner's rule: a Delete
+//! removes only the object's own record; R92-3). A new statement for that
+//! night or nap takes the mark off.
+//!
+//! A year's file that does not read (a hand edit cut short) is moved aside
+//! whole by the first writer that meets it, as the days' file is
+//! (`filelock::set_aside_if_unreadable`, review 40 R40-3), then written new;
+//! the view and the agents say the copy set aside (`set_aside_in`, R92-5).
 //!
 //! **What reads it**: the record's view, « Montrer à un médecin », and
 //! agents with the person's own health open. Never the plan, the chain, the
@@ -37,7 +48,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The record's format: 1 from 0.6.1. A file written by a later version says
-/// a higher one; what this version does not know of it is kept as it is.
+/// a higher one and is never written into.
 pub const FORMAT: u32 = 1;
 
 /// An entry's kind: the night that begins on its day's evening.
@@ -51,27 +62,59 @@ const HEADER: &str = "# Your nights and naps, as you said them (Sioul, Health �
 /// One night or one nap, as said: the instants of lying down and getting up,
 /// each with its offset (RFC 3339, `2026-12-22T23:10:00+01:00`), so that a
 /// length reads right through a change of hour or a journey. A time not said
-/// is empty: never filled by the plan nor guessed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+/// is empty: never filled by the plan nor guessed. Its kind and its day are
+/// those its id names.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Entry {
     /// Its day and its block (`id_of`).
     pub id: String,
     /// `NIGHT` or `NAP`.
     pub kind: String,
-    /// The day it belongs to (a night: the evening it begins on, as the days'
-    /// file names it), `2026-12-22`; a bare TOML date in the file.
-    #[serde(serialize_with = "as_datetime", deserialize_with = "text")]
+    /// The day it belongs to (a night: the evening it begins on), `2026-12-22`.
     pub day: String,
     /// Lying down, said; "" not said.
-    #[serde(default, skip_serializing_if = "String::is_empty", serialize_with = "as_datetime", deserialize_with = "text")]
     pub down: String,
     /// Getting up, said; "" not said.
+    pub up: String,
+    /// Lying down set or cleared in the record itself (its view, an agent): the
+    /// days' file never fills it again (`keep_in`).
+    pub down_kept: bool,
+    /// The same for getting up.
+    pub up_kept: bool,
+    /// What a later version writes in an entry, kept as it is.
+    pub later: toml::Table,
+}
+
+/// An entry as its year's file holds it, under its id: each field a value of
+/// its own, so that the sharing carries each apart (R92-1).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Stored {
+    #[serde(default, skip_serializing_if = "String::is_empty", serialize_with = "as_datetime", deserialize_with = "text")]
+    pub down: String,
     #[serde(default, skip_serializing_if = "String::is_empty", serialize_with = "as_datetime", deserialize_with = "text")]
     pub up: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub down_kept: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub up_kept: bool,
+    /// Deleted by the person: hidden everywhere, never filled again from the days'
+    /// file, its times cleared (R92-3). A new statement for it takes the mark off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
     /// What a later version writes in an entry, kept as it is.
     #[serde(flatten)]
     pub later: toml::Table,
 }
+
+impl Stored {
+    /// Nothing left to keep: the table goes.
+    fn is_empty(&self) -> bool {
+        self.down.is_empty() && self.up.is_empty() && !self.gone && !self.down_kept && !self.up_kept && self.later.is_empty()
+    }
+}
+
+/// An entry as it was before a change, for Undo (`put_back_in`): its table, or none.
+pub type Before = Option<Stored>;
 
 /// A date or a date-time as the file holds it, TOML's own or a string, as text.
 fn text<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
@@ -82,8 +125,7 @@ fn text<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     }
 }
 
-/// A date or a date-time written bare, as TOML writes them (`day = 2026-12-22`); one
-/// that does not read as such, as a string.
+/// A date-time written bare, as TOML writes it; one that does not read as such, as a string.
 fn as_datetime<S: Serializer>(when: &str, s: S) -> Result<S::Ok, S::Error> {
     match when.parse::<toml::value::Datetime>() {
         Ok(datetime) => datetime.serialize(s),
@@ -97,8 +139,9 @@ struct Year {
     /// `FORMAT` as written; 0 when a hand-made file says none.
     #[serde(default)]
     format: u32,
-    #[serde(default, rename = "sleep")]
-    entries: Vec<Entry>,
+    /// Each entry by its id.
+    #[serde(default, rename = "entry")]
+    entries: BTreeMap<String, Stored>,
     /// What a later version writes in the file, kept as it is.
     #[serde(flatten)]
     later: toml::Table,
@@ -119,7 +162,7 @@ pub fn id_of(day: Date, key: &str) -> String {
 /// The day and the days' file's key an id names (`id_of` read back).
 fn key_of(id: &str) -> Option<(Date, String)> {
     let day: Date = id.get(..10)?.parse().ok()?;
-    let rest = id.get(11..)?;
+    let rest = id.get(11..).filter(|r| !r.is_empty() && id.as_bytes().get(10) == Some(&b'-'))?;
     let key = if rest == NIGHT {
         "sleep".to_string()
     } else if let Some(n) = rest.strip_prefix("nap-") {
@@ -128,6 +171,24 @@ fn key_of(id: &str) -> Option<(Date, String)> {
         rest.to_string()
     };
     Some((day, key))
+}
+
+/// The entry an id and its table make; none for an entry deleted or an id that does not read.
+fn entry_from(id: &str, stored: &Stored) -> Option<Entry> {
+    if stored.gone {
+        return None;
+    }
+    let (day, key) = key_of(id)?;
+    Some(Entry {
+        id: id.to_string(),
+        kind: if key == "sleep" { NIGHT } else { NAP }.to_string(),
+        day: day.to_string(),
+        down: stored.down.clone(),
+        up: stored.up.clone(),
+        down_kept: stored.down_kept,
+        up_kept: stored.up_kept,
+        later: stored.later.clone(),
+    })
 }
 
 /// The kind of entry a block of the days' file makes: the night, a nap
@@ -166,6 +227,13 @@ fn placed(day: Date, night: bool, time: Time, after: Option<&Zoned>, zone: &Time
     [Some(day), day.tomorrow().ok(), day.tomorrow().ok().and_then(|d| d.tomorrow().ok())].into_iter().flatten().filter_map(at).find(|z| z.timestamp() > base)
 }
 
+/// The instant before which a waking with no bedtime said is not placed: a
+/// night's evening, a nap's day's start.
+fn waking_floor(day: Date, night: bool, zone: &TimeZone) -> Option<Zoned> {
+    let start = day.to_datetime(Time::new(if night { 18 } else { 0 }, 0, 0, 0).unwrap_or(Time::midnight())).to_zoned(zone.clone()).ok()?;
+    start.checked_sub(jiff::Span::new().seconds(1)).ok()
+}
+
 /// The entry a block of the days' file makes from the times said on it
 /// (`down`, `up`, "HH:MM"), placed in `zone`: none for a meal or a block
 /// with neither said.
@@ -173,13 +241,12 @@ pub fn entry_of(day: Date, key: &str, block: &DayBlock, zone: &TimeZone) -> Opti
     let kind = kind_of(key, block)?;
     let night = kind == NIGHT;
     let down = clock_of(&block.down).and_then(|t| placed(day, night, t, None, zone));
-    let evening = day.to_datetime(Time::new(if night { 18 } else { 0 }, 0, 0, 0).unwrap_or(Time::midnight())).to_zoned(zone.clone()).ok();
-    let from = down.clone().or_else(|| evening.and_then(|e| e.checked_sub(jiff::Span::new().seconds(1)).ok()));
+    let from = down.clone().or_else(|| waking_floor(day, night, zone));
     let up = clock_of(&block.up).and_then(|t| placed(day, night, t, from.as_ref(), zone));
     if down.is_none() && up.is_none() {
         return None;
     }
-    Some(Entry { id: id_of(day, key), kind: kind.to_string(), day: day.to_string(), down: down.as_ref().map(moment).unwrap_or_default(), up: up.as_ref().map(moment).unwrap_or_default(), later: toml::Table::new() })
+    Some(Entry { id: id_of(day, key), kind: kind.to_string(), day: day.to_string(), down: down.as_ref().map(moment).unwrap_or_default(), up: up.as_ref().map(moment).unwrap_or_default(), ..Entry::default() })
 }
 
 /// The year file an entry of `day` lives in.
@@ -189,17 +256,16 @@ fn path_of(dir: &Path, day: &str) -> Result<PathBuf, String> {
 }
 
 /// A year's file, to show: none there, or one that does not read, reads empty
-/// (a writer refuses it: `change_year`).
+/// (its first writer sets it aside: `change_year`).
 fn read_year(path: &Path) -> Option<Year> {
     toml::from_str::<Year>(&crate::files::read_to_string(path).ok()?).ok()
 }
 
 /// A year's file written whole beside its place, kept private (health), then
-/// moved: never half a file. Its entries by day, the night first.
+/// moved: never half a file. Its entries by id.
 fn write_year(path: &Path, year: &mut Year) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     year.format = FORMAT;
-    year.entries.sort_by(|a, b| (a.day.as_str(), a.kind != NIGHT, a.id.as_str()).cmp(&(b.day.as_str(), b.kind != NIGHT, b.id.as_str())));
     let text = toml::to_string(&*year).map_err(|e| e.to_string())?;
     let temporary = path.with_extension("toml.new");
     crate::files::write(&temporary, format!("{HEADER}{text}")).map_err(fail)?;
@@ -209,19 +275,28 @@ fn write_year(path: &Path, year: &mut Year) -> Result<(), String> {
 
 /// The entries of `day`'s year changed by `change`, under that file's lock;
 /// written only when something changed. A file there that does not read (a
-/// hand edit cut short) is an error and left byte for byte
-/// (`filelock::load_to_write`); one a newer Sioul wrote (`FORMAT` higher) is
-/// never written into. What `change` returns.
-fn change_year<R>(dir: &Path, day: &str, change: impl FnOnce(&mut Vec<Entry>) -> R) -> Result<R, String> {
+/// hand edit cut short) is moved aside whole first (`<year>.toml.broken-<time>`,
+/// said in the log, and by `set_aside_in` to the view and to agents), then the
+/// change written over an empty one, as the days' file does (R92-5); one a
+/// newer Sioul wrote (`FORMAT` higher) is never written into. What `change`
+/// returns.
+fn change_year<R>(dir: &Path, day: &str, change: impl FnOnce(&mut BTreeMap<String, Stored>) -> R) -> Result<R, String> {
     let path = path_of(dir, day)?;
     crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     crate::filelock::with_lock(&path, || -> Result<R, String> {
-        let mut year: Year = crate::filelock::load_to_write(&path)?;
+        let mut year: Year = match crate::filelock::load_to_write(&path) {
+            Ok(year) => year,
+            Err(why) => match crate::filelock::set_aside_if_unreadable::<Year>(&path, crate::filelock::Form::Toml)? {
+                Some(_) => Year::default(),
+                None => return Err(why),
+            },
+        };
         if year.format > FORMAT {
             return Err(format!("{}: written by a newer Sioul (format {}): nothing was written", path.display(), year.format));
         }
         let before = year.entries.clone();
         let out = change(&mut year.entries);
+        year.entries.retain(|_, stored| !stored.is_empty());
         if year.entries != before {
             write_year(&path, &mut year)?;
         }
@@ -229,28 +304,39 @@ fn change_year<R>(dir: &Path, day: &str, change: impl FnOnce(&mut Vec<Entry>) ->
     })
 }
 
+/// The copies of year files that did not read, set aside (`change_year`), by
+/// their names: said in the view and to agents until the person mends or
+/// removes them.
+pub fn set_aside_in(dir: &Path) -> Vec<String> {
+    let Ok(read) = crate::files::read_dir(dir) else { return Vec::new() };
+    let mut names: Vec<String> = read.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.contains(".toml.broken")).collect();
+    names.sort();
+    names
+}
+
 /// What a statement said, put in the record (« Je vais me coucher », « Je me
 /// lève », a nap begun or ended, a time typed afterwards): `fields` ("down",
 /// "up") of entry `said` as the days' file says them now, an empty one
 /// clearing the record's (back to bed the same night: the night goes on).
-/// The other time stays as the record holds it (corrected there, perhaps).
-/// The entry as it was before, for Undo (`put_back_in`); none: there was none.
-pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Option<Entry>, String> {
+/// The other time stays as the record holds it (corrected there, perhaps). A
+/// statement is new: it takes off the mark of a deletion (the other time then
+/// starts empty) and the mark of a time set in the record for the times it
+/// says. The entry's table as it was before, for Undo (`put_back_in`).
+pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Before, String> {
     change_year(dir, &said.day, |entries| {
-        let was = entries.iter().find(|e| e.id == said.id).cloned();
-        let mut entry = was.clone().unwrap_or_else(|| Entry { up: String::new(), down: String::new(), ..said.clone() });
+        let before = entries.get(&said.id).cloned();
+        let stored = entries.entry(said.id.clone()).or_default();
+        if stored.gone {
+            *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
+        }
         for field in fields {
             match *field {
-                "down" => entry.down = said.down.clone(),
-                "up" => entry.up = said.up.clone(),
+                "down" => (stored.down, stored.down_kept) = (said.down.clone(), false),
+                "up" => (stored.up, stored.up_kept) = (said.up.clone(), false),
                 _ => {}
             }
         }
-        entries.retain(|e| e.id != said.id);
-        if !(entry.down.is_empty() && entry.up.is_empty()) {
-            entries.push(entry);
-        }
-        was
+        before
     })
 }
 
@@ -261,7 +347,7 @@ pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Option
 /// thread: a statement, a time typed on the night's card, an agent's, a
 /// phone's press. Nothing for a meal or when no time changed. The id and
 /// the entry as it was before, for Undo (`put_back_in`).
-pub fn said_from(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>, zone: &TimeZone) -> Result<Option<(String, Option<Entry>)>, String> {
+pub fn said_from(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>, zone: &TimeZone) -> Result<Option<(String, Before)>, String> {
     let empty = DayBlock::default();
     let (before, after) = (was.unwrap_or(&empty), wrote.unwrap_or(&empty));
     let Some(kind) = kind_of(key, after).or_else(|| kind_of(key, before)) else { return Ok(None) };
@@ -297,22 +383,25 @@ pub fn said_between(dir: &Path, before: &Days, after: &Days, zone: &TimeZone) ->
     Ok(written)
 }
 
-/// Entry `id` put back as it was (`was`; none: taken out), under its year
+/// Entry `id` put back as it was (`before`; none: taken out), under its year
 /// file's lock: the Undo of a statement, a change or a deletion.
-pub fn put_back_in(dir: &Path, id: &str, was: Option<&Entry>) -> Result<(), String> {
+pub fn put_back_in(dir: &Path, id: &str, before: Option<&Stored>) -> Result<(), String> {
     let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
-    change_year(dir, &day.to_string(), |entries| {
-        entries.retain(|e| e.id != id);
-        if let Some(was) = was {
-            entries.push(was.clone());
+    change_year(dir, &day.to_string(), |entries| match before {
+        Some(before) => {
+            entries.insert(id.to_string(), before.clone());
+        }
+        None => {
+            entries.remove(id);
         }
     })
 }
 
 /// What is missing from the record, filled from the days' file (each night
 /// and nap with a time said there, `entry_of`): an entry added, or an empty
-/// time filled. Never a time changed, nor a deleted entry brought back (its
-/// deletion cleared its times in the days' file). How many entries changed.
+/// time filled. Never a time changed, never one set or cleared in the record
+/// itself (`down_kept`, `up_kept`), never an entry deleted (`gone`). How many
+/// entries changed.
 pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String> {
     let mut by_year: BTreeMap<PathBuf, Vec<Entry>> = BTreeMap::new();
     for (day, blocks) in &days.0 {
@@ -328,24 +417,20 @@ pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String
         changed += change_year(dir, &day, |entries| {
             let mut n = 0;
             for entry in said {
-                match entries.iter_mut().find(|e| e.id == entry.id) {
-                    Some(kept) => {
-                        let mut filled = false;
-                        if kept.down.is_empty() && !entry.down.is_empty() {
-                            kept.down = entry.down;
-                            filled = true;
-                        }
-                        if kept.up.is_empty() && !entry.up.is_empty() {
-                            kept.up = entry.up;
-                            filled = true;
-                        }
-                        n += usize::from(filled);
-                    }
-                    None => {
-                        entries.push(entry);
-                        n += 1;
-                    }
+                let stored = entries.entry(entry.id.clone()).or_default();
+                if stored.gone {
+                    continue;
                 }
+                let mut filled = false;
+                if stored.down.is_empty() && !stored.down_kept && !entry.down.is_empty() {
+                    stored.down = entry.down;
+                    filled = true;
+                }
+                if stored.up.is_empty() && !stored.up_kept && !entry.up.is_empty() {
+                    stored.up = entry.up;
+                    filled = true;
+                }
+                n += usize::from(filled);
             }
             n
         })?;
@@ -353,34 +438,25 @@ pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String
     Ok(changed)
 }
 
-/// Entry `id` deleted from its year's file, and its times cleared in the
-/// days' file (`days_path`, under its own lock) in the same act, so that
-/// `keep_in` never brings it back; the removal of a keyed entry, which the
-/// sharing carries. Nothing else goes: no note, no other file. The entry as
-/// it was, for Undo; none: there was none.
-pub fn delete_in(dir: &Path, days_path: &Path, id: &str, today: Date) -> Result<Option<Entry>, String> {
-    let (day, key) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
-    let gone = change_year(dir, &day.to_string(), |entries| {
-        let at = entries.iter().position(|e| e.id == id)?;
-        Some(entries.remove(at))
-    })?;
-    if gone.is_some() {
-        Days::change_file(days_path, today, |days| {
-            if days.get(day, &key).is_some_and(|b| !b.down.is_empty() || !b.up.is_empty()) {
-                days.change(day, &key, |b| {
-                    b.down.clear();
-                    b.up.clear();
-                });
-            }
-        })?;
-    }
-    Ok(gone)
+/// Entry `id` deleted by the person: marked deleted in the record itself, its
+/// times cleared (`gone`), a mark that travels and that `keep_in` respects.
+/// Nothing else is touched: no other file, the days' file least of all (the
+/// owner's rule: a Delete removes only the object's own record, R92-3). Its
+/// table as it was, for Undo (`put_back_in`); none: no such entry.
+pub fn delete_in(dir: &Path, id: &str) -> Result<Option<Stored>, String> {
+    let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
+    change_year(dir, &day.to_string(), |entries| {
+        let stored = entries.get_mut(id).filter(|s| !s.gone)?;
+        let before = stored.clone();
+        *stored = Stored { gone: true, later: stored.later.clone(), ..Stored::default() };
+        Some(before)
+    })
 }
 
 /// An instant typed for entry `entry`'s `field` ("down", "up"): a whole one
 /// with its offset (`2026-12-22T23:10:00+01:00`) as it is, or a time on the
 /// clock ("23:10") placed as a statement places it (`entry_of`: lying down
-/// the night's before noon the next morning's; getting up the first such
+/// the night's before noon the next morning; getting up the first such
 /// time after lying down), in `zone`; "" clears it.
 pub fn typed(entry: &Entry, field: &str, value: &str, zone: &TimeZone) -> Result<String, String> {
     let value = value.trim();
@@ -395,8 +471,7 @@ pub fn typed(entry: &Entry, field: &str, value: &str, zone: &TimeZone) -> Result
     let night = entry.kind == NIGHT;
     let placed_at = if field == "up" {
         let down = entry.down.parse::<jiff::Timestamp>().ok().map(|t| t.to_zoned(zone.clone()));
-        let evening = day.to_datetime(Time::new(if night { 18 } else { 0 }, 0, 0, 0).unwrap_or(Time::midnight())).to_zoned(zone.clone()).ok().and_then(|e| e.checked_sub(jiff::Span::new().seconds(1)).ok());
-        placed(day, night, time, down.or(evening).as_ref(), zone)
+        placed(day, night, time, down.or_else(|| waking_floor(day, night, zone)).as_ref(), zone)
     } else {
         placed(day, night, time, None, zone)
     };
@@ -404,11 +479,13 @@ pub fn typed(entry: &Entry, field: &str, value: &str, zone: &TimeZone) -> Result
 }
 
 /// One time of entry `id` changed (`field` "down" or "up"; `value` as
-/// `typed` gives it, "" clearing it): the person's correction in the record's view or
-/// an agent's, asked. Refused: another field, a time that does not read, a
-/// getting up before its lying down, an entry left with no time (that is a
-/// deletion). The entry before and after.
-pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Entry, Entry), String> {
+/// `typed` gives it, "" clearing it): the person's correction in the
+/// record's view or an agent's, asked. Kept as set (`down_kept`, `up_kept`):
+/// the days' file never fills it again, a cleared time included (R92-6).
+/// Refused: another field, a time that does not read, a getting up before
+/// its lying down, an entry left with no time (that is a deletion). The
+/// entry's table before, and the entry after.
+pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Stored, Entry), String> {
     if !matches!(field, "down" | "up") {
         return Err(format!("{field}: an entry's times are “down” and “up”"));
     }
@@ -416,14 +493,14 @@ pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Entr
         return Err(format!("{value}: an instant with its offset, as 2026-12-22T23:10:00+01:00"));
     }
     let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
-    change_year(dir, &day.to_string(), |entries| -> Result<(Entry, Entry), String> {
-        let entry = entries.iter_mut().find(|e| e.id == id).ok_or_else(|| format!("{id}: no such entry"))?;
-        let before = entry.clone();
-        let mut after = entry.clone();
+    change_year(dir, &day.to_string(), |entries| -> Result<(Stored, Entry), String> {
+        let stored = entries.get_mut(id).filter(|s| !s.gone).ok_or_else(|| format!("{id}: no such entry"))?;
+        let before = stored.clone();
+        let mut after = stored.clone();
         if field == "down" {
-            after.down = value.to_string();
+            (after.down, after.down_kept) = (value.to_string(), true);
         } else {
-            after.up = value.to_string();
+            (after.up, after.up_kept) = (value.to_string(), true);
         }
         if after.down.is_empty() && after.up.is_empty() {
             return Err("An entry keeps one time at least: Delete takes it out.".to_string());
@@ -433,13 +510,15 @@ pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Entr
         {
             return Err("Getting up comes after lying down.".to_string());
         }
-        *entry = after.clone();
-        Ok((before, after))
+        *stored = after.clone();
+        let entry = entry_from(id, &after).ok_or_else(|| format!("{id}: not an entry of the record"))?;
+        Ok((before, entry))
     })?
 }
 
 /// A night or a nap added whole (an agent's, asked: one said afterwards):
-/// its id made from its day and block, refused when one is there already.
+/// its id made from its day and block, refused when one is there already
+/// (one deleted may be added again); its times kept as set.
 pub fn add_in(dir: &Path, day: Date, key: &str, kind: &str, down: &str, up: &str) -> Result<Entry, String> {
     if !matches!(kind, NIGHT | NAP) {
         return Err(format!("{kind}: a “night” or a “nap”"));
@@ -458,32 +537,35 @@ pub fn add_in(dir: &Path, day: Date, key: &str, kind: &str, down: &str, up: &str
     {
         return Err("Getting up comes after lying down.".to_string());
     }
-    let entry = Entry { id: id_of(day, key), kind: kind.to_string(), day: day.to_string(), down: down.to_string(), up: up.to_string(), later: toml::Table::new() };
-    change_year(dir, &entry.day, |entries| -> Result<(), String> {
-        if entries.iter().any(|e| e.id == entry.id) {
-            return Err(format!("{}: there is one already; change its times instead", entry.id));
+    let id = id_of(day, key);
+    let stored = Stored { down: down.to_string(), up: up.to_string(), down_kept: !down.is_empty(), up_kept: !up.is_empty(), ..Stored::default() };
+    change_year(dir, &day.to_string(), |entries| -> Result<(), String> {
+        if entries.get(&id).is_some_and(|s| !s.gone) {
+            return Err(format!("{id}: there is one already; change its times instead"));
         }
-        entries.push(entry.clone());
+        entries.insert(id.clone(), stored.clone());
         Ok(())
     })??;
-    Ok(entry)
+    entry_from(&id, &stored).ok_or_else(|| format!("{id}: not an entry of the record"))
 }
 
-/// Every entry kept in `dir`, by day; a year's file that does not read is
-/// passed over (copied aside by `read_year`).
+/// Every entry kept in `dir`, by day, those deleted left out; a year's file
+/// that does not read is passed over here (its first writer sets it aside:
+/// `set_aside_in` then says it).
 pub fn all_in(dir: &Path) -> Vec<Entry> {
     let Ok(read) = crate::files::read_dir(dir) else { return Vec::new() };
     let mut paths: Vec<PathBuf> = read.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
     paths.sort();
-    let mut out: Vec<Entry> = paths.iter().filter_map(|p| read_year(p)).flat_map(|y| y.entries).collect();
+    let mut out: Vec<Entry> = paths.iter().filter_map(|p| read_year(p)).flat_map(|y| y.entries.into_iter().filter_map(|(id, stored)| entry_from(&id, &stored)).collect::<Vec<_>>()).collect();
     out.sort_by(|a, b| (a.day.as_str(), a.kind != NIGHT, a.id.as_str()).cmp(&(b.day.as_str(), b.kind != NIGHT, b.id.as_str())));
     out
 }
 
-/// Entry `id`, as kept.
+/// Entry `id`, as kept; none when deleted or not there.
 pub fn get_in(dir: &Path, id: &str) -> Option<Entry> {
     let (day, _) = key_of(id)?;
-    read_year(&path_of(dir, &day.to_string()).ok()?)?.entries.into_iter().find(|e| e.id == id)
+    let year = read_year(&path_of(dir, &day.to_string()).ok()?)?;
+    entry_from(id, year.entries.get(id)?)
 }
 
 /// The entries whose day is from `from` to `to`, both included.
@@ -599,8 +681,9 @@ mod tests {
         DayBlock { down: down.into(), up: up.into(), ..DayBlock::default() }
     }
 
-    /// The design's file: a night from its evening to the next morning, a nap of its
-    /// day; instants with their offsets; the header and the format first.
+    /// The design's entries: a night from its evening to the next morning, a nap of its day;
+    /// instants with their offsets; the file one table per entry by its id (R92-1), its kind
+    /// and day read from the id, the header and the format first.
     #[test]
     fn an_entry_reads_as_the_days_file_said_it() {
         let night = entry_of(day("2026-12-22"), "sleep", &night("23:10", "07:05"), &zone()).unwrap();
@@ -615,19 +698,23 @@ mod tests {
         assert_eq!(entry_of(day("2026-12-23"), "added-1", &added, &zone()).unwrap().id, "2026-12-23-added-1");
         assert_eq!(entry_of(day("2026-12-23"), "meal:1", &self::night("12:00", "12:30"), &zone()), None, "nothing of meals");
         assert_eq!(entry_of(day("2026-12-23"), "sleep", &DayBlock { at: "23:00".into(), ..DayBlock::default() }, &zone()), None, "nothing said: no line");
-        // Written: the header, the format, a bare date and instants.
         let dir = folder("file");
         write_said_in(&dir, &night, &["down", "up"]).unwrap();
+        write_said_in(&dir, &nap, &["down"]).unwrap();
         let text = crate::files::read_to_string(dir.join("2026.toml")).unwrap();
         assert!(text.starts_with(HEADER), "{text}");
-        assert!(text.contains("format = 1") && text.contains("day = 2026-12-22\n") && text.contains("down = 2026-12-22T23:10:00+01:00"), "{text}");
-        assert_eq!(all_in(&dir), vec![night]);
+        assert!(text.contains("format = 1") && text.contains("[entry.") && text.contains("2026-12-22-night") && text.contains("down = 2026-12-22T23:10:00+01:00"), "one table per entry: {text}");
+        assert!(!text.contains("kind") && !text.contains("day ="), "its kind and day read from its id: {text}");
+        assert_eq!(all_in(&dir), vec![night, nap]);
         assert_eq!(key_of("2026-12-23-nap-0"), Some((day("2026-12-23"), "nap:0".to_string())));
         assert_eq!(key_of("2026-12-22-night"), Some((day("2026-12-22"), "sleep".to_string())));
+        assert_eq!(key_of("2026-12-22night"), None);
+        assert_eq!(key_of("../x"), None);
     }
 
     /// A crash between the days' file and the record: `keep_in` mends it from the days'
-    /// file; it only adds, never changes a time (one corrected in the record stays).
+    /// file; it only adds, never changes a time, never fills one set or cleared in the
+    /// record (R92-6), and keeps a later version's fields.
     #[test]
     fn keep_adds_and_never_changes() {
         let dir = folder("keep");
@@ -641,15 +728,19 @@ mod tests {
         days.change(day("2026-12-22"), "sleep", |b| b.up = "07:05".into());
         assert_eq!(keep_in(&dir, &days, &zone()).unwrap(), 1, "the empty time filled");
         let kept = get_in(&dir, "2026-12-22-night").unwrap();
-        assert_eq!((kept.down.as_str(), kept.up.as_str()), ("2026-12-22T22:50:00+01:00", "2026-12-23T07:05:00+01:00"), "the correction kept");
+        assert_eq!((kept.down.as_str(), kept.up.as_str(), kept.down_kept, kept.up_kept), ("2026-12-22T22:50:00+01:00", "2026-12-23T07:05:00+01:00", true, false), "the correction kept");
         assert_eq!(keep_in(&dir, &days, &zone()).unwrap(), 0, "nothing more");
+        // A waking cleared in the record stays cleared: the days' file still says 07:05.
+        change_in(&dir, "2026-12-22-night", "up", "").unwrap();
+        assert_eq!(keep_in(&dir, &days, &zone()).unwrap(), 0);
+        assert_eq!(get_in(&dir, "2026-12-22-night").unwrap().up, "", "a cleared time is never filled again");
         // A later version's field stays.
         let path = dir.join("2026.toml");
-        let text = crate::files::read_to_string(&path).unwrap().replace("kind = \"night\"", "kind = \"night\"\nawake = 2");
+        let text = crate::files::read_to_string(&path).unwrap().replace("down_kept = true", "down_kept = true\nawake = 2");
         crate::files::write(&path, text).unwrap();
-        keep_in(&dir, &days, &zone()).unwrap();
         change_in(&dir, "2026-12-22-night", "up", "2026-12-23T07:20:00+01:00").unwrap();
         assert!(crate::files::read_to_string(&path).unwrap().contains("awake = 2"));
+        assert_eq!(get_in(&dir, "2026-12-22-night").unwrap().later.get("awake").and_then(toml::Value::as_integer), Some(2));
     }
 
     /// A statement writes the times it said, and only those; Undo puts the entry back.
@@ -660,63 +751,63 @@ mod tests {
         assert_eq!(write_said_in(&dir, &bed, &["down"]).unwrap(), None);
         change_in(&dir, &bed.id, "down", "2026-12-22T22:55:00+01:00").unwrap();
         let up = entry_of(day("2026-12-22"), "sleep", &night("23:10", "07:05"), &zone()).unwrap();
-        let was = write_said_in(&dir, &up, &["up"]).unwrap().unwrap();
+        let was = write_said_in(&dir, &up, &["up"]).unwrap();
         let now = get_in(&dir, &bed.id).unwrap();
         assert_eq!((now.down.as_str(), now.up.as_str()), ("2026-12-22T22:55:00+01:00", "2026-12-23T07:05:00+01:00"), "the bedtime corrected stays");
         // Back to bed: the waking cleared.
         write_said_in(&dir, &entry_of(day("2026-12-22"), "sleep", &night("23:10", ""), &zone()).unwrap(), &["up"]).unwrap();
         assert_eq!(get_in(&dir, &bed.id).unwrap().up, "");
-        put_back_in(&dir, &bed.id, Some(&was)).unwrap();
-        assert_eq!(get_in(&dir, &bed.id).unwrap(), was);
+        put_back_in(&dir, &bed.id, was.as_ref()).unwrap();
+        assert_eq!(get_in(&dir, &bed.id).unwrap().down, "2026-12-22T22:55:00+01:00");
         put_back_in(&dir, &bed.id, None).unwrap();
         assert_eq!(get_in(&dir, &bed.id), None, "the first statement undone: no entry");
     }
 
-    /// A deletion takes the entry out and clears its times in the days' file, so that
-    /// `keep_in` does not bring it back; nothing else of the day changes.
+    /// A deletion marks the entry in the record alone (R92-3): hidden, its times cleared,
+    /// `keep_in` never brings it back, the days' file untouched; Undo puts it back whole;
+    /// a new statement for that night takes the mark off.
     #[test]
     fn a_deletion_does_not_come_back() {
         let dir = folder("delete");
-        let days_path = dir.join("health-days.toml");
-        let today = day("2026-12-23");
-        Days::change_file(&days_path, today, |days| {
-            days.change(day("2026-12-22"), "sleep", |b| {
-                b.down = "23:10".into();
-                b.up = "07:05".into();
-                b.wake = "07:30".into();
-            });
-        })
-        .unwrap();
-        keep_in(&dir, &Days::load(&days_path), &zone()).unwrap();
-        let gone = delete_in(&dir, &days_path, "2026-12-22-night", today).unwrap();
-        assert!(gone.is_some());
-        let days = Days::load(&days_path);
-        let block = days.get(day("2026-12-22"), "sleep").unwrap();
-        assert_eq!((block.down.as_str(), block.up.as_str(), block.wake.as_str()), ("", "", "07:30"), "its times only");
+        let mut days = Days::default();
+        days.change(day("2026-12-22"), "sleep", |b| {
+            b.down = "23:10".into();
+            b.up = "07:05".into();
+        });
+        keep_in(&dir, &days, &zone()).unwrap();
+        let before = delete_in(&dir, "2026-12-22-night").unwrap().expect("there");
+        assert!(all_in(&dir).is_empty() && get_in(&dir, "2026-12-22-night").is_none(), "hidden");
+        let text = crate::files::read_to_string(dir.join("2026.toml")).unwrap();
+        assert!(text.contains("gone = true") && !text.contains("down ="), "a mark in the record, its times cleared: {text}");
         assert_eq!(keep_in(&dir, &days, &zone()).unwrap(), 0);
-        assert!(all_in(&dir).is_empty(), "not brought back");
-        assert_eq!(delete_in(&dir, &days_path, "2026-12-22-night", today).unwrap(), None, "gone already: nothing");
-        put_back_in(&dir, "2026-12-22-night", gone.as_ref()).unwrap();
-        assert_eq!(all_in(&dir).len(), 1, "Undo puts it back");
+        assert!(all_in(&dir).is_empty(), "not brought back from the days' file");
+        assert_eq!(delete_in(&dir, "2026-12-22-night").unwrap(), None, "gone already: nothing");
+        put_back_in(&dir, "2026-12-22-night", Some(&before)).unwrap();
+        assert_eq!(get_in(&dir, "2026-12-22-night").unwrap().up, "2026-12-23T07:05:00+01:00", "Undo puts it back whole");
+        delete_in(&dir, "2026-12-22-night").unwrap();
+        let again = entry_of(day("2026-12-22"), "sleep", &night("23:40", ""), &zone()).unwrap();
+        assert_eq!(write_said_in(&dir, &again, &["down"]).unwrap().map(|s| s.gone), Some(true));
+        let back = get_in(&dir, "2026-12-22-night").unwrap();
+        assert_eq!((back.down.as_str(), back.up.as_str()), ("2026-12-22T23:40:00+01:00", ""), "a new statement: the mark off, the old times gone");
     }
 
-    /// A file that does not read, or a newer Sioul's, is never written over: an error,
-    /// the file left byte for byte.
+    /// A year's file that does not read is moved aside whole and written new, said by
+    /// `set_aside_in` (R92-5); a newer Sioul's is never written into.
     #[test]
-    fn a_file_that_does_not_read_is_never_written_over() {
+    fn a_file_that_does_not_read_is_set_aside() {
         let dir = folder("broken");
         let path = dir.join("2026.toml");
         crate::files::write(&path, "[[sleep]\nbroken").unwrap();
+        assert!(all_in(&dir).is_empty(), "passed over while read");
         let bed = entry_of(day("2026-12-22"), "sleep", &night("23:10", ""), &zone()).unwrap();
-        assert!(write_said_in(&dir, &bed, &["down"]).is_err());
-        assert_eq!(crate::files::read_to_string(&path).unwrap(), "[[sleep]\nbroken");
-        assert!(all_in(&dir).is_empty());
-        crate::filelock::assert_left_whole(&path, || write_said_in(&dir, &bed, &["down"]));
+        assert_eq!(write_said_in(&dir, &bed, &["down"]), Ok(None), "written over an empty one");
+        assert_eq!(all_in(&dir), vec![bed.clone()]);
+        let aside = set_aside_in(&dir);
+        assert_eq!(aside.len(), 1, "{aside:?}");
+        assert_eq!(crate::files::read_to_string(dir.join(&aside[0])).unwrap(), "[[sleep]\nbroken", "moved aside whole, byte for byte");
         crate::files::write(&path, "format = 2\n").unwrap();
         assert!(write_said_in(&dir, &bed, &["down"]).is_err_and(|e| e.contains("newer")));
         assert_eq!(crate::files::read_to_string(&path).unwrap(), "format = 2\n");
-        crate::files::remove_file(&path).unwrap();
-        assert_eq!(write_said_in(&dir, &bed, &["down"]), Ok(None), "a missing file is empty, and written");
     }
 
     /// Every writer of the days' file hands what it changed: the times that changed
@@ -752,7 +843,7 @@ mod tests {
     fn changes_are_checked() {
         let dir = folder("change");
         let added = add_in(&dir, day("2026-12-20"), "sleep", NIGHT, "2026-12-20T23:00:00+01:00", "").unwrap();
-        assert_eq!(added.id, "2026-12-20-night");
+        assert_eq!((added.id.as_str(), added.down_kept, added.up_kept), ("2026-12-20-night", true, false));
         assert!(add_in(&dir, day("2026-12-20"), "sleep", NIGHT, "2026-12-20T23:30:00+01:00", "").is_err(), "one there already");
         assert!(add_in(&dir, day("2026-12-20"), "nap:0", NIGHT, "2026-12-20T14:00:00+01:00", "").is_err(), "a nap's block is no night");
         assert!(change_in(&dir, &added.id, "up", "2026-12-20T22:00:00+01:00").is_err(), "before lying down");
@@ -761,13 +852,16 @@ mod tests {
         assert_eq!(typed(&added, "up", "07:15", &zone()).unwrap(), "2026-12-21T07:15:00+01:00");
         assert_eq!(typed(&added, "down", "00:40", &zone()).unwrap(), "2026-12-21T00:40:00+01:00");
         assert!(typed(&added, "up", "7h", &zone()).is_err());
+        delete_in(&dir, &added.id).unwrap();
+        assert!(change_in(&dir, &added.id, "up", "2026-12-21T07:00:00+01:00").is_err(), "a deleted entry is not changed");
+        assert!(add_in(&dir, day("2026-12-20"), "sleep", NIGHT, "2026-12-20T23:30:00+01:00", "").is_ok(), "one deleted may be added again");
     }
 
     /// The four lines: the middle value and the two ends; a bedtime after midnight
     /// later than one before; no average.
     #[test]
     fn the_period_s_lines_are_middles_and_ends() {
-        let entry = |id: &str, kind: &str, down: &str, up: &str| Entry { id: id.into(), kind: kind.into(), day: id[..10].into(), down: down.into(), up: up.into(), later: toml::Table::new() };
+        let entry = |id: &str, kind: &str, down: &str, up: &str| Entry { id: id.into(), kind: kind.into(), day: id[..10].into(), down: down.into(), up: up.into(), ..Entry::default() };
         let entries = vec![
             entry("2026-12-20-night", NIGHT, "2026-12-20T22:50:00+01:00", "2026-12-21T06:50:00+01:00"),
             entry("2026-12-21-night", NIGHT, "2026-12-22T01:30:00+01:00", "2026-12-22T09:10:00+01:00"),

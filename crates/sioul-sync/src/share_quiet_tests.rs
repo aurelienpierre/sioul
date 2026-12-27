@@ -2045,12 +2045,20 @@ fn the_record_of_sleep_waits_for_a_device_that_has_it() {
     for c in [&desk, &phone] {
         assert_eq!(held(c), one("2026-12-14T23:10:00+01:00", "2026-12-15T07:05:00+01:00"), "{}: one entry", c.id);
     }
-    // Deleted on the phone: gone from both, and the days' file cleared does not bring it back.
-    let days = phone.roots.data.join("health-days.toml");
-    delete_in(&dir(&phone), &days, "2026-12-14-night", jiff::civil::date(2026, 12, 15)).unwrap().expect("there");
+    // A correction on the desk and a later write of the waking on the phone: both stay
+    // (each field travels apart, review 92 R92-1).
+    sioul_core::sleep::change_in(&dir(&desk), "2026-12-14-night", "down", "2026-12-14T22:50:00+01:00").unwrap();
+    write_said_in(&dir(&phone), &night("", "2026-12-15T07:20:00+01:00"), &["up"]).unwrap();
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c), one("2026-12-14T22:50:00+01:00", "2026-12-15T07:20:00+01:00"), "{}: the correction and the waking both", c.id);
+    }
+    // Deleted on the phone: a mark in the record that travels; nothing else written.
+    delete_in(&dir(&phone), "2026-12-14-night").unwrap().expect("there");
     rounds(&mut now);
     for c in [&desk, &phone] {
         assert!(held(c).is_empty(), "{}: the deletion travels", c.id);
+        assert!(!c.roots.data.join("health-days.toml").exists(), "{}: no days' file written by a deletion", c.id);
     }
     let _ = std::fs::remove_dir_all(&base);
 }

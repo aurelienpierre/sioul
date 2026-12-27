@@ -31,6 +31,8 @@ fn entry_json(entry: &Entry) -> Value {
         "day": entry.day,
         "down": entry.down,
         "up": entry.up,
+        "down_kept": entry.down_kept,
+        "up_kept": entry.up_kept,
         "in_bed_minutes": sleep::in_bed(entry),
         "later": entry.later,
     })
@@ -48,19 +50,34 @@ pub fn sleep(s: &Session, args: &Args) -> Result<Answer, String> {
     let today = sioul_core::zone::now().date();
     let to = args.date("to")?.unwrap_or(today);
     let from = args.date("from")?.unwrap_or_else(|| to.checked_sub(jiff::Span::new().days(13)).unwrap_or(to));
-    let entries = sleep::between(&sleep::all_in(&sleep::folder()), from, to);
+    // What the days' file holds and the record lacks, filled first, as the window's view does
+    // (review 92 R92-15); a failure to fill is said, the record read as it is.
+    let dir = sleep::folder();
+    let filled = if s.config.sleep.noted() { sleep::keep_in(&dir, &Days::load(&Days::default_path()), sioul_core::zone::now().time_zone()).err() } else { None };
+    let entries = sleep::between(&sleep::all_in(&dir), from, to);
+    let aside = sleep::set_aside_in(&dir);
     let lines = sleep::lines(&entries);
     let text = if entries.is_empty() {
         format!("Nothing said from {from} to {to}.")
     } else {
         entries.iter().map(|e| format!("{} {} ({}): lying down {}, getting up {}", e.day, e.kind, e.id, if e.down.is_empty() { "not said" } else { e.down.as_str() }, if e.up.is_empty() { "not said" } else { e.up.as_str() })).collect::<Vec<_>>().join("\n")
     };
+    // A year's file that did not read, set aside (review 92 R92-5), and a fill that failed: said.
+    let mut said = vec![text, "Hours in bed as the person said them, not hours slept.".to_string()];
+    if !aside.is_empty() {
+        said.push(format!("A file of the record did not read and was set aside, kept whole: {}.", aside.join(", ")));
+    }
+    if let Some(problem) = &filled {
+        said.push(format!("The record could not be filled from the days' changes: {problem}"));
+    }
     Ok(Answer {
-        text: format!("{text}\nHours in bed as the person said them, not hours slept."),
+        text: said.join("\n"),
         data: json!({
             "from": from.to_string(),
             "to": to.to_string(),
             "noted": s.config.sleep.noted(),
+            "set_aside": aside,
+            "fill_problem": filled,
             "entries": entries.iter().map(entry_json).collect::<Vec<_>>(),
             "lines": {
                 "bed": ranged(lines.bed),
@@ -75,8 +92,8 @@ pub fn sleep(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// `update_sleep`: `add` (a night or a nap said afterwards: `day`, `kind`,
 /// `key` for a nap, `down`, `up`), `change` (`id`, `field` down or up,
-/// `value`, "" clearing it), `delete` (`id`: its entry, and its times in the
-/// days' file, so that it never comes back). A time as an instant with its
+/// `value`, "" clearing it and kept so), `delete` (`id`: marked deleted in the
+/// record alone, never filled again). A time as an instant with its
 /// offset, or as a time on the clock placed as a statement places it. Only
 /// when the person asked; said in the window with Undo.
 pub fn update_sleep(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -118,18 +135,12 @@ pub fn update_sleep(s: &Session, args: &Args) -> Result<Answer, String> {
             super::settings::change_and_say(&path, || sleep::change_in(&dir, &id, &field, &value).map(|(_, after)| done = Some(after)), |_| s.say("agent-sleep-changed", &[("what", id.clone())]))?
         }
         _ => {
-            // Its entry and its times in the days' file, both read before, one Undo for both.
-            let days = Days::default_path();
-            let (before_record, before_days) = (crate::files::read_to_string(&path).ok(), crate::files::read_to_string(&days).ok());
-            let gone = sleep::delete_in(&dir, &days, &id, sioul_core::zone::now().date())?;
-            if gone.is_none() {
+            // Marked deleted in the record alone, nothing else touched (review 92 R92-3); its Undo the record's.
+            done = sleep::get_in(&dir, &id);
+            if done.is_none() {
                 return Err(format!("{id}: no such entry. Nothing was changed."));
             }
-            done = gone;
-            let changes: Vec<sioul_core::agentwrites::FileChange> = [sioul_core::agentwrites::FileChange::of(&path, before_record), sioul_core::agentwrites::FileChange::of(&days, before_days)].into_iter().filter(|c| c.before != c.after).collect();
-            let line = s.say("agent-sleep-changed", &[("what", id.clone())]);
-            super::items::say_in_window(line.clone(), changes);
-            Some(line)
+            super::settings::change_and_say(&path, || sleep::delete_in(&dir, &id).map(drop), |_| s.say("agent-sleep-changed", &[("what", id.clone())]))?
         }
     };
     Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "action": action, "entry": done.as_ref().map(entry_json), "id": if id.is_empty() { done.as_ref().map(|e| e.id.clone()).unwrap_or_default() } else { id }, "changed": said.is_some(), "kinds": [NIGHT, NAP] }) })

@@ -7486,6 +7486,7 @@ sleep-show-doctor = Show to a doctor
 sleep-doctor-note = Hours said by the person: hours in bed, not measured sleep.
 sleep-changed = Sleep noted: changed.
 sleep-deleted = Sleep noted: line deleted.
+sleep-set-aside = A file of sleep noted did not read and was set aside, kept whole: { $files }.
 agent-sleep-changed = An AI agent changed your sleep noted ({ $what }), as you asked.
 need-said-nap = Nap until { $until }.
 need-said-moved = { $name } at { $time }.
