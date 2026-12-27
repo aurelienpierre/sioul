@@ -1690,6 +1690,15 @@ const VIEWS: &[&str] = &["parameters", "porch", "mail", "senders", "accounts", "
 /// the file the setting is kept in, which the sharing takes too. Without
 /// `shown` (a caller that just read the files), `value` as it is.
 pub fn change(config_path: &Path, key: &str, shown: Option<&SettingValue>, value: &SettingValue) -> Result<(), String> {
+    // The notes folder's place, from the window's row or an agent's edit_config alike: never
+    // inside Sioul's own settings, state or cache (a hardening of 27 December 2026: the notes'
+    // tools would reach Sioul's files through it).
+    if key == "case_store"
+        && let SettingValue::Text(text) = value
+        && let Some(why) = notes_root_refused(text)
+    {
+        return Err(why);
+    }
     // A row of attention: only the cells the window changed (`attention::apply_change`).
     if key.starts_with("attention.") || key.starts_with("notify.") {
         return crate::attention::apply_change(config_path, key, shown, value);
@@ -1717,6 +1726,24 @@ pub fn change(config_path: &Path, key: &str, shown: Option<&SettingValue>, value
         };
         apply(config_path, &fresh, key, &value)
     })
+}
+
+/// Why a notes folder at `text` is refused (`change`): inside Sioul's own
+/// settings, state or cache folder (a file of its own there, as the record
+/// of where secrets go, would read as a note). None for any other place,
+/// blank included (none); a notes folder holding Sioul's folders is
+/// allowed, their files kept from what agents take there (`drafts::attachable`).
+pub fn notes_root_refused(text: &str) -> Option<String> {
+    if text.trim().is_empty() {
+        return None;
+    }
+    let resolved = |p: std::path::PathBuf| crate::files::canonicalize(&p).unwrap_or(p);
+    let folder = resolved(crate::config::expand_home(text.trim()));
+    let own = [crate::config::config_dir(), crate::config::state_dir(), crate::config::cache_dir()];
+    own.into_iter()
+        .flat_map(|d| [resolved(d.clone()), d])
+        .any(|d| folder.starts_with(&d))
+        .then(|| format!("case_store: {} lies among Sioul's own settings, state or cache; the notes folder goes elsewhere", folder.display()))
 }
 
 /// A setting's value as the files hold it now: its row's, in whichever view shows it.
@@ -2541,6 +2568,27 @@ mod tests {
     /// shown stays; the one taken out goes; working hours and senders alike;
     /// nothing changed since: the window's list as it sent it, its order kept
     /// (third review, T1, T2 and the sweep of the window's editors).
+    /// A hardening of 27 December 2026: the notes folder is never placed among Sioul's own
+    /// settings, state or cache; anywhere else, as before.
+    #[test]
+    fn the_notes_folder_never_lies_among_sioul_s_own_files() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-notes-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        for refused in [crate::config::state_dir(), crate::config::state_dir().join("notes"), crate::config::config_dir().join("x"), crate::config::cache_dir()] {
+            let asked = SettingValue::Text(refused.display().to_string());
+            assert!(change(&path, "case_store", None, &asked).is_err(), "{}", refused.display());
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "", "nothing written");
+        let elsewhere = dir.join("Notes");
+        assert_eq!(notes_root_refused(&elsewhere.display().to_string()), None);
+        assert_eq!(notes_root_refused(""), None, "none");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_list_changed_from_the_window_keeps_what_arrived_meanwhile() {
         let dir = std::env::temp_dir().join(format!("sioul-change-{}", std::process::id()));
