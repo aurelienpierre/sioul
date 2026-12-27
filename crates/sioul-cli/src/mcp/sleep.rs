@@ -53,7 +53,7 @@ pub fn sleep(s: &Session, args: &Args) -> Result<Answer, String> {
     let text = if entries.is_empty() {
         format!("Nothing said from {from} to {to}.")
     } else {
-        entries.iter().map(|e| format!("{} {} ({}): lying down {}, getting up {}", e.day, e.kind, e.id, if e.down.is_empty() { "not said" } else { &e.down }, if e.up.is_empty() { "not said" } else { &e.up })).collect::<Vec<_>>().join("\n")
+        entries.iter().map(|e| format!("{} {} ({}): lying down {}, getting up {}", e.day, e.kind, e.id, if e.down.is_empty() { "not said" } else { e.down.as_str() }, if e.up.is_empty() { "not said" } else { e.up.as_str() })).collect::<Vec<_>>().join("\n")
     };
     Ok(Answer {
         text: format!("{text}\nHours in bed as the person said them, not hours slept."),

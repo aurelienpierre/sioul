@@ -14,7 +14,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Serialize;
 use sioul_core::needs::{DayBlock, Days};
-use sioul_core::sleep::{self, Entry, NAP, NIGHT};
+use sioul_core::sleep::{self, Entry, NIGHT};
 use std::sync::Arc;
 
 /// Whether the nights and naps said are noted (`[sleep] noted`, Health ⚙): on unless turned off.
@@ -241,6 +241,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sioul_core::sleep::NAP;
 
     fn entry(id: &str, kind: &str, down: &str, up: &str) -> Entry {
         Entry { id: id.into(), kind: kind.into(), day: id[..10].into(), down: down.into(), up: up.into(), ..Entry::default() }
