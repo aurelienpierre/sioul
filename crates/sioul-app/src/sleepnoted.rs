@@ -45,7 +45,9 @@ pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&
 /// started when no time said changed. Its handle, giving what it did, for an
 /// Undo that must come after it (`health::drag_need`, review 92 R92-7).
 pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) -> Option<std::thread::JoinHandle<Option<sleep::Done>>> {
-    if was.as_ref().map(|b| (&b.down, &b.up)) == wrote.as_ref().map(|b| (&b.down, &b.up)) {
+    // No time said changed (a meal, a block added or taken out with none): no write, no thread.
+    let times = |b: &Option<DayBlock>| b.as_ref().map_or((String::new(), String::new()), |b| (b.down.clone(), b.up.clone()));
+    if times(&was) == times(&wrote) {
         return None;
     }
     let key = key.to_string();

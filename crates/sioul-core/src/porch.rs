@@ -4863,11 +4863,12 @@ mod tests {
         let ctx = Context { projects: None, known: &SenderList::default(), senders: &Senders::default(), trusted_ids: &ids, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
         let judged = triage(maildir::read_one(&fake).unwrap(), &ctx);
         assert!(judged.lane != Lane::Forged && !matches!(judged.lane, Lane::Project(_)), "{:?}", judged.lane);
-        // Tied when routes change (text routes): the genuine and the unproven, never the forged or the blocked.
+        // Tied when routes change (text routes): the genuine and the unproven (both failing, and the
+        // forger's own server: m6, m7), never the forged or the blocked.
         let plans = Route { text_contains: vec!["plans attached".into()], ..Route::default() };
         let files: Vec<PathBuf> = (1..=stored).map(|n| root.join("cur").join(format!("{n}.U1-{n}.sioul{}2,S", maildir::INFO))).collect();
         let tied = gate.routed(&[&plans], files.iter().map(PathBuf::as_path));
-        assert_eq!(tied, ["m1@lumen.example.net", "m6@lumen.example.net", "m7@lumen.example.net"]);
+        assert_eq!(tied, ["m1@lumen.example.net", "m6@lumen.example.net", "m7@lumen.example.net", "m8@lumen.example.net"]);
         // A sender route on unproven mail: not tied.
         let by_sender = Route { from_domains: vec!["lumen.example.net".into()], text_contains: vec!["plans attached".into()], ..Route::default() };
         assert_eq!(gate.routed(&[&by_sender], [unproven.as_path(), real.as_path()]), ["m1@lumen.example.net"]);
