@@ -474,6 +474,7 @@ const PAPER_FORM: &[FormRule] = &[
     ("added", ReadOnly, "Stamped when it entered the wallet: one added after its renewal began is not reminded.", ""),
     ("measure", Internal, "The wallet's mark of a kind an older Sioul does not know, beside kind = other: read back into kind.", ""),
     ("unchecked", ReadOnly, "The antivirus's mark: taken off once an antivirus reads its file, or with a new file.", ""),
+    ("other", Internal, "Keys a newer Sioul wrote that this one does not know: kept as they are and written back, never read or changed here.", ""),
 ];
 
 const TIES: &str = "link and unlink tie and untie it.";
@@ -520,6 +521,7 @@ const CONTRACT_FORM: &[FormRule] = &[
     ("every", ReadWrite, "", "year, month, or \"\" when it does not renew on a date."),
     ("notice_days", ReadWrite, "", "0 to 365 days, as the form takes them."),
     ("paper", ReadWrite, "", "A paper of the wallet the agent may see, by its id or address; \"\" for none."),
+    ("other", Internal, "Keys a newer Sioul wrote that this one does not know: kept as they are and written back, never read or changed here.", ""),
 ];
 
 const CONTRACT_FACTS: &[Fact] = &[
