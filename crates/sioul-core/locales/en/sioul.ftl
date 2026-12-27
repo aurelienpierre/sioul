@@ -3770,6 +3770,7 @@ account-signed-in-again = { $account }: signed in with Google again; its mail co
 account-app-password-title = App password for { $account }
 bitwarden-unlock-help-password = Your master password opens the vault here, by Sioul itself; it is not kept, and the vault stays open until you lock it, after the time chosen in Accounts under Password manager, or until Sioul closes.
 bitwarden-new-server = Your vault is now at { $server }, a server your master password was never given to. Unlock again to sign in there.
+bitwarden-new-email = Your vault is now asked for { $email }, an account your master password was never given for. Unlock again to sign in with it.
 bitwarden-server-unconfirmed = Your vault is now at { $server }: unlock it once with your master password to sign in there.
 site-none = No site yet. A secure mailbox (a bank's, a hospital's, the tax office's), a chat, any site you want at hand: logged in once, kept here.
 site-choose = A site, on the left.

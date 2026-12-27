@@ -250,7 +250,8 @@ SafeDialog {
             objectName: "newServer"
             visible: unlock.newServer !== ""
             Layout.fillWidth: true
-            text: unlock.newServer === "" ? "" : unlock.sioul.textWith("bitwarden-new-server", "server", unlock.newServer)
+            // A server, or the vault's e-mail when that is what changed.
+            text: unlock.newServer === "" ? "" : unlock.newServer.indexOf("@") >= 0 ? unlock.sioul.textWith("bitwarden-new-email", "email", unlock.newServer) : unlock.sioul.textWith("bitwarden-new-server", "server", unlock.newServer)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: unlock.theme.warm

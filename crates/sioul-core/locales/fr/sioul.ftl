@@ -3800,6 +3800,7 @@ account-signed-in-again = { $account } : reconnecté avec Google ; ses courr
 account-app-password-title = Mot de passe d’application pour { $account }
 bitwarden-unlock-help-password = Votre mot de passe principal ouvre le coffre ici, par Sioul lui-même ; il n’est pas gardé, et le coffre reste ouvert jusqu’à ce que vous le verrouilliez, après le temps choisi dans Comptes sous Gestionnaire de mots de passe, ou jusqu’à la fermeture de Sioul.
 bitwarden-new-server = Votre coffre est maintenant sur { $server }, un serveur auquel votre mot de passe principal n’a jamais été donné. Déverrouillez de nouveau pour vous y connecter.
+bitwarden-new-email = Votre coffre est maintenant demandé pour { $email }, un compte pour lequel votre mot de passe principal n’a jamais été donné. Déverrouillez de nouveau pour vous y connecter.
 bitwarden-server-unconfirmed = Votre coffre est maintenant sur { $server } : déverrouillez-le une fois avec votre mot de passe principal pour vous y connecter.
 site-none = Pas encore de site. Une messagerie sécurisée (celle d’une banque, d’un hôpital, des impôts), une discussion, tout site à garder sous la main : connecté une fois, gardé ici.
 site-choose = Un site, à gauche.

@@ -501,6 +501,11 @@ fn main() -> ExitCode {
     sioul_core::changes::stamp_for_the_window();
     // The words this program looks for (`words::current`: a server's folder names).
     sioul_core::words::set_current(sioul_core::words::Words::of(&config));
+    // Each secret bound to the servers the settings name, once per device, before any
+    // command (the agents' server among them) reads one or changes a setting (`bound`).
+    if let Err(e) = sioul_sync::bound::migrate(&config) {
+        eprintln!("sioul: {}", e.sentence(&tr, "bound"));
+    }
     let session = Session { tr, config, config_path };
     let result = match cli.command {
         Command::Porch { maildir, open, all } => porch_command(&session, &maildir, open, all),

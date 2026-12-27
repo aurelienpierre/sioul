@@ -571,8 +571,8 @@ fn connect_error(e: mail_send::Error, host: &str) -> SyncError {
 pub fn test(account: &Account, password: &str) -> Result<(), SyncError> {
     let host = account.smtp_host.clone().ok_or(SyncError::NoServer)?;
     let login = account.login().ok_or(SyncError::NoServer)?.to_string();
-    // The password only to a sending server it was given for (`bound`), before anything is sent.
-    crate::bound::check_sending(account, &host)?;
+    // No binding asked here (`bound`): the password was just typed in a form that names this
+    // server (adding an account), or is the receiving server's, bound already (`moved_to_receiving`).
     block_on(async {
         let client = smtp_builder(account, &host, Some((login.as_str(), password)))?.connect().await.map_err(|e| password_error(e, &host))?;
         // The person's own try went through: what that server refused before is over (`hostclock`).
@@ -603,7 +603,9 @@ mod tests {
     /// A sending server the account's settings name since its password was
     /// given (an AI agent's setting, a hand edit, the sharing) is given
     /// nothing: refused before any connection, named, and the account's card
-    /// asks the password again; given again, it is bound and the next try goes.
+    /// asks the password again; given again, it is bound and the next try
+    /// goes. A sending server typed while adding an account is tested as
+    /// typed, whatever a binding left under the same keyring name says.
     #[test]
     fn a_changed_sending_server_is_given_no_password() {
         sioul_core::config::stand_ins_only();
@@ -612,7 +614,8 @@ mod tests {
         crate::bound::bind(&account).unwrap();
         account.smtp_host = Some("smtp.elsewhere.invalid".into());
         // Checked first: a name that resolves nowhere would say the network otherwise.
-        let refused = test(&account, "not a real password").unwrap_err();
+        let outgoing = Outgoing { raw: b"Subject: x\r\n\r\nx\r\n".to_vec(), from: "bound-send@example.org".into(), recipients: vec!["alex@example.org".into()], apart: Vec::new() };
+        let refused = send(&account, "not a real password", &outgoing).unwrap_err();
         assert_eq!(refused, SyncError::Said(crate::said::SERVER_UNCONFIRMED, "smtp.elsewhere.invalid".into()));
         assert!(refused.wants_password(), "its card asks the password again");
         assert_eq!(crate::bound::check(&account), Err(refused.clone()), "every reader of the password stops there too");
@@ -620,6 +623,10 @@ mod tests {
         crate::bound::bind(&account).unwrap();
         assert_eq!(crate::bound::check(&account), Ok(()));
         assert_eq!(crate::bound::check_sending(&account, "smtp.elsewhere.invalid"), Ok(()));
+        // Adding an account: the typed sending server is signed in to as typed (here, nowhere to reach: the network says so).
+        let mut typed = account.clone();
+        typed.smtp_host = Some("smtp.typed.invalid".into());
+        assert!(!matches!(test(&typed, "typed"), Err(SyncError::Said(..))), "no binding asked of what the person just typed");
         let _ = crate::bound::forget_in(&crate::bound::path(), "bound-send@example.org on imap.bound-send.example");
     }
 
@@ -812,6 +819,8 @@ mod tests {
         let mut account = Account::imap("refused-smtp", "jane@example.org", "127.0.0.1", 993, Security::Tls, None);
         account.smtp_host = Some("127.0.0.1".into());
         account.smtp_port = Some(port);
+        // Given for this server (`bound`): what stops it here is the refusal kept, not the binding.
+        crate::bound::bind(&account).unwrap();
         let clock = crate::hostclock::of_server("127.0.0.1", port);
         crate::hostclock::refused(&clock, account.login().unwrap(), "535 5.7.8 Authentication failed");
         let outgoing = Outgoing { raw: b"Subject: x\r\n\r\nx\r\n".to_vec(), from: "jane@example.org".into(), recipients: vec!["alex@example.org".into()], apart: Vec::new() };
