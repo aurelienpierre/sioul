@@ -535,7 +535,7 @@ pub fn read(bytes: &[u8]) -> Result<Feed, Problem> {
     let text = &crate::lines::fold(&foreign);
     drop(foreign);
     // Each event with what it needs, the whole weighed against what came (F7).
-    let objects = match crate::agenda::calendar_objects(text, &|lines: &[String]| stable_uid(lines), crate::agenda::kept_most(bytes.len()), crate::agenda::Came::Outside) {
+    let objects = match crate::agenda::calendar_objects(text, &|lines: &[String]| stable_uid(lines), crate::agenda::kept_most(bytes.len()), crate::agenda::Came::Subscribed) {
         Ok(objects) => objects,
         Err(crate::agenda::FileProblem::NoEvent) => Vec::new(),
         Err(crate::agenda::FileProblem::TooLarge) => return Err(Problem::TooLargeKept),

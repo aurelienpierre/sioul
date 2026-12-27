@@ -608,7 +608,7 @@ fn a_subscribed_calendar_s_sioul_lines_are_not_yours() {
     let own: Vec<String> = crate::lines::unfold(text).into_iter().filter(|l| crate::lines::raw_name(l).starts_with("X-SIOUL-")).map(|l| crate::lines::raw_name(&l)).collect();
     assert_eq!(own, [crate::agenda::ORGANIZER_SEQUENCE.to_string(), crate::agenda::ORGANIZER_DTSTAMP.to_string()], "{text}");
     assert!(text.contains("SUMMARY:Rehearsal"), "the publisher's own lines stay: {text}");
-    // Its alarms are yours to set, never taken in (`agenda::Came::Outside`, as an invitation's).
+    // Its alarms are yours to set, never taken in (`agenda::Came::Subscribed`, as an invitation's).
     assert!(!text.contains("VALARM") && !text.contains("TRIGGER:-PT1H"), "{text}");
 }
 

@@ -4861,28 +4861,30 @@ pub fn stored(text: &str) -> String {
     cut.text()
 }
 
-/// Where a calendar's objects come from (`calendar_objects`).
+/// Where a calendar's objects come from (`calendar_objects`), and so what
+/// is kept of what only the person writes (as of an invitation, `stored`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Came {
-    /// From the outside: a calendar file opened, a calendar subscribed to.
-    /// What only the person writes is left out, as of an invitation
-    /// (`stored`): the sender's lines of Sioul's own (`X-SIOUL-…`), its ties
-    /// to Sioul's things, messages or files, and its alarms.
-    Outside,
-    /// From one of the person's extensions, kept as it came.
+    /// A calendar file opened and added: without the sender's lines of
+    /// Sioul's own (`X-SIOUL-…`) and its ties to Sioul's things, messages or
+    /// files; its alarms kept, shown to the person before it is added.
+    Opened,
+    /// A calendar subscribed to: without those, nor its alarms.
+    Subscribed,
+    /// One of the person's extensions: kept as it came.
     Extension,
 }
 
 /// A calendar's object as it came, METHOD removed (`calendar_objects`: a file
 /// opened, a calendar subscribed to, an extension's), its SEQUENCE kept as
 /// `stored` keeps it; from the outside, without what only the person writes
-/// (`Came::Outside`, a hardening of 27 December 2026).
+/// (`Came`, a hardening of 27 December 2026).
 fn kept_as_sent(text: &str, came: Came) -> String {
-    let outside = came == Came::Outside;
+    let (outside, alarms) = (came != Came::Extension, came != Came::Subscribed);
     let kept: Vec<String> = lines::unfold(text).into_iter().filter(|l| lines::name(l) != "METHOD" && !(outside && senders_own(l))).collect();
     let mut cut = cut(&lines::fold(&kept));
     for event in &mut cut.events {
-        *event = with_organizers_sequence(&if outside { without_alarms(event) } else { event.clone() });
+        *event = with_organizers_sequence(&if alarms { event.clone() } else { without_alarms(event) });
     }
     if cut.events.is_empty() {
         return lines::fold(&kept);
@@ -4990,18 +4992,18 @@ pub struct CalendarFile {
 
 /// Reads a calendar file (`.ics`) opened in Sioul: its events published or
 /// asked (METHOD PUBLISH, REQUEST or none), their clocks as written (a
-/// TZID, UTC, whole days), their UID, summary, place, description and
-/// organizer kept; the sender's alarms, lines of Sioul's own and ties to
-/// Sioul's things, messages or files left out (`Came::Outside`). Nothing in
-/// it is followed: no address fetched, no attachment opened. `zone`: the
-/// time zone shown.
+/// TZID, UTC, whole days), their UID, summary, place, description,
+/// organizer and alarms kept (shown before it is added); the sender's lines
+/// of Sioul's own and ties to Sioul's things, messages or files left out
+/// (`Came::Opened`). Nothing in it is followed: no address fetched, no
+/// attachment opened. `zone`: the time zone shown.
 pub fn calendar_file(bytes: &[u8], zone: &TimeZone) -> Result<CalendarFile, FileProblem> {
     if bytes.len() > FILE_MOST {
         return Err(FileProblem::TooLarge);
     }
     let text = String::from_utf8_lossy(bytes);
     // An event without UID gets one, new at each read.
-    let objects = calendar_objects(&text, &|_: &[String]| format!("{}@sioul", vdir::new_name()), kept_most(bytes.len()), Came::Outside)?;
+    let objects = calendar_objects(&text, &|_: &[String]| format!("{}@sioul", vdir::new_name()), kept_most(bytes.len()), Came::Opened)?;
     let mut out = CalendarFile::default();
     for (uid, object) in objects {
         let Some(edit) = edit_of_text(&object, zone) else { continue };
@@ -5054,9 +5056,9 @@ const HEAD_LINE_MOST: usize = 1000;
 /// opened: a new one; a subscribed calendar: one made from what it says, the
 /// same at each fetch). `most`: the most the objects may weigh together
 /// (`kept_most`), past which none is given (`FileProblem::TooLarge`). What a
-/// calendar file opened and a subscribed calendar read (`Came::Outside`:
-/// without what only the person writes), and an extension's agenda
-/// (`Came::Extension`, as it came).
+/// calendar file opened and a subscribed calendar read (`Came::Opened`,
+/// `Came::Subscribed`: without what only the person writes), and an
+/// extension's agenda (`Came::Extension`, as it came).
 pub fn calendar_objects(text: &str, uid_of: &dyn Fn(&[String]) -> String, most: usize, came: Came) -> Result<Vec<(String, String)>, FileProblem> {
     let text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     let unfolded = lines::unfold(&text);
@@ -5373,7 +5375,7 @@ mod tests {
         // Shown in another zone: its own clock said, its times on it.
         let elsewhere = calendar_file(file.as_bytes(), &TimeZone::UTC).unwrap();
         assert_eq!((elsewhere.events[0].clock.as_str(), elsewhere.events[0].start.as_str()), ("Europe/Paris", "2099-11-04T15:00"));
-        // Recorded: one file, its clock, its organizer, its categories; no METHOD, and none of the sender's alarms (yours to set).
+        // Recorded: one file, its clock, its organizer, its alarms (shown before it is added), its categories; no METHOD.
         let written = read.record(&calendar, &["Travail".into(), "#visio".into()]).unwrap();
         assert_eq!(written.len(), 1);
         assert!(!written[0].1, "new");
@@ -5383,7 +5385,7 @@ mod tests {
             assert!(unfolded.iter().any(|l| l == wanted), "{wanted}:\n{text}");
         }
         assert!(!unfolded.iter().any(|l| lines::name(l) == "METHOD"), "{text}");
-        assert_eq!(unfolded.iter().filter(|l| *l == "BEGIN:VALARM").count(), 0, "{text}");
+        assert_eq!(unfolded.iter().filter(|l| *l == "BEGIN:VALARM").count(), 2, "{text}");
         let back = edit_of(&written[0].0).unwrap();
         assert_eq!((back.title.as_str(), back.start.as_str(), back.end.as_str()), ("Visio de suivi", "2099-11-04T15:00", "2099-11-04T15:15"));
         assert!(event_ref(&text, &written[0].0.display().to_string(), &paris).is_some_and(|e| e.uid == "visio-42@booking.example.org"));
@@ -5397,22 +5399,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
-    /// A hardening of 27 December 2026: a calendar file opened or a calendar
-    /// subscribed to (`Came::Outside`) is kept without what only the person writes:
-    /// the sender's alarms, its lines of Sioul's own, and its ties to Sioul's things,
-    /// messages or files; a tie to a page of the web stays. An extension's agenda
-    /// (`Came::Extension`) keeps them, as it came.
+    /// A hardening of 27 December 2026: a calendar file opened and added
+    /// (`Came::Opened`) is kept without the sender's lines of Sioul's own and its ties
+    /// to Sioul's things, messages or files, its alarms kept (shown to the person
+    /// before it is added); a calendar subscribed to (`Came::Subscribed`) without
+    /// those nor its alarms; a tie to a page of the web stays in both. An extension's
+    /// agenda (`Came::Extension`) keeps everything, as it came.
     #[test]
     fn a_calendar_from_outside_is_kept_without_what_only_the_person_writes() {
         let feed = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Feed//EN\r\nBEGIN:VEVENT\r\nUID:feed-1@example.org\r\nDTSTAMP:20261101T080000Z\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Match\r\nX-SIOUL-REMIND:10\r\nX-SIOUL-LINK:sioul:project/taxes\r\nLINK;VALUE=URI;LINKREL=related:sioul:note/private.md\r\nRELATED-TO:mid:secret@example.org\r\nCONCEPT:file:///home/someone/.ssh/id\r\nREFID:sioul:task/x\r\nLINK;VALUE=URI:https://example.org/match\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         let uid = |_: &[String]| String::new();
-        let outside = calendar_objects(feed, &uid, kept_most(feed.len()), Came::Outside).unwrap();
-        assert_eq!(outside.len(), 1);
-        let kept = &outside[0].1;
-        for gone in ["X-SIOUL-REMIND", "sioul:project/taxes", "sioul:note/private.md", "mid:secret", "file:///", "sioul:task/x", "VALARM", "TRIGGER"] {
+        let ties = ["X-SIOUL-REMIND", "sioul:project/taxes", "sioul:note/private.md", "mid:secret", "file:///", "sioul:task/x"];
+        let subscribed = calendar_objects(feed, &uid, kept_most(feed.len()), Came::Subscribed).unwrap();
+        assert_eq!(subscribed.len(), 1);
+        let kept = &subscribed[0].1;
+        for gone in ties.iter().chain(&["VALARM", "TRIGGER"]) {
             assert!(!kept.contains(gone), "{gone}: {kept}");
         }
         assert!(kept.contains("SUMMARY:Match") && kept.contains("LINK;VALUE=URI:https://example.org/match") && kept.contains("UID:feed-1@example.org"), "the rest as sent: {kept}");
+        let opened = calendar_objects(feed, &uid, kept_most(feed.len()), Came::Opened).unwrap();
+        let kept = &opened[0].1;
+        for gone in ties {
+            assert!(!kept.contains(gone), "{gone}: {kept}");
+        }
+        assert!(kept.contains("BEGIN:VALARM") && kept.contains("TRIGGER:-PT15M") && kept.contains("LINK;VALUE=URI:https://example.org/match"), "an opened file's alarms kept: {kept}");
         let extension = calendar_objects(feed, &uid, kept_most(feed.len()), Came::Extension).unwrap();
         for still in ["X-SIOUL-REMIND:10", "sioul:project/taxes", "BEGIN:VALARM"] {
             assert!(extension[0].1.contains(still), "{still}: an extension's agenda as it came");
@@ -7569,10 +7579,10 @@ mod tests {
         for gone in ["sioul:project/taxes", "TAKEN-BY", "mid:secret", "VALARM", "HOW=RING"] {
             assert!(!updated.contains(gone), "{gone}: {updated}");
         }
-        // An extension's agenda is read as it came (`calendar_objects`, `Came::Extension`); a calendar file
-        // opened or subscribed to (`Came::Outside`) without what only the person writes, as an invitation.
+        // An extension's agenda is read as it came (`calendar_objects`, `Came::Extension`); a calendar
+        // subscribed to (`Came::Subscribed`) without what only the person writes, as an invitation.
         assert!(kept_as_sent(invite, Came::Extension).contains("X-SIOUL-LINK:sioul:project/taxes") && kept_as_sent(invite, Came::Extension).contains("BEGIN:VALARM"));
-        let outside = kept_as_sent(invite, Came::Outside);
+        let outside = kept_as_sent(invite, Came::Subscribed);
         for gone in ["sioul:project/taxes", "TAKEN-BY", "mid:secret", "VALARM", "HOW=RING"] {
             assert!(!outside.contains(gone), "{gone}: {outside}");
         }
