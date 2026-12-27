@@ -25,12 +25,13 @@ pub(crate) fn noted() -> bool {
 /// What a change of the days' file said of a night or a nap (`was`, `wrote`:
 /// its block before and after), put in the record (`sleep::said_from`) when
 /// the record is on. Called on the writer's own thread, right after the days'
-/// file. The id and the entry as it was, for Undo; nothing when nothing went.
-pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>) -> Option<(String, sleep::Before)> {
+/// file. What it did (the entry before and after), for an Undo that compares
+/// (`said_back`); nothing when nothing went.
+pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>) -> Option<sleep::Done> {
     if !noted() {
         return None;
     }
-    match sleep::said_from(&sleep::folder(), day, key, was, wrote, &TimeZone::system()) {
+    match sleep::said_from_seen(&sleep::folder(), day, key, was, wrote, &TimeZone::system()) {
         Ok(back) => back,
         Err(e) => {
             eprintln!("sioul: sleep noted: {e}");
@@ -41,24 +42,29 @@ pub(crate) fn said(day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&
 
 /// `said` for a change made on the window's thread (a time typed or dragged
 /// on the night's card): the record written on a thread of its own, none
-/// started when no time said changed. Its handle, for an Undo that must come
-/// after it (`health::drag_need`, review 92 R92-7).
-pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) -> Option<std::thread::JoinHandle<()>> {
+/// started when no time said changed. Its handle, giving what it did, for an
+/// Undo that must come after it (`health::drag_need`, review 92 R92-7).
+pub(crate) fn said_later(day: Date, key: &str, was: Option<DayBlock>, wrote: Option<DayBlock>) -> Option<std::thread::JoinHandle<Option<sleep::Done>>> {
     if was.as_ref().map(|b| (&b.down, &b.up)) == wrote.as_ref().map(|b| (&b.down, &b.up)) {
         return None;
     }
     let key = key.to_string();
-    Some(crate::spawn_named("sleep-noted", move || {
-        said(day, &key, was.as_ref(), wrote.as_ref());
-    }))
+    Some(crate::spawn_named("sleep-noted", move || said(day, &key, was.as_ref(), wrote.as_ref())))
 }
 
-/// The record's Undo of `said`: the entry as it was put back.
-pub(crate) fn said_back(back: &Option<(String, sleep::Before)>) {
-    if let Some((id, was)) = back
-        && let Err(e) = sleep::put_back_in(&sleep::folder(), id, was.as_ref())
-    {
-        eprintln!("sioul: sleep noted: {e}");
+/// The record's Undo of `said`: the entry put back as it was, only while it
+/// still holds what that write left (`sleep::put_back_if`; review 94 R94-4:
+/// the Undo runs on a thread of its own, and a new statement may have come
+/// since, which stays). What went wrong (« too late » then), else "".
+pub(crate) fn said_back(done: Option<&sleep::Done>) -> String {
+    let Some(done) = done else { return String::new() };
+    match sleep::put_back_if(&sleep::folder(), done) {
+        Ok(true) => String::new(),
+        Ok(false) => tr().text("undo-too-late", None),
+        Err(e) => {
+            eprintln!("sioul: sleep noted: {e}");
+            e
+        }
     }
 }
 
@@ -223,25 +229,26 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
             let view_args = view_args.clone();
             let _ = crate::asked::ask_said(qt, "sleep-noted", &view_args.clone(), Arc::new(move || view(&view_args)));
         };
+        // What each act did (the entry before and after), for an Undo that compares (review 94 R94-4).
         let done = match text("act").as_str() {
             // Marked deleted in the record alone; Undo puts its table back (review 92 R92-3).
-            "delete" => sleep::delete_in(&dir, &id).map(|gone| (gone, "sleep-deleted")),
+            "delete" => sleep::delete_in(&dir, &id).map(|gone| (gone.map(|was| (sleep::deleted(&was), was)), "sleep-deleted")),
             "change" => sleep::get_in(&dir, &id)
                 .ok_or_else(|| tr().text("thing-gone", None))
                 .and_then(|entry| sleep::typed(&entry, &text("field"), &text("value"), &TimeZone::system()))
-                .and_then(|value| sleep::change_in(&dir, &id, &text("field"), &value))
-                .map(|(before, _)| (Some(before), "sleep-changed")),
+                .and_then(|value| sleep::change_in(&dir, &id, &text("field"), &value).map(|(before, _)| (sleep::changed(&before, &text("field"), &value), before)))
+                .map(|(after, before)| (Some((after, before)), "sleep-changed")),
             _ => Err(tr().text("setting-unknown-key", None)),
         };
         match done {
-            Ok((Some(was), line)) => {
+            Ok((Some((after, was)), line)) => {
                 let back_again = again.clone();
-                let back_id = id.clone();
+                let back = sleep::Done { id: id.clone(), before: Some(was), after: Some(after) };
                 crate::mail::offer_back(&qt, &shared, tr().text(line, None), move |qt, shared| {
-                    let (back_again, back_id, was) = (back_again.clone(), back_id.clone(), was.clone());
+                    let (back_again, back) = (back_again.clone(), back.clone());
                     // Put back off the window's thread: the year file's lock is the exchange's too (review 92 R92-16).
                     crate::mail::back_on_its_thread(qt, shared, "sleep-noted", move |qt, _| {
-                        let said = sleep::put_back_in(&sleep::folder(), &back_id, Some(&was)).err().unwrap_or_default();
+                        let said = said_back(Some(&back));
                         back_again(qt);
                         said
                     })

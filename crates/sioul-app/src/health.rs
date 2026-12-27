@@ -4846,15 +4846,15 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
 }
 
 /// A drag's Undo, on its own thread (`drag_need`, `mail::back_on_its_thread`): the
-/// record's write the drag started waited for (`write`), the day put back (`undo_drag`),
-/// then the record taken back with it; the plan and the page made again. What went wrong, else "".
-fn drag_put_back(qt: &QtThread, shared: &Arc<Shared>, write: Option<std::thread::JoinHandle<()>>, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> String {
-    if let Some(write) = write {
-        let _ = write.join();
-    }
-    let problem = undo_drag(&shared.hours, date, key, was, wrote);
+/// record's write the drag started waited for (`write`, giving what it did), the day put
+/// back (`undo_drag`), then the record's entry put back while it still holds what the drag
+/// wrote (`sleepnoted::said_back`: a newer statement stays; review 94 R94-4); the plan and
+/// the page made again. What went wrong, else "".
+fn drag_put_back(qt: &QtThread, shared: &Arc<Shared>, write: Option<std::thread::JoinHandle<Option<sioul_core::sleep::Done>>>, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> String {
+    let done = write.and_then(|write| write.join().ok().flatten());
+    let mut problem = undo_drag(&shared.hours, date, key, was, wrote);
     if problem.is_empty() {
-        crate::sleepnoted::said(date, key, wrote, was);
+        problem = crate::sleepnoted::said_back(done.as_ref());
     }
     crate::work::show_work(qt, shared);
     show_health(qt, shared);
@@ -5260,11 +5260,11 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
         // The day, then the record, put back off the window's thread (review 92 R92-16).
         crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
             let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
-            if matches!(back, Ok(true)) {
-                crate::sleepnoted::said_back(&noted);
-            }
+            // The record's entry put back only while it holds what the statement wrote (review 94 R94-4).
+            let record = if matches!(back, Ok(true)) { crate::sleepnoted::said_back(noted.as_ref()) } else { String::new() };
             meal_said(qt, shared);
-            put_back_said(back)
+            let problem = put_back_said(back);
+            if problem.is_empty() { record } else { problem }
         })
     });
     String::new()
@@ -9675,7 +9675,7 @@ mod tests {
         let undo = drag.split("offer_back(").nth(1).expect("the drag's Undo");
         assert!(undo.contains("back_on_its_thread(") && !undo.contains(".join()") && !undo.contains("undo_drag("), "the drag's Undo hands everything to its thread: {undo}");
         let put_back = body("fn drag_put_back(");
-        let (join, day, record) = (put_back.find(".join()").unwrap(), put_back.find("undo_drag(").unwrap(), put_back.find("sleepnoted::said(").unwrap());
+        let (join, day, record) = (put_back.find(".join()").unwrap(), put_back.find("undo_drag(").unwrap(), put_back.find("sleepnoted::said_back(").unwrap());
         assert!(join < day && day < record, "the record's write waited for, the day put back, then the record");
         for name in ["pub(crate) fn eat_now(", "pub(crate) fn done_eating(", "fn need_written_said("] {
             let undo = body(name).split("offer_back(").nth(1).unwrap().to_string();
@@ -9686,6 +9686,9 @@ mod tests {
         let (queued, spawned, waited) = (helper.find("qt.queue(").unwrap(), helper.find("spawn_named(").unwrap(), helper.find("turn.recv()").unwrap());
         assert!(queued < spawned && spawned < waited, "the turn queued before the thread starts; a problem waits for it");
         let act_undo = include_str!("sleepnoted.rs").split("pub(crate) fn act(").nth(1).unwrap().split("offer_back(").nth(1).unwrap();
-        assert!(act_undo.find("back_on_its_thread(").unwrap() < act_undo.find("put_back_in(").unwrap(), "a line's Undo writes the record on its own thread");
+        assert!(act_undo.find("back_on_its_thread(").unwrap() < act_undo.find("said_back(").unwrap(), "a line's Undo writes the record on its own thread");
+        // Each put-back of the record compares (review 94 R94-4): only `put_back_if`, never an unconditional one.
+        let record = include_str!("sleepnoted.rs").split("#[cfg(test)]").next().unwrap();
+        assert!(record.contains("sleep::put_back_if(") && !record.contains("sleep::put_back_in("), "the record's Undos compare");
     }
 }

@@ -116,6 +116,17 @@ impl Stored {
 /// An entry as it was before a change, for Undo (`put_back_in`): its table, or none.
 pub type Before = Option<Stored>;
 
+/// What one write did to entry `id`: its table before and after it (none:
+/// no table), for an Undo that puts it back only while the entry still holds
+/// what that write left (`put_back_if`; review 94 R94-4: an Undo runs on a
+/// thread of its own, and a new statement may have come since).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    pub id: String,
+    pub before: Before,
+    pub after: Before,
+}
+
 /// A date or a date-time as the file holds it, TOML's own or a string, as text.
 fn text<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     match toml::Value::deserialize(d)? {
@@ -332,6 +343,11 @@ pub fn set_aside_in(dir: &Path) -> Vec<String> {
 /// starts empty) and the mark of a time set in the record for the times it
 /// says. The entry's table as it was before, for Undo (`put_back_in`).
 pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Before, String> {
+    write_said_seen(dir, said, fields).map(|done| done.before)
+}
+
+/// `write_said_in`, the entry before and after it (`Done`).
+pub fn write_said_seen(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Done, String> {
     change_year(dir, &said.day, |entries| {
         let before = entries.get(&said.id).cloned();
         let stored = entries.entry(said.id.clone()).or_default();
@@ -345,7 +361,9 @@ pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Before
                 _ => {}
             }
         }
-        before
+        // As the file keeps it: an entry left with nothing goes (`change_year`).
+        let after = Some(stored.clone()).filter(|s| !s.is_empty());
+        Done { id: said.id.clone(), before, after }
     })
 }
 
@@ -357,6 +375,11 @@ pub fn write_said_in(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Before
 /// phone's press. Nothing for a meal or when no time changed. The id and
 /// the entry as it was before, for Undo (`put_back_in`).
 pub fn said_from(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>, zone: &TimeZone) -> Result<Option<(String, Before)>, String> {
+    said_from_seen(dir, day, key, was, wrote, zone).map(|done| done.map(|done| (done.id, done.before)))
+}
+
+/// `said_from`, the entry before and after the write (`Done`), for an Undo that compares (`put_back_if`).
+pub fn said_from_seen(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote: Option<&DayBlock>, zone: &TimeZone) -> Result<Option<Done>, String> {
     let empty = DayBlock::default();
     let (before, after) = (was.unwrap_or(&empty), wrote.unwrap_or(&empty));
     let Some(kind) = kind_of(key, after).or_else(|| kind_of(key, before)) else { return Ok(None) };
@@ -365,8 +388,7 @@ pub fn said_from(dir: &Path, day: Date, key: &str, was: Option<&DayBlock>, wrote
         return Ok(None);
     }
     let said = entry_of(day, key, after, zone).unwrap_or_else(|| Entry { id: id_of(day, key), kind: kind.to_string(), day: day.to_string(), ..Entry::default() });
-    let back = write_said_in(dir, &said, &fields)?;
-    Ok(Some((said.id, back)))
+    write_said_seen(dir, &said, &fields).map(Some)
 }
 
 /// `said_from` for every night and nap a change of the days' file touched
@@ -404,6 +426,45 @@ pub fn put_back_in(dir: &Path, id: &str, before: Option<&Stored>) -> Result<(), 
             entries.remove(id);
         }
     })
+}
+
+/// An Undo that compares (review 94 R94-4): entry `done.id` put back as it
+/// was before (`done.before`) only while it still holds what that write left
+/// (`done.after`), under its year file's lock; else nothing changes (a new
+/// statement, a correction or another device's word came since, and stays).
+/// Whether it was put back.
+pub fn put_back_if(dir: &Path, done: &Done) -> Result<bool, String> {
+    let (day, _) = key_of(&done.id).ok_or_else(|| format!("{}: not an entry of the record", done.id))?;
+    change_year(dir, &day.to_string(), |entries| {
+        if entries.get(&done.id) != done.after.as_ref() {
+            return false;
+        }
+        match &done.before {
+            Some(before) => {
+                entries.insert(done.id.clone(), before.clone());
+            }
+            None => {
+                entries.remove(&done.id);
+            }
+        }
+        true
+    })
+}
+
+/// Entry `before` as `change_in` leaves it: `field` ("down", "up") set to `value`, kept as set.
+pub fn changed(before: &Stored, field: &str, value: &str) -> Stored {
+    let mut after = before.clone();
+    if field == "down" {
+        (after.down, after.down_kept) = (value.to_string(), true);
+    } else {
+        (after.up, after.up_kept) = (value.to_string(), true);
+    }
+    after
+}
+
+/// Entry `before` as `delete_in` leaves it: marked deleted, its times cleared, a later version's keys kept.
+pub fn deleted(before: &Stored) -> Stored {
+    Stored { gone: true, later: before.later.clone(), ..Stored::default() }
 }
 
 /// What is missing from the record, filled from the days' file (each night
@@ -457,7 +518,7 @@ pub fn delete_in(dir: &Path, id: &str) -> Result<Option<Stored>, String> {
     change_year(dir, &day.to_string(), |entries| {
         let stored = entries.get_mut(id).filter(|s| !s.gone)?;
         let before = stored.clone();
-        *stored = Stored { gone: true, later: stored.later.clone(), ..Stored::default() };
+        *stored = deleted(&before);
         Some(before)
     })
 }
@@ -505,12 +566,7 @@ pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Stor
     change_year(dir, &day.to_string(), |entries| -> Result<(Stored, Entry), String> {
         let stored = entries.get_mut(id).filter(|s| !s.gone).ok_or_else(|| format!("{id}: no such entry"))?;
         let before = stored.clone();
-        let mut after = stored.clone();
-        if field == "down" {
-            (after.down, after.down_kept) = (value.to_string(), true);
-        } else {
-            (after.up, after.up_kept) = (value.to_string(), true);
-        }
+        let after = changed(&before, field, value);
         if after.down.is_empty() && after.up.is_empty() {
             return Err("An entry keeps one time at least: Delete takes it out.".to_string());
         }
@@ -777,6 +833,24 @@ mod tests {
         assert_eq!(get_in(&dir, &bed.id).unwrap().down, "2026-12-22T22:55:00+01:00");
         put_back_in(&dir, &bed.id, None).unwrap();
         assert_eq!(get_in(&dir, &bed.id), None, "the first statement undone: no entry");
+        // An Undo that compares (review 94 R94-4): put back only while the entry holds what its write left.
+        let first = write_said_seen(&dir, &bed, &["down"]).unwrap();
+        assert_eq!((first.before.clone(), first.after.as_ref().map(|s| s.down.clone())), (None, Some(bed.down.clone())));
+        let later = entry_of(day("2026-12-22"), "sleep", &night("23:40", ""), &zone()).unwrap();
+        write_said_in(&dir, &later, &["down"]).unwrap();
+        assert_eq!(put_back_if(&dir, &first), Ok(false), "a newer statement came since: too late");
+        assert_eq!(get_in(&dir, &bed.id).unwrap().down, later.down, "the newer one stays");
+        let newest = write_said_seen(&dir, &bed, &["down"]).unwrap();
+        assert_eq!(put_back_if(&dir, &newest), Ok(true));
+        assert_eq!(get_in(&dir, &bed.id).unwrap().down, later.down, "its own write undone, the one before back");
+        // A correction and a deletion, as the line's card makes them, compared the same way.
+        let before = change_in(&dir, &bed.id, "down", "2026-12-22T22:30:00+01:00").unwrap().0;
+        let corrected = Done { id: bed.id.clone(), before: Some(before.clone()), after: Some(changed(&before, "down", "2026-12-22T22:30:00+01:00")) };
+        let gone = delete_in(&dir, &bed.id).unwrap().unwrap();
+        assert_eq!(put_back_if(&dir, &corrected), Ok(false), "deleted since: the correction's Undo leaves it");
+        assert_eq!(put_back_if(&dir, &Done { id: bed.id.clone(), before: Some(gone.clone()), after: Some(deleted(&gone)) }), Ok(true));
+        assert_eq!(put_back_if(&dir, &corrected), Ok(true), "the deletion undone: the correction's Undo now holds");
+        assert_eq!(get_in(&dir, &bed.id).unwrap().down, later.down);
     }
 
     /// A deletion marks the entry in the record alone (R92-3): hidden, its times cleared,
