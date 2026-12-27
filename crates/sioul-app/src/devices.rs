@@ -182,7 +182,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.background = sioul_sync::share::BACKGROUND_SHARED;
         // It has the store of turns that ended: they travel once every device says so.
         entry.turns = sioul_sync::share::TURNS_MINUTES;
-        entry.sleep = sioul_sync::share::SLEEP_SHARED;
+        // It reads the record of sleep: it travels once every device says so (`share::all_read`).
+        entry.reads.insert(sioul_sync::share::SLEEP_READS.to_string(), sioul_sync::share::SLEEP_SHARED);
         // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
         entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

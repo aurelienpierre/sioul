@@ -253,14 +253,17 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub turns: u32,
-    /// Whether its Sioul has the record of sleep (`share::SLEEP`,
-    /// `sioul_core::sleep`): 1 from a build that has it (0.6.1), 0 from an
-    /// older one, which keeps none. The store travels only once every other
-    /// device that counts says 1 (`share::sleep_shared`), as the turns do. An
-    /// older Sioul reads the entry as before, the field unknown to it passed
-    /// over.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub sleep: u32,
+    /// The stores its Sioul reads, each by its name with the level of its
+    /// shape it keeps (`reads["sleep"] = 1`, `share::SLEEP_SHARED`, from
+    /// 0.6.1): one map for every store that waits for the devices that know
+    /// it (`share::all_read`), in place of one field per store (the sync
+    /// redesign, design §6.1). A store a device does not name here, or an
+    /// entry without the map (an older Sioul), is a store it does not read:
+    /// that store waits. An older Sioul reads the entry as before, the map
+    /// unknown to it passed over. Only the record of sleep is gated through
+    /// it for now; the other stores keep their own fields until the redesign.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub reads: std::collections::BTreeMap<String, u32>,
     /// Whether its Sioul has the stores of your answers kept on every device
     /// (`share::UNSUBSCRIBED`, the lists you left; `share::SET_ASIDE`, the
     /// conflicts set aside): 1 from a build that has them (the sync audit of
@@ -854,6 +857,25 @@ mod tests {
     use sioul_core::config::Config;
     use sioul_core::doses::{Answer, Answered, DoseRecords, SKIPPED, TAKEN};
     use sioul_core::health::{Doubt, HealthState, Peer, doubts_now};
+
+    /// The map of stores read (`Entry::reads`, the sync redesign's one gate): an entry of an
+    /// older Sioul, without it, reads as reading none of them; one with it says each store by
+    /// name, its other fields unchanged; written only when it says something; and an entry
+    /// with a key this version does not know still reads (no `deny_unknown_fields`), as an
+    /// older Sioul reads one with `reads`.
+    #[test]
+    fn the_stores_read_are_one_map_an_older_entry_lacks() {
+        let older: Entry = serde_json::from_str(r#"{"id":"phone","working":true,"turns":2}"#).unwrap();
+        assert!(older.reads.is_empty(), "an older Sioul reads no store of the map");
+        let mut entry = Entry { id: "desk".into(), ..Entry::default() };
+        assert!(!serde_json::to_string(&entry).unwrap().contains("reads"), "nothing said: not written");
+        entry.reads.insert(crate::share::SLEEP_READS.to_string(), crate::share::SLEEP_SHARED);
+        let text = serde_json::to_string(&entry).unwrap();
+        assert!(text.contains(r#""reads":{"sleep":1}"#), "{text}");
+        assert_eq!(serde_json::from_str::<Entry>(&text).unwrap(), entry);
+        let later: Entry = serde_json::from_str(r#"{"id":"tablet","working":false,"reads":{"sleep":1,"later-store":3},"a_later_field":true}"#).unwrap();
+        assert_eq!((later.reads.get("sleep"), later.reads.get("later-store")), (Some(&1), Some(&3)), "a later version's fields pass");
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("sioul-devices-{name}-{}", std::process::id()));

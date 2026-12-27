@@ -1992,11 +1992,13 @@ fn the_turns_wait_for_a_device_that_has_the_store() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The record of sleep (`SLEEP`, health in the plan H6): kept on each device
-/// while one of them has no such store (an older Sioul never holds a record it
-/// would keep waiting, and nothing of it reaches that device); once every
-/// device says it has it, a bedtime said on one and a waking said on the other
-/// are one entry, and an entry deleted on one leaves the other.
+/// The record of sleep (`SLEEP`, health in the plan H6), gated by the one
+/// gate `all_read` on the entry's map `reads`: kept on each device while one
+/// of them has no map (an older Sioul never holds a record it would keep
+/// waiting, and nothing of it reaches that device) or a lower level; once
+/// every device says `reads.sleep = 1`, a bedtime said on one and a waking
+/// said on the other are one entry, and an entry deleted on one leaves the
+/// other.
 #[test]
 fn the_record_of_sleep_waits_for_a_device_that_has_it() {
     use sioul_core::sleep::{Entry, NIGHT, all_in, delete_in, write_said_in};
@@ -2007,7 +2009,7 @@ fn the_record_of_sleep_waits_for_a_device_that_has_it() {
     let mut now = NOW;
     entry(&desk, &folder, &key, |e| {
         e.start(now / 1000);
-        e.sleep = SLEEP_SHARED;
+        e.reads.insert(SLEEP_READS.to_string(), SLEEP_SHARED);
     });
     entry(&phone, &folder, &key, |e| e.start(now / 1000));
     let dir = |c: &Computer| c.roots.data.join("sleep");
@@ -2028,8 +2030,17 @@ fn the_record_of_sleep_waits_for_a_device_that_has_it() {
     let one = |down: &str, up: &str| vec![("2026-12-14-night".to_string(), down.to_string(), up.to_string())];
     assert_eq!(held(&desk), one("2026-12-14T23:10:00+01:00", ""), "the desk keeps its own while the phone has no store");
     assert_eq!(held(&phone), one("", "2026-12-15T07:05:00+01:00"), "nothing travels to a device without the store");
-    // The phone updated: its entry says it has the store; the next exchanges make one entry of both.
-    entry(&phone, &folder, &key, |e| e.sleep = SLEEP_SHARED);
+    // A level below the store's, or another store named: still apart.
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(SLEEP_READS.to_string(), 0);
+        e.reads.insert("turns".to_string(), 9);
+    });
+    rounds(&mut now);
+    assert_eq!(held(&phone), one("", "2026-12-15T07:05:00+01:00"), "the phone at level 0: apart");
+    // The phone updated: its entry says it reads the store; the next exchanges make one entry of both.
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(SLEEP_READS.to_string(), SLEEP_SHARED);
+    });
     rounds(&mut now);
     for c in [&desk, &phone] {
         assert_eq!(held(c), one("2026-12-14T23:10:00+01:00", "2026-12-15T07:05:00+01:00"), "{}: one entry", c.id);
