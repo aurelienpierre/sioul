@@ -1792,6 +1792,32 @@ fn an_agent_reads_and_turns_a_following_preset() {
     let _ = std::fs::remove_file(path);
 }
 
+/// An agent still changes an account's servers through `edit_config` (agents
+/// configure Sioul fully), said with Undo; the account's password then goes
+/// to none of the new ones until the person gives it again in the window
+/// (`sioul_sync::bound`), and Undo brings back the server it was given for.
+#[test]
+fn an_agent_changes_a_server_and_the_password_waits_for_the_person() {
+    use super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-bound.toml");
+    let written = "[[account]]\nid = \"bound\"\nkind = \"imap\"\naddress = \"kim@example.org\"\nhost = \"imap.example.org\"\nsmtp_host = \"smtp.example.org\"\n\n[mcp]\nopen_unsaid = true\n";
+    std::fs::write(&path, written).unwrap();
+    let before = sioul_core::config::Config::load(&path).unwrap();
+    sioul_sync::bound::bind(&before.accounts[0]).unwrap();
+    let s = crate::Session { config: before.clone(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = json!({ "key": "account.bound.smtp_host", "value": "smtp.elsewhere.example" });
+    sections::set_in(&s, &path, &super::tools::Args::of(ask.as_object().unwrap())).unwrap();
+    let after = sioul_core::config::Config::load(&path).unwrap();
+    assert_eq!(after.accounts[0].smtp_host.as_deref(), Some("smtp.elsewhere.example"), "written: no setting taken from agents");
+    assert_eq!(sioul_sync::bound::check(&after.accounts[0]), Err(sioul_sync::SyncError::Said(sioul_sync::said::SERVER_UNCONFIRMED, "smtp.elsewhere.example".into())), "the password waits for the person");
+    assert!(sioul_sync::bound::check_sending(&after.accounts[0], "smtp.elsewhere.example").is_err(), "nothing sent there");
+    assert!(said_about("“account.bound.smtp_host”").put_back(), "Undo puts it back");
+    assert_eq!(sioul_sync::bound::check(&sioul_core::config::Config::load(&path).unwrap().accounts[0]), Ok(()), "the server it was given for");
+    let _ = sioul_sync::bound::forget_in(&sioul_sync::bound::path(), "kim@example.org on imap.example.org");
+}
+
 /// Each mail account's fields for forged mail are read and changed through
 /// `edit_config` (the standing rule of 12 December 2026; review of the
 /// second build, SF8), as every key of an account is since step 6: listed

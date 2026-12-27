@@ -102,6 +102,18 @@ SafeDialog {
             wrapMode: Text.Wrap
             color: dialog.theme.text
         }
+        // Why it is asked, when its last sync said so: a password refused, or a server its
+        // settings name since its password was given, named there; nothing goes to that
+        // server before the password is given again here.
+        Label {
+            objectName: "passwordWhy"
+            visible: dialog.account !== null && !!dialog.account.password_wanted && !!dialog.account.status_error && (dialog.account.status || "") !== ""
+            Layout.fillWidth: true
+            text: dialog.account !== null ? (dialog.account.status || "") : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.warm
+        }
         // The page where the provider makes app passwords, in the system's browser.
         Button {
             visible: dialog.appPassword

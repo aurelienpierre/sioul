@@ -171,6 +171,26 @@ Item {
             verify(openButton().enabled)
         }
 
+        // The vault's server named since the master password was given (by anyone): nothing
+        // was sent there; the dialog names it once, and the next Unlock is the person's word
+        // for it (provider 101, the server named), after which it opens as usual.
+        function test_a_new_server_is_named_once_and_confirmed_by_the_next_unlock() {
+            unlock.tryIt()
+            mock.bitwardenAnswered(1, JSON.stringify({ server: "vault.elsewhere.example" }))
+            compare(unlock.newServer, "vault.elsewhere.example")
+            const line = walk(unlock.contentItem, i => i.objectName === "newServer", [])[0]
+            verify(line.visible, "the new server said")
+            compare(unlockedSpy.count, 0, "not opened")
+            unlock.tryIt()
+            compare(mock.asked[1][0], "unlock")
+            compare(mock.asked[1][2], 101, "the person's word for the server")
+            compare(mock.asked[1][3], "vault.elsewhere.example", "the server named, never another")
+            mock.bitwardenAnswered(2, JSON.stringify({ ok: true }))
+            compare(unlock.newServer, "")
+            compare(unlockedSpy.count, 1)
+            tryCompare(unlock, "visible", false)
+        }
+
         function test_the_code_by_mail_is_sent_and_waited_for() {
             unlock.tryIt()
             mock.bitwardenAnswered(1, JSON.stringify({ factor: [1] }))

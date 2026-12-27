@@ -915,6 +915,37 @@ fn remembered(email: &str) -> String {
     format!("Bitwarden device token for {}", email.trim().to_lowercase())
 }
 
+/// The vault's server, as long as it is the one the master password and
+/// the remembered second step were given for (`sioul_sync::bound`, under
+/// the name `bitwarden <e-mail>`): one named since, by anyone (an agent's
+/// setting, a hand edit, the sharing), is sent nothing until the unlock
+/// dialog has named it once and the person unlocked again (`confirmed`, the
+/// server the dialog named: bound first). Its first unlock binds the server
+/// set then. Err: the answer to give instead (`{"server"}` to name it, or
+/// `{"error"}`). I/O: on Bitwarden's own thread (`bitwarden_later`).
+fn vault_server(config: &sioul_core::config::Config, email: &str, confirmed: Option<&str>) -> Result<bitwarden::Server, serde_json::Value> {
+    let server = bitwarden::Server::of(config.bitwarden.server.as_deref().unwrap_or(""));
+    let (path, name, host) = (sioul_sync::bound::path(), format!("bitwarden {}", email.trim().to_lowercase()), sioul_sync::bound::name_of_url(&server.vault));
+    let problem = |e: sioul_sync::SyncError| serde_json::json!({ "error": e.sentence(tr(), email) });
+    if confirmed.is_some_and(|said| sioul_sync::bound::name(said) == host) {
+        sioul_sync::bound::bind_in(&path, &name, std::slice::from_ref(&host), email).map_err(problem)?;
+    }
+    match sioul_sync::bound::unconfirmed_in(&path, &name, std::slice::from_ref(&host), email).map_err(problem)? {
+        None => Ok(server),
+        Some(host) => Err(serde_json::json!({ "server": host })),
+    }
+}
+
+/// `vault_server` for what cannot confirm a server (a security key alone,
+/// the e-mail's code): the sentence that asks to unlock with the master
+/// password once, naming the new server.
+fn vault_server_said(config: &sioul_core::config::Config, email: &str) -> Result<bitwarden::Server, String> {
+    vault_server(config, email, None).map_err(|answer| match answer.get("server").and_then(|s| s.as_str()) {
+        Some(host) => say("bitwarden-server-unconfirmed", &[("server", host.to_string())]),
+        None => answer.get("error").and_then(|e| e.as_str()).unwrap_or_default().to_string(),
+    })
+}
+
 /// Whether a Bitwarden account is set on this device (Accounts' password manager card).
 pub(crate) fn account_set() -> bool {
     load_config().bitwarden.email.as_deref().is_some_and(|e| !e.trim().is_empty())
@@ -968,12 +999,19 @@ pub(crate) fn bitwarden_later(qt: &QtThread, work: impl FnOnce() -> String + Sen
 
 /// Opens the vault with your master password, and the second step's code
 /// when one was asked (`provider` as Bitwarden numbers them; -1 for none,
-/// 100 for the code of a new device). Returns `{"ok"}`, `{"factor": [providers]}`,
-/// `{"new_device"}` or `{"error"}`. The password is never kept.
+/// 100 for the code of a new device, `CONFIRM_SERVER` with the server the
+/// dialog named as `code`). Returns `{"ok"}`, `{"factor": [providers]}`,
+/// `{"new_device"}`, `{"server"}` (a server named since the master password
+/// was given: nothing sent, the dialog names it) or `{"error"}`. The
+/// password is never kept.
 pub(crate) fn bitwarden_unlock(shared: &Shared, password: &str, provider: i32, code: &str) -> String {
     let config = load_config();
     let Some(email) = config.bitwarden.email.clone().filter(|e| !e.trim().is_empty()) else { return serde_json::json!({ "error": tr().text("bitwarden-missing", None) }).to_string() };
-    let server = bitwarden::Server::of(config.bitwarden.server.as_deref().unwrap_or(""));
+    let server = match vault_server(&config, &email, (provider == CONFIRM_SERVER).then_some(code)) {
+        Ok(server) => server,
+        Err(answer) => return answer.to_string(),
+    };
+    let (provider, code) = if provider == CONFIRM_SERVER { (-1, "") } else { (provider, code) };
     let device = device();
     // The keyring not answering: said, the token kept, never the second step asked again for it.
     let token = match sioul_sync::secret::named(&remembered(&email)) {
@@ -1015,14 +1053,21 @@ pub(crate) fn bitwarden_unlock(shared: &Shared, password: &str, provider: i32, c
 /// The token of a passkey login begun, until the key answers.
 static PASSKEY: Mutex<Option<String>> = Mutex::new(None);
 
+/// The unlock's `provider` that says the person saw the vault's new server
+/// named in the dialog and unlocks there (`code`: that server).
+pub(crate) const CONFIRM_SERVER: i32 = 101;
+
 /// Bitwarden's passkey login begun: the vault's page where the key is asked,
 /// unseen, and the script that asks it there; {"page", "script"} or {"error"}.
 pub(crate) fn bitwarden_passkey_begin() -> String {
     let config = load_config();
-    if config.bitwarden.email.as_deref().is_none_or(|e| e.trim().is_empty()) {
+    let Some(email) = config.bitwarden.email.clone().filter(|e| !e.trim().is_empty()) else {
         return serde_json::json!({ "error": tr().text("bitwarden-missing", None) }).to_string();
-    }
-    let server = bitwarden::Server::of(config.bitwarden.server.as_deref().unwrap_or(""));
+    };
+    let server = match vault_server_said(&config, &email) {
+        Ok(server) => server,
+        Err(said) => return serde_json::json!({ "error": said }).to_string(),
+    };
     match bitwarden::passkey_ask(&server) {
         Ok(ask) => {
             let script = bitwarden::key_script(&ask.options, true);
@@ -1049,7 +1094,10 @@ pub(crate) fn bitwarden_passkey(shared: &Shared, answer: &str) -> String {
     let (Some(token), Some(response)) = (token, answer.get("response")) else { return error(say("bitwarden-key-failed", &[("error", String::new())])) };
     let config = load_config();
     let Some(email) = config.bitwarden.email.clone().filter(|e| !e.trim().is_empty()) else { return error(tr().text("bitwarden-missing", None)) };
-    let server = bitwarden::Server::of(config.bitwarden.server.as_deref().unwrap_or(""));
+    let server = match vault_server_said(&config, &email) {
+        Ok(server) => server,
+        Err(said) => return error(said),
+    };
     let secret = answer.get("secret").and_then(|s| s.as_str()).unwrap_or("");
     let opened = bitwarden::unlock_with_passkey(&server, &device(), &token, &response.to_string(), secret).and_then(|unlocked| {
         // A passkey says whose vault it opens: only the account set in Accounts (the password manager's card).
@@ -1080,7 +1128,10 @@ pub(crate) fn bitwarden_passkey(shared: &Shared, answer: &str) -> String {
 pub(crate) fn bitwarden_send_code(password: &str) -> String {
     let config = load_config();
     let Some(email) = config.bitwarden.email.clone().filter(|e| !e.trim().is_empty()) else { return tr().text("bitwarden-missing", None) };
-    let server = bitwarden::Server::of(config.bitwarden.server.as_deref().unwrap_or(""));
+    let server = match vault_server_said(&config, &email) {
+        Ok(server) => server,
+        Err(said) => return said,
+    };
     match bitwarden::send_email_code(&server, &email, password, &device()) {
         Ok(()) => String::new(),
         Err(bitwarden::Problem::Network(e) | bitwarden::Problem::Refused(e)) => e,
@@ -1296,6 +1347,26 @@ pub(crate) fn bitwarden_lock(shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The vault's server (A-1 hardening): bound at its first unlock; named since (an
+    /// agent's setting, a hand edit, the sharing), nothing goes there, its name comes back
+    /// for the dialog; the person's Unlock naming it binds it; a name the dialog did not
+    /// show binds nothing; the security key and the e-mail's code say it in words.
+    #[test]
+    fn a_vault_s_new_server_waits_for_the_unlock_dialog() {
+        sioul_core::config::stand_ins_only();
+        let email = "bound-vault@example.org";
+        let mut config = sioul_core::config::Config::default();
+        config.bitwarden.email = Some(email.into());
+        assert!(vault_server(&config, email, None).is_ok(), "its first unlock binds bitwarden.com");
+        config.bitwarden.server = Some("https://vault.elsewhere.example".into());
+        assert_eq!(vault_server(&config, email, None).unwrap_err(), serde_json::json!({ "server": "vault.elsewhere.example" }));
+        assert!(vault_server_said(&config, email).unwrap_err().contains("vault.elsewhere.example"), "said with the server's name");
+        assert!(vault_server(&config, email, Some("vault.other.example")).is_err(), "a server the dialog did not name binds nothing");
+        assert_eq!(vault_server(&config, email, Some("vault.elsewhere.example")).map(|s| s.vault), Ok("https://vault.elsewhere.example".to_string()));
+        assert!(vault_server(&config, email, None).is_ok(), "confirmed once");
+        let _ = sioul_sync::bound::forget_in(&sioul_sync::bound::path(), &format!("bitwarden {email}"));
+    }
 
     /// A site taken out by its card unties whom it was opened for first, so that a site made
     /// later under the same id inherits nobody; the site then leaves its file; when that fails,

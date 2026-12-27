@@ -346,6 +346,10 @@ fn with_smtp(account: &Account) -> Result<(Account, bool), SyncError> {
         SyncError::NotFound(domain) => SyncError::Said(crate::said::NO_SENDING_SERVER, domain),
         other => other,
     })?;
+    // Found here from the account's address: its password goes there only when that is the address it was given for (`bound`).
+    if OAuth::of(account).is_none() {
+        crate::bound::found_sending(account, &smtp.host)?;
+    }
     let mut account = account.clone();
     account.smtp_host = Some(smtp.host);
     account.smtp_port = Some(smtp.port);
@@ -436,6 +440,8 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
 /// refused password again, which servers count against every device behind
 /// the address.
 async fn signed_in(account: &Account, host: &str, login: &str, password: &str) -> Result<mail_send::SmtpClient<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>, SyncError> {
+    // The password only to a sending server it was given for (`bound`), before anything is sent.
+    crate::bound::check_sending(account, host)?;
     let clock = crate::hostclock::of_server(host, account.smtp_port_or_default());
     crate::hostclock::may_ask(&clock, Some(login))?;
     match smtp_builder(account, host, Some((login, password)))?.connect().await {
@@ -565,6 +571,8 @@ fn connect_error(e: mail_send::Error, host: &str) -> SyncError {
 pub fn test(account: &Account, password: &str) -> Result<(), SyncError> {
     let host = account.smtp_host.clone().ok_or(SyncError::NoServer)?;
     let login = account.login().ok_or(SyncError::NoServer)?.to_string();
+    // The password only to a sending server it was given for (`bound`), before anything is sent.
+    crate::bound::check_sending(account, &host)?;
     block_on(async {
         let client = smtp_builder(account, &host, Some((login.as_str(), password)))?.connect().await.map_err(|e| password_error(e, &host))?;
         // The person's own try went through: what that server refused before is over (`hostclock`).
@@ -591,6 +599,29 @@ mod tests {
     use super::*;
     use sioul_core::pgp::{Keys, SessionKeys, Unlock};
     use sioul_core::securitykey::{KnownCard, SoftCard, SoftReaders};
+
+    /// A sending server the account's settings name since its password was
+    /// given (an AI agent's setting, a hand edit, the sharing) is given
+    /// nothing: refused before any connection, named, and the account's card
+    /// asks the password again; given again, it is bound and the next try goes.
+    #[test]
+    fn a_changed_sending_server_is_given_no_password() {
+        sioul_core::config::stand_ins_only();
+        let mut account = Account::imap("bound-send", "bound-send@example.org", "imap.bound-send.example", 993, Security::Tls, None);
+        account.smtp_host = Some("smtp.bound-send.example".into());
+        crate::bound::bind(&account).unwrap();
+        account.smtp_host = Some("smtp.elsewhere.invalid".into());
+        // Checked first: a name that resolves nowhere would say the network otherwise.
+        let refused = test(&account, "not a real password").unwrap_err();
+        assert_eq!(refused, SyncError::Said(crate::said::SERVER_UNCONFIRMED, "smtp.elsewhere.invalid".into()));
+        assert!(refused.wants_password(), "its card asks the password again");
+        assert_eq!(crate::bound::check(&account), Err(refused.clone()), "every reader of the password stops there too");
+        // The person gives it again in the window (`secret::save` binds it): it goes there now.
+        crate::bound::bind(&account).unwrap();
+        assert_eq!(crate::bound::check(&account), Ok(()));
+        assert_eq!(crate::bound::check_sending(&account, "smtp.elsewhere.invalid"), Ok(()));
+        let _ = crate::bound::forget_in(&crate::bound::path(), "bound-send@example.org on imap.bound-send.example");
+    }
 
     /// Part 8, 9: an SMTP server standing in for Microsoft's, without TLS:
     /// `535 5.7.3` asks a fresh token, once; `535 5.7.139` (Authenticated

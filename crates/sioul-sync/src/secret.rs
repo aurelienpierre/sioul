@@ -233,7 +233,7 @@ fn held<T>(path: &std::path::Path, wait: std::time::Duration, f: impl FnOnce() -
 }
 
 /// The name an account's password is kept under: `<login> on <server>`.
-fn user_of(account: &Account) -> Result<String, SyncError> {
+pub(crate) fn user_of(account: &Account) -> Result<String, SyncError> {
     let host = account.host.as_deref().ok_or(SyncError::NoServer)?;
     let login = account.login().ok_or(SyncError::NoServer)?;
     Ok(format!("{login} on {host}"))
@@ -289,6 +289,8 @@ pub fn save(account: &Account, password: &str) -> Result<(), SyncError> {
     }
     let (entry, password) = (entry(account)?, password.to_string());
     guarded_write(move || entry.set_password(&password).map_err(|e| SyncError::Keyring(e.to_string())))?;
+    // Given by the person for the servers its account names now: bound to them (`bound`).
+    crate::bound::bind(account)?;
     // A new password: this account's refusals lifted, at each of its servers, and no other account's (`hostclock`).
     crate::hostclock::forgive_account(account);
     Ok(())
@@ -367,8 +369,10 @@ pub fn password(account: &Account) -> Result<String, SyncError> {
     if testing() {
         return Err(SyncError::NoPassword);
     }
-    match read_password(&user_of(account)?) {
-        Ok(password) => Ok(password),
+    let user = user_of(account)?;
+    match read_password(&user) {
+        // Only for the servers it was given for: one its settings name since waits for the person (`bound`).
+        Ok(password) => crate::bound::check_named(&user, account, &[]).map(|()| password),
         Err(keyring::Error::NoEntry) => Err(SyncError::NoPassword),
         Err(e) => Err(SyncError::Keyring(e.to_string())),
     }
@@ -678,6 +682,7 @@ pub fn forget(account: &Account) -> Result<(), SyncError> {
         return Ok(());
     }
     let entry = entry(account)?;
+    let _ = crate::bound::forget_in(&crate::bound::path(), &user_of(account)?);
     match guarded_write(move || Ok::<_, SyncError>(entry.delete_credential()))? {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(SyncError::Keyring(e.to_string())),

@@ -58,6 +58,9 @@ SafeDialog {
     property string problem: ""
     // What was done that you should know ("A code was sent…"); "" for nothing.
     property string note: ""
+    // The vault's server, named since the master password was last given: said
+    // once here, and the next Unlock signs in there (sites.rs, `vault_server`); "" for none.
+    property string newServer: ""
     // The steps Sioul can take, in the order Bitwarden's apps propose them:
     // a security key, a YubiKey's code, an app, e-mail; a recovery code only when chosen.
     readonly property var order: [7, 3, 0, 1, 8]
@@ -86,6 +89,7 @@ SafeDialog {
         unlock.sent = false
         unlock.problem = ""
         unlock.note = ""
+        unlock.newServer = ""
         secret.text = ""
         code.text = ""
         unlock.passkeyFirst = unlock.keyCapable && unlock.sioul.viewFlag("bitwarden-passkey")
@@ -162,13 +166,21 @@ SafeDialog {
             return
         unlock.keyAsk = null
         unlock.problem = ""
-        unlock.ask(unlock.sioul.bitwardenUnlock(secret.text, unlock.provider, code.text), opened => unlock.answer(JSON.parse(opened)))
+        // The new server named: this Unlock is the person's word for it (101).
+        if (unlock.newServer !== "")
+            unlock.ask(unlock.sioul.bitwardenUnlock(secret.text, 101, unlock.newServer), opened => unlock.answer(JSON.parse(opened)))
+        else
+            unlock.ask(unlock.sioul.bitwardenUnlock(secret.text, unlock.provider, code.text), opened => unlock.answer(JSON.parse(opened)))
     }
 
     // What Bitwarden answered: open, a second step to take, a new device's code, or why not.
     function answer(answer) {
         code.text = ""
-        if (answer.ok) {
+        unlock.newServer = answer.server || ""
+        if (answer.server) {
+            unlock.problem = ""
+            secret.forceActiveFocus()
+        } else if (answer.ok) {
             secret.text = ""
             unlock.close()
             unlock.unlocked()
@@ -232,6 +244,16 @@ SafeDialog {
             text: unlock.sioul.text(unlock.keyCapable ? "bitwarden-unlock-help" : "bitwarden-unlock-help-password")
             wrapMode: Text.Wrap
             color: unlock.theme.text
+        }
+        // The vault's new server, named once: nothing was sent there yet.
+        Label {
+            objectName: "newServer"
+            visible: unlock.newServer !== ""
+            Layout.fillWidth: true
+            text: unlock.newServer === "" ? "" : unlock.sioul.textWith("bitwarden-new-server", "server", unlock.newServer)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: unlock.theme.warm
         }
         // The security key alone, when Bitwarden knows it as a passkey: no master password.
         Button {

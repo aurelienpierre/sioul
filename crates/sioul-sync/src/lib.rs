@@ -117,6 +117,7 @@ pub mod android;
 pub mod antivirus;
 pub mod bitwarden;
 pub mod blobs;
+pub mod bound;
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 pub mod bus;
 pub mod calendars;
@@ -339,6 +340,10 @@ pub mod said {
     pub const GONE: &str = "sync-said-gone";
     /// No sending server found for an account's first message (its domain follows).
     pub const NO_SENDING_SERVER: &str = "sync-said-no-sending-server";
+    /// A server the account's password was not given for, named by its settings
+    /// since (its name follows): nothing goes there until the password is given
+    /// again in the window (`bound`).
+    pub const SERVER_UNCONFIRMED: &str = "sync-said-server-unconfirmed";
     /// A search for an address's servers cut short at `discover::WHOLE` (its domain follows).
     pub const SEARCH_SLOW: &str = "sync-said-search-slow";
     /// A message seen on the server only, to be brought here before this act.
@@ -642,7 +647,7 @@ impl SyncError {
     /// Whether a password, given again, can help: none kept here yet, or the
     /// server refused the one kept (or wants an app password).
     pub fn wants_password(&self) -> bool {
-        matches!(self, SyncError::NoPassword | SyncError::Login(_) | SyncError::AppPassword(..))
+        matches!(self, SyncError::NoPassword | SyncError::Login(_) | SyncError::AppPassword(..)) || matches!(self, SyncError::Said(id, _) if *id == said::SERVER_UNCONFIRMED)
     }
 
     /// The sentence, in your language: "home: the server cannot be reached (timed out)."

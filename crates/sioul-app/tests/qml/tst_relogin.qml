@@ -230,6 +230,27 @@ Item {
             tryCompare(dialog, "visible", false, 2000)
         }
 
+        // A server its settings name since its password was given (by anyone): the dialog
+        // that asks the password again names it, from the account's line.
+        function test_the_password_s_dialog_names_a_server_never_confirmed() {
+            const line = "home: its settings now name another server, smtp.elsewhere.example, which its password was never given for, so nothing went there."
+            show([account("home", "imap.example.org", "", line, true, true)])
+            shown("passwordButton")[0].clicked()
+            const dialog = walk(page, i => i instanceof Loader && i.item instanceof AccountPassword, [])[0].item
+            tryCompare(dialog, "opened", true, 2000)
+            const why = named(dialog.contentItem, "passwordWhy")[0]
+            verify(why.visible && why.text.indexOf("smtp.elsewhere.example") >= 0, "the new server named")
+            dialog.close()
+            tryCompare(dialog, "visible", false, 2000)
+            // Synced, nothing wanted: no such line.
+            show([account("home", "imap.example.org", "", "Synced at 14:05", false, false)])
+            dialog.ask(page.accounts[0])
+            tryCompare(dialog, "opened", true, 2000)
+            verify(!named(dialog.contentItem, "passwordWhy")[0].visible, "no line when nothing is wrong")
+            dialog.close()
+            tryCompare(dialog, "visible", false, 2000)
+        }
+
         function test_google_and_microsoft_are_never_offered_a_password() {
             for (const [status, error] of statuses) {
                 show([account("gmail", "imap.gmail.com", "google", status, error, true), account("outlook", "outlook.office365.com", "microsoft", status, error, true), account("old", "outlook.office365.com", "", status, error, true)])
