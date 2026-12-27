@@ -279,11 +279,6 @@ impl NoteFile {
             parsed: listed.parsed(),
         }
     }
-
-    /// The walk's listing of it, without its look (`Listed::parsed` reads no look).
-    fn listed(&self, relative: &str) -> Listed {
-        Listed { path: self.path.clone(), relative: relative.to_string(), name: self.name.clone(), kind: self.kind, metadata: None }
-    }
 }
 
 /// A draft's file as read.

@@ -292,7 +292,7 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
     let text = crate::agenda::new_event_with_uid(edit, &task.uid, zone)?;
     // What the task was tied to, the event is (its blocks aside: they go).
     // Its tie to an appointment it prepared is the task's, which goes (`pairs`).
-    let mut links: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
+    let links: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
     // An errand made an appointment stays health whatever it is renamed: it keeps
     // the errand's UID (A1), which the record still knows once the task is gone
     // (`Consent::keep_errands`; the check of ef8c0ca, item 2). No tie to itself

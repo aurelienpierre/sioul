@@ -1141,7 +1141,6 @@ pub const SAID_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
 /// saying so past `SAID_AFTER` (the lock's place, never what it guards).
 fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now: impl Fn() -> std::io::Result<()>, lock: &Path, window: bool) -> std::io::Result<()> {
     let begin = std::time::Instant::now();
-    let mut said = false;
     loop {
         match try_lock() {
             Ok(()) => break,
@@ -1155,10 +1154,8 @@ fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now
             return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "the file is busy: another part of Sioul, or another Sioul program, is using it"));
         }
         if !window && waited >= SAID_AFTER {
-            if !said {
-                eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", lock.display(), waited.as_secs());
-                said = true;
-            }
+            // Said once: the wait below lasts until the lock is taken.
+            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", lock.display(), waited.as_secs());
             // Long held: waited for as before, without looking again and again.
             loop {
                 match lock_now() {

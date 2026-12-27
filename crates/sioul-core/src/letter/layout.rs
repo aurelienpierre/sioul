@@ -532,7 +532,6 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
 
     // The flow, from under the window.
     let width = paper_w - m_left - m_right;
-    let body_setting = Setting { width: pt(width), size, justify: format.justify, hyphenation };
     let mut rows: Vec<Row> = Vec::new();
     let line_row = |part: Part, x: f32, size: f32, line: Line, gap: f32, keep: bool| Row { part, x, size, line, height: size * LEADING, gap, keep_with_previous: keep };
     let gap = format.paragraph_gap * leading;
