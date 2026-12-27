@@ -6896,6 +6896,25 @@ pub(crate) fn start_watcher(qt: &QtThread, shared: &Arc<Shared>, account: Accoun
     });
 }
 
+/// The mail accounts whose sync ended (a password asked for a server it was
+/// never given for, among others) started again once every server they name
+/// is one their password was given for (`sioul_sync::bound::check`): after a
+/// change of the settings is put back (an agent's server setting undone),
+/// so that the card stops asking without « Sync now ». A password refused
+/// stays unsent (`hostclock`). I/O on a thread of its own.
+pub(crate) fn restart_cleared_watchers(qt: &QtThread, shared: &Arc<Shared>) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("backend", move || {
+        for account in load_config().accounts.into_iter().filter(|a| a.enabled && a.syncs()) {
+            let running = shared.watchers.lock().is_ok_and(|w| w.contains_key(&account.id));
+            if !running && sioul_sync::bound::check(&account).is_ok() {
+                forget_said(&shared, &account.id);
+                start_watcher(&qt, &shared, account);
+            }
+        }
+    });
+}
+
 /// Forgets what an account's last sync said, its mail's or its calendars'
 /// (`statuses`, `dav_said`): an account switched off says nothing on its card
 /// nor in the warm dot on Accounts (review 45, R45-2). Memory alone.

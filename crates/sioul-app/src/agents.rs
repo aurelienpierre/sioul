@@ -126,6 +126,10 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accou
         crate::pim::nudge(shared, account);
     }
     crate::changes::arrived(qt, shared, &kinds);
+    // The settings put back (a server an agent changed): the mail accounts that stopped on it sync again.
+    if said.files.iter().any(|f| f.path == crate::backend::config_path()) {
+        crate::backend::restart_cleared_watchers(qt, shared);
+    }
     String::new()
 }
 
@@ -135,4 +139,24 @@ fn refresh(qt: &QtThread, shared: &Arc<Shared>) {
     }
     crate::pim::show_pim(qt, shared);
     crate::work::show_work(qt, shared);
+}
+
+#[cfg(test)]
+mod tests {
+    /// An agent's change of the settings put back (a server it set, undone) starts
+    /// again the mail accounts that stopped on it, once their servers are those their
+    /// password was given for, off the window's thread: the card stops asking for the
+    /// password without « Sync now ».
+    #[test]
+    fn settings_put_back_restart_the_accounts_they_stopped() {
+        let source = include_str!("agents.rs");
+        let body = &source[source.find("fn put_back(qt: &QtThread").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let restarted = body.find("crate::backend::restart_cleared_watchers(qt, shared);").expect("restarted");
+        assert!(body.find("said.put_back()").unwrap() < restarted, "after the files are put back");
+        let backend = include_str!("backend.rs");
+        let restart = &backend[backend.find("pub(crate) fn restart_cleared_watchers(").unwrap()..];
+        let restart = &restart[..restart.find("\n}\n").unwrap()];
+        assert!(restart.contains("sioul_sync::bound::check(&account).is_ok()") && restart.contains("crate::spawn_named(\"backend\""), "only those their servers allow, off the window's thread");
+    }
 }
