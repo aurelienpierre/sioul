@@ -71,10 +71,10 @@ msgstr "La plupart des logiciels laissent chaque application décider quand elle
 #. paragraph
 #: docs/guide/why.md:28
 msgid ""
-"  [![Sioul's window. On the left, the places, one icon each. On the right, the Porch, open until 17:00: a confirmation link and a one-time code with its Copy button, then the mail of a project, from yourself and from people you know, then a chat's news.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")\n"
+"  [![Sioul's window. On the left, the places, one icon each. On the right, the Porch, open until 12:00: a confirmation link and a one-time code with its Copy button, then the mail of a project, from yourself and from people you know.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")\n"
 "  <figcaption>The Porch: what came in waits for the hours you chose; the codes you just asked for come at once.</figcaption>"
 msgstr ""
-"  [![La fenêtre de Sioul. À gauche, les lieux, une icône chacun. À droite, le Porche, ouvert jusqu’à 17:00 : un lien de confirmation et un code à usage unique avec son bouton Copier, puis les courriels d’un projet, de vous-même et de personnes que vous connaissez, puis les nouvelles d’une discussion.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")\n"
+"  [![La fenêtre de Sioul. À gauche, les lieux, une icône chacun. À droite, le Porche, ouvert jusqu’à 12:00 : un lien de confirmation et un code à usage unique avec son bouton Copier, puis les courriels d’un projet, de vous-même et de personnes que vous connaissez.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Le Porche : ce qui est arrivé attend les heures que vous avez choisies ; les codes que vous venez de demander arrivent tout de suite.</figcaption>"
 
 #. heading
