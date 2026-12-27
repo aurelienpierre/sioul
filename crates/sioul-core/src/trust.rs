@@ -72,6 +72,12 @@ pub struct AuthResults {
     /// arrival results, or nothing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub late: bool,
+    /// Something was recorded when the message arrived: the results read are
+    /// not late, or results made on arrival (Sioul's own, your provider's) lie
+    /// under a late stamp (`read_auth_results`). Late results alone say
+    /// nothing either way (`authenticated`; review 94 R94-1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arrival: bool,
     /// The provider's id whose arrival results said what Sioul's own checks
     /// left unsaid (`read_auth_results`); none when nothing was filled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,7 +158,9 @@ pub enum Proof {
 pub fn read_auth_results(headers: &RawHeaders, trusted_ids: &[String]) -> Option<AuthResults> {
     let mut found = trusted_results(headers, trusted_ids).into_iter().map(|(_, r)| r);
     let mut results = found.next()?;
+    results.arrival = !results.late;
     for more in found {
+        results.arrival |= !more.late;
         if results.fill_from(&more) && !own_id(&more.authserv_id) {
             results.filled_by = Some(more.authserv_id.clone());
         }
@@ -574,14 +582,21 @@ pub fn origin(results: Option<&AuthResults>, sender_domain: Option<&str>) -> Ori
 /// 27 December 2026 only SPF and DKIM both failing did, and a From written
 /// at a domain without an enforcing DMARC policy took a known person's place
 /// (security audit, second pass, B-3). Unproven is no forgery: it is never
-/// set aside for it. No results at all (nothing could be checked) say
-/// nothing either way. DMARC failing under a policy is forged
+/// set aside for it. No results at all (nothing could be checked), or results
+/// made only late with nothing from arrival under them, say nothing either way. DMARC failing under a policy is forged
 /// (`judge_sender`), set aside before this is asked. Mail that is not
 /// authenticated is not taken as coming from the address it shows: no route
 /// on that address, no rule acting on that sender's mail, no agent told it
 /// is theirs (porch.rs `Sender::unproven`).
 pub fn authenticated(results: Option<&AuthResults>, headers: &RawHeaders, sealers: &Sealers, sender_domain: Option<&str>) -> bool {
     let Some(r) = results else { return true };
+    // Checked only long after it arrived, with nothing recorded on arrival under it (a first sync
+    // of old mail on a host that writes no results): it says nothing either way, as no results do.
+    // A late check only raises what arrival said, never lowers it (the owner's rule of 16 December
+    // 2026; review 94 R94-1). What it kept that passes, aligned, still proves.
+    if r.late && !r.arrival {
+        return true;
+    }
     origin(Some(r), sender_domain) != Origin::Unknown || (r.arc == Some(Outcome::Pass) && arc_voucher(headers, sealers).is_some_and(|voucher| sealers.trusts(&voucher)))
 }
 
@@ -1763,6 +1778,22 @@ List-Id: <news.lists.club.example>
         assert!(!read("Authentication-Results: mx.example.net; spf=none smtp.mailfrom=a.example; dkim=none\n\n"));
         assert!(!read("Authentication-Results: mx.example.net; spf=softfail smtp.mailfrom=a.example; dkim=fail header.d=a.example\n\n"));
         assert!(read("Subject: no results\n\n"), "nothing checked: nothing said");
+        // Checked only late, nothing kept, nothing recorded on arrival under it (a first sync on a
+        // host that writes no results): it says nothing either way (review 94 R94-1). Over an arrival
+        // stamp or the provider's results that prove nothing aligned: unproven.
+        let own = "sioul-0123456789ab.invalid";
+        let with_own = [own.to_string(), "mx.example.net".to_string()];
+        let read_own = |text: &str| {
+            let h = headers(text);
+            let results = read_auth_results(&h, &with_own);
+            authenticated(results.as_ref(), &h, &sealers(&with_own, &[]), Some("a.example"))
+        };
+        let late_none = format!("Authentication-Results: {own} {LATE_COMMENT};\r\n\tnone\r\n");
+        assert!(read_own(&format!("{late_none}From: x@a.example\r\n\r\n")), "late alone: nothing said");
+        assert!(!read_own(&format!("{late_none}Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=a.example;\r\n\tdkim=none\r\nFrom: x@a.example\r\n\r\n")), "over its arrival stamp");
+        assert!(!read_own(&format!("{late_none}Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=other.example\r\nFrom: x@a.example\r\n\r\n")), "over the provider's results");
+        let late_pass = format!("Authentication-Results: {own} {LATE_COMMENT};\r\n\tdkim=pass header.d=a.example\r\n");
+        assert!(read_own(&format!("{late_pass}From: x@a.example\r\n\r\n")));
         // ARC: the seal placed before your provider received it must be a trusted sealer's
         // (your provider's, one of your domains); `arc_answers_by_the_seal_placed_before_your_provider`.
         let sealed = |by: &str| format!("ARC-Seal: i=2; a=rsa-sha256; cv=pass; d={by}; s=arc; b=Ab+C/d==\nARC-Seal: i=1; a=rsa-sha256; cv=none; d=first.example; s=arc; b=xyz=\n{failed}; arc=pass\n\n");

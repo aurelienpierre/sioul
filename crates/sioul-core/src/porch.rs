@@ -4799,6 +4799,13 @@ mod tests {
         assert_eq!(triage(mail("Jane <jane@example.org>", failed, "", "Lunch"), &routed).lane, Lane::People, "the contact's lane, never the project's route on that address");
         assert_eq!(triage(mail("Jane <jane@example.org>", own_server, "", "Lunch"), &routed).lane, Lane::People);
         assert_eq!(triage(mail("Jane <jane@example.org>", failed, "", "About the trip"), &routed).lane, Lane::Project("trip".into()));
+        // Checked only late, nothing kept, nothing recorded on arrival (a first sync on a host that
+        // writes no results): it says nothing either way: the contact's, the route on that address taking it (review 94 R94-1).
+        let own = ["sioul-0123456789ab.invalid".to_string(), "mx.provider.example".to_string()];
+        let late = Context { trusted_ids: &own, ..routed };
+        let raw = format!("Authentication-Results: sioul-0123456789ab.invalid {};\r\n\tnone\r\nFrom: Jane <jane@example.org>\r\nSubject: Lunch\r\n\r\nLunch?\r\n", crate::trust::LATE_COMMENT);
+        let t = triage(Card::from_bytes(raw.as_bytes()).unwrap(), &late);
+        assert!(t.lane == Lane::Project("jane".into()) && !t.reasons.contains(&Reason::NotAuthenticated), "{:?} {:?}", t.lane, t.reasons);
     }
 
     /// The one check behind every place that ties mail to a project
