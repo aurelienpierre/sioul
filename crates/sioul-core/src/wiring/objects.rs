@@ -210,7 +210,25 @@ pub const PLACE_WORDS: &str = "place-words";
 /// out of its digest: the field "in the background", and the memos of when
 /// it went there, when it comes back, when it last asked for you and in which
 /// words, how long it was given, and when it last came back in hand.
-pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back"];
+pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back", TIMER];
+
+/// A task's memo: when its timer last started (Unix seconds), the running
+/// timer's or a stretch the timer measured within the week the engine reads
+/// (`mark_timer`); out of its digest (`IN_TIME`). Its event `timer-starts`,
+/// once per start (phase 24).
+pub const TIMER: &str = "timer";
+
+/// The last start of each task's timer marked among `items` (`TIMER`), from
+/// `starts` (`timelog::timer_starts_in`): the timer running here, by the
+/// window, the phone or an agent, and the stretches it measured, so that a
+/// start stopped before a pass is read too.
+pub fn mark_timer(items: &mut [Item], starts: &BTreeMap<String, i64>) {
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        if let Some(start) = starts.get(&crate::links::id_of(&item.address)) {
+            item.memo.insert(TIMER, start.to_string());
+        }
+    }
+}
 
 /// The tasks in the background (`sioul_core::background`, TODO 15p) marked
 /// among `items`: the field "in-background", and the memos its three events
@@ -424,6 +442,8 @@ pub fn tasks_here() -> Vec<Item> {
         mark_dry(&mut items, &tasks, &sky, &zone);
     }
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
+    // Each task's timer's last start within the week the engine reads (phase 24).
+    mark_timer(&mut items, &crate::timelog::timer_starts_in(&crate::timelog::folder(), crate::zone::now().timestamp().as_second() - super::engine::NEWEST));
     // What waits of the routines that add up: the settings' estimate and the sessions read only when one is open.
     if tasks.iter().any(|t| t.tight == crate::tasks::Tight::Adds && t.status.is_open()) {
         let estimate = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
@@ -1040,6 +1060,11 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     if let Some(back) = item.memo.get("back").map(String::as_str).filter(|back| before.is_some() && memo_of(before, "back") != Some(*back)) {
         out.push(Happening::of("back-in-hand", moment.now, moment_object(&item.address, "back-in-hand", back)));
     }
+    // Its timer started (phase 24): a state, read on every device from the timer's own record, once per
+    // start, stamped with that start (the same bytes everywhere), whatever this device saw before.
+    if let Some(start) = item.memo.get(TIMER).and_then(|s| s.parse::<i64>().ok()).filter(|s| *s > 0) {
+        out.push(Happening::of("timer-starts", start, moment_object(&item.address, "timer-starts", &start.to_string())));
+    }
     // Its last step done: a state, read from what the task is now on every device, whatever this device saw
     // before (review of bindings-1, M1): the task open, its steps all closed, the last of them closed a step
     // done (`steps_done_at`: steps all set aside, or a step set aside after the last one done, are no last step
@@ -1349,7 +1374,8 @@ impl Memory {
 /// Whether a pass over what you keep is worth making now: a writer or the
 /// sync raised a type's signal in this process (`signals`); the calendars'
 /// files changed since the last pass (their newest time, read without
-/// opening any); a moment the memory waits for came (`Memory::next_moment`);
+/// opening any); the running timer kept since (`timelog::running_path`);
+/// a moment the memory waits for came (`Memory::next_moment`);
 /// or a quarter of an hour went by (a date asked comes, an appointment
 /// ends). `path`: the memory's file, whose time says when the last pass was.
 pub fn worth_a_pass(path: &Path, now: i64) -> bool {
@@ -1363,6 +1389,11 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     }
     let next: Option<i64> = crate::files::read_to_string(&path.with_file_name("next-moment")).ok().and_then(|t| t.trim().parse().ok());
     if next.is_some_and(|at| at <= now) {
+        return true;
+    }
+    // A timer kept since the last pass, here by another program (an agent) or by the sharing (the phone): its
+    // start is read at once (`task/timer-starts`, phase 24).
+    if time(&crate::timelog::running_path(&crate::timelog::folder())) >= last {
         return true;
     }
     // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a

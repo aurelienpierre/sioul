@@ -169,6 +169,38 @@ pub fn run_follow_hours(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doin
     })
 }
 
+/// A task's status by its id ("needs-action", "in-process"), as `declare::TASK_STATUSES` names them.
+fn status_id(status: Status) -> &'static str {
+    match status {
+        Status::NeedsAction => "needs-action",
+        Status::InProcess => "in-process",
+        Status::Completed => "completed",
+        Status::Cancelled => "cancelled",
+    }
+}
+
+/// Set its status (phase 24; preset B.16 `timer-marks-started`: its timer
+/// started, a task to do goes among those started): « To do » or
+/// « Started », on a task still open; one done or set aside is left as it is
+/// (they have their own acts), as is one in that status already. A task in a
+/// list you may only read is timed all the same and left as it is: recorded,
+/// nothing written, nothing said (as the window's Start did before).
+pub fn run_set_status(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let wanted = param(c, "status").ok_or("rules-problem-param")?;
+    let status = crate::wiring::declare::TASK_STATUSES.iter().find(|s| s.id == wanted).and_then(|s| Status::of_id(s.id)).ok_or("rules-problem-param")?;
+    let uids: Vec<String> = targets(c, links::Kind::Task).iter().map(|t| links::id_of(t)).collect();
+    if !uids.is_empty() && uids.iter().all(|uid| task_here(e, uid).is_some_and(|(list, _)| list.read_only)) {
+        return Ok(uids.iter().map(|uid| Doing { act: Act { act: "status-set".into(), result: links::task_uri(uid), wrote: false, ..c.base.clone() }, ..Doing::default() }).collect());
+    }
+    let zone = e.zone.clone();
+    edit_tasks(e, c, "status-set", &|text, task, now| {
+        if task.status == status || !task.status.is_open() {
+            return Ok(None);
+        }
+        crate::tasks::set_status(text, status, &zone, now).map(|after| Some((after, status_id(task.status).to_string()))).map_err(|_| "rules-refused-write")
+    })
+}
+
 /// Set it aside (dropped, kept in the done list to bring back), when no step of it is still open.
 pub fn run_set_aside(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let zone = e.zone.clone();
@@ -289,6 +321,8 @@ pub fn back_task_edit(act: &Act, u: &Undoing) -> Result<bool, String> {
         }
         "aside" => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
         "hours-followed" => crate::tasks::apply(&text, &TaskEdit { office_hours: false, ..TaskEdit::of(&task) }, &zone, &now)?,
+        // The status it had before the rule set it (phase 24), while still open.
+        "status-set" => crate::tasks::set_status(&text, Status::of_id(&act.was).filter(|s| s.is_open()).unwrap_or(Status::NeedsAction), &zone, &now)?,
         // The list to bring's notes as they were before the rule kept it up (phase 21).
         "bring-listed" => crate::tasks::apply(&text, &TaskEdit { notes: act.was.clone(), ..TaskEdit::of(&task) }, &zone, &now)?,
         _ => return Ok(true),

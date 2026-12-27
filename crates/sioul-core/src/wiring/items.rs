@@ -328,5 +328,9 @@ mod tests;
 mod followed_tests;
 
 #[cfg(test)]
+#[path = "timer_tests.rs"]
+mod timer_tests;
+
+#[cfg(test)]
 #[path = "turns_tests.rs"]
 mod turns_tests;

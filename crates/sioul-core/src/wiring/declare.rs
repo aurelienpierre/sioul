@@ -58,8 +58,11 @@ use serde::Serialize;
 /// (`TOGETHER`): « Proposer des moments » on an appointment; phase 23
 /// (`NEEDS`): a moment ends (`clock/moment-ends`), and the day's meals and
 /// naps follow what was said, two actions kept on every device
-/// (`none/follow`, `none/keep-spacing`) and their three presets.
-pub const PHASE: u8 = NEEDS;
+/// (`none/follow`, `none/keep-spacing`) and their three presets. Phase 24
+/// (`TIMER`, 27 December 2026): a task's timer starts (`task/timer-starts`),
+/// and a task's status is set (`task/set-status`): Start on a timer puts a
+/// task to do among those started by a preset (B.16), no longer in code.
+pub const PHASE: u8 = TIMER;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -777,6 +780,9 @@ const TASK: TypeDecl = TypeDecl {
         // What it needs changed (`objects::needs_change`), and what people said they have in it (`objects::held_changes`).
         event("needs-change", SUPPLIES),
         event("held-changes", SUPPLIES),
+        // Its timer starts, by Start anywhere (the window, the phone, an agent): once per start, named by
+        // that start, read from the running timer and the stretches the timer measured (`objects::TIMER`).
+        event("timer-starts", TIMER),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -1046,6 +1052,21 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_task_edit),
             records: &["bring-listed"],
         },
+        // Its status set, between « To do » and « Started » (`TASK_STATUSES`), on a task still open: never a
+        // task done or set aside, which have their own acts (preset B.16: its timer started, phase 24).
+        ActionDecl {
+            id: "set-status",
+            group: "self",
+            params: &[ParamDecl { id: "status", value: Value::Choice, required: true, fixed: true, from: &[] }],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TIMER,
+            run: Some(super::kept::run_set_status),
+            back: Some(super::kept::back_task_edit),
+            records: &["status-set"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -1291,11 +1312,16 @@ pub const DIRECTIONS: &[Choice] = &[Choice { id: "in", phase: 5 }, Choice { id: 
 /// (`budget::MailRule::direction`): money out, money in.
 pub const PLAN_DIRECTIONS: &[Choice] = &[Choice { id: "debit", phase: 5 }, Choice { id: "credit", phase: 5 }];
 
+/// The statuses a rule sets on a task still open (`task/set-status`, phase
+/// 24): « To do », « Started »; done and set aside have their own acts.
+pub const TASK_STATUSES: &[Choice] = &[Choice { id: "needs-action", phase: TIMER }, Choice { id: "in-process", phase: TIMER }];
+
 /// The values a choice parameter takes, named: none for a parameter whose
 /// values are your own things (the editor's lists).
 fn param_choices(tr: &Translator, id: &str) -> Option<Vec<ChoiceOut>> {
     match id {
         "direction" => Some(PLAN_DIRECTIONS.iter().map(|c| ChoiceOut { id: c.id, name: tr.text(&format!("bank-rule-direction-{}", c.id), None), available: available(c.phase), phase: c.phase }).collect()),
+        "status" => Some(TASK_STATUSES.iter().map(|c| ChoiceOut { id: c.id, name: choice_name(tr, "status", c.id), available: available(c.phase), phase: c.phase }).collect()),
         _ => None,
     }
 }
@@ -2180,6 +2206,15 @@ pub const TOGETHER: u8 = 22;
 /// these rules and never runs them.
 pub const NEEDS: u8 = 23;
 
+/// Phase 24 (27 December 2026, TODO 15w): a task's timer starts
+/// (`task/timer-starts`) and a task's status is set (`task/set-status`);
+/// Start no longer moves a task to do among those started in code, a preset
+/// does (B.16 `timer-marks-started`, on until you turn it off), from the
+/// moment this device first ran phase 24 (`SINCE_PHASE_TIMER`). A Sioul of
+/// phase 23 keeps such a rule and never runs it, and still moves the task
+/// at its own Start, with the same status written.
+pub const TIMER: u8 = 24;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2570,6 +2605,9 @@ const PRESETS: &[PresetDecl] = &[
     preset("bring-list-follows", "B.13", ("event", "needs-change"), ("task", "write-bring-list"), SUPPLIES),
     preset("bring-list-follows-task", "B.14", ("task", "needs-change"), ("task", "write-bring-list"), SUPPLIES),
     preset("bring-list-follows-held", "B.15", ("task", "held-changes"), ("task", "write-bring-list"), SUPPLIES),
+    // Start on a task's timer, anywhere: a task to do goes among those started (phase 24, TODO 15w). On until
+    // you turn it off; a task set back to « To do » while its timer runs stays so until its next start.
+    PresetDecl { with: &[("status", "in-process")], ..preset(TIMER_MARKS_STARTED, "B.16", ("task", "timer-starts"), ("task", "set-status"), TIMER) },
     // « Me dire quand le temps sec prévu pour une tâche disparaît » (conditions §4): off until you turn it on, once a day.
     PresetDecl { conditions: &[("dry-soon", "missing", &[])], with: &[("level", "now")], ..preset("dry-gone-told", "C.14", ("task", "sky-changes"), ("none", "tell"), PLACES) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
@@ -2757,6 +2795,7 @@ pub const BY_ENGINE: &[&str] = &[
     "office-hours-refreshed",
     "place-hours-followed",
     "place-text-follows-card",
+    "timer-marks-started",
     "bring-list-follows",
     "bring-list-follows-task",
     "bring-list-follows-held",
@@ -2788,6 +2827,16 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 /// (B.6, `blocks::closing`).
 pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
+/// The preset that puts a task to do among those started when its timer
+/// starts (B.16, phase 24): the window's Start and the agents' `timer` did it
+/// in code before (TODO 15w).
+pub const TIMER_MARKS_STARTED: &str = "timer-marks-started";
+
+/// Presets that moved into the engine in phase `TIMER`, acting from the
+/// moment this device first ran it: a task to do started with its timer
+/// (B.16), so that the timers of the week before are never followed again.
+pub const SINCE_PHASE_TIMER: &[&str] = &[TIMER_MARKS_STARTED];
+
 /// The presets the engine tells no more once the reminders took them back
 /// (design §14, step 5; the owner's answer 6A of 16 December 2026): a paper's
 /// renewal, a contract's notice, an invoice due are automatic reminders
@@ -2797,7 +2846,7 @@ pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-
 pub const MOVED_BACK: &[&str] = &["paper-renewal-told", "contract-notice-told", "invoice-due-told"];
 
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
-pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING];
+pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING, TIMER];
 
 /// The phase in which a preset moved into the engine from a module of its
 /// own, which keeps what began before (`engine::Moved`); none for the others.
@@ -2808,6 +2857,8 @@ pub fn moved_in(preset: &str) -> Option<u8> {
         Some(5)
     } else if SINCE_PHASE_FOLLOWING.contains(&preset) {
         Some(FOLLOWING)
+    } else if SINCE_PHASE_TIMER.contains(&preset) {
+        Some(TIMER)
     } else {
         None
     }
@@ -3058,6 +3109,7 @@ mod tests {
                 ("task", "sky-changes"),
                 ("task", "needs-change"),
                 ("task", "held-changes"),
+                ("task", "timer-starts"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -3159,6 +3211,7 @@ mod tests {
                 ("task", "follow-hours"),
                 ("task", "renew-place-text"),
                 ("task", "write-bring-list"),
+                ("task", "set-status"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

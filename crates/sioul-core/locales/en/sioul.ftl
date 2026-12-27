@@ -13056,6 +13056,7 @@ rules-tell-body-item = { $event ->
         [task-follows-hours] A task now follows a place with opening hours: { $title }
         [task-needs-change] What a task needs changed: { $title }
         [task-held-changes] What people have, in a task, changed: { $title }
+        [task-timer-starts] A task's timer started: { $title }
         [event-needs-change] What an event needs changed: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
@@ -15816,3 +15817,23 @@ thing-gone = This is no longer here, or it cannot be changed here.
 thing-own-page = Its page
 thing-file-choose = Choose a file…
 thing-removed = { $kind }: { $title }, removed.
+
+# A task's timer starts, and a task's status set (phase 24, TODO 15w).
+rules-event-task-timer-starts = has its timer started
+rules-action-task-set-status = set its status
+rules-param-status = The status
+rules-choice-status-needs-action = To do
+rules-choice-status-in-process = Started
+rule-do-task-set-status = { $same ->
+        [no] set its task's status to { $status }
+       *[yes] set its status to { $status }
+    }
+rule-preset-name-timer-marks-started = A task started with its timer
+rule-preset-timer-marks-started = When a task's timer starts, here, on the phone or through an agent, a task still to do goes among those started. Set it back to « To do »: it stays so until its timer starts again.
+rule-act-status-set = { $wrote ->
+        [no] { $Subject } keeps its status.
+       *[yes] { $was ->
+            [in-process] { $Subject }: to do again.
+           *[other] { $Subject }: started.
+        }
+    }

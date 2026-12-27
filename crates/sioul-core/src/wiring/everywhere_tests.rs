@@ -311,5 +311,5 @@ fn the_day_s_three_presets_are_rows_with_their_switches() {
     let limit = settings("[presets.nap-follows-meal.params]\nnot_after = \"16:30\"\n");
     assert_eq!(ChainRules::of(&limit).nap_not_after, Some(jiff::civil::Time::constant(16, 30, 0, 0)));
     assert!(declare::everywhere("none", "follow") && declare::everywhere("none", "keep-spacing"));
-    assert_eq!(declare::PHASE, declare::NEEDS);
+    assert!(declare::PHASE >= declare::NEEDS, "phase 23 is run");
 }

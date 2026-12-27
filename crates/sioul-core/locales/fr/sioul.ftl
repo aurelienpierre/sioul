@@ -13522,6 +13522,7 @@ rules-tell-body-item = { $event ->
         [task-follows-hours] Une tâche suit maintenant un lieu qui a des horaires : { $title }
         [task-needs-change] Ce qu’il faut pour une tâche a changé : { $title }
         [task-held-changes] Ce que chacun a, dans une tâche, a changé : { $title }
+        [task-timer-starts] Le minuteur d’une tâche a démarré : { $title }
         [event-needs-change] Ce qu’il faut pour un événement a changé : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
@@ -16285,3 +16286,23 @@ thing-gone = Ce n’est plus là, ou cela ne se change pas ici.
 thing-own-page = Sa page
 thing-file-choose = Choisir un fichier…
 thing-removed = { $kind } : { $title }, c’est retiré.
+
+# Le minuteur d’une tâche démarre, et l’état d’une tâche changé (phase 24, TODO 15w).
+rules-event-task-timer-starts = voit son minuteur démarrer
+rules-action-task-set-status = changer son état
+rules-param-status = L’état
+rules-choice-status-needs-action = À faire
+rules-choice-status-in-process = Commencée
+rule-do-task-set-status = { $same ->
+        [no] mettre sa tâche à l’état { $status }
+       *[yes] la mettre à l’état { $status }
+    }
+rule-preset-name-timer-marks-started = Une tâche commencée avec son minuteur
+rule-preset-timer-marks-started = Quand le minuteur d’une tâche démarre, ici, sur le téléphone ou par un agent, une tâche encore à faire passe parmi les commencées. Remettez-la « À faire » : elle le reste jusqu’au prochain démarrage de son minuteur.
+rule-act-status-set = { $wrote ->
+        [no] { $Subject } garde son état.
+       *[yes] { $was ->
+            [in-process] { $Subject } : de nouveau à faire.
+           *[other] { $Subject } : commencée.
+        }
+    }

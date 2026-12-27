@@ -179,6 +179,38 @@ pub fn sessions() -> Vec<Session> {
     sessions_in(&folder())
 }
 
+/// When each task's timer last started at `from` or later (Unix seconds),
+/// by its UID: the timer running in `dir` and the stretches the timer
+/// measured (`Kind::timed`), never one typed by hand. Only the months that
+/// can hold such a start are read (a month's file is named by its local
+/// month; one month before `from`'s is read too, for the zones). What the
+/// rules read as "its timer starts" (`wiring::objects::TIMER`, phase 24).
+pub fn timer_starts_in(dir: &Path, from: i64) -> BTreeMap<String, i64> {
+    let mut starts: BTreeMap<String, i64> = BTreeMap::new();
+    let mut keep = |task: &str, start: i64| {
+        if !task.is_empty() && start >= from {
+            let latest = starts.entry(task.to_string()).or_insert(start);
+            *latest = (*latest).max(start);
+        }
+    };
+    if let Some(running) = running_in(dir) {
+        keep(&running.task, running.start);
+    }
+    let floor = jiff::Timestamp::from_second(from.saturating_sub(31 * 86_400)).map(|t| t.to_zoned(crate::zone::current()).strftime("%Y-%m").to_string()).unwrap_or_default();
+    let Ok(entries) = crate::files::read_dir(dir) else { return starts };
+    for path in entries.filter_map(Result::ok).map(|e| e.path()) {
+        let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        if path.extension().is_none_or(|x| x != "toml") || !stem.starts_with(|c: char| c.is_ascii_digit()) || stem.as_str() < floor.as_str() {
+            continue;
+        }
+        let Some(month) = crate::files::read_to_string(&path).ok().and_then(|t| toml::from_str::<Month>(&t).ok()) else { continue };
+        for session in month.sessions.iter().filter(|s| Kind::timed(s.kind)) {
+            keep(&session.task, session.start);
+        }
+    }
+    starts
+}
+
 impl Session {
     /// What tells it from the others: when it began, and for what.
     pub fn key(&self) -> String {
@@ -398,7 +430,8 @@ impl Running {
     }
 }
 
-fn running_path(dir: &Path) -> PathBuf {
+/// The running timer's file in `dir` (its time tells the rules a timer was kept: `wiring::objects::worth_a_pass`).
+pub fn running_path(dir: &Path) -> PathBuf {
     dir.join("running.toml")
 }
 
@@ -411,11 +444,13 @@ pub fn running() -> Option<Running> {
     running_in(&folder())
 }
 
-/// Keeps the running session, or forgets it (None).
+/// Keeps the running session, or forgets it (None). A timer kept raises the
+/// tasks' signal (`wiring::signals`): the rules read its start at their next
+/// pass (`task/timer-starts`, phase 24).
 pub fn keep_running_in(dir: &Path, running: Option<&Running>) -> Result<(), String> {
     let path = running_path(dir);
     crate::filelock::with_lock(&path, || match running {
-        Some(r) => write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?),
+        Some(r) => write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?).map(|()| crate::wiring::signals::raise("task")),
         None => match crate::files::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", path.display())),
             _ => Ok(()),

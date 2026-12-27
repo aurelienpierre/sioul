@@ -4664,13 +4664,11 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     focus_said(qt, shared);
     // A busy task is busy while its timer runs: the phone's calls' table again.
     crate::calls::timer_changed(&shared.hours);
-    // Started, it is in the "Started" column; a task that cannot be changed (a list shared
-    // read only) is timed all the same, and left as it is.
-    if find(shared, uid).is_ok_and(|t| t.status == Status::NeedsAction && !t.read_only)
-        && let Err(e) = change(qt, shared, uid, |text| tasks::set_status(text, Status::InProcess, &sioul_core::zone::current(), &sioul_core::zone::now()))
-    {
-        tell(qt, shared, e);
-    }
+    // Started, a task to do goes among those started by the rules' preset (B.16 `timer-marks-started`,
+    // phase 24, TODO 15w), never here: its pass run at once rather than at the next minute, off the
+    // window's thread, and said with Undo as every rule's act (`arrivals::items_tick`); off, nothing moves.
+    let (qt_rules, shared_rules) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("timer-rules", move || crate::arrivals::items_tick(&qt_rules, &shared_rules));
     show_work(qt, shared);
     String::new()
 }
@@ -7807,6 +7805,9 @@ mod tests {
         }
         let start = body("pub(crate) fn focus_start(");
         assert!(start.contains("-> String") && start.contains("return line;"), "a start that fails returns why");
+        // TODO 15w: the status follows the start through the rules' preset alone, its pass run at once.
+        assert!(!start.contains("set_status") && !start.contains("Status::InProcess"), "no status written in code");
+        assert!(start.contains("crate::arrivals::items_tick(&qt_rules, &shared_rules)"), "the rules' pass at once");
         let replan = body("fn replan_now(");
         assert!(replan.contains("focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst))"), "a plan read before the answer never sets the focus window back");
         let tick = include_str!("backend.rs");

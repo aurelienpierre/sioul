@@ -164,8 +164,27 @@ fn every_field_of_time_noted_is_read_and_written_through_mcp() {
     }
 }
 
+/// TODO 15w: the preset that puts a task to do among those started when its timer starts is
+/// a row of the rules (`list_rules`, `preset:timer-marks-started`), on as shipped, with its
+/// event, its action and its status, its name in words.
+#[test]
+fn the_timer_s_preset_is_listed_among_the_rules() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let listed = call(&mut server, "list_rules", json!({ "id": "preset:timer-marks-started" }));
+    let preset = &listed["structuredContent"]["presets"][0];
+    assert_eq!(
+        (preset["preset"].as_str(), preset["on"].as_bool(), preset["runs"].as_str(), preset["when"]["event"].as_str(), preset["then"]["action"].as_str(), preset["then"]["with"]["status"].as_str()),
+        (Some("timer-marks-started"), Some(true), Some("engine"), Some("timer-starts"), Some("set-status"), Some("in-process")),
+        "{listed}"
+    );
+    assert!(preset["name"].as_str().is_some_and(|n| n.contains("timer")), "{preset}");
+}
+
 /// The timer through `timer`, as its buttons work it: started on a task,
-/// which is then started; read whole through `time`'s `running`; paused,
+/// which the window's next pass then starts (preset B.16, never the agent's
+/// call, TODO 15w); read whole through `time`'s `running`; paused,
 /// resumed, extended; one timer at a time; stopped, the stretch noted with
 /// where the person stopped; Undo of the stop puts the timer back.
 #[test]
@@ -179,11 +198,17 @@ fn the_timer_is_worked_and_read_through_mcp() {
     if !running(&mut server).is_null() {
         call(&mut server, "timer", json!({ "action": "stop" }));
     }
+    // A first pass marks when this device first ran phase 24: a start after it is the rules' (TODO 15w).
+    let _ = super::rules_pass_as_the_window();
     let started = call(&mut server, "timer", json!({ "action": "start", "task": uid, "minutes": 20 }));
     assert_eq!(started["isError"], false, "{started}");
     let read = complete(&running(&mut server), "timer");
     assert_eq!((read["task"].as_str(), read["planned"].as_u64(), read["title"].as_str()), (Some(uid.as_str()), Some(20), Some("Zz kept, write the letter")), "{read:?}");
-    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["status"].as_str(), Some("in-process"), "started, as the window's Start puts it");
+    let status = |server: &mut super::super::protocol::Server| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["status"].as_str().map(str::to_string);
+    assert_eq!(status(&mut server).as_deref(), Some("needs-action"), "the agent's call writes no status");
+    // The window's or the phone's next pass: started by the preset B.16, as the window's Start puts it.
+    let _ = super::rules_pass_as_the_window();
+    assert_eq!(status(&mut server).as_deref(), Some("in-process"), "started at the next pass");
     let twice = call(&mut server, "timer", json!({ "action": "start", "task": uid }));
     assert!(twice["isError"] == true && text(&twice).contains("runs already"), "{twice}");
     assert_eq!(call(&mut server, "timer", json!({ "action": "pause" }))["isError"], false);

@@ -307,11 +307,11 @@ pub fn delete_time(s: &Session, args: &Args) -> Result<Answer, String> {
 }
 
 /// The timer, as its buttons work it (docs/tasks.md, "Focus"): `start` on a
-/// task (`minutes` chosen, 25 unsaid, 0 counting up), the task then
-/// started if it was not; `pause`, `resume`; `extend` by `minutes`; `stop`,
+/// task (`minutes` chosen, 25 unsaid, 0 counting up), the task then started
+/// if it was to do, by the rules' preset at the window's or the phone's next
+/// pass (B.16, TODO 15w); `pause`, `resume`; `extend` by `minutes`; `stop`,
 /// the stretch then noted with `note`. Each said in the window with Undo.
 pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
-    use sioul_core::tasks::{self, Status};
     let action = args.needed("action")?;
     if !matches!(action.as_str(), "start" | "pause" | "resume" | "extend" | "stop" | "background" | "back" | "more" | "ask" | "leave" | "stretch") {
         return Err("action is start, pause, resume, extend, stop, background, back, more, ask, leave or stretch.".into());
@@ -350,14 +350,9 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
         } else {
             timelog::keep_running_in(&dir, Some(&Running { task: task.uid.clone(), start: now, planned, busy, ..Running::default() }))?;
         }
-        let mut files = changes_since(&dir, &before);
-        // Started, it is in the "Started" column, as the window's Start puts it.
-        if task.status == Status::NeedsAction && !task.read_only {
-            let text = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
-            let started = tasks::set_status(&text, Status::InProcess, &sioul_core::zone::current(), &sioul_core::zone::now())?;
-            sioul_core::vdir::write_item(std::path::Path::new(&task.key), &started)?;
-            files.push(FileChange::of(std::path::Path::new(&task.key), Some(text)));
-        }
+        let files = changes_since(&dir, &before);
+        // A task to do goes among those started through the rules' preset alone (B.16 `timer-marks-started`,
+        // TODO 15w), at the window's or the phone's next pass, as every rule's act: never in the agent's call.
         let text = said(s.say("agent-timer-started", &[("what", one_line(&task.title))]), files);
         let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(&loaded, &r)));
         return Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": shown }) });
