@@ -358,7 +358,7 @@ pub mod meeting_lines;
 pub mod moves;
 pub mod movements;
 pub mod needs;
-// sleep: the nights and naps as said, the record of health in the plan (made, not written yet).
+// sleep: the nights and naps as said, the record of health in the plan (docs/health.md, « Sleep noted »).
 pub mod sleep;
 pub mod ongoing;
 // opening: an office's opening hours on its card, and the hours a task that needs an open office follows.
@@ -431,8 +431,6 @@ pub mod settings;
 pub mod series;
 pub mod shield;
 pub mod sounds;
-// The record of sleep: nights and naps as said (docs/health.md, « Sleep noted »).
-pub mod sleep;
 pub mod statements;
 pub mod spam;
 pub mod standing;
