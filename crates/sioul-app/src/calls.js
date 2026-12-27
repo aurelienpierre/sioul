@@ -45,6 +45,10 @@
     const tell = console.debug.bind(console);
     const stringify = JSON.stringify.bind(JSON), assign = Object.assign;
     const report = (what, detail) => tell("sioul:" + token + ":" + stringify(assign({ what: what }, detail || {})));
+    // The end of a promise nobody waits for (the pump, a device's change, a
+    // speaker's): what can fail inside is caught and said there ("kept"); anything
+    // else stays out of the page's own console.
+    const quiet = () => undefined;
     let names = Object.assign({}, chosen || {});
     // The calls of this page: relays (or swapped tracks) by their real track.
     const relays = new Set();
@@ -117,7 +121,7 @@
                 }
             }
             try { await writer.close(); } catch (e) {}
-        })();
+        })().catch(quiet);
     }
     function feed(relay, real) {
         relay.real = real;
@@ -403,7 +407,7 @@
             heard.add(element);
             players.add(new WeakRef(element));
         }
-        sinkTo(element, false);
+        sinkTo(element, false).catch(quiet);
     };
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
@@ -428,7 +432,7 @@
             constructor(...args) {
                 super(...args);
                 contexts.add(new WeakRef(this));
-                sinkTo(this, false);
+                sinkTo(this, false).catch(quiet);
             }
         };
     }
@@ -438,9 +442,9 @@
         const before = names;
         names = Object.assign({}, (e && e.detail) || {});
         if (names.camera !== before.camera)
-            change("video", names.camera);
+            change("video", names.camera).catch(quiet);
         if (names.microphone !== before.microphone)
-            change("audio", names.microphone);
+            change("audio", names.microphone).catch(quiet);
         if (names.speaker !== before.speaker) {
             document.querySelectorAll("audio, video").forEach(element => {
                 if (!heard.has(element)) {
@@ -452,7 +456,7 @@
                 for (const ref of Array.from(set)) {
                     const target = ref.deref();
                     if (target)
-                        sinkTo(target, true);
+                        sinkTo(target, true).catch(quiet);
                     else
                         set.delete(ref);
                 }
