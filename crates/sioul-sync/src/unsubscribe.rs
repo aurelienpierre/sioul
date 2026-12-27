@@ -48,9 +48,16 @@ pub enum Outcome {
 /// the Internet (`sioul_core::unsubscribe::host_of`).
 pub fn one_click(url: &str) -> Result<Outcome, SyncError> {
     let host = sioul_core::unsubscribe::host_of(url).filter(|_| url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"))).ok_or_else(|| SyncError::Message(url.to_string()))?;
-    // A fresh agent each time: no cookie kept from anything (ureq is built without them anyway).
-    let agent: ureq::Agent = ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul").build().into();
-    post(&agent, url, &host)
+    post(&agent(), url, &host)
+}
+
+/// A fresh agent each time: no cookie kept from anything (ureq is built
+/// without them anyway); HTTPS only; and public addresses only, every
+/// address of the list's host checked before it is reached, redirects
+/// included (`stalls::public_agent`, as every other fetch of an address
+/// taken from mail): a list's address may name a device of your network.
+fn agent() -> ureq::Agent {
+    crate::stalls::public_agent(ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul").build())
 }
 
 /// The request, and the redirects within `host` (a browser's way: 303 and the
@@ -364,6 +371,20 @@ mod tests {
     }
 
     const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
+
+    /// A list's address whose name resolves to a device of this network (here this
+    /// computer) is never reached: refused when its name is resolved, before any
+    /// connection, as every other fetch of an address taken from mail (a hardening
+    /// of 27 December 2026, `stalls::public_agent`).
+    #[test]
+    fn a_list_s_address_on_a_private_network_is_never_reached() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let refused = post(&super::agent(), &format!("https://localhost:{port}/u/a1b2"), "localhost");
+        assert!(matches!(&refused, Err(SyncError::Network(why)) if why.contains("not a public address")), "{refused:?}");
+        assert!(listener.accept().is_err(), "nothing reached the device");
+    }
 
     #[test]
     fn posts_the_one_click_form_and_nothing_else() {
