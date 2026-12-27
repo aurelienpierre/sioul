@@ -484,21 +484,23 @@ mod tests {
         let path = folder.join("extensions.toml");
         let offer = crate::extensions::manifest::parse(crate::extensions::manifest::SAMPLE).unwrap().offers.remove(0);
         let clients = BroughtSet { id: "clients".into(), name: "Clients".into(), people: 128, book: "cloud/clients".into(), read: 1_795_000_000, problem: None, recognised: 3 };
+        // Counted from the floor compiled in, which each release raises.
+        let floor = crate::extensions::LOWEST_SERIAL;
         change(&path, |state| {
-            state.accept(7, "a7").unwrap();
+            state.accept(floor + 1, "a").unwrap();
             let mut installed = Installed::new(offer.clone());
             installed.contacts.push(clients.clone());
             state.extensions.push(installed);
         })
         .unwrap();
         let mut state = load(&path);
-        assert_eq!((state.serial, state.manifest.as_str()), (7, "a7"));
+        assert_eq!((state.serial, state.manifest.as_str()), (floor + 1, "a"));
         assert!(state.get("timetable").unwrap().enabled);
         assert_eq!(state.get("timetable").unwrap().contacts, vec![clients], "a set of contacts kept as brought");
-        assert!(state.accept(6, "a6").is_err(), "an older manifest");
-        assert!(state.accept(7, "a7").is_ok(), "the same one again");
-        assert!(state.accept(7, "b7").is_err(), "another manifest under the same serial");
-        assert!(state.accept(8, "a8").is_ok());
+        assert!(state.accept(floor, "older").is_err(), "an older manifest");
+        assert!(state.accept(floor + 1, "a").is_ok(), "the same one again");
+        assert!(state.accept(floor + 1, "b").is_err(), "another manifest under the same serial");
+        assert!(state.accept(floor + 2, "c").is_ok());
         let log = folder.join("timetable.log");
         for round in 0..3 {
             append_log(&log, &(0..200).map(|i| format!("{round}-{i}")).collect::<Vec<_>>()).unwrap();

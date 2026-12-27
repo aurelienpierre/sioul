@@ -677,20 +677,22 @@ fn the_list_is_taken_from_its_origin_alone() {
     let (asked, mut web) = web_of(&[(mine, Answer::SendsTo("https://cdn.example.net/manifest.toml".into())), ("https://cdn.example.net/manifest.toml", Answer::Body(unsigned_list(8)))]);
     assert!(read_manifest_by(mine, mine, &mut web).unwrap_err().contains("another host (cdn.example.net)"));
     assert_eq!(asked.borrow().len(), 1);
-    // An older list, served again by a mirror or a cache: read, then refused by the serial.
+    // An older list, served again by a mirror or a cache: read, then refused by the serial
+    // (counted from the floor compiled in, which each release raises).
+    let five = sioul_core::extensions::LOWEST_SERIAL + 5;
     let mut state = state::State::default();
-    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(unsigned_list(5)))]);
-    let five = read_manifest_by(EXTENSIONS_MANIFEST, "", &mut web).unwrap();
-    state.accept(five.serial, &five.sha256).unwrap();
-    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(unsigned_list(4)))]);
+    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(unsigned_list(five)))]);
+    let five_list = read_manifest_by(EXTENSIONS_MANIFEST, "", &mut web).unwrap();
+    state.accept(five_list.serial, &five_list.sha256).unwrap();
+    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(unsigned_list(five - 1)))]);
     let four = read_manifest_by(EXTENSIONS_MANIFEST, "", &mut web).unwrap();
     assert!(state.accept(four.serial, &four.sha256).unwrap_err().contains("an older manifest"));
     // Another list under the serial taken: refused too; the same list again: taken.
-    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(b"format = 1\nserial = 5\n\n".to_vec()))]);
+    let (_, mut web) = web_of(&[(EXTENSIONS_MANIFEST, Answer::Body(format!("format = 1\nserial = {five}\n\n").into_bytes()))]);
     let other_five = read_manifest_by(EXTENSIONS_MANIFEST, "", &mut web).unwrap();
-    assert!(state.accept(other_five.serial, &other_five.sha256).unwrap_err().contains("another manifest under serial 5"));
-    assert!(state.accept(five.serial, &five.sha256).is_ok());
-    assert_eq!(state.serial, 5);
+    assert!(state.accept(other_five.serial, &other_five.sha256).unwrap_err().contains(&format!("another manifest under serial {five}")));
+    assert!(state.accept(five_list.serial, &five_list.sha256).is_ok());
+    assert_eq!(state.serial, five);
 }
 
 /// X1: a module that stays inside every stated limit (asks of 1 MiB at

@@ -4059,9 +4059,10 @@ mod tests {
         // The list in use, and what reading it again found.
         assert_eq!(list_line(&State::default()), say("extensions-list-none", &[]));
         let mut state = State::default();
-        state.accept(2, "abc").unwrap();
+        let floor = sioul_core::extensions::LOWEST_SERIAL;
+        state.accept(floor, "abc").unwrap();
         state.checked = 1_795_000_000;
-        assert_eq!(list_line(&state), say("extensions-list-in-use", &[("serial", "2".into()), ("when", when(1_795_000_000))]));
+        assert_eq!(list_line(&state), say("extensions-list-in-use", &[("serial", floor.to_string()), ("when", when(1_795_000_000))]));
         let nothing = read_line(&Ok((2, Applied::default())));
         assert_eq!(nothing, say("extensions-list-read", &[("serial", "2".into()), ("what", say("extensions-list-nothing", &[]))]));
         let both = read_line(&Ok((3, Applied { taken: 1, waiting: 2 })));
