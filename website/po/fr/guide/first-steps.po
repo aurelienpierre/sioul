@@ -220,8 +220,8 @@ msgstr "++ctrl+enter++"
 #. cell
 #: docs/guide/first-steps.md:49
 msgctxt "column: What they do"
-msgid "Send, in the writing window"
-msgstr "Envoyer, dans la fenêtre de rédaction"
+msgid "Send, in the writing window; in a note or a card's notes being written, back to reading them, saved"
+msgstr "Envoyer, dans la fenêtre de rédaction ; dans une note ou les notes d’une fiche en cours d’écriture, revenir à leur lecture, enregistrées"
 
 #. paragraph
 #: docs/guide/first-steps.md:51
@@ -875,6 +875,10 @@ msgstr "[Les notifications et « Ne pas déranger »](notifications.md) : 
 #: docs/guide/first-steps.md:246
 msgid "[Works with](compatibility.md): the servers, apps and systems Sioul works with, and how far each was tried."
 msgstr "[Fonctionne avec](compatibility.md) : les serveurs, les applications et les systèmes avec lesquels Sioul fonctionne, et jusqu’où chacun a été essayé."
+
+#~ msgctxt "column: What they do"
+#~ msgid "Send, in the writing window"
+#~ msgstr "Envoyer, dans la fenêtre de rédaction"
 
 #~ msgid "**The status line** is at the bottom of the screen on Android, each of its buttons an icon alone: a long press on one says what it is. When its sentence is cut short, a tap on it shows it whole."
 #~ msgstr "**La ligne d’état** est en bas de l’écran sur Android, chacun de ses boutons réduit à son icône : un appui long sur l’un dit ce qu’il est. Quand sa phrase est coupée, un appui dessus la montre en entier."

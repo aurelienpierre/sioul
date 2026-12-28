@@ -46,7 +46,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
-| ++ctrl+enter++ | Send, in the writing window |
+| ++ctrl+enter++ | Send, in the writing window; in a note or a card's notes being written, back to reading them, saved |
 
 **In a list** (the Porch, Mail's messages, the Agenda's What comes, Tasks, Contacts, Notes), Tab reaches a row, then the row's own buttons. The arrows go from row to row without stopping on those buttons, a Porch section's title included, and a screen reader says each row in words as the focus lands on it (on the Porch: who, what and when). In these lists no letter or digit does anything, whatever the keyboard's layout.
 

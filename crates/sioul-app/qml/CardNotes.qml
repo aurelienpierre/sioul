@@ -268,31 +268,22 @@ ColumnLayout {
 
                 // The text as typed, kept as typed: plain text, never Qt's Markdown, which
                 // would rewrite characters nobody touched (next/markdown-editor.md).
-                TextArea {
+                MarkdownField {
                     id: field
 
                     objectName: "cardNotesField"
-                    // A field shows where it is: a border, darker when it has the focus.
-                    background: Rectangle {
-                        color: block.theme.field
-                        radius: block.theme.radius
-                        border.color: field.activeFocus ? block.theme.focusEdge : block.theme.edge
-                        border.width: field.activeFocus ? 2 : 1
-                    }
+                    theme: block.theme
                     Layout.fillWidth: true
                     // Its own width, not its text's: it wraps on a phone.
                     Layout.preferredWidth: 120
                     Layout.preferredHeight: Math.max(90, implicitHeight)
                     enabled: block.writable
                     placeholderText: block.sioul.text("task-field-notes")
-                    wrapMode: TextArea.Wrap
-                    font.family: block.theme.readingFamily || block.theme.windowFamily || Qt.application.font.family
-                    font.pixelSize: block.theme.readingSize
                     Accessible.name: block.sioul.text("task-field-notes")
-
-                    TextSpacing {
-                        document: field.textDocument
-                        spacing: block.theme.readingSpacing
+                    // Ctrl+Enter: the writing finished, saved and shown read, as Escape.
+                    onFinished: {
+                        block.commit()
+                        block.doneAsked()
                     }
                     // Its text the item's notes, whichever of this and `begin` comes first.
                     Component.onCompleted: {

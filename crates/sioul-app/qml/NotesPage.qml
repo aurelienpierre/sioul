@@ -674,6 +674,16 @@ Item {
             editor.text = note.text
     }
 
+    // The writing finished (« Lire », Ctrl+Enter in the editor): saved, then read again where the
+    // reading view was; a text that could not be saved stays in the editor.
+    function finishWriting() {
+        page.save()
+        if (page.dirty)
+            return
+        page.editing = false
+        page.reload()
+    }
+
     function save() {
         if (!page.note || !page.dirty)
             return
@@ -1477,11 +1487,7 @@ Item {
                                 page.editing = true
                                 return
                             }
-                            page.save()
-                            if (page.dirty)
-                                return
-                            page.editing = false
-                            page.reload()
+                            page.finishWriting()
                         }
                     },
                     // A picture, a PDF, a sound, an office document: also with the desktop's own application.
@@ -1766,28 +1772,16 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
-                            TextArea {
+                            MarkdownField {
                                 id: editor
 
                                 objectName: "noteEditor"
+                                theme: page.theme
                                 // Its text given when Edit is pressed, taken back after (`onEditingChanged`).
-                                wrapMode: TextArea.Wrap
-
-                                // A field shows where it is: a border, darker when it has the focus.
-                                background: Rectangle {
-                                    color: page.theme.field
-                                    radius: page.theme.radius
-                                    border.color: editor.activeFocus ? page.theme.focusEdge : page.theme.edge
-                                    border.width: editor.activeFocus ? 2 : 1
-                                }
                                 // "monospace" is a family on Linux only: the theme names each system's own.
-                                font.family: page.theme.readingFamily || page.theme.mono
-                                font.pixelSize: page.theme.readingSize
-
-                                TextSpacing {
-                                    document: editor.textDocument
-                                    spacing: page.theme.readingSpacing
-                                }
+                                family: page.theme.mono
+                                // Ctrl+Enter: saved and read again, as « Lire ».
+                                onFinished: page.finishWriting()
                                 onTextChanged: {
                                     if (page.editing && page.note && editor.text !== page.note.text)
                                         page.dirty = true
