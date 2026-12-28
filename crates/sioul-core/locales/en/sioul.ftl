@@ -7491,6 +7491,12 @@ need-said-bed = Night since { $time }.
 need-said-up = Up at { $time }.
 # The record of sleep (Health ▸ « Sleep noted… », docs/health.md): hours in bed as said, never hours slept.
 sleep-noted-link = Sleep noted…
+# Your watch's readings on the Health page: numbers in plain words, never a grade.
+health-watch-morning = Your watch this morning: { $morning }.
+health-watch-charged = The night charged { $charged }.
+health-watch-read = Read at { $read }; your watch last synced at { $synced }.
+health-watch-none = No reading this morning: your watch last synced on { $synced }.
+health-watch-mornings = Your last { $days } mornings: from { $low } to { $high }, { $middle } in the middle.
 sleep-noted-title = Sleep noted
 sleep-noted-switch = Note my nights and naps
 sleep-period = Period

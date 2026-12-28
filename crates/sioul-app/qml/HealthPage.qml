@@ -850,6 +850,16 @@ Item {
                     text: page.sioul.text("sleep-noted-link")
                     onClicked: page.showSleepNoted()
                 }
+                // Your watch's readings, once one came, on today: plain numbers in one line, no grade, no colour.
+                Label {
+                    objectName: "healthWatch"
+                    visible: scroll.day !== null && scroll.day.today && (page.shown.watch || "") !== ""
+                    Layout.fillWidth: true
+                    text: page.shown.watch || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
 
                 // How the day went, in the words said then; today in the evening, "Close the day" (DayReviewLine.qml, docs/reviews.md).
                 DayReviewLine {

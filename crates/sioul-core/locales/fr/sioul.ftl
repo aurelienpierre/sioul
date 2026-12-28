@@ -7520,6 +7520,11 @@ need-said-bed = Nuit depuis { $time }.
 need-said-up = Lever à { $time }.
 # Le sommeil noté (Santé ▸ « Sommeil noté… », docs/health.md) : des heures au lit dites, jamais un sommeil mesuré.
 sleep-noted-link = Sommeil noté…
+health-watch-morning = Votre montre ce matin : { $morning }.
+health-watch-charged = La nuit a rechargé { $charged }.
+health-watch-read = Lu à { $read } ; votre montre s’est synchronisée à { $synced }.
+health-watch-none = Pas de relevé ce matin : votre montre s’est synchronisée le { $synced }.
+health-watch-mornings = Vos { $days } derniers matins : de { $low } à { $high }, { $middle } au milieu.
 sleep-noted-title = Sommeil noté
 sleep-noted-switch = Noter mes nuits et mes siestes
 sleep-period = Période
