@@ -151,6 +151,14 @@ What you say of your nights and naps is noted: when you lay down and when you go
 
 The plan never reads it: a short night changes nothing of your day by itself. It goes to your own devices with your health, and nowhere else. **Note my nights and naps**, in this page's ⚙, turns it off; what is noted stays until you delete it.
 
+### Your watch {#your-watch}
+
+A Garmin watch's body battery can come in through the **Garmin** extension (Settings ▸ Extensions), by Garmin's own Personal API: you make a key on Garmin Connect's website, choose a year, and paste it with **Sign in…**. Sioul never sees your Garmin password, and the key stays in your device's keyring. Each device you give the key to reads the watch; the readings go to your other devices with your health.
+
+On this page, today, one plain line says this morning's highest charge and what the night charged, with when it was read and when your watch last synced, then the span of your last mornings. Numbers only here: no grade, no colour, no goal.
+
+When your night ends, a low morning in Garmin's own zones (25 or less) makes the day **Fog**, and a medium one (26 to 50) **Haze**, on the Tasks page, once a morning and only before noon, after a night your watch covered. A line under **How is today?** says so in words, never with the number; one tap on any weather undoes it, and once you chose the day's weather yourself, the watch changes nothing. No notification. The rule is **Your watch lightens the day** on the Rules page, where you can turn it off; with **Say it only**, the Tasks page only offers the weather. A task reminds you to renew the key a week before its year ends.
+
 ## Before sleep {#before-sleep}
 
 When the wind-down begins, the night's notice has **Day done, before sleep** beside **Options…**, as long as that day is not closed: as buttons on Linux and on a phone; on a Mac and on Windows the notification has no button, and a click on it brings Sioul forward (on Windows, opens the sheet). Pressed the next day, it opens nothing. On a phone it comes on time only with Android's "Alarms & reminders" allowed (Settings ▸ Devices, this phone's card): without it, it mostly does not come. In the evening, from three hours before the wind-down, the status line offers it too; and on this page, under today, **Day done, before sleep** in the evening and during the night.
@@ -243,7 +251,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 | A pause to move after sitting | ✓¹⁹ | ✗ | ✗ | ✓²⁰ | ✗²¹ | ✗ |
 | Plans for an illness that limits energy | ✓²² | ✗ | ✗ | ✗ | ✓²³ | partly²⁴ |
 | Shows a score, a ring or a streak | ✗²⁵ | partly²⁶ | ✗ | ✓ | ✓ | partly²⁷ |
-| Reads a watch | ✗²⁸ | ✗ | ✗ | ✓ | ✓²⁹ | ✓³⁰ |
+| Reads a watch | ✓²⁸ | ✗ | ✗ | ✓ | ✓²⁹ | ✓³⁰ |
 
 1. Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped.
 2. By choice: one reminder; the dose then waits on the Porch until you answer, the day ends or twelve hours pass.
@@ -272,7 +280,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 25. By choice: no goal, no score, no streak, nothing in red.
 26. Daily, weekly and monthly progress.
 27. An "energy score", the average of the energy levels you entered that day.
-28. Taken out on 8 October 2026: a watch's health figures are not shown to be accurate, and Garmin offers no official way to read them.
+28. A Garmin watch's body battery, through Garmin's Personal API and the Garmin extension, used only to lower a day, never to fill it. Sioul read a watch's files until 8 October 2026, when Garmin offered no official way in.
 29. Its own band, made by Polar.
 30. Through Apple Health, Google Fit or Fitbit.
 

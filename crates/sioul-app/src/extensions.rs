@@ -537,6 +537,39 @@ pub(crate) struct InvoicesTaken {
 /// wanted before that this reply did not hand and are still without their
 /// file (`reply::MOST_WANTED` at most). Without invoices in the reply, what
 /// was wanted stays wanted.
+/// A refresh's readings (`brings = ["readings"]`, docs/health.md, « Your
+/// watch's readings »): each day kept in the record in `dir`
+/// (`readings::record_in`: never over a day the person corrected or
+/// deleted), read by extension `id`; then today's morning weighed on the
+/// day's file at `today_path` (the preset J.4, `readings::weigh`), as the
+/// settings say it (`preset`, none when they do not read: nothing set). Only
+/// when this device may write what it fetched. The lines for its log, never
+/// a value.
+pub(crate) fn take_in_readings(dir: &std::path::Path, today_path: &std::path::Path, id: &str, reply: &RefreshReply, write: bool, preset: Option<(bool, bool)>, now: &jiff::Zoned) -> Vec<String> {
+    if reply.readings.is_empty() || !write {
+        return Vec::new();
+    }
+    let mut lines = Vec::new();
+    let mut kept = 0;
+    for day in &reply.readings {
+        match sioul_core::readings::record_in(dir, &day.reading(id)) {
+            Ok(true) => kept += 1,
+            Ok(false) => {}
+            Err(why) => lines.push(format!("readings: {}: not kept: {why}", day.day)),
+        }
+    }
+    lines.push(format!("readings: {} days handed, {kept} kept anew", reply.readings.len()));
+    let Some(preset) = preset else { return lines };
+    let mut today = sioul_core::today::Today::load(today_path, now.date());
+    if sioul_core::readings::weigh(&mut today, dir, preset, now) {
+        match today.save(today_path) {
+            Ok(_) => lines.push(format!("readings: today weighed: {}", today.reading)),
+            Err(why) => lines.push(format!("readings: today weighed, not kept: {why}")),
+        }
+    }
+    lines
+}
+
 pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
     let Some(set) = &reply.invoices else { return InvoicesTaken { brought: None, wanted: wanted_before.to_vec(), log: Vec::new() } };
     let mut log = Vec::new();
@@ -2665,7 +2698,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     Some("settings".into())
                 }
                 Some(((calendars, books), lists)) => {
-                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty() || reply.invoices.is_some();
+                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty() || reply.invoices.is_some() || !reply.readings.is_empty();
                     let write = brought_any && may_write(id, fetched);
                     // The sets first: an appointment is tied to its client's card as the books stand
                     // once they are written (a card made now, bound, merged since: `door::lessons`).
@@ -2677,6 +2710,8 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     // The invoices after the sets: a customer's card is written before its invoices are read.
                     let invoices = take_in_invoices(&door(), id, &installed.offer.grants(), &reply, write, fetched, &installed.wanted);
                     lines.extend(invoices.log.iter().cloned());
+                    // The readings of the body's charge, and the morning weighed on the day (preset J.4).
+                    lines.extend(take_in_readings(&sioul_core::readings::folder(), &sioul_core::today::Today::default_path(), id, &reply, write, crate::backend::config_read().map(|c| sioul_core::readings::preset_of(&c)), &sioul_core::zone::now()));
                     more = reply.more;
                     let at = stamp();
                     let _ = state::append_log(&state::log_path(id), &lines.iter().map(|line| format!("{at} sioul: {line}")).collect::<Vec<_>>());
@@ -3642,6 +3677,37 @@ mod tests {
         fn kept(&self, _: &str) -> usize {
             3
         }
+    }
+
+    /// A refresh's readings: each day kept, read by the extension; the
+    /// morning weighed on today's file once (J.4: medium → haze); a device
+    /// that may not write keeps nothing; settings that do not read set
+    /// nothing; a day the person corrected stays as corrected.
+    #[test]
+    fn the_readings_are_kept_and_the_morning_weighed() {
+        let base = std::env::temp_dir().join(format!("sioul-ext-readings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (dir, today_path) = (base.join("readings"), base.join("today.toml"));
+        let zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(1));
+        let now = "2026-12-28T08:10".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone).unwrap();
+        let reply = refresh_reply(&json!({ "readings": [
+            { "day": "2026-12-27", "morning": 70, "covered": true, "read": "2026-12-27T07:00:00Z" },
+            { "day": "2026-12-28", "morning": 40, "charged": 30, "covered": true, "read": "2026-12-28T07:00:00Z" }
+        ] }).to_string()).unwrap();
+        assert!(take_in_readings(&dir, &today_path, "watch", &reply, false, Some((true, true)), &now).is_empty(), "not the freshest: nothing kept");
+        assert!(sioul_core::readings::all_in(&dir).is_empty());
+        let lines = take_in_readings(&dir, &today_path, "watch", &reply, true, None, &now);
+        assert_eq!(sioul_core::readings::all_in(&dir).len(), 2, "{lines:?}");
+        assert_eq!(sioul_core::readings::get_in(&dir, "2026-12-28").unwrap().stored.source, "watch");
+        assert_eq!(sioul_core::today::Today::load(&today_path, now.date()).weather, sioul_core::today::Weather::Clear, "settings that do not read: nothing set");
+        let lines = take_in_readings(&dir, &today_path, "watch", &reply, true, Some((true, true)), &now);
+        let today = sioul_core::today::Today::load(&today_path, now.date());
+        assert_eq!((today.weather, today.reading.as_str()), (sioul_core::today::Weather::Haze, "haze"), "{lines:?}");
+        assert!(lines.iter().all(|l| !l.contains("40")), "never a value in the log: {lines:?}");
+        sioul_core::readings::change_in(&dir, "2026-12-28", "morning", "80").unwrap();
+        take_in_readings(&dir, &today_path, "watch", &reply, true, Some((true, true)), &now);
+        assert_eq!(sioul_core::readings::get_in(&dir, "2026-12-28").unwrap().stored.morning, Some(80), "the person's correction stays");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     fn with_invoices(items: serde_json::Value) -> RefreshReply {

@@ -843,7 +843,8 @@ fn said_moved(s: &Session, moved: Option<std::path::PathBuf>) {
 
 fn set_weather(s: &Session, weather: &str) -> Result<(), String> {
     let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
-    today.weather = Weather::parse(weather);
+    // The person's own word: it stands, and the morning's reading never sets the day again (J.4).
+    today.choose(Weather::parse(weather));
     said_moved(s, today.save(&Today::default_path())?);
     // The morning's weather, kept with the day's reviews (docs/reviews.md).
     let said = sioul_core::zone::now();

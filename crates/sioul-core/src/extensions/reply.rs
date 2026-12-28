@@ -426,6 +426,80 @@ pub struct InvoiceSet {
     pub gone: Vec<String>,
 }
 
+/// One day's reading an extension hands back (docs/extensions.md, "What it
+/// hands back: readings"): a value out of 0 to 100, or not a whole number, is
+/// dropped; a time that is not an instant reads as unknown.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReadingReply {
+    /// The day, `2026-12-28`.
+    pub day: String,
+    pub morning: Option<u8>,
+    pub charged: Option<u8>,
+    pub drained: Option<u8>,
+    pub lowest: Option<u8>,
+    pub highest: Option<u8>,
+    pub covered: bool,
+    /// An instant, or "".
+    pub read: String,
+    pub synced: String,
+}
+
+impl ReadingReply {
+    /// The reading as the record keeps it, read by the extension `source`.
+    pub fn reading(&self, source: &str) -> crate::readings::Reading {
+        let stored = crate::readings::Stored {
+            morning: self.morning,
+            charged: self.charged,
+            drained: self.drained,
+            lowest: self.lowest,
+            highest: self.highest,
+            covered: self.covered,
+            read: self.read.clone(),
+            synced: self.synced.clone(),
+            source: source.to_string(),
+            ..crate::readings::Stored::default()
+        };
+        crate::readings::Reading { day: self.day.clone(), stored }
+    }
+}
+
+/// The most days of readings a reply holds: two months.
+pub const MOST_READINGS: usize = 62;
+
+/// The readings of a reply (`"readings"`): a list of days, 62 at most, each
+/// once, each a day; its values bounded (`ReadingReply`).
+fn readings_of(found: Option<&Value>) -> Result<Vec<ReadingReply>, Nonsense> {
+    let listed: &[Value] = match found {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(all)) => all,
+        Some(_) => return nonsense("readings that are not a list"),
+    };
+    if listed.len() > MOST_READINGS {
+        return nonsense("more readings than a reply holds");
+    }
+    let charge = |value: &Value| value.as_u64().filter(|n| *n <= u64::from(crate::readings::MOST)).map(|n| n as u8);
+    let instant = |value: &Value| value.as_str().filter(|t| t.len() <= 40 && t.parse::<jiff::Timestamp>().is_ok()).map(str::to_string).unwrap_or_default();
+    let mut out: Vec<ReadingReply> = Vec::new();
+    for item in listed {
+        let Some(day) = item["day"].as_str().filter(|d| d.len() == 10 && d.parse::<jiff::civil::Date>().is_ok()) else { return nonsense("a reading's day that is not one") };
+        if out.iter().any(|r| r.day == day) {
+            return nonsense("a reading handed twice");
+        }
+        out.push(ReadingReply {
+            day: day.to_string(),
+            morning: charge(&item["morning"]),
+            charged: charge(&item["charged"]),
+            drained: charge(&item["drained"]),
+            lowest: charge(&item["lowest"]),
+            highest: charge(&item["highest"]),
+            covered: item["covered"].as_bool().unwrap_or(false),
+            read: instant(&item["read"]),
+            synced: instant(&item["synced"]),
+        });
+    }
+    Ok(out)
+}
+
 /// The reply to a `refresh` call.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RefreshReply {
@@ -434,6 +508,10 @@ pub struct RefreshReply {
     pub tasks: Vec<TaskSet>,
     /// The invoices issued at the service (`brings = ["invoices"]`), one set. Interface stays version 1 (additive).
     pub invoices: Option<InvoiceSet>,
+    /// The readings of the body's charge, one a day (`brings = ["readings"]`,
+    /// `readings_of`). Interface stays version 1 (additive: a Sioul before it
+    /// shows an offer that brings readings as one it cannot run).
+    pub readings: Vec<ReadingReply>,
     /// The extension has more to hand now (a first read paged): Sioul calls
     /// `refresh` again a minute later, `MOST_MORE` times in a row at most.
     /// Interface stays version 1 (additive: a Sioul before it refreshes
@@ -652,6 +730,7 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
         .collect();
     let tasks = task_sets(reply.get("tasks"))?;
     let invoices = invoice_set(reply.get("invoices"))?;
+    let readings = readings_of(reply.get("readings"))?;
     let more = match reply.get("more") {
         None | Some(Value::Null) => false,
         Some(Value::Bool(more)) => *more,
@@ -664,7 +743,7 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
         Some(Value::String(_)) => return nonsense("a memo larger than Sioul keeps"),
         Some(_) => return nonsense("a memo that is not a text"),
     };
-    Ok(RefreshReply { agendas, contacts, tasks, invoices, more, memo, problem })
+    Ok(RefreshReply { agendas, contacts, tasks, invoices, readings, more, memo, problem })
 }
 
 /// Whether `text` is an address an item may give: `https`, a host name
@@ -1225,6 +1304,9 @@ pub fn check_brought(reply: &RefreshReply, brings: &[String]) -> Result<(), Nons
     }
     if reply.invoices.is_some() && !brings("invoices") {
         return nonsense("invoices from an extension that does not bring them");
+    }
+    if !reply.readings.is_empty() && !brings("readings") {
+        return nonsense("readings from an extension that does not bring them");
     }
     Ok(())
 }
@@ -2053,6 +2135,28 @@ mod tests {
         assert!(refresh_reply(&with(serde_json::json!({ "lines": lines(MOST_INVOICE_LINES + 1) }))).is_err());
         let long = format!("https://app.example.org/{}", "x".repeat(MOST_FILE_ADDRESS));
         assert!(refresh_reply(&with(serde_json::json!({ "file": { "url": long } }))).is_err(), "a file's address too long");
+    }
+
+    /// Readings, one a day: read in their bounds, a value out of 0 to 100 or
+    /// not whole dropped, a time that is no instant unknown; a day that is
+    /// none, a day twice, more than two months, or readings from an extension
+    /// whose list does not bring them, nonsense. An older extension hands
+    /// none, and its reply reads as before.
+    #[test]
+    fn readings_are_read_in_their_bounds() {
+        let one = |item: serde_json::Value| refresh_reply(&serde_json::json!({ "readings": [item] }).to_string());
+        let read = one(serde_json::json!({ "day": "2026-12-28", "morning": 34, "charged": 52, "drained": 3, "lowest": 31, "highest": 34, "covered": true, "read": "2026-12-28T06:42:00Z", "synced": "2026-12-28T06:30:00Z" })).unwrap();
+        assert_eq!(read.readings, vec![ReadingReply { day: "2026-12-28".into(), morning: Some(34), charged: Some(52), drained: Some(3), lowest: Some(31), highest: Some(34), covered: true, read: "2026-12-28T06:42:00Z".into(), synced: "2026-12-28T06:30:00Z".into() }]);
+        let wrong = one(serde_json::json!({ "day": "2026-12-28", "morning": 101, "charged": -4, "drained": 2.5, "read": "this morning" })).unwrap();
+        assert_eq!(wrong.readings[0], ReadingReply { day: "2026-12-28".into(), ..ReadingReply::default() }, "out of bounds: dropped");
+        assert!(one(serde_json::json!({ "day": "28/12/2026", "morning": 30 })).is_err(), "a day that is none");
+        let twice = serde_json::json!({ "readings": [{ "day": "2026-12-28" }, { "day": "2026-12-28" }] });
+        assert!(refresh_reply(&twice.to_string()).is_err(), "a day twice");
+        let many: Vec<serde_json::Value> = (0..63).map(|i| serde_json::json!({ "day": format!("2026-{:02}-{:02}", 1 + i / 28, 1 + i % 28) })).collect();
+        assert!(refresh_reply(&serde_json::json!({ "readings": many }).to_string()).is_err(), "more than a reply holds");
+        assert!(check_brought(&read, &["agenda".to_string()]).is_err() && check_brought(&read, &["readings".to_string()]).is_ok());
+        assert!(refresh_reply(r#"{"agendas": []}"#).unwrap().readings.is_empty(), "none from an older extension");
+        assert_eq!(read.readings[0].reading("garmin").stored.source, "garmin");
     }
 
     /// Invoices from an extension whose list does not say it brings them are nonsense.

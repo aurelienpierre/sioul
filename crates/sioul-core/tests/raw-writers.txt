@@ -1495,6 +1495,8 @@ sioul-core/src/pairs.rs	note_swept	1	crate::files::write(path, &text)
 sioul-core/src/routines.rs	mark	1	crate::files::write(&temporary, doc.to_string())
 # sioul-core/src/sleep.rs: the record of sleep, one file a year (TOML in Sioul's data, the sharing's part health), written whole (files::write_whole: private from its creation, put on the disk, then moved); a file that does not read set aside by filelock::set_aside_if_unreadable: no calendar's item. The door of events' writers (vdir::write_item…) holds calendars' items only.
 sioul-core/src/sleep.rs	write_year	1	crate::files::write_whole(path, &temporary, format!("{HEADER}{text}"))
+# sioul-core/src/readings.rs: the readings of the body's charge, one file a year (TOML in Sioul's data, the sharing's part health), written whole as the record of sleep (files::write_whole); a file that does not read set aside by filelock::set_aside_if_unreadable: no calendar's item.
+sioul-core/src/readings.rs	write_year	1	crate::files::write_whole(path, &temporary, format!("{HEADER}{text}"))
 # sioul-core/src/supplies.rs: the supplies' own TOML lists (a supply taken out and put back by Undo, a count taken back): no item.
 sioul-core/src/supplies.rs	take_supply	1	write_whole(&file, &doc.to_string())
 sioul-core/src/supplies.rs	put_supply_back	1	write_whole(&file, &written)

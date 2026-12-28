@@ -64,8 +64,11 @@ use serde::Serialize;
 /// task to do among those started by a preset (B.16), no longer in code.
 /// Phase 25 (`COOKING`, 28 December 2026): a task tied to a meal has its
 /// meal begin (`task/meal-starts`), and « Je mange » ends a cooking under way
-/// by a preset (B.17), never one not started.
-pub const PHASE: u8 = COOKING;
+/// by a preset (B.17), never one not started. Phase 26 (`READINGS`, the
+/// owner's decision of 28 December 2026): the morning's reading of a watch
+/// lowers the day (`none/lighten-day`, preset J.4), kept on every device by
+/// `readings::weigh`.
+pub const PHASE: u8 = READINGS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -2011,6 +2014,7 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("none", "do-not-disturb") => &["clock/moment-begins"],
         ("none", "follow") => &["clock/moment-ends"],
         ("none", "keep-spacing") => &["clock/moment-begins"],
+        ("none", "lighten-day") => &["clock/moment-ends"],
         ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent" | "mark-asks") => &["message/arrives"],
         // What is done on the server at each fetch: to what arrives in an inbox.
         ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
@@ -2233,6 +2237,14 @@ pub const TIMER: u8 = 24;
 /// runs it.
 pub const COOKING: u8 = 25;
 
+/// Phase 26 (28 December 2026, the watch and the day): when the night ends,
+/// the morning's reading of a watch (`readings`, brought by an extension)
+/// lowers the day by the watch maker's zones, haze or fog, once a morning,
+/// never after the person's own choice (`none/lighten-day`, preset J.4
+/// `reading-lightens-day`, `readings::weigh`). A Sioul of phase 25 keeps
+/// such a rule and never runs it.
+pub const READINGS: u8 = 26;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2292,6 +2304,9 @@ const SIOUL: TypeDecl = TypeDecl {
         // never written: the day's file keeps only what was said (phase 23).
         ActionDecl { id: "follow", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: NEEDS, ..LATER },
         ActionDecl { id: "keep-spacing", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: NEEDS, ..LATER },
+        // The day's weather lowered by the morning's reading of a watch, once, on every device alike
+        // (`readings::weigh`, the day's file `today.toml`); undone by the person's tap on the weather.
+        ActionDecl { id: "lighten-day", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: READINGS, ..LATER },
     ],
 };
 
@@ -2673,6 +2688,9 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::needs::FIRST_MEAL_FOLLOWS_WAKING, "J.1", ("clock", "moment-ends"), ("none", "follow"), NEEDS) },
     PresetDecl { conditions: &[("moment", "is", &["meals"])], ..preset(crate::needs::NAP_FOLLOWS_MEAL, "J.2", ("clock", "moment-ends"), ("none", "follow"), NEEDS) },
     PresetDecl { conditions: &[("moment", "is", &["meals"])], ..preset(crate::needs::MEALS_KEEP_SPACING, "J.3", ("clock", "moment-begins"), ("none", "keep-spacing"), NEEDS) },
+    // The morning's reading of a watch lowers the day by the watch maker's zones (the owner's decision of
+    // 28 December 2026): on until you turn it off, its switch its own; « Le dire seulement » its one choice.
+    PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::LIGHTENS_DAY, "J.4", ("clock", "moment-ends"), ("none", "lighten-day"), READINGS) },
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
     PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
@@ -2753,7 +2771,7 @@ pub const RUN_ELSEWHERE: &[&str] = &[
 /// "as-today"), the latest act wins. Their switch is the one they always
 /// had where there was one (`setting`, `old_switch`), else their own
 /// (`[presets.<id>] on`, on unless said).
-pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", crate::needs::FIRST_MEAL_FOLLOWS_WAKING, crate::needs::NAP_FOLLOWS_MEAL, crate::needs::MEALS_KEEP_SPACING];
+pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", crate::needs::FIRST_MEAL_FOLLOWS_WAKING, crate::needs::NAP_FOLLOWS_MEAL, crate::needs::MEALS_KEEP_SPACING, crate::readings::LIGHTENS_DAY];
 
 /// The switch a preset of `EVERYWHERE_PRESETS` keeps from before it was one,
 /// by the preset's id: the setting's key, which stays its one truth (every

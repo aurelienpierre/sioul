@@ -606,6 +606,9 @@ struct PageView {
     any: bool,
     /// The record of sleep holds a line: its link « Sommeil noté… » shows under the day's list.
     sleep_noted: bool,
+    /// Your watch's readings in plain words with their numbers (`watch_line`): this
+    /// morning's, or that none came, and the last mornings' span; "" with no reading at all.
+    watch: String,
     /// The medicines and the prescriptions: content of the page, changed there (their forms read them).
     medicines: Vec<MedicineRow>,
     prescriptions: Vec<PrescriptionRow>,
@@ -622,6 +625,10 @@ struct SettingsView {
     lists: Vec<serde_json::Value>,
     /// « Noter mes nuits et mes siestes » (`[sleep] noted`, the record of sleep).
     sleep_noted: bool,
+    /// A watch's reading came once: its section shows (a setting with nothing to set hides).
+    readings_any: bool,
+    /// « Le dire seulement », the preset J.4's one choice (`readings::SAY_ONLY`).
+    reading_say_only: bool,
 }
 
 /// Monday to Sunday, each day's list: ‹ and › go a day at a time without
@@ -789,6 +796,7 @@ fn page_of(reads: &Reads, waiting: &Waiting) -> String {
     json(&PageView {
         any: unreadable || needs.meals_on || needs.naps_on || needs.sleep_on || !health.medicines.is_empty() || week.days.iter().any(|d| !d.items.is_empty()),
         sleep_noted: crate::sleepnoted::any(),
+        watch: watch_line(&sioul_core::readings::all_in(&sioul_core::readings::folder()), &now),
         // Its medicines as last read, when a copy was kept; else none shown.
         unreadable: if unreadable { tr().text(if copy { "health-last-known" } else { "health-unreadable" }, None) } else { String::new() },
         week,
@@ -809,6 +817,44 @@ fn page_of(reads: &Reads, waiting: &Waiting) -> String {
     })
 }
 
+/// Your watch's readings on the Health page (docs/health.md, « Your watch's
+/// readings »): this morning's highest charge and what the night charged, as
+/// plain numbers, when it was read and when the watch last synced; or that no
+/// reading came this morning, with the watch's last sync; then the span of the
+/// last four weeks' mornings. No grade, no colour, no goal. "" with no reading
+/// at all. The only place a reading's number is shown (the Tasks page says words).
+fn watch_line(all: &[sioul_core::readings::Reading], now: &Zoned) -> String {
+    let Some(last) = all.last() else { return String::new() };
+    let clock = |when: &str, with_day: bool| when.parse::<Timestamp>().ok().map(|t| t.to_zoned(now.time_zone().clone()).strftime(if with_day { "%Y-%m-%d %H:%M" } else { "%H:%M" }).to_string());
+    let today = now.date().to_string();
+    let mut parts = Vec::new();
+    match all.iter().find(|r| r.day == today && !r.stored.struck) {
+        Some(read) => {
+            if let Some(morning) = read.stored.morning {
+                parts.push(say("health-watch-morning", &[("morning", morning.to_string())]));
+            }
+            if let Some(charged) = read.stored.charged {
+                parts.push(say("health-watch-charged", &[("charged", charged.to_string())]));
+            }
+            if let (Some(at), Some(synced)) = (clock(&read.stored.read, false), clock(&read.stored.synced, false)) {
+                parts.push(say("health-watch-read", &[("read", at), ("synced", synced)]));
+            }
+        }
+        None => {
+            if let Some(synced) = clock(&last.stored.synced, true) {
+                parts.push(say("health-watch-none", &[("synced", synced)]));
+            }
+        }
+    }
+    let mut mornings: Vec<u8> = sioul_core::readings::mornings(all, now.date(), 27).into_iter().map(|(_, m)| m).collect();
+    if mornings.len() >= 2 {
+        mornings.sort_unstable();
+        let (low, high, middle) = (mornings[0], mornings[mornings.len() - 1], mornings[mornings.len() / 2]);
+        parts.push(say("health-watch-mornings", &[("days", mornings.len().to_string()), ("low", low.to_string()), ("high", high.to_string()), ("middle", middle.to_string())]));
+    }
+    parts.join(" ")
+}
+
 /// The page's settings (⚙), as JSON.
 pub(crate) fn settings_view() -> String {
     let health = load();
@@ -819,6 +865,8 @@ pub(crate) fn settings_view() -> String {
         errands_list: errands_list(&health).unwrap_or_default(),
         lists: sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "local": c.account == sioul_core::vdir::LOCAL, "kept": c.kept(&config, tr()) })).collect(),
         sleep_noted: config.sleep.noted(),
+        readings_any: !sioul_core::readings::all_in(&sioul_core::readings::folder()).is_empty(),
+        reading_say_only: !sioul_core::readings::preset_of(&config).1,
     })
 }
 
@@ -4260,6 +4308,24 @@ pub(crate) fn set_setting(hours: &crate::hours::Hours, key: &str, value: &str) -
         });
         return String::new();
     }
+    if key == "readings.say_only" {
+        // The preset J.4's choice, in its own settings (`[presets.reading-lightens-day.params]`), one truth.
+        let on = value == "true";
+        crate::spawn_named("backend", move || {
+            let id = sioul_core::readings::LIGHTENS_DAY;
+            let mut set = sioul_core::wiring::call::preset_settings(&crate::backend::load_config(), id);
+            if on {
+                set.params.insert(sioul_core::readings::SAY_ONLY.to_string(), "true".to_string());
+            } else {
+                set.params.remove(sioul_core::readings::SAY_ONLY);
+            }
+            if let Err(e) = sioul_core::config::set_preset(&crate::backend::config_path(), id, &set) {
+                eprintln!("sioul: the watch's say only: {e}");
+            }
+            sioul_core::changes::said(sioul_core::changes::Kind::Rules);
+        });
+        return String::new();
+    }
     if !matches!(key, "movement.enabled" | "movement.minutes" | "chats.enabled" | "chats.minutes" | "chats.locked_minutes" | "errands_list") {
         return say("setting-unknown-key", &[("key", key.to_string())]);
     }
@@ -6338,6 +6404,26 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Your watch's readings on the Health page: this morning's numbers and
+    /// times in the person's zone; no reading this morning, the last sync;
+    /// the last mornings' span; nothing at all, nothing said.
+    #[test]
+    fn the_watch_s_numbers_are_said_plainly() {
+        use sioul_core::readings::{Reading, Stored};
+        let zone = TimeZone::fixed(jiff::tz::offset(1));
+        let now = "2026-12-28T09:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone).unwrap();
+        assert_eq!(watch_line(&[], &now), "");
+        let day = |day: &str, morning: u8| Reading { day: day.into(), stored: Stored { morning: Some(morning), charged: Some(30), covered: true, read: format!("{day}T06:42:00Z"), synced: format!("{day}T06:30:00Z"), ..Stored::default() } };
+        let all = [day("2026-12-26", 60), day("2026-12-27", 45), day("2026-12-28", 38)];
+        let line = watch_line(&all, &now);
+        for said in [say("health-watch-morning", &[("morning", "38".into())]), say("health-watch-read", &[("read", "07:42".into()), ("synced", "07:30".into())])] {
+            assert!(line.contains(&said), "{line}");
+        }
+        assert!(line.contains(&say("health-watch-mornings", &[("days", "3".into()), ("low", "38".into()), ("high", "60".into()), ("middle", "45".into())])), "{line}");
+        let line = watch_line(&all[..2], &now);
+        assert!(line.contains(&say("health-watch-none", &[("synced", "2026-12-27 07:30".into())])), "{line}");
+    }
 
     /// Sharing set up and the keyring not answering: the doses are never
     /// this device alone (`doses_alone`: the others unknown, a phone among

@@ -553,6 +553,23 @@ pub const SLEEP_READS: &str = "sleep";
 /// What a device's entry says once its Sioul has the record of sleep (`devices::Entry::reads["sleep"]`).
 pub const SLEEP_SHARED: u32 = 1;
 
+/// The readings of the body's charge (`sioul_core::readings`, docs/health.md,
+/// « Your watch's readings »): one table per day, by its day, each field an
+/// entry of its own as the record of sleep's (plain rules), so that a read on
+/// the phone and a correction on the computer both stay, and a deletion, a
+/// mark in the table (`gone`), travels as a field.
+static READINGS_RULES: Rules = Rules { keyed: &[], whole: &[], local: &[], next: None };
+
+/// The store of the readings, one file a year (`readings/<year>.toml`). Never
+/// `data/watch/`, the retired store of the watch's files.
+pub const READINGS: &str = "data/readings/";
+
+/// The readings' name in a device's entry (`devices::Entry::reads`).
+pub const READINGS_READS: &str = "readings";
+
+/// What a device's entry says once its Sioul has the readings (`devices::Entry::reads["readings"]`).
+pub const READINGS_SHARED: u32 = 1;
+
 /// Whether store `store` travels at `level`: at least one other device
 /// counts (`present`, the devices `turns_shared` counts), and every one of
 /// them says in its sealed entry that its Sioul reads that store at that
@@ -1747,6 +1764,9 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // The record of sleep, one file a year (health in the plan H6): the health part, sealed
         // with it; travels once every other device says it reads the store (`all_read`).
         folder("health", SLEEP, d.join("sleep"), Shape::Toml(&SLEEP_RULES), &[]),
+        // The readings of the body's charge, one file a year (the owner's decision of 28 December 2026):
+        // the health part, sealed with it; travels once every other device says it reads the store.
+        folder("health", READINGS, d.join("readings"), Shape::Toml(&READINGS_RULES), &[]),
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
         folder("drafts", INVOICES, d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
@@ -4499,6 +4519,12 @@ struct Memory {
     /// An older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     sleep_open: bool,
+    /// The readings of the body's charge (`READINGS`) travelled from here
+    /// once every device said it reads the store (`all_read`), as
+    /// `sleep_open`. Missing: not yet. An older Sioul writes the memory back
+    /// without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    readings_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -8213,6 +8239,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if sleep && !memory.sleep_open && all_read(sharing, &memory, now_ms, SLEEP_READS, SLEEP_SHARED) {
         memory.sleep_open = true;
     }
+    let readings = stores.iter().any(|s| s.name == READINGS);
+    if readings && !memory.readings_open && all_read(sharing, &memory, now_ms, READINGS_READS, READINGS_SHARED) {
+        memory.readings_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -8238,6 +8268,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == BACKGROUND && !memory.background_open)
             || (s.name == TURNS && !(memory.turns_open && memory.turns_minutes_open))
             || (s.name == SLEEP && !memory.sleep_open)
+            || (s.name == READINGS && !memory.readings_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

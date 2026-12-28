@@ -362,6 +362,8 @@ pub mod movements;
 pub mod needs;
 // sleep: the nights and naps as said, the record of health in the plan (docs/health.md, « Sleep noted »).
 pub mod sleep;
+// readings: the body's charge a watch's service gave through an extension, one a day (docs/health.md, « Your watch's readings »).
+pub mod readings;
 pub mod ongoing;
 // opening: an office's opening hours on its card, and the hours a task that needs an open office follows.
 pub mod opening;

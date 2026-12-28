@@ -204,6 +204,13 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
         assert!(refused.to_string().contains("Your own health"), "{tool}: {refused}");
     }
     assert!(!root.join("data/sioul/sleep/2026.toml").exists(), "nothing written while closed");
+    // The readings of the body's charge are the person's own health too: not listed, refused, nothing written.
+    assert!(!listed(&mut server).iter().any(|n| n == "readings" || n == "update_reading"));
+    for (tool, arguments) in [("readings", json!({})), ("update_reading", json!({ "action": "change", "day": "2026-12-22", "field": "morning", "value": "40", "person_asked": true }))] {
+        let refused = server.ask("tools/call", json!({ "name": tool, "arguments": arguments }));
+        assert!(refused.to_string().contains("Your own health"), "{tool}: {refused}");
+    }
+    assert!(!root.join("data/sioul/readings/2026.toml").exists(), "nothing written while closed");
     let papers = server.call("papers", json!({}));
     assert!(!papers.to_string().contains("Thornbury") && papers["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "the health card kept, counted: {papers}");
     // The switch is the person's: written by no tool, the store as it was.
@@ -245,6 +252,37 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     assert!(gone["isError"] != true, "{gone}");
     let read = server.call("sleep", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
     assert_eq!(read["structuredContent"]["entries"].as_array().map(Vec::len), Some(0), "{read}");
+    // Every field of a reading read and written through MCP (the_readings_are_read_and_written_as_the_person_asked):
+    // a day the watch read, as its extension writes it; a field changed is kept; struck; deleted.
+    let dir = root.join("data/sioul/readings");
+    std::fs::create_dir_all(&dir).unwrap();
+    let as_read = "format = 1\n\n[day.\"2026-12-22\"]\nmorning = 31\ncharged = 44\ndrained = 5\nlowest = 26\nhighest = 31\ncovered = true\nread = \"2026-12-22T07:42:00+01:00\"\nsynced = \"2026-12-22T07:30:00+01:00\"\nsource = \"watch\"\n";
+    std::fs::write(dir.join("2026.toml"), as_read).unwrap();
+    let unasked = server.call("update_reading", json!({ "action": "change", "day": "2026-12-22", "field": "morning", "value": "40" }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person asked"), "{unasked}");
+    let listed_now = server.call("readings", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
+    let day = &listed_now["structuredContent"]["readings"][0];
+    assert_eq!(
+        (day["day"].as_str(), day["morning"].as_u64(), day["charged"].as_u64(), day["drained"].as_u64(), day["lowest"].as_u64(), day["highest"].as_u64(), day["covered"].as_bool(), day["read"].as_str(), day["synced"].as_str(), day["source"].as_str(), day["struck"].as_bool(), day["kept"].as_bool(), day["zone"].as_str()),
+        (Some("2026-12-22"), Some(31), Some(44), Some(5), Some(26), Some(31), Some(true), Some("2026-12-22T07:42:00+01:00"), Some("2026-12-22T07:30:00+01:00"), Some("watch"), Some(false), Some(false), Some("medium")),
+        "{listed_now}"
+    );
+    for (field, value) in [("morning", "60"), ("charged", "50"), ("drained", "9"), ("lowest", "20"), ("highest", "61"), ("covered", "false"), ("read", "2026-12-22T08:00:00+01:00"), ("synced", "2026-12-22T07:55:00+01:00"), ("source", "other"), ("struck", "true")] {
+        let changed = server.call("update_reading", json!({ "action": "change", "day": "2026-12-22", "field": field, "value": value, "person_asked": true }));
+        assert!(changed["isError"] != true && changed["structuredContent"]["changed"] == true, "{field}: {changed}");
+        let got = &changed["structuredContent"]["reading"][field];
+        assert_eq!(got.as_str().map(str::to_string).or_else(|| got.as_u64().map(|n| n.to_string())).or_else(|| got.as_bool().map(|b| b.to_string())).as_deref(), Some(value), "{field}: {changed}");
+    }
+    let kept = server.call("readings", json!({ "from": "2026-12-22", "to": "2026-12-22" }));
+    assert_eq!(kept["structuredContent"]["readings"][0]["kept"], true, "{kept}");
+    assert!(std::fs::read_to_string(dir.join("2026.toml")).unwrap().contains("kept = true"), "kept as set");
+    let refused = server.call("update_reading", json!({ "action": "change", "day": "2026-12-22", "field": "morning", "value": "101", "person_asked": true }));
+    assert_eq!(refused["isError"], true, "out of bounds: {refused}");
+    let gone = server.call("update_reading", json!({ "action": "delete", "day": "2026-12-22", "person_asked": true }));
+    assert!(gone["isError"] != true, "{gone}");
+    let none = server.call("readings", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
+    assert_eq!(none["structuredContent"]["readings"].as_array().map(Vec::len), Some(0), "{none}");
+    assert!(!none.to_string().to_lowercase().contains("apikey"), "never a key");
     drop(server);
 
     // A persons' store that does not read: the person's health closed everywhere, papers included.
