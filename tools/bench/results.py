@@ -10,8 +10,9 @@ lines, the summary, and the comparison of two result folders.
 
 A result folder holds:
     results.json   the run's facts (the build, the system, the profile's
-                   size), its metrics (one number each, with its unit), every
-                   sample and every timing line read, with when it came
+                   size), its metrics (one number each, with its unit), its
+                   findings as gathered, every sample and every timing line
+                   read, with when it came
     metrics.csv    one line per metric: its name, value, unit, spread, words
     samples.csv    one line per sample (memory, CPU, ...), its moment
     summary.md     the short summary, in Markdown
@@ -98,6 +99,8 @@ class Results:
         self.samples: list[dict] = []
         self.lines: list[dict] = []
         self.notes: list[str] = []
+        # The runs' findings as they were gathered (each start, act, moment, minute), kept whole.
+        self.details: dict = {}
 
     def metric(self, name: str, value, unit: str, words: str, spread: tuple | None = None) -> None:
         """A number to compare between runs, lower being better: a time, a
@@ -121,7 +124,7 @@ class Results:
         self.notes.append(words)
 
     def write(self, out: pathlib.Path, summary: str) -> None:
-        data = {"facts": self.facts, "metrics": self.metrics, "notes": self.notes, "samples": self.samples, "lines": self.lines}
+        data = {"facts": self.facts, "metrics": self.metrics, "notes": self.notes, "details": self.details, "samples": self.samples, "lines": self.lines}
         (out / "results.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         with open(out / "metrics.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)

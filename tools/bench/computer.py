@@ -865,6 +865,7 @@ def main() -> int:
             r.note(f"No idle run first: the first start on the new profile is the {runs[0]} run's.")
         metrics(r, found)
         text = summary(r, found)
+        r.details = found
         r.write(out, text)
         print(text)
         R.say(TOOL, f"results in {out}")

@@ -7,8 +7,9 @@
     tools/bench/compare.py BEFORE AFTER [--markdown FILE] [--fail-on-worse]
     tools/bench/compare.py --self-test
 
-BEFORE and AFTER are result folders that tools/bench/computer.py (or a
-later phone benchmark) wrote. Prints, in Markdown, what changed beyond the
+BEFORE and AFTER are result folders that tools/bench/computer.py or
+tools/bench/phone.py wrote (a computer's with a computer's, a phone's with a
+phone's). Prints, in Markdown, what changed beyond the
 noise first ("worse" or "better"), then every metric side by side. A
 change is said when it passes both a share of the first value and an
 amount, by unit (10 % and 20 ms for a time, 5 % and 5 MB for memory, 25 %
