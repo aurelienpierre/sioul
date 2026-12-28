@@ -2674,9 +2674,6 @@ mod tests {
         assert_eq!(json["acts"]["spam"], "spam");
     }
 
-    /// A search's results by conversation: each under its newest result, the
-    /// rest oldest first, an unread answer making the whole one unread;
-    /// alone, a result stays as it was.
     /// I/O audit #9: a row carries its address to the window, so that its menu's and its
     /// Add…'s ties never read the message's file there; a row without one says nothing.
     #[test]
@@ -2694,6 +2691,9 @@ mod tests {
         assert!(source.contains("item.uri || page.sioul.uriOf(\"mail\", item.key)"), "{source}");
     }
 
+    /// A search's results by conversation: each under its newest result, the
+    /// rest oldest first, an unread answer making the whole one unread;
+    /// alone, a result stays as it was.
     #[test]
     fn results_gather_by_conversation() {
         let row = |key: &str, unread: bool| MailItem {

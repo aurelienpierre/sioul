@@ -6556,12 +6556,6 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
-/// Says a line of the person's own (`tell` too): the background's kind
-/// cleared first, in the same closure, so that an answer in the very words of
-/// the last background line (an act on an account meets its watcher's
-/// problem: the same refusal, the same sentence) is the person's, and a
-/// phone shows it, even when the line itself does not change (StatusLine.qml
-/// `ownAnswer`; review 47, R47-1).
 /// One of Settings ▸ Sharing's acts (`Sioul::share_act`), on the sharing acts' worker: it
 /// waits for the exchange running (`share::quietly`, `after_exchange`), which held the
 /// window's thread for seconds before (I/O audit #10); then what its old door did after it
@@ -6651,6 +6645,12 @@ fn calls_act_made(qt: &QtThread, shared: &Arc<Shared>, verb: &str, json: &str) -
     answer
 }
 
+/// Says a line of the person's own (`tell` too): the background's kind
+/// cleared first, in the same closure, so that an answer in the very words of
+/// the last background line (an act on an account meets its watcher's
+/// problem: the same refusal, the same sentence) is the person's, and a
+/// phone shows it, even when the line itself does not change (StatusLine.qml
+/// `ownAnswer`; review 47, R47-1).
 pub(crate) fn set_status(qt: &QtThread, line: String) {
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_status_background(QString::default());
