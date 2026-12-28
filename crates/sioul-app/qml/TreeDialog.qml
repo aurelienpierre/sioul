@@ -81,72 +81,78 @@ SafeDialog {
     title: dialog.sioul.text(dialog.mode === "rename" ? "tree-rename" : dialog.mode === "move" ? "tree-move" : "folder-new")
     width: Math.min(420, (parent ? dialog.roomWidth : 420) - 2 * dialog.theme.gap)
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        TextField {
-            id: nameField
+    contentItem: ScrollView {
+        id: scroll
 
-            objectName: "folderDialogName"
-            visible: dialog.mode !== "move"
-            Layout.fillWidth: true
-            placeholderText: dialog.sioul.text("tree-name")
-            Keys.onReturnPressed: dialog.accept()
-            Keys.onEnterPressed: dialog.accept()
-        }
-        Label {
-            visible: dialog.mode !== "rename"
-            text: dialog.sioul.text("tree-in")
-            textFormat: Text.PlainText
-            font.weight: Font.DemiBold
-        }
-        ComboBox {
-            id: placeField
+        contentWidth: availableWidth
+        clip: true
 
-            objectName: "folderDialogInto"
-            visible: dialog.mode !== "rename"
-            Layout.fillWidth: true
-            model: dialog.offered
-            textRole: "title"
-            valueRole: "path"
-            currentIndex: Math.max(0, dialog.offered.findIndex(p => p.path === dialog.into))
-            onActivated: index => dialog.into = dialog.offered[index].path
-            delegate: ItemDelegate {
-                required property var modelData
-                required property int index
-
-                width: placeField.width
-                leftPadding: 8 + 16 * (modelData.depth || 0)
-                text: modelData.title
-                highlighted: placeField.highlightedIndex === index
-            }
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
-        RowLayout {
-            Layout.fillWidth: true
+        ColumnLayout {
+            width: scroll.availableWidth
             spacing: 8
 
-            Item {
+            TextField {
+                id: nameField
+
+                objectName: "folderDialogName"
+                visible: dialog.mode !== "move"
                 Layout.fillWidth: true
+                placeholderText: dialog.sioul.text("tree-name")
+                Keys.onReturnPressed: dialog.accept()
+                Keys.onEnterPressed: dialog.accept()
             }
-            Button {
-                text: dialog.sioul.text("ui-cancel")
-                onClicked: dialog.close()
+            Label {
+                visible: dialog.mode !== "rename"
+                text: dialog.sioul.text("tree-in")
+                textFormat: Text.PlainText
+                font.weight: Font.DemiBold
             }
-            Button {
-                objectName: "folderDialogDo"
-                highlighted: true
-                enabled: dialog.mode === "move" || nameField.text.trim() !== ""
-                text: dialog.sioul.text(dialog.mode === "rename" ? "tree-rename" : dialog.mode === "move" ? "tree-move" : "folder-new-make").replace("…", "")
-                onClicked: dialog.accept()
+            ComboBox {
+                id: placeField
+
+                objectName: "folderDialogInto"
+                visible: dialog.mode !== "rename"
+                Layout.fillWidth: true
+                model: dialog.offered
+                textRole: "title"
+                valueRole: "path"
+                currentIndex: Math.max(0, dialog.offered.findIndex(p => p.path === dialog.into))
+                onActivated: index => dialog.into = dialog.offered[index].path
+                delegate: ItemDelegate {
+                    required property var modelData
+                    required property int index
+
+                    width: placeField.width
+                    leftPadding: 8 + 16 * (modelData.depth || 0)
+                    text: modelData.title
+                    highlighted: placeField.highlightedIndex === index
+                }
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
             }
         }
+    }
+
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "folderDialogDo"
+        mainEnabled: dialog.mode === "move" || nameField.text.trim() !== ""
+        mainText: dialog.sioul.text(dialog.mode === "rename" ? "tree-rename" : dialog.mode === "move" ? "tree-move" : "folder-new-make").replace("…", "")
+        onAccepted: dialog.accept()
+        onRejected: dialog.close()
     }
 }

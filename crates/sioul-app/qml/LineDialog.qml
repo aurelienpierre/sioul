@@ -57,76 +57,75 @@ SafeDialog {
     width: Math.min(460, (parent ? lineChange.roomWidth : 460) - 2 * lineChange.theme.gap)
     title: lineChange.sioul.text("budget-line-change")
 
-    contentItem: GridLayout {
-        columns: 2
-        columnSpacing: 10
-        rowSpacing: 8
+    header: DialogHead {
+        sioul: lineChange.sioul
+        theme: lineChange.theme
+        title: lineChange.title
+        closes: false
+    }
 
-        Label {
-            text: lineChange.sioul.text("budget-add-label")
-            color: lineChange.theme.muted
-        }
-        TextField {
-            id: changeLabel
+    contentItem: ScrollView {
+        id: scroll
 
-            Layout.fillWidth: true
-        }
-        Label {
-            text: lineChange.sioul.text("budget-add-amount")
-            color: lineChange.theme.muted
-        }
-        TextField {
-            id: changeAmount
+        contentWidth: availableWidth
+        clip: true
 
-            Layout.fillWidth: true
-            placeholderText: lineChange.sioul.text("budget-add-amount-hint")
-            onAccepted: lineChange.save()
-        }
-        Label {
-            text: lineChange.sioul.text("budget-add-date")
-            color: lineChange.theme.muted
-        }
-        DateField {
-            id: changeDay
+        GridLayout {
+            width: scroll.availableWidth
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 8
 
-            theme: lineChange.theme
-            sioul: lineChange.sioul
-            locale: lineChange.window.sioulLocale
-            pickLabel: lineChange.sioul.text("event-pick-day")
-        }
-        Label {
-            visible: lineChange.problem !== ""
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: lineChange.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: lineChange.theme.warm
+            Label {
+                text: lineChange.sioul.text("budget-add-label")
+                color: lineChange.theme.muted
+            }
+            TextField {
+                id: changeLabel
+
+                Layout.fillWidth: true
+            }
+            Label {
+                text: lineChange.sioul.text("budget-add-amount")
+                color: lineChange.theme.muted
+            }
+            TextField {
+                id: changeAmount
+
+                Layout.fillWidth: true
+                placeholderText: lineChange.sioul.text("budget-add-amount-hint")
+                onAccepted: lineChange.save()
+            }
+            Label {
+                text: lineChange.sioul.text("budget-add-date")
+                color: lineChange.theme.muted
+            }
+            DateField {
+                id: changeDay
+
+                theme: lineChange.theme
+                sioul: lineChange.sioul
+                locale: lineChange.window.sioulLocale
+                pickLabel: lineChange.sioul.text("event-pick-day")
+            }
+            Label {
+                visible: lineChange.problem !== ""
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: lineChange.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: lineChange.theme.warm
+            }
         }
     }
 
-    // Sioul's own buttons, in your language (Qt's standard ones are not
-    // translated here); inside an Item, so that "Save" closes only what was saved.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
-
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                text: lineChange.sioul.text("ui-save")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: lineChange.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            onAccepted: lineChange.save()
-            onRejected: lineChange.close()
-        }
+    // "Save" closes only what was saved.
+    footer: DialogFoot {
+        sioul: lineChange.sioul
+        theme: lineChange.theme
+        mainText: lineChange.sioul.text("ui-save")
+        onAccepted: lineChange.save()
+        onRejected: lineChange.close()
     }
 }

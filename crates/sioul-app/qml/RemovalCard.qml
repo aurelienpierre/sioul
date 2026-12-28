@@ -117,6 +117,13 @@ SafeDialog {
     width: Math.min(560, (parent ? card.roomWidth : 560) - 2 * card.theme.gap)
     title: card.theme.plain(card.sioul.textWith("agenda-remove-title", "name", card.name))
 
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 

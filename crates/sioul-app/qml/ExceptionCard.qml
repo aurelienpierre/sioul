@@ -166,6 +166,13 @@ SafeDialog {
     width: Math.min(560, (parent ? card.roomWidth : 560) - 2 * card.theme.gap)
     title: card.sioul.text(card.old ? "reach-card-edit" : "reach-card-add")
 
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 

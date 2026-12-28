@@ -41,6 +41,12 @@ Pane {
     property string cancelText: foot.sioul.text("ui-cancel")
     // A Cancel at all.
     property bool cancels: true
+    // Cancel is the default, the accent on it rather than on the main action: a question asked
+    // once before something that cannot be undone (ConfirmDialog.qml).
+    property bool cautious: false
+    // The two buttons' objectNames, for a dialog's own tests ("dialogMain" and "dialogCancel" unless it names them).
+    property string mainName: "dialogMain"
+    property string cancelName: "dialogCancel"
     // What removes or sets aside, at the left.
     default property alias aside: asideRow.data
     // The two at the right, for a page's tests and pictures.
@@ -82,18 +88,19 @@ Pane {
             Button {
                 id: cancelButton
 
-                objectName: "dialogCancel"
+                objectName: foot.cancelName
                 visible: foot.cancels
+                highlighted: foot.cautious
                 text: foot.theme.plain(foot.cancelText)
                 onClicked: foot.rejected()
             }
             Button {
                 id: mainButton
 
-                objectName: "dialogMain"
+                objectName: foot.mainName
                 visible: foot.mainText !== ""
                 enabled: foot.mainEnabled
-                highlighted: true
+                highlighted: !foot.cautious
                 text: foot.theme.plain(foot.mainText)
                 onClicked: foot.accepted()
             }

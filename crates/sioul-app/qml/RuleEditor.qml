@@ -530,6 +530,13 @@ SafeDialog {
     width: Math.min(640, (parent ? form.roomWidth : 640) - 2 * form.theme.gap)
     title: form.viewOnly ? form.sioul.text("rules-editor-view") : form.presetMode ? form.sioul.text("rules-editor-preset") : form.draft && form.draft.id ? form.sioul.text("rules-editor-edit") : form.sioul.text("rules-editor-new")
 
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
+
     // A long rule in a small window: the form scrolls, its foot stays.
     contentItem: ScrollView {
         id: scroll

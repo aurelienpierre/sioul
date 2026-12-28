@@ -70,64 +70,79 @@ SafeDialog {
     width: Math.min(460, (parent ? dialog.roomWidth : 460) - 2 * dialog.theme.gap)
     title: dialog.theme.plain(dialog.block !== null ? dialog.block.name + " · " + dialog.block.from + " – " + dialog.block.to : dialog.sioul.text("stopped-title"))
 
-    contentItem: ColumnLayout {
-        spacing: 10
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        // Today only: later, at another time, or not today.
-        Flow {
-            visible: dialog.block !== null
-            Layout.fillWidth: true
-            spacing: 8
+    contentItem: ScrollView {
+        id: scroll
 
-            Button {
-                text: dialog.theme.plain(dialog.sioul.textWith("need-later-n", "minutes", String(dialog.sioul.needsLater())))
-                onClicked: dialog.move(0, "")
-            }
-            RowLayout {
-                spacing: 6
+        contentWidth: availableWidth
+        clip: true
 
-                Label {
-                    text: dialog.sioul.text("need-move-to")
-                    color: dialog.theme.muted
-                }
-                ClockField {
-                    id: when
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 10
 
-                    theme: dialog.theme
-                    sioul: dialog.sioul
-                    inputMethodHints: Qt.ImhTime
-                    Accessible.name: dialog.sioul.text("need-move-to")
-                    onAccepted: dialog.move(0, when.text)
-                }
+            // Today only: later, at another time, or not today.
+            Flow {
+                visible: dialog.block !== null
+                Layout.fillWidth: true
+                spacing: 8
+
                 Button {
-                    text: dialog.sioul.text("need-move")
-                    onClicked: dialog.move(0, when.text)
+                    text: dialog.theme.plain(dialog.sioul.textWith("need-later-n", "minutes", String(dialog.sioul.needsLater())))
+                    onClicked: dialog.move(0, "")
+                }
+                RowLayout {
+                    spacing: 6
+
+                    Label {
+                        text: dialog.sioul.text("need-move-to")
+                        color: dialog.theme.muted
+                    }
+                    ClockField {
+                        id: when
+
+                        theme: dialog.theme
+                        sioul: dialog.sioul
+                        inputMethodHints: Qt.ImhTime
+                        Accessible.name: dialog.sioul.text("need-move-to")
+                        onAccepted: dialog.move(0, when.text)
+                    }
+                    Button {
+                        text: dialog.sioul.text("need-move")
+                        onClicked: dialog.move(0, when.text)
+                    }
                 }
             }
-        }
-        // Where you stopped: one line, for when you are back.
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("stopped-hint")
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
-        }
-        TextField {
-            id: line
-
-            Layout.fillWidth: true
-            onAccepted: {
-                dialog.keepLine()
-                dialog.close()
+            // Where you stopped: one line, for when you are back.
+            Label {
+                Layout.fillWidth: true
+                text: dialog.sioul.text("stopped-hint")
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
             }
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            TextField {
+                id: line
+
+                Layout.fillWidth: true
+                onAccepted: {
+                    dialog.keepLine()
+                    dialog.close()
+                }
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 

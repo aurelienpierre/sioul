@@ -63,6 +63,13 @@ SafeDialog {
     width: Math.min(640, (parent ? card.roomWidth : 640) - 2 * card.setup.theme.gap)
     title: card.setup.theme.plain(card.agenda.name || "")
 
+    header: DialogHead {
+        sioul: card.setup.sioul
+        theme: card.setup.theme
+        title: card.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 

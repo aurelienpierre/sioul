@@ -52,6 +52,13 @@ SafeDialog {
     width: Math.min(640, (parent ? log.roomWidth : 640) - 2 * log.theme.gap)
     title: log.theme.plain(log.sioul.text("refused-title"))
 
+    header: DialogHead {
+        sioul: log.sioul
+        theme: log.theme
+        title: log.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 

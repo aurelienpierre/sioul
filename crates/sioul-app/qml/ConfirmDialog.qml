@@ -41,24 +41,38 @@ SafeDialog {
     modal: true
     width: Math.min(440, (parent ? dialog.roomWidth : 440) - 2 * dialog.theme.gap)
 
-    // A command in the sentence (how to install an antivirus) to copy.
-    contentItem: CommandText {
+    header: DialogHead {
         sioul: dialog.sioul
         theme: dialog.theme
-        text: dialog.sentence
-        commands: dialog.commands
+        title: dialog.title
+        closes: false
+        visible: dialog.title !== ""
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.theme.plain(dialog.action)
-            DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+    // A command in the sentence (how to install an antivirus) to copy.
+    contentItem: ScrollView {
+        id: scroll
+
+        contentWidth: availableWidth
+        clip: true
+
+        CommandText {
+            width: scroll.availableWidth
+            sioul: dialog.sioul
+            theme: dialog.theme
+            text: dialog.sentence
+            commands: dialog.commands
         }
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            highlighted: true
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    }
+
+    // Cancel is the default: the accent on it, the act named by what it does.
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.action
+        cautious: true
+        onAccepted: dialog.accept()
+        onRejected: dialog.reject()
     }
 
     onAccepted: dialog.confirmed()
