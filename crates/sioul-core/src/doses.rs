@@ -60,7 +60,7 @@ pub struct Record {
 }
 
 /// One device's answer, shared whole (`whole = ["dose.*.answer.*"]` in the sharing).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Answer {
     /// "taken" or "skipped"; another word (a later Sioul's) is an answer not understood here.
     pub state: String,
@@ -75,6 +75,12 @@ pub struct Answer {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// What a later Sioul writes in an answer that this one does not know (a
+    /// stamp, once every device reads stamps: the sync redesign §4.4): kept as
+    /// it came, so that saving this file never strips it and the sharing
+    /// never sends the answer again as a change of this device's.
+    #[serde(flatten)]
+    pub rest: BTreeMap<String, toml::Value>,
 }
 
 pub const TAKEN: &str = "taken";
@@ -294,7 +300,7 @@ mod tests {
     }
 
     fn said(state: &str, at: i64, noted: i64, name: &str) -> Answer {
-        Answer { state: state.into(), at, noted, name: name.into(), kind: if name == "phone" { "phone".into() } else { "computer".into() } }
+        Answer { rest: Default::default(), state: state.into(), at, noted, name: name.into(), kind: if name == "phone" { "phone".into() } else { "computer".into() } }
     }
 
     const KEY: &str = "levo@1800000000";
@@ -376,6 +382,24 @@ mod tests {
         // Both marks in health-state.toml (the later word did not win between two maps): both said.
         state.not_taken.insert(KEY.into(), 1_800_000_300);
         assert!(matches!(answered(KEY, &state, &records), Answered::Differ(_)));
+    }
+
+    /// A later Sioul's field in an answer (a stamp) survives this one's save:
+    /// an older device never strips it, so the sharing never sends the answer
+    /// again with a later clock (the sync redesign, R-3).
+    #[test]
+    fn an_answer_keeps_the_fields_a_later_sioul_writes() {
+        let dir = scratch("rest");
+        let path = dir.join("health-doses.toml");
+        std::fs::write(&path, "[dose.\"levo@1800000000\".answer.phone-id]\nstate = \"taken\"\nat = 1800000060\nnoted = 1800000090\nstamp = 1800000090001\n").unwrap();
+        DoseRecords::update(&path, 1_800_000_100, |r| r.open("iron@1800000050", "desk-id", 1_800_000_100)).unwrap();
+        let records = DoseRecords::read(&path).unwrap();
+        let answer = &records.dose[KEY].answer["phone-id"];
+        assert_eq!((answer.state.as_str(), answer.at), (TAKEN, 1_800_000_060));
+        assert_eq!(answer.rest.get("stamp").and_then(toml::Value::as_integer), Some(1_800_000_090_001));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("stamp = 1800000090001"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

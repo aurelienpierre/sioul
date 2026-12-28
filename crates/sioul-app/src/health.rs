@@ -3007,7 +3007,7 @@ fn record_answer(key: &str, state: &str, at: i64, settle: bool) -> String {
     if me.is_empty() {
         return String::new();
     }
-    let answer = Answer { state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
+    let answer = Answer { rest: Default::default(), state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
     change_records(|records| if settle { records.choose(key, &me, answer.clone()) } else { records.answer(key, &me, answer.clone()) })
 }
 
@@ -6517,7 +6517,7 @@ mod tests {
         assert_eq!(this_device(), "phone-1");
         // The desk's Taken at 08:01, come here: its mark and its answer.
         let key = format!("lumiel@{}", now - 240);
-        let desk = Answer { state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into() };
+        let desk = Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into() };
         HealthState::update(&state_path, now, |state| {
             state.taken.insert(key.clone(), now - 180);
         })
@@ -7793,7 +7793,7 @@ mod tests {
         phone.reminded.insert(key.clone(), 1_791_360_600);
         assert!(!late_reminder_wanted(&phone, &none, &key), "the phone's alarm reminded it meanwhile: its turn kept");
         let mut records = DoseRecords::default();
-        records.answer(&key, "phone", Answer { state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into() });
+        records.answer(&key, "phone", Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into() });
         assert!(!late_reminder_wanted(&state, &records, &key), "answered on the phone, its mark not here yet");
         // Shown late: a reminder then, its first try's record kept; nothing over an earlier word.
         let mut first = HealthState::default();
@@ -8732,7 +8732,7 @@ mod tests {
         assert!(!dose_open(&health, Some((&taken, &none)), &at("2026-10-06T22:10[Europe/Paris]")));
         let mut records = DoseRecords::default();
         let marked = s("2026-10-06T22:07[Europe/Paris]");
-        records.answer(&key, "desk", Answer { state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into() });
+        records.answer(&key, "desk", Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into() });
         assert!(!dose_open(&health, Some((&state, &records)), &at("2026-10-06T22:10[Europe/Paris]")), "marked at the desk");
         assert!(!dose_open(&Health::default(), read, &at("2026-10-06T22:10[Europe/Paris]")), "no medicine");
         // A record that does not read: open from the dose's time to its day's end, marked or not; never outside.
@@ -8802,7 +8802,7 @@ mod tests {
         // Answered in the records only, their marks not here yet: the answer counts, and a dose
         // answered differently there is on the card once, never known.
         let key = format!("mag@{}", s("2026-10-06T12:30[Europe/Paris]"));
-        let given = |state: &str, at: &str, name: &str| Answer { state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into() };
+        let given = |state: &str, at: &str, name: &str| Answer { rest: Default::default(), state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into() };
         let mut records = DoseRecords::default();
         records.answer(&key, "phone-id", given(sioul_core::doses::TAKEN, "2026-10-06T12:35[Europe/Paris]", "phone"));
         let doses = doses_for_card(&health, &HealthState::default(), &records, true, &alone, &now);
@@ -9034,8 +9034,8 @@ mod tests {
         let noon = "2026-10-06T12:00:40[Europe/Paris]".parse::<Zoned>().unwrap();
         // Taken on the phone at 08:02 (its sync slow); said not taken here at 08:10.
         let mut records = DoseRecords::default();
-        records.answer(&eight, "phone-id", Answer { state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into() });
-        records.answer(&eight, "desk-id", Answer { state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into() });
+        records.answer(&eight, "phone-id", Answer { rest: Default::default(), state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into() });
+        records.answer(&eight, "desk-id", Answer { rest: Default::default(), state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into() });
         let mut state = HealthState::default();
         state.taken.insert(eight.clone(), s("2026-10-06T08:02[Europe/Paris]"));
         state.not_taken.insert(eight.clone(), s("2026-10-06T08:10[Europe/Paris]"));
