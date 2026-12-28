@@ -2953,6 +2953,12 @@ pub mod qobject {
         #[qinvokable]
         fn share_act(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
 
+        /// The answer of the sharing act `token` heard by a panel open, which says it in its
+        /// own line: the status line says nothing of it (review 97 R97-13). Called while
+        /// `share_acted` is being heard, never after.
+        #[qinvokable]
+        fn share_heard(self: &Sioul, token: &QString);
+
         /// What "Remove its files" would take out for another device, and
         /// what stays, in words, as JSON (`share::device_files`): `{ text, live }`.
         #[qinvokable]
@@ -4891,6 +4897,10 @@ pub(crate) struct Shared {
     /// Settings ▸ Sharing's acts that wait for the exchange running (`Sioul::share_act`), one
     /// after the other, by their own thread, never the window's (I/O audit #10).
     pub(crate) share_acts: crate::eventwrites::Queue,
+    /// The sharing acts' answers a panel open heard and says in its own line (`Sioul::share_heard`,
+    /// called during `share_acted`): taken out as the signal returns, so the status line says
+    /// only those nobody heard (review 97 R97-13).
+    pub(crate) share_heard: Mutex<BTreeSet<String>>,
     /// The taps of Sioul's notices and of the home screen's card taken as the window comes back
     /// or starts (`Sioul::take_taps`), one taking after the other, by their own thread, never
     /// the window's (I/O audit #11).
@@ -6561,6 +6571,12 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
             }
         });
     });
+}
+
+/// Whether a panel open heard the answer of the sharing act `token` (`Sioul::share_heard`,
+/// during `share_acted`), its mark taken out: asked once, as the signal returns.
+fn answer_heard(shared: &Shared, token: &str) -> bool {
+    shared.share_heard.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(token)
 }
 
 /// One of Settings ▸ Sharing's acts (`Sioul::share_act`), on the sharing acts' worker: it
@@ -13604,13 +13620,22 @@ impl qobject::Sioul {
             "share-acts",
             Box::new(move || {
                 let problem = share_act_made(&qt, &shared, &act, &serde_json::from_str(&args).unwrap_or_default());
-                // Said in the status line too: a panel closed meanwhile loses nothing (review 97 R97-3).
-                if !problem.is_empty() {
-                    set_status(&qt, problem.clone());
-                }
-                let _ = qt.queue(move |mut sioul| sioul.as_mut().share_acted(QString::from(&token), QString::from(&problem)));
+                let _ = qt.queue(move |mut sioul| {
+                    sioul.as_mut().share_acted(QString::from(&token), QString::from(&problem));
+                    // Said once (review 97 R97-13): a panel open says it in its own line, heard
+                    // during the signal (`share_heard`); a panel closed or gone loses nothing, it
+                    // is said in the status line (R97-3).
+                    if !answer_heard(&shared, &token) && !problem.is_empty() {
+                        sioul.as_mut().set_status_background(QString::default());
+                        sioul.as_mut().set_status(QString::from(&problem));
+                    }
+                });
             }),
         );
+    }
+
+    fn share_heard(&self, token: &QString) {
+        self.shared().share_heard.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(token.to_string());
     }
 
     fn share_take_out_withheld(self: Pin<&mut Self>, store: &QString) -> QString {
@@ -15672,7 +15697,11 @@ mod tests {
         let invokable = source.split("    fn share_act(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(invokable.contains("shared.share_acts.clone()") && invokable.find(".put(").unwrap() < invokable.find("share_act_made(").unwrap(), "{invokable}");
         assert!(invokable.contains("share_acted(QString::from(&token)"), "answered by its token");
-        assert!(invokable.find("set_status(&qt, problem.clone())").unwrap() < invokable.find("share_acted(QString::from(&token)").unwrap(), "a problem said in the status line too (R97-3)");
+        // Said once (R97-13): the signal first, then the status line only for an answer no panel open heard.
+        let (said, heard, line) = (invokable.find("share_acted(QString::from(&token)").unwrap(), invokable.find("if !answer_heard(&shared, &token) && !problem.is_empty() {").expect("the status line for what no panel heard"), invokable.find("sioul.as_mut().set_status(QString::from(&problem));").expect("said there"));
+        assert!(said < heard && heard < line, "{invokable}");
+        assert!(!invokable.contains("set_status(&qt, problem"), "never said twice: not before the panel hears it (R97-13)");
+        assert!(body("fn answer_heard(").contains(".remove(token)"), "the mark taken out as it is asked: nothing kept");
         let closing = source.split("    fn flush(self: Pin<&mut Self>)").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(closing.find("share_acts.wait_idle(").unwrap() < closing.find("mail::flush(").unwrap(), "a sharing act pressed before the close is made first (R97-2)");
         let made = body("fn share_act_made(");
@@ -15704,6 +15733,26 @@ mod tests {
         }
         let acts = include_str!("../qml/ShareActs.qml");
         assert!(acts.contains("acts.sioul.shareAct(token, name") && acts.contains("function onShareActed(token, problem)"), "{acts}");
+        let answered = acts.split("function onShareActed(token, problem)").nth(1).unwrap();
+        assert!(answered.find("acts.sioul.shareHeard(token)").unwrap() < answered.find("then(problem)").unwrap() && answered.contains("if (acts.shown && "), "heard by a host shown, before its line says it (R97-13)");
+        for (name, qml, host) in [("SharePanel.qml", include_str!("../qml/SharePanel.qml"), "shown: panel.visible"), ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), "shown: page.visible"), ("DevicesTab.qml", include_str!("../qml/DevicesTab.qml"), "shown: tab.visible")] {
+            assert!(qml.contains(host), "{name}: its acts know whether it is on screen");
+        }
+    }
+
+    /// Review 97 R97-13: a sharing act's refusal is said once. A panel on screen heard it
+    /// (`share_heard`) and says it in its own line; the status line then says nothing. One
+    /// nobody heard (a panel closed or gone) is said in the status line. The mark is taken out
+    /// as it is asked: a second answer of the same token is not taken for heard.
+    #[test]
+    fn a_sharing_refusal_heard_by_its_panel_is_not_said_twice() {
+        let shared = Shared::default();
+        assert!(!super::answer_heard(&shared, "share part 1"), "nobody heard it: the status line");
+        shared.share_heard.lock().unwrap().insert("share part 1".to_string());
+        assert!(!super::answer_heard(&shared, "share part 2"), "another act's answer is not taken for heard");
+        assert!(super::answer_heard(&shared, "share part 1"), "heard: the panel's line alone");
+        assert!(!super::answer_heard(&shared, "share part 1"), "asked once: nothing kept");
+        assert!(shared.share_heard.lock().unwrap().is_empty());
     }
 
     /// I/O audit #9: Mail's topics (their count and the filter's ticked ones) and an

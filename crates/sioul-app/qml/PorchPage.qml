@@ -283,6 +283,7 @@ Item {
     // « Take them out now », off the window's thread (ShareActs.qml).
     readonly property ShareActs shareActs: ShareActs {
         sioul: page.sioul
+        shown: page.visible
     }
     function readWithheld() {
         page.withheldAsk.againSaid()

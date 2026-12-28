@@ -8,10 +8,12 @@
 // answered by `shareActed`): each answer, what went wrong or "", goes to the
 // `then` given with its act. While an act waits, `busy` says so to its
 // control, which waits too, and `asked` gives what it asked (a part's switch
-// shows the value asked until the answer). A problem is said in the status
-// line by Rust as well, so that a panel closed meanwhile loses nothing. A
-// stand-in for Sioul without `shareAct` (the window's tests) is asked through
-// its old door, at once.
+// shows the value asked until the answer). A problem is said once (review 97
+// R97-13): its host shown, in the host's own line (`shareHeard` tells Rust,
+// which then says nothing); its host hidden or gone, in the status line by
+// Rust, so that a panel closed meanwhile loses nothing. A stand-in for Sioul
+// without `shareAct` (the window's tests) is asked through its old door, at
+// once.
 
 import QtQuick
 
@@ -26,6 +28,8 @@ QtObject {
     property var asking: ({})
     // How many acts wait for their answer.
     readonly property int pending: Object.keys(acts.asking).length
+    // Whether its host is on screen: an answer's problem is then said in the host's line alone.
+    property bool shown: true
     property int made: 0
 
     // An act's own control: its name, and what it acts on (a part, a store, a file, a device,
@@ -69,6 +73,9 @@ QtObject {
             if (then === undefined)
                 return
             delete acts.waiting[token]
+            // Heard while the signal is said: Rust leaves the status line alone (R97-13).
+            if (acts.shown && typeof acts.sioul.shareHeard === "function")
+                acts.sioul.shareHeard(token)
             const asking = Object.assign({}, acts.asking)
             delete asking[token]
             acts.asking = asking

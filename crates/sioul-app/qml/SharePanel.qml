@@ -38,6 +38,7 @@ ColumnLayout {
     // The acts below that wait for the exchange running, off the window's thread (ShareActs.qml).
     readonly property ShareActs shareActs: ShareActs {
         sioul: panel.sioul
+        shown: panel.visible
     }
     // An act's answer: what went wrong, or nothing, then the panel read again.
     function acted(problem) {

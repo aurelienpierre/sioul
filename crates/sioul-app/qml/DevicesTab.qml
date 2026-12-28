@@ -110,6 +110,7 @@ ColumnLayout {
     // « Remove its files », off the window's thread (ShareActs.qml, RemovalAsked.qml).
     readonly property ShareActs shareActs: ShareActs {
         sioul: tab.sioul
+        shown: tab.visible
     }
     property var removal: ({ text: "", live: false })
 
