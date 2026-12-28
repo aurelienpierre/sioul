@@ -53,7 +53,6 @@ Everything works from the keyboard, and each key means one thing everywhere. No 
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
-| ++ctrl+enter++ | Send, in the writing window; in a note or a card's notes being written, back to reading them, saved |
 
 **The same keys everywhere**, in a list, a card, a form or a field:
 
