@@ -4733,88 +4733,94 @@ CardFrame {
                 width: Math.min(440, (parent ? doAtForm.roomWidth : 440) - 2 * panel.theme.gap)
                 title: panel.sioul.text("task-do-at")
 
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 8
+                header: DialogHead {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    title: doAtForm.title
+                    closes: false
+                }
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: panel.sioul.text("task-do-at-help")
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 13
-                        color: panel.theme.muted
-                    }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: 2
-                        columnSpacing: 10
-                        rowSpacing: 6
+                contentItem: ScrollView {
+                    id: doAtFormScroll
+
+                    contentWidth: availableWidth
+                    clip: true
+
+                    ColumnLayout {
+                        width: doAtFormScroll.availableWidth
+                        spacing: 8
 
                         Label {
-                            text: panel.sioul.text("task-do-at-day")
-                            color: panel.theme.muted
-                        }
-                        DateField {
-                            id: dayField
-                            hourField: timeField
-
-                            theme: panel.theme
-                            sioul: panel.sioul
-                            locale: panel.window.sioulLocale
-                            pickLabel: panel.sioul.text("event-pick-day")
-                        }
-                        Label {
-                            text: panel.sioul.text("task-do-at-time")
-                            color: panel.theme.muted
-                        }
-                        ClockField {
-                            id: timeField
-
-                            theme: panel.theme
-                            sioul: panel.sioul
-                            Accessible.name: panel.sioul.text("task-do-at-time")
-                            onAccepted: doAtForm.save()
-                        }
-                        Label {
-                            text: panel.sioul.text("task-do-at-length")
-                            color: panel.theme.muted
-                        }
-                        PlainComboBox {
-                            id: lengthField
-
                             Layout.fillWidth: true
-                            model: doAtForm.shown.map(m => panel.theme.plain(panel.minutesText(m)))
-                            Accessible.name: panel.sioul.text("task-do-at-length")
+                            text: panel.sioul.text("task-do-at-help")
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 13
+                            color: panel.theme.muted
                         }
-                    }
-                    CopyText {
-                        sioul: panel.sioul
-                        theme: panel.theme
-                        activeFocusOnTab: false
-                        copyButton: false
-                        visible: doAtForm.problem !== ""
-                        Layout.fillWidth: true
-                        text: doAtForm.problem
-                        wrapMode: TextEdit.Wrap
-                        color: panel.theme.warm
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        Item {
+                        GridLayout {
                             Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 10
+                            rowSpacing: 6
+
+                            Label {
+                                text: panel.sioul.text("task-do-at-day")
+                                color: panel.theme.muted
+                            }
+                            DateField {
+                                id: dayField
+                                hourField: timeField
+
+                                theme: panel.theme
+                                sioul: panel.sioul
+                                locale: panel.window.sioulLocale
+                                pickLabel: panel.sioul.text("event-pick-day")
+                            }
+                            Label {
+                                text: panel.sioul.text("task-do-at-time")
+                                color: panel.theme.muted
+                            }
+                            ClockField {
+                                id: timeField
+
+                                theme: panel.theme
+                                sioul: panel.sioul
+                                Accessible.name: panel.sioul.text("task-do-at-time")
+                                onAccepted: doAtForm.save()
+                            }
+                            Label {
+                                text: panel.sioul.text("task-do-at-length")
+                                color: panel.theme.muted
+                            }
+                            PlainComboBox {
+                                id: lengthField
+
+                                Layout.fillWidth: true
+                                model: doAtForm.shown.map(m => panel.theme.plain(panel.minutesText(m)))
+                                Accessible.name: panel.sioul.text("task-do-at-length")
+                            }
                         }
-                        Button {
-                            text: panel.sioul.text("ui-cancel")
-                            onClicked: doAtForm.close()
-                        }
-                        Button {
-                            text: panel.sioul.text("task-do-at-save")
-                            highlighted: true
-                            enabled: doAtForm.ready
-                            onClicked: doAtForm.save()
+                        CopyText {
+                            sioul: panel.sioul
+                            theme: panel.theme
+                            activeFocusOnTab: false
+                            copyButton: false
+                            visible: doAtForm.problem !== ""
+                            Layout.fillWidth: true
+                            text: doAtForm.problem
+                            wrapMode: TextEdit.Wrap
+                            color: panel.theme.warm
                         }
                     }
+                }
+
+                footer: DialogFoot {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    mainText: panel.sioul.text("task-do-at-save")
+                    mainEnabled: doAtForm.ready
+                    onAccepted: doAtForm.save()
+                    onRejected: doAtForm.close()
                 }
             }
         }

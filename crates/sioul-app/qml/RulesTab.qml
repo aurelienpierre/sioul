@@ -1704,10 +1704,16 @@ ColumnLayout {
         width: Math.min(roomWidth, 720)
         height: Math.min(roomHeight, 720)
         title: tab.sioul.text("rules-private-preview-title")
-        standardButtons: Dialog.Close
         onClosed: {
             tab.privatePreview = null
             Qt.callLater(() => tab.showNextPrivatePreview())
+        }
+
+        header: DialogHead {
+            sioul: tab.sioul
+            theme: tab.theme
+            title: privatePreviewDialog.title
+            closes: false
         }
 
         contentItem: ScrollView {
@@ -1795,6 +1801,13 @@ ColumnLayout {
                     }
                 }
             }
+        }
+
+        footer: DialogFoot {
+            sioul: tab.sioul
+            theme: tab.theme
+            cancelText: tab.sioul.text("ui-close")
+            onRejected: privatePreviewDialog.reject()
         }
     }
 }

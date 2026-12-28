@@ -126,6 +126,13 @@ SafeDialog {
     height: Math.min(implicitHeight, (parent ? form.roomHeight : 800) - 2 * form.theme.gap)
     title: form.sioul.text("routetasks-title")
 
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 
@@ -425,31 +432,16 @@ SafeDialog {
         }
     }
 
-    // The buttons inside an Item: a DialogButtonBox as the footer itself closes
-    // the dialog on "Save" even when saving fails, and what went wrong is never read.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
-
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                objectName: "routeTaskSave"
-                visible: form.saved === null
-                text: form.sioul.text("ui-save")
-                highlighted: true
-                enabled: form.canSave
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: form.saved !== null ? form.sioul.text("routetasks-not-now") : form.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            onAccepted: form.save()
-            onRejected: form.close()
-        }
+    // The one foot (DialogFoot.qml): "Save" never closes the dialog by itself,
+    // so that what went wrong when saving fails is read.
+    footer: DialogFoot {
+        sioul: form.sioul
+        theme: form.theme
+        mainName: "routeTaskSave"
+        mainText: form.saved === null ? form.sioul.text("ui-save") : ""
+        mainEnabled: form.canSave
+        cancelText: form.saved !== null ? form.sioul.text("routetasks-not-now") : form.sioul.text("ui-cancel")
+        onAccepted: form.save()
+        onRejected: form.close()
     }
 }

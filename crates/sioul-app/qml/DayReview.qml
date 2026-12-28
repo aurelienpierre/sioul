@@ -79,23 +79,14 @@ SafeDialog {
     // Taller than the window: its content scrolls, the buttons stay.
     height: Math.min(sheet.implicitHeight, (parent ? sheet.roomHeight : 900) - 2 * sheet.theme.gap)
     title: sheet.view ? sheet.view.title : ""
-    onOpened: closeButton.forceActiveFocus()
+    onOpened: sheet.footer.mainButton.forceActiveFocus()
 
     // A long title wraps on a phone rather than ending in "…".
-    header: Label {
-        text: sheet.title
-        visible: sheet.title !== ""
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.bold: true
-        padding: 12
-        background: Rectangle {
-            x: 1
-            y: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: sheet.palette.window
-        }
+    header: DialogHead {
+        sioul: sheet.sioul
+        theme: sheet.theme
+        title: sheet.title
+        closes: false
     }
 
     contentItem: ScrollView {
@@ -333,32 +324,13 @@ SafeDialog {
         }
     }
 
-    // Closing first, the way out beside it; on a narrow phone, one under the other.
-    footer: Item {
-        implicitHeight: buttons.implicitHeight + 24
-
-        Flow {
-            id: buttons
-
-            anchors.fill: parent
-            anchors.margins: 12
-            layoutDirection: Qt.RightToLeft
-            spacing: 8
-
-            Button {
-                id: closeButton
-
-                text: sheet.theme.plain(sheet.view ? sheet.view.close : "")
-                highlighted: true
-                onClicked: sheet.closeIt()
-                Keys.onReturnPressed: sheet.closeIt()
-                Keys.onEnterPressed: sheet.closeIt()
-            }
-            Button {
-                flat: true
-                text: sheet.sioul.text("review-not-now")
-                onClicked: sheet.close()
-            }
-        }
+    // Closing the day's review, the way out beside it (the one foot, DialogFoot.qml).
+    footer: DialogFoot {
+        sioul: sheet.sioul
+        theme: sheet.theme
+        mainText: sheet.view ? sheet.view.close : ""
+        cancelText: sheet.sioul.text("review-not-now")
+        onAccepted: sheet.closeIt()
+        onRejected: sheet.close()
     }
 }

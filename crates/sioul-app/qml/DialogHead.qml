@@ -41,7 +41,8 @@ RowLayout {
         Layout.alignment: Qt.AlignVCenter
         text: head.title
         textFormat: Text.PlainText
-        elide: Text.ElideRight
+        // A long title goes on to a next line, never cut (a phone's width).
+        wrapMode: Text.Wrap
         font.bold: true
         padding: 12
         color: head.theme.text

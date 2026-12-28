@@ -177,185 +177,185 @@ SafeDialog {
     width: Math.min(440, (parent ? form.roomWidth : 440) - 2 * form.theme.gap)
     title: form.theme.plain(form.mode === "add" ? (form.day ? form.sioul.textWith("need-add-title", "day", form.day.title) : "") : form.item && form.day ? form.item.name + "  ·  " + form.day.title : "")
 
-    contentItem: GridLayout {
-        columns: 2
-        columnSpacing: 10
-        rowSpacing: 8
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
 
-        Label {
-            objectName: "needKept"
-            visible: form.keptLine !== ""
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: form.keptLine
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: form.theme.muted
-        }
+    contentItem: ScrollView {
+        id: formScroll
 
-        // One added: a meal or a rest, and its name.
-        Row {
-            visible: form.mode === "add"
-            Layout.columnSpan: 2
-            spacing: 6
+        contentWidth: availableWidth
+        clip: true
 
-            Repeater {
-                model: ["meal", "nap"]
+        GridLayout {
+            width: formScroll.availableWidth
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 8
 
-                delegate: Button {
-                    id: kindButton
+            Label {
+                objectName: "needKept"
+                visible: form.keptLine !== ""
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: form.keptLine
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: form.theme.muted
+            }
 
-                    required property string modelData
+            // One added: a meal or a rest, and its name.
+            Row {
+                visible: form.mode === "add"
+                Layout.columnSpan: 2
+                spacing: 6
 
-                    text: form.sioul.text("need-kind-" + kindButton.modelData)
-                    checkable: true
-                    checked: form.kind === kindButton.modelData
-                    flat: form.kind !== kindButton.modelData
-                    onClicked: {
-                        form.kind = kindButton.modelData
-                        kindButton.checked = Qt.binding(() => form.kind === kindButton.modelData)
+                Repeater {
+                    model: ["meal", "nap"]
+
+                    delegate: Button {
+                        id: kindButton
+
+                        required property string modelData
+
+                        text: form.sioul.text("need-kind-" + kindButton.modelData)
+                        checkable: true
+                        checked: form.kind === kindButton.modelData
+                        flat: form.kind !== kindButton.modelData
+                        onClicked: {
+                            form.kind = kindButton.modelData
+                            kindButton.checked = Qt.binding(() => form.kind === kindButton.modelData)
+                        }
                     }
                 }
             }
-        }
-        Label {
-            visible: form.mode === "add"
-            text: form.sioul.text("health-field-name")
-            color: form.theme.muted
-        }
-        TextField {
-            id: name
+            Label {
+                visible: form.mode === "add"
+                text: form.sioul.text("health-field-name")
+                color: form.theme.muted
+            }
+            TextField {
+                id: name
 
-            visible: form.mode === "add"
-            Layout.fillWidth: true
-            placeholderText: form.sioul.text(form.kind === "nap" ? "need-added-nap" : "need-added-meal")
-            Accessible.name: form.sioul.text("health-field-name")
-        }
+                visible: form.mode === "add"
+                Layout.fillWidth: true
+                placeholderText: form.sioul.text(form.kind === "nap" ? "need-added-nap" : "need-added-meal")
+                Accessible.name: form.sioul.text("health-field-name")
+            }
 
-        // From, as the row says it: getting it ready, winding down included.
-        Label {
-            text: form.sioul.text(form.fromWords)
-            color: form.theme.muted
-        }
-        ClockField {
-            id: from
+            // From, as the row says it: getting it ready, winding down included.
+            Label {
+                text: form.sioul.text(form.fromWords)
+                color: form.theme.muted
+            }
+            ClockField {
+                id: from
 
-            theme: form.theme
-            sioul: form.sioul
-            inputMethodHints: Qt.ImhTime
-            Accessible.name: form.sioul.text(form.fromWords)
-            onAccepted: form.save()
-        }
-        // The night: bedtime between winding down and waking.
-        Label {
-            visible: form.mode === "times" && form.night
-            text: form.sioul.text("needs-bed")
-            color: form.theme.muted
-        }
-        ClockField {
-            id: bed
+                theme: form.theme
+                sioul: form.sioul
+                inputMethodHints: Qt.ImhTime
+                Accessible.name: form.sioul.text(form.fromWords)
+                onAccepted: form.save()
+            }
+            // The night: bedtime between winding down and waking.
+            Label {
+                visible: form.mode === "times" && form.night
+                text: form.sioul.text("needs-bed")
+                color: form.theme.muted
+            }
+            ClockField {
+                id: bed
 
-            visible: form.mode === "times" && form.night
-            theme: form.theme
-            sioul: form.sioul
-            inputMethodHints: Qt.ImhTime
-            Accessible.name: form.sioul.text("needs-bed")
-        }
-        Label {
-            visible: !form.oneTime
-            text: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
-            color: form.theme.muted
-        }
-        ClockField {
-            id: to
-            // An end: Up stops at 23:55 (ClockField's `end`).
-            end: form.item === null || form.item.kind !== "sleep"
+                visible: form.mode === "times" && form.night
+                theme: form.theme
+                sioul: form.sioul
+                inputMethodHints: Qt.ImhTime
+                Accessible.name: form.sioul.text("needs-bed")
+            }
+            Label {
+                visible: !form.oneTime
+                text: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
+                color: form.theme.muted
+            }
+            ClockField {
+                id: to
+                // An end: Up stops at 23:55 (ClockField's `end`).
+                end: form.item === null || form.item.kind !== "sleep"
 
-            visible: !form.oneTime
-            theme: form.theme
-            sioul: form.sioul
-            inputMethodHints: Qt.ImhTime
-            Accessible.name: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
-            onAccepted: form.save()
-        }
-        // A meal's minutes to get it ready, a nap's to come back: kept free with it.
-        Label {
-            visible: !form.oneTime && form.shownKind === "meal"
-            text: form.sioul.text("needs-prep")
-            color: form.theme.muted
-        }
-        SpinBox {
-            id: before
+                visible: !form.oneTime
+                theme: form.theme
+                sioul: form.sioul
+                inputMethodHints: Qt.ImhTime
+                Accessible.name: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
+                onAccepted: form.save()
+            }
+            // A meal's minutes to get it ready, a nap's to come back: kept free with it.
+            Label {
+                visible: !form.oneTime && form.shownKind === "meal"
+                text: form.sioul.text("needs-prep")
+                color: form.theme.muted
+            }
+            SpinBox {
+                id: before
 
-            objectName: "needBefore"
-            visible: !form.oneTime && form.shownKind === "meal"
-            from: 0
-            to: 180
-            stepSize: 5
-            editable: true
-            Accessible.name: form.sioul.text("needs-prep")
-        }
-        Label {
-            visible: !form.oneTime && form.shownKind === "nap"
-            text: form.sioul.text("needs-after")
-            color: form.theme.muted
-        }
-        SpinBox {
-            id: after
+                objectName: "needBefore"
+                visible: !form.oneTime && form.shownKind === "meal"
+                from: 0
+                to: 180
+                stepSize: 5
+                editable: true
+                Accessible.name: form.sioul.text("needs-prep")
+            }
+            Label {
+                visible: !form.oneTime && form.shownKind === "nap"
+                text: form.sioul.text("needs-after")
+                color: form.theme.muted
+            }
+            SpinBox {
+                id: after
 
-            visible: !form.oneTime && form.shownKind === "nap"
-            from: 0
-            to: 180
-            stepSize: 5
-            editable: true
-            Accessible.name: form.sioul.text("needs-after")
-        }
-        Label {
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: form.sioul.text("need-form-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: form.theme.muted
-        }
-        Label {
-            visible: form.problem !== ""
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: form.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: form.theme.warm
+                visible: !form.oneTime && form.shownKind === "nap"
+                from: 0
+                to: 180
+                stepSize: 5
+                editable: true
+                Accessible.name: form.sioul.text("needs-after")
+            }
+            Label {
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: form.sioul.text("need-form-help")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: form.theme.muted
+            }
+            Label {
+                visible: form.problem !== ""
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: form.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: form.theme.warm
+            }
         }
     }
 
-    // The buttons inside an Item: a DialogButtonBox as the footer itself closes
-    // the dialog on "Save" even when saving fails, and what went wrong is never read.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
-
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                text: form.sioul.text("ui-save")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: form.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            onAccepted: form.save()
-            // Cancel: what was typed goes, as it never was.
-            onRejected: {
-                form.cancelled = true
-                form.forget()
-                form.close()
-            }
+    // The one foot (DialogFoot.qml): "Save" never closes the dialog by itself,
+    // so that what went wrong when saving fails is read.
+    footer: DialogFoot {
+        sioul: form.sioul
+        theme: form.theme
+        mainText: form.sioul.text("ui-save")
+        onAccepted: form.save()
+        // Cancel: what was typed goes, as it never was.
+        onRejected: {
+            form.cancelled = true
+            form.forget()
+            form.close()
         }
     }
 }

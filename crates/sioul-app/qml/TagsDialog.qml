@@ -33,45 +33,44 @@ SafeDialog {
     modal: true
     width: Math.min(480, (parent ? dialog.roomWidth : 480) - 2 * dialog.theme.gap)
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    contentItem: ScrollView {
+        id: dialogScroll
 
-        TagField {
-            id: tagField
+        contentWidth: availableWidth
+        clip: true
 
-            Layout.fillWidth: true
-            sioul: dialog.sioul
-            theme: dialog.theme
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
-        RowLayout {
-            Layout.fillWidth: true
+        ColumnLayout {
+            width: dialogScroll.availableWidth
             spacing: 8
 
-            Item {
+            TagField {
+                id: tagField
+
                 Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
             }
-            Button {
-                text: dialog.sioul.text("ui-cancel")
-                onClicked: dialog.close()
-            }
-            Button {
-                objectName: "tagsSave"
-                highlighted: true
-                text: dialog.sioul.text("ui-save")
-                onClicked: {
-                    dialog.problem = dialog.save(tagField.written())
-                    if (dialog.problem === "")
-                        dialog.close()
-                }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
             }
         }
+    }
+
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "tagsSave"
+        mainText: dialog.sioul.text("ui-save")
+        onAccepted: {
+            dialog.problem = dialog.save(tagField.written())
+            if (dialog.problem === "")
+                dialog.close()
+        }
+        onRejected: dialog.close()
     }
 }

@@ -4,31 +4,17 @@
 # dialog's id ("-" when it has none), why. An entry that names a dialog on the frame now, or none
 # at all, fails the test: this list only shrinks.
 
-BinsForm.qml | form | not moved yet (card-unity step 15 goes on)
-DayReview.qml | sheet | not moved yet (card-unity step 15 goes on)
-DoneDialog.qml | dialog | not moved yet (card-unity step 15 goes on)
 DoseTaken.qml | dialog | the doses' code is frozen until the dose sync is redesigned
 EventDialog.qml | dialog | not moved yet (card-unity step 15 goes on)
-FindTime.qml | finder | not moved yet (card-unity step 15 goes on)
 LetterDatesForm.qml | form | not moved yet (card-unity step 15 goes on)
 LetterEditor.qml | editor | not moved yet (card-unity step 15 goes on)
 LetterEditor.qml | attachDialog | not moved yet (card-unity step 15 goes on)
 LetterEditor.qml | sentDialog | not moved yet (card-unity step 15 goes on)
 LettersPage.qml | moveDialog | not moved yet (card-unity step 15 goes on)
 MedicineDialog.qml | form | a dose dialog: the doses' code is frozen until the dose sync is redesigned
-NeedDayForm.qml | form | not moved yet (card-unity step 15 goes on)
 PdfFormDialog.qml | card | not moved yet (card-unity step 15 goes on)
 PersonSheet.qml | sheet | a card shown as a dialog: ✕ in its head (DialogHead) and no act of its own, so no foot: an empty row would only take height
-PrepareSheet.qml | sheet | not moved yet (card-unity step 15 goes on)
 PrescriptionDialog.qml | form | a dose dialog (its medicines' doses and takes): the doses' code is frozen until the dose sync is redesigned
-ProjectCloseDialog.qml | dialog | not moved yet (card-unity step 15 goes on)
-RouteTask.qml | form | not moved yet (card-unity step 15 goes on)
-RoutinesDialog.qml | routines | not moved yet (card-unity step 15 goes on)
-RulesTab.qml | privatePreviewDialog | not moved yet (card-unity step 15 goes on)
 SignaturePad.qml | pad | not moved yet (card-unity step 15 goes on)
 StorePage.qml | frame | not moved yet (card-unity step 15 goes on)
-SuppliesUsed.qml | dialog | not moved yet (card-unity step 15 goes on)
 TagLookDialog.qml | card | a card shown as a dialog: ✕ in its head (DialogHead) and no act of its own, its changes written as they are made, so no foot
-TagsDialog.qml | dialog | not moved yet (card-unity step 15 goes on)
-TaskPanel.qml | doAtForm | not moved yet (card-unity step 15 goes on)
-WhichTimes.qml | which | not moved yet (card-unity step 15 goes on)

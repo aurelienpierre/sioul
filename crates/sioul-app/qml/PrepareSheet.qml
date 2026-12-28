@@ -71,6 +71,13 @@ Dialog {
     width: Math.min(440, (Overlay.overlay ? Overlay.overlay.width : 440) - 24)
     title: sheet.sioul.text("prepare-title")
 
+    header: DialogHead {
+        sioul: sheet.sioul
+        theme: sheet.theme
+        title: sheet.title
+        closes: false
+    }
+
     Connections {
         target: sheet.sioul
 
@@ -80,92 +87,95 @@ Dialog {
         }
     }
 
-    ColumnLayout {
-        width: parent ? parent.width : 400
-        spacing: 6
+    contentItem: ScrollView {
+        id: sheetScroll
 
-        Label {
-            text: sheet.sioul.text("prepare-for")
-            color: sheet.theme.muted
-        }
-        Repeater {
-            model: sheet.offered ? sheet.offered.things : []
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: CheckBox {
-                required property var modelData
+        ColumnLayout {
+            width: sheetScroll.availableWidth
+            spacing: 6
 
-                objectName: "prepareFor:" + modelData.uri
-                Layout.fillWidth: true
-                text: sheet.theme.plain(modelData.title)
-                checked: sheet.leftOut[modelData.uri] !== true
-                onToggled: {
-                    const out = Object.assign({}, sheet.leftOut)
-                    out[modelData.uri] = !checked
-                    sheet.leftOut = out
+            Label {
+                text: sheet.sioul.text("prepare-for")
+                color: sheet.theme.muted
+            }
+            Repeater {
+                model: sheet.offered ? sheet.offered.things : []
+
+                delegate: CheckBox {
+                    required property var modelData
+
+                    objectName: "prepareFor:" + modelData.uri
+                    Layout.fillWidth: true
+                    text: sheet.theme.plain(modelData.title)
+                    checked: sheet.leftOut[modelData.uri] !== true
+                    onToggled: {
+                        const out = Object.assign({}, sheet.leftOut)
+                        out[modelData.uri] = !checked
+                        sheet.leftOut = out
+                    }
                 }
             }
-        }
-        // What it makes: one or the other.
-        RadioButton {
-            objectName: "prepareShopping"
-            text: sheet.sioul.text("needs-shopping")
-            checked: sheet.what === "shopping"
-            onToggled: sheet.what = "shopping"
-        }
-        RadioButton {
-            objectName: "prepareBring"
-            text: sheet.sioul.text("needs-bring")
-            checked: sheet.what === "bring"
-            onToggled: sheet.what = "bring"
-        }
-        Label {
-            Layout.topMargin: 6
-            text: sheet.sioul.text("prepare-who")
-            color: sheet.theme.muted
-        }
-        CheckBox {
-            objectName: "prepareYou"
-            text: sheet.sioul.text("prepare-you")
-            checked: true
-            enabled: false
-        }
-        CheckBox {
-            objectName: "prepareGuests"
-            visible: sheet.offered !== null && sheet.offered.guests.length > 0
-            text: sheet.sioul.text("prepare-guests")
-            checked: sheet.guests
-            onToggled: sheet.guests = checked
-        }
-        Label {
-            Layout.topMargin: 6
-            text: sheet.sioul.text("prepare-list")
-            color: sheet.theme.muted
-        }
-        ComboBox {
-            id: listBox
+            // What it makes: one or the other.
+            RadioButton {
+                objectName: "prepareShopping"
+                text: sheet.sioul.text("needs-shopping")
+                checked: sheet.what === "shopping"
+                onToggled: sheet.what = "shopping"
+            }
+            RadioButton {
+                objectName: "prepareBring"
+                text: sheet.sioul.text("needs-bring")
+                checked: sheet.what === "bring"
+                onToggled: sheet.what = "bring"
+            }
+            Label {
+                Layout.topMargin: 6
+                text: sheet.sioul.text("prepare-who")
+                color: sheet.theme.muted
+            }
+            CheckBox {
+                objectName: "prepareYou"
+                text: sheet.sioul.text("prepare-you")
+                checked: true
+                enabled: false
+            }
+            CheckBox {
+                objectName: "prepareGuests"
+                visible: sheet.offered !== null && sheet.offered.guests.length > 0
+                text: sheet.sioul.text("prepare-guests")
+                checked: sheet.guests
+                onToggled: sheet.guests = checked
+            }
+            Label {
+                Layout.topMargin: 6
+                text: sheet.sioul.text("prepare-list")
+                color: sheet.theme.muted
+            }
+            ComboBox {
+                id: listBox
 
-            objectName: "prepareList"
-            Layout.fillWidth: true
-            model: sheet.offered ? sheet.offered.lists : []
-            textRole: "name"
-            valueRole: "id"
-            currentIndex: sheet.offered ? Math.max(0, sheet.offered.lists.findIndex(l => l.id === sheet.list)) : -1
-            onActivated: index => sheet.list = sheet.offered.lists[index].id
+                objectName: "prepareList"
+                Layout.fillWidth: true
+                model: sheet.offered ? sheet.offered.lists : []
+                textRole: "name"
+                valueRole: "id"
+                currentIndex: sheet.offered ? Math.max(0, sheet.offered.lists.findIndex(l => l.id === sheet.list)) : -1
+                onActivated: index => sheet.list = sheet.offered.lists[index].id
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "prepareMake"
-            text: sheet.sioul.text("prepare-make")
-            highlighted: true
-            enabled: sheet.chosen.length > 0
-            DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-        }
-        Button {
-            text: sheet.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    footer: DialogFoot {
+        sioul: sheet.sioul
+        theme: sheet.theme
+        mainName: "prepareMake"
+        mainText: sheet.sioul.text("prepare-make")
+        mainEnabled: sheet.chosen.length > 0
+        onAccepted: sheet.accept()
+        onRejected: sheet.reject()
     }
     onAccepted: sheet.make()
 }

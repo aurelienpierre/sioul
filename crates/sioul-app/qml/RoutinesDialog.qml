@@ -64,105 +64,116 @@ SafeDialog {
     width: Math.min(560, (parent ? routines.roomWidth : 560) - 2 * routines.theme.gap)
     title: routines.sioul.text("routines")
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: routines.sioul
+        theme: routines.theme
+        title: routines.title
+        closes: false
+    }
 
-        // What a routine is, and what it is for.
-        Label {
-            Layout.fillWidth: true
-            text: routines.sioul.text("routines-what")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: routines.theme.muted
-        }
+    contentItem: ScrollView {
+        id: routinesScroll
 
-        // The list.
-        Repeater {
-            model: routines.list
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: Rectangle {
-                id: row
+        ColumnLayout {
+            width: routinesScroll.availableWidth
+            spacing: 8
 
-                required property var modelData
-
+            // What a routine is, and what it is for.
+            Label {
                 Layout.fillWidth: true
-                implicitHeight: rowLayout.implicitHeight + 14
-                color: routines.theme.surface
-                border.color: routines.theme.line
-                radius: 4
+                text: routines.sioul.text("routines-what")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: routines.theme.muted
+            }
 
-                RowLayout {
-                    id: rowLayout
+            // The list.
+            Repeater {
+                model: routines.list
 
-                    anchors.fill: parent
-                    anchors.margins: 7
-                    spacing: 8
+                delegate: Rectangle {
+                    id: row
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
+                    required property var modelData
 
-                        Label {
+                    Layout.fillWidth: true
+                    implicitHeight: rowLayout.implicitHeight + 14
+                    color: routines.theme.surface
+                    border.color: routines.theme.line
+                    radius: 4
+
+                    RowLayout {
+                        id: rowLayout
+
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        spacing: 8
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: row.modelData.title
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: routines.theme.text
+                            spacing: 2
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: row.modelData.title
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: routines.theme.text
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: row.modelData.builtin ? routines.sioul.text("routines-builtin") : row.modelData.step.map(s => s.title).join(" → ")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                font.pixelSize: 12
+                                color: routines.theme.muted
+                            }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            text: row.modelData.builtin ? routines.sioul.text("routines-builtin") : row.modelData.step.map(s => s.title).join(" → ")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            font.pixelSize: 12
-                            color: routines.theme.muted
+                        Button {
+                            highlighted: true
+                            text: routines.sioul.text("routines-play")
+                            onClicked: {
+                                routines.close()
+                                routines.play(row.modelData)
+                            }
                         }
-                    }
-                    Button {
-                        highlighted: true
-                        text: routines.sioul.text("routines-play")
-                        onClicked: {
-                            routines.close()
-                            routines.play(row.modelData)
+                        Button {
+                            objectName: "routineChange-" + row.modelData.id
+                            visible: !row.modelData.builtin
+                            flat: true
+                            text: routines.sioul.text("routines-change")
+                            onClicked: routines.edit(row.modelData)
                         }
-                    }
-                    Button {
-                        objectName: "routineChange-" + row.modelData.id
-                        visible: !row.modelData.builtin
-                        flat: true
-                        text: routines.sioul.text("routines-change")
-                        onClicked: routines.edit(row.modelData)
-                    }
-                    // Taken out by the cards' own thread, with « Annuler » (`removeThing`).
-                    Button {
-                        objectName: "routineRemove-" + row.modelData.id
-                        visible: !row.modelData.builtin
-                        flat: true
-                        text: routines.sioul.text("routines-remove")
-                        onClicked: routines.sioul.removeThing("routine-" + Date.now(), "routine", row.modelData.id)
+                        // Taken out by the cards' own thread, with « Annuler » (`removeThing`).
+                        Button {
+                            objectName: "routineRemove-" + row.modelData.id
+                            visible: !row.modelData.builtin
+                            flat: true
+                            text: routines.sioul.text("routines-remove")
+                            onClicked: routines.sioul.removeThing("routine-" + Date.now(), "routine", row.modelData.id)
+                        }
                     }
                 }
             }
         }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+    }
 
-            Button {
-                objectName: "routineNew"
-                text: routines.sioul.text("routines-new")
-                icon.name: "list-add"
-                onClicked: routines.edit(null)
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
-                text: routines.sioul.text("ui-close")
-                onClicked: routines.close()
-            }
+    footer: DialogFoot {
+        sioul: routines.sioul
+        theme: routines.theme
+        cancelText: routines.sioul.text("ui-close")
+        onRejected: routines.close()
+
+        Button {
+            objectName: "routineNew"
+            text: routines.sioul.text("routines-new")
+            icon.name: "list-add"
+            onClicked: routines.edit(null)
         }
     }
 }

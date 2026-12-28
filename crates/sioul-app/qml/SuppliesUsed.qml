@@ -72,79 +72,79 @@ SafeDialog {
     width: Math.min(460, (parent ? dialog.roomWidth : 460) - 2 * dialog.theme.gap)
     title: dialog.mode === "arrived" ? dialog.sioul.text("supplies-arrived-title") : dialog.sioul.text("supplies-used-title")
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        SupplyLines {
-            visible: dialog.mode === "used"
-            Layout.fillWidth: true
-            sioul: dialog.sioul
-            theme: dialog.theme
-            choices: dialog.info ? dialog.info.choices : []
-            value: dialog.lines
-            onEdited: value => dialog.lines = value
-        }
-        RowLayout {
-            visible: dialog.mode === "arrived"
-            Layout.fillWidth: true
+    contentItem: ScrollView {
+        id: dialogScroll
+
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: dialogScroll.availableWidth
             spacing: 8
 
-            Label {
+            SupplyLines {
+                visible: dialog.mode === "used"
                 Layout.fillWidth: true
-                text: dialog.info && dialog.info.resupply ? dialog.info.resupply.name : ""
+                sioul: dialog.sioul
+                theme: dialog.theme
+                choices: dialog.info ? dialog.info.choices : []
+                value: dialog.lines
+                onEdited: value => dialog.lines = value
+            }
+            RowLayout {
+                visible: dialog.mode === "arrived"
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: dialog.info && dialog.info.resupply ? dialog.info.resupply.name : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: dialog.theme.text
+                }
+                TextField {
+                    id: count
+
+                    objectName: "suppliesArrivedCount"
+                    Layout.preferredWidth: 90
+                    horizontalAlignment: Text.AlignRight
+                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                    onAccepted: dialog.save()
+                }
+                Label {
+                    visible: text !== ""
+                    text: dialog.info && dialog.info.resupply ? dialog.info.resupply.unit : ""
+                    textFormat: Text.PlainText
+                    color: dialog.theme.muted
+                }
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                color: dialog.theme.text
+                color: dialog.theme.warm
             }
-            TextField {
-                id: count
-
-                objectName: "suppliesArrivedCount"
-                Layout.preferredWidth: 90
-                horizontalAlignment: Text.AlignRight
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
-                onAccepted: dialog.save()
-            }
-            Label {
-                visible: text !== ""
-                text: dialog.info && dialog.info.resupply ? dialog.info.resupply.unit : ""
-                textFormat: Text.PlainText
-                color: dialog.theme.muted
-            }
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
         }
     }
 
-    // The buttons inside an Item: a DialogButtonBox as the footer itself closes
-    // the dialog on "Save" even when saving fails, and what went wrong is never read.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
-
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                objectName: "suppliesUsedSave"
-                text: dialog.sioul.text("ui-save")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: dialog.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            onAccepted: dialog.save()
-            onRejected: dialog.close()
-        }
+    // The one foot (DialogFoot.qml): "Save" never closes the dialog by itself,
+    // so that what went wrong when saving fails is read.
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "suppliesUsedSave"
+        mainText: dialog.sioul.text("ui-save")
+        onAccepted: dialog.save()
+        onRejected: dialog.close()
     }
 }

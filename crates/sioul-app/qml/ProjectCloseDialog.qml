@@ -64,87 +64,80 @@ SafeDialog {
     modal: true
     width: Math.min(460, (parent ? dialog.roomWidth : 460) - 2 * dialog.theme.gap)
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    contentItem: ScrollView {
+        id: dialogScroll
 
-        Label {
-            objectName: "projectCloseAsk"
-            Layout.fillWidth: true
-            text: dialog.sioul.textWith(dialog.target === "archived" ? "project-archive-ask" : "project-close-ask", "title", dialog.projectTitle)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        // Its mail: what came before stays, nothing new comes in.
-        Label {
-            objectName: "projectCloseRoutes"
-            visible: dialog.current
-            Layout.fillWidth: true
-            text: dialog.sioul.text("project-close-routes")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
-        }
-        // Its open tasks: how many, and what becomes of them; left as they are unless you choose.
-        Label {
-            objectName: "projectCloseTasks"
-            visible: dialog.openTasks > 0
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            text: dialog.sioul.textArgs("project-close-tasks", JSON.stringify({ n: dialog.openTasks }))
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        Repeater {
-            model: dialog.openTasks > 0 ? ["leave", "complete", "move"] : []
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: RadioButton {
-                required property string modelData
+        ColumnLayout {
+            width: dialogScroll.availableWidth
+            spacing: 8
 
-                objectName: "projectCloseTasks_" + modelData
+            Label {
+                objectName: "projectCloseAsk"
                 Layout.fillWidth: true
-                text: dialog.sioul.text("project-tasks-" + modelData)
-                checked: dialog.tasks === modelData
-                onToggled: {
-                    if (checked)
-                        dialog.tasks = modelData
+                text: dialog.sioul.textWith(dialog.target === "archived" ? "project-archive-ask" : "project-close-ask", "title", dialog.projectTitle)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            // Its mail: what came before stays, nothing new comes in.
+            Label {
+                objectName: "projectCloseRoutes"
+                visible: dialog.current
+                Layout.fillWidth: true
+                text: dialog.sioul.text("project-close-routes")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
+            }
+            // Its open tasks: how many, and what becomes of them; left as they are unless you choose.
+            Label {
+                objectName: "projectCloseTasks"
+                visible: dialog.openTasks > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                text: dialog.sioul.textArgs("project-close-tasks", JSON.stringify({ n: dialog.openTasks }))
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            Repeater {
+                model: dialog.openTasks > 0 ? ["leave", "complete", "move"] : []
+
+                delegate: RadioButton {
+                    required property string modelData
+
+                    objectName: "projectCloseTasks_" + modelData
+                    Layout.fillWidth: true
+                    text: dialog.sioul.text("project-tasks-" + modelData)
+                    checked: dialog.tasks === modelData
+                    onToggled: {
+                        if (checked)
+                            dialog.tasks = modelData
+                    }
                 }
             }
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    // The buttons inside an Item: a DialogButtonBox as the footer itself closes
-    // the dialog even when the change fails, and what went wrong is never read.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
-
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                objectName: "projectCloseConfirm"
-                text: dialog.sioul.text(dialog.target === "archived" ? "project-archive" : "project-close").replace("…", "")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: dialog.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            onAccepted: dialog.confirm()
-            onRejected: dialog.close()
-        }
+    // The one foot (DialogFoot.qml): its main action never closes the dialog by
+    // itself, so that what went wrong when the change fails is read.
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "projectCloseConfirm"
+        mainText: dialog.sioul.text(dialog.target === "archived" ? "project-archive" : "project-close").replace("…", "")
+        onAccepted: dialog.confirm()
+        onRejected: dialog.close()
     }
 }

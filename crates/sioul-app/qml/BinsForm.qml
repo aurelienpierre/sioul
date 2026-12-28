@@ -74,180 +74,186 @@ SafeDialog {
     width: Math.min(560, (parent ? form.roomWidth : 560) - 2 * form.theme.gap)
     title: form.sioul.text("bins-title")
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
 
-        // The two doors exclude each other.
-        RadioButton {
-            objectName: "binsByHand"
-            checked: form.byHand
-            text: form.sioul.text("bins-door-hand")
-            onClicked: form.byHand = true
-        }
-        RadioButton {
-            objectName: "binsByFeed"
-            checked: !form.byHand
-            text: form.sioul.text("bins-door-feed")
-            onClicked: form.byHand = false
-        }
-        TextField {
-            id: feedField
+    contentItem: ScrollView {
+        id: formScroll
 
-            objectName: "binsFeed"
-            visible: !form.byHand
-            Layout.fillWidth: true
-            placeholderText: form.sioul.text("bins-feed-placeholder")
-            inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
-        }
+        contentWidth: availableWidth
+        clip: true
 
-        Repeater {
-            model: form.byHand ? form.streams : []
-
-            ColumnLayout {
-                id: stream
-
-                required property var modelData
-                required property int index
-                objectName: "binsStream_" + index
-                Layout.fillWidth: true
-                spacing: 4
-
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    TextField {
-                        objectName: "binsStreamName"
-                        Layout.fillWidth: true
-                        text: stream.modelData.name
-                        placeholderText: form.sioul.text("bins-stream-name")
-                        onTextEdited: form.change(stream.index, "name", text)
-                    }
-                    Button {
-                        objectName: "binsStreamRemove"
-                        visible: form.streams.length > 1
-                        flat: true
-                        icon.name: "edit-delete-remove"
-                        display: AbstractButton.IconOnly
-                        Accessible.name: form.sioul.text("bins-remove-stream")
-                        ToolTip.visible: hovered
-                        ToolTip.text: form.sioul.text("bins-remove-stream")
-                        onClicked: {
-                            const list = form.streams.slice()
-                            list.splice(stream.index, 1)
-                            form.streams = list
-                        }
-                    }
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    PlainComboBox {
-                        objectName: "binsStreamDay"
-                        model: [1, 2, 3, 4, 5, 6, 7].map(n => form.sioul.text("weekday-" + n))
-                        currentIndex: stream.modelData.weekday - 1
-                        onActivated: index => form.change(stream.index, "weekday", index + 1)
-                    }
-                    PlainComboBox {
-                        objectName: "binsStreamRhythm"
-                        model: [form.sioul.text("bins-every-week"), form.sioul.text("bins-fortnight")]
-                        currentIndex: stream.modelData.fortnight ? 1 : 0
-                        onActivated: index => form.change(stream.index, "fortnight", index === 1)
-                    }
-                    PlainComboBox {
-                        objectName: "binsStreamPhase"
-                        visible: stream.modelData.fortnight
-                        model: [form.sioul.text("bins-this-week"), form.sioul.text("bins-next-week")]
-                        currentIndex: stream.modelData.next_week ? 1 : 0
-                        onActivated: index => form.change(stream.index, "next_week", index === 1)
-                    }
-                    RowLayout {
-                        Label {
-                            text: form.sioul.text("bins-at")
-                            color: form.theme.muted
-                        }
-                        TimeField {
-                            objectName: "binsStreamAt"
-                            sioul: form.sioul
-                            theme: form.theme
-                            time: stream.modelData.at
-                            onEdited: form.change(stream.index, "at", time)
-                        }
-                    }
-                }
-            }
-        }
-        Button {
-            objectName: "binsAddStream"
-            visible: form.byHand
-            text: form.sioul.text("bins-add-stream")
-            icon.name: "list-add"
-            onClicked: form.streams = form.streams.concat([form.blank()])
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: 10
-            rowSpacing: 6
-
-            Label {
-                text: form.sioul.text("bins-out-from")
-                color: form.theme.muted
-            }
-            TimeField {
-                id: outField
-
-                objectName: "binsOutFrom"
-                sioul: form.sioul
-                theme: form.theme
-                time: "19:00"
-            }
-            Label {
-                text: form.sioul.text("bins-back-by")
-                color: form.theme.muted
-            }
-            TimeField {
-                id: backField
-
-                objectName: "binsBackBy"
-                sioul: form.sioul
-                theme: form.theme
-                time: "10:00"
-            }
-        }
-        CheckBox {
-            id: fineBox
-
-            objectName: "binsFine"
-            text: form.sioul.text("bins-fine")
-        }
-        Label {
-            objectName: "binsProblem"
-            visible: form.problem !== ""
-            Layout.fillWidth: true
-            text: form.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: form.theme.warm
-        }
-        RowLayout {
-            Layout.fillWidth: true
+        ColumnLayout {
+            width: formScroll.availableWidth
             spacing: 8
 
-            Item {
+            // The two doors exclude each other.
+            RadioButton {
+                objectName: "binsByHand"
+                checked: form.byHand
+                text: form.sioul.text("bins-door-hand")
+                onClicked: form.byHand = true
+            }
+            RadioButton {
+                objectName: "binsByFeed"
+                checked: !form.byHand
+                text: form.sioul.text("bins-door-feed")
+                onClicked: form.byHand = false
+            }
+            TextField {
+                id: feedField
+
+                objectName: "binsFeed"
+                visible: !form.byHand
                 Layout.fillWidth: true
+                placeholderText: form.sioul.text("bins-feed-placeholder")
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+            }
+
+            Repeater {
+                model: form.byHand ? form.streams : []
+
+                ColumnLayout {
+                    id: stream
+
+                    required property var modelData
+                    required property int index
+                    objectName: "binsStream_" + index
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        TextField {
+                            objectName: "binsStreamName"
+                            Layout.fillWidth: true
+                            text: stream.modelData.name
+                            placeholderText: form.sioul.text("bins-stream-name")
+                            onTextEdited: form.change(stream.index, "name", text)
+                        }
+                        Button {
+                            objectName: "binsStreamRemove"
+                            visible: form.streams.length > 1
+                            flat: true
+                            icon.name: "edit-delete-remove"
+                            display: AbstractButton.IconOnly
+                            Accessible.name: form.sioul.text("bins-remove-stream")
+                            ToolTip.visible: hovered
+                            ToolTip.text: form.sioul.text("bins-remove-stream")
+                            onClicked: {
+                                const list = form.streams.slice()
+                                list.splice(stream.index, 1)
+                                form.streams = list
+                            }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        PlainComboBox {
+                            objectName: "binsStreamDay"
+                            model: [1, 2, 3, 4, 5, 6, 7].map(n => form.sioul.text("weekday-" + n))
+                            currentIndex: stream.modelData.weekday - 1
+                            onActivated: index => form.change(stream.index, "weekday", index + 1)
+                        }
+                        PlainComboBox {
+                            objectName: "binsStreamRhythm"
+                            model: [form.sioul.text("bins-every-week"), form.sioul.text("bins-fortnight")]
+                            currentIndex: stream.modelData.fortnight ? 1 : 0
+                            onActivated: index => form.change(stream.index, "fortnight", index === 1)
+                        }
+                        PlainComboBox {
+                            objectName: "binsStreamPhase"
+                            visible: stream.modelData.fortnight
+                            model: [form.sioul.text("bins-this-week"), form.sioul.text("bins-next-week")]
+                            currentIndex: stream.modelData.next_week ? 1 : 0
+                            onActivated: index => form.change(stream.index, "next_week", index === 1)
+                        }
+                        RowLayout {
+                            Label {
+                                text: form.sioul.text("bins-at")
+                                color: form.theme.muted
+                            }
+                            TimeField {
+                                objectName: "binsStreamAt"
+                                sioul: form.sioul
+                                theme: form.theme
+                                time: stream.modelData.at
+                                onEdited: form.change(stream.index, "at", time)
+                            }
+                        }
+                    }
+                }
             }
             Button {
-                text: form.sioul.text("ui-cancel")
-                onClicked: form.close()
+                objectName: "binsAddStream"
+                visible: form.byHand
+                text: form.sioul.text("bins-add-stream")
+                icon.name: "list-add"
+                onClicked: form.streams = form.streams.concat([form.blank()])
             }
-            Button {
-                objectName: "binsMake"
-                highlighted: true
-                text: form.sioul.text("bins-make")
-                onClicked: form.make()
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 10
+                rowSpacing: 6
+
+                Label {
+                    text: form.sioul.text("bins-out-from")
+                    color: form.theme.muted
+                }
+                TimeField {
+                    id: outField
+
+                    objectName: "binsOutFrom"
+                    sioul: form.sioul
+                    theme: form.theme
+                    time: "19:00"
+                }
+                Label {
+                    text: form.sioul.text("bins-back-by")
+                    color: form.theme.muted
+                }
+                TimeField {
+                    id: backField
+
+                    objectName: "binsBackBy"
+                    sioul: form.sioul
+                    theme: form.theme
+                    time: "10:00"
+                }
+            }
+            CheckBox {
+                id: fineBox
+
+                objectName: "binsFine"
+                text: form.sioul.text("bins-fine")
+            }
+            Label {
+                objectName: "binsProblem"
+                visible: form.problem !== ""
+                Layout.fillWidth: true
+                text: form.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: form.theme.warm
             }
         }
+    }
+
+    footer: DialogFoot {
+        sioul: form.sioul
+        theme: form.theme
+        mainName: "binsMake"
+        mainText: form.sioul.text("bins-make")
+        onAccepted: form.make()
+        onRejected: form.close()
     }
 }

@@ -94,7 +94,7 @@ Item {
             verify(!find(form.contentItem, "binsFine").checked, "off unless ticked")
             for (const item of all(form.contentItem, i => i.visible && i.width > 0 && i.objectName !== ""))
                 verify(item.mapToItem(root, item.width, 0).x <= 412.5, item.objectName + " passes the right edge")
-            find(form.contentItem, "binsMake").clicked()
+            find(form.footer, "binsMake").clicked()
             compare(mock.asked.length, 1)
             const sent = mock.asked[0]
             compare(sent.feed, "")
@@ -115,7 +115,7 @@ Item {
             verify(find(form.contentItem, "binsFeed").visible)
             verify(!find(form.contentItem, "binsAddStream").visible, "the days hidden")
             find(form.contentItem, "binsFine").checked = true
-            find(form.contentItem, "binsMake").clicked()
+            find(form.footer, "binsMake").clicked()
             compare(mock.asked[0].streams, [], "the address alone")
             compare(mock.asked[0].fine, true)
             compare(find(form.contentItem, "binsProblem").text, "bins-refused-nothing")

@@ -84,7 +84,13 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     width: Math.min(440, (Overlay.overlay ? Overlay.overlay.width : 440) - 24)
     title: finder.sioul.text("together-find")
-    standardButtons: Dialog.Close
+
+    header: DialogHead {
+        sioul: finder.sioul
+        theme: finder.theme
+        title: finder.title
+        closes: false
+    }
 
     Connections {
         target: finder.sioul
@@ -95,73 +101,87 @@ Dialog {
         }
     }
 
-    ColumnLayout {
-        width: parent ? parent.width : 400
-        spacing: 6
+    contentItem: ScrollView {
+        id: finderScroll
 
-        Label {
-            visible: finder.people.length > 0
-            text: finder.sioul.text("together-with")
-            font.weight: Font.DemiBold
-            color: finder.theme.text
-        }
-        Repeater {
-            model: finder.people
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: CheckBox {
-                id: person
+        ColumnLayout {
+            width: finderScroll.availableWidth
+            spacing: 6
 
-                required property var modelData
-
-                objectName: "findWith:" + person.modelData.id
-                Layout.fillWidth: true
-                text: finder.theme.plain(person.modelData.name)
-                checked: finder.asking.indexOf(person.modelData.id) >= 0
-                onToggled: finder.toggle(person.modelData.id, person.checked)
+            Label {
+                visible: finder.people.length > 0
+                text: finder.sioul.text("together-with")
+                font.weight: Font.DemiBold
+                color: finder.theme.text
             }
-        }
-        Label {
-            text: finder.sioul.text("together-times")
-            font.weight: Font.DemiBold
-            color: finder.theme.text
-        }
-        Repeater {
-            model: finder.found ? finder.found.times : []
+            Repeater {
+                model: finder.people
 
-            delegate: Button {
-                id: time
+                delegate: CheckBox {
+                    id: person
 
-                required property var modelData
-                required property int index
+                    required property var modelData
 
-                objectName: "findTime:" + time.index
+                    objectName: "findWith:" + person.modelData.id
+                    Layout.fillWidth: true
+                    text: finder.theme.plain(person.modelData.name)
+                    checked: finder.asking.indexOf(person.modelData.id) >= 0
+                    onToggled: finder.toggle(person.modelData.id, person.checked)
+                }
+            }
+            Label {
+                text: finder.sioul.text("together-times")
+                font.weight: Font.DemiBold
+                color: finder.theme.text
+            }
+            Repeater {
+                model: finder.found ? finder.found.times : []
+
+                delegate: Button {
+                    id: time
+
+                    required property var modelData
+                    required property int index
+
+                    objectName: "findTime:" + time.index
+                    Layout.fillWidth: true
+                    text: finder.line(time.modelData)
+                    onClicked: {
+                        finder.picked(time.modelData.start, time.modelData.end)
+                        finder.close()
+                    }
+                }
+            }
+            Label {
+                objectName: "findTimeNone"
+                visible: finder.found !== null && finder.found.none !== ""
                 Layout.fillWidth: true
-                text: finder.line(time.modelData)
+                text: finder.found ? finder.found.none : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: finder.theme.text
+            }
+            Button {
+                objectName: "findTimeWider"
+                // Whenever no time suits everyone, the fewest-busy times shown or none (review 29 R29-9).
+                visible: finder.found !== null && !!finder.found.wider
+                text: finder.sioul.text("together-wider")
                 onClicked: {
-                    finder.picked(time.modelData.start, time.modelData.end)
-                    finder.close()
+                    finder.from = finder.found.wider.from
+                    finder.to = finder.found.wider.to
+                    finder.search()
                 }
             }
         }
-        Label {
-            objectName: "findTimeNone"
-            visible: finder.found !== null && finder.found.none !== ""
-            Layout.fillWidth: true
-            text: finder.found ? finder.found.none : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: finder.theme.text
-        }
-        Button {
-            objectName: "findTimeWider"
-            // Whenever no time suits everyone, the fewest-busy times shown or none (review 29 R29-9).
-            visible: finder.found !== null && !!finder.found.wider
-            text: finder.sioul.text("together-wider")
-            onClicked: {
-                finder.from = finder.found.wider.from
-                finder.to = finder.found.wider.to
-                finder.search()
-            }
-        }
+    }
+
+    footer: DialogFoot {
+        sioul: finder.sioul
+        theme: finder.theme
+        cancelText: finder.sioul.text("ui-close")
+        onRejected: finder.reject()
     }
 }

@@ -53,144 +53,143 @@ SafeDialog {
     title: dialog.closing ? dialog.theme.plain(dialog.closing.put_away + " " + dialog.sioul.text("closing-yours")) : ""
 
     // The title runs long on a phone: it wraps rather than ends in "…".
-    header: Label {
-        text: dialog.title
-        visible: dialog.title !== ""
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.bold: true
-        padding: 12
-        background: Rectangle {
-            x: 1
-            y: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: dialog.palette.window
-        }
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
     }
 
-    contentItem: ColumnLayout {
-        spacing: 10
+    contentItem: ScrollView {
+        id: dialogScroll
 
-        // What got done, if anything: never a zero.
-        Repeater {
-            model: dialog.closing ? dialog.closing.did : []
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: Label {
-                required property string modelData
+        ColumnLayout {
+            width: dialogScroll.availableWidth
+            spacing: 10
 
+            // What got done, if anything: never a zero.
+            Repeater {
+                model: dialog.closing ? dialog.closing.did : []
+
+                delegate: Label {
+                    required property string modelData
+
+                    Layout.fillWidth: true
+                    text: modelData
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: dialog.theme.text
+                }
+            }
+            Label {
+                visible: dialog.closing !== null && dialog.closing.rest !== ""
                 Layout.fillWidth: true
-                text: modelData
+                text: dialog.closing ? dialog.closing.rest : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: dialog.theme.text
             }
-        }
-        Label {
-            visible: dialog.closing !== null && dialog.closing.rest !== ""
-            Layout.fillWidth: true
-            text: dialog.closing ? dialog.closing.rest : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        // The first step, as the plan has it: one tap to say it your way.
-        ColumnLayout {
-            visible: dialog.firstStep !== "" || dialog.changing
-            Layout.fillWidth: true
-            spacing: 2
-
-            Label {
-                text: dialog.closing ? dialog.closing.starts_with : ""
-                textFormat: Text.PlainText
-                color: dialog.theme.muted
-            }
-            RowLayout {
-                visible: !dialog.changing
+            // The first step, as the plan has it: one tap to say it your way.
+            ColumnLayout {
+                visible: dialog.firstStep !== "" || dialog.changing
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 2
+
+                Label {
+                    text: dialog.closing ? dialog.closing.starts_with : ""
+                    textFormat: Text.PlainText
+                    color: dialog.theme.muted
+                }
+                RowLayout {
+                    visible: !dialog.changing
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: dialog.firstStep
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 17
+                        color: dialog.theme.text
+                    }
+                    Button {
+                        flat: true
+                        text: dialog.sioul.text("closing-change-step")
+                        onClicked: {
+                            stepField.text = dialog.firstStep
+                            dialog.changing = true
+                            stepField.forceActiveFocus()
+                        }
+                    }
+                }
+                TextField {
+                    id: stepField
+
+                    visible: dialog.changing
+                    Layout.fillWidth: true
+                    placeholderText: dialog.sioul.text("closing-step-hint")
+                    onAccepted: dialog.keepStep()
+                }
+            }
+            // A date asked before work comes back: said once, with a way to protect it and a way to leave it.
+            ColumnLayout {
+                visible: dialog.closing !== null && dialog.closing.deadline !== null && !dialog.deadlineLeft
+                Layout.fillWidth: true
+                spacing: 4
 
                 Label {
                     Layout.fillWidth: true
-                    text: dialog.firstStep
+                    text: dialog.closing && dialog.closing.deadline ? dialog.closing.deadline.line : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.pixelSize: 17
                     color: dialog.theme.text
                 }
-                Button {
-                    flat: true
-                    text: dialog.sioul.text("closing-change-step")
-                    onClicked: {
-                        stepField.text = dialog.firstStep
-                        dialog.changing = true
-                        stepField.forceActiveFocus()
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Button {
+                        text: dialog.sioul.text("closing-ask-time")
+                        onClicked: {
+                            const id = dialog.sioul.draftForTask(dialog.closing.deadline.uid)
+                            if (id !== "")
+                                dialog.window.openDraft(id)
+                            dialog.deadlineLeft = true
+                        }
+                    }
+                    Button {
+                        flat: true
+                        text: dialog.closing ? dialog.theme.plain(dialog.closing.leave) : ""
+                        onClicked: dialog.deadlineLeft = true
                     }
                 }
             }
-            TextField {
-                id: stepField
-
-                visible: dialog.changing
-                Layout.fillWidth: true
-                placeholderText: dialog.sioul.text("closing-step-hint")
-                onAccepted: dialog.keepStep()
-            }
-        }
-        // A date asked before work comes back: said once, with a way to protect it and a way to leave it.
-        ColumnLayout {
-            visible: dialog.closing !== null && dialog.closing.deadline !== null && !dialog.deadlineLeft
-            Layout.fillWidth: true
-            spacing: 4
-
+            // What rests, and what still gets through: a known silence, not a total one.
             Label {
                 Layout.fillWidth: true
-                text: dialog.closing && dialog.closing.deadline ? dialog.closing.deadline.line : ""
-                textFormat: Text.PlainText
+                text: dialog.sioul.text("closing-resting")
                 wrapMode: Text.Wrap
-                color: dialog.theme.text
+                color: dialog.theme.muted
             }
-            Flow {
+            Label {
                 Layout.fillWidth: true
-                spacing: 6
-
-                Button {
-                    text: dialog.sioul.text("closing-ask-time")
-                    onClicked: {
-                        const id = dialog.sioul.draftForTask(dialog.closing.deadline.uid)
-                        if (id !== "")
-                            dialog.window.openDraft(id)
-                        dialog.deadlineLeft = true
-                    }
-                }
-                Button {
-                    flat: true
-                    text: dialog.closing ? dialog.theme.plain(dialog.closing.leave) : ""
-                    onClicked: dialog.deadlineLeft = true
-                }
+                text: dialog.sioul.text("closing-plan")
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
             }
-        }
-        // What rests, and what still gets through: a known silence, not a total one.
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("closing-resting")
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
-        }
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("closing-plan")
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.sioul.text("ui-close")
-            highlighted: true
-            DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.sioul.text("ui-close")
+        cancels: false
+        onAccepted: dialog.accept()
     }
 
     onAccepted: {

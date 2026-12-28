@@ -44,34 +44,42 @@ SafeDialog {
             which.dropped()
     }
 
-    ColumnLayout {
-        width: parent.width
-        spacing: 8
+    contentItem: ScrollView {
+        id: whichScroll
 
-        Label {
-            visible: which.question !== ""
-            Layout.fillWidth: true
-            text: which.question
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: which.theme.text
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: whichScroll.availableWidth
+            spacing: 8
+
+            Label {
+                visible: which.question !== ""
+                Layout.fillWidth: true
+                text: which.question
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: which.theme.text
+            }
+            Button {
+                objectName: "whichOnlyThis"
+                Layout.fillWidth: true
+                text: which.sioul.text("agenda-delete-this")
+                onClicked: which.answer(true)
+            }
+            Button {
+                objectName: "whichEveryTime"
+                Layout.fillWidth: true
+                text: which.sioul.text("agenda-delete-all")
+                onClicked: which.answer(false)
+            }
         }
-        Button {
-            objectName: "whichOnlyThis"
-            Layout.fillWidth: true
-            text: which.sioul.text("agenda-delete-this")
-            onClicked: which.answer(true)
-        }
-        Button {
-            objectName: "whichEveryTime"
-            Layout.fillWidth: true
-            text: which.sioul.text("agenda-delete-all")
-            onClicked: which.answer(false)
-        }
-        Button {
-            Layout.alignment: Qt.AlignRight
-            text: which.sioul.text("ui-cancel")
-            onClicked: which.close()
-        }
+    }
+
+    footer: DialogFoot {
+        sioul: which.sioul
+        theme: which.theme
+        onRejected: which.close()
     }
 }
