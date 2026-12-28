@@ -124,6 +124,31 @@ Item {
             verify(find(pill.contentItem, "pillIcon").visible)
         }
 
+        // The owner's decision of 22 December 2026: three wedges, work, admin and leisure in that
+        // order clockwise from the top, around « Ménage » at the centre; « Ménage » alone, the
+        // centre alone; nothing said, nothing drawn. Drawn as vectors (28 December 2026).
+        function test_household_is_the_centre_of_three_wedges() {
+            const pill = createTemporaryObject(pillComponent, root, { word: "All four", iconName: "sioul-areas", domains: ["household", "leisure", "admin", "work"] })
+            const mark = () => find(pill.contentItem, "pillMark")
+            tryVerify(() => mark().item !== null, 2000, "its disc")
+            compare(mark().item.parts, [String(testTheme.areaColour("work")), String(testTheme.areaColour("admin")), String(testTheme.areaColour("leisure"))], "three wedges, in Sioul's order")
+            compare(mark().item.centre, String(testTheme.areaColour("household")), "« Ménage », the centre")
+            const at = (x, y) => {
+                const p = mark().mapToItem(pill, 0, 0)
+                return grabImage(pill).pixel(Math.round(p.x) + x, Math.round(p.y) + y)
+            }
+            tryVerify(() => Qt.colorEqual(at(8, 8), testTheme.areaColour("household")), 3000, "the centre in household's colour")
+            tryVerify(() => Qt.colorEqual(at(12, 4), testTheme.areaColour("work")), 3000, "work's wedge from the top, clockwise")
+            pill.domains = ["household"]
+            compare(mark().item.parts, [], "no wedge")
+            compare(mark().item.centre, String(testTheme.areaColour("household")))
+            pill.domains = ["admin", "work"]
+            compare(mark().item.parts, [String(testTheme.areaColour("work")), String(testTheme.areaColour("admin"))])
+            compare(mark().item.centre, "", "no centre")
+            pill.domains = []
+            verify(!mark().active, "nothing said: nothing drawn")
+        }
+
         // The Week's band and a card's pill draw a domain in the same colour, the theme's.
         function test_a_domain_has_one_colour() {
             compare(testTheme.areaColour("work"), testTheme.chartColors[0])
