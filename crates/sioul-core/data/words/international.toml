@@ -113,6 +113,9 @@ tags = [
     "[!!SPAM]", "[!!Probable Spam]", "[!!Massmail]",
     # Amavis's unchecked and infected mail.
     "***UNCHECKED***", "***INFECTED***", "[VIRUS]",
+    # A gateway's warnings of a sender outside the organisation or of a doubtful message: the shield
+    # says how far its origin is proven (the owner's word of 28 December 2026).
+    "[EXTERNAL]", "[SUSPICIOUS]",
     # Portuguese and Dutch, which have no pack yet.
     "[POSSÍVEL SPAM]", "***POSSÍVEL SPAM***", "[Provável SPAM]", "[Lixo eletrônico]", "[Lixo electrónico]",
     "[MOGELIJK SPAM]", "***MOGELIJK SPAM***", "[Vermoedelijk spam]", "[Ongewenste e-mail]",

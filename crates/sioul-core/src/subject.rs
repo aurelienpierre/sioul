@@ -294,15 +294,19 @@ mod tests {
         assert_eq!(shown_with(&tags(&["Spam"]), "Spam again"), "again");
     }
 
-    /// Other tags are not a spam filter's: `[EXTERNAL]` warns of a sender
-    /// outside an organisation, and stays.
+    /// A gateway's `[EXTERNAL]` and `[SUSPICIOUS]` go as a spam filter's tags
+    /// do (the owner's word of 28 December 2026: the shield says how far the
+    /// origin is proven); a list's tag and other wordings stay.
     #[test]
-    fn external_and_list_tags_stay() {
-        for subject in ["[EXTERNAL] Board minutes", "[External] Board minutes", "[CAUTION: External] Board minutes", "[choir-list] Rehearsal", "[EXTERNAL] [SPAM] Board minutes"] {
+    fn external_and_suspicious_go_list_tags_stay() {
+        for subject in ["[EXTERNAL] Board minutes", "[External] Board minutes", "[SUSPICIOUS] Board minutes", "[EXTERNAL] [SPAM] Board minutes", "[SPAM] [EXTERNAL] Board minutes"] {
+            assert_eq!(builtin(subject), "Board minutes", "{subject}");
+        }
+        for subject in ["[CAUTION: External] Board minutes", "[choir-list] Rehearsal", "Board minutes [EXTERNAL]"] {
             assert_eq!(builtin(subject), subject, "{subject}");
         }
-        // After a spam tag, the next tag that is not one stays.
-        assert_eq!(builtin("[SPAM] [EXTERNAL] Board minutes"), "[EXTERNAL] Board minutes");
+        // After a tag of the list, the next tag that is not one stays.
+        assert_eq!(builtin("[SPAM] [choir-list] Rehearsal"), "[choir-list] Rehearsal");
     }
 
     /// A person's own tag counts as the packs' do; rspamd's "%s" and a score's word as written in a filter's settings.

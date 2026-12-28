@@ -3186,9 +3186,11 @@ host = "imap.example.com"
         assert!(french.checks.contains("***Potentiel-SPAM*** [SPAM]") && !french.checks.contains("mail-subject-tagged"), "{}", french.checks);
         let bare = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: ***SPAM***\r\n\r\nHi.\r\n").unwrap();
         assert_eq!(mail_item(&bare, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, tr.text("mail-no-subject", None));
-        // "[EXTERNAL]" is no spam filter's: it stays.
+        // A gateway's "[EXTERNAL]" goes too (the owner's word of 28 December 2026); a list's tag stays.
         let external = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: [EXTERNAL] Your parcel\r\n\r\nHi.\r\n").unwrap();
-        assert_eq!(mail_item(&external, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, "[EXTERNAL] Your parcel");
+        assert_eq!(mail_item(&external, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, "Your parcel");
+        let listed = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: [parcels] Your parcel\r\n\r\nHi.\r\n").unwrap();
+        assert_eq!(mail_item(&listed, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, "[parcels] Your parcel");
         assert_eq!(card.subject, "***Potentiel-SPAM*** [SPAM] Your parcel", "the card keeps them");
     }
 

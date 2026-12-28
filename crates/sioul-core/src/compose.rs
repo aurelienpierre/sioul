@@ -1771,7 +1771,8 @@ mod tests {
             ("***SPAM*** The lease", "Re: The lease", "Fwd: The lease"),
             ("***Potentiel-SPAM*** [SPAM] The lease", "Re: The lease", "Fwd: The lease"),
             ("{Spam?} Re: The lease", "Re: The lease", "Fwd: Re: The lease"),
-            ("[EXTERNAL] The lease", "Re: [EXTERNAL] The lease", "Fwd: [EXTERNAL] The lease"),
+            ("[EXTERNAL] The lease", "Re: The lease", "Fwd: The lease"),
+            ("[choir-list] The lease", "Re: [choir-list] The lease", "Fwd: [choir-list] The lease"),
             ("The lease [SPAM]", "Re: The lease [SPAM]", "Fwd: The lease [SPAM]"),
         ] {
             std::fs::write(&path, raw.replace("Subject: The lease", &format!("Subject: {subject}"))).unwrap();
