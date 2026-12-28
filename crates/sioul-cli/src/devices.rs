@@ -61,11 +61,34 @@ fn rows(s: &Session) -> (device_table::Read, Vec<Row>, i64) {
     (read, rows, now)
 }
 
-pub(crate) fn run(s: &Session, json: bool, command: Option<DevicesCommand>) -> Result<(), String> {
+pub(crate) fn run(s: &Session, json: bool, knowing: bool, command: Option<DevicesCommand>) -> Result<(), String> {
     match command {
         Some(DevicesCommand::For { device, areas }) => say_for(s, &device, &areas),
         Some(DevicesCommand::At { device, time, areas }) => say_at(s, &device, &time, &areas),
+        None if knowing => {
+            knowing_list(json);
+            Ok(())
+        }
         None => list(s, json),
+    }
+}
+
+/// `sioul devices --knowing`: what this device kept of each other one
+/// (`peers.json`), a line each (`sioul_sync::peers::knowing_line`), for the
+/// sync's measures; the time this device last looked first. Plain fields,
+/// not sentences: a measure's input, never shown in the window.
+fn knowing_list(json: bool) {
+    let kept = sioul_sync::peers::Peers::load(&sioul_sync::peers::Peers::path(&sioul_core::config::state_dir()));
+    let now = jiff::Timestamp::now().as_second();
+    let knowing = kept.knowing(now);
+    if json {
+        println!("{}", serde_json::json!({ "looked": kept.looked, "now": now, "devices": knowing }));
+        return;
+    }
+    let zone = sioul_core::zone::current();
+    println!("looked={}", sioul_sync::peers::knowing_moment(kept.looked, now, &zone));
+    for k in &knowing {
+        println!("{}", sioul_sync::peers::knowing_line(k, now, &zone));
     }
 }
 

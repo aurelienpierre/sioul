@@ -1112,6 +1112,39 @@ pub fn doubts_unread_at(due: i64, waking: i64, now: i64, record_lost: Option<i64
     out
 }
 
+/// One line per doubt said, for the sync's measures (the redesign's phase 0
+/// baseline, a log only): the reason as its words name it
+/// (`dose-doubt-<reason>`: record, never, closed, open, broken, working,
+/// quiet, coming, apart, ahead), the device's id cut to its first eight
+/// characters ("this" for this device's own record, "?" for a device whose
+/// claim does not read), and how many minutes ago this device last heard it
+/// (`Peer::seen` for a device with an entry, else `Peer::heard`; "never"), or
+/// since its record was lost. Nothing of the dose: no name, no time, no
+/// health content, nor the device's name.
+pub fn doubt_lines(doubts: &[Doubt], peers: &[Peer], now: i64) -> Vec<String> {
+    let minutes = |at: i64| if at <= 0 { "never".to_string() } else { ((now - at).max(0) / 60).to_string() };
+    doubts
+        .iter()
+        .map(|doubt| {
+            let (reason, device) = match doubt {
+                Doubt::Record { since } => return format!("reason=record device=this age={}", minutes(*since)),
+                Doubt::Unheard { device, until: 0, .. } => ("never", device),
+                Doubt::Unheard { device, closed: true, .. } => ("closed", device),
+                Doubt::Unheard { device, closed: false, .. } => ("open", device),
+                Doubt::Broken { device } => ("broken", device),
+                Doubt::Working { device, quiet: false, .. } => ("working", device),
+                Doubt::Working { device, quiet: true, .. } => ("quiet", device),
+                Doubt::Coming { device, .. } => ("coming", device),
+                Doubt::Apart { device } => ("apart", device),
+                Doubt::Ahead { device } => ("ahead", device),
+            };
+            let heard = peers.iter().find(|p| !device.id.is_empty() && p.id == device.id).map_or(0, |p| if p.said.is_some() && p.seen > 0 { p.seen } else { p.heard });
+            let id: String = device.id.chars().take(8).collect();
+            format!("reason={reason} device={} age={}", if id.is_empty() { "?" } else { id.as_str() }, minutes(heard))
+        })
+        .collect()
+}
+
 /// The first moment from `from` on, before `until`, at which a dose due at
 /// `due` is known not taken (`doubts_now`) while nothing new is read: a
 /// device closed before it becomes known so once the news of an opening had
@@ -1831,6 +1864,55 @@ mod tests {
     /// sharing its doses), seen changing here at `seen`, all it wrote read.
     fn phone(said: Said, seen: i64) -> Peer {
         Peer { name: "phone".into(), id: "phone-id".into(), heard: said.exported, said: Some(Said { phone: true, doses: true, ..said }), complete: true, seen, ..Peer::default() }
+    }
+
+    /// The sync's baseline (phase 0): one line per doubt said, its reason as
+    /// its words name it, the device's id cut to eight characters, the
+    /// minutes since this device last heard it; nothing of the dose, nor the
+    /// device's name.
+    #[test]
+    fn each_doubt_said_is_one_line_without_the_dose() {
+        let now = 1_800_000_000;
+        let phone = Peer { id: "0123456789abcdef".into(), name: "Pixel".into(), heard: now - 5, seen: now - 17 * 60 - 30, said: Some(Said { phone: true, ..Said::default() }), ..Peer::default() };
+        let older = Peer { id: "fedcba98".into(), name: "desk".into(), heard: now - 3_600, seen: now - 30, ..Peer::default() };
+        let of = |p: &Peer| Named { id: p.id.clone(), name: p.name.clone(), phone: false };
+        let doubts = vec![
+            Doubt::Record { since: now - 150 },
+            Doubt::Working { device: of(&phone), shared: now - 9_999, quiet: false },
+            Doubt::Working { device: of(&phone), shared: 5, quiet: true },
+            Doubt::Unheard { device: of(&older), until: 0, closed: false },
+            Doubt::Unheard { device: of(&older), until: now - 50, closed: true },
+            Doubt::Unheard { device: of(&older), until: now - 50, closed: false },
+            Doubt::Broken { device: of(&phone) },
+            Doubt::Coming { device: of(&phone), shared: now },
+            Doubt::Apart { device: of(&phone) },
+            Doubt::Ahead { device: Named { id: "gone-device".into(), name: "x".into(), phone: false } },
+            Doubt::Apart { device: Named::default() },
+        ];
+        let lines = doubt_lines(&doubts, &[phone.clone(), older.clone()], now);
+        let expected = [
+            "reason=record device=this age=2",
+            "reason=working device=01234567 age=17",
+            "reason=quiet device=01234567 age=17",
+            "reason=never device=fedcba98 age=60",
+            "reason=closed device=fedcba98 age=60",
+            "reason=open device=fedcba98 age=60",
+            "reason=broken device=01234567 age=17",
+            "reason=coming device=01234567 age=17",
+            "reason=apart device=01234567 age=17",
+            "reason=ahead device=gone-dev age=never",
+            "reason=apart device=? age=never",
+        ];
+        assert_eq!(lines, expected);
+        assert!(lines.iter().all(|line| !line.contains("Pixel") && !line.contains("desk")), "no device's name");
+        // A device heard ahead of this one's clock: 0 minutes, never negative.
+        let ahead = Peer { seen: now + 600, ..phone.clone() };
+        assert_eq!(doubt_lines(&[Doubt::Apart { device: of(&ahead) }], &[ahead], now), ["reason=apart device=01234567 age=0"]);
+        // What the rule says gives as many lines as doubts.
+        let silent = Peer { id: "laptop-id-long".into(), name: "laptop".into(), heard: now - 7_200, seen: now - 7_200, said: Some(Said { started: now - 9_000, working: true, exported: now - 7_200, doses: true, ..Said::default() }), complete: true, ..Peer::default() };
+        let said = doubts_now(now - 600, now, Some(now - 60), std::slice::from_ref(&silent));
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert_eq!(doubt_lines(&said, std::slice::from_ref(&silent), now), ["reason=record device=this age=1", "reason=quiet device=laptop-i age=120"]);
     }
 
     fn the_phone() -> Named {

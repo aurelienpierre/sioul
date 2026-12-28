@@ -3633,6 +3633,7 @@ fn doubt_unread_with(knowledge: &Knowledge, due: i64, waking: i64, now: i64, mis
         Some((since, heard)) => sioul_core::health::doubts_unread_at(due, waking, now, knowledge.record_lost, &knowledge.peers, *since, heard),
         None => sioul_core::health::doubts_at(due, waking, now, knowledge.record_lost, &knowledge.peers),
     };
+    log_doubts("reminder", &doubts, knowledge, now);
     // The devices' reasons, each said once: one `first` says already is not said again (L1).
     let parts: Vec<String> = why_parts(&doubts, tr()).into_iter().filter(|part| first.is_none_or(|first| !first.contains(part.as_str()))).collect();
     let reasons = (!parts.is_empty()).then(|| joined(parts, tr()));
@@ -3763,7 +3764,23 @@ fn doubt_unread(knowledge: &Knowledge, due: i64, waking: i64, now: i64, missed: 
         Some((since, heard)) => sioul_core::health::doubts_unread_at(due, waking, now, knowledge.record_lost, &knowledge.peers, *since, heard),
         None => sioul_core::health::doubts_at(due, waking, now, knowledge.record_lost, &knowledge.peers),
     };
+    log_doubts("reminder", &doubts, knowledge, now);
     if doubts.is_empty() { String::new() } else { say("dose-doubt", &[("why", why(&doubts))]) }
+}
+
+/// Each doubt said now, one line in the log (`sioul_core::health::doubt_lines`:
+/// its reason, the device's id prefix, the minutes since it was last heard;
+/// nothing of the dose), `surface` saying where: "reminder" or "view". The
+/// sync redesign's baseline (phase 0): the doubts a day, by reason, before
+/// the beats. A doubt worked out for a later moment (the phone's home card
+/// laid out ahead) is not said yet: not logged.
+fn log_doubts(surface: &str, doubts: &[Doubt], knowledge: &Knowledge, now: i64) {
+    if doubts.is_empty() || (now - Timestamp::now().as_second()).abs() > 180 {
+        return;
+    }
+    for line in sioul_core::health::doubt_lines(doubts, &knowledge.peers, now) {
+        eprintln!("sioul-doubt: {surface} {line}");
+    }
 }
 
 /// A dose's doubt as what stays in view says it (the Porch, the Health page,
@@ -3777,6 +3794,7 @@ fn doubt_now_with(knowledge: &Knowledge, due: i64, now: i64, words: &Translator)
     if doubts.is_empty() {
         return (String::new(), Vec::new());
     }
+    log_doubts("view", &doubts, knowledge, now);
     let named: Vec<&Named> = doubts
         .iter()
         .filter_map(|doubt| match doubt {
@@ -9844,5 +9862,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The sync's baseline (phase 0): every dose doubt a reminder or a view
+    /// says now is logged, a line per doubt, by `log_doubts`; a doubt worked
+    /// out for another moment (a home card laid out ahead, a test's made-up
+    /// time) is not; the lines carry what `doubt_lines` gives and nothing else.
+    #[test]
+    fn each_doubt_said_now_is_logged_once() {
+        let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n}\n").next().unwrap().to_string();
+        for (name, surface) in [("fn doubt_unread_with(", "\"reminder\""), ("fn doubt_unread(", "\"reminder\""), ("fn doubt_now_with(", "\"view\"")] {
+            let f = body(name);
+            assert_eq!(f.matches("log_doubts(").count(), 1, "{name}: logged once");
+            assert!(f.contains(&format!("log_doubts({surface}, &doubts, knowledge, now)")), "{name}: as a {surface}");
+        }
+        let log = body("fn log_doubts(");
+        assert!(log.contains("sioul_core::health::doubt_lines(") && log.contains("eprintln!(\"sioul-doubt: {surface} {line}\")"), "{log}");
+        assert!(log.contains("Timestamp::now()"), "only what is said now");
+        // A made-up time, far from now: nothing is logged, nothing panics.
+        let knows = Knowledge { record_lost: Some(5), peers: Vec::new() };
+        log_doubts("view", &[Doubt::Record { since: 5 }], &knows, 10);
     }
 }

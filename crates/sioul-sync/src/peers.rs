@@ -107,6 +107,76 @@ impl Peers {
     }
 }
 
+/// What this device knows of one other, for the sync's measures (`sioul
+/// devices --knowing`; the sync redesign's phase 0): its id cut to eight
+/// characters, when it was last heard and its entry last seen changing here
+/// (this device's clock), how late the news of its openings comes (`wake`,
+/// the longest of the last `wakes`, seconds), whether its doses travel, and
+/// your marks. No health content and no name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Knowing {
+    pub id: String,
+    pub heard: i64,
+    pub seen: i64,
+    pub wake: Option<i64>,
+    pub wakes: Vec<i64>,
+    /// Its entry says its doses travel; none from an older Sioul (no entry).
+    pub doses: Option<bool>,
+    pub off: bool,
+    pub forgotten: bool,
+    /// It counts for the doses now (`sioul_core::health::counts`).
+    pub counts: bool,
+}
+
+impl Peers {
+    /// Each other device as `Knowing` says it, by id.
+    pub fn knowing(&self, now: i64) -> Vec<Knowing> {
+        self.peers
+            .iter()
+            .map(|(id, seen)| Knowing {
+                id: id.chars().take(8).collect(),
+                heard: seen.peer.heard,
+                seen: seen.peer.seen,
+                wake: seen.peer.wake,
+                wakes: seen.wakes.clone(),
+                doses: seen.peer.said.as_ref().map(|said| said.doses),
+                off: seen.peer.off || seen.off.is_some(),
+                forgotten: seen.peer.forgotten || seen.forgotten.is_some(),
+                counts: sioul_core::health::counts(&seen.peer, now),
+            })
+            .collect()
+    }
+}
+
+/// A moment of `Knowing` (Unix seconds) in `zone`, with its age in minutes as
+/// of `now`: "2026-12-28T10:02 (17 min)"; "never" for none.
+pub fn knowing_moment(t: i64, now: i64, zone: &jiff::tz::TimeZone) -> String {
+    if t <= 0 {
+        return "never".to_string();
+    }
+    let when = jiff::Timestamp::from_second(t).map(|t| t.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_else(|_| "?".into());
+    format!("{when} ({} min)", (now - t).max(0) / 60)
+}
+
+/// `Knowing` in one plain line: times as `knowing_moment` says them.
+pub fn knowing_line(k: &Knowing, now: i64, zone: &jiff::tz::TimeZone) -> String {
+    let at = |t: i64| knowing_moment(t, now, zone);
+    let yes = |b: bool| if b { "yes" } else { "no" };
+    let wakes: Vec<String> = k.wakes.iter().map(i64::to_string).collect();
+    format!(
+        "id={} heard={} seen={} wake={} wakes=[{}] doses={} counts={} off={} forgotten={}",
+        k.id,
+        at(k.heard),
+        at(k.seen),
+        k.wake.map_or_else(|| "none".to_string(), |w| format!("{w}s")),
+        wakes.join(","),
+        k.doses.map_or("unsaid", |d| if d { "shared" } else { "apart" }),
+        yes(k.counts),
+        yes(k.off),
+        yes(k.forgotten)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +203,28 @@ mod tests {
         assert_eq!(serde_json::from_value::<Peers>(written).unwrap().peers["desk"].peer, desk.peer);
         // A file missing or broken: nothing known, never an error.
         assert!(Peers::load(Path::new("/nonexistent/sioul/peers.json")).peers.is_empty());
+    }
+
+    /// `sioul devices --knowing`: a line per device from what is kept here,
+    /// its id cut, its times with their age, `wake` as kept; no name, nothing
+    /// of the doses but whether they travel.
+    #[test]
+    fn what_is_known_of_each_device_is_one_line() {
+        let now = 1_800_000_000;
+        let mut kept = Peers::default();
+        let phone = Peer { id: "0123456789abcdef".into(), name: "Pixel".into(), heard: now - 120, seen: now - 17 * 60, wake: Some(95), said: Some(sioul_core::health::Said { phone: true, doses: true, exported: now - 17 * 60, ..Default::default() }), ..Peer::default() };
+        kept.peers.insert(phone.id.clone(), PeerSeen { peer: phone, wakes: vec![60, 95], ..PeerSeen::default() });
+        let older = Peer { id: "desk".into(), name: "desk".into(), heard: 0, ..Peer::default() };
+        kept.peers.insert("desk".into(), PeerSeen { peer: older, off: Some(Mark::default()), ..PeerSeen::default() });
+        let knowing = kept.knowing(now);
+        assert_eq!(knowing.len(), 2);
+        let line = |k: &Knowing| knowing_line(k, now, &jiff::tz::TimeZone::UTC);
+        // Sorted by id: "0123…" before "desk".
+        assert_eq!(line(&knowing[0]), "id=01234567 heard=2027-01-15T07:58 (2 min) seen=2027-01-15T07:43 (17 min) wake=95s wakes=[60,95] doses=shared counts=yes off=no forgotten=no");
+        assert_eq!(line(&knowing[1]), "id=desk heard=never seen=never wake=none wakes=[] doses=unsaid counts=no off=yes forgotten=no");
+        assert!(!line(&knowing[0]).contains("Pixel"), "no name");
+        assert_eq!(knowing_moment(now + 60, now, &jiff::tz::TimeZone::UTC), "2027-01-15T08:01 (0 min)", "ahead of this clock: 0, never negative");
+        let json = serde_json::to_value(&knowing[0]).unwrap();
+        assert_eq!((json["id"].as_str(), json["wake"].as_i64(), json["doses"].as_bool()), (Some("01234567"), Some(95), Some(true)));
     }
 }

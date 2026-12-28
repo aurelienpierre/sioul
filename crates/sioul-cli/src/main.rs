@@ -202,6 +202,9 @@ enum Command {
         /// The table in JSON: a row per device, this device first, each with its cells; and the grid's own lines.
         #[arg(long)]
         json: bool,
+        /// For the sync's measures: a line per other device, from what this device kept of it (its id's first eight characters, when it was last heard and seen changing, how late the news of its openings comes, its marks). No name, nothing of your health.
+        #[arg(long)]
+        knowing: bool,
         #[command(subcommand)]
         command: Option<devices::DevicesCommand>,
     },
@@ -523,7 +526,7 @@ fn main() -> ExitCode {
         Command::Bookmarks { command } => bookmarks::run(&session, command),
         Command::Invoices { command } => invoices::run(&session, command),
         Command::Letter { command } => letter::run(&session, command),
-        Command::Devices { json, command } => devices::run(&session, json, command),
+        Command::Devices { json, knowing, command } => devices::run(&session, json, knowing, command),
         Command::Account(command) => accounts::run(&session, command),
         Command::Mail(command) => mail::run(&session, command),
         Command::Dav(command) => dav::run(&session, command),
