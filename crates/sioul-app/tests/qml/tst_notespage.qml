@@ -123,15 +123,29 @@ Item {
         function saveNote(path, text, stamp) {
             return JSON.stringify({ problem: "", stamp: "2", path: path, kept: "" })
         }
-        // A note made from its card (`createNote`, `createNoteIn`), and the ties made after it.
+        // A note made from its card (`makeNote`, answered by `noteMade` once made off the
+        // window's thread), and the ties made after it; the old doors counted, never called.
         property var made: []
         property var linked: []
+        property var noteTokens: []
+        property int oldDoors: 0
+        signal noteMade(string token, string path)
+        function makeNote(token, folder, title, links) {
+            mock.made = mock.made.concat([{ title: title, links: JSON.parse(links), folder: folder }])
+            mock.noteTokens = mock.noteTokens.concat([token])
+        }
+        function answerNotes() {
+            const tokens = mock.noteTokens
+            mock.noteTokens = []
+            for (const token of tokens)
+                mock.noteMade(token, "Projects/Fernhill Library.md")
+        }
         function createNote(title, links) {
-            mock.made = mock.made.concat([{ title: title, links: JSON.parse(links) }])
+            mock.oldDoors += 1
             return "Projects/Fernhill Library.md"
         }
         function createNoteIn(folder, title) {
-            mock.made = mock.made.concat([{ title: title, folder: folder }])
+            mock.oldDoors += 1
             return "Projects/Fernhill Library.md"
         }
         function linkThings(from, to) {
@@ -631,8 +645,12 @@ Item {
             field().text = "Opening hours"
             keyClick(Qt.Key_Return)
             compare(mock.made.length, 1, "made once, at Enter")
-            compare([mock.made[0].title, mock.made[0].links], ["Opening hours", ["sioul:task/t1"]], "its title and its held ties")
-            verify(!page.making && page.editing && page.path === "Projects/Fernhill Library.md", "opened to be written in")
+            compare([mock.made[0].title, mock.made[0].links, mock.made[0].folder], ["Opening hours", ["sioul:task/t1"], ""], "its title and its held ties, where new notes go")
+            verify(!page.making && !page.editing && page.path !== "Projects/Fernhill Library.md", "made off the window's thread: nothing opened before the answer")
+            mock.noteMade("note-999", "Projects/Another.md")
+            verify(!page.editing && page.path !== "Projects/Another.md", "another note's answer not taken")
+            mock.answerNotes()
+            verify(!page.making && page.editing && page.path === "Projects/Fernhill Library.md", "opened to be written in once made")
             // Typed, then left: made, not opened.
             page.open("")
             page.startNew()
@@ -641,7 +659,9 @@ Item {
             page.back()
             compare(mock.made.length, 2, "made once as it is left")
             compare(mock.made[1].title, "Launch day")
-            verify(!page.making && page.note === null, "closed")
+            mock.answerNotes()
+            verify(!page.making && page.note === null, "closed, not opened once made")
+            compare(mock.oldDoors, 0, "the old doors, on the window's thread, never called")
             mock.made = []
         }
 

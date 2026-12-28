@@ -1784,6 +1784,14 @@ pub mod qobject {
         #[qinvokable]
         fn create_note(self: Pin<&mut Sioul>, title: &QString, links: &QString) -> QString;
 
+        /// A new note made from its card, never on the window's thread: in `folder` (a folder
+        /// of the notes, "" for where new notes go), titled `title`, tied to `links` (a JSON
+        /// list of addresses); answered by `note_made(token, path)`, "" when it was not made
+        /// (what went wrong said in the status line). The same as `create_note` or
+        /// `create_note_in` then `link_things` for each tie did on the window's thread.
+        #[qinvokable]
+        fn make_note(self: Pin<&mut Sioul>, token: &QString, folder: &QString, title: &QString, links: &QString);
+
         /// What a thing is tied to, both ways, as JSON.
         #[qinvokable]
         fn related(self: &Sioul, uri: &QString) -> QString;
@@ -4366,6 +4374,10 @@ pub mod qobject {
         /// A message opened (`opened`) marked: read here only (true), or read everywhere.
         #[qsignal]
         fn message_opened(self: Pin<&mut Sioul>, key: QString, here_only: bool);
+
+        /// A note asked by `make_note` made: its token, its path ("" when it was not made).
+        #[qsignal]
+        fn note_made(self: Pin<&mut Sioul>, token: QString, path: QString);
 
         /// The days' file set aside (`share_set_aside_days`): what is said of it.
         #[qsignal]
@@ -10305,6 +10317,20 @@ impl qobject::Sioul {
         QString::from(&work::create_note(&self.qt_thread(), &self.shared(), &title.to_string(), &links.to_string()))
     }
 
+    fn make_note(self: Pin<&mut Self>, token: &QString, folder: &QString, title: &QString, links: &QString) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let (token, folder, title, links) = (token.to_string(), folder.to_string(), title.to_string(), links.to_string());
+        crate::spawn_named("note-made", move || {
+            let (path, lines) = work::make_note(&qt, &shared, &folder, &title, &links);
+            let _ = qt.queue(move |mut sioul| {
+                for line in lines.into_iter().filter(|line| !line.is_empty()) {
+                    sioul.as_mut().set_status(QString::from(&line));
+                }
+                sioul.as_mut().note_made(QString::from(&token), QString::from(&path));
+            });
+        });
+    }
+
     fn related(&self, uri: &QString) -> QString {
         // The tie index of a new reading, made on a worker thread: the lists ask again once it is.
         let qt = self.qt_thread();
@@ -15442,6 +15468,27 @@ mod tests {
         assert!(tick.find("spawn_named(").is_some_and(|at| tick.find("everywhere::started(").is_some_and(|started| started > at)), "the pauses' tick on its own thread: {tick}");
         let take = include_str!("outside.rs").split("pub(crate) fn take(sioul").nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
         assert!(take.contains("ask_draft(") && !take.contains("take_now("), "a share's draft made by the drafts' writer: {take}");
+    }
+
+    /// Implementer 97's leftover: a note made from its card (NotesPage's `makeNote`) is made on a
+    /// thread of its own, its ties too, and answered by `note_made` with its token; the page no
+    /// longer calls the old doors that wrote on the window's thread (but for a stand-in without it).
+    #[test]
+    fn a_note_made_from_its_card_is_made_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let made = source.split("    fn make_note(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let spawned = made.find("spawn_named(").expect("a thread of its own");
+        assert!(made.find("work::make_note(").is_some_and(|at| at > spawned), "{made}");
+        assert!(made.find("note_made(").is_some_and(|at| at > made.find("qt.queue(").unwrap()), "answered on the window's thread: {made}");
+        let work = include_str!("work.rs").split("pub(crate) fn make_note(").nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        assert!(work.contains("create_note(qt, shared, title, links_json)") && work.contains("create_note_in(qt, shared, folder, title)") && work.contains("link(qt, shared, &note, to)"), "{work}");
+        let page = include_str!("../qml/NotesPage.qml");
+        let asked = page.split("function makeNote(openIt)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let new_door = asked.find("page.sioul.makeNote(").expect("the new door");
+        for old in ["page.sioul.createNoteIn(", "page.sioul.createNote(", "page.sioul.linkThings("] {
+            assert!(asked.find(old).is_some_and(|at| at > new_door && asked[..at].contains("typeof page.sioul.makeNote === \"function\"")), "{old} only for a stand-in without makeNote: {asked}");
+        }
+        assert!(page.contains("function onNoteMade(token, path)"), "the answer heard");
     }
 
     /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by

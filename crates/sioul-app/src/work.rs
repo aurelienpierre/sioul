@@ -4868,6 +4868,24 @@ pub(crate) fn create_note_in(qt: &QtThread, shared: &Arc<Shared>, folder: &str, 
     }
 }
 
+/// A note made from its card (`Sioul::make_note`, on a thread of its own): with no folder,
+/// where new notes go, tied to `links_json` as it is made (`create_note`); in a folder of the
+/// notes (`create_note_in`), then tied to each, as the window's `linkThings` did. Its path ("" when
+/// it was not made: said already by `tell`) and the lines the ties said.
+pub(crate) fn make_note(qt: &QtThread, shared: &Arc<Shared>, folder: &str, title: &str, links_json: &str) -> (String, Vec<String>) {
+    if folder.is_empty() {
+        return (create_note(qt, shared, title, links_json), Vec::new());
+    }
+    let made = create_note_in(qt, shared, folder, title);
+    if made.is_empty() {
+        return (made, Vec::new());
+    }
+    let wanted: Vec<String> = serde_json::from_str(links_json).unwrap_or_default();
+    let note = uri_of("note", &made);
+    let lines = wanted.iter().map(|to| link(qt, shared, &note, to)).collect();
+    (made, lines)
+}
+
 /// A new folder in `parent`; returns what went wrong, else "".
 pub(crate) fn make_folder(qt: &QtThread, shared: &Arc<Shared>, parent: &str, name: &str) -> String {
     let Some(root) = load_config().notes_root_path() else { return tr().text("error-no-store", None) };

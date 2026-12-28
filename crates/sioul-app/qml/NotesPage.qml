@@ -522,26 +522,57 @@ Item {
     }
 
     // The note made from its card: in the folder chosen, else where new notes go (the page's ⚙),
-    // tied to what « Lier à… » held; at Enter (`openIt`) opened to be written in. Its path, "" for none.
+    // tied to what « Lier à… » held; at Enter (`openIt`) opened to be written in. Made off the
+    // window's thread (`makeNote`), answered by `noteMade` with its token: opened then, never
+    // before; a stand-in without it, through the old doors at once.
+    property int noteAsks: 0
+    property var noteAsked: ({})
+
     function makeNote(openIt) {
         const title = page.typedTitle.trim()
         if (!page.making || title === "")
-            return ""
+            return
         const at = notesTree.selected
         const ties = page.heldTies.map(t => t.uri)
         const inFolder = !(at === "" || at.startsWith("/"))
-        const made = inFolder ? page.sioul.createNoteIn(at, title) : page.sioul.createNote(title, JSON.stringify(ties))
         page.stopMaking()
-        if (made === "")
-            return ""
-        if (inFolder)
+        if (typeof page.sioul.makeNote === "function") {
+            page.noteAsks += 1
+            const token = "note-" + page.noteAsks
+            const asked = Object.assign({}, page.noteAsked)
+            asked[token] = openIt === true
+            page.noteAsked = asked
+            page.sioul.makeNote(token, inFolder ? at : "", title, JSON.stringify(ties))
+            return
+        }
+        const made = inFolder ? page.sioul.createNoteIn(at, title) : page.sioul.createNote(title, JSON.stringify(ties))
+        if (made !== "" && inFolder)
             for (const uri of ties)
                 page.sioul.linkThings(page.sioul.uriOf("note", made), uri)
-        if (openIt === true) {
-            page.open(made)
-            page.editing = true
+        page.noteIsMade(made, openIt === true)
+    }
+
+    // A note made: opened to be written in when it was asked so.
+    function noteIsMade(path, openIt) {
+        if (path === "" || !openIt)
+            return
+        page.open(path)
+        page.editing = true
+    }
+
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onNoteMade(token, path) {
+            if (!(token in page.noteAsked))
+                return
+            const openIt = page.noteAsked[token]
+            const asked = Object.assign({}, page.noteAsked)
+            delete asked[token]
+            page.noteAsked = asked
+            page.noteIsMade(path, openIt)
         }
-        return made
     }
 
     // A thing chosen by « Lier à… » on a note not made yet: held once, tied when it is made.
