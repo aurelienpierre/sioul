@@ -153,7 +153,7 @@ The plan never reads it: a short night changes nothing of your day by itself. It
 
 ### Your watch {#your-watch}
 
-A Garmin watch's body battery can come in through the **Garmin** extension (Settings ▸ Extensions), by Garmin's own Personal API: you make a key on Garmin Connect's website, choose a year, and paste it with **Sign in…**. Sioul never sees your Garmin password, and the key stays in your device's keyring. Each device you give the key to reads the watch; the readings go to your other devices with your health.
+A Garmin watch's body battery will come in through the **Garmin** extension, which is not released yet: Sioul is ready for it, and this section says how it will work. Once it is listed in Settings ▸ Extensions, it reads your watch by Garmin's own Personal API: you make a key on Garmin Connect's website, choose a year, and paste it with **Sign in…**. Sioul never sees your Garmin password, and the key stays in your device's keyring. Each device you give the key to reads the watch; the readings go to your other devices with your health.
 
 On this page, today, one plain line says this morning's highest charge and what the night charged, with when it was read and when your watch last synced, then the span of your last mornings. Numbers only here: no grade, no colour, no goal.
 
@@ -251,7 +251,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 | A pause to move after sitting | ✓¹⁹ | ✗ | ✗ | ✓²⁰ | ✗²¹ | ✗ |
 | Plans for an illness that limits energy | ✓²² | ✗ | ✗ | ✗ | ✓²³ | partly²⁴ |
 | Shows a score, a ring or a streak | ✗²⁵ | partly²⁶ | ✗ | ✓ | ✓ | partly²⁷ |
-| Reads a watch | ✓²⁸ | ✗ | ✗ | ✓ | ✓²⁹ | ✓³⁰ |
+| Reads a watch | partly²⁸ | ✗ | ✗ | ✓ | ✓²⁹ | ✓³⁰ |
 
 1. Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped.
 2. By choice: one reminder; the dose then waits on the Porch until you answer, the day ends or twelve hours pass.
@@ -280,7 +280,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 25. By choice: no goal, no score, no streak, nothing in red.
 26. Daily, weekly and monthly progress.
 27. An "energy score", the average of the energy levels you entered that day.
-28. A Garmin watch's body battery, through Garmin's Personal API and the Garmin extension, used only to lower a day, never to fill it. Sioul read a watch's files until 8 October 2026, when Garmin offered no official way in.
+28. Sioul is ready to take in a Garmin watch's body battery through Garmin's Personal API, used only to lower a day, never to fill it, but the Garmin extension that reads it is not released yet. Sioul read a watch's files until 8 October 2026, when Garmin offered no official way in.
 29. Its own band, made by Polar.
 30. Through Apple Health, Google Fit or Fitbit.
 

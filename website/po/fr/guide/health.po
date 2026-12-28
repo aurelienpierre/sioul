@@ -444,8 +444,8 @@ msgstr "Votre montre"
 
 #. paragraph
 #: docs/guide/health.md:156
-msgid "A Garmin watch's body battery can come in through the **Garmin** extension (Settings ▸ Extensions), by Garmin's own Personal API: you make a key on Garmin Connect's website, choose a year, and paste it with **Sign in…**. Sioul never sees your Garmin password, and the key stays in your device's keyring. Each device you give the key to reads the watch; the readings go to your other devices with your health."
-msgstr "Le Body Battery d’une montre Garmin peut arriver par l’extension **Garmin** (Réglages ▸ Extensions), par l’API personnelle de Garmin elle-même : vous créez une clé sur le site de Garmin Connect, choisissez un an, et la collez avec **Se connecter…**. Sioul ne voit jamais votre mot de passe Garmin, et la clé reste dans le trousseau de votre appareil. Chaque appareil à qui vous donnez la clé lit la montre ; les relevés vont vers vos autres appareils avec votre santé."
+msgid "A Garmin watch's body battery will come in through the **Garmin** extension, which is not released yet: Sioul is ready for it, and this section says how it will work. Once it is listed in Settings ▸ Extensions, it reads your watch by Garmin's own Personal API: you make a key on Garmin Connect's website, choose a year, and paste it with **Sign in…**. Sioul never sees your Garmin password, and the key stays in your device's keyring. Each device you give the key to reads the watch; the readings go to your other devices with your health."
+msgstr "Le Body Battery d’une montre Garmin arrivera par l’extension **Garmin**, qui n’est pas encore publiée : Sioul est prêt pour elle, et cette section dit comment elle fonctionnera. Une fois listée dans Réglages ▸ Extensions, elle lit votre montre par l’API personnelle de Garmin elle-même : vous créez une clé sur le site de Garmin Connect, choisissez un an, et la collez avec **Se connecter…**. Sioul ne voit jamais votre mot de passe Garmin, et la clé reste dans le trousseau de votre appareil. Chaque appareil à qui vous donnez la clé lit la montre ; les relevés vont vers vos autres appareils avec votre santé."
 
 #. paragraph
 #: docs/guide/health.md:158
@@ -812,6 +812,12 @@ msgstr "en partie²⁷"
 msgid "Reads a watch"
 msgstr "Lit une montre"
 
+#. cell
+#: docs/guide/health.md:254
+msgctxt "column: Sioul"
+msgid "partly²⁸"
+msgstr "en partie²⁸"
+
 #. item
 #: docs/guide/health.md:256
 msgid "Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped."
@@ -949,8 +955,8 @@ msgstr "Un « energy score », la moyenne des niveaux d’énergie que vous 
 
 #. item
 #: docs/guide/health.md:283
-msgid "A Garmin watch's body battery, through Garmin's Personal API and the Garmin extension, used only to lower a day, never to fill it. Sioul read a watch's files until 8 October 2026, when Garmin offered no official way in."
-msgstr "Le Body Battery d’une montre Garmin, par l’API personnelle de Garmin et l’extension Garmin, utilisé seulement pour alléger une journée, jamais pour la remplir. Sioul lisait les fichiers d’une montre jusqu’au 8 octobre 2026, quand Garmin n’offrait aucune voie officielle."
+msgid "Sioul is ready to take in a Garmin watch's body battery through Garmin's Personal API, used only to lower a day, never to fill it, but the Garmin extension that reads it is not released yet. Sioul read a watch's files until 8 October 2026, when Garmin offered no official way in."
+msgstr "Sioul est prêt à recevoir le Body Battery d’une montre Garmin par l’API personnelle de Garmin, utilisé seulement pour alléger une journée, jamais pour la remplir, mais l’extension Garmin qui le lit n’est pas encore publiée. Sioul lisait les fichiers d’une montre jusqu’au 8 octobre 2026, quand Garmin n’offrait aucune voie officielle."
 
 #. item
 #: docs/guide/health.md:284

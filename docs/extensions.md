@@ -307,7 +307,7 @@ Added 14 December 2026 (the interface stays version **1**: an extension built be
 
 ## What it hands back: readings
 
-Added for the version after 0.6.1 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings readings as one it cannot run, "It needs a newer Sioul."). An extension whose manifest says `brings = ["readings"]` may hand back the readings of the body's charge a watch's service gives, one a day; Sioul keeps them in its own record, which names no watch and no service ([health.md](health.md#your-watchs-readings), `sioul_core::readings`).
+Added in 0.6.1 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings readings as one it cannot run, "It needs a newer Sioul."). An extension whose manifest says `brings = ["readings"]` may hand back the readings of the body's charge a watch's service gives, one a day; Sioul keeps them in its own record, which names no watch and no service ([health.md](health.md#your-watchs-readings), `sioul_core::readings`).
 
 ```json
 "readings": [
