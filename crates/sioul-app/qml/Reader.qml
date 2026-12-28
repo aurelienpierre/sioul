@@ -165,6 +165,9 @@ CardFrame {
     // the device it is for (docs/areas.md, "Opened elsewhere"); "Mark as
     // read" marks it read everywhere.
     property bool readHereOnly: false
+    // Marked read or unread from here since it opened: the opening's late answer
+    // (`messageOpened`) then changes neither mark (review 97 R97-10).
+    property bool marked: false
     // Flagged, as last done here: the server follows.
     property bool flagged: false
     // Why it is in its lane on the Porch, unfolded.
@@ -332,6 +335,7 @@ CardFrame {
         if (["read", "unread", "flag", "unflag"].indexOf(action) < 0)
             reader.closeRequested()
         else if (action === "read" || action === "unread") {
+            reader.marked = true
             reader.unread = action === "unread"
             reader.readHereOnly = false
         }
@@ -357,6 +361,7 @@ CardFrame {
         reader.senderContact = ""
         reader.unread = false
         reader.readHereOnly = false
+        reader.marked = false
         reader.flagged = false
         reader.missing = false
         reader.opening = reader.key !== ""
@@ -401,7 +406,7 @@ CardFrame {
         ignoreUnknownSignals: true
 
         function onMessageOpened(key, hereOnly) {
-            if (key !== reader.key)
+            if (key !== reader.key || reader.marked)
                 return
             reader.readHereOnly = hereOnly
             reader.unread = hereOnly

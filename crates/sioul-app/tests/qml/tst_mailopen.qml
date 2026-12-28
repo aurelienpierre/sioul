@@ -551,6 +551,14 @@ Item {
             verify(!shown.readHereOnly, "another message's answer")
             mock.messageOpened("/stand-in/mail/alice/cur/7", true)
             verify(shown.readHereOnly && shown.unread, "read here only: said, and still unread elsewhere")
+            // Review 97 R97-10: « Mark as unread » pressed before the opening's answer: the late answer changes nothing.
+            shown.key = ""
+            shown.key = "/stand-in/mail/alice/cur/9"
+            tryCompare(shown, "opening", false)
+            shown.act("unread")
+            verify(shown.unread)
+            mock.messageOpened("/stand-in/mail/alice/cur/9", false)
+            verify(shown.unread && !shown.readHereOnly, "marked unread here: the late answer leaves it so")
         }
 
         function test_a_forged_message_s_link_asks_first() {
