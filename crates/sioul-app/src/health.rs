@@ -9119,6 +9119,42 @@ mod tests {
         assert!(!marks.contains("Lumiel") && !marks.contains("1 tablet") && marks.contains(&format!("lumiel@{off}")), "{marks}");
     }
 
+    /// Review 99 R99-1: the usual meals are saved with their own names, which
+    /// the page shows and sends back: breakfast taken out, lunch and dinner
+    /// keep theirs, a cooking tied to dinner by its name still finds dinner, a
+    /// meal added gets a name of its own, and the days' changes of the meals
+    /// after the one taken out still move up a place.
+    #[test]
+    fn a_meal_taken_out_leaves_the_others_their_names() {
+        let _files = health_files_held();
+        sioul_core::config::stand_ins_only();
+        let path = Health::default_path();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "[needs]\nmeals_on = true\n").unwrap();
+        let today = Zoned::now().date();
+        let _ = std::fs::remove_file(Days::default_path());
+        days_change(&Days::default_path(), today, true, |days| days.change(today, "meal:2", |b| b.at = "20:00".into())).unwrap();
+        let page: serde_json::Value = serde_json::from_str(&needs_page()).unwrap();
+        let shown = page["needs"].clone();
+        assert_eq!(shown["meals"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap_or_default()).collect::<Vec<_>>(), ["0", "1", "2"]);
+        let mut edit = shown.clone();
+        edit["meals"].as_array_mut().unwrap().remove(0);
+        assert_eq!(save_needs(&crate::hours::Hours::default(), &edit.to_string(), &shown.to_string()), "");
+        let saved = load().needs;
+        assert_eq!(saved.meal_ids(), ["1", "2"]);
+        assert_eq!(sioul_core::mealtie::place_of(&saved, "meal@2").as_deref(), Some("meal:1"), "dinner, wherever it is now");
+        assert_eq!(Days::load(&Days::default_path()).get(today, "meal:1").map(|b| b.at.clone()).as_deref(), Some("20:00"), "the day's change follows its meal");
+        // A meal added: a name of its own, never a place.
+        let page: serde_json::Value = serde_json::from_str(&needs_page()).unwrap();
+        let shown = page["needs"].clone();
+        let mut edit = shown.clone();
+        edit["meals"].as_array_mut().unwrap().push(serde_json::json!({ "at": "16:00", "minutes": 15, "before": 5, "after": 0, "days": [true, true, true, true, true, true, true], "on": true, "notices": true }));
+        assert_eq!(save_needs(&crate::hours::Hours::default(), &edit.to_string(), &shown.to_string()), "");
+        let ids = load().needs.meal_ids();
+        assert_eq!((&ids[..2], ids[2].starts_with('m')), (&["1".to_string(), "2".to_string()][..], true), "{ids:?}");
+        let _ = std::fs::remove_file(Days::default_path());
+    }
+
     /// A meal's card reads its row of that day as Health's list has it, a
     /// meal added that day too, and nothing for a key that day has not; no
     /// dose in it (the unified agenda, part 3).

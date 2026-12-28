@@ -6489,6 +6489,31 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 mod tests {
     use super::*;
 
+    /// A cooking's « Avant » line on its card (review 99 R99-12): today's meals
+    /// still to end and tomorrow's, by their own names; each day's too for a
+    /// routine, its tie in words; none for a task tied to an appointment.
+    #[test]
+    fn a_cooking_s_line_offers_the_meals_to_tie_it_to() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let now: Zoned = "2026-10-05T13:30[Europe/Paris]".parse().unwrap();
+        let mut settings = sioul_core::plan::Settings::flat([600; 7]);
+        settings.needs = sioul_core::needs::Needs { meals_on: true, ..sioul_core::needs::Needs::default() };
+        let soup = Task { uid: "soup".into(), title: "Soup".into(), ..Task::default() };
+        let line = meal_line(&settings, &soup, now.date(), &zone, now.timestamp().as_second());
+        let offered = |line: &serde_json::Value| -> Vec<(String, serde_json::Value)> { line["choices"].as_array().unwrap().iter().map(|c| (c["key"].as_str().unwrap().to_string(), c["on"].clone())).collect() };
+        // Today: dinner alone (breakfast and lunch over at 13:30); tomorrow: the three.
+        let today = vec![("meal@2".to_string(), serde_json::json!("2026-10-05")), ("meal@0".to_string(), serde_json::json!("2026-10-06")), ("meal@1".to_string(), serde_json::json!("2026-10-06")), ("meal@2".to_string(), serde_json::json!("2026-10-06"))];
+        assert_eq!(offered(&line), today);
+        assert_eq!(line["said"], "");
+        let routine = Task { repeat: "daily".into(), meal: "meal@2".into(), ..soup.clone() };
+        let line = meal_line(&settings, &routine, now.date(), &zone, now.timestamp().as_second());
+        let each: Vec<(String, serde_json::Value)> = ["meal@0", "meal@1", "meal@2"].iter().map(|k| (k.to_string(), serde_json::Value::Null)).collect();
+        assert_eq!(offered(&line), [today, each].concat());
+        assert_eq!(line["said"], serde_json::json!(say("meal-tie-each-day", &[("meal", crate::health::usual_name("meal", 2))])));
+        let prepared = Task { links: vec![sioul_core::tasks::Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: sioul_core::pairs::APPOINTMENT.into() }], ..soup };
+        assert!(meal_line(&settings, &prepared, now.date(), &zone, now.timestamp().as_second()).is_null(), "tied to an appointment: no meal");
+    }
+
     /// A phone has no Bookmarks page: Add… never offers a bookmark there, nor does « Nouveau… »
     /// (the features' hidden kinds); a computer offers both (review 51–53 R5153-11).
     #[test]
