@@ -571,6 +571,9 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
     let method = match ask["method"].as_str() {
         Some("GET") => "GET",
         Some("POST") => "POST",
+        // Only in an act's call, the person's own (`Grants::for_call`): refused below otherwise.
+        Some("PUT") => "PUT",
+        Some("DELETE") => "DELETE",
         _ => return refused("form"),
     };
     // The methods the person accepted (`Offer::methods`): a token able to write

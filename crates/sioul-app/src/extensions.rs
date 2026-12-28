@@ -1707,7 +1707,9 @@ fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
     let credentials: Vec<CredField> = accepted.credentials.iter().filter(|c| listed.credentials.contains(c)).copied().collect();
     // Only the methods both give: a list that now says GET alone takes POST away at once.
     let methods = accepted.methods_under(listed);
-    Offer { hosts, methods, sign_in, credentials, ..accepted.clone() }
+    // Only the acts both offer: a list that drops one takes it away at once.
+    let acts: Vec<String> = accepted.acts.iter().filter(|a| listed.acts.contains(a)).cloned().collect();
+    Offer { hosts, methods, sign_in, credentials, acts, ..accepted.clone() }
 }
 
 /// The changes `manifest` brings to `state` (M1): an installed extension it

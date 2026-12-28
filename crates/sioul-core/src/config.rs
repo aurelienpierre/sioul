@@ -1732,6 +1732,28 @@ pub struct ExtensionSettings {
     /// no `true` is passed over.
     #[serde(default, deserialize_with = "extension_let_go")]
     pub let_go: std::collections::BTreeSet<String>,
+    /// The extensions the person let act on their service
+    /// (`[extensions.writes]`, `"<extension>" = true`): only then does the
+    /// window offer its acts (`Offer::acts`: finalize, delete a draft there),
+    /// each one the person's own press, and only then is an act's call made.
+    /// Off by default: an extension reads alone, whatever its sign-in's token
+    /// could do. A shared setting, so that every device says the same. Read
+    /// leniently: an entry that is no `true` is off.
+    #[serde(default, deserialize_with = "extension_let_go")]
+    pub writes: std::collections::BTreeSet<String>,
+}
+
+/// Whether the person let the extension `id` act on their service
+/// (`[extensions.writes]`), written in the shared settings: off takes the
+/// key out. Under the file's lock.
+pub fn set_extension_writes(path: &Path, id: &str, on: bool) -> Result<(), String> {
+    edit_extension_map(path, "writes", |map| {
+        if on {
+            map.insert(id, value(true));
+        } else {
+            map.remove(id);
+        }
+    })
 }
 
 /// `[extensions.let_go]`, its keys whose value is `true`.
@@ -1839,14 +1861,17 @@ pub fn set_extension_list(path: &Path, extension: &str, set: &str, place: &str) 
 /// address books and its task lists. Another device that still runs it then
 /// writes nothing until a calendar, an address book or a list is chosen again.
 pub fn forget_extension(path: &Path, extension: &str) -> Result<(), String> {
-    forget_extension_maps(path, extension, &["calendars", "busy", "addressbooks", "clients", "lists"])
+    forget_extension_maps(path, extension, &["calendars", "busy", "addressbooks", "clients", "lists"])?;
+    set_extension_writes(path, extension, false)
 }
 
 /// The address books and task lists chosen for an extension's sets taken out
 /// of the shared settings alone (Remove, whether or not its lessons stay: its
 /// contacts and its tasks always stay where they are).
 pub fn forget_extension_books(path: &Path, extension: &str) -> Result<(), String> {
-    forget_extension_maps(path, extension, &["addressbooks", "lists"])
+    forget_extension_maps(path, extension, &["addressbooks", "lists"])?;
+    // Its leave to act on the service goes with it: installed again, it reads alone.
+    set_extension_writes(path, extension, false)
 }
 
 fn forget_extension_maps(path: &Path, extension: &str, maps: &[&str]) -> Result<(), String> {
@@ -5199,6 +5224,30 @@ reach = \"write\"
         assert!(settings.addressbooks.get(&extension_calendar_key("bookings", "clients")).is_none());
         assert!(settings.calendars.is_empty() && settings.busy.is_empty());
         assert_eq!(settings.addressbooks.get(&extension_calendar_key("other", "clients")).map(String::as_str), Some("cloud/other"), "the other extension's book stays");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// The person's leave for an extension to act on their service
+    /// (`[extensions.writes]`): off unless said, written and taken back, read
+    /// leniently, and gone when the extension is removed, whatever its lessons.
+    #[test]
+    fn an_extension_s_leave_to_act_is_the_person_s_and_goes_with_it() {
+        let path = std::env::temp_dir().join(format!("sioul-extension-writes-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let read = || toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap_or_default()).unwrap().extensions;
+        assert!(read().writes.is_empty(), "off by default");
+        set_extension_writes(&path, "ledger", true).unwrap();
+        set_extension_writes(&path, "other", true).unwrap();
+        assert_eq!(read().writes, ["ledger".to_string(), "other".to_string()].into());
+        set_extension_writes(&path, "other", false).unwrap();
+        assert_eq!(read().writes, ["ledger".to_string()].into());
+        let lenient: Config = toml::from_str("[extensions.writes]\nledger = \"yes\"\nother = true\n").unwrap();
+        assert_eq!(lenient.extensions.writes, ["other".to_string()].into(), "no true is off");
+        forget_extension_books(&path, "ledger").unwrap();
+        assert!(read().writes.is_empty(), "removed, its lessons kept: off");
+        set_extension_writes(&path, "ledger", true).unwrap();
+        forget_extension(&path, "ledger").unwrap();
+        assert!(read().writes.is_empty(), "removed with its lessons: off");
         let _ = std::fs::remove_file(&path);
     }
 
