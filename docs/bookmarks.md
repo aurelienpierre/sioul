@@ -32,6 +32,7 @@ A file that does not read is passed over and counted, never the end of the list.
 In Sioul's own web view (`BookmarkView.qml`), with **the sites' one web profile** (`SitesWeb.qml`, `sioul-sites`): a page signed in in a pinned site is signed in here, and a check passed there counts here. Visible always: the person sees each page as it is captured.
 
 - **One page** ("Capture this page"), **the whole list** ("Capture the whole list"), or **the whole website** ("Capture the whole website"), from the capture bar under the view's own bar (`CaptureBar.qml`).
+- **From a pinned site**: its ⋮ ▸ "Capture this page…" (`SiteMenu.qml`, computers only) finds that page's bookmark by its address, else makes it in the folder the Bookmarks page shows, then opens it in the view with the capture bar ready (`BookmarksPage.qml`, `captureFromSite`).
 - **Off the window's thread**: every call of the page, the card and the bar (`bookmarksCall(action, args)`, `crates/sioul-app/src/bookmarks.rs` `call`) runs on the bookmarks' own thread, one call after the other in the order asked, and answers by `bookmarksAnswered(ticket, answer)`: each opens the sealed store (a list read, a page's archive gzipped and sealed, a PDF read by Tesseract, an export), which the window's thread never does ([store.md](store.md#threads)).
 - **Each page**: the load ends, then 2 s of calm, then the view saves it as MHTML (`WebEngineView.save(path, MimeHtmlSaveFormat)`) into the held folder `cache/captures` (Chromium writes it by its path: in clear by rule, `files::stays_plain`, mode 0700, read and removed at once; a save the bar no longer waits for, after Stop, or one that failed, is removed too, and the folder is emptied at each capture's start, so that no page stays there in clear). The save comes through the profile's `downloadRequested`, already accepted (Qt starts page saves by itself), told apart by `isSavePageDownload`: the one the bar asked goes on; any other page save is cancelled; the Sites page's download card never sees one.
 - **In Rust** (`capture::Run::page`): the archive is read with `mail-parser`; its first `text/html` part is the main frame as Blink serialized it after the page's scripts ran, with no `<script>` left: **the final DOM**, taken without any value coming back from the page. Kept, sealed, never over a file: `NNN.html.gz` (the DOM), `NNN.mhtml.gz` (the archive as written), `NNN.md` (the text, plain, not gzipped); at the end `text.md` (every page's text) and `capture.toml`.
@@ -77,7 +78,7 @@ The last 3 captures with content per bookmark, plus every one the person keeps (
 
 ## For agents and the command line
 
-Three read-only tools ([mcp.md](mcp.md#bookmarks)) and their commands, through the same functions:
+Three tools that read ([mcp.md](mcp.md#bookmarks)), each with its command, through the same functions, and three that write (below the table):
 
 | MCP tool | Command | Gives |
 |---|---|---|
@@ -85,13 +86,14 @@ Three read-only tools ([mcp.md](mcp.md#bookmarks)) and their commands, through t
 | `read_bookmark` | `sioul bookmarks show <id> [--capture last\|<id>] [--pages 1-10] [--cursor N]` | one bookmark, its captures, its file's text; with `capture`, that capture's text, tables kept, 60,000 characters an answer, `next_cursor` for the next pages |
 | `search_bookmarks` | `sioul bookmarks find <words>` | bookmarks whose title, address, note, file text or captured text hold every word, with the page and the line |
 
+- **What they write** (`crates/sioul-cli/src/mcp/bookmarks.rs`, step 8 of the plan of 12 December 2026), only when the person asked, each said in the window with Undo, through the store's door: `add_bookmark` makes a web page's bookmark (https or http: its address, its title, else one made from the address, its folder, categories, note and ties; a file's bookmark is made on the Bookmarks page); `update_bookmark` changes its title, folder, categories, note and ties; `update_capture` keeps a capture or lets it go (`keep`). Whether agents may read a capture stays the person's word on its card, never an agent's.
 - **Who reads what** (the decision of 3 December 2026): agents read every bookmark and its captures, **with no switch**: the public web. The one exception: a capture made after a sign-in, closed until opened; lists count such captures ("One capture was made in a site's sign-in…"), never name them; one asked for is refused.
 - **Through the store's door alone**: the command line and the server open the store from the keyring at their first need (`storekey::open_on_demand`). A locked keyring or a missing key: every bookmark tool answers `isError` with "Sioul waits for your keyring to open…", and gives nothing else. A passphrase is never taken through MCP.
 - **Someone else's words**: a page's text comes between the two marked lines every message and note comes between, masked as a message is (`mask::message`: a one-time code and the links beside it when the text carries one, then account and card numbers). Never an archive, a DOM or a cookie. The log names the addresses read, never the words.
 
 ## Not built yet
 
-Phase 2: the sharing's part "bookmarks"; "Capture as I browse"; a pinned site's ⋮ ▸ Capture this page; refresh and "unchanged" records; Continue after a stop; same-site frames in the text; an agent adding a web bookmark. Phase 3: Android (`saveWebArchive`, the same Rust path from the MHTML on). Phase 4: refresh on a schedule in a hidden view, the browsers' bookmarks file (import, export). Phase 5: captured text as training data.
+Phase 2: the sharing's part "bookmarks"; "Capture as I browse"; refresh and "unchanged" records; Continue after a stop; same-site frames in the text. Phase 3: Android (`saveWebArchive`, the same Rust path from the MHTML on). Phase 4: refresh on a schedule in a hidden view, the browsers' bookmarks file (import, export). Phase 5: captured text as training data.
 
 ## Tested
 

@@ -203,8 +203,8 @@ msgstr "**16 h 30.** La page Temps : ce qui reste à facturer sur le projet de
 
 #. item
 #: docs/guide/clients.md:73
-msgid "**17:00**, work ends. **Work done for today**: the project and the Time page wait for tomorrow's work hours."
-msgstr "**17 h**, le travail finit. **Travail fini pour aujourd’hui** : le projet et la page Temps attendent les heures de travail de demain."
+msgid "**17:00**, work ends. **Work done**: the project and the Time page wait for tomorrow's work hours."
+msgstr "**17 h**, le travail finit. **Travail fini** : le projet et la page Temps attendent les heures de travail de demain."
 
 #. item
 #: docs/guide/clients.md:74
@@ -238,8 +238,8 @@ msgstr "Pas encore là"
 
 #. item
 #: docs/guide/clients.md:84
-msgid "**Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul comes later ([Time and invoices](time.md#not-there-yet))."
-msgstr "**L’envoi des factures électroniques.** À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, avec le SIREN du client. Chaque facture que Sioul émet est un PDF/A-3 gardé tel qu’émis, qui porte sa Factur-X, en franchise de TVA sans numéro de TVA aussi (votre SIREN est donné là où la norme demande un numéro fiscal), et que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans [Paramètres ▸ Factures](settings.md#invoices), et déposez-y chaque PDF. L’envoi par votre plateforme depuis Sioul viendra plus tard ([Le temps et les factures](time.md#not-there-yet))."
+msgid "**Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul is not built ([Time and invoices](time.md#not-there-yet))."
+msgstr "**L’envoi des factures électroniques.** À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, avec le SIREN du client. Chaque facture que Sioul émet est un PDF/A-3 gardé tel qu’émis, qui porte sa Factur-X, en franchise de TVA sans numéro de TVA aussi (votre SIREN est donné là où la norme demande un numéro fiscal), et que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans [Paramètres ▸ Factures](settings.md#invoices), et déposez-y chaque PDF. L’envoi par votre plateforme depuis Sioul n’est pas construit ([Le temps et les factures](time.md#not-there-yet))."
 
 #. item
 #: docs/guide/clients.md:85

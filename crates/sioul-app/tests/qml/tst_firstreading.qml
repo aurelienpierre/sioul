@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The first seconds of a start (io-threads/audit.md #1): before the first
+// The first seconds of a start: before the first
 // reading lands, the window's thread reads nothing of the stores
 // (`work::loaded`), so "Link to…" opened then finds nothing; it looks again by
 // itself once the reading is in place (`tiesRead`, said with each plan), never

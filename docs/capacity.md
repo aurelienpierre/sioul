@@ -146,7 +146,7 @@ R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learn
   - R: TE10 (Efron & Morris 1975). G: 5, the area.
 - **The plan lays each task at its corrected length**: your estimate × exp(μ_k), for a task with an estimate of its own.
   - You still see your own estimate; the corrected one is never written back nor pre-filled.
-  - The focus timer and fog's small steps use yours.
+  - Fog's small steps use yours. The focus timer uses neither: it runs for what Start offers, 2, 15, 25 or 45 minutes or open-ended (`TaskPanel.qml`'s and `TasksPage.qml`'s start menus).
   - R: TE16, TE32.
   - G: the correction applies to your estimate as it stands, revised or not. V4.
 - **On request, in the task panel**: "Tasks like this usually take about 1.3× the first guess; the plan already allows for it."

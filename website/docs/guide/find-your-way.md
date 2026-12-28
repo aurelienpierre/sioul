@@ -46,6 +46,14 @@ Each account until its next income, each budget said in words, payments read fro
 
 Each device keeps all of its data and works on its own; a folder your own sync app carries keeps them in step, sealed. [A second device](second-device.md) · [Sharing between your devices](sharing.md)
 
+## Ask Sioul in my own words {#assistant}
+
+Write what you want in a card of the window, and Claude, ChatGPT or a model on your own computer does it through Sioul's own tools, each change said with Undo. [The assistant](assistant.md)
+
+## Hear my messages, read my voice messages {#voice}
+
+Sioul reads aloud the message, the mail or the day you point at, on a phone with the screen off or in the car, and writes down voice messages on your own devices, never saying a code aloud. [Voice: reading aloud and writing down](voice.md)
+
 ## See how one thing leads to another {#ties}
 
 **Ties**, the links between related things, let a message, the task it asks for, the appointment, the person who wrote and the payment open one another. [Ties](ties.md)

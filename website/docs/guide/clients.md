@@ -70,7 +70,7 @@ Noa, a web designer in the invented town of Exempleville, and the client Fernhil
 - **09:15.** **Now**: "Review: calmer footer", why it comes now, about 20 minutes. **Start**: the timer counts it for the task and its project.
 - **11:00**, a call with the library. Afterwards, **Note time** on the project, from when to when.
 - **16:30.** The Time page: what is left to bill on the library's project, in hours and in money. **Make the invoice** opens a draft, one line per task at the project's rate; Sioul says what the law asks before **Issue**; issued, it takes the next number; **Write the mail** prepares the message with its PDF, for you to send.
-- **17:00**, work ends. **Work done for today**: the project and the Time page wait for tomorrow's work hours.
+- **17:00**, work ends. **Work done**: the project and the Time page wait for tomorrow's work hours.
 - **Twelve days later**, you take in your bank's export: the transfer is written on the invoice by itself, with Undo.
 
 ## What Sioul will not do for you {#what-sioul-will-not-do}
@@ -81,7 +81,7 @@ Noa, a web designer in the invented town of Exempleville, and the client Fernhil
 
 ## Not there yet {#not-there-yet}
 
-- **Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul comes later ([Time and invoices](time.md#not-there-yet)).
+- **Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul is not built ([Time and invoices](time.md#not-there-yet)).
 - Quotes.
 
 ## Why it works this way {#why-it-works-this-way}

@@ -1,5 +1,5 @@
 ---
-description: Sioul for people with ADHD - two times kept apart, a weekly time to plan and short daily course corrections, then one step at a time; empty your head to an AI agent at the planning time, and Now gives the next step with its reason while you do. What it is not (a treatment), the exact words to say, a week lived with it, what is planned for version 0.6.0, and what Sioul will not do.
+description: Sioul for people with ADHD - two times kept apart, a weekly time to plan and short daily course corrections, then one step at a time; empty your head to an AI agent at the planning time, and Now gives the next step with its reason while you do. The exact words to say, and a week lived with it.
 ---
 
 # Sioul for people with ADHD {#for-adhd}
@@ -8,23 +8,13 @@ description: Sioul for people with ADHD - two times kept apart, a weekly time to
 
 Many people with ADHD find it easier to plan and to do at different times. Deciding what matters, in what order and by when, asks you to hold the whole picture and weigh it. Doing one step asks you to forget the rest for a while. Sioul keeps the two apart. Once a week, at a time you choose, you empty your head and decide; an AI agent you connect can do the sorting and the typing for you. Each day, a few minutes correct the course. The rest of the time, Sioul shows one step, with the reason it comes now, and nothing asks you to decide again until the next planning time. This page strings the places that do it into one setup and one week; each part ends with the page that says the rest.
 
-!!! note "This page and version 0.6.0"
-    This page describes Sioul as it is being developed for version 0.6.0. What is marked **new in 0.6.0** is built and comes with that version; what is under [Planned for version 0.6.0](#planned-for-0-6-0) is not built yet.
-
-## Before you start {#before-you-start}
-
-- **Sioul is not a treatment.** It diagnoses nothing, treats nothing and replaces no care: ADHD's assessment and care are a clinician's ([NICE NG87](https://www.nice.org.uk/guidance/ng87) in the UK). The programmes that help adults with ADHD in trials teach a calendar, a task list, tasks cut small and a regular time to plan; Sioul can be the calendar and the list such a programme asks for, not the programme. Whether Sioul suits you, only you can tell.
-- **Sioul asks nothing about you.** No diagnosis is needed, none is asked, and nothing is inferred from what you do. Everything on this page works for anyone whose head is full.
-- **The agent is someone else's program.** What it reads goes to the company that runs its model, under your own agreement with that company. Sioul decides what it may read and write, type by type and project by project, and on a new profile nothing reaches it until you open it ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)).
-- **The agent is a shortcut, not a need.** Everything below can be done in Sioul's window; the agent spares you the sorting and the typing.
-
 ## Two times, kept apart {#two-times}
 
 | | The planning time | The doing time |
 |---|---|---|
 | When | Once a week, at a set time (for example, Monday at 09:00), about 45 minutes; and a few minutes each day | The rest of your working and admin hours |
 | What you do | Empty your head, look at the week, decide what matters, cut big tasks into small steps, give dates and order | One step, then the next |
-| Where in Sioul | The agent, the Porch, Agenda ▸ Week, Tasks ▸ List, Board and Gantt, each project's page | Tasks ▸ **Now**, the focus window, **Step by step** |
+| Where in Sioul | The agent, the Porch, Agenda ▸ Week, Tasks ▸ List, Board and Gantt, each project's page | Tasks ▸ **Now**, the focus window, a routine played step by step |
 | What you leave aside | Doing: a thing you notice becomes a task, done later | Deciding again: a new idea becomes one line, sorted at the next planning time |
 
 The day of the week is yours. What matters is that the planning time comes back at the same moment, so that you do not have to decide when to decide.
@@ -32,18 +22,20 @@ The day of the week is yours. What matters is that the planning time comes back 
 ## Set it up, once {#set-it-up}
 
 1. **The base**: one mail address, your agenda and your tasks, on your computer ([Getting started](getting-started.md)). An agent connects to Sioul on a computer; your phone and your tablet then show what it wrote, once you [share between your devices](second-device.md).
-2. **Your hours**: when you work, and a time for your own admin, in **Settings ▸ Hours**. Your admin's steps then come in its hours, and outside them nothing of it presses you. [Hours](hours.md)
+2. **Your hours**: when you work, and a time for your own admin, in **Settings ▸ Hours**. Your admin's steps then come in its hours, and outside them nothing of it presses you. **Hours for household chores**, in the same place, give the dishes and the laundry their room without taking your admin's. [Hours](hours.md)
 3. **The planning time, as an appointment with yourself**: **New ▾ ▸ An event**, "Plan the week", on Monday from 09:00 to 09:45 (or the day and hour you choose), repeating every week, with a reminder if you want one. The plan lays no step in an event's time. In an agenda that counts as busy time (Agenda ⚙ ▸ **Your agendas**), and with **While busy** on under **Do not disturb comes on by itself**, nothing but what you always let through reaches you while it lasts. [Events](agenda.md#events), [Busy](notifications.md#busy)
 4. **The daily course correction**: the first ten minutes of your working or admin hours, each day you have some ([below](#each-day)). If you prefer a fixed time, make it an event too, "Today's course", ten minutes, repeating on the days you work.
 5. **Time for you**: in **Settings ▸ Hours ▸ Time for you**, **Keep a time** for an evening or two. The plan lays nothing in it, work and admin wait, and a full week cannot eat it. [Time for you](time-for-you.md)
 6. **Connect an agent**, if you want one: Claude Code or Claude Desktop, with `sioul mcp` ([Connecting](ai-agent.md#connecting)). Then open, in **Settings ▸ AI agents**, what it should reach to sort your head: **Tasks, routines and reminders**, **Agenda** and **Projects** in **Read and write**, and **Mail and drafts** in **Read** if it should find the messages things come from.
-7. **A few projects**: **New ▾ ▸ A project**, a name each ("Housing", "Taxes 2026", "The car"), or ask the agent to make them. Open each to agents in its form, or the agent cannot write into it. Three or four are enough; a task in no project is fine too. [Making a project](projects.md#making-a-project)
+7. **A few projects**: **New ▾ ▸ A project**, a name each ("Housing", "Taxes 2026", "The car"), or ask the agent to make them. Open each to agents in **Settings ▸ AI agents**, or the agent cannot write into it. Three or four are enough; a task in no project is fine too. [Making a project](projects.md#making-a-project)
 8. **Where the agent's tasks go**: Tasks ⚙ ▸ **New tasks go into**, the list new tasks from AI agents go into, as yours do. [A new task](tasks.md#a-new-task)
-9. **Two sequences to play** (**Step by step**, at the top of the Tasks page, **new in 0.6.0** under that name), one step a line, so that the order of the planning time is never to remember:
+9. **Two routines to play**, one step a line, so that the order of the planning time is never to remember: each a task whose steps are its list to tick, made a routine with **Make it a routine** in its card's ⋮. They wait in the tab **Routines** of Tasks, where ▶ (**Go through it step by step**) plays each one step at a time:
     - "Plan the week": *Empty my head*, *Read what waits on the Porch*, *Look at the week's appointments*, *Cut what is too big*, *Give dates and an order*, *Pin two or three steps to a time*, *Look at the week again*, *Stop here*.
     - "Today's course": *Say how today is*, *Look at the day*, *Start the first step*.
 
     The agent can write them for you: "Make me a routine called Plan the week with these steps: …" [Routines](tasks.md#routines)
+
+10. **Reading**, if it helps: **Settings ▸ Display ▸ Font** sets the whole window's font, Atkinson Hyperlegible Next and OpenDyslexic among the choices; **How text reads**, on the same page, sets the size and the line spacing of long text. [Display](settings.md#display)
 
 ## The weekly planning time {#the-weekly-planning-time}
 
@@ -66,9 +58,9 @@ Without an agent, **New ▾ ▸ A task** takes one line each, and nothing else n
 
 **Read what waits on the Porch.** What came in during the week and asks something: **Add ▾ ▸ A task** on a message makes its task, tied to it. [The Porch](porch.md)
 
-**Look at the week's appointments**, in Agenda ▸ **Week**. For each, ask what it needs before: a task tied to it with **+ ▸ To do before** on its card, and the time to get ready under **Preparation and tidying up** (**new in 0.6.0** under that name). [A task before an event](tasks.md#a-task-before-an-event)
+**Look at the week's appointments**, in Agenda ▸ **Week**. For each, ask what it needs before: a task tied to it with **+ ▸ To do before** on its card, the time to get ready under **Preparation and tidying up**, and the way there with **Journey**, in the same **+**, so that the time to get there is in the plan and the appointment says when to leave. For an appointment with others whose calendars you have, **Find a time…**, in its hours, proposes times free for all of you. [A task before an event](tasks.md#a-task-before-an-event), [Time to get ready, get there and come back](agenda.md#time-around-an-event), [Free together](agenda.md#free-together)
 
-**Cut what is too big, and give dates and an order**, in Tasks ▸ **List** or **Board**. **Board** shows what is free to start, started, waiting (each card says for what) and done; **Gantt** shows one project over its days, with its dates asked. A step that must wait for another gets a wait; something that cannot wait for a better day, a child's bag before school, gets **Not negotiable** in the pill of its date (**new in 0.6.0**). Each project's page says where it stands: what should be true at the end, its next step, what it waits for and its next date. Ask the agent if you prefer: "Where do I stand on my Housing project?" [List, Board, Gantt](tasks.md#list-board-timeline), [Projects](projects.md)
+**Cut what is too big, and give dates and an order**, in Tasks ▸ **List** or **Board**. **Board** shows what is free to start, started, waiting (each card says for what) and done; **Gantt** shows one project over its days, with its dates asked. A step that must wait for another gets a wait; something that cannot wait for a better day, a child's bag before school, gets **Not negotiable** in the pill of its date. A step that needs an open office, daylight or dry weather says so under **Where and when** on its card (**Only while it is open**, **In daylight**, **In dry weather**): the plan lays it only then, and **Now** does not offer it while it cannot be done. Each project's page says where it stands: what should be true at the end, its next step, what it waits for and its next date. Ask the agent if you prefer: "Where do I stand on my Housing project?" [List, Board, Gantt](tasks.md#list-board-timeline), [In daylight, in dry weather](tasks.md#in-daylight-in-dry-weather), [Projects](projects.md)
 
 **Pin two or three steps to a time.** For the steps that matter most this week, **Put off… ▸ Do at…** gives a day and an hour: "Tuesday at 17:00, I open the drawer." A step pinned has its block in your calendar, and the plan lays the others around it. Pin few: the plan places the rest by itself. [Pinned to a time](tasks.md#pinned-to-a-time)
 
@@ -81,12 +73,12 @@ Without an agent, **New ▾ ▸ A task** takes one line each, and nothing else n
 A few minutes, not a second planning time. Play "Today's course", or go through it from memory:
 
 1. **How is today?** At the top of the Tasks page: **Clear**, **Haze** or **Fog**. Only you know. A hazy day keeps less for today, a foggy one shows only small steps. [How is today?](tasks.md#how-is-today)
-2. **Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step to another time if the day is wrong; it is pinned there. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**, **new in 0.6.0**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)
+2. **Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step to another time if the day is wrong; it is pinned there. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)
 3. **Start the first step**, from **Now**. From here on, you are doing.
 
 What does not belong here: moving next week's tasks, making new projects, reading every task. If the week changed a lot, write one line for the next planning time ("Housing: the landlord's visit moved everything") and keep to today.
 
-**At the end of the day**, **Work done for today**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: "After breakfast, open the form". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)
+**At the end of the day**, **Work done**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: "After breakfast, open the form". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)
 
 ## Doing: one step at a time {#one-next-step}
 
@@ -98,9 +90,9 @@ What does not belong here: moving next week's tasks, making new projects, readin
 - **What makes it hard?** has five answers (*I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*), each with one help: the details opened, a step added, two minutes offered, a lighter day. [What makes it hard?](tasks.md#what-makes-it-hard)
 - **Not now** puts the step back for later today; **Not today** puts it off until tomorrow, with no argument.
 - **Done** says what it freed: "Done. This frees: Sign in to the tax site."
-- **Stopping** offers two lines, each optional: **What was done this time…** (**new in 0.6.0**) and **Next time, start by…**, shown when the task comes back. **Where I stopped…**, in the card that opens from the status line's door, leaves one line at any time, shown again when you come back.
-- **In the background** (**new in 0.6.0**), beside **Pause** and **Stop**: for a step that goes on without your hands (a washing machine, an answer you wait for). It calls you back once, at the time you chose, and you take another step meanwhile. [In the background](tasks.md#in-the-background)
-- **A new idea while you work**: **New ▾ ▸ A task**, one line, and back to the step. It waits for the next planning time; you do not have to sort it now.
+- **Stopping** offers two lines, each optional: **What was done this time…** and **Next time, start by…**, shown when the task comes back. **Where I stopped…**, in the card that opens from the status line's door, leaves one line at any time, shown again when you come back.
+- **In the background**, beside **Pause** and **Stop**: for a step that goes on without your hands (a washing machine, an answer you wait for). It calls you back once, at the time you chose, and you take another step meanwhile. [In the background](tasks.md#in-the-background)
+- **A new idea while you work**: one line on Tasks ▸ **The day**, which stays a line until you make it a task, or **New ▾ ▸ A task**; then back to the step. It waits for the next planning time; you do not have to sort it now. [The day](tasks.md#the-day)
 
 Ask the agent, while you do, only one thing: **"What is my next step?"** It reads the same answer as **Now** (`list_tasks`, view `now`). In the evening it may say that your admin waits for its own hours, and it is right to.
 
@@ -117,36 +109,9 @@ Yanis, invented, works from home in the invented town of Exempleville. Work hour
 - **14:10.** An idea about the car insurance: one line in **New ▾ ▸ A task**, then back to work.
 - **17:00**, admin hour. **Now**: "Open the drawer and find last year's notice", about five minutes. **Start ▸ Just two minutes**; the disc drains; Yanis keeps going. **Done**: "This frees: Sign in to the tax site."
 - **17:58.** "Two minutes left: time to find a stopping point." **Next time, start by…**: "the amounts on page 2".
-- **18:00.** **Work done for today**: the mix was about right; first step when work comes back, "Reply to the client's mail". Nothing says what was not done.
+- **18:00.** **Work done**: the mix was about right; first step when work comes back, "Reply to the client's mail". Nothing says what was not done.
 - **Thursday, 17:00.** Now opens on the amounts on page 2, with Tuesday's line above it.
 - **Next Monday, 09:00.** The car insurance line from Tuesday is sorted then, with the rest.
-
-## Planned for version 0.6.0 {#planned-for-0-6-0}
-
-Not built yet; planned for version 0.6.0, and named here as they are planned, which may change:
-
-- **Household chores in hours of their own**: a fourth kind of time beside work, admin and leisure, so that the dishes, the laundry and the shopping have their room in the plan without taking your admin's. A chore never closes: done for today, it comes back tomorrow.
-- **A page for the day**: Tasks ▸ The day becomes a page you write plain lines on, under the day's appointments and steps. A line stays a line until you make it a task or an appointment: a place to put an idea while you do, without sorting it.
-- **Places and conditions**: a task planned only while its place is open, by daylight or in dry weather, so that **Now** never offers what cannot be done now.
-- **Journeys**: the way to an appointment kept with it, so that the time to get there is in the plan and in the day.
-- **Finding a time with others**: when you and the people whose agendas you have are free together.
-- **Reading**: a choice of fonts and of letter and word spacing.
-
-## What Sioul will not do for you {#what-sioul-will-not-do}
-
-- Diagnose, treat or coach you, or ask whether you have ADHD.
-- Decide for you when to plan, or plan for you: the planning time, and what it decides, are yours.
-- Count what you did not do: no streak, no score, no "overdue", nothing in red.
-- Send mail or texts, pay, sign or issue anything: an agent drafts, and you send from the window.
-- Let an agent guess a time, an address or a price, or decide on its own whether something is an appointment.
-- Let an agent read or write a project, or a type of thing, you keep closed.
-- Watch what you do to guess your state: **Clear**, **Haze** or **Fog** is yours to say.
-
-## Not there yet {#not-there-yet}
-
-- **An agent on a phone or a tablet**: agents connect to Sioul on a computer only.
-- **A companion inside Sioul** that keeps you company during an admin session. [Not there yet](ai-agent.md#not-there-yet)
-- **Tried with people with ADHD**: the research supports the design, not yet its outcome; no trial with the people it is meant for has been run.
 
 ## Why it works this way {#why-it-works-this-way}
 
@@ -160,4 +125,4 @@ Not built yet; planned for version 0.6.0, and named here as they are planned, wh
 - **No criticism.** Adults with ADHD meet more criticism, and lower self-compassion goes with poorer mental health (Beaton, Sirois & Milne 2020, 2022). So nothing is overdue, and the end of the day compares nothing.
 - **The words on this page.** Most adults with ADHD in a UK survey preferred "person with ADHD" (Cooper et al. 2026), and "many people with ADHD" says that this is common, not true of everyone.
 
-No study has tested Sioul itself, nor an agent that turns a person's jumble into a planner's tasks: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29, 95, 96, 101 and 102.
+More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29, 95, 96, 101 and 102.

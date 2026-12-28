@@ -82,11 +82,13 @@ nav = [
       { "La météo et l’air" = "guide/weather.md" },
       { "Du temps pour vous : des heures gardées pour ce qui vous plaît" = "guide/time-for-you.md" },
       { "Les appels : qui peut sonner, et quand" = "guide/calls.md" },
+      { "La voix : lire à voix haute et transcrire" = "guide/voice.md" },
       # texts: SMS phase (b).
-      { "Les SMS : lus et envoyés depuis votre ordinateur" = "guide/texts.md" },
+      { "Les conversations : SMS, Signal, Discord, WhatsApp" = "guide/texts.md" },
       { "Les liens : la chaîne de chaque chose" = "guide/ties.md" },
       { "Partager entre vos appareils" = "guide/sharing.md" },
       { "Avec un agent d’IA" = "guide/ai-agent.md" },
+      { "L’assistant : Claude, ChatGPT ou un modèle local" = "guide/assistant.md" },
     ] },
     # Ce sur quoi Sioul est bâti, à part de la façon de s'en servir.
     { "Référence" = [

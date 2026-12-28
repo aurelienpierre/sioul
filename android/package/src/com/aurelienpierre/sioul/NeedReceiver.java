@@ -51,7 +51,7 @@ final class NeedReceiver
         say(app, asked(word, key, at));
     }
 
-    /** What Rust is handed for a press: "up", "up@<Unix seconds>" for a minute past, then "|<block>". Pure. */
+    /** What Rust is handed for a press: {@code "up"}, {@code "up@<Unix seconds>"} for a minute past, then {@code "|<block>"}. Pure. */
     static String asked(String word, String key, long at)
     {
         String said = at > 0 ? word + "@" + at : word;

@@ -111,13 +111,17 @@ So anything slow (reading many files, the network, the keyring) runs on another 
 
 ```rust
 pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
-    mail::show_mail(qt, shared);
+    …
     let qt = qt.clone();
     coalesced(shared, "views", |s| &s.views_job, move |shared| {
+        …
         let generation = shared.generation.fetch_add(1, Ordering::Relaxed) + 1;
-        let views = compute(shared);
+        …
+        let views = compute(shared, &porch_made);
+        …
+        mail::show_mail(&qt, shared);
         let _ = qt.queue(move |mut sioul| {
-            let shared = Arc::clone(&sioul.rust().shared);
+            let shared = Arc::clone(&sioul.rust().shared.0);
             // Only the newest: results queued while the window was frozen (a phone
             // with Sioul in the back) are not applied one after the other at its return.
             if shared.generation.load(Ordering::Relaxed) != generation || shared.shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
@@ -134,7 +138,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
 
 - **`coalesced`** runs `work` on a thread for one *job* (here `views_job`), one computation at a time: asked again while one runs, it runs once more after it, with everything changed meanwhile, rather than piling up threads on a slow disk. A page's computation that panics on bad data leaves the next ones free to run. Each set of pages has its job: the Porch and budgets (`views_job`), mail (`mail_job`), contacts (`pim_job`), the agenda (`agenda_job`), tasks and notes (`work_job`), health (`health_job`), the Projects and Time pages, and the tie index (`ties_job`, `work::make_ties`: every list of ties on screen asks as a reading changes, and one run makes the index of the newest reading for all of them, telling them once). Its name and the place of each ask (`#[track_caller]` on `coalesced` and on the `show_…` functions that call it) give each run's timing line in the first minute ([building.md](building.md#timing-lines-sioul-perf)).
 - **One change, one run.** A write, an exchange or a sync often asks several jobs, and one job from several places: they merge while a run goes on. Where one job's run always asks another's at its end, the other's ask meanwhile is left to it: an ask of the agenda while a re-plan is asked and not begun (`agenda::left_to_the_replan`), since the re-plan asks the agenda as it ends, published or not. Never before the agenda was shown once, so that the Porch's overlaps never wait for the start's first plan.
-- **The generation** numbers each computation; only the newest result is shown, even when results come back out of order.
+- **The generation** numbers each computation; only the newest result is shown, even when results come back out of order. The Porch is queued as soon as it is made, before the budgets (`porch_made`, with the same check), and the Mail page's look is asked of the mail job after it (`mail::show_mail`, since 17 December 2026).
 - **`sioul.rust()`** reaches `SioulRust` (CXX-Qt's `CxxQtType` trait); **`sioul.as_mut()`** reborrows the pinned object for each setter.
 - **`let _ =`**: `queue` fails only when the object is gone (the window closed); there is nothing left to show then.
 - **On a phone put away**, `coalesced` does not compute pages for nobody: the job is marked, and runs once Sioul is back (`backend::AWAY`).

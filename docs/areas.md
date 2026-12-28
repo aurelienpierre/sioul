@@ -2,7 +2,7 @@
 
 Two questions decide what Sioul brings forward, and they are separate:
 - **Who may reach you, and when**: five states, the same for mail, calls and other apps' messages (strangers, in none of your address books and on no list; the blocked, never; and for the people in your address books safe, neutral, restricted), your Always through people, and the one matrix of what reaches you, a row per state on each channel ([attention.md](attention.md)). That is about people.
-- **What a thing is for, and whether now is for it**: areas and the five times, this page. That is about sources (an address, a site, a chat) and tasks.
+- **What a thing is for, and whether now is for it**: areas and the times of the day, this page. That is about sources (an address, a site, a chat) and tasks.
 
 They meet in one place, mail: everyone's mail comes at the times ticked for their row, and is told only while the address it came to is for what now is for (the notifications' decision 2 of 13 November 2026). Your safe senders' mail to an address for another time is shown on the Porch at their times and told once the address's hours begin; the others' (neutral, restricted, strangers) waits off the Porch until then. Your Always through people's mail comes to any address, and so does everyone's while you are Reachable. An address with nothing ticked has no closed hours for your safe senders: their mail to it is told at their times, as before; the others' waits for work's hours, as unsaid has always meant. Calls and other apps' messages follow their own matrices alone (but a mail app's notification on a phone, which follows the mail's rule). The codes and links you just asked a site for, and what you send yourself, are shown at once, whatever the time; a code is told at once too, but while you sleep.
 
@@ -31,8 +31,8 @@ Mail addresses are the one place nothing is mixed for you: asking what each addr
 
 **What a device is for narrows what comes forward on it**: each rule on this page that says what a thing's area brings now is read against the device's own line once you said something of it, and stays as written here until then ([What each device is for](#what-each-device-is-for)).
 
-## Five times
-What now is for is one of five times (`sioul_core::areas::Time`, decided by `sioul_core::quiet::mode`):
+## The times of the day {#five-times}
+What now is for is one of six times (`sioul_core::areas::Time`, decided by `sioul_core::quiet::mode`), the sixth, « Ménage », only once its hours are set:
 
 | Time | What it is | Set where |
 |---|---|---|
@@ -40,6 +40,7 @@ What now is for is one of five times (`sioul_core::areas::Time`, decided by `sio
 | **Admin** | hours for your own admin | Settings ▸ Hours |
 | **Meals** | each meal, from getting it ready to its end | Health: meals, and the day's changes ([health.md](health.md)) |
 | **Sleep** | the night, from winding down to waking; each nap with its minutes to come back | Health: the night, naps |
+| **Household** (« Ménage ») | the hours for the home's chores, when set: what is for « Ménage » and for leisure comes, work and admin wait; who may reach you is as in leisure (`Time::Household`, above) | Settings ▸ Hours, « Heures pour le ménage » (`[[household_window]]`) |
 | **Leisure** | every other time: evenings, days without hours, time off, a day closed early ("Work done for today"), Free time; and the times for you, leisure Sioul defends ([below](#time-for-you)) | Settings ▸ Hours ▸ Time for you, for the times kept |
 
 **Which comes first**, when they overlap: « C'est trop » (the pause), then sleep, then a meal you started, then what you said ("Work now", Free time: the last said replaces the one before), then meals, then a time for you, then the hours ([pauses.md](pauses.md#what-you-say-and-what-comes-first), its table and one test per row). « C'est trop » (« Tout est en attente ») holds everything Sioul shows, whatever the time, as sleep does (`Reason::Paused`), with its own column in the matrices of who may reach you; Free time (« Temps libre ») is leisure whatever the hour, until you come back or the night begins, and the working time it took moves the end of today's work later, within limits (`Reason::FreeTime`, `Reason::Extended`). A meal inside working hours is a meal while it lasts, unless you press "Work now". "Work done for today" is leisure until work comes back; "A little longer" and "Work now" are work. Time off is leisure. Work and admin hours at once bring what each of them brings, all together (`Time::Several`), until the first of them closes.

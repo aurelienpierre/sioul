@@ -8187,7 +8187,7 @@ impl qobject::Sioul {
         {
             // The configuration's migrations (each a read, a decryption and a parse of the whole
             // file, two under its exclusive lock) were made here, on the window's thread, before
-            // the first frame at every start (io-threads/audit.md #6): now on a thread of their
+            // the first frame at every start: now on a thread of their
             // own, the views' jobs started at their end, so that none reads the configuration before.
             let (later, held) = (qt.clone(), Arc::clone(&shared));
             crate::spawn_named("backend", move || {
@@ -14881,9 +14881,9 @@ mod tests {
     }
 
     /// The configuration's migrations run off the window's thread at start,
-    /// before the views' jobs, which start at their end (io-threads/audit.md
-    /// #6: four reads of the whole configuration, two under its exclusive
-    /// lock, on the window's thread before the first frame).
+    /// before the views' jobs, which start at their end (before: four reads
+    /// of the whole configuration, two under its exclusive lock, on the
+    /// window's thread before the first frame).
     #[test]
     fn the_configuration_is_migrated_off_the_window_s_thread_before_the_jobs() {
         let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();

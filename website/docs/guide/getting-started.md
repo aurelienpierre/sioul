@@ -82,12 +82,12 @@ Nothing more to set. This is a day once the six steps are done.
 - **The first step.** **Now** gives one step and why it comes now. **Start** opens a focus session on it; **Done** ticks it and gives the next.
 - **Before an appointment.** One quiet reminder, a quarter of an hour before it and the time you keep to get there: "14:00 · Town hall, in 45 minutes". No sound, never repeated ([Reminders](agenda.md#reminders)).
 - **Lunch.** Your usual meal stays yours: the plan lays your tasks around it, and around your events.
-- **The end of work.** The status line offers **Work done for today**, and one quiet notification says "Work hours are over", once. A short screen says when work comes back and its first step, and nothing of what was not done ([The end of the day](tasks.md#the-end-of-the-day)). Until then work rests: its mail waits, and Now shows only what fits the hour ([Quiet time](hours.md#quiet-time)).
+- **The end of work.** The status line offers **Work done**, and one quiet notification says "Work hours are over", once. A short screen says when work comes back and its first step, and nothing of what was not done ([The end of the day](tasks.md#the-end-of-the-day)). Until then work rests: its mail waits, and Now shows only what fits the hour ([Quiet time](hours.md#quiet-time)).
 - **Evening.** Your admin's mail comes in its hours, if some are in the evening; the rest is leisure. **Day done, before sleep**, at the bottom of the places, closes the whole day.
 - **The next morning.** A task whose date passed is not late: the plan starts again from today.
 
 <figure markdown="span">
-  [![The Tasks page on "Now". At the top, the tabs Now, The day, Routines, List, Board and Gantt, the Tasks settings at their right; then "How is today?" with Clear (chosen), Haze and Fog. In the middle, "Until Thursday 31 December: about 1 h 11 of steps, 19 h 45 of room.", then one card, "The next step": "Sketch two layouts for the homepage", "Part of: Fernhill: homepage mock-up · Fernhill Library — website", why it comes now ("Second step of “Fernhill: homepage mock-up”.", "You started it.", that Send the mock-up to Iris waits for it and belongs to a task whose date is 1 January, "It frees two other steps."), "About 4 h", with Start, Done, Put off…, Details and What makes it hard?. Below, "After that": "Send the mock-up to Iris", "About 30 minutes · Waits for: Sketch two layouts for the homepage"; then "Other choices" and "Done this week", folded; at the bottom, Work done for today and the link The whole day.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png "Open the picture at full size")
+  [![The Tasks page on "Now". At the top, the tabs Now, The day, Routines, List, Board and Gantt, the Tasks settings at their right; then "How is today?" with Clear (chosen), Haze and Fog. In the middle, "Until Thursday 31 December: about 1 h 11 of steps, 19 h 45 of room.", then one card, "The next step": "Sketch two layouts for the homepage", "Part of: Fernhill: homepage mock-up · Fernhill Library — website", why it comes now ("Second step of “Fernhill: homepage mock-up”.", "You started it.", that Send the mock-up to Iris waits for it and belongs to a task whose date is 1 January, "It frees two other steps."), "About 4 h", with Start, Done, Put off…, Details and What makes it hard?. Below, "After that": "Send the mock-up to Iris", "About 30 minutes · Waits for: Sketch two layouts for the homepage"; then "Other choices" and "Done this week", folded; at the bottom, Work done and the link The whole day.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png "Open the picture at full size")
   <figcaption>Now: one step, why it comes now, and the one after it.</figcaption>
 </figure>
 
@@ -107,10 +107,11 @@ What Sioul adds for what you do, one page each, each stringing the places above 
 
 - [People with ADHD](for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see.
 - [Autistic people](for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape.
+- [When energy is limited](for-limited-energy.md): with ME/CFS, long COVID, long-lasting pain, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free.
 - [Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes.
 - [Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it.
 - [Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them.
 - [Co-working](for-coworking.md): your busy times shared with the space, never what fills them.
 - [Beauticians](for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail.
 - [Craftsmen and artists](for-makers.md): materials and packaging counted, each sale's shipping as a task, market days.
-- [Health professionals](for-health-professionals.md): your own admin, and what Sioul does not hold.
+- [Health professionals](for-health-professionals.md): your own admin, patients kept from AI agents, and one certified host for what leaves your devices.

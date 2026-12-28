@@ -3,8 +3,12 @@
 
 //! Bookmarks for agents (docs/mcp.md, "Bookmarks"; docs/bookmarks.md):
 //! `bookmarks` lists them, `read_bookmark` gives one and a capture's text
-//! with its tables, `search_bookmarks` finds words in them. Read-only, the
-//! same answers as `sioul bookmarks list|show|find`.
+//! with its tables, `search_bookmarks` finds words in them, the same answers
+//! as `sioul bookmarks list|show|find`. Three write, each only when the
+//! person asked, said in the window with Undo, through the store's door:
+//! `add_bookmark` adds a web page's bookmark (a file's is added in the
+//! Bookmarks page), `update_bookmark` changes its title, folder, categories,
+//! note and ties, `update_capture` keeps a capture or lets it go.
 //!
 //! - **Who reads what** (the decision of 3 December 2026): agents read
 //!   every bookmark and its captures, with no switch, since they hold the

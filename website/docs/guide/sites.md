@@ -80,9 +80,9 @@ On Android the Sites page is the computer's: **Pin a site**, **Usual sites ▾**
 What Android does not give, whatever Sioul does:
 
 - **A site's news** comes from its own app, or from Sioul on a computer. A site inside Sioul tells nothing while its screen is closed or behind another app, and this version gathers none of its notifications yet.
-- **The camera, the microphone and your location** are refused in this version; the menu above the site says that the site asked. A next version asks you, site by site.
+- **The camera, the microphone and your location** are refused; the menu above the site says that the site asked. Asking you, site by site, is not built.
 - **No security key, no passkey** inside Sioul, and **no screen sharing** in a call: those go through **Open in the browser**, as does a site that refuses to open inside an app (Sioul tells sites honestly that it is one, without your device's model).
-- **Silence its sounds** and calmer colours are a computer's for now; calls and darker pages come in a next version.
+- **Silence its sounds** and calmer colours are a computer's; calls and darker pages inside a site are not built on a phone.
 
 ## Notifications at your pace
 

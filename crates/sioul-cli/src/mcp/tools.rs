@@ -73,8 +73,10 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 }
 
 /// A tool as `tools/list` gives it, with its hints (MCP's ToolAnnotations):
-/// nothing outside this computer; destructive, the deletions of an event or
-/// a task alone (said in the window with Undo).
+/// read only, the tools that write nothing; open world, those whose
+/// `open_world` says they may reach past this computer (a mail server, a
+/// public directory, the map's search); destructive, every `delete_` tool
+/// (each deletion asked for by the person, said in the window with Undo).
 pub fn listing(tool: &Tool) -> Value {
     json!({
         "name": tool.name,

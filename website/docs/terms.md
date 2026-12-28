@@ -1,13 +1,21 @@
 ---
 title: Terms of use
-description: Sioul's terms of use - free software under the GPL-3.0-or-later licence, provided with no warranty; your own agreements with the services you connect, Microsoft and Google among them; what a work or school account asks.
+description: Sioul's terms of use - what Sioul is not (no medical device, no treatment, no professional advice); free software under the GPL-3.0-or-later licence, provided with no warranty; your own agreements with the services you connect, AI agents, Microsoft and Google among them; what a work or school account asks.
 ---
 
 # Terms of use
 
-*Last updated on 20 November 2026 (2026-11-20).*
+*Last updated on 28 December 2026 (2026-12-28).*
 
 Sioul is free software, made and published by Aurélien Pierre. These terms say, in plain words, on what terms you use it: the window, the command line and the Android app (for phones and tablets), and this website.
+
+## What Sioul is not {#what-sioul-is-not}
+
+Sioul is a program for your own admin. It is not a medical device, and it gives no treatment, diagnosis or care, nor medical, legal, financial or tax advice. Its health pages keep the meals, rests, nights and medicines you set, and remind you of them; they replace no professional. The guide's pages for particular readers (people with ADHD, autistic people, people whose energy is limited, parents, health professionals and others) say how to set Sioul up: none is a treatment or a programme about a condition, and Sioul asks for no diagnosis and infers none from what you do. The research those pages cite supports their design; no trial of Sioul itself, with the people they are written for, has been run.
+
+Sioul is not an emergency service: in danger, call your country's emergency number. It keeps no record meant as proof. It does not take over what a law asks of you as a professional: a certification for health data, for instance, belongs to a host, never to a program ([Health data and a certified host](guide/health-data.md)).
+
+An AI agent you connect is someone else's program: what it reads goes to the company that runs its model, under your own agreement with that company. Sioul decides what it may read and write, as you set it ([Using an AI agent](guide/ai-agent.md)).
 
 ## The licence
 

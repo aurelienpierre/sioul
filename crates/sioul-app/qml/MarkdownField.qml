@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// One field for Markdown written in place (the keyboard's design, §6, 28 December 2026: the
-// first step of the shared Markdown field): the text as typed, kept as typed (plain text, never
-// Qt's Markdown, which would rewrite characters nobody touched: next/markdown-editor.md), in the
-// reading font and spacing, with the border every field has. Ctrl+Enter (the keypad's Enter too)
-// says the writing is finished (`finished`): the field's owner saves and shows the text read, as
-// its « Lire » or its Escape does. Enter alone starts a new line. Used by a card's notes
-// (CardNotes.qml) and the Notes page's editor (NotesPage.qml).
+// One field for Markdown written in place: the text as typed, kept as typed (plain text, never
+// Qt's Markdown, which would rewrite characters nobody touched), in the reading font and
+// spacing, with the border every field has. Ctrl+Enter (the keypad's Enter too) says the writing
+// is finished (`finished`): the field's owner saves and shows the text read, as its « Lire » or
+// its Escape does. Enter alone starts a new line. Used by a card's notes (CardNotes.qml) and the
+// Notes page's editor (NotesPage.qml).
 
 pragma ComponentBehavior: Bound
 

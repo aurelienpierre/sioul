@@ -115,7 +115,7 @@ fn is_zero_minutes(n: &i64) -> bool {
 }
 
 /// Sioul's parameter beside GAP that gives a wait's longest time
-/// (`X-SIOUL-GAP-MAX=PT1H`, tasks-model/model.md §2.3): "at that time" for
+/// (`X-SIOUL-GAP-MAX=PT1H`, docs/tasks.md): "at that time" for
 /// the oven, unsaid for laundry that can wait. A program that does not know
 /// it reads the least time alone; one that rewrites the line drops it.
 pub const GAP_MAX: &str = "X-SIOUL-GAP-MAX";
@@ -587,7 +587,7 @@ pub(crate) fn kind_of_concept(value: &str) -> Option<String> {
 }
 
 /// How a task that comes back counts its next turn (`X-SIOUL-RHYTHM`, TODO
-/// 15y; tasks-model/model.md §2.1): on fixed dates, from the day the series
+/// 15y; docs/tasks.md, "A task that comes back"): on fixed dates, from the day the series
 /// was made for (unsaid: the form every other program reads), or a delay
 /// from the day the last turn ended, early or late.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -4290,8 +4290,8 @@ mod tests {
         assert_eq!((again.notes.as_str(), again.estimate, again.title.as_str()), ("With the form and the copy.", 90, "Send the registered letter"));
     }
 
-    /// A wait's longest time and its end (TODO 15at.1, tasks-model/model.md
-    /// §2.3): written beside GAP on the same line, read back; a longest time
+    /// A wait's longest time and its end (TODO 15at.1, docs/tasks.md): written
+    /// beside GAP on the same line, read back; a longest time
     /// not longer than the least is no time and not written; a line from an
     /// older device, without them, reads as before (unsaid, told); a wait
     /// that says only an end or a longest time is written in the task that

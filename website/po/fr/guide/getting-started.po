@@ -244,8 +244,8 @@ msgstr "**Le déjeuner.** Votre repas habituel reste à vous : le plan dispose
 
 #. item
 #: docs/guide/getting-started.md:85
-msgid "**The end of work.** The status line offers **Work done for today**, and one quiet notification says \"Work hours are over\", once. A short screen says when work comes back and its first step, and nothing of what was not done ([The end of the day](tasks.md#the-end-of-the-day)). Until then work rests: its mail waits, and Now shows only what fits the hour ([Quiet time](hours.md#quiet-time))."
-msgstr "**La fin du travail.** La ligne d’état propose **Travail fini pour aujourd’hui**, et une notification discrète dit « Les heures de travail sont finies », une fois. Un court écran dit quand le travail revient et sa première étape, et rien de ce qui n’a pas été fait ([La fin de la journée](tasks.md#the-end-of-the-day)). D’ici là, le travail se repose : ses courriels attendent, et Maintenant ne montre que ce qui va à l’heure ([Le calme](hours.md#quiet-time))."
+msgid "**The end of work.** The status line offers **Work done**, and one quiet notification says \"Work hours are over\", once. A short screen says when work comes back and its first step, and nothing of what was not done ([The end of the day](tasks.md#the-end-of-the-day)). Until then work rests: its mail waits, and Now shows only what fits the hour ([Quiet time](hours.md#quiet-time))."
+msgstr "**La fin du travail.** La ligne d’état propose **Travail fini**, et une notification discrète dit « Les heures de travail sont finies », une fois. Un court écran dit quand le travail revient et sa première étape, et rien de ce qui n’a pas été fait ([La fin de la journée](tasks.md#the-end-of-the-day)). D’ici là, le travail se repose : ses courriels attendent, et Maintenant ne montre que ce qui va à l’heure ([Le calme](hours.md#quiet-time))."
 
 #. item
 #: docs/guide/getting-started.md:86
@@ -260,10 +260,10 @@ msgstr "**Le lendemain matin.** Une tâche dont la date est passée n’est pas 
 #. paragraph
 #: docs/guide/getting-started.md:90
 msgid ""
-"  [![The Tasks page on \"Now\". At the top, the tabs Now, The day, Routines, List, Board and Gantt, the Tasks settings at their right; then \"How is today?\" with Clear (chosen), Haze and Fog. In the middle, \"Until Thursday 31 December: about 1 h 11 of steps, 19 h 45 of room.\", then one card, \"The next step\": \"Sketch two layouts for the homepage\", \"Part of: Fernhill: homepage mock-up · Fernhill Library — website\", why it comes now (\"Second step of “Fernhill: homepage mock-up”.\", \"You started it.\", that Send the mock-up to Iris waits for it and belongs to a task whose date is 1 January, \"It frees two other steps.\"), \"About 4 h\", with Start, Done, Put off…, Details and What makes it hard?. Below, \"After that\": \"Send the mock-up to Iris\", \"About 30 minutes · Waits for: Sketch two layouts for the homepage\"; then \"Other choices\" and \"Done this week\", folded; at the bottom, Work done for today and the link The whole day.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
+"  [![The Tasks page on \"Now\". At the top, the tabs Now, The day, Routines, List, Board and Gantt, the Tasks settings at their right; then \"How is today?\" with Clear (chosen), Haze and Fog. In the middle, \"Until Thursday 31 December: about 1 h 11 of steps, 19 h 45 of room.\", then one card, \"The next step\": \"Sketch two layouts for the homepage\", \"Part of: Fernhill: homepage mock-up · Fernhill Library — website\", why it comes now (\"Second step of “Fernhill: homepage mock-up”.\", \"You started it.\", that Send the mock-up to Iris waits for it and belongs to a task whose date is 1 January, \"It frees two other steps.\"), \"About 4 h\", with Start, Done, Put off…, Details and What makes it hard?. Below, \"After that\": \"Send the mock-up to Iris\", \"About 30 minutes · Waits for: Sketch two layouts for the homepage\"; then \"Other choices\" and \"Done this week\", folded; at the bottom, Work done and the link The whole day.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
 "  <figcaption>Now: one step, why it comes now, and the one after it.</figcaption>"
 msgstr ""
-"  [![La page Tâches sur « Maintenant ». En haut, les onglets Maintenant, La journée, Routines, Liste, Tableau et Gantt, les réglages des Tâches à leur droite ; puis « Comment est aujourd’hui ? » avec Clair (choisi), Brume et Brouillard. Au milieu, « Jusqu’au jeudi 31 décembre : environ 1 h 11 d’étapes, 19 h 45 de place. », puis une seule carte, « L’étape suivante » : « Esquisser deux mises en page pour l’accueil », « Fait partie de : Fougères : maquette de la page d’accueil · Médiathèque des Fougères — site web », pourquoi elle vient maintenant (« Deuxième étape de « Fougères : maquette de la page d’accueil ». », « Vous l’avez commencée. », qu’Envoyer la maquette à Iris l’attend et fait partie d’une tâche dont la date est le 1er janvier, « Elle libère deux autres étapes. »), « Environ 4 h », avec Commencer, Fait, Temporiser…, Détails et Qu’est-ce qui rend cela difficile ?. En dessous, « Ensuite » : « Envoyer la maquette à Iris », « Environ 30 minutes · Attend : Esquisser deux mises en page pour l’accueil » ; puis « Autres choix » et « Faites cette semaine », repliés ; en bas, Travail fini pour aujourd’hui et le lien Toute la journée.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Tâches sur « Maintenant ». En haut, les onglets Maintenant, La journée, Routines, Liste, Tableau et Gantt, les réglages des Tâches à leur droite ; puis « Comment est aujourd’hui ? » avec Clair (choisi), Brume et Brouillard. Au milieu, « Jusqu’au jeudi 31 décembre : environ 1 h 11 d’étapes, 19 h 45 de place. », puis une seule carte, « L’étape suivante » : « Esquisser deux mises en page pour l’accueil », « Fait partie de : Fougères : maquette de la page d’accueil · Médiathèque des Fougères — site web », pourquoi elle vient maintenant (« Deuxième étape de « Fougères : maquette de la page d’accueil ». », « Vous l’avez commencée. », qu’Envoyer la maquette à Iris l’attend et fait partie d’une tâche dont la date est le 1er janvier, « Elle libère deux autres étapes. »), « Environ 4 h », avec Commencer, Fait, Temporiser…, Détails et Qu’est-ce qui rend cela difficile ?. En dessous, « Ensuite » : « Envoyer la maquette à Iris », « Environ 30 minutes · Attend : Esquisser deux mises en page pour l’accueil » ; puis « Autres choix » et « Faites cette semaine », repliés ; en bas, Travail fini et le lien Toute la journée.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Maintenant : une étape, pourquoi elle vient maintenant, et celle d’après.</figcaption>"
 
 #. heading
@@ -328,35 +328,40 @@ msgstr "[Les personnes autistes](for-autistic-people.md) : moins de décisions
 
 #. item
 #: docs/guide/getting-started.md:110
+msgid "[When energy is limited](for-limited-energy.md): with ME/CFS, long COVID, long-lasting pain, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free."
+msgstr "[Quand l’énergie est limitée](for-limited-energy.md) : avec une EM/SFC, un COVID long, une douleur qui dure, une dépression ou après un épuisement professionnel, un plan qui part léger, apprend ce que tient une journée et garde du temps libre."
+
+#. item
+#: docs/guide/getting-started.md:111
 msgid "[Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes."
 msgstr "[Les parents](for-parents.md) : les agendas de vos enfants, l’emploi du temps de l’école, un adulte pour chaque événement, et deux maisons."
 
 #. item
-#: docs/guide/getting-started.md:111
+#: docs/guide/getting-started.md:112
 msgid "[Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it."
 msgstr "[Les consultants et indépendants](clients.md) : un projet par client, le temps compté pendant le travail, la facture faite de ce temps."
 
 #. item
-#: docs/guide/getting-started.md:112
+#: docs/guide/getting-started.md:113
 msgid "[Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them."
 msgstr "[Les développeurs](for-developers.md) : les tickets de GitHub en tâches, ses courriels liés à elles, vos notes à côté."
 
 #. item
-#: docs/guide/getting-started.md:113
+#: docs/guide/getting-started.md:114
 msgid "[Co-working](for-coworking.md): your busy times shared with the space, never what fills them."
 msgstr "[Le coworking](for-coworking.md) : vos heures occupées partagées avec l’espace, jamais ce qui les remplit."
 
 #. item
-#: docs/guide/getting-started.md:114
+#: docs/guide/getting-started.md:115
 msgid "[Beauticians](for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail."
 msgstr "[Les esthéticiennes](for-beauticians.md) : les rendez-vous d’un salon Planity, votre stock, les cartes cadeaux vendues par courriel."
 
 #. item
-#: docs/guide/getting-started.md:115
+#: docs/guide/getting-started.md:116
 msgid "[Craftsmen and artists](for-makers.md): materials and packaging counted, each sale's shipping as a task, market days."
 msgstr "[Les artisans et artistes](for-makers.md) : les matières et les emballages comptés, l’envoi de chaque vente en tâche, les jours de marché."
 
 #. item
-#: docs/guide/getting-started.md:116
-msgid "[Health professionals](for-health-professionals.md): your own admin, and what Sioul does not hold."
-msgstr "[Les soignants](for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."
+#: docs/guide/getting-started.md:117
+msgid "[Health professionals](for-health-professionals.md): your own admin, patients kept from AI agents, and one certified host for what leaves your devices."
+msgstr "[Les soignants](for-health-professionals.md) : votre propre administratif, les patients gardés des agents d’IA, et un seul hébergeur certifié pour ce qui quitte vos appareils."

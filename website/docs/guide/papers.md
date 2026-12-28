@@ -165,7 +165,7 @@ Each attachment then shows its name and a line saying what it is ("PDF, pages 3,
 
 ### Not there yet {#not-there-yet}
 
-Planned: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
+Not built: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
 ## PDF forms {#pdf-forms}
 

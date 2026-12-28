@@ -1,6 +1,6 @@
 # « La journée »: the page one writes on
 
-Bullet journal 15o, phase 1 (the core and the agents' tools; the window's page is phase 1's second part). The research and the design: the project's private notes, « bullet-journal/report.md » §4.
+Bullet journal 15o, phase 1 (the core and the agents' tools; the window's page is phase 1's second part). Why a page to write on: paper gives a place to write first, quiet, whole titles and an end to the day, which a grid of hours does not; Sioul keeps what paper cannot, an appointment that moves by itself, a reminder at its hour, a repeating task that comes back, a line found again and tied to a message or a project.
 
 ## The file
 

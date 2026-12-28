@@ -915,7 +915,7 @@ pub struct Planned {
     /// synced yet), or is a step of such a task: it waits for a date,
     /// offered nowhere, laid nowhere (`pairs`).
     pub parked: bool,
-    /// Left out of its own day, a tight day (TODO 15g; tasks-model/tight-day-scenarios.md):
+    /// Left out of its own day, a tight day (TODO 15g):
     /// a turn that says it can be skipped gave way first. Offered all the same, as optional;
     /// still open when the day ends, it is skipped (`work::skip_yielded_turns`).
     pub yields_on: Option<Date>,

@@ -1895,7 +1895,7 @@ CardFrame {
             Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
             onClicked: placeEditor.now().ask(placePill)
         }
-        // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
+        // Self-care or chore (TODO 15g): « Corvée », « Soin de
         // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
         // done once says it for itself; one that comes back, for today's turn. On a phone,
         // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
@@ -2899,8 +2899,8 @@ CardFrame {
                     }
                 }
                 }
-                // The next wait added (« Puis attendre », TODO 15at.1, tasks-model/model.md
-                // §2.3): one button on its line, saying what it will be, and its popup:
+                // The next wait added (« Puis attendre », TODO 15at.1, docs/tasks.md,
+                // "A wait's longest time and its end"): one button on its line, saying what it will be, and its popup:
                 // « Au moins » (minutes to calendar months: "the answer comes within two
                 // weeks", "two months' silence is a refusal"), « Au plus » (0: unsaid, the
                 // wait can stretch), « À la fin » (tell, ring, say nothing). No row added.

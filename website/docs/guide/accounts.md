@@ -63,12 +63,12 @@ On its card, **Settings for this address**, folded until you open it:
 Always in view below it:
 
 - **Priority**: *More important*, *Normal* or *Less important*. See [the Porch](porch.md#some-addresses-first-others-last).
-- **Name and signature…**: your name, as recipients see it, and your signature, in Markdown.
+- **Name and signature…**: your name, as recipients see it, and your signature: its words (a name, a trade, a phone number; Markdown works there), then, under **Photo, logo and links**, a **Photo** and a **Logo** (**Choose…**, ✕ to take one out) and **Links**, each a label and an address, **+ Add a link** (the label is proposed from the address, "Instagram", and stays yours to change); **Pictures in replies too**, off; and a preview. A picture is copied into Sioul, written anew from its pixels (nothing of where a photo was taken), scaled (a photo 96 pixels at most, a logo 200 by 72), and travels with your settings; PNG, JPEG, WebP and GIF are taken, an SVG or a PDF is refused, with a sentence saying to export it as PNG. The links leave as words, each address written out in the plain version ([Writing](mail.md#writing)).
 - **Its colour**, once you have more than one address: one of eight for the square that marks its mail in [All addresses](mail.md#all-addresses), or **As its rank gives it**. Your other devices draw the same.
 
 Then **Server and folders**, folded: the server, the name under which your provider records its checks of senders (**Sender checks**, learned from your mail), and where its mail is kept on this device.
 
-Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it.
+**AI providers**, below the cards: a row for Anthropic and one for OpenAI, each a key to paste, kept in this device's keyring, never in a file, with **From Bitwarden…** under it and **Forget the key**; saving one asks the provider's list of models once, then says "Key accepted", or why not. The [assistant](assistant.md) uses them, and an address that lets the AI read it first uses Anthropic's. A key stays on its device: give it on each one.
 
 ### What did not reach its server {#what-did-not-reach-its-server}
 

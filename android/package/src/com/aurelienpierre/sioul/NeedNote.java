@@ -50,7 +50,7 @@ final class NeedNote
 
     private NeedNote() {}
 
-    /** A statement done by Rust ("eat|meal:1", "up", "up@<Unix seconds>"): the card it then showed, "" when none. */
+    /** A statement done by Rust ({@code "eat|meal:1"}, {@code "up"}, {@code "up@<Unix seconds>"}): the card it then showed, "" when none. */
     static native String nativeAction(long hours, String action);
 
     /** A button's word: the action's word after {@link #PREFIX} when Sioul says it; "" for any other. Pure. */

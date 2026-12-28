@@ -38,9 +38,7 @@ At the head of the page, **Your people** is a row of names: you first, then the 
 
 **A signature.** Each person's card, yours included, has **Signature** under **+ Detail**: **Draw…** opens a pad to sign on with a finger, a pen or the mouse; **From a scan or a photo…** takes a picture of a signature on paper, makes its paper transparent and keeps only the ink; **Take out** removes it. It is kept with your details, on your devices that share them, and placed on the PDF forms you fill ([PDF forms](papers.md#pdf-forms)). It is a picture of your signature, for what you print or send: not an electronic signature in the legal sense.
 
-**Delete**, at the foot of a person's card, takes out their record alone once **Undo**'s ten seconds are past: their papers, letters, budgets, sites, agendas and ties stay as they are, a paper keeping the name as written, and their name is not made into a person again from an old paper. Your own card has no **Delete**.
-
-**Remove…**, on their name in the row, takes someone out for good. It says first what points at them (their papers, letters, budgets, sites, agendas and ties) and asks what becomes of it: **Make their papers, letters, sites and ties yours**, or **Leave them with no one**, the papers then keeping the name as written. Their budgets stay, for nobody, which makes them yours; their agendas stay under the name they have; their cards stay in your address book; their switches for AI agents go with them. Their name is then never made into a person again from an old paper. **Undo** stays beside the line for ten seconds, and puts everything back as long as nothing changed since. Your own page can be changed, never removed.
+**Delete**, at the foot of a person's card, or **Remove…** on their name in the row, takes out their record alone once **Undo**'s ten seconds are past: their papers, letters, budgets, sites, agendas and ties stay as they are, kept from AI agents as before, a paper keeping the name as written; their cards stay in your address book; their name is not made into a person again from an old paper. Your own page has neither: it can be changed, never removed.
 
 When Sioul makes people from what your agendas and papers already named (a child's agenda, a paper's holder), the Porch says once who it made, and from what, in your admin hours; there is nothing to answer.
 
@@ -72,7 +70,7 @@ A contact opens on its card, on the right; on a phone, it takes the page:
 - **its name**, then its pills: **Address book**, once you have more than one (choosing another moves the card, below), and its **categories**;
 - **E-mail addresses**, **Phone numbers** and their postal **Address** lines, each with its label, chosen (work, home, mobile…) or typed in your own words, kept as the card had it; **Add** at the end of each adds a line;
 - **+ Detail**, for what the card does not have yet: its organisation, its role, **An organisation** (the mark of an office's card, [below](#opening-hours)), its birthday (**Without the year** keeps the day and the month alone), its web sites and its notes; **All the details** shows them all at once. A detail shows on the card once it has a value;
-- under its fields, each only when it holds something: their picture; an office's **Opening hours** ([Opening hours](#opening-hours), below); **Availability**, the agendas the card names; **This is one of your people…**, or once linked, their page's name ("Léa's page"); **How Léa reaches you**, their list a word on the button ([below](#how-they-reach-you)); as a client, its profile in one line, **Bill this client** and **Client profile…** (below); a small map with a pin at their address, once it is placed ([The map](#the-map));
+- under its fields, each only when it holds something: their picture; an office's **Opening hours** ([Opening hours](#opening-hours), below); **Availability**, the agendas the card names, each of them that person's in Sioul ([Several agendas](agenda.md#several-agendas)), and **Read** for one no agenda here reads yet, which subscribes to it as theirs; **This is one of your people…**, or once linked, their page's name ("Léa's page"); **How Léa reaches you**, their list a word on the button ([below](#how-they-reach-you)); as a client, its profile in one line, **Bill this client** and **Client profile…** (below); a small map with a pin at their address, at the card's own point when it has one, else once the address is placed ([The map](#the-map));
 - beside the heading of their postal addresses, a pin: **Directions**, which opens the way there as an event's place does ([Agenda](agenda.md#status-map-directions)), in your maps app when this system has one for `geo:` links, with the point the map placed it at when it has one, else on OpenStreetMap's page, or Apple's on a Mac; then **Copy on one line** and **Copy as a block of lines**;
 - every value can be **selected and copied** in its field ([Copying](first-steps.md#copying)); the list's right click copies a contact's name, first e-mail address and first phone number without opening the card;
 - what is **tied to it**, its first three, then at the foot **Add**, **Link to…**, **Ties** and **Delete**: the tasks that name them, the events they are invited to, the notes that mention them, and what you tied to them by hand. A message shows there when you tied it to them, and so does each message they sent you that Sioul proved comes from them; the [mail search](mail.md#searching) finds the rest, what you sent them among it.
@@ -186,12 +184,12 @@ When the card kept sits in a book whose groups decide who may reach you and the 
 
 The tab **Map** shows everyone with a postal address on one map, a pin each; a pin opens the card, and the tab **List** brings the list back.
 
-To be placed, an address has to be turned into a point on the map. Sioul does not do it by itself: the first time, it asks.
+A card that carries its own point (its `GEO` line, which other apps and Sioul's **Look for a place** write) is placed there at once, with nothing asked of a server. Any other address has to be turned into a point on the map, and Sioul does not do it by itself: the first time, it asks. The places found travel to your other devices with the sharing, sealed, so that an address placed on one is placed on all.
 
 !!! note "Placing your contacts"
     **Place them** sends your contacts' postal addresses to OpenStreetMap's geocoder (Nominatim), once each, one a second. An address it cannot read (a venue's name before its street) is asked once of the Base Adresse Nationale when your region is France, then of Photon, which tolerate words they don't know. Nothing else goes with them. The places found are kept on this device, and each address is asked only once.
 
-The map images come from OpenStreetMap, fetched sparingly and kept. You can give another source in the settings.
+The map images come from OpenStreetMap, fetched sparingly and kept; another source given in the settings serves the Map tab and each card's small map alike. On a phone, they come through Sioul's own connection.
 
 ## On Android {#on-a-phone}
 
@@ -217,7 +215,7 @@ Google contacts work the same way, with less kept: Sioul writes them as Google r
 
 ## Not there yet
 
-Changing a contact's photo in Sioul is planned. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).
+Changing a contact's photo in Sioul is not built. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).
 
 ## Going further {#going-further}
 

@@ -135,8 +135,8 @@ msgstr "D’un **événement** : **une tâche pour le préparer**, à faire po
 
 #. item
 #: docs/guide/ties.md:42
-msgid "From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Texts](texts.md#making-something-from-a-text))."
-msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, un article, un signet ou un site ([SMS](texts.md#making-something-from-a-text))."
+msgid "From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Conversations](texts.md#making-something-from-a-text))."
+msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, un article, un signet ou un site ([Les conversations](texts.md#making-something-from-a-text))."
 
 #. item
 #: docs/guide/ties.md:43
@@ -505,8 +505,8 @@ msgstr "**En ligne de commande.** `sioul links <adresse> --chain [--depth N] [--
 
 #. paragraph
 #: docs/guide/ties.md:132
-msgid "**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Texts](texts.md#making-something-from-a-text))."
-msgstr "**Ce qui n’est pas construit.** Les liens d’un SMS écrits dans le SMS lui-même : un SMS n’en garde aucun, c’est ce qui lui est lié qui garde le lien ([SMS](texts.md#making-something-from-a-text))."
+msgid "**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Conversations](texts.md#making-something-from-a-text))."
+msgstr "**Ce qui n’est pas construit.** Les liens d’un SMS écrits dans le SMS lui-même : un SMS n’en garde aucun, c’est ce qui lui est lié qui garde le lien ([Les conversations](texts.md#making-something-from-a-text))."
 
 #~ msgid "**What is not built.** Texts and calls in the chain (they have no address of their own)."
 #~ msgstr "**Ce qui n’est pas fait.** Les SMS et les appels dans la chaîne (ils n’ont pas d’adresse à eux)."
