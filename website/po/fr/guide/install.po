@@ -910,7 +910,7 @@ msgstr ""
 #. paragraph
 #: docs/guide/install.md:166
 msgid "It makes `sioul`, the command line, and `sioul-app`, the window, in one go: the libraries they share are compiled once. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk."
-msgstr "Elle construit `sioul`, la ligne de commande, et `sioul-app`, la fenêtre, d’un seul coup : les bibliothèques qu’elles partagent ne sont compilées qu’une fois. La première construction télécharge et compile quelques centaines de bibliothèques : elle prend un moment, et quelques gigaoctets de disque."
+msgstr "Elle construit `sioul`, la ligne de commande, et `sioul-app`, la fenêtre, d’un seul coup : les bibliothèques qu’elles partagent ne sont compilées qu’une fois. La première construction télécharge et compile quelques centaines de bibliothèques : elle prend un moment, et quelques gigaoctets de disque."
 
 #. heading
 #: docs/guide/install.md:168
