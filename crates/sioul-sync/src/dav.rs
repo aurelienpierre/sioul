@@ -3021,9 +3021,25 @@ fn crlf(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
-/// Whether two versions of an item say the same, however their lines end.
+/// The lines a writer stamps by itself at each write (RFC 5545 §3.8.7,
+/// §3.7.4; RFC 6350 §6.7.4): two copies that differ only by them say the same.
+const SELF_STAMPED: [&str; 5] = ["DTSTAMP", "LAST-MODIFIED", "CREATED", "SEQUENCE", "REV"];
+
+/// Whether two versions of an item say the same, however their lines end
+/// and are folded, and whatever the stamps each writer put by itself
+/// (`SELF_STAMPED`): two devices that made the same task (a UID derived the
+/// same on both, as a resupply's) before either synced wrote the same thing,
+/// and nothing is set aside nor said (data-loss brief 5). Every other line
+/// is compared, unfolded, in its order: a real change is never hidden.
 fn same_text(mine: &[u8], theirs: &str) -> bool {
-    crlf(&String::from_utf8_lossy(mine)).trim_end() == crlf(theirs).trim_end()
+    let (mine, theirs) = (crlf(&String::from_utf8_lossy(mine)), crlf(theirs));
+    if mine.trim_end() == theirs.trim_end() {
+        return true;
+    }
+    let said = |text: &str| -> Vec<String> {
+        sioul_core::lines::unfold(text).into_iter().map(|l| l.trim_end().to_string()).filter(|l| !l.is_empty() && !SELF_STAMPED.contains(&sioul_core::lines::name(l).to_ascii_uppercase().as_str())).collect()
+    };
+    said(&mine) == said(&theirs)
 }
 
 /// Brings what changed there: by sync token, else by comparing ETags. The
@@ -4809,6 +4825,54 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("clash.ics")).unwrap().contains("SUMMARY:Theirs"));
         let report = sync_one(&client, "lost", &home, "home").unwrap();
         assert_eq!((report.sent, report.received, report.conflicts.len()), (0, 0, 0), "{report:?}");
+    }
+
+    /// Data-loss brief 5: two devices make the same task before either syncs
+    /// (a UID derived the same on both, as a resupply's): the server holds the
+    /// first's, this device wrote its own, the same but for the stamps a
+    /// writer puts by itself. Nothing is set aside nor said, the server's copy
+    /// takes the file's place, and the next sync sends and brings nothing. A
+    /// real change on one side is still set aside, as any.
+    #[test]
+    fn two_devices_make_the_same_task_before_a_sync() {
+        home();
+        let (dav, home) = Dav::start(&["tasks"]);
+        let client = client();
+        sync_one(&client, "twice", &home, "tasks").unwrap();
+        let dir = folder("twice", "tasks");
+        let task = |uid: &str, stamp: &str, sequence: u32, title: &str| {
+            format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:{stamp}\r\nCREATED:{stamp}\r\nLAST-MODIFIED:{stamp}\r\nSEQUENCE:{sequence}\r\nSUMMARY:{title}\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
+        };
+        dav.put("tasks", "r.ics", &task("resupply-stamps", "20261228T090000Z", 0, "Resupply: Stamps"));
+        std::fs::write(dir.join("r.ics"), task("resupply-stamps", "20261228T090200Z", 1, "Resupply: Stamps")).unwrap();
+        let report = sync_one(&client, "twice", &home, "tasks").unwrap();
+        assert!(report.conflicts.is_empty(), "nothing of yours changed: nothing set aside: {report:?}");
+        assert!(std::fs::read_to_string(dir.join("r.ics")).unwrap().contains("DTSTAMP:20261228T090000Z"), "the server's copy");
+        let report = sync_one(&client, "twice", &home, "tasks").unwrap();
+        assert_eq!((report.sent, report.conflicts.len()), (0, 0), "{report:?}");
+        // A real change on this side: set aside, as any item changed on both sides.
+        dav.put("tasks", "s.ics", &task("resupply-envelopes", "20261228T090000Z", 0, "Resupply: Envelopes"));
+        std::fs::write(dir.join("s.ics"), task("resupply-envelopes", "20261228T090200Z", 1, "Resupply: Envelopes, the big ones")).unwrap();
+        let report = sync_one(&client, "twice", &home, "tasks").unwrap();
+        assert_eq!(report.conflicts.len(), 1, "{report:?}");
+        assert!(std::fs::read_to_string(&report.conflicts[0]).unwrap().contains("the big ones"));
+    }
+
+    /// `same_text`: line ends, folding and the stamps a writer puts by itself
+    /// aside, every other line in its order; a contact's REV too.
+    #[test]
+    fn two_copies_the_same_but_for_their_stamps_say_the_same() {
+        let item = |stamp: &str, status: &str| format!("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:a\r\nDTSTAMP:{stamp}\r\nLAST-MODIFIED:{stamp}\r\nSEQUENCE:2\r\nSUMMARY:A long title that a writer folds somewhere in the middle of its words, at seventy-five octets\r\nSTATUS:{status}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let mine = item("20261228T090000Z", "NEEDS-ACTION");
+        assert!(same_text(mine.replace("\r\n", "\n").as_bytes(), &mine), "line ends aside");
+        assert!(same_text(item("20261228T100000Z", "NEEDS-ACTION").as_bytes(), &mine), "stamps aside");
+        let folded = sioul_core::lines::fold(&sioul_core::lines::unfold(&item("20261228T100000Z", "NEEDS-ACTION")));
+        assert!(same_text(folded.as_bytes(), &mine), "folding aside");
+        assert!(!same_text(item("20261228T100000Z", "COMPLETED").as_bytes(), &mine), "a tick is a change");
+        assert!(!same_text(mine.replace("SUMMARY:", "SUMMARY:New ").as_bytes(), &mine));
+        assert!(!same_text(mine.replace("STATUS:NEEDS-ACTION\r\n", "STATUS:NEEDS-ACTION\r\nPRIORITY:1\r\n").as_bytes(), &mine), "a line more");
+        let card = |rev: &str| format!("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:c\r\nFN:Sam Example\r\nREV:{rev}\r\nEND:VCARD\r\n");
+        assert!(same_text(card("20261228T090000Z").as_bytes(), &card("20261228T100000Z")));
     }
 
     /// A checklist ticked on two devices (25 October 2026): the server's copy
