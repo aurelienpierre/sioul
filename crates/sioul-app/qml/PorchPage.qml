@@ -1656,10 +1656,14 @@ Item {
 
                     // Made off the window's thread (`ask` "notices-agenda": the calendars' marks and
                     // the words said read): asked again with the agenda's overlaps and each minute.
+                    // The rows shown stay until the new answer comes, so that the lanes below never
+                    // jump while it is made (review 100 R100-2).
+                    property var shownRows: []
                     readonly property Asked rowsAsk: Asked {
                         sioul: page.sioul
                         kind: "notices-agenda"
                         direct: () => page.sioul.notices("agenda", agendaSection.rowsAsk.args)
+                        onArrived: text => agendaSection.shownRows = JSON.parse(text || "[]") || []
                     }
                     readonly property string asking: page.view.open ? (page.sioul.overlaps || "[]") + " " + page.agendaStamp : ""
                     function askRows() {
@@ -1670,7 +1674,7 @@ Item {
                     }
                     onAskingChanged: agendaSection.askRows()
                     Component.onCompleted: agendaSection.askRows()
-                    readonly property var conflicts: page.view.open ? page.newOnes(JSON.parse(agendaSection.rowsAsk.text || "[]")) : []
+                    readonly property var conflicts: page.view.open ? page.newOnes(agendaSection.shownRows) : []
 
                     sioul: page.sioul
                     theme: page.theme

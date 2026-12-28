@@ -15736,6 +15736,7 @@ mod tests {
             assert!((line.contains("page.actsOff.act(\"notices\"") && line.contains("() => ")) || line.trim_start() == "direct: () => ", "only as a stand-in's door: {line}");
         }
         assert!(porch.contains("kind: \"notices-agenda\""), "the conflicts' rows asked off the window's thread");
+        assert!(porch.contains("onArrived: text => agendaSection.shownRows = ") && porch.contains("page.newOnes(agendaSection.shownRows)"), "the rows shown kept until the new answer (R100-2)");
         let asked_kinds = source.split("    fn ask_as(&self").nth(1).expect("ask_as").split("\n    }\n").next().unwrap();
         assert!(asked_kinds.find("\"notices-agenda\" =>").is_some_and(|at| asked_kinds[at..].contains("crate::notices::call(&qt, &shared, \"agenda\", &overlaps)")), "{asked_kinds}");
         // Review 98 R98-4: one ActsOff for the task list, handed to each row; a row given none

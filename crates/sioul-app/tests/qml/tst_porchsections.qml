@@ -67,6 +67,9 @@ Item {
         // The agenda's conflicts as rows (`notices::agenda_rows`), and the answers given.
         property var agendaRows: []
         property var conflictAnswers: []
+        // The conflicts' rows asked of a slow worker, by key (`agendaSlow`).
+        property bool agendaSlow: false
+        property var agendaLater: []
         // What the window asked of the notices, in order: [verb, args].
         property var asked: []
         property var flags: ({})
@@ -177,6 +180,11 @@ Item {
             // asked.rs says an answer that changed.
             if (kind === "notices-agenda") {
                 const rows = notices("agenda", json)
+                // A worker slow to answer: nothing kept for a new key, its answer said by the test.
+                if (mock.agendaSlow) {
+                    mock.agendaLater = mock.agendaLater.concat([kind + " " + json])
+                    return ""
+                }
                 Qt.callLater(() => mock.answered(kind + " " + json, rows))
                 return rows
             }
@@ -308,6 +316,8 @@ Item {
 
         function init() {
             mock.actOff = null
+            mock.agendaSlow = false
+            mock.agendaLater = []
             mock.asked = []
             mock.flags = {}
             mock.callLines = []
@@ -763,6 +773,33 @@ Item {
             compare(porch.conflictsAsked, ({}), "nothing left waiting")
             mock.actOff = null
             mock.status = ""
+        }
+
+        // Review 100 R100-2: when the agenda's overlaps change, the conflicts' rows shown stay
+        // until the new answer comes (asked of a new key, nothing kept for it): the section never
+        // empties meanwhile, and the mail lanes below it never jump.
+        function test_the_agenda_s_rows_stay_until_the_new_answer() {
+            const key = "/cal/home/a.ics@1794000000|/cal/home/b.ics@1794001800"
+            mock.agendaRows = [{ ids: ["agenda:0123456789abcdef"], targets: [], notice: { id: "agenda:0123456789abcdef", kind: "agenda", who: "Dentist", what: "14:00 – 15:00 · At the same time as “Swimming”", when: "Thu 12 Nov", readable: false, state: { mark: "new", at: 0, device: "" } },
+                                 conflict: { key: key, answers: ["move", "keep"], first: { key: "/cal/home/a.ics", start: 1794000000, title: "Dentist" }, second: { key: "/cal/home/b.ics", start: 1794001800, title: "Swimming" } } }]
+            porch.agendaStamp += 1
+            wait(50)
+            const rowOf = who => all(porch, i => i.visible && i.notice !== undefined && i.notice !== null && i.notice.who === who && typeof i.dismissPressed === "function")[0] || null
+            verify(rowOf("Dentist") !== null, "the conflict shown")
+            const before = mock.overlaps
+            mock.agendaSlow = true
+            mock.overlaps = JSON.stringify([{ key: key, kind: "pair" }])
+            wait(50)
+            compare(mock.agendaLater.length, 1, "asked again for the new overlaps")
+            verify(rowOf("Dentist") !== null, "kept until the new answer")
+            mock.agendaRows = []
+            mock.answered(mock.agendaLater[0], "[]")
+            wait(50)
+            verify(rowOf("Dentist") === null, "the new answer shown")
+            mock.agendaSlow = false
+            mock.overlaps = before
+            mock.agendaRows = []
+            wait(50)
         }
 
         // Review 100 R100-1: the withheld card's « Take them out now » is said under its own
