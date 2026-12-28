@@ -818,8 +818,9 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         set_aside,
         links: task.links.len() + task.contacts.len(),
         level: task.demands.level().map_or("", crate::demands::Level::id),
-        pinned: cx.plan.pins.get(&task.uid).map(|pin| cx.say("task-pinned", &[("when", pinned_when(cx, pin))])).unwrap_or_default(),
-        pinned_time: cx.plan.pins.get(&task.uid).map(|pin| pinned_short(cx, pin)).unwrap_or_default(),
+        // A cooking tied to a meal says where it is laid, as a pin does: « Avant le repas : aujourd'hui, 19:00 – 19:30 » (`Plan::cooking`).
+        pinned: cx.plan.pins.get(&task.uid).map(|pin| cx.say("task-pinned", &[("when", pinned_when(cx, pin))])).or_else(|| cx.plan.cooking.get(&task.uid).map(|pin| cx.say("meal-cook-pinned", &[("when", pinned_when(cx, pin))]))).unwrap_or_default(),
+        pinned_time: cx.plan.pins.get(&task.uid).or_else(|| cx.plan.cooking.get(&task.uid)).map(|pin| pinned_short(cx, pin)).unwrap_or_default(),
     }
 }
 

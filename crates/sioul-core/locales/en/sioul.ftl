@@ -7461,6 +7461,7 @@ meal-cook = Cook…
 meal-cook-tip = A cooking for { $name }, laid in its time to get ready, ending when you start eating.
 meal-cook-what = What are you cooking?
 meal-cook-made = { $name }: « { $title } » to cook before.
+meal-cook-pinned = Before the meal: { $when }
 meal-tie-no-task = This task's file does not read: nothing was tied.
 meal-tie-no-meal = This is not one of your meals: nothing was tied.
 meal-tie-has-appointment = This task comes before an appointment already: untie it first.

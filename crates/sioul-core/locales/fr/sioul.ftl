@@ -7491,6 +7491,7 @@ meal-cook = Cuisiner…
 meal-cook-tip = Une cuisine pour { $name }, dans son temps pour le préparer, finie quand vous commencez à manger.
 meal-cook-what = Que cuisinez-vous ?
 meal-cook-made = { $name } : « { $title } » à cuisiner avant.
+meal-cook-pinned = Avant le repas : { $when }
 meal-tie-no-task = Le fichier de cette tâche ne se lit pas : rien n’a été lié.
 meal-tie-no-meal = Ce n’est pas l’un de vos repas : rien n’a été lié.
 meal-tie-has-appointment = Cette tâche vient déjà avant un rendez-vous : déliez-la d’abord.
