@@ -3008,7 +3008,9 @@ pub(crate) fn sign_in(qt: &QtThread, id: &str, choice: Option<String>) {
         // before the call; Cancel runs nothing. What became of the form is in
         // the log (shown, sent with which fields filled, cancelled, or its wait
         // ended), never a value; a wait that ended is said on the card too.
-        let collected: Vec<(CredField, String)> = if wants_credentials.is_empty() {
+        // A choice asked after the form (the bank, once the application's key is given) calls
+        // again with the choice alone: the extension kept from the first call what it needs.
+        let collected: Vec<(CredField, String)> = if wants_credentials.is_empty() || choice.is_some() {
             Vec::new()
         } else {
             let name = name_of(&id);
@@ -3055,14 +3057,13 @@ pub(crate) fn sign_in(qt: &QtThread, id: &str, choice: Option<String>) {
 /// Off the window's thread.
 fn signing_in(qt: &QtThread, id: &str, installed: &Installed, choice: Option<String>, collected: &[(CredField, String)]) {
     let (qt, id) = (qt.clone(), id.to_string());
-    let wants_credentials = installed.offer.credentials.clone();
     {
         let Some(running) = start(&id) else { return };
         // A refresh of the background service holds it: the sign-in waits for none.
         let Some(held) = run_lock(&id) else { return };
-        // A redirect sign-in shows a web page during the call; a credentials
-        // sign-in shows none (its form was shown already).
-        let shower: Option<store::SignInShower> = if wants_credentials.is_empty() {
+        // A redirect sign-in shows a web page during the call, after the credentials form when
+        // it has one too (a bank's consent); a credentials sign-in alone shows none.
+        let shower: Option<store::SignInShower> = if installed.offer.sign_in.is_some() {
             show(&qt);
             let (shower_qt, shower_id) = (qt.clone(), id.clone());
             Some(Box::new(move |page| show_page(&shower_qt, &shower_id, page)))

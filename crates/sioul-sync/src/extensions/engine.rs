@@ -750,7 +750,9 @@ fn sign_in_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
         return refused("host");
     }
     let Some(prefix) = visit.grants.sign_in.clone() else { return refused("not-now") };
-    if !watch.starts_with(&prefix) || !sioul_core::extensions::manifest::watched(watch) {
+    // An application's own scheme, or an https page of another host than the manifest's (`manifest::https_return`).
+    let hosts = &visit.grants.hosts;
+    if !watch.starts_with(&prefix) || !(sioul_core::extensions::manifest::watched(watch) || sioul_core::extensions::manifest::https_return(watch, &|h| hosts.contains(&h.to_ascii_lowercase()))) {
         return refused("form");
     }
     visit.signed_in = true;

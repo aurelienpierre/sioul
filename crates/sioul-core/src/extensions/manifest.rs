@@ -104,7 +104,9 @@ pub struct Offer {
     pub sign_in: Option<String>,
     /// The fixed credential fields a sign-in asks for through Sioul's own
     /// form, in the order the form shows them; empty: no credentials sign-in.
-    /// An extension has a redirect `sign_in` or `credentials`, never both.
+    /// With a redirect `sign_in` too (28 December 2026), the form comes first
+    /// and the service's page during the same call (a bank's consent, asked
+    /// with the person's own application's key).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub credentials: Vec<CredField>,
     /// The publisher's own words for a credential field, by its kind
@@ -373,14 +375,12 @@ pub fn check(offer: &Offer) -> Result<(), String> {
     }
     if let Some(prefix) = &offer.sign_in
         && !watched(prefix)
+        && !https_return(prefix, &|host| offer.hosts.iter().any(|h| h.eq_ignore_ascii_case(host)))
     {
         return fault("a sign-in's return that cannot be watched for");
     }
     if !offer.credentials.is_empty() {
-        // A redirect sign-in or a credentials form, never both.
-        if offer.sign_in.is_some() {
-            return fault("both a redirect sign-in and a credentials sign-in");
-        }
+        // A credentials form, alone or before a redirect sign-in in the same call (28 December 2026).
         if offer.credentials.len() > MOST_CREDS {
             return fault("more credential fields than a sign-in asks for");
         }
@@ -465,6 +465,19 @@ pub fn watched(prefix: &str) -> bool {
     let scheme_ok = !scheme.is_empty() && scheme.bytes().next().is_some_and(|b| b.is_ascii_lowercase()) && scheme.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"+-.".contains(&b));
     let forbidden = ["http", "https", "file", "data", "javascript", "about", "blob", "content", "intent", "ftp", "ws", "wss", "mailto"];
     scheme_ok && !forbidden.contains(&scheme) && !rest.is_empty() && prefix.len() <= 200 && !prefix.bytes().any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+}
+
+/// Whether `prefix` is an `https` address a sign-in may return to and Sioul
+/// stops at, never loading it (28 December 2026): a service that accepts no
+/// application scheme, a bank's consent under PSD2, returns to a page of the
+/// application's own site. A host name and a path of its own (`https://<host>/<path>`,
+/// no query, no fragment, no user, no port), on a host that is not one of the
+/// manifest's (`named`): the pages of the sign-in itself are never stopped at.
+pub fn https_return(prefix: &str, named: &dyn Fn(&str) -> bool) -> bool {
+    let Some(rest) = prefix.strip_prefix("https://") else { return false };
+    let Some((host, path)) = rest.split_once('/') else { return false };
+    let path_ok = !path.is_empty() && path.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~/".contains(&b));
+    host_name(host) && !named(host) && path_ok && prefix.len() <= 200
 }
 
 /// Whether `address` is the address a sign-in watches for: it begins with
@@ -686,9 +699,27 @@ mod tests {
             let read = parse(&credentials_sample(credentials)).unwrap();
             assert!(read.offers.is_empty() && read.left_out.len() == 1, "{credentials}");
         }
-        // SAMPLE keeps its redirect sign_in; adding credentials beside it is a fault.
-        let both = SAMPLE.replace(r#"file = "timetable-0.1.0.wasm""#, "credentials = [\"password\"]\nfile = \"timetable-0.1.0.wasm\"");
-        assert!(parse(&both).unwrap().offers.is_empty(), "a redirect sign-in and credentials together");
+        // SAMPLE keeps its redirect sign_in; credentials beside it ask the form first, then the page (28 December 2026).
+        let both = SAMPLE.replace(r#"file = "timetable-0.1.0.wasm""#, "credentials = [\"token\"]\nfile = \"timetable-0.1.0.wasm\"");
+        let read = parse(&both).unwrap();
+        assert_eq!((read.offers.len(), read.offers[0].credentials.clone(), read.offers[0].sign_in.is_some()), (1, vec![CredField::Token], true), "a redirect sign-in and credentials together");
+    }
+
+    /// A sign-in that returns to an `https` page Sioul stops at: a host and a
+    /// path of their own, never one of the manifest's hosts, never a bare host,
+    /// a query or a user; any other scheme as before.
+    #[test]
+    fn a_sign_in_may_return_to_an_https_page_of_another_host() {
+        let named = |host: &str| ["api.example.org", "sso.example.org"].contains(&host);
+        assert!(https_return("https://app.example.net/bank-return", &named));
+        assert!(https_return("https://app.example.net/a/b-c_d", &named));
+        for refused in ["https://api.example.org/return", "https://app.example.net", "https://app.example.net/", "https://app.example.net/r?x=1", "https://user@app.example.net/r", "https://app.example.net:8443/r", "http://app.example.net/r", "https://app.example.net/r#x"] {
+            assert!(!https_return(refused, &named), "{refused}");
+        }
+        let returning = |prefix: &str| SAMPLE.replace(r#"sign_in = "example-app://sign-in-callback""#, &format!("sign_in = \"{prefix}\""));
+        assert_eq!(parse(&returning("https://app.example.net/bank-return")).unwrap().offers.len(), 1);
+        assert!(parse(&returning("https://sso.example.org/return")).unwrap().offers.is_empty(), "a page of the sign-in itself");
+        assert!(parse(&returning("https://")).unwrap().offers.is_empty(), "any page at all");
     }
 
     /// A token sign-in: `token` alone is enough, masked; its page to make one

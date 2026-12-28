@@ -358,6 +358,29 @@ fn a_sign_in_is_shown_only_on_a_sign_in_call_and_hidden_from_the_log() {
     }
 }
 
+/// A sign-in that returns to an `https` page of another host than the
+/// manifest's (a bank's consent, `manifest::https_return`): the page shown,
+/// the return given back whole; a return on one of the manifest's own hosts,
+/// or without a path, refused before anything is shown.
+#[test]
+fn a_sign_in_may_return_to_an_https_page_of_another_host() {
+    let given = grants(&["auth.example.org"], Some("https://app.example.net/bank-return"));
+    let ask = r#"{"open":"https://auth.example.org/start","watch":"https://app.example.net/bank-return"}"#;
+    let file = module(&["sign_in", "answer", "reply"], &[ask], &echo("sign_in"));
+    let stand = Stand { returned: Some("https://app.example.net/bank-return?code=C-1&state=s".into()), ..Stand::default() };
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), stand, &small(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"returned":"https://app.example.net/bank-return?code=C-1&state=s"}"#);
+    assert_eq!(stand.pages, vec!["auth.example.org https://auth.example.org/start".to_string()]);
+    for (prefix, watch) in [("https://auth.example.org/return", "https://auth.example.org/return"), ("https://app.example.net/bank-return", "https://app.example.net")] {
+        let given = grants(&["auth.example.org"], Some(prefix));
+        let ask = format!(r#"{{"open":"https://auth.example.org/start","watch":"{watch}"}}"#);
+        let file = module(&["sign_in", "answer", "reply"], &[ask.as_str()], &echo("sign_in"));
+        let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &small(), true);
+        assert!(outcome.reply.unwrap().starts_with(r#"{"refused""#), "{watch}");
+        assert!(stand.pages.is_empty(), "{watch}");
+    }
+}
+
 /// A credentials sign-in: Sioul's form collected the fields and they travel
 /// in the call's JSON; the extension reads them, keeps its refresh token with
 /// `secret` (never the password), and the values are in the call's hidden set,
