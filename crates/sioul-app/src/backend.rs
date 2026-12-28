@@ -3870,6 +3870,22 @@ pub mod qobject {
         #[qinvokable]
         fn extensions_trust_source(self: Pin<&mut Sioul>, address: &QString);
 
+        /// Read the list under an address pasted for a private list (docs/extensions.md, "Private lists"): read for a look alone, nothing taken; the page then says where it comes from and what it offers.
+        #[qinvokable]
+        fn extensions_list_preview(self: Pin<&mut Sioul>, address: &QString);
+
+        /// Cancel under a pasted private list: nothing kept of it.
+        #[qinvokable]
+        fn extensions_list_cancel(self: Pin<&mut Sioul>);
+
+        /// Trust this list: the private list the page showed trusted on this device and set in its settings, then every list read.
+        #[qinvokable]
+        fn extensions_list_trust(self: Pin<&mut Sioul>, address: &QString);
+
+        /// Forget this list: its extensions removed from this device (their contacts and appointments stay), the list no longer trusted here.
+        #[qinvokable]
+        fn extensions_list_forget(self: Pin<&mut Sioul>, address: &QString);
+
         /// Update to version …: the newer version the manifest offers an extension, which asks for no more than the one in use.
         #[qinvokable]
         fn extension_update(self: Pin<&mut Sioul>, id: &QString);
@@ -12581,6 +12597,22 @@ impl qobject::Sioul {
 
     fn extensions_trust_source(self: Pin<&mut Self>, address: &QString) {
         crate::extensions::trust_source(&self.qt_thread(), &address.to_string());
+    }
+
+    fn extensions_list_preview(self: Pin<&mut Self>, address: &QString) {
+        crate::extensions::preview_list(&self.qt_thread(), &address.to_string());
+    }
+
+    fn extensions_list_cancel(self: Pin<&mut Self>) {
+        crate::extensions::cancel_preview(&self.qt_thread());
+    }
+
+    fn extensions_list_trust(self: Pin<&mut Self>, address: &QString) {
+        crate::extensions::trust_list(&self.qt_thread(), &address.to_string());
+    }
+
+    fn extensions_list_forget(self: Pin<&mut Self>, address: &QString) {
+        crate::extensions::forget_list(&self.qt_thread(), &address.to_string());
     }
 
     fn extension_update(self: Pin<&mut Self>, id: &QString) {

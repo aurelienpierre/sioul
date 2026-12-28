@@ -135,6 +135,19 @@ Item {
         function extensionsTrustSource(address) {
             mock.asked = mock.asked.concat(["trust " + address])
         }
+        // The private lists: a pasted list read for a look, trusted, cancelled, forgotten.
+        function extensionsListPreview(address) {
+            mock.asked = mock.asked.concat(["preview " + address])
+        }
+        function extensionsListTrust(address) {
+            mock.asked = mock.asked.concat(["trust list " + address])
+        }
+        function extensionsListCancel() {
+            mock.asked = mock.asked.concat(["cancel list"])
+        }
+        function extensionsListForget(address) {
+            mock.asked = mock.asked.concat(["forget list " + address])
+        }
         function extensionList(id, taskSet, choice) {
             mock.asked = mock.asked.concat(["list " + id + " " + taskSet + " " + choice])
         }
@@ -155,7 +168,7 @@ Item {
     function view(offers, more) {
         const extra = more || {}
         return JSON.stringify({ reading: false, where: "From example.org.", problem: "", offers: offers,
-            list: extra.list || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
+            list: extra.list || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", private: extra.private || { trusted: [], asked: [], preview: null }, updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
             calendars: extra.calendars || [{ choice: "new:cloud", label: "A new calendar on cloud.example.org" }, { choice: "new:local", label: "A new calendar on this device" }, { choice: "place:local/kids", label: "Kids · this computer" }],
             books: [{ choice: "new:cloud", label: "A new address book on cloud.example.org" }, { choice: "place:cloud/clients", label: "Clients · example.org" }, { choice: "new:local", label: "A new address book on this device" }],
             lists: [{ choice: "", label: "Not brought" }, { choice: "place:local/github", label: "GitHub · this computer" }, { choice: "new:cloud", label: "A new list on cloud.example.org" }, { choice: "new:local", label: "A new list on this device" }] })
@@ -684,6 +697,62 @@ Item {
             verify(!find(card.footer, "extensionLogCopy").enabled)
             card.close()
             tryCompare(card, "opened", false)
+        }
+
+        // A private list: pasted and read for a look first, nothing trusted before the press; the
+        // sentence of what it offers and what trusting it means shown; then trusted, or cancelled.
+        // One trusted says how it went and is forgotten after one question in place.
+        function test_a_private_list_is_read_for_a_look_then_trusted_or_forgotten() {
+            const shop = "https://shop.example.org/sioul/0123456789abcdef0123456789abcdef/manifest.toml"
+            mock.extensions = view([])
+            mock.asked = []
+            const tab = createTemporaryObject(tabComponent, root)
+            waitForRendering(tab)
+            const add = find(tab, "extensionsPrivateAdd")
+            verify(add.visible && !find(tab, "extensionsPrivatePaste").visible, "one button until asked")
+            add.clicked()
+            verify(find(tab, "extensionsPrivatePaste").visible && !add.visible)
+            const field = find(tab, "extensionsPrivateAddress")
+            const read = find(tab, "extensionsPrivateRead")
+            verify(!read.enabled, "nothing to read before an address")
+            field.text = "  " + shop + " "
+            verify(read.enabled)
+            read.clicked()
+            compare(mock.asked[mock.asked.length - 1], "preview " + shop, "trimmed")
+            verify(!find(tab, "extensionsPrivateTrust").visible, "nothing to trust while it is read")
+            // Read: where it comes from, what it offers, what trusting it means; then Trust.
+            mock.extensions = view([], { private: { trusted: [], asked: [], preview: { address: shop, line: "This list comes from shop.example.org. It offers one extension: Gift cards. Trust it only if you know who publishes it.", reading: false, trustable: true, warn: false } } })
+            waitForRendering(tab)
+            compare(find(tab, "extensionsPrivatePreview").text, "This list comes from shop.example.org. It offers one extension: Gift cards. Trust it only if you know who publishes it.")
+            const trust = find(tab, "extensionsPrivateTrust")
+            verify(trust.visible && !read.visible)
+            compare(mock.asked.filter(a => a.indexOf("trust") === 0).length, 0, "nothing trusted before the press")
+            trust.clicked()
+            compare(mock.asked[mock.asked.length - 1], "trust list " + shop)
+            // A list that did not read: said, nothing to trust, the address kept to correct.
+            mock.extensions = view([], { private: { trusted: [], asked: [], preview: { address: shop, line: "This list could not be read. Check its address.", reading: false, trustable: false, warn: true } } })
+            waitForRendering(tab)
+            verify(!find(tab, "extensionsPrivateTrust").visible && find(tab, "extensionsPrivateRead").visible)
+            find(tab, "extensionsPrivateCancel").clicked()
+            compare(mock.asked[mock.asked.length - 1], "cancel list")
+            // Trusted: its line, then Forget asked once in place.
+            mock.extensions = view([offer({ id: "gifts", installed: true, enabled: true, from: shop, versionLine: "Version 0.1.0 runs here. It comes from the private list of shop.example.org." })],
+                                   { private: { trusted: [{ address: shop, host: "shop.example.org", line: "shop.example.org: read today at 10:15, one extension.", warn: false }], asked: [], preview: null } })
+            waitForRendering(tab)
+            compare(find(tab, "extensionVersion:gifts").text, "Version 0.1.0 runs here. It comes from the private list of shop.example.org.", "where it comes from, in its version line")
+            const forget = find(tab, "extensionsPrivateForget:" + shop)
+            const yes = find(tab, "extensionsPrivateForgetYes:" + shop)
+            verify(forget.visible && !yes.visible)
+            forget.clicked()
+            verify(yes.visible && !forget.visible)
+            compare(mock.asked.filter(a => a.indexOf("forget") === 0).length, 0, "nothing forgotten before the yes")
+            yes.clicked()
+            compare(mock.asked[mock.asked.length - 1], "forget list " + shop)
+            // One set on this device (its settings) and not trusted: asked once.
+            mock.extensions = view([], { private: { trusted: [], asked: [{ address: "https://studio.example.org/list.toml", line: "This device is set to read a private list of extensions from https://studio.example.org/list.toml." }], preview: null } })
+            waitForRendering(tab)
+            find(tab, "extensionsPrivateTrustSet:https://studio.example.org/list.toml").clicked()
+            compare(mock.asked[mock.asked.length - 1], "trust list https://studio.example.org/list.toml")
         }
 
         // Another address than the repository's, set on this device: asked once, the very address shown trusted.
