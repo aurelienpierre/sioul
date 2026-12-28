@@ -2852,9 +2852,13 @@ pub const BY_ENGINE: &[&str] = &[
     "dry-gone-told",
 ];
 
-/// Presets the engine runs that stay off until you turn them on (phase 4):
-/// a site's file kept as a paper skips the card that asks where it goes.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told"];
+/// Presets that stay off until you turn them on (phase 4): a site's file kept
+/// as a paper skips the card that asks where it goes. A payment service's
+/// proven message counted as its account's line (F.11, its module's switch)
+/// ships off too (28 December 2026): while nothing pairs the service's payout
+/// to the bank with the lines its messages made, the bank's credit counts as
+/// income beside them, the same money twice.
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old

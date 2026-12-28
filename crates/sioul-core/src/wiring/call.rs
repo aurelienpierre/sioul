@@ -300,7 +300,8 @@ pub fn drawn(id: &str) -> bool {
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];
 
 /// Presets kept by their module whose switch is their own (`[presets.<id>]
-/// on`, on unless said), turned on the Rules page. A bigger task closed with
+/// on`, on unless said, or off unless said for `declare::OFF_UNTIL_SAID`),
+/// turned on the Rules page. A bigger task closed with
 /// its last step (B.4) and an appointment's preparation set aside (D.1)
 /// became the engine's in phase 12, each with the same key; a payment
 /// service's proven message counted as its account's line (F.11, 28 December

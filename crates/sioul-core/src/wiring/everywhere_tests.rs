@@ -48,6 +48,25 @@ fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
     assert!(engine::presets_on(&fresh).iter().all(|r| !declare::EVERYWHERE_PRESETS.contains(&r.preset.as_str())));
 }
 
+/// A payment service's proven message counted as its account's line (F.11)
+/// ships off (review R-MONEY-1, 28 December 2026): a fresh install and an
+/// upgrade with no word of it leave it off, the Rules page shows it off, and
+/// the person's own `on` turns it on.
+#[test]
+fn a_processor_s_message_counted_ships_off_until_turned_on() {
+    let id = declare::PROCESSOR_MAIL_COUNTED;
+    assert!(declare::OFF_UNTIL_SAID.contains(&id));
+    let fresh = settings("");
+    assert!(!call::preset_on(&fresh, id), "a fresh install: off");
+    let upgrade = settings("[presets.supplies-used]\non = true\n");
+    assert!(!call::preset_on(&upgrade, id), "an upgrade that never said it: off");
+    let preset = declare::presets().into_iter().find(|p| p.id == id).expect("F.11 declared");
+    assert!(!call::kept_by_module(&fresh, &preset).expect("kept by its module").on, "the Rules page shows it off");
+    let on = settings(&format!("[presets.{id}]\non = true\n"));
+    assert!(call::preset_on(&on, id), "turned on by the person");
+    assert!(call::kept_by_module(&on, &preset).expect("kept by its module").on);
+}
+
 /// An upgrade keeps what ran: each reason of do-not-disturb is on exactly when
 /// its switch was, and off when you had turned it off there; the series' pauses,
 /// which always ran, are on. Here every `[dnd]` key is written; an upgrade
