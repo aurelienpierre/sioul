@@ -10697,6 +10697,7 @@ cli-invoices-received--amount = Ce qui vous est parvenu, comme 92.50
 cli-invoices-received--day = Le paiement de ce jour ; sinon son dernier dont rien n’a encore été dit
 cli-devices = Vos appareils, celui-ci d’abord : ce qu’est chacun, où il en est, quand il a été ouvert et a partagé pour la dernière fois, son Sioul, ce à quoi vous dites qu’il sert, ce qui y arrive à chaque moment, ce qu’il partage. `for` et `at` disent à quoi sert un appareil.
 cli-devices--json = Le tableau en JSON : une ligne par appareil, celui-ci d’abord, chacun avec ses cases ; et les lignes propres à la grille
+cli-devices--knowing = Pour les mesures de la synchronisation : une ligne par autre appareil, d’après ce que cet appareil en a gardé (les huit premiers caractères de son identifiant, quand il a été entendu et vu changer pour la dernière fois, avec quel retard arrivent les nouvelles de ses ouvertures, vos marques). Aucun nom, rien de votre santé.
 cli-devices-for = Dit à quoi sert un appareil : le travail, les démarches, les loisirs, plusieurs à la fois si vous voulez. Chaque appareil ne fait alors venir que ce pour quoi il est fait.
 cli-devices-for--device = L’appareil : son nom tel que `sioul devices` le montre, ou son identifiant
 cli-devices-for--areas = work, admin, leisure, joints par + (work+leisure) ; everything, comme avant que rien ne soit dit
