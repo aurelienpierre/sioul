@@ -1519,8 +1519,12 @@ fn own_in(pass: &crate::files::Pass) -> (Vec<String>, String) {
             return (addresses, language);
         }
     }
+    // Each file's time taken before it is read (the configuration here, the servers' words
+    // before `addresses_of` reads them): a reading older than its stamp is never kept under a
+    // newer one, so a race costs one more read, never a stale cache (review 97 R97-8).
+    let config_time = time(&path);
     let config = crate::config::Config::load(&path).ok();
-    let mut times: Times = vec![(path.clone(), time(&path))];
+    let mut times: Times = vec![(path.clone(), config_time)];
     times.extend(config.iter().flat_map(|c| c.every_account().map(|a| scheduling_path(&a.id))).map(|p| {
         let when = time(&p);
         (p, when)
@@ -7607,6 +7611,8 @@ mod tests {
         // From each taking of the lock to the end of its statement.
         let statements: Vec<&str> = body.match_indices("OWN.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
         assert_eq!(statements.len(), 3, "a copy, a look's time renewed, a reading kept: {statements:?}");
+        // The configuration's time taken before it is read (R97-8).
+        assert!(body.find("let config_time = time(&path)").unwrap() < body.find("Config::load(&path)").unwrap());
         for statement in statements {
             for io in ["Config::load(", "time(", "metadata(", "read_to_string("] {
                 assert!(!statement.contains(io), "{io} under the lock: {statement}");
