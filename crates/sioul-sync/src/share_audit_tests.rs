@@ -636,7 +636,15 @@ fn each_store_travels_between_two_devices() {
     let on_a = stores_of_device(&pair.a, &notes_a);
     for (n, row) in &checked {
         let path = place(&on_a, *row);
-        let text = if matches!(row.check, Check::Line) { format!("alpha-{n}@example.org\n") } else { format!("sync_harness = \"alpha-{n}\"\n") };
+        // The days' file takes only dated days whose tables read as their blocks (format-4 design
+        // R-6, `days_refused`): its sample is one block of one day.
+        let text = if matches!(row.check, Check::Line) {
+            format!("alpha-{n}@example.org\n")
+        } else if row.name == "data/health-days.toml" {
+            format!("[\"2026-10-01\".harness]\nname = \"alpha-{n}\"\n")
+        } else {
+            format!("sync_harness = \"alpha-{n}\"\n")
+        };
         // Dated a minute back, as a list settles before it is read.
         super::lists_tests::put(&path, &text);
     }
