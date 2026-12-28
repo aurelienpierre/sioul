@@ -218,6 +218,13 @@ SafeDialog {
     modal: true
     title: form.theme.plain(form.sioul.textWith("hours-form-title", "name", form.name))
 
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
+
     ScrollView {
         id: scroll
 
@@ -419,16 +426,12 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "openingHoursFormSave"
-            text: form.sioul.text("ui-save")
-            highlighted: true
-            onClicked: form.save()
-        }
-        Button {
-            text: form.sioul.text("ui-cancel")
-            onClicked: form.close()
-        }
+    footer: DialogFoot {
+        sioul: form.sioul
+        theme: form.theme
+        mainName: "openingHoursFormSave"
+        mainText: form.sioul.text("ui-save")
+        onAccepted: form.save()
+        onRejected: form.close()
     }
 }

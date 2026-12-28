@@ -174,6 +174,13 @@ SafeDialog {
     modal: true
     title: lookup.theme.plain(lookup.sioul.textWith("hours-lookup-title", "name", lookup.shown ? lookup.shown.name : ""))
 
+    header: DialogHead {
+        sioul: lookup.sioul
+        theme: lookup.theme
+        title: lookup.title
+        closes: false
+    }
+
     ScrollView {
         id: scroll
 
@@ -428,18 +435,14 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "openingHoursLookupGo"
-            visible: lookup.step === "ask"
-            enabled: words.text.trim() !== "" && lookup.sources !== ""
-            text: lookup.sioul.text("hours-lookup-go")
-            highlighted: true
-            onClicked: lookup.ask()
-        }
-        Button {
-            text: lookup.sioul.text(lookup.step === "picked" ? "ui-close" : "ui-cancel")
-            onClicked: lookup.close()
-        }
+    footer: DialogFoot {
+        sioul: lookup.sioul
+        theme: lookup.theme
+        mainName: "openingHoursLookupGo"
+        mainText: lookup.step === "ask" ? lookup.sioul.text("hours-lookup-go") : ""
+        mainEnabled: words.text.trim() !== "" && lookup.sources !== ""
+        cancelText: lookup.sioul.text(lookup.step === "picked" ? "ui-close" : "ui-cancel")
+        onAccepted: lookup.ask()
+        onRejected: lookup.close()
     }
 }

@@ -1088,83 +1088,89 @@ Item {
                 width: Math.min(460, ending.roomWidth - 2 * page.theme.gap)
                 title: ending.person ? page.theme.plain(page.sioul.textWith("person-ends-title", "name", ending.person.name)) : ""
 
-                contentItem: ColumnLayout {
-                    spacing: 8
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: ending.title
+                    closes: false
+                }
 
-                    Label {
-                        text: page.sioul.text("person-ends-on")
-                        color: page.theme.muted
-                    }
-                    DateField {
-                        id: endDay
+                contentItem: ScrollView {
+                    id: endingScroll
 
-                        objectName: "personEndDay"
-                        theme: page.theme
-                        sioul: page.sioul
-                        locale: page.window.sioulLocale
-                        pickLabel: page.sioul.text("event-pick-day")
-                    }
-                    // A partner's own papers go back with them; those of two stay, the household's past.
-                    Label {
-                        visible: ending.person !== null && ending.person.partner === true
-                        Layout.fillWidth: true
-                        text: page.sioul.text("person-ends-hand-back")
-                        wrapMode: Text.Wrap
-                        color: page.theme.text
-                    }
-                    RowLayout {
-                        visible: ending.person !== null && ending.person.partner === true
-                        Layout.fillWidth: true
-                        spacing: 6
+                    contentWidth: availableWidth
+                    clip: true
 
-                        Label {
-                            Layout.fillWidth: true
-                            text: ending.folder === "" ? "—" : ending.folder
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
-                            color: page.theme.text
-                        }
-                        Button {
-                            text: page.sioul.text("papers-choose")
-                            onClicked: handBack.open()
-                        }
-                    }
-                    CheckBox {
-                        id: takeOut
-
-                        visible: ending.person !== null && ending.person.partner === true
-                        enabled: ending.folder !== ""
-                        Layout.fillWidth: true
-                        text: page.sioul.text("person-ends-take-out")
-                    }
-                    Label {
-                        visible: ending.problem !== ""
-                        Layout.fillWidth: true
-                        text: ending.problem
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: page.theme.warm
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
+                    ColumnLayout {
+                        width: endingScroll.availableWidth
                         spacing: 8
 
-                        Item {
+                        Label {
+                            text: page.sioul.text("person-ends-on")
+                            color: page.theme.muted
+                        }
+                        DateField {
+                            id: endDay
+
+                            objectName: "personEndDay"
+                            theme: page.theme
+                            sioul: page.sioul
+                            locale: page.window.sioulLocale
+                            pickLabel: page.sioul.text("event-pick-day")
+                        }
+                        // A partner's own papers go back with them; those of two stay, the household's past.
+                        Label {
+                            visible: ending.person !== null && ending.person.partner === true
                             Layout.fillWidth: true
+                            text: page.sioul.text("person-ends-hand-back")
+                            wrapMode: Text.Wrap
+                            color: page.theme.text
                         }
-                        Button {
-                            objectName: "personEndCancel"
-                            text: page.sioul.text("ui-cancel")
-                            onClicked: ending.close()
+                        RowLayout {
+                            visible: ending.person !== null && ending.person.partner === true
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: ending.folder === "" ? "—" : ending.folder
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                color: page.theme.text
+                            }
+                            Button {
+                                text: page.sioul.text("papers-choose")
+                                onClicked: handBack.open()
+                            }
                         }
-                        Button {
-                            objectName: "personEndSave"
-                            highlighted: true
-                            enabled: !ending.asking
-                            text: page.sioul.text("person-ends")
-                            onClicked: ending.save()
+                        CheckBox {
+                            id: takeOut
+
+                            visible: ending.person !== null && ending.person.partner === true
+                            enabled: ending.folder !== ""
+                            Layout.fillWidth: true
+                            text: page.sioul.text("person-ends-take-out")
+                        }
+                        Label {
+                            visible: ending.problem !== ""
+                            Layout.fillWidth: true
+                            text: ending.problem
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.warm
                         }
                     }
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainName: "personEndSave"
+                    cancelName: "personEndCancel"
+                    mainEnabled: !ending.asking
+                    mainText: page.sioul.text("person-ends")
+                    onAccepted: ending.save()
+                    onRejected: ending.close()
                 }
 
                 FolderDialog {

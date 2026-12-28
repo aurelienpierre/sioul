@@ -112,6 +112,13 @@ SafeDialog {
     modal: true
     title: search.sioul.text("place-search-title")
 
+    header: DialogHead {
+        sioul: search.sioul
+        theme: search.theme
+        title: search.title
+        closes: false
+    }
+
     ScrollView {
         id: scroll
 
@@ -274,17 +281,13 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "placeSearchGo"
-            enabled: whatField.text.trim() !== "" && search.asks && search.step !== "asking" && search.step !== "making"
-            text: search.sioul.text("place-search-go")
-            highlighted: true
-            onClicked: search.ask()
-        }
-        Button {
-            text: search.sioul.text("ui-cancel")
-            onClicked: search.close()
-        }
+    footer: DialogFoot {
+        sioul: search.sioul
+        theme: search.theme
+        mainName: "placeSearchGo"
+        mainText: search.sioul.text("place-search-go")
+        mainEnabled: whatField.text.trim() !== "" && search.asks && search.step !== "asking" && search.step !== "making"
+        onAccepted: search.ask()
+        onRejected: search.close()
     }
 }

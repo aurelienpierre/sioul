@@ -128,6 +128,13 @@ SafeDialog {
             scroller.contentItem.contentY = Math.max(0, Math.min(item.mapToItem(steps, 0, 0).y - 8, steps.implicitHeight - scroller.height))
     }
 
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroller
 
@@ -457,27 +464,24 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "importGo"
+        mainText: dialog.sioul.text("import-go")
+        mainEnabled: dialog.state.step === "planned" && !dialog.edited && (dialog.state.count || 0) > 0
+        onAccepted: {
+            const problem = dialog.sioul.runContactsImport()
+            if (problem !== "")
+                dialog.sioul.status = problem
         }
+        onRejected: dialog.reject()
+
         Button {
             objectName: "importCheck"
             enabled: dialog.state.step === "read" || dialog.state.step === "planned" || dialog.state.step === "problem-plan"
             text: dialog.sioul.text("import-check")
             onClicked: dialog.count()
-        }
-        Button {
-            objectName: "importGo"
-            enabled: dialog.state.step === "planned" && !dialog.edited && (dialog.state.count || 0) > 0
-            highlighted: true
-            text: dialog.sioul.text("import-go")
-            onClicked: {
-                const problem = dialog.sioul.runContactsImport()
-                if (problem !== "")
-                    dialog.sioul.status = problem
-            }
         }
     }
 }

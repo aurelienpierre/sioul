@@ -121,64 +121,75 @@ SafeDialog {
     width: Math.min(460, (parent ? dialog.roomWidth : 460) - 2 * dialog.theme.gap)
     title: dialog.shown ? dialog.theme.plain(dialog.sioul.textWith("person-remove-title", "name", dialog.shown.name)) : ""
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        Label {
-            objectName: "personRemovePoints"
-            Layout.fillWidth: true
-            text: dialog.shown ? (dialog.counted.length > 0 ? dialog.sioul.textWith("person-remove-points", "name", dialog.shown.name) + " " + dialog.counted.join(", ") + "." : dialog.sioul.textWith("person-remove-nothing", "name", dialog.shown.name)) : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        RadioButton {
-            id: toMe
+    contentItem: ScrollView {
+        id: dialogScroll
 
-            objectName: "personRemoveToMe"
-            visible: dialog.handed
-            Layout.fillWidth: true
-            checked: true
-            text: dialog.sioul.text("person-remove-to-me")
-        }
-        RadioButton {
-            id: toNobody
+        contentWidth: availableWidth
+        clip: true
 
-            objectName: "personRemoveToNobody"
-            visible: dialog.handed
-            Layout.fillWidth: true
-            text: dialog.sioul.text("person-remove-to-nobody")
-        }
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("person-remove-stays")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: dialog.theme.muted
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+        ColumnLayout {
+            width: dialogScroll.availableWidth
+            spacing: 8
+
+            Label {
+                objectName: "personRemovePoints"
+                Layout.fillWidth: true
+                text: dialog.shown ? (dialog.counted.length > 0 ? dialog.sioul.textWith("person-remove-points", "name", dialog.shown.name) + " " + dialog.counted.join(", ") + "." : dialog.sioul.textWith("person-remove-nothing", "name", dialog.shown.name)) : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            RadioButton {
+                id: toMe
+
+                objectName: "personRemoveToMe"
+                visible: dialog.handed
+                Layout.fillWidth: true
+                checked: true
+                text: dialog.sioul.text("person-remove-to-me")
+            }
+            RadioButton {
+                id: toNobody
+
+                objectName: "personRemoveToNobody"
+                visible: dialog.handed
+                Layout.fillWidth: true
+                text: dialog.sioul.text("person-remove-to-nobody")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: dialog.sioul.text("person-remove-stays")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: dialog.theme.muted
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
-    footer: DialogButtonBox {
-        Button {
-            objectName: "personRemoveDo"
-            enabled: !dialog.removing
-            text: dialog.shown ? dialog.theme.plain(dialog.sioul.textWith("person-remove-do", "name", dialog.shown.name)) : ""
-            DialogButtonBox.buttonRole: DialogButtonBox.ApplyRole
-            onClicked: dialog.remove()
-        }
-        Button {
-            objectName: "personRemoveCancel"
-            text: dialog.sioul.text("ui-cancel")
-            highlighted: true
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "personRemoveDo"
+        cancelName: "personRemoveCancel"
+        mainEnabled: !dialog.removing
+        mainText: dialog.shown ? dialog.sioul.textWith("person-remove-do", "name", dialog.shown.name) : ""
+        cautious: true
+        onAccepted: dialog.remove()
+        onRejected: dialog.reject()
     }
 }

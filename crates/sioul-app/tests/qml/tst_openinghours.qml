@@ -784,6 +784,8 @@ Item {
             const holder = createTemporaryObject(lookupComponent, root, {})
             const office = { source: "service-public.gouv.fr", name: "Mairie - Exempleville", address: "Place de l'Exemple\n99999 Exempleville", phone: "+33 1 98 76 54 32", hours: "Mo-Fr 09:00-17:00; PH off", note: "", lines: ["Monday to Friday: 9:00–17:00"], source_name: "the directory" }
             const answered = () => {
+                // The foot's row places a button shown again at its next frame (DialogFoot.qml).
+                waitForRendering(holder.footer)
                 mouseClick(root.named(holder.footer, "openingHoursLookupGo"))
                 mock.hoursFound("/books/hall.vcf", JSON.stringify({ press: holder.press, found: [office], failed: [] }))
                 waitForRendering(holder.contentItem)

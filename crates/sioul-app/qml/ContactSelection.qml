@@ -307,6 +307,13 @@ ColumnLayout {
                 width: Math.min(520, ask.roomWidth - 2 * bar.theme.gap)
                 title: bar.sioul.text("batch-" + (ask.action === "group-add" ? "group-add" : ask.action === "group-remove" ? "group-remove" : ask.action))
 
+                header: DialogHead {
+                    sioul: bar.sioul
+                    theme: bar.theme
+                    title: ask.title
+                    closes: false
+                }
+
                 contentItem: ScrollView {
                     implicitHeight: Math.min(askColumn.implicitHeight, ask.roomHeight * 0.6)
                     contentWidth: availableWidth
@@ -468,18 +475,14 @@ ColumnLayout {
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: bar.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
-                    Button {
-                        objectName: "batchGo"
-                        enabled: ask.count > 0
-                        highlighted: true
-                        text: bar.sioul.text(ask.action === "delete" ? "batch-go-delete" : "batch-go")
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
+                footer: DialogFoot {
+                    sioul: bar.sioul
+                    theme: bar.theme
+                    mainName: "batchGo"
+                    mainEnabled: ask.count > 0
+                    mainText: bar.sioul.text(ask.action === "delete" ? "batch-go-delete" : "batch-go")
+                    onAccepted: ask.accept()
+                    onRejected: ask.reject()
                 }
 
                 onAccepted: {
