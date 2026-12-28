@@ -7,7 +7,8 @@
 //! the payment is stated at the top, and footers say things like "vous avez
 //! reçu ce message". A detection only proposes a budget line; nothing counts
 //! until a rule, or you, says so (docs/accounting.md). Newsletters, activity
-//! reports and shipping notices are not payments. The words looked for are
+//! reports and shipping notices are not payments: a subject that says a
+//! parcel (the rules' `kinds.parcel`) is read for no payment. The words looked for are
 //! the `payments` and `money` lists of the word packs in use, with your
 //! changes (`words::Payments`, docs/words.md).
 
@@ -79,13 +80,30 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
     if card.is_list {
         return None;
     }
+    let start: String = card.excerpt.chars().take(READ).collect();
+    let kind = kind_of(words, card, &start)?;
+    Some(read(words, card, kind, &start))
+}
+
+/// The kind a message's subject, then the top of its text (`start`), says.
+/// None for a subject about money that is no payment (`not_payments`), or
+/// one that says a parcel (`kinds.parcel`, as the rules' kinds read it): a
+/// shipping notice recaps the order's payment or links its invoice, and is
+/// no second payment nor a bill (data-loss brief 2, 28 December 2026). The
+/// text's top is never read for that veto: an order's confirmation often
+/// names its delivery. A bill read in the text alone, under a subject naming
+/// an order (`order_words`), is that order's invoice: an order, not a bill
+/// to pay.
+fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
     let subject = Indexed::new(fold(&card.subject));
-    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
+    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) || words.kinds.said_in(&card.subject, &words.kinds.parcel) {
         return None;
     }
-    let start: String = card.excerpt.chars().take(READ).collect();
-    let kind = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &Indexed::new(fold(&start))))?;
-    Some(read(words, card, kind, &start))
+    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| {
+        let kind = kind_in(words, &Indexed::new(fold(start)))?;
+        let an_order = words.payments.order_words.iter().any(|w| find_word(&subject, w, 0).is_some());
+        Some(if kind == PaymentKind::Bill && an_order { PaymentKind::Order } else { kind })
+    })
 }
 
 /// The kind alone of a list's message about money, read as `detect` reads
@@ -99,12 +117,8 @@ pub fn kind_of_list(words: &Words, card: &Card) -> Option<PaymentKind> {
     if !card.is_list {
         return None;
     }
-    let subject = Indexed::new(fold(&card.subject));
-    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
-        return None;
-    }
     let start: String = card.excerpt.chars().take(READ).collect();
-    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &Indexed::new(fold(&start))))
+    kind_of(words, card, &start)
 }
 
 /// The amount and the party, for a message known to be about money (a rule says so).
@@ -390,6 +404,41 @@ mod tests {
         assert_eq!((none.fee, none.net), (None, None));
         let order = detect(&card("Boutique <contact@shop.example>", "Commande FR1234 confirmée", "Frais de port 4,90 €\r\nTotal\r\n76,50€")).unwrap();
         assert_eq!((order.kind, order.fee), (PaymentKind::Order, None));
+    }
+
+    /// A parcel's notice is never a payment nor a bill (data-loss brief 2,
+    /// 28 December 2026): a subject that says a parcel (`kinds.parcel`)
+    /// vetoes what the recap below it says; an order's mail whose text links
+    /// its invoice is the order, not a bill to pay. Invented senders and
+    /// amounts, shaped as the mail that was misread.
+    #[test]
+    fn a_parcel_s_notice_is_never_a_payment() {
+        let words = crate::words::Words::builtin();
+        let shop = "Boutique <commandes@shop.example>";
+        for (subject, text) in [
+            ("La commande 123 vient d'être confiée au transporteur", "Votre paiement a bien été reçu.\r\nTotal 41,32 €"),
+            ("Une commande #FR1 est en transit", "Voir votre facture\r\nTotal 18,00 €"),
+            ("Votre commande a été envoyée", "Votre facture de 40,40 € est jointe."),
+            ("Atelier Photo | Votre commande a été envoyée", "Bonjour,\r\nvotre facture : 40,40 €"),
+            ("Your order #55 has been handed to the carrier", "Your payment has been received. Total €12.00"),
+            ("Order #55 in transit", "View your invoice. Total €12.00"),
+        ] {
+            let notice = card(shop, subject, text);
+            assert_eq!(super::detect(&words, &notice), None, "{subject}");
+            assert!(crate::wiring::message::kinds_in(&notice, None, false, &words).contains(&"parcel"), "{subject}: still a parcel for the rules");
+        }
+        // An order's own mail linking its invoice: the order, never a bill to pay.
+        let order = super::detect(&words, &card(shop, "Votre commande n°7000000001", "Merci pour votre commande.\r\nRetrouvez votre facture dans votre espace.\r\nTotal 59,90 €")).unwrap();
+        assert_eq!((order.kind, cents(&order)), (PaymentKind::Order, Some(5990)));
+        let invoice = super::detect(&words, &card(shop, "Facture de votre commande", "Votre facture est jointe à ce message.\r\nTotal 59,90 €")).unwrap();
+        assert_eq!(invoice.kind, PaymentKind::Order);
+        // Controls: what each said before.
+        let kind = |subject: &str, text: &str| super::detect(&words, &card(shop, subject, text)).map(|p| p.kind);
+        assert_eq!(kind("Commande FR1 confirmée", "Total 76,50 €"), Some(PaymentKind::Order));
+        assert_eq!(kind("Votre facture est disponible", "Votre facture d'un montant de 29,99 € est disponible."), Some(PaymentKind::Bill));
+        assert_eq!(kind("Paiement de votre commande", "Total 96,15 €"), Some(PaymentKind::Paid));
+        assert_eq!(kind("Votre commande n°12 : facture à régler avant le 5", "Montant à régler : 120,00 €"), Some(PaymentKind::Bill), "a bill its subject says stays a bill");
+        assert_eq!(kind("Your refund is on its way", "We have refunded €12.00 to your card."), Some(PaymentKind::Refund), "a refund « on its way » is no parcel");
     }
 
     #[test]

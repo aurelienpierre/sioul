@@ -342,7 +342,7 @@ pub fn phrase_in(words: &[String], phrase: &str) -> bool {
 }
 
 /// `phrase_in` with the phrase's words already made (`stems`).
-fn stems_in(words: &[String], wanted: &[String]) -> bool {
+pub(crate) fn stems_in(words: &[String], wanted: &[String]) -> bool {
     if wanted.is_empty() {
         return false;
     }

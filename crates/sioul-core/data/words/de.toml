@@ -198,3 +198,5 @@ common = [
 # A delivery report without its standard part, from a server's daemon or postmaster: the subjects servers write.
 [kinds]
 bounce = ["unzustellbar", "nicht zustellbar", "unzustellbare nachricht", "zustellung fehlgeschlagen", "nachricht konnte nicht zugestellt werden", "zustellungsfehler", "unzustellbare e-mail"]
+# A parcel: sent, handed to the carrier, on its way, delivered. A subject that says one is no payment (payments.rs).
+parcel = ["ihr paket", "paket wurde versandt", "bestellung versandt", "paket ist unterwegs", "bestellung ist unterwegs", "in zustellung", "paket wurde zugestellt", "sendung wurde zugestellt", "sendungsnummer", "an den paketdienst übergeben", "an den versanddienstleister übergeben"]

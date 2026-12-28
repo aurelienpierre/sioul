@@ -208,3 +208,5 @@ common = [
 # A delivery report without its standard part, from a server's daemon or postmaster: the subjects servers write.
 [kinds]
 bounce = ["no se puede entregar", "no entregado", "mensaje no entregado", "error de entrega", "entrega fallida", "no se pudo entregar", "devuelto al remitente"]
+# A parcel: sent, handed to the carrier, on its way, delivered. A subject that says one is no payment (payments.rs).
+parcel = ["tu paquete", "su paquete", "pedido ha sido enviado", "paquete ha sido enviado", "pedido enviado", "en reparto", "pedido ha sido entregado", "paquete ha sido entregado", "número de seguimiento", "entregado al transportista", "pedido en tránsito"]

@@ -545,6 +545,20 @@ impl KindWords {
         let lists = [&self.payment_refused, &self.sign_in_notice, &self.site_waits, &self.parcel, &self.renewal];
         self.made.get(lists.iter().map(|l| l.len()).sum(), || lists.iter().flat_map(|l| l.iter()).map(|w| (w.clone(), crate::wiring::message::stems(w))).collect())
     }
+
+    /// Whether `text` says one of `list`'s phrases, as the rules' kinds read
+    /// a subject (`wiring::message::kinds_in`): each phrase's words in any
+    /// order, a few words apart, accents and endings aside. What
+    /// `payments::detect` asks of a subject for a parcel (`parcel`): a
+    /// shipping notice is no payment.
+    pub fn said_in(&self, text: &str, list: &[String]) -> bool {
+        let words = crate::wiring::message::stems(text);
+        let stemmed = self.stems_of();
+        list.iter().any(|phrase| match stemmed.get(phrase) {
+            Some(wanted) => crate::wiring::message::stems_in(&words, wanted),
+            None => crate::wiring::message::phrase_in(&words, phrase),
+        })
+    }
 }
 
 /// Voicemail an operator sends by mail (`voicemail`).
