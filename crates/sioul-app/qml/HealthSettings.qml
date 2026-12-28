@@ -266,6 +266,29 @@ SafePopup {
                 }
             }
 
+            // Your watch (preset J.4 « Votre montre allège la journée »), once a reading came: its one
+            // choice, « Le dire seulement »; its switch is its row on the Rules page.
+            Section {
+                visible: panel.shown.readings_any === true
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                theme: panel.theme
+                title: panel.sioul.text("readings-title")
+
+                WrapCheckBox {
+                    objectName: "healthReadingSayOnly"
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("readings-say-only")
+                    checked: panel.shown.reading_say_only === true
+                    onToggled: {
+                        const problem = panel.sioul.setHealth("readings.say_only", String(checked))
+                        if (problem !== "")
+                            panel.sioul.status = problem
+                        panel.shown = Object.assign({}, panel.shown, { reading_say_only: checked })
+                    }
+                }
+            }
+
             Item {
                 Layout.preferredHeight: panel.theme.gap
             }

@@ -625,6 +625,10 @@ struct SettingsView {
     lists: Vec<serde_json::Value>,
     /// « Noter mes nuits et mes siestes » (`[sleep] noted`, the record of sleep).
     sleep_noted: bool,
+    /// A watch's reading came once: its section shows (a setting with nothing to set hides).
+    readings_any: bool,
+    /// « Le dire seulement », the preset J.4's one choice (`readings::SAY_ONLY`).
+    reading_say_only: bool,
 }
 
 /// Monday to Sunday, each day's list: ‹ and › go a day at a time without
@@ -861,6 +865,8 @@ pub(crate) fn settings_view() -> String {
         errands_list: errands_list(&health).unwrap_or_default(),
         lists: sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "local": c.account == sioul_core::vdir::LOCAL, "kept": c.kept(&config, tr()) })).collect(),
         sleep_noted: config.sleep.noted(),
+        readings_any: !sioul_core::readings::all_in(&sioul_core::readings::folder()).is_empty(),
+        reading_say_only: !sioul_core::readings::preset_of(&config).1,
     })
 }
 
@@ -4297,6 +4303,24 @@ pub(crate) fn set_setting(hours: &crate::hours::Hours, key: &str, value: &str) -
             if let Err(e) = sioul_core::config::set_value(&crate::backend::config_path(), "sleep.noted", &sioul_core::config::SettingValue::Bool(on)) {
                 eprintln!("sioul: sleep noted: {e}");
             }
+        });
+        return String::new();
+    }
+    if key == "readings.say_only" {
+        // The preset J.4's choice, in its own settings (`[presets.reading-lightens-day.params]`), one truth.
+        let on = value == "true";
+        crate::spawn_named("backend", move || {
+            let id = sioul_core::readings::LIGHTENS_DAY;
+            let mut set = sioul_core::wiring::call::preset_settings(&crate::backend::load_config(), id);
+            if on {
+                set.params.insert(sioul_core::readings::SAY_ONLY.to_string(), "true".to_string());
+            } else {
+                set.params.remove(sioul_core::readings::SAY_ONLY);
+            }
+            if let Err(e) = sioul_core::config::set_preset(&crate::backend::config_path(), id, &set) {
+                eprintln!("sioul: the watch's say only: {e}");
+            }
+            sioul_core::changes::said(sioul_core::changes::Kind::Rules);
         });
         return String::new();
     }
