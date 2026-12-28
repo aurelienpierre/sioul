@@ -549,13 +549,14 @@ pub(crate) fn before_exchange(hours: &crate::hours::Hours) {
     carry_history(hours, &root, &here, now);
     let java = java_file(rules::HELD);
     let Some(stamp) = crate::kept::stamp(&java).map(|(size, at)| (size, Some(at))) else { return };
-    let mut copied = COPIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if *copied == Some(stamp) {
+    // The lock held for the comparison alone, never across Java's reading nor the log's writing:
+    // two copying at once write each line once all the same (`carry_into`, under the log's lock).
+    if *COPIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) == Some(stamp) {
         return;
     }
     let region = sioul_core::reach::region(&load_config());
     match rules::carry_into(&rules::own_file(&root, rules::LOG, &here), &rules::held_of(&crate::kept::lines(&java).0), region, now) {
-        Ok(_) => *copied = Some(stamp),
+        Ok(_) => *COPIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(stamp),
         Err(e) => eprintln!("sioul: calls: {e}"),
     }
 }
@@ -2113,5 +2114,17 @@ mod tests {
         assert!(body[taken..listed].contains("\n    };\n"), "the guards dropped before the folders are listed");
         assert!(!body.contains("let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);\n    let mut letters"), "no guard kept across the function");
         assert!(body[listed..].contains("if read_with.as_ref() == Some(&words)"), "put back only for the same words");
+    }
+
+    /// Java's new calls copied into the log: `COPIED` held for the comparison and the store alone,
+    /// never across Java's reading nor the log's writing (`carry_into` writes each line once,
+    /// under the log's lock, two copying at once) (implementer 98).
+    #[test]
+    fn the_calls_copy_holds_its_lock_for_the_comparison_only() {
+        let source = include_str!("calls.rs");
+        let body = source.split("pub(crate) fn before_exchange(hours").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!body.contains("let mut copied = COPIED.lock()"), "no guard kept: {body}");
+        let (compared, carried, stored) = (body.find("if *COPIED.lock()").unwrap(), body.find("rules::carry_into(").unwrap(), body.rfind("*COPIED.lock()").unwrap());
+        assert!(compared < carried && carried < stored, "compared, carried, stored: {body}");
     }
 }

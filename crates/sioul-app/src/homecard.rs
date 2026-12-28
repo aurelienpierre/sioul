@@ -1467,10 +1467,11 @@ pub(crate) fn agenda_seen(hours: &crate::hours::Hours, removed: &BTreeSet<PathBu
 /// The events of today and the month to come, read from the calendars once,
 /// then again when the window read the agenda again or the day changed.
 fn agenda_input(now: &Zoned) -> Option<Arc<AgendaInput>> {
-    let mut kept = AGENDA.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // The lock held for the copy alone, never across the calendars' reading.
+    let kept = AGENDA.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let again = AGENDA_AGAIN.swap(false, Ordering::SeqCst);
-    if !again && let Some(input) = kept.as_ref().filter(|a| a.read_on == now.date()) {
-        return Some(Arc::clone(input));
+    if !again && let Some(input) = kept.filter(|a| a.read_on == now.date()) {
+        return Some(input);
     }
     let midnight = now.date().to_zoned(now.time_zone().clone()).ok()?.timestamp().as_second();
     let reach = midnight + (HORIZON_DAYS + 1) * 86_400 + 3_600;
@@ -1480,7 +1481,7 @@ fn agenda_input(now: &Zoned) -> Option<Arc<AgendaInput>> {
     let calendars = !sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).is_empty();
     let aside = sioul_core::overlaps::SetAside::load(&sioul_core::overlaps::SetAside::default_path());
     let input = Arc::new(AgendaInput { events, calendars, read_on: now.date(), aside, notices: None });
-    *kept = Some(Arc::clone(&input));
+    *AGENDA.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&input));
     Some(input)
 }
 
@@ -1503,17 +1504,18 @@ static DATES_READ: Mutex<Option<DatesRead>> = Mutex::new(None);
 /// went by (a paper or a contract changed meanwhile).
 fn dates_input(now: &Zoned, config: &Config, plan: &PlanInput, agenda: Option<&Arc<AgendaInput>>) -> Arc<Vec<Dated>> {
     let at = now.timestamp().as_second();
-    let mut kept = DATES_READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let same = |read: &&DatesRead| {
         read.day == now.date() && Arc::ptr_eq(&read.loaded, &plan.loaded) && read.agenda.as_ref().map(Arc::as_ptr) == agenda.map(Arc::as_ptr) && at - read.at < REWRITE_EVERY
     };
-    if let Some(read) = kept.as_ref().filter(same) {
-        return Arc::clone(&read.dates);
+    // The lock held for the comparison and the copy alone, never across the dates' reading.
+    let kept = DATES_READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().filter(same).map(|read| Arc::clone(&read.dates));
+    if let Some(dates) = kept {
+        return dates;
     }
     let zone = now.time_zone().clone();
     let occurrences = agenda.map_or(&[][..], |a| a.events.as_slice());
     let dates = Arc::new(dated::read_all(config, &plan.loaded.tasks, &crate::dated::events_on(occurrences, &zone), now.date(), &zone, tr()));
-    *kept = Some(DatesRead { at, day: now.date(), loaded: Arc::clone(&plan.loaded), agenda: agenda.cloned(), dates: Arc::clone(&dates) });
+    *DATES_READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(DatesRead { at, day: now.date(), loaded: Arc::clone(&plan.loaded), agenda: agenda.cloned(), dates: Arc::clone(&dates) });
     dates
 }
 
@@ -1696,14 +1698,14 @@ fn refresh(hours: &crate::hours::Hours, tell: bool) {
     let said = content(&card);
     let Ok(text) = serde_json::to_string(&card) else { return };
     let _writing = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut written = WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let changed = written.as_ref().is_none_or(|w| w.content != said);
+    // What was written last, compared, then stored once the card is: never held across the
+    // write (sealed by Java on a phone), which the window's minute (`tick`) would wait for.
+    let changed = WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_none_or(|w| w.content != said);
     if !write(&text) {
         return;
     }
     let first_ends = card.frames.first().map_or(0, |f| f.until / 1000);
-    *written = Some(Written { content: said, made: now.timestamp().as_second(), first_ends });
-    drop(written);
+    *WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Written { content: said, made: now.timestamp().as_second(), first_ends });
     if changed || tell {
         draw();
     }
@@ -3319,6 +3321,30 @@ mod tests {
             let kept = older.clone();
             assert!(!patch_mail(&mut older, &moment, &after));
             assert_eq!(older, kept);
+        }
+    }
+
+    /// The card's caches (`AGENDA`, `DATES_READ`, `WRITTEN`) are held for a copy or a store alone:
+    /// the calendars and the dates read, and the card written (sealed by Java on a phone), outside
+    /// their locks, so that the window's minute (`tick`, which reads `WRITTEN`) never waits for a
+    /// write (implementer 98).
+    #[test]
+    fn the_card_s_caches_hold_their_locks_for_copies_only() {
+        let source = include_str!("homecard.rs");
+        let body = |head: &str| source.split(head).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        for (head, cache, io) in [
+            ("fn agenda_input(now: &Zoned)", "AGENDA.lock()", "crate::pim::agenda_read("),
+            ("fn dates_input(now: &Zoned", "DATES_READ.lock()", "dated::read_all("),
+            ("\nfn refresh(hours: &crate::hours::Hours, tell: bool)", "WRITTEN.lock()", "write(&text)"),
+        ] {
+            let f = body(head);
+            assert!(!f.contains(&format!("let mut kept = {cache}")) && !f.contains(&format!("let mut written = {cache}")), "{head}: no guard kept: {f}");
+            let at = f.find(io).unwrap_or_else(|| panic!("{head}: {io}"));
+            let (before, after) = (f[..at].matches(cache).count(), f[at..].matches(cache).count());
+            assert!(before == 1 && after == 1, "{head}: copied before, stored after: {f}");
+            for line in f.lines().filter(|l| l.contains(cache)) {
+                assert!(line.trim_end().ends_with(';') || line.trim_end().ends_with(".clone();"), "{head}: one statement: {line}");
+            }
         }
     }
 }

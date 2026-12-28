@@ -10436,6 +10436,7 @@ fn stamp_below_in(path: &Path, meta: std::io::Result<crate::files::Metadata>, ou
 /// it stood (`Standing`); its time and until when the next may do nothing
 /// (the hour's tidying, this device's notes due again); its memory's two
 /// files as it wrote them; its own round and that file's size; what it said.
+#[derive(Clone)]
 struct Quiet {
     standing: Standing,
     at: i64,
@@ -10462,8 +10463,9 @@ static QUIET: std::sync::Mutex<BTreeMap<PathBuf, Quiet>> = std::sync::Mutex::new
 /// their stamps were: as they were, so every answer captured here before is
 /// in its records (`Outcome::looked`). Else none, and the exchange runs.
 fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Option<Outcome> {
-    let mut all = QUIET.lock().ok()?;
-    let quiet = all.get(sharing.memory)?;
+    // The lock held for the copy alone: the files are looked at outside it, and the entry
+    // left out only while it is still the one looked at (a newer exchange's kept).
+    let quiet = QUIET.lock().ok()?.get(sharing.memory)?.clone();
     let own_size = crate::files::metadata(round_file(sharing.folder, sharing.computer, quiet.round)).map_or(0, |m| m.len());
     let still = quiet.standing == *standing
         && (quiet.at..quiet.until).contains(&now_ms)
@@ -10471,7 +10473,11 @@ fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Opt
         && own_size == quiet.own_size
         && quiet.watched.iter().all(|(path, stamp)| stamp_at(path) == *stamp);
     if !still {
-        all.remove(sharing.memory);
+        if let Ok(mut all) = QUIET.lock()
+            && all.get(sharing.memory).is_some_and(|now| now.at == quiet.at && now.round == quiet.round && now.own == quiet.own)
+        {
+            all.remove(sharing.memory);
+        }
         return None;
     }
     #[cfg(test)]

@@ -2915,3 +2915,16 @@ fn tasks_in_the_background_wait_for_every_device_then_merge_task_by_task() {
     assert!(timelog::sessions_in(&on_phone).iter().all(|s| s.task != "laundry"), "a stretch is never a session");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The settled exchanges' memory (`QUIET`) is held for a copy alone: the files an exchange with
+/// nothing to do looks at (its round's size, its memory's stamps, the notes watched) are looked at
+/// outside the lock, and the entry is left out only while it is the one looked at (implementer 98).
+#[test]
+fn the_quiet_exchanges_memory_is_held_for_a_copy_only() {
+    let source = include_str!("share.rs");
+    let body = source.split("\nfn quiet(sharing: &Sharing").nth(1).unwrap().split("\n}\n").next().unwrap();
+    let copied = body.find("let quiet = QUIET.lock().ok()?.get(sharing.memory)?.clone();").expect("copied under the lock");
+    let looked = body.find("crate::files::metadata(").unwrap();
+    assert!(copied < looked && !body.contains("let mut all = QUIET.lock()"), "no guard kept across the files looked at: {body}");
+    assert!(body[looked..].contains("now.at == quiet.at && now.round == quiet.round"), "a newer entry never left out: {body}");
+}
