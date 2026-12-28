@@ -1802,8 +1802,9 @@ mod tests {
         // No line said on this phone: no calendar read, as before.
         assert!(busy_of(&config, &now).is_empty());
         // Read once per look, handed to the comparison and to the table.
-        let source = include_str!("calls.rs").split("#[cfg(test)]").next().unwrap();
-        let look = source.split("pub(crate) fn refresh(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        // The code above the tests' module (other items marked for the tests stand above it too).
+        let source = include_str!("calls.rs").split("#[cfg(test)]\nmod tests {").next().unwrap();
+        let look = source.split("pub(crate) fn refresh(").nth(1).expect("the look, above the tests").split("\n}\n").next().unwrap();
         assert_eq!(look.matches("busy_of(").count(), 1, "{look}");
         assert!(look.contains("inputs(&config, &at, &busy)") && look.contains("make_with(hours, &config, &switch, &at, &busy)"), "{look}");
     }
