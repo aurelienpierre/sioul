@@ -788,6 +788,10 @@ Item {
             const dialog = form.now()
             dialog.ask({ id: "p-lea", name: "Léa", partner: false })
             tryVerify(() => dialog.opened, 2000)
+            // Its foot's buttons inside the dialog, on both edges (review 96 R96-4).
+            waitForRendering(dialog.footer)
+            for (const b of [findChild(dialog.footer, "personEndCancel"), findChild(dialog.footer, "personEndSave")])
+                verify(b.mapToItem(dialog.footer, 0, 0).x >= 0 && b.mapToItem(dialog.footer, b.width, 0).x <= dialog.footer.width + 0.5, b.objectName + " inside the dialog")
             findChild(dialog, "personEndDay").date = "2026-12-01"
             const save = findChild(dialog, "personEndSave")
             save.clicked()

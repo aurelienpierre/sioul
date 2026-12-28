@@ -1416,6 +1416,10 @@ Item {
             page.folderAct("delete", "work/INBOX.Bills")
             const deleting = page.folderDeleteAsk.now()
             tryVerify(() => deleting.opened)
+            // Its foot's buttons inside the dialog, on both edges (review 96 R96-4).
+            waitForRendering(deleting.footer)
+            for (const b of [find(deleting.footer, "dialogCancel"), find(deleting.footer, "dialogMain")])
+                verify(b.mapToItem(deleting.footer, 0, 0).x >= 0 && b.mapToItem(deleting.footer, b.width, 0).x <= deleting.footer.width + 0.5, b.objectName + " inside the dialog")
             compare(deleting.contentItem.contentChildren[0].text, "folder-delete-ask")
             compare(mock.folderActs, [])
             deleting.accept()

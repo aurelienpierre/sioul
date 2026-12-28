@@ -297,6 +297,10 @@ Item {
             sent.clicked()
             compare(mock.saved.length, 1, "saved before it is marked")
             tryVerify(() => editor.sentForm.opened)
+            // Its foot's buttons inside the dialog, on both edges (review 96 R96-4).
+            waitForRendering(editor.sentForm.footer)
+            for (const b of [findChild(editor.sentForm.footer, "dialogCancel"), findChild(editor.sentForm.footer, "letterSentConfirm")])
+                verify(b.mapToItem(editor.sentForm.footer, 0, 0).x >= 0 && b.mapToItem(editor.sentForm.footer, b.width, 0).x <= editor.sentForm.footer.width + 0.5, b.objectName + " inside the dialog")
             const form = editor.sentForm.contentItem
             findChild(form, "letterSentHow").currentIndex = 1
             findChild(form, "letterSentTracking").text = "1A23456"
