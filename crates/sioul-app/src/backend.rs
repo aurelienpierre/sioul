@@ -4702,6 +4702,9 @@ pub(crate) struct Shared {
     /// How many turns each template had, by UID (`work::template_uses`), kept by the
     /// plan's job for the new-task line's offers (TODO 15z).
     pub(crate) template_uses: Mutex<BTreeMap<String, usize>>,
+    /// A pass of your rules over tasks and events runs (`arrivals::items_tick`):
+    /// one at a time, the next minute's waits for none.
+    pub(crate) items_pass: std::sync::atomic::AtomicBool,
     /// Settings ▸ Extensions' choices of a calendar, an address book or a
     /// task list, made off the window's thread one after the other
     /// (`extensions::Choices`).

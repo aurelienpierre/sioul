@@ -185,14 +185,37 @@ fn items_rules(engine: &Engine) -> bool {
     !sioul_core::wiring::items::watched(engine.rules.running().chain(&presets)).is_empty()
 }
 
-/// One items pass at a time in the window.
-static ITEMS: Mutex<bool> = Mutex::new(false);
-
 /// The window's minute: your rules about tasks and events over every task
-/// and event this device has (`Engine::on_items`), off the window's thread,
-/// one pass at a time; what they did said in the status line with Undo.
-/// Nothing when no such rule runs.
+/// and event this device has (`Engine::on_items`), one pass at a time; what
+/// they did said in the status line with Undo. Nothing when no such rule
+/// runs. All of it on the pass's own thread, the settings, the rules and the
+/// tasks' and events' stamps included (review 91: about 1,300 file checks a
+/// minute on the window's thread): here only the mark that a pass runs
+/// (`Shared::items_pass`, memory).
 pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
+    if shared.items_pass.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("arrivals", move || {
+        // The mark taken off however the pass ends, a panic included.
+        let _free = PassFree(Arc::clone(&shared));
+        items_pass(&qt, &shared);
+    });
+}
+
+/// Takes `Shared::items_pass` off when dropped.
+struct PassFree(Arc<Shared>);
+
+impl Drop for PassFree {
+    fn drop(&mut self) {
+        self.0.items_pass.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// `items_tick`'s pass, on its thread: nothing when no rule watches tasks
+/// and events, or when none changed and no quarter of an hour went by.
+fn items_pass(qt: &QtThread, shared: &Arc<Shared>) {
     let config = load_config();
     let device = device();
     let mut rules = sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default();
@@ -205,40 +228,27 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
     if !sioul_core::wiring::items::worth_a_pass(&sioul_core::wiring::items::Memory::path(), sioul_core::zone::now().timestamp().as_second()) {
         return;
     }
-    {
-        let Ok(mut busy) = ITEMS.lock() else { return };
-        if *busy {
-            return;
-        }
-        *busy = true;
+    let mut engine = Engine::here(&config, &device, &sioul_core::zone::now());
+    engine.tells_here = keeps_notices();
+    // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
+    engine.scan = Box::new(scan);
+    engine.can_scan = can_scan();
+    let (moment_config, moment_hours) = (config.clone(), shared.hours.clone());
+    engine.moment = Box::new(move |notice: &Notice| moment(&moment_hours, &moment_config, notice));
+    engine.reread = Box::new(with_texts);
+    // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
+    engine.local_pull = crate::share::local_pull();
+    let uids: BTreeSet<String> = crate::work::loaded_known(shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
+    engine.known = Box::new(move |uid: &str| uids.contains(uid));
+    let out = engine.on_items_here(tr());
+    if !out.is_empty() {
+        said(qt, shared, &out, &device);
     }
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("arrivals", move || {
-        let mut engine = Engine::here(&config, &device, &sioul_core::zone::now());
-        engine.tells_here = keeps_notices();
-        // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
-        engine.scan = Box::new(scan);
-        engine.can_scan = can_scan();
-        let (moment_config, moment_hours) = (config.clone(), shared.hours.clone());
-        engine.moment = Box::new(move |notice: &Notice| moment(&moment_hours, &moment_config, notice));
-        engine.reread = Box::new(with_texts);
-        // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
-        engine.local_pull = crate::share::local_pull();
-        let uids: BTreeSet<String> = crate::work::loaded_known(&shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
-        engine.known = Box::new(move |uid: &str| uids.contains(uid));
-        let out = engine.on_items_here(tr());
-        if !out.is_empty() {
-            said(&qt, &shared, &out, &device);
-        }
-        // Public services' hours: what the rules' presets wait for, asked now (this thread is not the window's).
-        let stepped = crate::publichours::step(&config);
-        if let Some(line) = crate::publichours::first_line(&stepped) {
-            crate::backend::tell(&qt, &shared, line);
-        }
-        if let Ok(mut busy) = ITEMS.lock() {
-            *busy = false;
-        }
-    });
+    // Public services' hours: what the rules' presets wait for, asked now (this thread is not the window's).
+    let stepped = crate::publichours::step(&config);
+    if let Some(line) = crate::publichours::first_line(&stepped) {
+        crate::backend::tell(qt, shared, line);
+    }
 }
 
 /// A file a site offered, placed where you said (`downloads::done`): the
@@ -420,5 +430,48 @@ mod tests {
         assert!(split < body.find("lines.splice(0..0, done.iter()").unwrap(), "set apart before their lines are said");
         assert!(body.contains("for account in &quiet_accounts {\n        crate::pim::nudge(shared, account);"), "their accounts nudged");
         assert!(body.contains("if !quiet.is_empty() {\n            crate::work::show_work(qt, shared);"), "the tasks shown again");
+    }
+
+    /// Review 91: the window's minute reads nothing for the rules' pass over
+    /// tasks and events. `items_tick` only marks that a pass runs and starts
+    /// its thread; the settings, the rules and the stamps are read there.
+    #[test]
+    fn the_items_pass_reads_nothing_on_the_window_s_thread() {
+        let source = include_str!("arrivals.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n}\n").next().unwrap().to_string();
+        let tick = body("pub(crate) fn items_tick(");
+        let spawn = tick.find("crate::spawn_named(\"arrivals\"").expect("its own thread");
+        assert!(tick.find("items_pass.swap(true").unwrap() < spawn, "the mark first, in memory");
+        for read in ["load_config(", "device()", "Rules::load(", "worth_a_pass(", "presets_on(", "loaded_known("] {
+            assert!(!tick[..spawn].contains(read), "{read} before the thread");
+        }
+        assert!(tick[spawn..].contains("items_pass(&qt, &shared)") && tick[spawn..].find("PassFree(").unwrap() < tick[spawn..].find("items_pass(&qt").unwrap(), "the pass on the thread, its mark freed whatever happens");
+        let pass = body("fn items_pass(");
+        for read in ["load_config(", "Rules::load(", "worth_a_pass("] {
+            assert!(pass.contains(read), "{read} in the pass");
+        }
+        let code = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(!code.contains("static ITEMS"), "no process-wide mark: it lives in Shared");
+    }
+
+    /// The mark of a running pass is taken off when the pass ends, and when
+    /// it panics: a pass that failed never stops the next minutes' passes.
+    #[test]
+    fn a_pass_that_panics_frees_its_mark() {
+        let shared = std::sync::Arc::new(crate::backend::Shared::default());
+        assert!(!shared.items_pass.swap(true, std::sync::atomic::Ordering::AcqRel), "free at first");
+        {
+            let _free = super::PassFree(std::sync::Arc::clone(&shared));
+            assert!(shared.items_pass.load(std::sync::atomic::Ordering::Acquire), "held while it runs");
+        }
+        assert!(!shared.items_pass.load(std::sync::atomic::Ordering::Acquire), "freed at its end");
+        shared.items_pass.store(true, std::sync::atomic::Ordering::Release);
+        let held = std::sync::Arc::clone(&shared);
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _free = super::PassFree(held);
+            panic!("a pass that fails");
+        }));
+        assert!(ran.is_err());
+        assert!(!shared.items_pass.load(std::sync::atomic::Ordering::Acquire), "freed after a panic");
     }
 }
