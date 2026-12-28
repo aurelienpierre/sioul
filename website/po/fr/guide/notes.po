@@ -169,8 +169,8 @@ msgstr "Une note s’ouvre pour être lue. Ses liens se suivent d’un clic, où
 
 #. item
 #: docs/guide/notes.md:60
-msgid "**Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read** goes back to reading, the note saved."
-msgstr "**Modifier** passe à l’écriture, en Markdown ; **Enregistrer** (ou Ctrl+S) garde le texte. **Lire** revient à la lecture, la note enregistrée."
+msgid "**Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read**, Ctrl+Enter or Escape goes back to reading, the note saved; F2 or Enter on the note writes again."
+msgstr "**Modifier** passe à l’écriture, en Markdown ; **Enregistrer** (ou Ctrl+S) garde le texte. **Lire**, Ctrl+Entrée ou Échap revient à la lecture, la note enregistrée ; F2 ou Entrée sur la note la fait écrire de nouveau."
 
 #. item
 #: docs/guide/notes.md:61

@@ -178,7 +178,7 @@ One press on a dose, in the Day, the Week, What comes or Tasks ▸ The day, open
 
 Today's doses wait a moment, "Reading what your devices said…", until Sioul has read what your devices know: a dose taken never shows as open. A dose of a day to come says why it waits for its day, with nothing to press.
 
-With a keyboard, once you clicked the timeline: Up and Down go from thing to thing and show its times, Enter opens it, Ctrl+E opens its form, Page Up and Page Down go to the day or the week before and after, and Ctrl and + or Ctrl and − zoom. Left and Right show the **+** of a new event there; the arrows then move it by a quarter of an hour or a day, Enter makes it, and Escape hides it.
+With a keyboard, once you clicked the timeline: Up and Down go from thing to thing and show its times, Enter opens it, Ctrl+E opens its form, Page Up and Page Down go to the day or the week before and after, Home to today, and Ctrl and + or Ctrl and − zoom. Left and Right show the **+** of a new event there; the arrows then move it by a quarter of an hour or a day, Enter makes it, and Escape hides it.
 
 ### A new event from the timeline {#new-from-the-timeline}
 
@@ -200,7 +200,7 @@ Let go, and it is saved; an event is sent to your calendar server. Your plan lay
 - **A meeting you organise** moves too, once you answer **Move** to "Moving it tells every guest"; your server or a draft tells them ([Inviting people](#inviting-people)).
 - **A calendar you can only read**, a meeting someone else organises (its organiser's server would tell every guest), whole-day events and doses do not move. Dragged, they say why in the status line.
 - **With a mouse**: press and drag; the wheel scrolls. **On a touch screen**: hold the thing until it lifts, then slide it; a plain swipe scrolls. Held and let go without moving, it opens its menu, and its two grips show at its edges: slide a grip to change its start or its end.
-- **With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end; it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same.
+- **With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end, Alt+Left and Alt+Right by a day; it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same.
 - Only within the hours shown; further, use **Edit**.
 - If you would now be in two places, it stands beside the other, a thin bracket joining them, and its card says so ([Two events at once](#two-events-at-once)).
 

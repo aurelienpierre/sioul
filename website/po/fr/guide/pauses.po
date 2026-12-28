@@ -70,8 +70,8 @@ msgstr "À son pied, une fois : « Ce que vous dites ici vaut sur tous vos a
 
 #. paragraph
 #: docs/guide/pauses.md:23
-msgid "The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card; Escape closes it and gives the door the focus back. No letter key anywhere."
-msgstr "La touche Tab atteint la porte, puis les autres boutons de la ligne, puis **C’est trop**. Entrée, Espace ou la flèche vers le bas ouvre la carte ; Échap la ferme et rend la main à la porte. Aucune touche de lettre nulle part."
+msgid "The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card, and F8 opens it from anywhere; Escape closes it and gives the door the focus back. No letter key anywhere."
+msgstr "La touche Tab atteint la porte, puis les autres boutons de la ligne, puis **C’est trop**. Entrée, Espace ou la flèche vers le bas ouvre la carte, et F8 l’ouvre de partout ; Échap la ferme et rend la main à la porte. Aucune touche de lettre nulle part."
 
 #. heading
 #: docs/guide/pauses.md:25

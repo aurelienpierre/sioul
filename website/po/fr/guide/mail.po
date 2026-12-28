@@ -383,8 +383,8 @@ msgstr "Une sélection prend la place de la ligne de l’en-tête, à la même h
 
 #. item
 #: docs/guide/mail.md:123
-msgid "++ctrl++ + click adds a message to the selection or takes it out; ++shift++ + click takes everything since the last one clicked; ++ctrl+a++ takes all; ++escape++ none. On a touch screen, a long press opens a message's menu: **Select**, then a tap chooses more, or leaves one."
-msgstr "++ctrl++ + clic ajoute un courriel à la sélection ou l’en retire ; ++\"Maj\"++ + clic prend tout depuis le dernier cliqué ; ++ctrl+a++ prend tout ; ++\"Échap\"++, rien. Sur un écran tactile, un appui long ouvre le menu d’un courriel : **Sélectionner**, puis un toucher en choisit d’autres, ou en retire un."
+msgid "++ctrl++ + click adds a message to the selection or takes it out; ++shift++ + click takes everything since the last one clicked; ++ctrl+a++ takes all; ++escape++ none. From the keyboard, ++ctrl+space++ picks the row the keyboard is on, ++shift+up++ and ++shift+down++ pick from row to row, and ++delete++ puts the row the keyboard is on in the trash, with **Undo**. On a touch screen, a long press opens a message's menu: **Select**, then a tap chooses more, or leaves one."
+msgstr "++ctrl++ + clic ajoute un courriel à la sélection ou l’en retire ; ++\"Maj\"++ + clic prend tout depuis le dernier cliqué ; ++ctrl+a++ prend tout ; ++\"Échap\"++, rien. Au clavier, ++ctrl+space++ prend la ligne où est le clavier, ++\"Maj\"+up++ et ++\"Maj\"+down++ prennent de ligne en ligne, et ++delete++ met à la corbeille la ligne où est le clavier, avec **Défaire**. Sur un écran tactile, un appui long ouvre le menu d’un courriel : **Sélectionner**, puis un toucher en choisit d’autres, ou en retire un."
 
 #. item
 #: docs/guide/mail.md:124
@@ -398,8 +398,8 @@ msgstr "**Glissez-les** sur n’importe quel dossier de n’importe quelle adres
 
 #. item
 #: docs/guide/mail.md:126
-msgid "**Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen."
-msgstr "**Déplacer vers…**, dans la barre ou dans le menu d’un courriel (clic droit, ⋮, ou la touche Menu), fait de même au clavier, et sur un écran tactile."
+msgid "**Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen; ++alt+right++ or ++alt+left++ on a message opens it on the folder used last, and Enter moves it."
+msgstr "**Déplacer vers…**, dans la barre ou dans le menu d’un courriel (clic droit, ⋮, ou la touche Menu), fait de même au clavier, et sur un écran tactile ; ++alt+right++ ou ++alt+left++ sur un courriel l’ouvre sur le dossier utilisé en dernier, et Entrée le déplace."
 
 #. paragraph
 #: docs/guide/mail.md:129

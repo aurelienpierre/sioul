@@ -261,6 +261,10 @@ What an AI agent you connect with `sioul mcp` may read and change, on one page. 
 
 See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
 
+## Keys {#keys}
+
+Every action with its key, by where it acts, each with **Change**, **Remove** and **Back to the usual**; the actions that come without a key, yours to give. Your keys travel with your settings, sealed. [Your own keys](first-steps.md#your-own-keys)
+
 ## Voice {#voice}
 
 Each device's own voices and engines: **Read aloud** (a voice per language you read, **Listen**, **Other engines…**, the pace, and on a phone the Play button of a headset or a car), **Transcribe** (off until you turn it on, the engines per language, **Settle with the online assistant**). Nothing is downloaded until you press **Download**. [Voice: reading aloud and writing down](voice.md#set-it-up)

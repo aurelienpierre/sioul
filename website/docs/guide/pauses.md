@@ -20,7 +20,7 @@ A click or a tap on the status line's door opens the card **Now**. In order:
 - On a phone, **Sounds…**, which have no room in its line.
 - At its foot, once: "What you say here holds on all your devices." (or, on a device that does not share the time, that it holds for it alone), and **?** for what comes first.
 
-The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card; Escape closes it and gives the door the focus back. No letter key anywhere.
+The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card, and F8 opens it from anywhere; Escape closes it and gives the door the focus back. No letter key anywhere.
 
 ### What comes first {#what-comes-first}
 

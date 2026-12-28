@@ -120,10 +120,10 @@ Choosing the state already shown moves a message that is not yet in its folder (
 ### Several at once {#several-at-once}
 
 - A selection takes the place of the head's line, at the same height: how many are chosen, **Select all**, then **Mark as read**, **Archive**, **Delete**, **Move to…**, **Category** and **State ▾** (**Legitimate**, **Forged**, **Spam**, each row as its own menu says it), and ✕ to let go.
-- ++ctrl++ + click adds a message to the selection or takes it out; ++shift++ + click takes everything since the last one clicked; ++ctrl+a++ takes all; ++escape++ none. On a touch screen, a long press opens a message's menu: **Select**, then a tap chooses more, or leaves one.
+- ++ctrl++ + click adds a message to the selection or takes it out; ++shift++ + click takes everything since the last one clicked; ++ctrl+a++ takes all; ++escape++ none. From the keyboard, ++ctrl+space++ picks the row the keyboard is on, ++shift+up++ and ++shift+down++ pick from row to row, and ++delete++ puts the row the keyboard is on in the trash, with **Undo**. On a touch screen, a long press opens a message's menu: **Select**, then a tap chooses more, or leaves one.
 - A bar then marks them read, archives, deletes or moves them, under one **Undo**, however many there are.
 - **Drag** them onto any folder of any address, with a mouse or a touchpad: the folder under the pointer is outlined. From a search's results too, which is how a busy inbox is sorted: the folders come back in the search's place while you drag. Into another address, a message is taken off the first one only once the second server has it.
-- **Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen.
+- **Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen; ++alt+right++ or ++alt+left++ on a message opens it on the folder used last, and Enter moves it.
 
 <figure markdown="span">
   [![The results of a search, all seven chosen, held over the folders: the folders are back on the left in the search's place, Archive outlined under the label "7 messages"; on the right, Results, "Mail from …no-reply…, arrived after 6 December.", "7 messages." and the seven messages, each shaded as chosen, with where it is and its ⋮.](../assets/screens/mail-search-drag.png){ loading=lazy }](../assets/screens/mail-search-drag.png "Open the picture at full size")

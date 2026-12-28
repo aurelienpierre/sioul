@@ -57,7 +57,7 @@ No filing is asked of you.
 
 A note opens to be read. Its links are followed with a click, wherever they lead: another note, a task, a message, an event, a contact, a web page.
 
-- **Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read** goes back to reading, the note saved.
+- **Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read**, Ctrl+Enter or Escape goes back to reading, the note saved; F2 or Enter on the note writes again.
 - While you read, a selection made with the mouse or a finger stays within one paragraph, list item, table or block of code. **Ctrl+A** selects the whole note, and **Ctrl+C** then copies its whole text, in Markdown.
 - `[[Another note]]` links to a note by its name, wherever it is in the folder. Markdown links, `#tags` and the properties at the top of a note work too.
 - A note's tags show under its path, at the top of the note, each with its icon and its colour if you gave it one: Notes ⚙ lists your notes' tags, each with **Icon and colour…**. Notes keep their own tags: a note's "admin" and a task's category "admin" each have their own look.
