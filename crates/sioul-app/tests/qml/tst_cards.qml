@@ -4070,6 +4070,23 @@ Item {
             const before = mock.calls.length
             back.clicked()
             compare(mock.calls.slice(before).filter(c => c.what === "bringBack").map(c => c.uid).join(" "), "early")
+            // Review 98 R98-4: rows given their list's acts ask through them, all of them through
+            // the same one, never one of their own; its answer said even once the row is gone.
+            const asks = []
+            const listActs = { act: (name, args, door, then) => asks.push({ what: name + " " + args.uid, then: then }) }
+            const one = createTemporaryObject(taskRowComponent, root, { task: task, width: 600, actsOff: listActs })
+            const two = createTemporaryObject(taskRowComponent, root, { task: Object.assign({}, task, { uid: "later" }), width: 600, actsOff: listActs })
+            const asked = mock.calls.length
+            root.find(one, "taskRowBringBack").clicked()
+            root.find(two, "taskRowBringBack").clicked()
+            compare(asks.map(a => a.what), ["bring-back early", "bring-back later"], "through the list's one")
+            compare(mock.calls.length, asked, "no door of its own")
+            one.destroy()
+            wait(20)
+            mock.status = ""
+            asks[0].then({ error: "Not brought back." })
+            compare(mock.status, "Not brought back.", "said after its row went")
+            mock.status = ""
             const done = createTemporaryObject(taskRowComponent, root, { task: Object.assign({}, task, { status: "completed", set_aside: "", done_on: "Done Thursday 29 October" }), width: 600 })
             verify(!root.find(done, "taskRowBringBack"), "done: nothing to bring back, nothing made")
             const read = createTemporaryObject(taskRowComponent, root, { task: Object.assign({}, task, { read_only: true }), width: 600 })

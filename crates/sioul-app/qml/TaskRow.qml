@@ -25,10 +25,10 @@ ItemDelegate {
     required property var theme
     // For the circle's name, said by screen readers in words.
     property var sioul: null
-    // Acts whose answer the row waits for, made off the window's thread (ActsOff.qml).
-    readonly property ActsOff actsOff: ActsOff {
-        sioul: row.sioul
-    }
+    // Acts whose answer the row waits for, made off the window's thread (ActsOff.qml): its
+    // list's one, shared by every row (review 98 R98-4), so that an answer outlives a row made
+    // anew; a row given none (a step on a task's card, a test) makes its own at Bring back.
+    property var actsOff: null
     // Its details are open in the panel: the row is highlighted.
     property bool selected: false
     // Tighter, its words on one line: on the board, on a phone.
@@ -382,7 +382,18 @@ ItemDelegate {
                 visible: active
                 Layout.fillWidth: true
                 sourceComponent: RowLayout {
+                    id: aside
+
+                    // The list's acts, else its own, made at the first press (Bring back shows here alone).
+                    readonly property var actsOff: row.actsOff !== null ? row.actsOff : aside.own
+                    property var own: null
+
                     spacing: 8
+                    Component {
+                        id: ownActs
+
+                        ActsOff {}
+                    }
                     Label {
                         Layout.fillWidth: true
                         text: row.task.set_aside || ""
@@ -397,10 +408,13 @@ ItemDelegate {
                         flat: true
                         text: row.sioul ? row.sioul.text("appointment-bring-back") : ""
                         onClicked: {
-                            const uid = row.task.uid
-                            row.actsOff.act("bring-back", { uid: uid }, () => row.sioul.bringBack(uid), answer => {
+                            const uid = row.task.uid, sioul = row.sioul
+                            if (aside.actsOff === null)
+                                aside.own = ownActs.createObject(aside, { sioul: sioul })
+                            // Its answer said even when the row was made anew meanwhile.
+                            aside.actsOff.act("bring-back", { uid: uid }, () => row.sioul.bringBack(uid), answer => {
                                 if (answer.error)
-                                    row.sioul.status = answer.error
+                                    sioul.status = answer.error
                             })
                         }
                     }

@@ -15684,6 +15684,14 @@ mod tests {
         }
         let acts = include_str!("../qml/ActsOff.qml");
         assert!(acts.contains("typeof acts.sioul.actOff !== \"function\"") && acts.contains("acts.sioul.actOff(token, name"), "{acts}");
+        // Review 98 R98-4: one ActsOff for the task list, handed to each row; a row given none
+        // makes its own only at Bring back, never one per row.
+        let row = include_str!("../qml/TaskRow.qml");
+        assert!(row.contains("    property var actsOff: null") && !row.contains("ActsOff {\n        sioul: row.sioul"), "no ActsOff per row");
+        assert!(row.find("aside.own = ownActs.createObject(aside").is_some_and(|at| at < row.find("aside.actsOff.act(\"bring-back\"").unwrap()), "its own made at the press alone");
+        let list = include_str!("../qml/TasksPage.qml");
+        assert_eq!(list.matches("readonly property ActsOff taskActs: ActsOff {").count(), 1, "one for the page");
+        assert_eq!(list.matches("actsOff: page.taskActs").count(), list.matches("TaskRow {").count(), "handed to every row of the page");
     }
 
     /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by

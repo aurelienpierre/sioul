@@ -32,6 +32,11 @@ Item {
     // task by its UID and its writer reads the task's file as it is now, saying so when the
     // task is gone; a card opens from the store.
     readonly property bool kept: page.shown !== null && page.shown.kept === true
+    // The acts a row waits for (a step brought back), off the window's thread (ActsOff.qml):
+    // one for every row of the page, never one per row (review 98 R98-4).
+    readonly property ActsOff taskActs: ActsOff {
+        sioul: page.sioul
+    }
 
     function takeShown() {
         if (page.visible)
@@ -1300,6 +1305,7 @@ Item {
                                     task: page.shown && page.shown.now.rest ? page.shown.now.rest : ({ uid: "", title: "", status: "", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: true, has_steps: false })
                                     theme: page.theme
                                     sioul: page.sioul
+                                    actsOff: page.taskActs
                                     compact: true
                                     onOpen: uid => page.open(uid)
                                     onMenu: task => taskMenu.now().show(task)
@@ -1320,6 +1326,7 @@ Item {
                                     task: page.shown && page.shown.now.then ? page.shown.now.then : ({ uid: "", title: "", status: "", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: true, has_steps: false })
                                     theme: page.theme
                                     sioul: page.sioul
+                                    actsOff: page.taskActs
                                     compact: true
                                     onOpen: uid => page.open(uid)
                                     onMenu: task => taskMenu.now().show(task)
@@ -1376,6 +1383,7 @@ Item {
                                                 task: modelData
                                                 theme: page.theme
                                                 sioul: page.sioul
+                                                actsOff: page.taskActs
                                                 compact: true
                                                 selected: page.opened === modelData.uid
                                                 onOpen: uid => page.open(uid)
@@ -1551,6 +1559,7 @@ Item {
                                             task: modelData
                                             theme: page.theme
                                             sioul: page.sioul
+                                            actsOff: page.taskActs
                                             depth: modelData.depth
                                             folds: true
                                             selected: page.opened === modelData.uid
@@ -1708,6 +1717,7 @@ Item {
                                                             task: holder.modelData
                                                             theme: page.theme
                                                             sioul: page.sioul
+                                                            actsOff: page.taskActs
                                                             compact: true
                                                             folds: true
                                                             selected: page.opened === holder.modelData.uid
