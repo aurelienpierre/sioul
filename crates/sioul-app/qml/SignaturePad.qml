@@ -45,6 +45,14 @@ SafeDialog {
     width: Math.min(640, (parent ? pad.roomWidth : 640) - 2 * pad.theme.gap)
     title: pad.sioul.text("signature-draw-title")
 
+    // The canvas takes every drag: the body does not scroll, the frame's head and foot hold.
+    header: DialogHead {
+        sioul: pad.sioul
+        theme: pad.theme
+        title: pad.title
+        closes: false
+    }
+
     contentItem: ColumnLayout {
         spacing: 8
 
@@ -128,36 +136,28 @@ SafeDialog {
             font.pixelSize: 12
             color: pad.theme.muted
         }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+    }
 
-            Button {
-                objectName: "signatureClear"
-                flat: true
-                icon.name: "edit-clear"
-                icon.color: pad.theme.text
-                text: pad.sioul.text("signature-clear")
-                enabled: pad.drawn
-                onClicked: pad.clear()
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
-                text: pad.sioul.text("ui-cancel")
-                onClicked: pad.close()
-            }
-            Button {
-                objectName: "signatureUse"
-                highlighted: true
-                enabled: pad.drawn
-                text: pad.sioul.text("signature-use")
-                onClicked: {
-                    pad.used(canvas.toDataURL("image/png"))
-                    pad.close()
-                }
-            }
+    footer: DialogFoot {
+        sioul: pad.sioul
+        theme: pad.theme
+        mainName: "signatureUse"
+        mainEnabled: pad.drawn
+        mainText: pad.sioul.text("signature-use")
+        onAccepted: {
+            pad.used(canvas.toDataURL("image/png"))
+            pad.close()
+        }
+        onRejected: pad.close()
+
+        Button {
+            objectName: "signatureClear"
+            flat: true
+            icon.name: "edit-clear"
+            icon.color: pad.theme.text
+            text: pad.sioul.text("signature-clear")
+            enabled: pad.drawn
+            onClicked: pad.clear()
         }
     }
 }

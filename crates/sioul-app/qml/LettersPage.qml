@@ -552,83 +552,82 @@ Item {
         modal: true
         width: Math.min(480, (parent ? moveDialog.roomWidth : 480) - 2 * page.theme.gap)
 
-        contentItem: ColumnLayout {
-            spacing: 8
+        contentItem: ScrollView {
+            id: moveDialogScroll
 
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("letters-move-state")
-                font.weight: Font.DemiBold
-                color: page.theme.text
-            }
-            PlainComboBox {
-                id: moveState
+            contentWidth: availableWidth
+            clip: true
 
-                objectName: "letterMoveState"
-                Layout.fillWidth: true
-                model: (page.shown.states || []).map(st => page.theme.plain(st.label))
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("letters-move-folder")
-                font.weight: Font.DemiBold
-                color: page.theme.text
-            }
-            PlainComboBox {
-                id: moveFolder
-
-                objectName: "letterMoveFolder"
-                Layout.fillWidth: true
-                model: [page.sioul.text("letters-folder-none")].concat(page.folderLines.slice(1).map(l => page.theme.plain(l.label)))
-            }
-            TextField {
-                id: newFolder
-
-                objectName: "letterMoveNewFolder"
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("letters-folder-name")
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("letters-move-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: page.theme.muted
-            }
-            Label {
-                visible: moveDialog.problem !== ""
-                Layout.fillWidth: true
-                text: moveDialog.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: page.theme.warm
-            }
-            RowLayout {
-                Layout.fillWidth: true
+            ColumnLayout {
+                width: moveDialogScroll.availableWidth
                 spacing: 8
 
-                Item {
+                Label {
                     Layout.fillWidth: true
+                    text: page.sioul.text("letters-move-state")
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
                 }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: moveDialog.close()
+                PlainComboBox {
+                    id: moveState
+
+                    objectName: "letterMoveState"
+                    Layout.fillWidth: true
+                    model: (page.shown.states || []).map(st => page.theme.plain(st.label))
                 }
-                Button {
-                    objectName: "letterMoveSave"
-                    highlighted: true
-                    text: page.sioul.text("letters-move-save")
-                    onClicked: {
-                        const state = (page.shown.states || [])[moveState.currentIndex]
-                        const folder = newFolder.text.trim() !== "" ? newFolder.text.trim() : page.folderLines[moveFolder.currentIndex].path
-                        moveDialog.problem = page.sioul.letterMove(moveDialog.letter.id, state ? state.id : "received", folder)
-                        if (moveDialog.problem === "") {
-                            moveDialog.close()
-                            page.reload()
-                        }
-                    }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.sioul.text("letters-move-folder")
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
+                }
+                PlainComboBox {
+                    id: moveFolder
+
+                    objectName: "letterMoveFolder"
+                    Layout.fillWidth: true
+                    model: [page.sioul.text("letters-folder-none")].concat(page.folderLines.slice(1).map(l => page.theme.plain(l.label)))
+                }
+                TextField {
+                    id: newFolder
+
+                    objectName: "letterMoveNewFolder"
+                    Layout.fillWidth: true
+                    placeholderText: page.sioul.text("letters-folder-name")
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.sioul.text("letters-move-help")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: page.theme.muted
+                }
+                Label {
+                    visible: moveDialog.problem !== ""
+                    Layout.fillWidth: true
+                    text: moveDialog.problem
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: page.theme.warm
                 }
             }
+        }
+
+        footer: DialogFoot {
+            sioul: page.sioul
+            theme: page.theme
+            mainName: "letterMoveSave"
+            mainText: page.sioul.text("letters-move-save")
+            onAccepted: {
+                const state = (page.shown.states || [])[moveState.currentIndex]
+                const folder = newFolder.text.trim() !== "" ? newFolder.text.trim() : page.folderLines[moveFolder.currentIndex].path
+                moveDialog.problem = page.sioul.letterMove(moveDialog.letter.id, state ? state.id : "received", folder)
+                if (moveDialog.problem === "") {
+                    moveDialog.close()
+                    page.reload()
+                }
+            }
+            onRejected: moveDialog.close()
         }
     }
 

@@ -640,6 +640,13 @@ SafeDialog {
         }
     }
 
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
     FontMetrics {
         id: body
 
@@ -1495,43 +1502,18 @@ SafeDialog {
         }
     }
 
-    footer: ColumnLayout {
-        spacing: 6
-
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 12
-
-            Item {
-                Layout.fillWidth: true
-            }
-            // Cancel: what was typed goes, as it never was.
-            Button {
-                objectName: "eventCancel"
-                text: dialog.sioul.text("ui-cancel")
-                onClicked: {
-                    dialog.cancelled = true
-                    dialog.forget()
-                    dialog.close()
-                }
-            }
-            Button {
-                text: dialog.sioul.text("ui-save")
-                highlighted: true
-                onClicked: dialog.save()
-            }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        cancelName: "eventCancel"
+        problem: dialog.problem
+        mainText: dialog.sioul.text("ui-save")
+        onAccepted: dialog.save()
+        // Cancel: what was typed goes, as it never was.
+        onRejected: {
+            dialog.cancelled = true
+            dialog.forget()
+            dialog.close()
         }
     }
 }

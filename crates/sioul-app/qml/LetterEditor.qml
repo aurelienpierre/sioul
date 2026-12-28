@@ -990,6 +990,13 @@ SafeDialog {
             id: askedFiles
         }
 
+        header: DialogHead {
+            sioul: editor.sioul
+            theme: editor.theme
+            title: attachDialog.title
+            closes: false
+        }
+
         contentItem: ScrollView {
             id: attachScroll
 
@@ -1151,22 +1158,16 @@ SafeDialog {
                     }
                 }
 
-                RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    spacing: editor.theme.rowGap
-
-                    Button {
-                        text: editor.sioul.text("ui-cancel")
-                        onClicked: attachDialog.close()
-                    }
-                    Button {
-                        objectName: "letterAttachConfirm"
-                        text: editor.sioul.text(attachDialog.mode === "edit" ? "letter-attach-apply" : "letter-attach-confirm")
-                        highlighted: true
-                        onClicked: attachDialog.confirm()
-                    }
-                }
             }
+        }
+
+        footer: DialogFoot {
+            sioul: editor.sioul
+            theme: editor.theme
+            mainName: "letterAttachConfirm"
+            mainText: editor.sioul.text(attachDialog.mode === "edit" ? "letter-attach-apply" : "letter-attach-confirm")
+            onAccepted: attachDialog.confirm()
+            onRejected: attachDialog.close()
         }
     }
 
@@ -1180,61 +1181,61 @@ SafeDialog {
         width: Math.min(440, (parent ? sentDialog.roomWidth : 440) - 2 * editor.theme.gap)
         title: editor.sioul.text("letter-editor-mark-sent")
 
-        contentItem: ColumnLayout {
-            spacing: editor.theme.rowGap
+        header: DialogHead {
+            sioul: editor.sioul
+            theme: editor.theme
+            title: sentDialog.title
+            closes: false
+        }
 
-            Label {
-                text: editor.sioul.text("letter-editor-sent-day")
-            }
-            TextField {
-                id: sentDay
+        contentItem: ScrollView {
+            id: sentDialogScroll
 
-                objectName: "letterSentDay"
-                Layout.fillWidth: true
-                text: Qt.formatDate(new Date(), "yyyy-MM-dd")
-            }
-            Label {
-                text: editor.sioul.text("letter-editor-sent-how")
-            }
-            ComboBox {
-                id: sentHow
+            contentWidth: availableWidth
+            clip: true
 
-                objectName: "letterSentHow"
-                Layout.fillWidth: true
-                textRole: "label"
-                valueRole: "id"
-                model: ["post", "registered", "hand", "email", "online"].map(h => ({ id: h, label: editor.sioul.text("letter-how-" + h) }))
-            }
-            Label {
-                text: editor.sioul.text("letter-editor-sent-tracking")
-            }
-            TextField {
-                id: sentTracking
-
-                objectName: "letterSentTracking"
-                Layout.fillWidth: true
-            }
-            Label {
-                id: sentProblem
-
-                visible: text !== ""
-                Layout.fillWidth: true
-                color: editor.theme.warm
-                wrapMode: Text.Wrap
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
+            ColumnLayout {
+                width: sentDialogScroll.availableWidth
                 spacing: editor.theme.rowGap
 
-                Button {
-                    text: editor.sioul.text("ui-cancel")
-                    onClicked: sentDialog.close()
+                Label {
+                    text: editor.sioul.text("letter-editor-sent-day")
                 }
-                Button {
-                    objectName: "letterSentConfirm"
-                    text: editor.sioul.text("letter-editor-mark-sent-save")
-                    highlighted: true
-                    onClicked: sentDialog.confirm()
+                TextField {
+                    id: sentDay
+
+                    objectName: "letterSentDay"
+                    Layout.fillWidth: true
+                    text: Qt.formatDate(new Date(), "yyyy-MM-dd")
+                }
+                Label {
+                    text: editor.sioul.text("letter-editor-sent-how")
+                }
+                ComboBox {
+                    id: sentHow
+
+                    objectName: "letterSentHow"
+                    Layout.fillWidth: true
+                    textRole: "label"
+                    valueRole: "id"
+                    model: ["post", "registered", "hand", "email", "online"].map(h => ({ id: h, label: editor.sioul.text("letter-how-" + h) }))
+                }
+                Label {
+                    text: editor.sioul.text("letter-editor-sent-tracking")
+                }
+                TextField {
+                    id: sentTracking
+
+                    objectName: "letterSentTracking"
+                    Layout.fillWidth: true
+                }
+                Label {
+                    id: sentProblem
+
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    color: editor.theme.warm
+                    wrapMode: Text.Wrap
                 }
             }
         }
@@ -1249,6 +1250,15 @@ SafeDialog {
             sentDialog.close()
             editor.saved(editor.letterId)
             editor.openLetter(editor.letterId)
+        }
+
+        footer: DialogFoot {
+            sioul: editor.sioul
+            theme: editor.theme
+            mainName: "letterSentConfirm"
+            mainText: editor.sioul.text("letter-editor-mark-sent-save")
+            onAccepted: sentDialog.confirm()
+            onRejected: sentDialog.close()
         }
     }
 }

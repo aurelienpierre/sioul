@@ -301,7 +301,7 @@ Item {
             findChild(form, "letterSentHow").currentIndex = 1
             findChild(form, "letterSentTracking").text = "1A23456"
             findChild(form, "letterSentDay").text = "2026-12-14"
-            findChild(form, "letterSentConfirm").clicked()
+            findChild(editor.sentForm.footer, "letterSentConfirm").clicked()
             compare(mock.marked, ["l1", "2026-12-14", "registered", "1A23456"])
             tryVerify(() => editor.frozen)
             verify(!findChild(editor.header, "letterMarkSent").visible && findChild(editor.header, "letterBackToDraft").visible)
@@ -363,7 +363,7 @@ Item {
             findChild(card, "letterAttachKeep").clicked()
             findChild(card, "letterAttachOnePerPage").clicked()
             verify(!dialog.packed)
-            findChild(card, "letterAttachConfirm").clicked()
+            findChild(dialog.footer, "letterAttachConfirm").clicked()
             tryVerify(() => !dialog.opened)
             compare(mock.attachedCalls.map(c => c.name), ["form.pdf", "card.png", "photo.jpg"], "the text file left out")
             verify(mock.attachedCalls.every(c => c.id === "2026-12-12-0000abcd"))
@@ -379,7 +379,7 @@ Item {
             editor.lookAt(["file:///stand-in/a.png", "file:///stand-in/b.png"])
             tryVerify(() => dialog.opened)
             findChild(dialog.contentItem, "letterAttachFewest").clicked()
-            findChild(dialog.contentItem, "letterAttachConfirm").clicked()
+            findChild(dialog.footer, "letterAttachConfirm").clicked()
             tryVerify(() => !dialog.opened)
             compare(mock.attachedCalls.slice(3).map(c => c.options.layout), ["packed", "packed"])
         }
@@ -393,7 +393,7 @@ Item {
             editor.lookAt(["file:///stand-in/form.pdf", "file:///stand-in/card.png"])
             tryVerify(() => editor.attachForm.opened)
             verify(!editor.attachForm.packed, "one picture: one per page")
-            findChild(editor.attachForm.contentItem, "letterAttachConfirm").clicked()
+            findChild(editor.attachForm.footer, "letterAttachConfirm").clicked()
             tryVerify(() => editor.attached.length === 2)
             compare(mock.attachedCalls[0].options.fit, "resize")
             editor.turn(1)
@@ -406,7 +406,7 @@ Item {
             tryVerify(() => editor.attachForm.opened)
             compare(editor.attachForm.mode, "edit")
             findChild(editor.attachForm.contentItem, "letterAttachChangePaper").clicked()
-            findChild(editor.attachForm.contentItem, "letterAttachConfirm").clicked()
+            findChild(editor.attachForm.footer, "letterAttachConfirm").clicked()
             tryVerify(() => !editor.attachForm.opened)
             compare(editor.fields.paper, "letter", "the whole letter on US Letter")
             compare(editor.fields.attachments[0].fit, "")

@@ -5,16 +5,10 @@
 # at all, fails the test: this list only shrinks.
 
 DoseTaken.qml | dialog | the doses' code is frozen until the dose sync is redesigned
-EventDialog.qml | dialog | not moved yet (card-unity step 15 goes on)
-LetterDatesForm.qml | form | not moved yet (card-unity step 15 goes on)
-LetterEditor.qml | editor | not moved yet (card-unity step 15 goes on)
-LetterEditor.qml | attachDialog | not moved yet (card-unity step 15 goes on)
-LetterEditor.qml | sentDialog | not moved yet (card-unity step 15 goes on)
-LettersPage.qml | moveDialog | not moved yet (card-unity step 15 goes on)
+LetterEditor.qml | editor | the letter's editor, a whole window: its head holds its title and its acts on as many lines as the width takes, and it has no foot
 MedicineDialog.qml | form | a dose dialog: the doses' code is frozen until the dose sync is redesigned
-PdfFormDialog.qml | card | not moved yet (card-unity step 15 goes on)
+PdfFormDialog.qml | card | a PDF form's card, the window's size: the page's view and its fields side by side, its acts with the fields; not moved in this round
 PersonSheet.qml | sheet | a card shown as a dialog: ✕ in its head (DialogHead) and no act of its own, so no foot: an empty row would only take height
 PrescriptionDialog.qml | form | a dose dialog (its medicines' doses and takes): the doses' code is frozen until the dose sync is redesigned
-SignaturePad.qml | pad | not moved yet (card-unity step 15 goes on)
-StorePage.qml | frame | not moved yet (card-unity step 15 goes on)
+StorePage.qml | frame | the component of the store's cards (StoreCardFrame): each card made of it sets its own footer: DialogFoot
 TagLookDialog.qml | card | a card shown as a dialog: ✕ in its head (DialogHead) and no act of its own, its changes written as they are made, so no foot
