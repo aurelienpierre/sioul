@@ -138,6 +138,13 @@ Item {
                 return phoneMessages("view", "{}")
             if (kind === "notices-view")
                 return notices("view", "{}")
+            // The agenda's conflicts as rows, by the overlaps: said again a moment later, as
+            // asked.rs says an answer that changed.
+            if (kind === "notices-agenda") {
+                const rows = notices("agenda", json)
+                Qt.callLater(() => mock.answered(kind + " " + json, rows))
+                return rows
+            }
             // The Porch's cards, asked off the window's thread (implementer 97).
             if (kind === "github-invite")
                 return JSON.stringify({ text: githubInvite() })

@@ -161,6 +161,13 @@ Item {
                 return phoneMessages("view", "{}")
             if (kind === "notices-view")
                 return notices("view", "{}")
+            // The agenda's conflicts as rows, by the overlaps: said again a moment later, as
+            // asked.rs says an answer that changed.
+            if (kind === "notices-agenda") {
+                const rows = notices("agenda", json)
+                Qt.callLater(() => mock.answered(kind + " " + json, rows))
+                return rows
+            }
             // The Porch's cards, asked off the window's thread (implementer 97).
             if (kind === "github-invite")
                 return JSON.stringify({ text: githubInvite() })
@@ -288,6 +295,7 @@ Item {
         }
 
         function init() {
+            mock.actOff = null
             mock.asked = []
             mock.flags = {}
             mock.callLines = []
@@ -570,6 +578,42 @@ Item {
             compare(named(porch, "noticeUndoButton").length, 0, "Undo gone with it")
         }
 
+        // The words said of a row are written off the window's thread (`actOff` "notices"): the
+        // row gone at once, nothing written before the answer, Undo once it comes; a word not
+        // said brings the row back with why; Undo goes the same way.
+        function test_a_word_is_said_off_the_window_s_thread() {
+            const held = []
+            mock.actOff = (token, act, json) => held.push({ token: token, act: act, args: JSON.parse(json) })
+            const people = section("people")
+            mouseClick(named(people, "dismissButton")[0])
+            compare(held.map(h => h.act + " " + h.args.verb), ["notices dismiss"])
+            compare(held[0].args.asked.ids, ["mail:alice:0000000000000001"])
+            compare(mock.asked.length, 0, "the old door never called")
+            wait(50)
+            compare(rows(people), ["Ana 2"], "gone at once")
+            compare(named(porch, "noticeUndoButton").length, 0, "Undo once it is said")
+            mock.actedOff(held[0].token, JSON.stringify({ said: "Dismissed on each of your devices.", at: 1793000000009, mark: "dismissed" }))
+            wait(50)
+            const undo = named(porch, "noticeUndoButton")
+            compare(undo.length, 1, "said: ten seconds to undo")
+            mouseClick(undo[0])
+            compare(held[1].act + " " + held[1].args.verb, "notices undo")
+            compare([held[1].args.asked.mark, held[1].args.asked.at], ["dismissed", 1793000000009])
+            wait(50)
+            compare(rows(people), ["Ana 1", "Ana 2"], "back at once")
+            // Not said: the row back, why in the status line.
+            mock.status = ""
+            mouseClick(named(people, "dismissButton")[1])
+            wait(50)
+            compare(rows(people), ["Ana 1"])
+            mock.actedOff(held[2].token, JSON.stringify({ said: "The notices could not be written.", at: 0 }))
+            wait(50)
+            compare(rows(people), ["Ana 1", "Ana 2"], "not said: back")
+            compare(mock.status, "The notices could not be written.")
+            mock.status = ""
+            mock.actOff = null
+        }
+
         // Mark read: its message read too (its file handed as the item to read), the row gone; Undo unreads.
         function test_mark_read_then_undo() {
             const people = section("people")
@@ -682,6 +726,7 @@ Item {
             row.mainPressed()
             row.chosen("keep")
             compare(held.map(h => h.act + " " + h.args.answer), ["conflict move"], "asked once")
+            const dones = () => held.filter(h => h.act === "notices" && h.args.verb === "done")
             verify(row.acting && !mainOf(row).enabled, "Move mine waits")
             compare(row.more[0].enabled, false, "Keep both waits")
             compare(fakeWindow.openedThings.length, 0, "nothing opened before the answer")
@@ -691,7 +736,7 @@ Item {
             row = rowOf("Dentist")
             verify(row !== null && !row.acting && mainOf(row).enabled, "a problem gives the buttons back")
             compare(mock.status, "conflict-refused")
-            compare(mock.asked.filter(a => a[0] === "done").length, 0, "no Done for a refusal")
+            compare(dones().length, 0, "no Done for a refusal")
             // Asked again, answered: one Done, one event opened, the row gone.
             row.mainPressed()
             row.mainPressed()
@@ -699,7 +744,8 @@ Item {
             mock.actedOff(held[1].token, JSON.stringify({ problem: "", open: "/cal/home/a.ics" }))
             mock.actedOff(held[1].token, JSON.stringify({ problem: "", open: "/cal/home/a.ics" }))
             compare(fakeWindow.openedThings.length, 1, "opened once")
-            tryCompare(mock.asked.filter(a => a[0] === "done"), "length", 1)
+            compare(dones().length, 1, "one Done, off the window's thread")
+            compare(dones()[0].args.asked.ids, ["agenda:0123456789abcdef"])
             wait(50)
             verify(rowOf("Dentist") === null, "gone once answered")
             compare(porch.conflictsAsked, ({}), "nothing left waiting")

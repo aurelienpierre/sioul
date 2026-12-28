@@ -3719,7 +3719,9 @@ pub mod qobject {
         /// The Porch's notices (`notices::call`): "view" (its sections that
         /// are not mail: the sites', the money's, the letters'), "dismiss",
         /// "read", "done" {kind, ids, targets} ({said, at, mark}), "undo"
-        /// {kind, ids, targets, mark, at}; their JSON.
+        /// {kind, ids, targets, mark, at}; their JSON. The Porch says its words
+        /// through `act_off` ("notices") and reads its conflicts through `ask`
+        /// ("notices-agenda"), off the window's thread: this door is a stand-in's.
         #[qinvokable]
         fn notices(self: Pin<&mut Sioul>, verb: &QString, json: &QString) -> QString;
 
@@ -4168,7 +4170,8 @@ pub mod qobject {
         /// An answer a page asks, made off the window's thread (`asked.rs`):
         /// the one last made for `kind` asked with `json`, "" the first time;
         /// the new one comes by `answered` when it changed. Kinds:
-        /// "notices-view" (the Porch's notices), "calls-view" (its calls),
+        /// "notices-view" (the Porch's notices), "notices-agenda" (its agenda's
+        /// conflicts as rows, by the overlaps given), "calls-view" (its calls),
         /// "phone-messages-view" (its phone's messages), "holder-questions"
         /// (the agenda's questions of who takes a child's event), "rules-view"
         /// (the Rules page's table, `wiring::view`), "message-start" (the start of
@@ -6649,8 +6652,24 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             serde_json::json!({ "said": said }).to_string()
         }
         "bring-back" => work::bring_back(qt, shared, &text("uid")),
+        // A word said of a Porch row's notices, or taken back ("dismiss", "read", "done", "undo"):
+        // the words' logs written, a message marked, off the window's thread (I/O audit, the
+        // Porch's `notices(verb…)`).
+        "notices" => notices_said(qt, shared, &text("verb"), &asked["asked"].to_string()),
         _ => serde_json::json!({ "problem": format!("{act}: not an act") }).to_string(),
     }
+}
+
+/// A word of the notices said or taken back (`notices::call`), its answer's JSON; a word said
+/// or taken back sorts the Porch again and tells your other devices at once. Made by the
+/// acts' worker (`act_off` "notices"), or where it is asked by a stand-in's door (`notices`).
+fn notices_said(qt: &QtThread, shared: &Arc<Shared>, verb: &str, json: &str) -> String {
+    let (answer, said) = crate::notices::call(qt, shared, verb, json);
+    if said {
+        show(qt, shared);
+        crate::share::exchange(qt, shared);
+    }
+    answer
 }
 
 /// A calls' action (`calls::act`), made where it is asked (`calls_action`) or on its own thread
@@ -12324,13 +12343,7 @@ impl qobject::Sioul {
 
     fn notices(self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {
         let (qt, shared) = (self.qt_thread(), self.shared());
-        let (answer, said) = crate::notices::call(&qt, &shared, &verb.to_string(), &json.to_string());
-        // A word said or taken back: the Porch sorted again, your other devices told at once.
-        if said {
-            show(&qt, &shared);
-            crate::share::exchange(&qt, &shared);
-        }
-        QString::from(&answer)
+        QString::from(&notices_said(&qt, &shared, &verb.to_string(), &json.to_string()))
     }
 
     // texts: SMS phase (b).
@@ -12926,6 +12939,13 @@ impl qobject::Sioul {
         let hours_kept = self.shared().hours.clone();
         let work: crate::asked::Work = match kind.as_str() {
             "notices-view" => Arc::new(move || crate::notices::view(&hours_kept).to_string()),
+            // The Porch's agenda section (`notices::agenda_rows`: the calendars' marks read, the
+            // words said read, the old ones forgotten once a day), by the overlaps it is given;
+            // read in a binding on the window's thread, at each minute, before.
+            "notices-agenda" => {
+                let (qt, shared, overlaps) = (self.qt_thread(), self.shared(), json.clone());
+                Arc::new(move || crate::notices::call(&qt, &shared, "agenda", &overlaps).0)
+            }
             "calls-view" => Arc::new(move || crate::calls::view(&hours_kept)),
             "phone-messages-view" => Arc::new(move || crate::phonemsgs::view(&hours_kept)),
             // Accounts' quiet line "did not reach its server": the lines each account holds, counted.
@@ -15684,6 +15704,20 @@ mod tests {
         }
         let acts = include_str!("../qml/ActsOff.qml");
         assert!(acts.contains("typeof acts.sioul.actOff !== \"function\"") && acts.contains("acts.sioul.actOff(token, name"), "{acts}");
+        // The Porch's words of its notices (said, Done, Undo) go to the acts' worker, its
+        // conflicts' rows to `ask`: the old door `notices` only as a stand-in's.
+        assert!(made.find("\"notices\" =>").is_some_and(|at| made[at..].contains("notices_said(qt, shared, &text(\"verb\")")), "{made}");
+        let said = source.split("\nfn notices_said(").nth(1).expect("notices_said").split("\n}\n").next().unwrap();
+        assert!(said.contains("crate::notices::call(qt, shared, verb, json)"), "{said}");
+        let porch = include_str!("../qml/PorchPage.qml");
+        let doors: Vec<&str> = porch.match_indices("page.sioul.notices(").map(|(at, _)| porch[..at].rsplit('\n').next().unwrap_or_default()).collect();
+        assert_eq!(doors.len(), 4, "said, Done, Undo, the conflicts' rows: {doors:?}");
+        for line in doors {
+            assert!((line.contains("page.actsOff.act(\"notices\"") && line.contains("() => ")) || line.trim_start() == "direct: () => ", "only as a stand-in's door: {line}");
+        }
+        assert!(porch.contains("kind: \"notices-agenda\""), "the conflicts' rows asked off the window's thread");
+        let asked_kinds = source.split("    fn ask_as(&self").nth(1).expect("ask_as").split("\n    }\n").next().unwrap();
+        assert!(asked_kinds.find("\"notices-agenda\" =>").is_some_and(|at| asked_kinds[at..].contains("crate::notices::call(&qt, &shared, \"agenda\", &overlaps)")), "{asked_kinds}");
         // Review 98 R98-4: one ActsOff for the task list, handed to each row; a row given none
         // makes its own only at Bring back, never one per row.
         let row = include_str!("../qml/TaskRow.qml");

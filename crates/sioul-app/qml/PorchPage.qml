@@ -167,18 +167,28 @@ Item {
             page.held = page.held.concat([{ verb: verb, ids: asked.ids }])
             return
         }
-        const answer = JSON.parse(page.sioul.notices(verb, JSON.stringify(asked)) || "{}")
-        if (!answer.at) {
-            if (answer.said)
-                page.sioul.status = answer.said
-            return
-        }
+        // Gone at once; the word written off the window's thread, after the Porch's acts pressed
+        // before it (`actOff` "notices"); the row back, with why, when it was not said.
         const next = Object.assign({}, page.gone)
         for (const id of asked.ids)
             next[id] = true
         porchPlace.keep(() => {
             page.gone = next
         })
+        page.actsOff.act("notices", { verb: verb, asked: asked }, () => page.sioul.notices(verb, JSON.stringify(asked)), answer => page.noticesSaid(asked, answer))
+    }
+    function noticesSaid(asked, answer) {
+        if (!answer.at) {
+            const back = Object.assign({}, page.gone)
+            for (const id of asked.ids)
+                delete back[id]
+            porchPlace.keep(() => {
+                page.gone = back
+            })
+            if (answer.said)
+                page.sioul.status = answer.said
+            return
+        }
         page.lastSaid = { asked: asked, mark: answer.mark, at: answer.at, said: answer.said }
         undoTimer.restart()
     }
@@ -236,7 +246,7 @@ Item {
             return
         }
         const asked = { kind: "agenda", ids: row.ids || [row.notice.id], targets: [] }
-        page.sioul.notices("done", JSON.stringify(asked))
+        page.actsOff.act("notices", { verb: "done", asked: asked }, () => page.sioul.notices("done", JSON.stringify(asked)), null)
         const next = Object.assign({}, page.gone)
         for (const id of asked.ids)
             next[id] = true
@@ -253,7 +263,11 @@ Item {
         const last = page.lastSaid
         if (last === null)
             return
-        page.sioul.notices("undo", JSON.stringify(Object.assign({ mark: last.mark, at: last.at }, last.asked)))
+        const undone = Object.assign({ mark: last.mark, at: last.at }, last.asked)
+        page.actsOff.act("notices", { verb: "undo", asked: undone }, () => page.sioul.notices("undo", JSON.stringify(undone)), answer => {
+            if (answer.said)
+                page.sioul.status = answer.said
+        })
         const next = Object.assign({}, page.gone)
         for (const id of last.asked.ids)
             delete next[id]
@@ -1636,7 +1650,23 @@ Item {
                 PorchSection {
                     id: agendaSection
 
-                    readonly property var conflicts: page.view.open ? page.newOnes(JSON.parse(page.sioul.notices("agenda", page.agendaStamp >= 0 ? (page.sioul.overlaps || "[]") : "[]") || "[]")) : []
+                    // Made off the window's thread (`ask` "notices-agenda": the calendars' marks and
+                    // the words said read): asked again with the agenda's overlaps and each minute.
+                    readonly property Asked rowsAsk: Asked {
+                        sioul: page.sioul
+                        kind: "notices-agenda"
+                        direct: () => page.sioul.notices("agenda", agendaSection.rowsAsk.args)
+                    }
+                    readonly property string asking: page.view.open ? (page.sioul.overlaps || "[]") + " " + page.agendaStamp : ""
+                    function askRows() {
+                        if (agendaSection.asking === "")
+                            return
+                        agendaSection.rowsAsk.args = page.sioul.overlaps || "[]"
+                        agendaSection.rowsAsk.again()
+                    }
+                    onAskingChanged: agendaSection.askRows()
+                    Component.onCompleted: agendaSection.askRows()
+                    readonly property var conflicts: page.view.open ? page.newOnes(JSON.parse(agendaSection.rowsAsk.text || "[]")) : []
 
                     sioul: page.sioul
                     theme: page.theme
