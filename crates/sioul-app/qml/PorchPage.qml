@@ -592,7 +592,7 @@ Item {
 
     // A message as AddMenu ties things to it.
     function sourceOf(item) {
-        return { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.sender, address: item.hidden ? "" : item.address, known: !item.screener }
+        return { uri: item.uri || page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.sender, address: item.hidden ? "" : item.address, known: !item.screener }
     }
 
     // A message's notice's row: its kind, its notice, the file Read marks.

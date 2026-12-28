@@ -2245,7 +2245,7 @@ Item {
                         return
                     rowMenuForm.target = item
                     rowMenuForm.index = index
-                    rowMenuForm.source = item.server ? null : { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
+                    rowMenuForm.source = item.server ? null : { uri: item.uri || page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
                     rowMenuForm.ruleOffered = !item.server && page.sioul.ruleOffered(item.key)
                     rowMenuForm.popup()
                 }

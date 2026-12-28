@@ -1990,8 +1990,10 @@ pub struct MailItem {
     /// The picture beside it (`faces`), as a file URL: the window's to fill; none for its initials.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub face: String,
-    /// Its address (`mid:<Message-ID>`), empty without one: what `mark_undelivered` looks for.
-    #[serde(skip)]
+    /// Its address (`mid:<Message-ID>`), empty without one: what `mark_undelivered` looks for,
+    /// and what the window ties things to (PorchPage.qml's `sourceOf`), never read from the
+    /// message's file on the window's thread for each row (I/O audit #9).
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub uri: String,
     /// Sent and not delivered: the delivery report's address (`undelivered`), which its mark opens.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -2675,6 +2677,23 @@ mod tests {
     /// A search's results by conversation: each under its newest result, the
     /// rest oldest first, an unread answer making the whole one unread;
     /// alone, a result stays as it was.
+    /// I/O audit #9: a row carries its address to the window, so that its menu's and its
+    /// Add…'s ties never read the message's file there; a row without one says nothing.
+    #[test]
+    fn a_row_carries_its_address_to_the_window() {
+        let row = |uri: &str| MailItem {
+            key: "/m/cur/1".into(), who: String::new(), address: String::new(), subject: String::new(), date: String::new(),
+            unread: false, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: uri.into(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false, standing: "legitimate", origin: "unknown", unconfirmed: String::new(), waits: false,
+        };
+        let said = serde_json::to_value(row(&crate::links::mail_uri("<a1@example.org>"))).unwrap();
+        assert_eq!(said["uri"], "mid:a1@example.org");
+        assert!(serde_json::to_value(row("")).unwrap().get("uri").is_none());
+        let porch = include_str!("../../sioul-app/qml/PorchPage.qml");
+        let source = porch.split("function sourceOf(item)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(source.contains("item.uri || page.sioul.uriOf(\"mail\", item.key)"), "{source}");
+    }
+
     #[test]
     fn results_gather_by_conversation() {
         let row = |key: &str, unread: bool| MailItem {
