@@ -9,7 +9,7 @@
 //!
 //! - **The tie** is the task's link to the meal's address, as its tie to an
 //!   appointment is (`pairs`), its relation the same:
-//!   `X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL="…/rel/appointment";X-SIOUL-ON=20261228;VALUE=URI:sioul:need/meal:2`.
+//!   `X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL="…/rel/appointment";X-SIOUL-ON=20261228;VALUE=URI:sioul:need/meal@2`.
 //!   `X-SIOUL-ON` names the day of that meal; without it, the tie holds for
 //!   each day's meal: a routine with a rhythm, « chaque jour, avant le
 //!   dîner » (`day_of`). Beside it, `X-SIOUL-ANCHOR;BY=END:BEFORE`: its
@@ -28,9 +28,14 @@
 //! - **« Je mange »** ends a cooking under way through the rules' preset
 //!   « Quand le repas commence, sa cuisine est faite » (`task/meal-starts`):
 //!   never one not started, since Sioul never infers that the person cooked.
-//! - **The meal's key** is its place among the usual meals ("meal:2"), as the
-//!   day's changes name it (`needs::Days`), or a meal added for one day
-//!   ("added-…"), which only a one-day tie names.
+//! - **The meal's key** is its own name (`meal@<id>`, `needs::Block::id`),
+//!   never its place, so that taking out or adding another meal never moves
+//!   a cooking (R99-1); a meal added for one day keeps its key (`added-…`),
+//!   which only a one-day tie names. Ties written by place (`meal:2`) are
+//!   re-keyed once (`rekeyed`).
+//! - **Only the person's own cookings follow the person's meals** (`followed`, R99-11): a task
+//!   of another person's, or of nobody in a list someone else shares, is
+//!   never laid, skipped or ended by these meals.
 //! - **An older Sioul** reads a tie to an appointment it does not find: its
 //!   link kept byte for byte, nothing laid by it, the task as any other.
 
@@ -49,14 +54,45 @@ pub const ON: &str = "X-SIOUL-ON";
 /// The anchor line written with a tie: its window closes at the meal's end.
 pub const BY_END: &str = "X-SIOUL-ANCHOR;BY=END:BEFORE";
 
-/// A meal's address: `sioul:need/meal:2`.
+/// A meal's address: `sioul:need/meal@2`.
 pub fn uri(key: &str) -> String {
     format!("{PREFIX}{key}")
 }
 
-/// Whether `key` names a meal: a usual one ("meal:2") or one added for a day ("added-…").
+/// The key of a tie to the usual meal whose own name is `id` (`Block::id`): `meal@<id>`.
+pub fn key_of_id(id: &str) -> String {
+    format!("meal@{id}")
+}
+
+/// Whether `key` names a meal: a usual one by its own name (`meal@<id>`), one
+/// added for a day (`added-…`), or a usual one by its place (`meal:2`), as
+/// ties were written before meals had a name of their own (re-keyed once,
+/// `rekeyed`).
 pub fn is_meal_key(key: &str) -> bool {
-    key.strip_prefix("meal:").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) || (crate::needs::is_added(key) && key.len() > "added-".len() && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+    let word = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    key.strip_prefix("meal@").is_some_and(word) || key.strip_prefix("meal:").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) || (crate::needs::is_added(key) && key.len() > "added-".len() && word(key))
+}
+
+/// The place's key of the meal a tie names (`meal:1`, `added-…`), as the
+/// day's blocks name it (`needs::Kept::key`): a usual meal found by its own
+/// name among `needs`' meals, wherever it is now; none when no usual meal
+/// has it any more (taken out of the settings). A tie by place is read by
+/// its place until it is re-keyed.
+pub fn place_of(needs: &crate::needs::Needs, key: &str) -> Option<String> {
+    match key.strip_prefix("meal@") {
+        Some(id) => needs.meal_key_of(id),
+        None => Some(key.to_string()),
+    }
+}
+
+/// The key a meal named by its place (`meal:1`, as the day's blocks and the
+/// Health page name it) is tied by: its own name (`meal@<id>`); one added
+/// for a day keeps its key. None for a place no meal has.
+pub fn key_of_place(needs: &crate::needs::Needs, place: &str) -> Option<String> {
+    match place.strip_prefix("meal:").and_then(|n| n.parse::<usize>().ok()) {
+        Some(n) => needs.meal_ids().get(n).map(|id| key_of_id(id)),
+        None => (crate::needs::is_added(place) && is_meal_key(place)).then(|| place.to_string()),
+    }
 }
 
 /// The meal's key a link ties to, when it is a tie to a meal.
@@ -78,8 +114,14 @@ pub fn link_line(key: &str, on: Option<Date>) -> String {
     crate::tasks::link_line_with(&Link { uri: uri(key), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }, &day)
 }
 
+/// The two lines of a tie to `key`, on `on` or each day: the link and the
+/// anchor. What a task made tied writes in its one write (`work::cook_for`).
+pub fn tie_lines(key: &str, on: Option<Date>) -> Vec<String> {
+    vec![link_line(key, on), BY_END.to_string()]
+}
+
 /// Whether a line of a task is its tie to a meal.
-fn tie_line(line: &str) -> bool {
+pub fn tie_line(line: &str) -> bool {
     lines::name(line) == "LINK" && key_of(&crate::tasks::link_of(line)).is_some()
 }
 
@@ -113,7 +155,7 @@ pub fn tied(text: &str, key: &str, on: Option<Date>, zone: &jiff::tz::TimeZone, 
         return Ok(text.to_string());
     }
     let anchor = |l: &str| lines::name(l) == crate::anchors::ANCHOR;
-    crate::tasks::replace_lines(text, |l| tie_line(l) || anchor(l), vec![link_line(key, on), BY_END.to_string()], now).map_err(|_| Refused("meal-tie-no-task"))
+    crate::tasks::replace_lines(text, |l| tie_line(l) || anchor(l), tie_lines(key, on), now).map_err(|_| Refused("meal-tie-no-task"))
 }
 
 /// The task untied from its meal: its link and its anchor out. Nothing to
@@ -128,12 +170,38 @@ pub fn untied(text: &str, zone: &jiff::tz::TimeZone, now: &Zoned) -> Result<Stri
     crate::tasks::replace_lines(text, |l| tie_line(l) || anchor(l), Vec::new(), now).map_err(|_| Refused("meal-tie-no-task"))
 }
 
+/// A tie written by place (`meal:2`, before meals had a name of their own)
+/// re-keyed once to its meal's own name (`meal@<id>`, R99-1), as `needs`
+/// names its meals now; its day kept. Stamped one second after the task's
+/// own last change, so that two devices write the same bytes. None when
+/// there is nothing to re-key, or the place names no meal (the tie stays,
+/// inert: `Cook::Plain`).
+pub fn rekeyed(text: &str, needs: &crate::needs::Needs, zone: &jiff::tz::TimeZone) -> Option<String> {
+    let task = crate::tasks::task_of_text(text, zone)?;
+    if !task.meal.starts_with("meal:") {
+        return None;
+    }
+    let key = key_of_place(needs, &task.meal)?;
+    let stamp = jiff::Timestamp::from_second(task.modified.max(0) + 1).ok()?.to_zoned(zone.clone());
+    crate::tasks::replace_lines(text, tie_line, vec![link_line(&key, task.meal_on)], &stamp).ok()
+}
+
+/// Whether a task's tie is the person's to follow (R99-11, decided 28
+/// December 2026): a task of the person's, not one assigned to others
+/// alone, nor to nobody in a list someone else shares (`Task::not_yours`),
+/// nor a child's task someone else takes (`Task::elsewhere`). Only the
+/// person's own cookings follow the person's meals: no other person's meals
+/// lay, skip or end them.
+pub fn followed(task: &Task) -> bool {
+    !task.meal.is_empty() && !task.not_yours && !task.elsewhere
+}
+
 /// The day whose meal a task's turn is before: the day its tie names; for
 /// each day's meal, its turn's day (its rhythm, or the day it was called),
 /// never before `today` (a turn that waits is laid at today's meal); a
-/// routine at rest, or a task done, none.
+/// routine at rest, a task done, or a tie not the person's to follow, none.
 pub fn day_of(task: &Task, today: Date) -> Option<Date> {
-    if task.meal.is_empty() || !task.status.is_open() || (task.template() && !task.called()) {
+    if !followed(task) || !task.status.is_open() || (task.template() && !task.called()) {
         return None;
     }
     match task.meal_on {
@@ -142,27 +210,75 @@ pub fn day_of(task: &Task, today: Date) -> Option<Date> {
     }
 }
 
-/// The meal `key` among the blocks a day keeps (`needs::Needs::laid`): none
-/// when that day has it not (off, taken out by the chain, not on that weekday).
-pub fn meal_in<'a>(kept: &'a [Kept], key: &str) -> Option<&'a Kept> {
-    kept.iter().find(|k| k.kind == "meal" && k.key == key)
+/// The meal `place` (`meal:1`, `place_of`) among the blocks a day keeps
+/// (`needs::Needs::laid`): none when that day has it not (off, taken out by
+/// the chain, not on that weekday).
+pub fn meal_in<'a>(kept: &'a [Kept], place: &str) -> Option<&'a Kept> {
+    kept.iter().find(|k| k.kind == "meal" && k.key == place)
 }
 
-/// Where a cooking of `minutes` is laid before its meal: ending when eating
-/// starts (`Kept::at`), starting that many minutes before (never under
-/// five); and the minutes of it out of the meal's getting-ready time, which
-/// take ordinary room. Nothing of it in the eating part.
-pub fn span(meal: &Kept, minutes: u32) -> (i64, i64, u32) {
+/// What a cooking's tie does to it on its day (`cook`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cook {
+    /// Laid before this meal, that day.
+    Before(Date, Kept),
+    /// Each day's meal not there today (off, not that weekday, taken out by
+    /// the chain, over): neither laid nor offered; its routine's turn waits
+    /// for the meal, or goes at the day's end, or at the meal's end when the
+    /// meal was had (`over`).
+    Gone,
+    /// No tie it follows, or one that holds no more: a one-day tie whose
+    /// meal passed, was off or eaten early, or a meal taken out of the
+    /// settings (R99-2): an ordinary task, laid as any task.
+    Plain,
+}
+
+/// What `task`'s tie does on its day, the blocks of a day read by `kept_on`
+/// (as the day's chain lays them), `now` the plan's moment: a meal still to
+/// end that day, laid before it; one-day ties whose meal is not there or is
+/// over, plain; each day's, gone until it is.
+pub fn cook(task: &Task, needs: &crate::needs::Needs, today: Date, now: i64, kept_on: &mut dyn FnMut(Date) -> Vec<Kept>) -> Cook {
+    let Some(day) = day_of(task, today) else { return Cook::Plain };
+    let Some(place) = place_of(needs, &task.meal) else { return Cook::Plain };
+    let one_day = task.meal_on.is_some();
+    if day < today {
+        return Cook::Plain;
+    }
+    match meal_in(&kept_on(day), &place).filter(|m| day > today || now < m.end).cloned() {
+        Some(meal) => Cook::Before(day, meal),
+        None if one_day => Cook::Plain,
+        None => Cook::Gone,
+    }
+}
+
+/// Where a cooking of `minutes` is laid before its meal, ending at `end`
+/// (when eating starts, or where the cooking laid after it begins), never
+/// before `wall` (the end of what comes before it that day: another meal,
+/// a nap, the night, an event): (start, end, the minutes of it not laid
+/// inside the meal's getting-ready time, which take ordinary room). Nothing
+/// of it in the eating part, nothing over another meal or the night.
+pub fn span(meal: &Kept, end: i64, wall: i64, minutes: u32) -> (i64, i64, u32) {
     let length = i64::from(minutes.max(5)) * 60;
-    let ready = (meal.at - meal.start).max(0);
-    let outside = u32::try_from((length - ready).max(0) / 60).unwrap_or(0);
-    (meal.at - length, meal.at, outside)
+    let start = (end - length).max(wall.min(end));
+    let inside = (end.min(meal.at) - start.max(meal.start)).max(0);
+    let outside = u32::try_from((length - inside).max(0) / 60).unwrap_or(0);
+    (start, end, outside)
 }
 
-/// Whether the meal a cooking is before is gone for its turn: off that day,
-/// taken out, or over (`now` past its end). `kept`: the blocks of that day as laid.
-pub fn gone(kept: &[Kept], key: &str, now: i64) -> bool {
-    meal_in(kept, key).is_none_or(|m| now >= m.end)
+/// The end of what comes before `end` that day and does not hold the meal
+/// `place` itself: the latest end, at or before `end`, of the day's other
+/// kept blocks (`kept`: meals, naps, the night) and of `held` (events,
+/// pinned blocks). What a cooking is never laid over.
+pub fn wall_before(kept: &[Kept], held: &[(i64, i64)], place: &str, end: i64) -> i64 {
+    kept.iter().filter(|k| k.key != place).map(|k| (k.start, k.end)).chain(held.iter().copied()).filter(|&(_, b)| b <= end).map(|(_, b)| b).max().unwrap_or(i64::MIN)
+}
+
+/// Whether a routine's turn tied to today's meal goes with it now (R99-3):
+/// the meal there today and over (`now` at or past its end). A meal off or
+/// taken out for now leaves the turn as it is: put back, its cooking is
+/// laid again; the day's end takes the turn otherwise.
+pub fn over(kept: &[Kept], place: &str, now: i64) -> bool {
+    meal_in(kept, place).is_some_and(|m| now >= m.end)
 }
 
 #[cfg(test)]

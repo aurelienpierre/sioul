@@ -5638,7 +5638,8 @@ pub(crate) fn skip_today(hours: &crate::hours::Hours, key: &str, skip: bool) -> 
 /// The usual meals, naps and night as the page's settings set them, as
 /// JSON: the settings, the usual names, the long gaps between meals.
 pub(crate) fn needs_page() -> String {
-    let needs = load().needs;
+    // Each meal with its own name (`Block::id`), which the page keeps and sends back with it.
+    let needs = load().needs.with_ids();
     serde_json::json!({
         "needs": needs,
         "usual": {
@@ -5672,9 +5673,16 @@ pub(crate) fn save_needs(hours: &crate::hours::Hours, edit: &str, shown: &str) -
     };
     // What the page showed: its change set over the settings as the file holds them now.
     let shown: Option<Needs> = serde_json::from_str(shown).ok();
+    // The cookings still tied to a meal by its place re-keyed first, while the places say which meal
+    // (R99-1): from then on a meal taken out or added never moves a cooking to another meal.
+    let _ = crate::work::rekey_meal_ties(&sioul_core::tasks::all(&sioul_core::zone::current()), &load().needs);
     let removed = change_health(hours, |health| {
-        let needs = shown.as_ref().map_or_else(|| needs.clone(), |shown| needs.rebased(shown, &health.needs));
-        let removed = (removed_at(&health.needs.meals, &needs.meals), removed_at(&health.needs.naps, &needs.naps));
+        // Each meal with its own name (R99-1): the file's as `meal_ids` reads them, one added a new one.
+        let current = health.needs.clone().with_ids();
+        let shown = shown.clone().map(|shown| shown.ids_from(&current));
+        let needs = needs.clone().ids_from(&current);
+        let needs = shown.as_ref().map_or_else(|| needs.clone(), |shown| needs.rebased(shown, &current)).fill_ids(Zoned::now().timestamp().as_millisecond());
+        let removed = (removed_at(&current.meals, &needs.meals), removed_at(&health.needs.naps, &needs.naps));
         health.needs = needs;
         Ok(removed)
     });

@@ -226,9 +226,13 @@ pub fn appointment_of(task: &Task) -> Option<String> {
     task.links.iter().find(|l| l.rel == APPOINTMENT && l.uri.starts_with("sioul:event/")).map(|l| links::id_of(&l.uri))
 }
 
-/// Whether a LINK line is a pair's.
+/// Whether a LINK line is a pair's: never a cooking's tie to its meal,
+/// which shares the relation (`mealtie`, review 99 R99-8).
 fn pair_line(line: &str, rel: &str) -> bool {
-    crate::lines::name(line) == "LINK" && tasks::link_of(line).rel == rel
+    crate::lines::name(line) == "LINK" && {
+        let link = tasks::link_of(line);
+        link.rel == rel && !crate::mealtie::is_meal_link(&link)
+    }
 }
 
 /// Whether a link is one end of a pair: not to copy when a thing becomes another.
@@ -722,6 +726,15 @@ fn paired(_all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Opt
     if reference.related.iter().any(|r| r.kind == "PARENT") {
         return Err(Refused("pair-leg"));
     }
+    // A cooking tied to an appointment is tied to its meal no more, its link and its anchor out
+    // (review 99 R99-8): one thing comes before it, and its window is the appointment's.
+    let untied_meal;
+    let current = if task.meal.is_empty() {
+        current
+    } else {
+        untied_meal = crate::mealtie::untied(current, &zone, now).map_err(|_| Refused("task-gone"))?;
+        untied_meal.as_str()
+    };
     let before = tasks::task_of_text(current, &zone);
     let tied_here = before.as_ref().and_then(appointment_of).as_deref() == Some(reference.uid.as_str());
     let tied_turn = before.as_ref().map_or("", |t| t.occurrence.as_str());
@@ -771,6 +784,7 @@ fn paired(_all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Opt
     let own = own_kept(task, tie.as_ref(), &zone);
     let own_day = own.get(..10).and_then(|d| d.parse::<Date>().ok());
     let mut edit = TaskEdit::of(task);
+    edit.links.retain(|l| !crate::mealtie::is_meal_link(l));
     // Never a DUE a server refuses (`writable_due`, `put_back`).
     let (written, written_at, was) = match moment.and_then(|(start, all_day)| writable_due(task, start, all_day, &zone)) {
         Some(due) if due.day(&zone).is_some_and(|day| own_day.is_none_or(|o| o > day)) => {
@@ -2210,6 +2224,26 @@ mod tests {
 
     fn at(on: &str) -> Appointment {
         Appointment { day: day(on), cancelled: false, recurring: false, start: 0, end: 0, all_day: false }
+    }
+
+    /// Review 99 R99-8: a cooking tied to its meal, then tied to an
+    /// appointment, is tied to its meal no more: its link and its anchor out,
+    /// its window the appointment's. A meal's link is no pair's.
+    #[test]
+    fn a_cooking_tied_to_an_appointment_leaves_its_meal() {
+        let desk = Desk::new("meal-pair");
+        desk.task("gratin", TaskEdit::default());
+        let task_path = desk.list.dir.join("gratin.ics");
+        let tied = crate::mealtie::tied(&read(&task_path), "meal@2", Some(now().date()), &zone(), &now()).unwrap();
+        std::fs::write(&task_path, &tied).unwrap();
+        assert!(!crate::lines::unfold(&tied).iter().any(|l| pair_line(l, APPOINTMENT)), "a meal's link is no pair's");
+        assert!(tie_of(&tied).is_none(), "no appointment read in it");
+        let path = desk.event("dentist", "");
+        attach(&desk.tasks(), "gratin", &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
+        let text = crate::lines::unfold(&read(&task_path)).join("\n");
+        let task = task_of(&desk, "gratin");
+        assert_eq!((appointment_of(&task).as_deref(), task.meal.as_str(), task.tie_by.as_str()), (Some("dentist"), "", ""), "{text}");
+        assert!(!text.contains("sioul:need/") && !text.contains("BY=END"), "{text}");
     }
 
     /// F1: untied while the event has guests: the event is never written, and

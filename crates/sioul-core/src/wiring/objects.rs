@@ -226,8 +226,10 @@ pub const STARTED: &str = "started";
 /// The tasks under way (`STARTED`) and, for each cooking tied to a meal
 /// (`mealtie`), the moment that meal began on its day when « Je mange » was
 /// said for it (`MEAL`, the meal `taken` in `days`): read from what the
-/// meal is (`kept`, the blocks of `today` as laid), the same on every device.
-pub fn mark_meals(items: &mut [Item], tasks: &[Task], kept: &[crate::needs::Kept], today: Date) {
+/// meal is (`kept`, the blocks of `today` as laid; the meal found by its own
+/// name among `needs`' meals), the same on every device. Only the person's
+/// own cookings (`mealtie::followed`, R99-11): another person's never hears these meals.
+pub fn mark_meals(items: &mut [Item], tasks: &[Task], needs: &crate::needs::Needs, kept: &[crate::needs::Kept], today: Date) {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     for item in items.iter_mut().filter(|i| i.kind == "task") {
         let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
@@ -237,7 +239,7 @@ pub fn mark_meals(items: &mut [Item], tasks: &[Task], kept: &[crate::needs::Kept
         if crate::mealtie::day_of(task, today) != Some(today) {
             continue;
         }
-        if let Some(meal) = crate::mealtie::meal_in(kept, &task.meal).filter(|m| m.taken) {
+        if let Some(meal) = crate::mealtie::place_of(needs, &task.meal).and_then(|place| crate::mealtie::meal_in(kept, &place).cloned()).filter(|m| m.taken) {
             item.memo.insert(MEAL, meal.at.to_string());
         }
     }
@@ -478,15 +480,16 @@ pub fn tasks_here() -> Vec<Item> {
     // What is under way, and the meals begun of the cookings tied to them (phase 25): Health's files read
     // only when a cooking is tied to a meal of today.
     let today = crate::zone::now().date();
-    let kept = if tasks.iter().any(|t| crate::mealtie::day_of(t, today) == Some(today)) {
+    let (needs, kept) = if tasks.iter().any(|t| crate::mealtie::day_of(t, today) == Some(today)) {
         let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
         let days = crate::needs::Days::load(&crate::needs::Days::default_path());
         let chain = needs.chain_on(today, &zone, &days, &[], &needs.chain.0);
-        needs.laid(today, &zone, &days, &chain)
+        let kept = needs.laid(today, &zone, &days, &chain);
+        (needs, kept)
     } else {
-        Vec::new()
+        (crate::needs::Needs::default(), Vec::new())
     };
-    mark_meals(&mut items, &tasks, &kept, today);
+    mark_meals(&mut items, &tasks, &needs, &kept, today);
     // What waits of the routines that add up: the settings' estimate and the sessions read only when one is open.
     if tasks.iter().any(|t| t.tight == crate::tasks::Tight::Adds && t.status.is_open()) {
         let estimate = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);

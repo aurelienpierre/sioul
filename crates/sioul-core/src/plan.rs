@@ -312,6 +312,10 @@ pub struct Settings {
     /// the forecast, the limits of « Par temps sec » (Tasks ⚙). Its default
     /// knows nothing: no condition holds anything back.
     pub sky: crate::conditions::Sky,
+    /// What a day's meals move past (`with_events`): the events with no
+    /// pause, and the blocks tasks are pinned to. Another day's cooking is
+    /// laid before its meal as that day lays it (`laid_on`, R99-6).
+    pub held: Vec<(i64, i64)>,
 }
 
 impl Default for Settings {
@@ -371,6 +375,7 @@ impl Settings {
             now: None,
             zone: None,
             sky: crate::conditions::Sky::default(),
+            held: Vec::new(),
             later_from: BTreeMap::new(),
             later_after: BTreeMap::new(),
         }
@@ -542,6 +547,7 @@ impl Settings {
         let mut held = event_spans(events, 0);
         // Past the blocks tasks are pinned to as well, as the Health page moves them.
         held.extend(self.pins.values().map(crate::blocks::Pin::span));
+        self.held = held.clone();
         for date in dates {
             let mut taken = busy.clone();
             taken.extend(self.kept_held(date, &zone, today, &held));
@@ -1321,23 +1327,21 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let parked: Vec<bool> = appointment.iter().map(|a| matches!(a, Some(None))).collect();
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
-    // A cooking tied to a meal (`mealtie`): that day's meal as the day's chain lays it, read once
-    // per day; gone (off that day, taken out, not on that weekday, or over), its turn is neither
-    // laid nor offered: it goes with its meal, nothing said (« Ça saute », a routine's at the
-    // meal's end, `tasks::lapsed`).
+    // A cooking tied to a meal (`mealtie`), or a step of one (the nearest tie up its chain, as an
+    // appointment's: R99-7): what its tie does that day, each day's meals read once, another day's
+    // moved past that day's events and blocks (`Settings::held`, R99-6). Gone (each day's meal not
+    // there now), its turn is neither laid nor offered: it goes with its meal, nothing said; plain
+    // (no tie it follows, a one-day tie whose meal passed, was off or eaten early: R99-2), any task.
     let mut meals_of: BTreeMap<Date, Vec<crate::needs::Kept>> = BTreeMap::new();
-    let meal_day: Vec<Option<(Date, Option<crate::needs::Kept>)>> = (0..n)
-        .map(|i| {
-            let day = crate::mealtie::day_of(tasks[i], today)?;
-            if day < today {
-                return Some((day, None));
-            }
-            let kept = meals_of.entry(day).or_insert_with(|| settings.laid_on(day, &plan_zone, today, &[]));
-            let meal = crate::mealtie::meal_in(kept, &tasks[i].meal).filter(|m| day > today || moment < m.end).cloned();
-            Some((day, meal))
+    let mut kept_on = |day: Date| meals_of.entry(day).or_insert_with(|| settings.laid_on(day, &plan_zone, today, &settings.held)).clone();
+    let cook: Vec<crate::mealtie::Cook> = (0..n)
+        .map(|i| match std::iter::once(i).chain(graph.ancestors(i)).find(|&j| !tasks[j].meal.is_empty()) {
+            // The person's alone (R99-11): a step of another person's follows none of these meals either.
+            Some(j) if !tasks[i].not_yours && !tasks[i].elsewhere => crate::mealtie::cook(tasks[j], &settings.needs, today, moment, &mut kept_on),
+            _ => crate::mealtie::Cook::Plain,
         })
         .collect();
-    let meal_gone: Vec<bool> = meal_day.iter().map(|m| matches!(m, Some((_, None)))).collect();
+    let meal_gone: Vec<bool> = cook.iter().map(|c| matches!(c, crate::mealtie::Cook::Gone)).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
     // The pantry step (places §6) is no tie of the plan's own (review 20, R20-6: written nowhere,
     // it could not be untied and a cancelled check held the shop for good): the shop's step waits
@@ -1711,18 +1715,26 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         u32::try_from(minutes).unwrap_or(0)
     };
     // Pinned to a time (a block, `blocks`): on the block's day, its time held there already (`with_pins`).
-    // A cooking tied to a meal (`mealtie::span`): laid that day ending when eating starts, as a
-    // block holds a task, never in the eating part; what of it is out of the meal's getting-ready
-    // time takes ordinary room (`cooking_outside`), the rest is kept already.
-    let cooking_pins: Vec<Option<crate::blocks::Pin>> = (0..n)
-        .map(|i| {
-            let (day, meal) = meal_day[i].as_ref()?;
-            let meal = meal.as_ref().filter(|_| open[i] && open_steps[i] == 0 && !settings.pins.contains_key(&tasks[i].uid))?;
-            let (start, end, _) = crate::mealtie::span(meal, laid[i]);
-            Some(crate::blocks::Pin { key: crate::mealtie::uri(&meal.key), uid: String::new(), start, end, date: *day, before: 0, after: 0, read_only: tasks[i].read_only })
-        })
-        .collect();
-    let cooking_outside: Vec<u32> = (0..n).map(|i| meal_day[i].as_ref().and_then(|(_, m)| m.as_ref()).filter(|_| cooking_pins[i].is_some()).map_or(0, |m| crate::mealtie::span(m, laid[i]).2)).collect();
+    // Laid back from eating (R99-4, R99-5): for each day and meal, its cookings without open steps of
+    // their own, in the plan's order, the last nearest eating, each ending where the next begins, as a
+    // block holds a task; never in the eating part, never over what comes before it that day (another
+    // meal, a nap, the night, an event: `mealtie::wall_before`). What of them is not in the meal's
+    // getting-ready time takes that day's ordinary room (`cooking_outside`); that time is kept already.
+    let mut cooking_pins: Vec<Option<crate::blocks::Pin>> = vec![None; n];
+    let mut cooking_outside: Vec<u32> = vec![0; n];
+    let mut chained: BTreeMap<(Date, String), i64> = BTreeMap::new();
+    for &i in order.iter().rev() {
+        let crate::mealtie::Cook::Before(day, meal) = &cook[i] else { continue };
+        if !open[i] || open_steps[i] > 0 || settings.pins.contains_key(&tasks[i].uid) {
+            continue;
+        }
+        let end = chained.get(&(*day, meal.key.clone())).copied().unwrap_or(meal.at);
+        let wall = crate::mealtie::wall_before(&kept_on(*day), &settings.held, &meal.key, end);
+        let (start, stop, outside) = crate::mealtie::span(meal, end, wall, laid[i]);
+        chained.insert((*day, meal.key.clone()), start);
+        cooking_outside[i] = outside;
+        cooking_pins[i] = Some(crate::blocks::Pin { key: crate::mealtie::uri(&meal.key), uid: String::new(), start, end: stop, date: *day, before: 0, after: 0, read_only: tasks[i].read_only });
+    }
     let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().enumerate().map(|(i, t)| settings.pins.get(&t.uid).filter(|_| t.status.is_open()).or(cooking_pins[i].as_ref())).collect();
     // A step given a time today by a drag before blocks (`Task::at`, read still): today, whatever the room.
     let pinned: Vec<bool> = tasks.iter().enumerate().map(|(i, t)| pins[i].is_none() && t.at_on(today, &plan_zone).is_some()).collect();
@@ -1843,7 +1855,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         for (i, pin) in pins.iter().enumerate() {
             let Some(pin) = pin else { continue };
             let day = pin.date.max(today);
-            let held = pin.minutes().saturating_add(pin.before).saturating_add(pin.after).max(SHORTEST);
+            // A cooking holds all its minutes that day: what its block does not hold takes room before it.
+            let held = if cooking_pins[i].is_some() { laid[i].max(SHORTEST) } else { pin.minutes().saturating_add(pin.before).saturating_add(pin.after).max(SHORTEST) };
             let room = settings.room_on(day);
             used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
             if heavy[i] {

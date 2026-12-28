@@ -242,7 +242,7 @@ CardFrame {
     property bool freeing: false
     // « Libère autre chose » finds an appointment too: « Avant un rendez-vous » is no line of
     // its own (creation design §3).
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "needs", "stepOf"]
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "needs", "stepOf", "meal"]
     // The pairing's mark of a task's appointment (`pairs::APPOINTMENT`), held on a new task.
     readonly property string appointmentRel: "tag:aurelienpierre.com,2026:sioul/rel/appointment"
 
@@ -423,6 +423,9 @@ CardFrame {
             return !!panel.detail.appointment
         case "stepOf":
             return (panel.detail.parent_title || "") !== ""
+        // « Avant un repas » (a cooking, model §7.3.1): its tie, by the meal's own name.
+        case "meal":
+            return !!panel.detail.meal && (panel.detail.meal.key || "") !== ""
         }
         return false
     }
@@ -448,6 +451,9 @@ CardFrame {
         case "stepOf":
             // On a new task too: the bigger task held until it is made (creation design §2).
             return panel.making || !panel.form
+        // A task read (made already), which can have one: a meal to tie it to.
+        case "meal":
+            return !panel.form && panel.detail !== null && !!panel.detail.meal && (panel.detail.meal.choices || []).length > 0
         case "busy":
             return !panel.done
         }
@@ -2322,6 +2328,56 @@ CardFrame {
                     panel.holdStepOf("", "")
                 else
                     panel.makeStepOf("")
+            }
+        }
+    }
+    // The meal it is tied « Avant » (a cooking; docs/tasks.md, « A cooking and its meal »): its
+    // words, a press choosing another of today's or tomorrow's meals, each day's for a routine, or
+    // « Retirer »; chosen in « + Detail », the same choice before any tie. Written off the window's
+    // thread (`setTaskMeal`); the card reads the task again once it is written.
+    RowLayout {
+        visible: panel.detail !== null && !!panel.detail.meal && panel.shows("meal")
+        Layout.fillWidth: true
+        spacing: 6
+
+        Link {
+            id: mealLink
+
+            objectName: "taskMealLink"
+            Layout.fillWidth: true
+            theme: panel.theme
+            text: !panel.detail || !panel.detail.meal ? "" : (panel.detail.meal.said || "") !== "" ? panel.sioul.textWith("meal-tie-line", "meal", panel.detail.meal.said) : panel.sioul.text("task-detail-meal") + "…"
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            onActivated: mealMenu.popup(mealLink, 0, mealLink.height)
+        }
+        SioulMenu {
+            id: mealMenu
+
+            objectName: "taskMealMenu"
+
+            Repeater {
+                model: panel.detail && panel.detail.meal ? panel.detail.meal.choices || [] : []
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    objectName: "taskMealChoice"
+                    checkable: true
+                    checked: !!panel.detail && !!panel.detail.meal && panel.detail.meal.key === modelData.key && (panel.detail.meal.on || null) === (modelData.on || null)
+                    text: panel.theme.plain(modelData.label)
+                    onTriggered: panel.sioul.setTaskMeal(panel.uid, modelData.key, modelData.on || "")
+                }
+            }
+            MenuItem {
+                objectName: "taskMealRemove"
+                visible: !!panel.detail && !!panel.detail.meal && (panel.detail.meal.key || "") !== ""
+                height: visible ? implicitHeight : 0
+                text: panel.sioul.text("meal-tie-remove")
+                onTriggered: {
+                    panel.sioul.setTaskMeal(panel.uid, "", "")
+                    panel.added = Object.assign({}, panel.added, { meal: false })
+                }
             }
         }
     }

@@ -721,9 +721,9 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
             }
             // The meal it is tied « Avant » (a cooking, `mealtie`): checked here, written once the task is.
             "meal" => {
-                let key = if value.is_null() { String::new() } else { value.as_str().map(str::trim).map(str::to_string).ok_or_else(|| format!("“meal” is a meal's key, as \"meal:2\" (health gives the meals), or \"\" to untie it; not {}.", one_line(&value.to_string())))? };
+                let key = if value.is_null() { String::new() } else { value.as_str().map(str::trim).map(str::to_string).ok_or_else(|| format!("“meal” is a meal, as \"meal@2\" (its own name, as get_task gives it) or \"meal:2\" (its place among the usual meals, from 0, as health gives them), or \"\" to untie it; not {}.", one_line(&value.to_string())))? };
                 if !key.is_empty() && !sioul_core::mealtie::is_meal_key(&key) {
-                    return Err(format!("“meal” is a meal's key, as \"meal:2\" (its place among the usual meals, from 0) or a meal added for one day; not “{}”.", one_line(&key)));
+                    return Err(format!("“meal” is a meal, as \"meal@2\" (its own name) or \"meal:2\" (its place among the usual meals, from 0) or a meal added for one day; not “{}”.", one_line(&key)));
                 }
                 asked.meal = Some(key);
             }
@@ -1580,7 +1580,18 @@ pub(super) fn meal_tie_written(s: &Session, text: &str, asked: &TaskAsked, now: 
     let key = asked.meal.clone().unwrap_or_else(|| task.meal.clone());
     let on = asked.meal_on.unwrap_or(task.meal_on);
     if key.is_empty() {
+        // A day alone says nothing (review 99 R99-13): its meal goes with it.
+        if asked.meal.is_none() && asked.meal_on.is_some_and(|on| on.is_some()) {
+            return Err("“meal_on” is the day of a task's meal: give “meal” with it; nothing was changed.".into());
+        }
         return sioul_core::mealtie::untied(text, &zone, now).map_err(|r| r.said(&s.tr));
+    }
+    // The meal by its own name, never its place (R99-1): a place given is read as the meals are now;
+    // a meal the settings do not hold is refused.
+    let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+    let key = if key.starts_with("meal:") && asked.meal.is_some() { sioul_core::mealtie::key_of_place(&needs, &key).ok_or_else(|| s.tr.text("meal-tie-no-meal", None))? } else { key };
+    if sioul_core::mealtie::place_of(&needs, &key).is_none() || (key.starts_with("meal@") && needs.meal_key_of(key.trim_start_matches("meal@")).is_none()) {
+        return Err(s.tr.text("meal-tie-no-meal", None));
     }
     sioul_core::mealtie::tied(text, &key, on, &zone, now).map_err(|r| r.said(&s.tr))
 }

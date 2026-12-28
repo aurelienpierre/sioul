@@ -7458,7 +7458,6 @@ meal-now-none = No meal is going on.
 meal-now-no-meals = No meal is set: set yours in Settings ▸ Hours.
 # A cooking tied « Before » a meal (docs/tasks.md, « A cooking and its meal »): the meal's menu, and what a tie refuses.
 meal-cook = Cook…
-meal-cook-tip = A cooking for { $name }, laid in its time to get ready, ending when you start eating.
 meal-cook-what = What are you cooking?
 meal-cook-made = { $name }: « { $title } » to cook before.
 meal-cook-pinned = Before the meal: { $when }
@@ -7466,6 +7465,12 @@ meal-tie-no-task = This task's file does not read: nothing was tied.
 meal-tie-no-meal = This is not one of your meals: nothing was tied.
 meal-tie-has-appointment = This task comes before an appointment already: untie it first.
 meal-tie-each-day-routine = Only a routine comes before each day's meal: give this task a day, or a rhythm.
+meal-tie-line = Before: { $meal }
+meal-tie-choice = { $meal }, { $day }
+meal-tie-each-day = { $meal }, each day
+meal-tie-gone = a meal taken out
+meal-tie-remove = Remove
+task-detail-meal = Before a meal
 need-say-eat = I'm eating
 need-say-finished = I've finished
 need-say-nap = I'm having a nap
@@ -15898,5 +15903,5 @@ rule-if-task-started = { $test ->
        *[exists] under way
     }
 rule-preset-name-cooking-done-when-meal-starts = When the meal begins, its cooking is done
-rule-preset-cooking-done-when-meal-starts = When you say « I'm eating » for a meal, here, on the phone or through an agent, a cooking tied to that meal and under way is done. A cooking never started is not counted: it goes with its meal.
+rule-preset-cooking-done-when-meal-starts = When you say « I'm eating » for a meal, here, on the phone or through an agent, a cooking tied to that meal and under way is done. One never started is left as it is: Sioul never guesses that you cooked.
 rule-act-cooked = { $Subject } is done: its meal began.

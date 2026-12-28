@@ -45,6 +45,14 @@ fn an_hour() -> u32 {
 /// A time kept free, again and again: a meal or a nap.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
+    /// Its own name, which never changes when another block is added or
+    /// taken out: what a cooking tied before a meal names (`mealtie`,
+    /// `sioul:need/meal@<id>`), never its place. "" until a Sioul that knows
+    /// it saves the settings: then its place as it was (`Needs::meal_ids`),
+    /// or, for one added since, a name made from the moment (`fill_ids`).
+    /// An older Sioul keeps it in `other` and writes it back.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     /// What it is called, as you like ("Lunch", "Break"); "" for the usual name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
@@ -85,7 +93,7 @@ impl Eq for Block {}
 
 impl Block {
     fn new(at: &str, minutes: u32, before: u32, after: u32) -> Block {
-        Block { name: String::new(), at: at.into(), minutes, before, after, days: every_day(), on: true, notices: true, alarm: false, other: toml::Table::new() }
+        Block { id: String::new(), name: String::new(), at: at.into(), minutes, before, after, days: every_day(), on: true, notices: true, alarm: false, other: toml::Table::new() }
     }
 }
 
@@ -168,6 +176,78 @@ impl Needs {
     pub fn with_chain(mut self, rules: ChainRules) -> Needs {
         self.chain = ChainSet(rules);
         self
+    }
+
+    /// Each usual meal's own name, in their order (`Block::id`): its id
+    /// when it has one, else its place ("2"), or, when that is some other
+    /// meal's id already (an older Sioul added one), its place and a count
+    /// ("2-1"). The same on every device for the same settings: what a
+    /// cooking's tie names before the settings are saved with their ids.
+    pub fn meal_ids(&self) -> Vec<String> {
+        let mut taken: std::collections::BTreeSet<String> = self.meals.iter().map(|b| b.id.clone()).filter(|id| !id.is_empty()).collect();
+        self.meals
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                if !b.id.is_empty() {
+                    return b.id.clone();
+                }
+                let id = std::iter::once(i.to_string()).chain((1..).map(|n| format!("{i}-{n}"))).find(|id| !taken.contains(id)).unwrap_or_default();
+                taken.insert(id.clone());
+                id
+            })
+            .collect()
+    }
+
+    /// The same needs, each usual meal given its id (`meal_ids`): what the
+    /// settings' page shows and sends back.
+    pub fn with_ids(mut self) -> Needs {
+        let ids = self.meal_ids();
+        for (block, id) in self.meals.iter_mut().zip(ids) {
+            block.id = id;
+        }
+        self
+    }
+
+    /// The same needs, each meal given without its own name (a caller that
+    /// does not know them) given the name of the meal it is among `current`
+    /// (`with_ids` of the file's): the first one not taken yet that holds the
+    /// same, its name aside. One it matches none of keeps none (`fill_ids`).
+    pub fn ids_from(mut self, current: &Needs) -> Needs {
+        let current = current.clone().with_ids();
+        let bare = |b: &Block| Block { id: String::new(), ..b.clone() };
+        let mut taken: Vec<bool> = current.meals.iter().map(|c| self.meals.iter().any(|b| !b.id.is_empty() && b.id == c.id)).collect();
+        for block in self.meals.iter_mut().filter(|b| b.id.is_empty()) {
+            if let Some(at) = (0..current.meals.len()).find(|&k| !taken[k] && bare(&current.meals[k]) == *block) {
+                taken[at] = true;
+                block.id = current.meals[at].id.clone();
+            }
+        }
+        self
+    }
+
+    /// The settings about to be saved over `current` (as the file holds them
+    /// now), each meal with an id: a meal there already keeps its own (its
+    /// place's, as `meal_ids` gave it, when the file has none yet); one
+    /// added (no id) gets a name made from `now_ms`, never a place, so that a
+    /// cooking tied to a meal taken out is never given to the one added after.
+    pub fn fill_ids(mut self, now_ms: i64) -> Needs {
+        let mut taken: std::collections::BTreeSet<String> = self.meals.iter().map(|b| b.id.clone()).filter(|id| !id.is_empty()).collect();
+        let mut n = now_ms;
+        for block in self.meals.iter_mut().filter(|b| b.id.is_empty()) {
+            while taken.contains(&format!("m{n}")) {
+                n += 1;
+            }
+            block.id = format!("m{n}");
+            taken.insert(block.id.clone());
+        }
+        self
+    }
+
+    /// The place's key of the usual meal named `id` ("meal:1"), as the day's
+    /// changes and the day's blocks name it; none when no meal has it.
+    pub fn meal_key_of(&self, id: &str) -> Option<String> {
+        self.meal_ids().iter().position(|m| m == id).map(|i| format!("meal:{i}"))
     }
 
     /// The health file's `[needs]` alone (`Health::default_path`): the times

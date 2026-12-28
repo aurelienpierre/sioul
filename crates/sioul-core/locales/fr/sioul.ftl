@@ -7488,7 +7488,6 @@ meal-now-none = Aucun repas n’est en cours.
 meal-now-no-meals = Aucun repas n’est réglé : réglez les vôtres dans Paramètres ▸ Heures.
 # Une cuisine liée « Avant » un repas (docs/tasks.md, « A cooking and its meal ») : le menu du repas, et ce qu’un lien refuse.
 meal-cook = Cuisiner…
-meal-cook-tip = Une cuisine pour { $name }, dans son temps pour le préparer, finie quand vous commencez à manger.
 meal-cook-what = Que cuisinez-vous ?
 meal-cook-made = { $name } : « { $title } » à cuisiner avant.
 meal-cook-pinned = Avant le repas : { $when }
@@ -7496,6 +7495,12 @@ meal-tie-no-task = Le fichier de cette tâche ne se lit pas : rien n’a été
 meal-tie-no-meal = Ce n’est pas l’un de vos repas : rien n’a été lié.
 meal-tie-has-appointment = Cette tâche vient déjà avant un rendez-vous : déliez-la d’abord.
 meal-tie-each-day-routine = Seule une routine vient avant le repas de chaque jour : donnez à cette tâche un jour, ou un rythme.
+meal-tie-line = Avant : { $meal }
+meal-tie-choice = { $meal }, { $day }
+meal-tie-each-day = { $meal }, chaque jour
+meal-tie-gone = un repas retiré
+meal-tie-remove = Retirer
+task-detail-meal = Avant un repas
 need-say-eat = Je mange
 need-say-finished = J’ai fini
 need-say-nap = Je fais la sieste
@@ -16368,5 +16373,5 @@ rule-if-task-started = { $test ->
        *[exists] en cours
     }
 rule-preset-name-cooking-done-when-meal-starts = Quand le repas commence, sa cuisine est faite
-rule-preset-cooking-done-when-meal-starts = Quand vous dites « Je mange » pour un repas, ici, sur le téléphone ou par un agent, une cuisine liée à ce repas et en cours est faite. Une cuisine jamais commencée n’est pas comptée : elle s’en va avec son repas.
-rule-act-cooked = { $Subject } : faite, son repas a commencé.
+rule-preset-cooking-done-when-meal-starts = Quand vous dites « Je mange » pour un repas, ici, sur le téléphone ou par un agent, une cuisine liée à ce repas et en cours est faite. Une cuisine jamais commencée reste telle quelle : Sioul ne devine jamais que vous avez cuisiné.
+rule-act-cooked = { $Subject } est fait : son repas a commencé.

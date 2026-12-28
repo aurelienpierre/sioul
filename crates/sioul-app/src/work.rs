@@ -1329,9 +1329,12 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // A turn that is skipped once its day is over goes to its next turn, silently (R3); a cooking
         // that skips, once its meal of today is over or off (`mealtie`, R9).
+        // Only once the meal is over, never while it is off for now (R99-3); only the person's own (R99-11).
         let meals_today = desk.settings.laid_on(now.date(), now.time_zone(), now.date(), &[]);
-        let meal_over = |t: &Task| sioul_core::mealtie::day_of(t, now.date()) == Some(now.date()) && sioul_core::mealtie::gone(&meals_today, &t.meal, now.timestamp().as_second());
+        let meal_over = |t: &Task| sioul_core::mealtie::day_of(t, now.date()) == Some(now.date()) && sioul_core::mealtie::place_of(&desk.settings.needs, &t.meal).is_some_and(|place| sioul_core::mealtie::over(&meals_today, &place, now.timestamp().as_second()));
         let _ = lapse_turns(&desk.loaded.tasks, now.date(), &meal_over);
+        // Cookings tied to a meal by its place, before meals had a name of their own: re-keyed once (R99-1).
+        let _ = rekey_meal_ties(&desk.loaded.tasks, &desk.settings.needs);
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -1728,7 +1731,7 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
 /// Makes a task in a list; returns its UID.
 fn create(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str) -> Result<String, String> {
     let target = target_list(list)?;
-    create_as(qt, shared, edit, &target, &vdir::new_name(), &[])
+    create_as(qt, shared, edit, &target, &vdir::new_name(), &[], &[])
 }
 
 /// The lists others see now that this device has not swept yet
@@ -1809,7 +1812,7 @@ pub(crate) fn make_task(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit) ->
 }
 
 /// Makes a task in `target` under `uid`; returns it.
-fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Collection, uid: &str, ties: &[String]) -> Result<String, String> {
+fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Collection, uid: &str, ties: &[String], lines: &[String]) -> Result<String, String> {
     if edit.title.trim().is_empty() {
         return Err(tr().text("task-no-title", None));
     }
@@ -1841,6 +1844,8 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // A card's or a mail's tie stays off a list others see (review 25 R25-9): the local file holds it.
     let (tie_lines, mut apart) = loaded(shared).task_tie_lines(&uid, ties, target.audience());
     apart.extend(private.into_iter().filter(|p| !apart.contains(p)).collect::<Vec<_>>());
+    // Lines of its own given with it, in the same write (a cooking's tie to its meal, `cook_for`).
+    let tie_lines: Vec<String> = tie_lines.into_iter().chain(lines.iter().cloned()).collect();
     let text = if tie_lines.is_empty() { text } else { tasks::add_lines(&text, &tie_lines, &now)? };
     // A wait that would close a loop, either way, is refused before anything is written, as
     // `set_waits` and MCP refuse it (review 8 R8-2): the task read as it will be, among the others.
@@ -2193,6 +2198,9 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
         /// A task that gathers (shared supplies B4): its working list, `supplyneeds::sum` of
         /// what its set needs and what people have, with what is missing by thing; null otherwise.
         gathered: serde_json::Value,
+        /// Its tie « Avant » a meal (`meal_line`, model §7.3.1): its words, and the meals
+        /// it can be tied to; null for a task that cannot have one.
+        meal: serde_json::Value,
     }
     let config = load_config();
     let limited = tasks::lists()
@@ -2245,7 +2253,62 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let place_shown = place_shown(task, &loaded);
     let place_said = desk.plan.items.get(uid).map(|planned| place_said(planned, tr())).unwrap_or_default();
     let gathered = gathered_of(task, &loaded);
-    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered })
+    let meal = meal_line(&desk.settings, task, today, &zone, sioul_core::zone::now().timestamp().as_second());
+    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal })
+}
+
+/// A task's tie « Avant » a meal on its card (model §7.3.1, review 99
+/// R99-12): {key, on, said, choices: [{key, on, label}]}: its words
+/// (« Dîner, aujourd'hui », « Dîner, chaque jour »), today's meals still to
+/// end and tomorrow's, and each day's usual meals for a routine; null for a
+/// task done, tied to an appointment or in a list only read, and for one
+/// with no tie when no meal is kept.
+fn meal_line(settings: &sioul_core::plan::Settings, task: &Task, today: Date, zone: &jiff::tz::TimeZone, now: i64) -> serde_json::Value {
+    let needs = &settings.needs;
+    if task.read_only || !task.status.is_open() || sioul_core::pairs::appointment_of(task).is_some() || (task.meal.is_empty() && !needs.meals_on) {
+        return serde_json::Value::Null;
+    }
+    let name_of = |place: &str| {
+        let own = place.strip_prefix("meal:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| needs.meals.get(i)).map_or("", |b| b.name.as_str());
+        crate::health::block_name("meal", place, own)
+    };
+    let mut choices = Vec::new();
+    for day in [Some(today), today.tomorrow().ok()].into_iter().flatten() {
+        for meal in settings.laid_on(day, zone, today, &settings.held).into_iter().filter(|k| k.kind == "meal" && (day > today || k.end > now)) {
+            let Some(key) = sioul_core::mealtie::key_of_place(needs, &meal.key) else { continue };
+            let name = if meal.name.trim().is_empty() { name_of(&meal.key) } else { meal.name.clone() };
+            choices.push(serde_json::json!({ "key": key, "on": day.to_string(), "label": say("meal-tie-choice", &[("meal", name), ("day", tr().day_in(day, today))]) }));
+        }
+    }
+    // Each day's meal, for what comes back (chores-routines §4.10.2).
+    if task.comes_back() && needs.meals_on {
+        for (i, id) in needs.meal_ids().iter().enumerate().filter(|(i, _)| needs.meals[*i].on) {
+            choices.push(serde_json::json!({ "key": sioul_core::mealtie::key_of_id(id), "on": null, "label": say("meal-tie-each-day", &[("meal", name_of(&format!("meal:{i}")))]) }));
+        }
+    }
+    let said = if task.meal.is_empty() {
+        String::new()
+    } else {
+        let name = sioul_core::mealtie::place_of(needs, &task.meal).map_or_else(|| tr().text("meal-tie-gone", None), |place| name_of(&place));
+        match task.meal_on {
+            Some(day) => say("meal-tie-choice", &[("meal", name), ("day", tr().day_in(day, today))]),
+            None => say("meal-tie-each-day", &[("meal", name)]),
+        }
+    };
+    serde_json::json!({ "key": task.meal, "on": task.meal_on.map(|d| d.to_string()), "said": said, "choices": choices })
+}
+
+/// A task tied « Avant » a meal from its card's line (model §7.3.1, review 99
+/// R99-12): `key` the meal by its own name ("" unties it), `on` its day (""
+/// for each day's meal, a routine's), as `mealtie` writes it. On a thread of
+/// its own, never the window's; what is refused is said on the status line.
+pub(crate) fn set_task_meal(qt: &QtThread, shared: &Arc<Shared>, uid: &str, key: &str, on: &str) {
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let on: Option<Date> = on.trim().parse().ok();
+    let written = change(qt, shared, uid, |text| if key.is_empty() { sioul_core::mealtie::untied(text, &zone, &now) } else { sioul_core::mealtie::tied(text, key, on, &zone, &now) }.map_err(|r| r.said(tr())));
+    if let Err(e) = written {
+        tell(qt, shared, e);
+    }
 }
 
 /// « Préparer ce qu'il faut » from an event's card (shared supplies B5):
@@ -2866,7 +2929,7 @@ pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str
     let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
     let target = step_list(&loaded(shared).tasks, &edit.parent, chosen_list(list)?, &tasks::lists(), &load_config())?;
-    create_as(qt, shared, &edit, &target, uid, &ties)
+    create_as(qt, shared, &edit, &target, uid, &ties, &[])
 }
 
 /// Where a new task held as a step of `parent` (« Étape d'une autre tâche »
@@ -3300,19 +3363,15 @@ pub(crate) fn add_step(qt: &QtThread, shared: &Arc<Shared>, line: &str, parent: 
 pub(crate) fn cook_for(qt: &QtThread, shared: &Arc<Shared>, day: &str, key: &str, name: &str, line: &str) {
     let made = || -> Result<String, String> {
         let day: Date = day.trim().parse().map_err(|_| tr().text("meal-tie-no-meal", None))?;
-        if !sioul_core::mealtie::is_meal_key(key) {
-            return Err(tr().text("meal-tie-no-meal", None));
-        }
+        // The meal by its own name, never its place (R99-1): `key` is the place the menu was opened on.
+        let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+        let tie = sioul_core::mealtie::key_of_place(&needs, key).ok_or_else(|| tr().text("meal-tie-no-meal", None))?;
         let projects: Vec<String> = loaded(shared).projects.iter().map(|c| c.id.clone()).collect();
         let config = load_config();
         let edit = capture::capture(line, sioul_core::zone::now().date(), &projects, &config.task_kinds(tr())).edit;
         let target = target_list("")?;
-        let uid = create(qt, shared, &edit, &format!("{}/{}", target.account, target.id))?;
-        let path = target.dir.join(format!("{uid}.ics"));
-        let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
-        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
-        let tied = sioul_core::mealtie::tied(&text, key, Some(day), &zone, &now).map_err(|r| r.said(tr()))?;
-        write(qt, shared, &path, &tied)?;
+        // Its tie in the task's one write (review 99 R99-13): never an untied task first.
+        create_as(qt, shared, &edit, &target, &vdir::new_name(), &[], &sioul_core::mealtie::tie_lines(&tie, Some(day)))?;
         Ok(say("meal-cook-made", &[("name", crate::health::block_name("meal", key, name)), ("title", edit.title)]))
     };
     match made() {
@@ -4039,13 +4098,33 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 /// A cooking tied to a meal that skips goes with its meal (`mealtie`, R9):
 /// today's turn, once `meal_over` says its meal is over or off today, goes
 /// to its next turn from tomorrow, as at the day's end.
+/// The cookings tied to a meal by its place (`meal:2`, written before meals
+/// had a name of their own) re-keyed to their meal's own name, as `needs`
+/// names the meals now (`mealtie::rekeyed`, R99-1): once, the same bytes
+/// from every device. A list only read is left. The files written.
+pub(crate) fn rekey_meal_ties(tasks: &[Task], needs: &sioul_core::needs::Needs) -> Vec<PathBuf> {
+    let zone = sioul_core::zone::current();
+    let mut written = Vec::new();
+    for task in tasks.iter().filter(|t| !t.read_only && t.meal.starts_with("meal:")) {
+        let path = PathBuf::from(&task.key);
+        let Ok(text) = crate::files::read_to_string(&path) else { continue };
+        if let Some(next) = sioul_core::mealtie::rekeyed(&text, needs, &zone).filter(|next| *next != text) {
+            match vdir::write_item(&path, &next) {
+                Ok(()) => written.push(path),
+                Err(e) => eprintln!("sioul: a cooking's tie to its meal is not re-keyed: {e}"),
+            }
+        }
+    }
+    written
+}
+
 fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -> Vec<PathBuf> {
     let zone = sioul_core::zone::current();
     let mut written = Vec::new();
     // A routine that skips, or a turn brought to a day that passed (« Refaire », review 24 R24-14).
     let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && tasks::turn_day(t).is_some_and(|d| d < today);
     // A cooking whose meal of today is over: its turn is today's, gone with it.
-    let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && !t.meal.is_empty() && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
+    let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && sioul_core::mealtie::followed(t) && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
     for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(*t) || with_meal(*t))) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
@@ -8101,7 +8180,7 @@ mod tests {
         let source = include_str!("work.rs");
         let from = source.find("fn replan_now(").unwrap();
         let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
-        assert!(body.contains("sioul_core::mealtie::gone(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)"), "a cooking goes with its meal");
+        assert!(body.contains("sioul_core::mealtie::over(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)") && body.contains("rekey_meal_ties(&desk.loaded.tasks, &desk.settings.needs)"), "a cooking goes with its meal once it is over; ties by place re-keyed");
         // The task card's file, read at each open and each change: asked, never read on the window's thread.
         let panel = include_str!("../qml/TaskPanel.qml");
         let from = panel.find("    function reload() {").unwrap();
