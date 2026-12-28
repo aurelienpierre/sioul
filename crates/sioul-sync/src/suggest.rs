@@ -10,6 +10,7 @@
 //! what was typed is sent, with Sioul named; five suggestions at most, each
 //! with its point, so that the map needs no search later.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use std::time::Duration;
 
@@ -75,7 +76,7 @@ pub(crate) fn suggest_at(endpoint: &str, service: Service, typed: &str, language
     if typed.chars().count() < 3 {
         return Ok(Vec::new());
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false).build().into();
+    let agent = crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false));
     let limit = MOST.to_string();
     let request = agent.get(endpoint).query("q", &typed).query("limit", &limit).header("User-Agent", AGENT);
     let request = match service {

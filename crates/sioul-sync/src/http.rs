@@ -254,6 +254,37 @@ mod tests {
         assert!(listener.accept().is_err(), "nothing reached the address");
     }
 
+    /// Every agent checks a server's certificate as the system does: on
+    /// Windows and macOS with its own verifier; elsewhere with the system's
+    /// certificates, Mozilla's list only where the system keeps none. Until
+    /// 28 December 2026 every agent but the extensions' store had Mozilla's
+    /// list whatever the system held (`WebPki`): the door's own, the
+    /// calendars' and contacts', the sharing's and the maps' are asked here;
+    /// that no agent is made elsewhere, sioul-core's scan of the sources
+    /// holds (`no_network_client_outside_the_doors`).
+    #[test]
+    fn every_agent_checks_with_the_system_s_roots() {
+        let budget = crate::dav::Budget { connect: Duration::from_secs(1), stall: Duration::from_secs(1), whole: Duration::from_secs(1) };
+        let agents = [("door", agent(SAID, Policy::new())), ("dav", crate::dav::agent(SAID, &budget)), ("sharing", crate::dav::shared_agent()), ("maps", crate::geocode::agent())];
+        let system = rustls_native_certs::load_native_certs().certs.len();
+        for (name, agent) in &agents {
+            let said = match agent.config().tls_config().root_certs() {
+                ureq::tls::RootCerts::PlatformVerifier => "the system's verifier".to_string(),
+                ureq::tls::RootCerts::Specific(certificates) => format!("{} certificates", certificates.len()),
+                ureq::tls::RootCerts::WebPki => "Mozilla's list".to_string(),
+                _ => "another check".to_string(),
+            };
+            let wanted = if cfg!(any(windows, target_os = "macos")) {
+                "the system's verifier".to_string()
+            } else if system == 0 {
+                "Mozilla's list".to_string()
+            } else {
+                format!("{system} certificates")
+            };
+            assert_eq!(said, wanted, "{name}");
+        }
+    }
+
     /// Real handshakes against a stand-in server whose authority the
     /// system trusts in a process of its own (`SSL_CERT_FILE`): Linux and the
     /// BSDs, where the system's certificates are read; Windows and macOS ask

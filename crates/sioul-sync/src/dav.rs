@@ -33,6 +33,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use crate::fetch::{Control, Parked};
 use sioul_core::config::{Account, state_dir};
@@ -134,10 +135,13 @@ pub(crate) struct Budget {
 
 const BUDGET: Budget = Budget { connect: Duration::from_secs(20), stall: Duration::from_secs(60), whole: Duration::from_secs(15 * 60) };
 
-pub(crate) fn agent(budget: &Budget) -> ureq::Agent {
+/// What a calendars' and contacts' client's requests are for (`http::Said`).
+const SAID: Said = Said::new("calendars-contacts");
+
+pub(crate) fn agent(said: Said, budget: &Budget) -> ureq::Agent {
     // Each read and write bounded by `stall`, as long as the answer moves:
     // on ureq's transport, which follows no semver (`stalls`).
-    crate::stalls::agent(config(budget), budget.stall, false)
+    crate::stalls::agent(config(said, budget), budget.stall, false)
 }
 
 /// The sharing's server's one agent in this process (`remote::Server`): its
@@ -149,23 +153,18 @@ pub(crate) fn agent(budget: &Budget) -> ureq::Agent {
 /// stall, `stalls::ask`); ureq keeps an idle connection fifteen seconds.
 pub(crate) fn shared_agent() -> ureq::Agent {
     static SHARED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
-    SHARED.get_or_init(|| crate::stalls::shared_agent(config(&BUDGET), BUDGET.stall)).clone()
+    SHARED.get_or_init(|| crate::stalls::shared_agent(config(Said::new("sharing"), &BUDGET), BUDGET.stall)).clone()
 }
 
-fn config(budget: &Budget) -> ureq::config::Config {
-    ureq::Agent::config_builder()
-        .timeout_connect(Some(budget.connect))
-        .timeout_global(Some(budget.whole))
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .allow_non_standard_methods(true)
-        .build()
+/// The configuration of both, through the door of every HTTP request (`http`).
+fn config(said: Said, budget: &Budget) -> ureq::config::Config {
+    crate::http::config_builder(said, Policy::new().timeout_connect(Some(budget.connect)).timeout_global(Some(budget.whole)).http_status_as_error(false).max_redirects(0).allow_non_standard_methods(true)).build()
 }
 
 impl Client {
     pub fn new(login: &str, password: &str) -> Client {
         Client {
-            agent: agent(&BUDGET),
+            agent: agent(SAID, &BUDGET),
             authorization: Mutex::new(format!("Basic {}", sioul_core::lines::base64_encode(format!("{login}:{password}").as_bytes()))),
             google: None,
             own: Mutex::new(None),
@@ -190,7 +189,7 @@ impl Client {
     /// A Google account, signed in with its access token.
     pub fn google(address: &str) -> Result<Client, SyncError> {
         let token = crate::google::access_token(address, false)?;
-        Ok(Client { agent: agent(&BUDGET), authorization: Mutex::new(format!("Bearer {token}")), google: Some(address.to_string()), own: Mutex::new(None), login: None, person: false, refused: Mutex::new(None) })
+        Ok(Client { agent: agent(SAID, &BUDGET), authorization: Mutex::new(format!("Bearer {token}")), google: Some(address.to_string()), own: Mutex::new(None), login: None, person: false, refused: Mutex::new(None) })
     }
 
     pub fn is_google(&self) -> bool {
@@ -6775,7 +6774,7 @@ mod tests {
             dav.put("slow", &format!("e{n}.ics"), &event(&format!("u{n}"), "Slow"));
         }
         let budget = Budget { connect: Duration::from_secs(5), stall: Duration::from_millis(500), whole: Duration::from_secs(60) };
-        let client = Client { agent: agent(&budget), ..client() };
+        let client = Client { agent: agent(SAID, &budget), ..client() };
         dav.fault(nth(1, |r| r.body.contains("multiget"), Fault::Trickle(Duration::from_secs(3))));
         let started = std::time::Instant::now();
         assert_eq!(sync_one(&client, "slow", &home, "slow").unwrap().received, 40);

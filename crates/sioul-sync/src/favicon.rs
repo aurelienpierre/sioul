@@ -20,6 +20,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
+use crate::http::{Policy, Said};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -97,16 +98,7 @@ struct Net {
 
 impl Net {
     fn new() -> Net {
-        let agent = |https_only: bool| -> ureq::Agent {
-            ureq::Agent::config_builder()
-                .timeout_global(Some(WHOLE))
-                .timeout_connect(Some(CONNECT))
-                .http_status_as_error(false)
-                .max_redirects(0)
-                .https_only(https_only)
-                .build()
-                .into()
-        };
+        let agent = |https_only: bool| -> ureq::Agent { crate::http::agent(Said::new("icons"), Policy::new().timeout_global(Some(WHOLE)).timeout_connect(Some(CONNECT)).http_status_as_error(false).max_redirects(0).https_only(https_only)) };
         Net { https: agent(true), plain: agent(false) }
     }
 }
@@ -526,7 +518,7 @@ impl Web for Traced<'_> {
 
 /// HTTPS only, redirects included: Gravatar's address.
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).https_only(true).build().into()
+    crate::http::agent(Said::new("faces"), Policy::new().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).https_only(true))
 }
 
 /// The picture Gravatar keeps for an address's hash (`sioul_core::faces`),

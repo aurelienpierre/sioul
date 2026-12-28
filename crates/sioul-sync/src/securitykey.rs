@@ -34,6 +34,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::i18n::Translator;
 use sioul_core::pgp;
@@ -137,7 +138,7 @@ pub fn places(card: &CardInfo, addresses: &[String]) -> Vec<String> {
 /// over HTTPS, in the order of [`places`], keeping the first that is the key's.
 pub fn find_certificate(card: &CardInfo, addresses: &[String]) -> Result<Looked, SyncError> {
     // HTTPS to the end: an older certificate served in clear could hide a revocation.
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).https_only(true).user_agent("Sioul").build().into();
+    let agent = crate::http::agent(Said::new("keys"), Policy::new().timeout_global(Some(Duration::from_secs(15))).https_only(true).user_agent("Sioul"));
     find_at(&agent, &places(card, addresses), card)
 }
 
@@ -590,7 +591,7 @@ pub const KEYS_OPENPGP: &str = "https://keys.openpgp.org";
 /// Anyone can then find the key there by its fingerprint; by an address,
 /// only once that address's link is opened.
 pub fn send_to_keys_openpgp(armored: &[u8], locale: &str) -> Result<Published, SyncError> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).https_only(true).http_status_as_error(false).user_agent("Sioul").build().into();
+    let agent = crate::http::agent(Said::new("keys"), Policy::new().timeout_global(Some(Duration::from_secs(30))).https_only(true).http_status_as_error(false).user_agent("Sioul"));
     send_at(&agent, KEYS_OPENPGP, armored, locale)
 }
 
@@ -664,7 +665,7 @@ mod tests {
     const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
     fn agent() -> ureq::Agent {
-        ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(5))).build().into()
+        crate::http::agent(Said::new("keys"), Policy::new().timeout_global(Some(Duration::from_secs(5))))
     }
 
     #[test]
@@ -1071,7 +1072,7 @@ mod tests {
     #[test]
     fn keys_openpgp_gets_the_certificate_and_mails_each_address() {
         let (_, public) = SoftCard::generate("0006:12345678", &["Card Holder <me@example.org>", "Card Holder <old@example.org>"], "123456").unwrap();
-        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("keys"), Policy::new().timeout_global(Some(Duration::from_secs(5))).http_status_as_error(false));
         let (base, heard) = stand_in_posts(vec![
             (200, r#"{"key_fpr":"ABCD","status":{"me@example.org":"unpublished","old@example.org":"published"},"token":"t0k3n"}"#),
             (200, r#"{"key_fpr":"ABCD","status":{"me@example.org":"pending","old@example.org":"published"},"token":"t0k3n"}"#),
@@ -1093,7 +1094,7 @@ mod tests {
         let (base, _heard) = stand_in_posts(vec![(400, r#"{"error":"Rate limit exceeded"}"#)]);
         assert!(matches!(send_at(&agent, &base, &public, "en"), Err(SyncError::Server(said)) if said.contains("Rate limit exceeded")));
         // Never in clear: the agent Sioul sends with refuses http.
-        let https: ureq::Agent = ureq::Agent::config_builder().https_only(true).timeout_global(Some(Duration::from_secs(5))).build().into();
+        let https = crate::http::agent(Said::new("keys"), Policy::new().https_only(true).timeout_global(Some(Duration::from_secs(5))));
         let (base, _heard) = stand_in_posts(vec![]);
         assert!(send_at(&https, &base, &public, "en").is_err());
     }

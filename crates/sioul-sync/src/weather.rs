@@ -7,13 +7,14 @@
 //! another host (`air-quality-api.open-meteo.com`): one more request, made
 //! with the forecast's, never one alone.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::air::{self, AirForecast};
 use sioul_core::weather::{self, Forecast, Place};
 use std::time::Duration;
 
 fn get(url: &str) -> Result<String, SyncError> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).build().into();
+    let agent = crate::http::agent(Said::new("weather"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false));
     let mut response = agent
         .get(url)
         .header("User-Agent", concat!("Sioul/", env!("CARGO_PKG_VERSION"), " (desktop mail and contacts client)"))

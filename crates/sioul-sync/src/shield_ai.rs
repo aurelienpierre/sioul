@@ -8,6 +8,7 @@
 //! numbers hidden), and the answer (tone, topic, one neutral line) is kept by Message-ID. The
 //! key lives in the system keyring, under the service "sioul".
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::config::Config;
 use sioul_core::shield::{self, AiCache};
@@ -60,7 +61,7 @@ fn read_with(config: &Config, endpoint: &str, key: &str) -> Result<Read, SyncErr
     // Never a work or school Microsoft account's mail (`Account::ai_reads`).
     let accounts: Vec<_> = config.accounts.iter().filter(|a| a.ai_reads()).collect();
     // No redirect followed: the key is a header of its own, which would go along to any other address.
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).max_redirects(0).build().into();
+    let agent = crate::http::agent(Said::new("shield-ai"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).max_redirects(0));
     let mut done = Read::default();
     // The codes the window finds, as your configuration makes them: hidden from the AI too.
     let words = sioul_core::words::Words::of(config);
@@ -160,7 +161,7 @@ mod tests {
     }
 
     fn agent() -> ureq::Agent {
-        ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).http_status_as_error(false).build().into()
+        crate::http::agent(Said::new("shield-ai"), Policy::new().timeout_global(Some(Duration::from_secs(10))).http_status_as_error(false))
     }
 
     #[test]

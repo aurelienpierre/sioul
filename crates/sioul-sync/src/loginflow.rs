@@ -209,7 +209,7 @@ impl Grant {
 
 /// The agent for the sign-in's requests: never redirected, each bounded.
 fn agent() -> ureq::Agent {
-    dav::agent(&dav::Budget { connect: Duration::from_secs(10), stall: Duration::from_secs(15), whole: Duration::from_secs(30) })
+    dav::agent(crate::http::Said::new("sign-in"), &dav::Budget { connect: Duration::from_secs(10), stall: Duration::from_secs(15), whole: Duration::from_secs(30) })
 }
 
 fn refused(e: &ureq::Error, host: &str) -> Refusal {

@@ -12,6 +12,7 @@
 //! The data is the Open Database License's, each product's contents the
 //! Database Contents License's, pictures CC BY-SA: credited where shown.
 
+use crate::http::{Policy, Said};
 use std::time::Duration;
 
 /// The one address asked: v3, every sister (openfoodfacts.github.io/openfoodfacts-server/api/, read 4 December 2026).
@@ -35,7 +36,7 @@ pub struct Found {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(3).build().into()
+    crate::http::agent(Said::new("products"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(3))
 }
 
 /// The product of `gtin`, asked of the four bases in one call; none when

@@ -15,6 +15,7 @@
 //! changed on both sides between two syncs: yours is sent, and Google's
 //! answer is what stays.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use crate::dav::Report;
 use jiff::Timestamp;
@@ -65,7 +66,7 @@ struct Api<'a> {
 
 impl<'a> Api<'a> {
     fn new(address: &'a str) -> Result<Api<'a>, SyncError> {
-        let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false));
         Ok(Api { address, agent, token: Mutex::new(crate::google::access_token(address, false)?), base: api() })
     }
 
@@ -636,7 +637,7 @@ mod tests {
 
     /// The API, at a stand-in.
     fn api_at(base: &str) -> Api<'static> {
-        let agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().http_status_as_error(false));
         Api { address: "you@example.org", agent, token: Mutex::new("test-token".into()), base: base.to_string() }
     }
 
@@ -694,7 +695,7 @@ mod tests {
         // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
         sioul_core::config::stand_ins_only();
         let base = std::env::var("SIOUL_TEST_GOOGLE_TASKS").expect("SIOUL_TEST_GOOGLE_TASKS");
-        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().http_status_as_error(false));
         let google = |path: &str| -> Value { serde_json::from_str(&agent.get(&format!("{base}/_state{path}")).call().unwrap().body_mut().read_to_string().unwrap()).unwrap() };
         let poke = |path: &str, body: Value| {
             agent.post(&format!("{base}/_poke{path}")).send(body.to_string()).unwrap();

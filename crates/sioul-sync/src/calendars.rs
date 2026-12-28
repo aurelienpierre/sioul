@@ -23,6 +23,7 @@
 //! (`dav::sync`, the queued model of `vdir`): the window writes nothing on a
 //! server itself but sharing, which is asked and answered at once.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use crate::dav::{CALDAV, CALSERVER, Client, DAV, OWNCLOUD, xml_escape};
 use serde::Serialize;
@@ -79,14 +80,14 @@ pub struct GoogleApi {
 
 impl GoogleApi {
     pub fn new(address: &str) -> Result<GoogleApi, SyncError> {
-        let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("calendars"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false));
         Ok(GoogleApi { address: address.to_string(), agent, token: Mutex::new(crate::google::access_token(address, false)?), base: base() })
     }
 
     /// At a stand-in, with a token of its own (tests).
     #[cfg(test)]
     pub(crate) fn at(base: &str) -> GoogleApi {
-        let agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        let agent = crate::http::agent(Said::new("calendars"), Policy::new().http_status_as_error(false));
         GoogleApi { address: "you@example.org".into(), agent, token: Mutex::new("test-token".into()), base: base.trim_end_matches('/').to_string() }
     }
 

@@ -19,6 +19,7 @@
 //! without its file, and the next refresh asks the extension again
 //! (`Call::Refresh::wanted_files`).
 
+use crate::http::{Policy, Said};
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::time::Duration;
@@ -143,15 +144,10 @@ fn refusal_of(error: &ureq::Error) -> Refusal {
 
 /// One request, no redirect followed, no proxy, public addresses only, a minute.
 fn ask_once(url: &str) -> Result<Hop, Refusal> {
-    let config = ureq::Agent::config_builder()
-        .https_only(true)
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(60)))
-        .user_agent(concat!("Sioul/", env!("CARGO_PKG_VERSION")))
-        .proxy(None)
-        .build();
-    let agent = crate::stalls::public_agent(config);
+    let agent = crate::http::agent(
+        Said::new("extensions"),
+        Policy::new().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_secs(60))).user_agent(concat!("Sioul/", env!("CARGO_PKG_VERSION"))).no_proxy().public_only(),
+    );
     let mut answer = agent.get(url).call().map_err(|e| refusal_of(&e))?;
     let status = answer.status().as_u16();
     if matches!(status, 301 | 302 | 303 | 307 | 308) {

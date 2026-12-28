@@ -13,6 +13,7 @@
 //! Reader judges it (`offer_of`), and leaving one of them (`leave`). No agent
 //! ever reaches these: the command line and the window only.
 
+use crate::http::{Policy, Said};
 use crate::{SyncError, mailbox};
 use sioul_core::config::{Config, Source};
 use sioul_core::folders::Role;
@@ -61,12 +62,12 @@ pub fn one_click(url: &str) -> Result<Outcome, SyncError> {
 /// your network). A fresh agent each time: no cookie kept from anything
 /// (ureq is built without them anyway); HTTPS only.
 fn agent_for(url: &str, proxy: Option<ureq::Proxy>) -> Result<ureq::Agent, SyncError> {
-    let config = |proxy: Option<ureq::Proxy>| ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul").proxy(proxy).build();
+    let config = |proxy: Option<ureq::Proxy>| crate::http::config_builder(Said::new("unsubscribe"), Policy::new().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(WAIT)).user_agent("Sioul")).proxy(proxy).build();
     let uri: ureq::http::Uri = url.parse().map_err(|_| SyncError::Message(url.to_string()))?;
     match proxy {
         Some(proxy) if !proxy.is_no_proxy(&uri) => {
             if crate::stalls::resolves_public(&uri) {
-                Ok(ureq::Agent::new_with_config(config(Some(proxy))))
+                Ok(ureq::Agent::from(config(Some(proxy))))
             } else {
                 Err(SyncError::Network("not a public address".into()))
             }
@@ -384,7 +385,7 @@ mod tests {
     }
 
     fn agent() -> ureq::Agent {
-        ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_secs(5))).user_agent("Sioul").build().into()
+        crate::http::agent(Said::new("unsubscribe"), Policy::new().max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_secs(5))).user_agent("Sioul"))
     }
 
     const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
@@ -480,7 +481,7 @@ mod tests {
         // It takes the request and never answers.
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", silent.local_addr().unwrap());
-        let brief: ureq::Agent = ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_millis(300))).user_agent("Sioul").build().into();
+        let brief = crate::http::agent(Said::new("unsubscribe"), Policy::new().max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_millis(300))).user_agent("Sioul"));
         let outcome = leave_by(&list, &record, |_| post(&brief, &format!("{base}/u/a1"), "127.0.0.1"));
         assert_eq!(*outcome.as_ref().unwrap(), Outcome::TimedOut);
         assert!(sentence(&list.list.name, &outcome, &tr).contains("15"));

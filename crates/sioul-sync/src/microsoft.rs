@@ -26,6 +26,7 @@
 //! the account's own mail servers, each named exactly (`is_imap_host`,
 //! `is_smtp_host`): never to a server a configuration names otherwise.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use crate::loopback::{self, Verdict};
 use base64::Engine;
@@ -698,7 +699,7 @@ fn post(url: &str, form: &[(&str, &str)], personal: Option<bool>, step: Step) ->
     if !url.starts_with(&format!("{LOGIN}/")) {
         return Err(SyncError::Elsewhere(url.split('?').next().unwrap_or_default().to_string()));
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).max_redirects(0).https_only(!cfg!(test)).build().into();
+    let agent = crate::http::agent(Said::new("sign-in"), Policy::new().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).max_redirects(0).https_only(!cfg!(test)));
     let mut response = agent.post(url).header("Content-Type", "application/x-www-form-urlencoded").send(loopback::query(form)).map_err(|e| SyncError::Network(e.to_string()))?;
     let status = response.status().as_u16();
     let body: serde_json::Value = serde_json::from_str(&response.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();

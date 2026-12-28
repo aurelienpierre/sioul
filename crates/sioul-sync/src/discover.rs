@@ -66,6 +66,7 @@
 //! the form says so before a password is typed, and a refusal says where to
 //! make one (docs/client.md, "Signing in to the servers").
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 pub use crate::microsoft::Kind as MicrosoftKind;
 use rustls::pki_types::ServerName;
@@ -223,7 +224,7 @@ pub(crate) struct Ask<'a> {
 /// `run` with the real outside: HTTPS to the end (a redirect to a plain
 /// address is not followed), the system's DNS, a TLS handshake.
 fn with_the_network<T>(run: impl FnOnce(&Ask) -> T) -> T {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(HTTP)).https_only(true).build().into();
+    let agent = crate::http::agent(Said::new("discovery"), Policy::new().timeout_global(Some(HTTP)).https_only(true));
     let began = Instant::now();
     run(&Ask {
         fetch: &|url: &str, limit: Duration| fetch(&agent, url, limit),

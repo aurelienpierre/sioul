@@ -16,6 +16,7 @@
 //! a grant of its own (`Purpose::Mail`): Gmail's scope is restricted, given
 //! only to a key of your own until Sioul's has passed Google's review.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use crate::loopback::{self, Verdict};
 use base64::Engine;
@@ -232,7 +233,7 @@ fn wait_for_code(sign_in: &SignIn, deadline: Duration, stop: &AtomicBool) -> Res
 }
 
 fn post(url: &str, form: &[(&str, &str)]) -> Result<serde_json::Value, SyncError> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).build().into();
+    let agent = crate::http::agent(Said::new("sign-in"), Policy::new().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false));
     let mut response = agent.post(url).header("Content-Type", "application/x-www-form-urlencoded").send(query(form)).map_err(|e| SyncError::Network(e.to_string()))?;
     let status = response.status().as_u16();
     let body: serde_json::Value = serde_json::from_str(&response.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();

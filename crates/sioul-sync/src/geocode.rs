@@ -17,6 +17,7 @@
 //! doesn't know and of typos. Their first answer is the place, often the
 //! street rather than the venue.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::mapsearch::{self, Stopped};
 use sioul_core::places::Place;
@@ -72,7 +73,7 @@ pub(crate) fn agent() -> ureq::Agent {
 }
 
 pub(crate) fn agent_with(https_only: bool) -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(https_only).build().into()
+    crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(https_only))
 }
 
 /// The place of one address; None when no geocoder knows it. The map's

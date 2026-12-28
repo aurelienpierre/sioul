@@ -29,6 +29,7 @@
 //! The address is never written in a log or an error: a problem is said by
 //! its kind alone (`subscribed::Problem`). Never run on the window's thread.
 
+use crate::http::{Policy, Said};
 use sioul_core::subscribed::{self, Answer, MOST_BYTES, MOST_REDIRECTS, Problem};
 use std::io::Read;
 use std::time::Duration;
@@ -68,19 +69,14 @@ impl Network {
     /// The network, through `proxy` for the addresses it serves (the tests').
     pub fn with_proxy(proxy: Option<ureq::Proxy>) -> Network {
         let config = |proxy: Option<ureq::Proxy>| {
-            ureq::Agent::config_builder()
-                .timeout_connect(Some(Duration::from_secs(20)))
-                .timeout_global(Some(Duration::from_secs(60)))
-                .http_status_as_error(false)
-                .https_only(true)
-                .max_redirects(0)
+            crate::http::config_builder(Said::new("feeds"), Policy::new().timeout_connect(Some(Duration::from_secs(20))).timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).https_only(true).max_redirects(0))
                 .max_redirects_will_error(false)
                 .proxy(proxy)
                 .build()
         };
         // Directly: never the environment's proxy, whose own address the resolver would check.
         let direct = crate::stalls::public_agent(config(None));
-        let proxied = proxy.map(|p| (p.clone(), ureq::Agent::new_with_config(config(Some(p)))));
+        let proxied = proxy.map(|p| (p.clone(), ureq::Agent::from(config(Some(p)))));
         Network { direct, proxied }
     }
 

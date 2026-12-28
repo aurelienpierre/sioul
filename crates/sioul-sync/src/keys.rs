@@ -6,6 +6,7 @@
 //! (draft-koch-openpgp-webkey-service), which only that domain can fill, then
 //! keys.openpgp.org, which publishes a key only for an address that confirmed it.
 
+use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::pgp::{self, KeySummary};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use std::time::Duration;
 pub fn lookup(address: &str) -> Result<Vec<KeySummary>, SyncError> {
     let address = address.trim();
     // HTTPS to the end: a key fetched in clear could be anyone's.
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).https_only(true).build().into();
+    let agent = crate::http::agent(Said::new("keys"), Policy::new().timeout_global(Some(Duration::from_secs(15))).https_only(true));
     let mut urls: Vec<String> = pgp::wkd_urls(address).map(Vec::from).unwrap_or_default();
     let encoded: String = address.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     urls.push(format!("https://keys.openpgp.org/vks/v1/by-email/{encoded}"));

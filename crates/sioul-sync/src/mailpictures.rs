@@ -16,6 +16,7 @@
 //! name that resolves to a device of your network, checked after the name
 //! is resolved and again at each redirect, which are followed one by one.
 
+use crate::http::{Policy, Said};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -37,8 +38,7 @@ const REDIRECTS: usize = 5;
 /// (`stalls::public_agent`, which also stops a name answering otherwise a
 /// second time); redirects followed here, one at a time (`allowed`).
 fn agent() -> ureq::Agent {
-    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(0).build();
-    crate::stalls::public_agent(config)
+    crate::http::agent(Said::new("mail-pictures"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(0).public_only())
 }
 
 /// An address a picture may be asked at: HTTPS, no user nor password, a

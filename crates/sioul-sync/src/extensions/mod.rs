@@ -22,6 +22,7 @@ pub mod engine;
 pub mod files;
 pub mod signing;
 
+use crate::http::{Policy, Said};
 use engine::{Limits, Outcome, Services, WebAnswer, WebRequest};
 use sioul_core::extensions::manifest::{self, Manifest, Offer};
 use sioul_core::extensions::origin::{self, Origin, Refusal};
@@ -111,8 +112,7 @@ impl Services for Real {
     fn web(&mut self, request: &WebRequest, wait: Duration, most: usize) -> Result<WebAnswer, &'static str> {
         // No proxy, whatever the environment says (W2): with one, the resolver would check
         // the proxy's address, never the host asked, and a public proxy would reach any.
-        let config = ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(wait)).user_agent(AGENT).proxy(None).build();
-        let agent = crate::stalls::public_agent(config);
+        let agent = crate::http::agent(Said::new("extensions"), Policy::new().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(wait)).user_agent(AGENT).no_proxy().public_only());
         let answer = if request.method == "POST" || request.method == "PUT" {
             let mut asked = if request.method == "PUT" { agent.put(&request.url) } else { agent.post(&request.url) };
             for (name, value) in &request.headers {
@@ -380,23 +380,12 @@ fn local_path(address: &str) -> Option<PathBuf> {
     path.is_absolute().then(|| path.to_path_buf())
 }
 
-/// How the store's connections check a server's certificate: the system's
-/// certificates, as Sioul's mail does (`imap::tls_config`), else Mozilla's
-/// (a system without a certificate store, such as a bare container).
-fn store_tls() -> ureq::tls::TlsConfig {
-    static ROOTS: std::sync::OnceLock<ureq::tls::RootCerts> = std::sync::OnceLock::new();
-    let roots = ROOTS.get_or_init(|| {
-        let found: Vec<ureq::tls::Certificate<'static>> = rustls_native_certs::load_native_certs().certs.iter().map(|der| ureq::tls::Certificate::from_der(der.as_ref()).to_owned()).collect();
-        if found.is_empty() { ureq::tls::RootCerts::WebPki } else { ureq::tls::RootCerts::new_with_certs(&found) }
-    });
-    ureq::tls::TlsConfig::builder().root_certs(roots.clone()).build()
-}
-
 /// The store's agent: `https` only, public addresses only, a minute, no
-/// proxy, `redirects` followed (each within `https`).
+/// proxy, `redirects` followed (each within `https`); a server's
+/// certificate checked as every request of Sioul checks it, the system's
+/// way (`tls::ureq_config`, which the door sets).
 fn store_agent(redirects: u32) -> ureq::Agent {
-    let config = ureq::Agent::config_builder().https_only(true).max_redirects(redirects).http_status_as_error(false).timeout_global(Some(Duration::from_secs(60))).user_agent(AGENT).proxy(None).tls_config(store_tls()).build();
-    crate::stalls::public_agent(config)
+    crate::http::agent(Said::new("store"), Policy::new().https_only(true).max_redirects(redirects).http_status_as_error(false).timeout_global(Some(Duration::from_secs(60))).user_agent(AGENT).no_proxy().public_only())
 }
 
 /// A body read, `most` bytes at most.

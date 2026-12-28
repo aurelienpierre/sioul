@@ -8,6 +8,7 @@
 //! goes into the cache's `photos/`, named by the address
 //! (`contacts::web_photo_path`); the card itself is never changed.
 
+use crate::http::{Policy, Said};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Fi
 /// with a valid certificate), or a public name pointing to a private
 /// address, is never asked (review of 01ca9df, 3).
 fn agent() -> ureq::Agent {
-    crate::stalls::public_agent(ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).build())
+    crate::http::agent(Said::new("photo"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).public_only())
 }
 
 /// A picture's kind, from its type and its first bytes, which must agree:

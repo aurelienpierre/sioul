@@ -20,6 +20,7 @@
 use aes::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use crate::http::{Policy, Said};
 use hmac::{Hmac, Mac};
 use rsa::PrivateKey as RsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
@@ -302,7 +303,7 @@ fn field<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
 /// HTTPS only, redirects included: what logs in (your password's hash) and
 /// your vault never travel in clear, as mail never does.
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).https_only(true).build().into()
+    crate::http::agent(Said::new("vault"), Policy::new().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).https_only(true))
 }
 
 /// The version declared when the server does not say its own. Bitwarden
@@ -328,8 +329,7 @@ fn client_version(server: &Server) -> String {
     {
         return version.clone();
     }
-    let asked = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).http_status_as_error(false).https_only(true).build();
-    let asked: ureq::Agent = asked.into();
+    let asked = crate::http::agent(Said::new("vault"), Policy::new().timeout_global(Some(Duration::from_secs(10))).http_status_as_error(false).https_only(true));
     let version = answer(asked.get(&format!("{}/config", server.api)).header("Accept", "application/json").call())
         .ok()
         .filter(|(status, _)| *status == 200)

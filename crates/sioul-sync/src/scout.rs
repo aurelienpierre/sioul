@@ -9,6 +9,7 @@
 //! Asked without a password, except a Nextcloud's list of apps, which needs
 //! the one its calendars use.
 
+use crate::http::{Policy, Said};
 use std::time::Duration;
 
 /// What was found.
@@ -31,7 +32,7 @@ pub struct Nextcloud {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).max_redirects(0).build().into()
+    crate::http::agent(Said::new("discovery"), Policy::new().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).max_redirects(0))
 }
 
 /// Whether `https://<host>/.well-known/caldav` answers as a DAV server would:
