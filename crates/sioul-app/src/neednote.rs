@@ -204,6 +204,13 @@ pub unsafe extern "C" fn sioul_need_action(hours: *const std::ffi::c_void, actio
 fn pressed(action: &str, hours: &crate::hours::Hours, stamp: i64) -> Option<serde_json::Value> {
     let here = Zoned::now();
     let now = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(here.time_zone().clone())).unwrap_or(here);
+    // « Annuler » over days being taken back from the other devices (a days' file set aside):
+    // the exchange that takes them back first, here, outside `ACTING`, so that the take-back
+    // runs over the day as it stands, never waits in vain for a window that is closed, and no
+    // other press waits on it (review 95 D-3).
+    if action.starts_with("take-back") && crate::share::days_rebuild_pending() {
+        drop(crate::share::exchange_here(hours, false));
+    }
     {
         let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
         match press_of(action, now.timestamp().as_second()) {

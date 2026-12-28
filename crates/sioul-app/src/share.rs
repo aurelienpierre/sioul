@@ -2574,8 +2574,8 @@ pub(crate) const SET_ASIDE_WAIT: std::time::Duration = std::time::Duration::from
 /// thread, never the window's; `BUSY` and the exchanges' lock tried for
 /// `SET_ASIDE_WAIT` at most (`busy_within`), never waited for without end; past
 /// it, asked of the next exchange. Not this device's days' file, or the health
-/// part not shared here: only moved. After a move an exchange is asked at once,
-/// so that the rest comes back within the minute.
+/// part not shared here: only moved. After a move the caller asks for an
+/// exchange once its press is written, so that the rest comes back within the minute.
 pub(crate) fn set_aside_days(path: &std::path::Path) -> Result<share::SetAside, String> {
     let here = here();
     let shared = here.folder_path().is_some() && here.shares("health", &load_config()) && path == sioul_core::needs::Days::default_path();
@@ -2585,10 +2585,20 @@ pub(crate) fn set_aside_days(path: &std::path::Path) -> Result<share::SetAside, 
     let wait = if shared && busy.is_none() { std::time::Duration::ZERO } else { SET_ASIDE_WAIT };
     let done = share::set_aside_and_rebuild(&memory_path(), &here.id, share::DAYS, shared, reads, set_aside, Some(wait));
     drop(busy);
-    if shared && matches!(done, Ok(share::SetAside::Moved(_) | share::SetAside::Asked)) {
+    // Asked of the next exchange: one soon. Moved: the caller asks for it once its press is
+    // written (`health::days_change`), or the button once it is done, never before: an
+    // exchange looking at the moved file before the press would write an older record over
+    // it (review 95 D-1).
+    if shared && matches!(done, Ok(share::SetAside::Asked)) {
         ask_exchange();
     }
     done
+}
+
+/// Whether this device's days' file waits for the exchange that writes it again
+/// from every device's records (`share::rebuild_pending`), as the memory says.
+pub(crate) fn days_rebuild_pending() -> bool {
+    share::rebuild_pending(&memory_path(), &here().id, share::DAYS)
 }
 
 /// Whether the days' file waits for the exchange that writes it again from

@@ -4569,9 +4569,22 @@ pub(crate) type QtThread = cxx_qt::CxxQtThread<Sioul>;
 /// the window's (the owner's rule of 15 December 2026; format-4 design F-3):
 /// the invokable returns "" at once, the plan and the Health page are made again
 /// after the write, and what went wrong is said in the status line, as for
-/// « I'm eating now » (`eat_now`).
+/// « I'm eating now » (`eat_now`). One worker takes them in the order they came,
+/// never two at once: two drags of one block, or the needs saved twice, land in
+/// the order pressed (review 95 D-5).
 fn days_job(qt: QtThread, shared: Arc<Shared>, write: impl FnOnce(&QtThread, &Arc<Shared>) -> String + Send + 'static) {
-    crate::spawn_named("days", move || {
+    type Job = Box<dyn FnOnce() + Send>;
+    static DAYS_WORKER: OnceLock<Mutex<std::sync::mpsc::Sender<Job>>> = OnceLock::new();
+    let worker = DAYS_WORKER.get_or_init(|| {
+        let (queue, jobs) = std::sync::mpsc::channel::<Job>();
+        crate::spawn_named("days", move || {
+            for job in jobs {
+                job();
+            }
+        });
+        Mutex::new(queue)
+    });
+    let job: Job = Box::new(move || {
         let problem = write(&qt, &shared);
         work::show_work(&qt, &shared);
         crate::health::show_health(&qt, &shared);
@@ -4579,6 +4592,7 @@ fn days_job(qt: QtThread, shared: Arc<Shared>, write: impl FnOnce(&QtThread, &Ar
             set_status(&qt, problem);
         }
     });
+    let _ = worker.lock().unwrap_or_else(std::sync::PoisonError::into_inner).send(job);
 }
 
 /// Android: the window waiting for the phone's account chooser to answer.

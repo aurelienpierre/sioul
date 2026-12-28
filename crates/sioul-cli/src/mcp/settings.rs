@@ -540,7 +540,7 @@ pub(super) fn meal_written(s: &Session, path: &Path, needs: &sioul_core::needs::
     change_and_say(
         path,
         || {
-            super::health::days_change(&s.config, path, now.date(), |days| if action == "start" { needs.eat_now(days, asked, now, held, &mut |_, _| false).map(|(key, _)| key) } else { needs.done_eating(days, now, held) })?.map_err(meal_refused)
+            super::health::days_change(s, path, now.date(), false, |days| if action == "start" { needs.eat_now(days, asked, now, held, &mut |_, _| false).map(|(key, _)| key) } else { needs.done_eating(days, now, held) })?.map_err(meal_refused)
         },
         |key: &String| {
             let days = Days::load(path);

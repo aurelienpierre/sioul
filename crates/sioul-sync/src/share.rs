@@ -9296,6 +9296,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // The others' changes, written into the files: notes and papers taken out
     // first, so that a file renamed by its case comes in the same exchange.
     _stage = sioul_core::stages::enter("share: their changes written");
+    // A test's press made between this exchange's look and its writes (`tests::BEFORE_WRITING`).
+    #[cfg(test)]
+    if let Some(press) = tests::BEFORE_WRITING.with(|hook| hook.borrow_mut().take()) {
+        press();
+    }
     let mut by_file: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
     for (key, (value, _, _)) in &winners {
         by_file.entry(file_of(key).to_string()).or_default().push((key.clone(), value.clone()));
@@ -9650,7 +9655,23 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 continue;
             }
         }
-        let held_here = |key: &str| held_there.contains(entry_of(key)) || held_lists.contains(entry_of(key)) || held_days.contains(entry_of(key));
+        // A file written again from every device's records (`rebuild`): an entry changed in it
+        // since this exchange's look (a press written meanwhile over a days' file set aside) is
+        // never written over with an older record; it waits, and the next look sends the press
+        // at a fresh clock (review 95 D-1). Not the doses' records, whose sync stays as it is.
+        let changed_since: BTreeSet<&str> = if rebuilt(file) && !of_the_doses(store) && matches!(store.shape, Shape::Toml(_)) {
+            let now: BTreeMap<String, String> = crate::files::read(&path).ok().and_then(|bytes| entries_of(store, &bytes)).unwrap_or_default().into_iter().map(|(entry, value)| (entry, hash(&value))).collect();
+            entries.iter().filter(|(entry, _)| now.get(*entry) != found.hashes.get(&format!("{file}#{entry}"))).map(|(entry, _)| *entry).collect()
+        } else {
+            BTreeSet::new()
+        };
+        if !changed_since.is_empty() {
+            entries.retain(|(entry, _)| !changed_since.contains(*entry));
+            if entries.is_empty() {
+                continue;
+            }
+        }
+        let held_here = |key: &str| held_there.contains(entry_of(key)) || held_lists.contains(entry_of(key)) || held_days.contains(entry_of(key)) || changed_since.contains(entry_of(key));
         // The file as it was, kept to be put back; never a log of calls, which
         // has nothing to put back and leaves every device after its month.
         let keep = || {
@@ -9695,8 +9716,9 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     drop(sent_again);
     // The days' file there and not reading: said at every exchange, a change coming or not,
     // with its button in Settings ▸ Sharing, never as the plain line (`share-days-unreadable`).
+    // Not TOML at all, or TOML that is no days (a value of the wrong type, a key that is no
+    // date: review 95 D-4): either way the days do not read here.
     if let Some((_, path)) = locate(stores, DAYS)
-        && found.is_unknown(DAYS)
         && path.present()
         && !sioul_core::needs::Days::reads(&path)
     {
@@ -13768,6 +13790,9 @@ mod tests {
         /// A set-aside stopped right after its file moved (`retake_locked`), as
         /// a process killed there: its third step never runs.
         pub(super) static STOP_AFTER_MOVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// Run once by this thread's next exchange between its look and its writes: a press
+        /// made while an exchange runs (review 95 D-1).
+        pub(super) static BEFORE_WRITING: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
     }
 
     /// A computer of its own: its folders, its name, its memory.

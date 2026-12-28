@@ -106,22 +106,39 @@ fn held_today(now: &jiff::Zoned) -> Vec<(i64, i64)> {
 /// it leaves the set-aside to the next exchange (as the window's presses).
 const SET_ASIDE_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
 
+/// How long an agent's change that takes a value back waits for the days taken
+/// back from the other devices, as the window's presses wait (`health::TAKE_BACK_WAIT`).
+const TAKE_BACK_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
 /// The days' file changed as the window's presses change it (`health::days_change`
 /// there; format-4 design §6.2): one that does not read is set aside and written
 /// again from every device's records first (`share::set_aside_and_rebuild`, under
 /// the exchanges' lock), the change then written over the fresh file; the lock
-/// not had in time, it is asked of the next exchange and nothing is written.
-/// Another path than this device's days' file, or the health part not shared
-/// here: the file only moved.
-pub(super) fn days_change<R>(config: &sioul_core::config::Config, path: &std::path::Path, today: jiff::civil::Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+/// not had in time, it is asked of the next exchange and nothing is written. A
+/// change that takes a value back (`takes_back`: « as usual », a statement taken
+/// back) waits for the days taken back (review 95 D-6). Another path than this
+/// device's days' file, or the health part not shared here: the file only moved.
+/// Refused in the person's words (`days-coming-back`).
+pub(super) fn days_change<R>(s: &Session, path: &std::path::Path, today: jiff::civil::Date, takes_back: bool, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+    let state = sioul_core::config::state_dir();
+    let here = sioul_sync::share::Here::load(&state);
+    let memory = state.join("share").join("memory.json");
+    let coming_back = || s.say("days-coming-back", &[]);
     if !Days::reads(path) {
-        let state = sioul_core::config::state_dir();
-        let here = sioul_sync::share::Here::load(&state);
-        let shared = here.folder_path().is_some() && here.shares("health", config) && path == Days::default_path();
-        let memory = state.join("share").join("memory.json");
+        let shared = here.folder_path().is_some() && here.shares("health", &s.config) && path == Days::default_path();
         let done = sioul_sync::share::set_aside_and_rebuild(&memory, &here.id, sioul_sync::share::DAYS, shared, || Days::reads(path), || Days::set_aside(path), Some(SET_ASIDE_WAIT))?;
         if done == sioul_sync::share::SetAside::Asked {
-            return Err("The days' file does not read here: Sioul takes it back from the other devices at the next exchange. Nothing was changed; try again in a moment.".into());
+            return Err(coming_back());
+        }
+    }
+    if takes_back && path == Days::default_path() {
+        // The window's next exchange, or this command line's own, takes them back.
+        let until = std::time::Instant::now() + TAKE_BACK_WAIT;
+        while sioul_sync::share::rebuild_pending(&memory, &here.id, sioul_sync::share::DAYS) {
+            if std::time::Instant::now() >= until {
+                return Err(coming_back());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
         }
     }
     Days::change_file(path, today, change)
@@ -145,7 +162,7 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
     let before_days = crate::files::read_to_string(path).ok();
     let days_before = Days::load(path);
     let wrote = (|| -> Result<(), String> {
-            days_change(&s.config, path, now.date(), |days| -> Result<(), String> {
+            days_change(s, path, now.date(), action == "take_back", |days| -> Result<(), String> {
                 let today = needs.blocks_of(now.date(), now.time_zone(), days, &|_| 0);
                 let nap_going = today.iter().find(|k| k.kind == "nap" && k.taken && k.at <= stamp && stamp < k.end).map(|k| k.key.clone());
                 let night = |down: bool| if down { needs.night_to_bed(now, days) } else { needs.night_to_end(now, days) };
@@ -257,7 +274,7 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let record = sioul_core::sleep::folder();
     let years = record_years(&record, &[date.yesterday().unwrap_or(date), date]);
     let before_days = crate::files::read_to_string(&path).ok();
-    let seen = days_change(&s.config, &path, now.date(), |days| {
+    let seen = days_change(s, &path, now.date(), matches!(edit.action.as_str(), "usual" | "on" | "loud"), |days| {
         let before = days.clone();
         needs.change_day(days, date, &edit, &now, &held).map(|()| (before, days.clone()))
     })?

@@ -2208,3 +2208,42 @@ fn a_days_value_that_would_not_read_waits_and_the_rest_is_written() {
     assert!(waiting.keys().any(|k| k.contains("2026-10-06")) && waiting.keys().any(|k| k.contains("notes")), "both wait: {:?}", waiting.keys());
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Review 95 D-1: a press written while the exchange that takes the days back runs, after its
+/// look and before its writes, is never written over with another device's older value of
+/// the same field: it waits, and goes out at the next exchange; both devices hold it, every
+/// other day kept.
+#[test]
+fn a_press_made_while_the_rebuild_exchange_runs_is_never_written_over() {
+    let (base, folder, key, a, b) = days_pair("days-press-during-rebuild");
+    let path = a.path(DAYS);
+    std::fs::write(&path, "[2026-10-07\n").unwrap();
+    assert!(matches!(set_aside_days(&a, None), Ok(SetAside::Moved(_))));
+    let pressed = path.clone();
+    super::tests::BEFORE_WRITING.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            Days::change_file(&pressed, day(TODAY), |days| days.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())).unwrap();
+        }));
+    });
+    a.exchange(&folder, &key, NOW + 4 * MINUTE);
+    assert!(super::tests::BEFORE_WRITING.with(|hook| hook.borrow().is_none()), "the press made between the look and the writes");
+    assert_eq!(at_of(&a, "2026-10-07", "meal:1").as_deref(), Some("12:00"), "never written over by the older record");
+    a.exchange(&folder, &key, NOW + 5 * MINUTE);
+    b.exchange(&folder, &key, NOW + 6 * MINUTE);
+    for c in [&a, &b] {
+        assert_eq!(at_of(c, "2026-10-07", "meal:1").as_deref(), Some("12:00"), "the press on both devices");
+        assert_eq!(at_of(c, "2026-10-06", "nap:0").as_deref(), Some("15:00"), "every other day kept");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Review 95 D-4: a days' file that reads as TOML but not as days (a key that is no date, a
+/// value of the wrong type) is said with its button too.
+#[test]
+fn a_days_file_that_reads_as_toml_but_not_as_days_is_said_too() {
+    let (base, folder, key, a, _b) = days_pair("days-toml-not-days");
+    std::fs::write(a.path(DAYS), "not-a-date = 1\n").unwrap();
+    let said = a.exchange(&folder, &key, NOW + 4 * MINUTE).problems;
+    assert!(said.contains(&format!("share-days-unreadable:{DAYS}")), "{said:?}");
+    let _ = std::fs::remove_dir_all(&base);
+}

@@ -4769,13 +4769,33 @@ const TAKE_BACK_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 /// Sioul's background writers use `Days::change_file` itself, which refuses
 /// such a file: they skip, and move nothing.
 pub(crate) fn days_change<R>(path: &std::path::Path, today: Date, takes_back: bool, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
-    if !Days::reads(path) && matches!(crate::share::set_aside_days(path)?, sioul_sync::share::SetAside::Asked) {
+    days_change_waiting(path, today, takes_back.then_some(TAKE_BACK_WAIT), change)
+}
+
+/// `days_change`, a press that takes a value back waiting `wait` at most for the
+/// days taken back (none: it takes nothing back).
+fn days_change_waiting<R>(path: &std::path::Path, today: Date, wait: Option<std::time::Duration>, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+    let mut moved = false;
+    if !Days::reads(path) {
+        match crate::share::set_aside_days(path)? {
+            sioul_sync::share::SetAside::Asked => return Err(tr().text("days-coming-back", None)),
+            sioul_sync::share::SetAside::Moved(_) => moved = true,
+            sioul_sync::share::SetAside::Reads => {}
+        }
+    }
+    if let Some(wait) = wait
+        && path == Days::default_path()
+        && !crate::share::wait_days_rebuilt(wait)
+    {
         return Err(tr().text("days-coming-back", None));
     }
-    if takes_back && path == Days::default_path() && !crate::share::wait_days_rebuilt(TAKE_BACK_WAIT) {
-        return Err(tr().text("days-coming-back", None));
+    let done = Days::change_file(path, today, change);
+    // The exchange that takes the rest back asked only once the press is written: one looking
+    // at the moved file before it would write an older record over the press (review 95 D-1).
+    if moved {
+        crate::share::ask_exchange();
     }
-    Days::change_file(path, today, change)
+    done
 }
 
 /// An Undo's write of the days' file (`days_change`, taking a value back),
@@ -5352,7 +5372,9 @@ pub(crate) fn statement_away(action: &str, key: &str, now: &Zoned) -> Result<(),
 /// what the statements write of it today (its time, `taken`, `quiet`, `off`, `down`, `up`),
 /// never its other changes (as the agents' `take_back`, review 35 R35-8). The record follows.
 fn taken_back_away(path: &std::path::Path, needs: &Needs, key: &str, now: &Zoned) -> Result<(), String> {
-    let (date, block, was, wrote) = days_change(path, now.date(), true, |days| -> Result<_, String> {
+    // No wait here: it runs under the card's lock (`neednote::pressed`), which ran the exchange
+    // that takes the days back first, outside it; still not taken back, refused at once (review 95 D-3).
+    let (date, block, was, wrote) = days_change_waiting(path, now.date(), Some(std::time::Duration::ZERO), |days| -> Result<_, String> {
         let (date, block) = if key.is_empty() || key == "sleep" {
             (needs.night_to_end(now, days).or_else(|| needs.night_to_bed(now, days)).ok_or_else(|| tr().text("undo-too-late", None))?, "sleep".to_string())
         } else {
@@ -9807,7 +9829,8 @@ mod tests {
             assert!(!invokable.contains("crate::health::") || invokable.find("days_job(").unwrap() < invokable.find("crate::health::").unwrap(), "{name}: the health module reached only inside the job");
         }
         let job = backend.split("fn days_job(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(job.contains("spawn_named(") && job.find("spawn_named(").unwrap() < job.find("write(").unwrap(), "the job's write runs on the thread it spawns");
+        assert!(job.contains("spawn_named(") && job.find("spawn_named(").unwrap() < job.find("write(").unwrap(), "the job's write runs on the worker it spawns");
+        assert!(job.contains("for job in jobs") && job.contains(".send(job)") && job.contains("OnceLock"), "one worker, the presses in their order (review 95 D-5)");
         let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
         let undos: Vec<&str> = source.split("crate::mail::offer_back(").skip(1).collect();
         assert!(undos.len() >= 6, "every Undo of the days found: {}", undos.len());
