@@ -93,7 +93,7 @@ Each block is a rule of the [Rules](rules.md) page, and this card is another way
 
 The routes a project had before rules show as blocks too. The first change you make to one turns that project's routes into rules, all at once and with one **Undo**, as **Convert** does on the Rules page ([Older settings become rules](rules.md#older-settings)).
 
-A reply in a conversation of the project goes with it, and so does a message you tie to it by hand (**Link to…**): what you tie stays as you tied it, even a message the checks would set aside. Every routing keeps its reason, shown on request under **Why it is here** when you open the message from the Porch: "sender's domain: example.org".
+A reply in a conversation of the project goes with it when its sender, verified, belongs to that conversation (someone who wrote or received the message it answers, you included, or a sender the project's blocks name), and so does a message you tie to it by hand (**Link to…**): what you tie stays as you tied it, even a message the checks would set aside. Every routing keeps its reason, shown on request under **Why it is here** when you open the message from the Porch: "sender's domain: example.org".
 
 As it arrives, and each time the project's page shows it, mail is checked before a block files it ([above](#what-is-protected)): forged mail and mail that borrows a known name are set aside first, and a block on your client's address or domain does not file a message that failed the sender checks. The other way round, a project's block is stronger than a spam flag, so your client's real mail is not lost among spam, and Sioul's own spam filter leaves a project's conversations alone.
 
@@ -195,7 +195,7 @@ Others do more for working together: every other app here shares a project with 
 
 - `from_domains`: the sender's domain or any subdomain ("example.org" takes "mail.example.org", never "notexample.org"); `from_addresses`: exact, case ignored; `subject_contains`, `text_contains`: whole words, case and accents ignored; `attachment_contains`: anywhere in the file's name, case and accents ignored. Every list filled must match; any item of a list will do.
 - The text is read in its first 6,000 characters (the HTML part, read as text, when the text part is only a stub).
-- Conversations follow `In-Reply-To` and `References`, through the messages the checks let in only: a forged reply neither shows nor joins two conversations. A message filed as it arrives is tied to its project (`links.toml`: `mid:` ↔ `sioul:project/<id>`; `sioul:case/<id>`, as written before, reads the same), so it stays when routes change. Changing a project's routes ties the mail already here that its text or attachment routes take, after the same checks.
+- Conversations follow `In-Reply-To` and `References`, through the messages the checks let in, from the conversation's own people only (who wrote or received the message cited, your addresses, a sender the blocks name): a forged reply, or anyone else citing one of its messages, neither shows nor joins it. A message filed as it arrives is tied to its project (`links.toml`: `mid:` ↔ `sioul:project/<id>`; `sioul:case/<id>`, as written before, reads the same), so it stays when routes change. Changing a project's routes ties the mail already here that its text or attachment routes take, after the same checks.
 
 ### Security, precisely {#security-precisely}
 

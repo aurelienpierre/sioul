@@ -69,7 +69,7 @@ Each message goes to the first lane that takes it, in this order. Three of them 
 | **Spam** | A stranger's mail your provider calls spam, what your own spam filter flagged or moved into the Junk folder, and blocked senders ([below](#spam-and-your-own-filter)). One section, folded near the bottom, without a count, never notified. Nothing is deleted. A spam row's subject is struck through; a row your filter only doubts keeps its word. No buttons: if one is not spam, **Legitimate** in its menu (⋮) puts it back in its lane for good, on every device. |
 | **Hostile, set aside** | Only for an address you protect against harassment ([below](#a-public-address-protected)): insults, harassment, threats. Their words stay hidden. |
 | **Right now** | Codes and links you just asked a site for, above. |
-| **One lane per project** | Mail that matches the project's routes, or that belongs to a conversation of the project. See [Projects](projects.md). |
+| **One lane per project** | Mail that matches the project's routes, or that answers in a conversation of the project from someone of that conversation. See [Projects](projects.md). |
 | **Your public address** | Only for an address you protect: mail from someone you have not let in, read first and sorted by topic, work first. |
 | **Less important accounts** | Only once you rank an address below the others ([below](#some-addresses-first-others-last)): its mail, such as social networks or notifications you read now and then, folded at the bottom. |
 | **Filed: newsletters and notifications** | Mailing lists, newsletters and automatic senders (no-reply…). Folded. |
@@ -433,7 +433,7 @@ On when mail comes, SaneBox and Shortwave come closer than any tool in the first
 
 ### The order of the lanes {#the-order-of-the-lanes}
 
-The lanes are decided in this order, what protects you most first: set aside (forged, a borrowed name, your provider's spam on a stranger's mail); hostile, for a protected address; your own filter's catches; codes and links; a project; mail from yourself, when it is verified; a protected address's own lane; less important addresses; newsletters and automatic senders (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, addresses such as no-reply); the screener; people you know. A message in a conversation that a project holds goes to that project too, unless it was set aside, is a code, or is hostile. Blocked senders are left out before any of this.
+The lanes are decided in this order, what protects you most first: set aside (forged, a borrowed name, your provider's spam on a stranger's mail); hostile, for a protected address; your own filter's catches; codes and links; a project; mail from yourself, when it is verified; a protected address's own lane; less important addresses; newsletters and automatic senders (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, addresses such as no-reply); the screener; people you know. A message in a conversation that a project holds goes to that project too, from someone of that conversation only, unless it was set aside, is a code, or is hostile. Blocked senders are left out before any of this.
 
 ### Before any list is read {#before-any-list-is-read}
 

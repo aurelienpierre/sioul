@@ -261,8 +261,8 @@ msgstr "**Une file par projet**"
 #. cell
 #: docs/guide/porch.md:72
 msgctxt "column: What it holds"
-msgid "Mail that matches the project's routes, or that belongs to a conversation of the project. See [Projects](projects.md)."
-msgstr "Les courriels qui correspondent aux règles du projet, ou qui appartiennent à une conversation du projet. Voir [Les projets](projects.md)."
+msgid "Mail that matches the project's routes, or that answers in a conversation of the project from someone of that conversation. See [Projects](projects.md)."
+msgstr "Les courriels qui correspondent aux règles du projet, ou qui répondent dans une conversation du projet de la part de quelqu’un de cette conversation. Voir [Les projets](projects.md)."
 
 #. cell
 #: docs/guide/porch.md:73
@@ -1838,8 +1838,8 @@ msgstr "L’ordre des files"
 
 #. paragraph
 #: docs/guide/porch.md:436
-msgid "The lanes are decided in this order, what protects you most first: set aside (forged, a borrowed name, your provider's spam on a stranger's mail); hostile, for a protected address; your own filter's catches; codes and links; a project; mail from yourself, when it is verified; a protected address's own lane; less important addresses; newsletters and automatic senders (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, addresses such as no-reply); the screener; people you know. A message in a conversation that a project holds goes to that project too, unless it was set aside, is a code, or is hostile. Blocked senders are left out before any of this."
-msgstr "Les files sont décidées dans cet ordre, ce qui vous protège le plus d’abord : mis de côté (falsifié, un nom emprunté, l’indésirable selon votre fournisseur sur les courriels d’un inconnu) ; hostile, pour une adresse protégée ; ce que votre propre filtre a retenu ; les codes et les liens ; un projet ; les courriels de vous-même, quand ils sont vérifiés ; la file propre d’une adresse protégée ; les adresses moins importantes ; les infolettres et les expéditeurs automatiques (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, les adresses comme no-reply) ; l’attente de votre accord ; les personnes que vous connaissez. Un courriel d’une conversation qu’un projet tient va aussi dans ce projet, sauf s’il a été mis de côté, si c’est un code ou s’il est hostile. Les expéditeurs bloqués sont écartés avant tout cela."
+msgid "The lanes are decided in this order, what protects you most first: set aside (forged, a borrowed name, your provider's spam on a stranger's mail); hostile, for a protected address; your own filter's catches; codes and links; a project; mail from yourself, when it is verified; a protected address's own lane; less important addresses; newsletters and automatic senders (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, addresses such as no-reply); the screener; people you know. A message in a conversation that a project holds goes to that project too, from someone of that conversation only, unless it was set aside, is a code, or is hostile. Blocked senders are left out before any of this."
+msgstr "Les files sont décidées dans cet ordre, ce qui vous protège le plus d’abord : mis de côté (falsifié, un nom emprunté, l’indésirable selon votre fournisseur sur les courriels d’un inconnu) ; hostile, pour une adresse protégée ; ce que votre propre filtre a retenu ; les codes et les liens ; un projet ; les courriels de vous-même, quand ils sont vérifiés ; la file propre d’une adresse protégée ; les adresses moins importantes ; les infolettres et les expéditeurs automatiques (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, les adresses comme no-reply) ; l’attente de votre accord ; les personnes que vous connaissez. Un courriel d’une conversation qu’un projet tient va aussi dans ce projet, de la part de quelqu’un de cette conversation seulement, sauf s’il a été mis de côté, si c’est un code ou s’il est hostile. Les expéditeurs bloqués sont écartés avant tout cela."
 
 #. heading
 #: docs/guide/porch.md:438
