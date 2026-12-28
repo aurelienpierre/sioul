@@ -4850,6 +4850,10 @@ pub(crate) struct Shared {
     /// Settings ▸ Sharing's acts that wait for the exchange running (`Sioul::share_act`), one
     /// after the other, by their own thread, never the window's (I/O audit #10).
     pub(crate) share_acts: crate::eventwrites::Queue,
+    /// The taps of Sioul's notices and of the home screen's card taken as the window comes back
+    /// or starts (`Sioul::take_taps`), one taking after the other, by their own thread, never
+    /// the window's (I/O audit #11).
+    pub(crate) taps: crate::eventwrites::Queue,
     /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
     /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
     pub(crate) form_moved: Mutex<crate::things::Moved>,
@@ -11490,7 +11494,12 @@ impl qobject::Sioul {
     /// Agenda or an event in it: homecard.rs). Taken as the window comes
     /// back (`back_here`) and as it starts (`start`): the same tap is never
     /// taken twice, and a notice's older than five minutes opens nothing.
-    /// Nothing off Android.
+    /// Nothing off Android. The notices' and the card's are taken by their
+    /// own thread (`Shared::taps`, one taking after the other: Java's
+    /// preferences, Kept with the KeyStore, an event's file found among the
+    /// calendars), each said back to the window in the order tapped (I/O
+    /// audit #11); a dose's, here as before (the doses' code waits for their
+    /// redesign), so it still comes first.
     fn take_taps(mut self: Pin<&mut Self>) {
         if !cfg!(target_os = "android") {
             return;
@@ -11498,12 +11507,23 @@ impl qobject::Sioul {
         if let Some(key) = crate::alarms::opened() {
             self.as_mut().reminder_opened(QString::from("dose"), QString::default(), QString::from(&key));
         }
-        for (kind, uri, key) in crate::eventalarms::opened() {
-            self.as_mut().reminder_opened(QString::from(&kind), QString::from(&uri), QString::from(&key));
-        }
-        if let Some((kind, uri, key)) = crate::homecard::opened() {
-            self.as_mut().reminder_opened(QString::from(kind), QString::from(&uri), QString::from(&key));
-        }
+        let qt = self.qt_thread();
+        let queue = self.shared().taps.clone();
+        queue.put(
+            "taps",
+            Box::new(move || {
+                let mut taps = crate::eventalarms::opened();
+                taps.extend(crate::homecard::opened().map(|(kind, uri, key)| (kind.to_string(), uri, key)));
+                if taps.is_empty() {
+                    return;
+                }
+                let _ = qt.queue(move |mut sioul| {
+                    for (kind, uri, key) in taps {
+                        sioul.as_mut().reminder_opened(QString::from(&kind), QString::from(&uri), QString::from(&key));
+                    }
+                });
+            }),
+        );
     }
 
     fn touch(self: Pin<&mut Self>) {
@@ -15395,6 +15415,33 @@ mod tests {
         assert!(busy < queued && queued < now, "an act still being made: the Undo after it: {undo}");
         let closing = body("    fn flush(self: Pin<&mut Self>)");
         assert!(closing.find("mail_acts.wait_idle(").unwrap() < closing.find("mail::flush(").unwrap(), "the acts made before what waits is done");
+    }
+
+    /// I/O audit #11: each return to the app on a phone (`back_here`) and its start take the
+    /// notices' and the home card's taps (Java's preferences, Kept with the KeyStore, an event's
+    /// file among the calendars) on the taps' own thread, said back to the window in their order;
+    /// a dose's stays where it was (frozen), first; the pauses' tick and a share's draft were on
+    /// threads of their own already.
+    #[test]
+    fn the_taps_are_taken_off_the_window_s_thread_as_it_comes_back() {
+        let source = include_str!("backend.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n    }\n").next().unwrap().to_string();
+        let taps = body("    fn take_taps(mut self: Pin<&mut Self>)");
+        let queued = taps.find(".put(").expect("the taps' own thread");
+        assert!(taps.contains("self.shared().taps.clone()") && taps.contains("\"taps\""), "{taps}");
+        for call in ["crate::eventalarms::opened()", "crate::homecard::opened()"] {
+            assert!(taps.matches(call).count() == 1 && taps.find(call).is_some_and(|at| at > queued), "{call} taken on the taps' thread: {taps}");
+        }
+        assert!(taps.find("qt.queue(").is_some_and(|at| at > queued), "said back to the window: {taps}");
+        assert!(taps.find("crate::alarms::opened()").is_some_and(|at| at < queued), "a dose's tap as before, first: {taps}");
+        let back = body("    fn back_here(mut self: Pin<&mut Self>)");
+        for io in ["kept::", "files::", "homecard::opened", "eventalarms::opened", "everywhere::started", "Config::load", "load_config("] {
+            assert!(!back.contains(io), "back_here: {io} on the window's thread: {back}");
+        }
+        let tick = include_str!("pauses.rs").split("pub(crate) fn tick(").nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        assert!(tick.find("spawn_named(").is_some_and(|at| tick.find("everywhere::started(").is_some_and(|started| started > at)), "the pauses' tick on its own thread: {tick}");
+        let take = include_str!("outside.rs").split("pub(crate) fn take(sioul").nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        assert!(take.contains("ask_draft(") && !take.contains("take_now("), "a share's draft made by the drafts' writer: {take}");
     }
 
     /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by
