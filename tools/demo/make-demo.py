@@ -5,6 +5,7 @@
 or in French, for trying Sioul and for the documentation's screenshots.
 
     make-demo.py --into DIR [--now 2026-10-05T14:00+02:00] [--language en|fr] [--no-hours] [--notes-at PATH] [--no-spam] [--calls] [--scenario NAME]
+                 [--bulk N [--bulk-shape light|full]] [--bulk-tasks N] [--bulk-contacts N] [--bulk-notes N] [--bulk-events N]
 
 Writes DIR/config, DIR/data, DIR/state and DIR/cache (the four XDG folders:
 run Sioul with XDG_CONFIG_HOME=DIR/config, XDG_DATA_HOME=DIR/data,
@@ -77,6 +78,15 @@ starts today, and prints what to do moment by moment and what to look at
 first days unanswered: "Join your other devices" and the topics Sioul started
 from the senders it knows. Without it, the person has answered both with
 "Leave as is", as on a Porch lived with.
+--bulk N (or SIOUL_DEMO_BULK=N) adds N invented messages over twenty folders
+of the two addresses, light ones (some 250 bytes) unless --bulk-shape full
+(or SIOUL_DEMO_BULK_SHAPE=full): each as a provider delivers one, with its
+servers' headers, a text and an HTML body, a PDF on one in twenty, some 15 kB.
+--bulk-tasks N, --bulk-contacts N, --bulk-notes N and --bulk-events N (or
+SIOUL_DEMO_BULK_TASKS and the others) add as many invented tasks, contacts,
+notes and past events: a profile the size of years of use, for the
+benchmarks (tools/bench/, docs/benchmarks.md). Each is made the same way at
+every run: no random draw.
 
 This computer is named "Study laptop" ("Portable du bureau" in French), as
 Settings ▸ Devices ▸ Rename… names it, under a fixed id in the sharing
@@ -97,6 +107,7 @@ import struct
 import sys
 import zlib
 from datetime import date, datetime, time, timedelta, timezone
+from html import escape as html_escape
 from pathlib import Path
 
 # What comes before a Maildir message's flags: "!" on Windows, where ":" would
@@ -1163,11 +1174,14 @@ def moved_log(p: Profile, mails: list[Mail]):
     p.write(p.state / "spam" / "moved" / "demo-device.jsonl", lines)
 
 
-def write_bulk(p: Profile, count: int):
+def write_bulk(p: Profile, count: int, shape: str = "light"):
     """A large mailbox to measure (--bulk N, the unified mailbox's part 4):
     N invented messages over 20 folders of the two addresses (the inbox,
     Sent, the archive, the junk and six folders of projects each), sent over
-    the last eight weeks, three in four read. Made up: no real sender."""
+    the last eight weeks, three in four read. Made up: no real sender.
+    `shape` "light": four headers and one line each, some 250 bytes;
+    "full" (--bulk-shape full): each as a provider delivers one, its
+    headers and a text and an HTML body (`bulk_full_message`)."""
     projects = [f"Project {n:02}" for n in range(1, 7)]
     folders = [("INBOX", "", "inbox"), ("Sent", ".Sent", "sent"), ("Archive", ".Archive", "archive"), ("Junk", ".Junk", "junk")] + [(name, "." + name, "other") for name in projects]
     per = max(1, count // (2 * len(folders)))
@@ -1181,10 +1195,13 @@ def write_bulk(p: Profile, count: int):
             for i in range(per):
                 n = (a * len(folders) + f) * per + i
                 when = now - timedelta(minutes=(n * 4021) % (56 * 24 * 60))
-                sender = f"Sender {n % 300} <s{n % 300}@bulk.example>" if role != "sent" else f"Noa Ferrand <{mine}>"
-                to = mine if role != "sent" else f"s{n % 300}@bulk.example"
-                raw = (f"Message-ID: <bulk-{n}@bulk.example>\r\nFrom: {sender}\r\nTo: {to}\r\nDate: {mail_date(when)}\r\n"
-                       f"Subject: Message {n} about the matter {n % 50}\r\n\r\nA line of an invented message, about nothing in particular.\r\n")
+                if shape == "full":
+                    raw = bulk_full_message(n, role, mine, when)
+                else:
+                    sender = f"Sender {n % 300} <s{n % 300}@bulk.example>" if role != "sent" else f"Noa Ferrand <{mine}>"
+                    to = mine if role != "sent" else f"s{n % 300}@bulk.example"
+                    raw = (f"Message-ID: <bulk-{n}@bulk.example>\r\nFrom: {sender}\r\nTo: {to}\r\nDate: {mail_date(when)}\r\n"
+                           f"Subject: Message {n} about the matter {n % 50}\r\n\r\nA line of an invented message, about nothing in particular.\r\n")
                 unique = f"{unix(when)}.U{VALIDITY[account] + 10 + f}-{90000 + i}.sioul"
                 flags = "" if i % 4 == 0 and role in ("inbox", "other") else "S"
                 path = root / "cur" / f"{unique}{INFO}2,{flags}" if flags else root / "new" / unique
@@ -1192,6 +1209,278 @@ def write_bulk(p: Profile, count: int):
         extra = "".join(f"[[folder]]\nname = {toml_string(name)}\ndisplay = {toml_string(name)}\nrole = \"other\"\nlocal = {toml_string('.' + name)}\nspecial = false\n\n" for name in projects)
         listed = p.state / "sync" / f"{account_id(account)}.folders.toml"
         p.write(listed, listed.read_text(encoding="utf-8") + extra)
+
+
+# --- Bulk: a profile the size of years of use (docs/benchmarks.md) -------------
+
+def spread(key: str, n: int, size: int) -> int:
+    """The `n`th pick of `key` among `size` choices, the same at every run: a
+    hash, not a random draw, so that the same --now gives the same files."""
+    return int.from_bytes(hashlib.blake2b(f"{key}:{n}".encode(), digest_size=8).digest(), "big") % size
+
+
+# Invented sentences, for the bulk messages' and notes' texts.
+SENTENCES = [
+    ("Thank you for your message of last week.", "Merci pour votre message de la semaine dernière."),
+    ("Please find below the details we spoke about.", "Vous trouverez ci-dessous les détails dont nous avons parlé."),
+    ("The appointment can move to another day if needed.", "Le rendez-vous peut changer de jour si besoin."),
+    ("Your file is complete and is being processed.", "Votre dossier est complet et en cours de traitement."),
+    ("The next statement comes at the end of the month.", "Le prochain relevé arrive à la fin du mois."),
+    ("The meeting room is booked for the morning.", "La salle de réunion est réservée pour la matinée."),
+    ("Nothing needs to be done on your side for now.", "Rien n'est à faire de votre côté pour le moment."),
+    ("The parcel left the warehouse this morning.", "Le colis a quitté l'entrepôt ce matin."),
+    ("The form is due before the end of the quarter.", "Le formulaire est attendu avant la fin du trimestre."),
+    ("The notes of the last meeting follow below.", "Le compte rendu de la dernière réunion suit."),
+    ("Here is a summary of this month's news.", "Voici un résumé des nouvelles du mois."),
+    ("Let us know if anything is missing.", "Dites-nous s'il manque quelque chose."),
+    ("The opening hours change during the holidays.", "Les horaires changent pendant les vacances."),
+    ("A new version of the document is ready.", "Une nouvelle version du document est prête."),
+    ("We will call you back within two days.", "Nous vous rappellerons sous deux jours."),
+    ("The payment was received, thank you.", "Le paiement a bien été reçu, merci."),
+]
+
+
+def sentences(key: str, n: int, count: int) -> list[str]:
+    """`count` of the invented sentences, chosen for the `n`th of `key`."""
+    return [t(*SENTENCES[spread(f"{key}-{i}", n, len(SENTENCES))]) for i in range(count)]
+
+
+def folded(text: str, width: int = 76) -> str:
+    """A long header value folded on continuation lines, as mail programs write it."""
+    return "\r\n\t".join(text[i:i + width] for i in range(0, len(text), width))
+
+
+def signature(key: str, n: int, length: int) -> str:
+    """Invented base64 of `length` characters: a signature's look, signing nothing."""
+    out = b""
+    while len(out) * 4 // 3 < length + 4:
+        out += hashlib.blake2b(f"{key}:{n}:{len(out)}".encode()).digest()
+    return base64.b64encode(out).decode("ascii")[:length]
+
+
+def bulk_full_message(n: int, role: str, mine: str, when: datetime) -> str:
+    """One bulk message as a provider delivers one (--bulk-shape full): the
+    servers' Received lines, a DKIM signature and ARC's, Sioul's and the
+    provider's Authentication-Results (so that nothing is checked again, nor
+    asked of a DNS server), a list's headers on one in three, a reply's on one
+    in five; a text and an HTML body of a few to some twenty kilobytes; one in
+    twenty with a PDF of a few pages. Some 15 kB on average. Invented: every
+    signature is made-up base64, every host on a reserved domain."""
+    k = n % 300
+    sender = ("Noa Ferrand", mine) if role == "sent" else (f"Sender {k}", f"s{k}@bulk.example")
+    to = f"s{k}@bulk.example" if role == "sent" else mine
+    stamp = unix(when)
+    date = mail_date(when)
+    later = lambda seconds: mail_date(when + timedelta(seconds=seconds))
+    head = []
+    if role != "sent":
+        checks = "dkim=pass header.d=bulk.example; spf=pass smtp.mailfrom=bulk.example; dmarc=pass header.from=bulk.example"
+        head += [
+            f"Return-Path: <{sender[1]}>",
+            f"Delivered-To: {mine}",
+            f"Received: from {PROVIDER} (localhost [127.0.0.1]) by {PROVIDER} with LMTP id {signature('lmtp', n, 16)}; {later(5)}",
+            f"Received: from mail{k % 7}.bulk.example (mail{k % 7}.bulk.example [192.0.2.{10 + k % 200}])\r\n\tby {PROVIDER} with ESMTPS id {signature('smtp', n, 12)}\r\n\t(version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256 verify=NO); {later(4)}",
+            f"Received: from [10.0.{k % 250}.{n % 250}] (unknown [198.51.100.{n % 250}])\r\n\tby mail{k % 7}.bulk.example with ESMTPSA id {signature('submit', n, 12)}; {later(1)}",
+            f"Authentication-Results: {SIOUL}; {checks}",
+            f"Authentication-Results: {PROVIDER};\r\n\tdkim=pass (2048-bit key) header.d=bulk.example header.i=@bulk.example header.b={signature('b', n, 8)};\r\n\tspf=pass smtp.mailfrom=s{k}@bulk.example; dmarc=pass (p=none dis=none) header.from=bulk.example",
+            f"ARC-Seal: i=1; a=rsa-sha256; t={stamp}; cv=none; d={PROVIDER}; s=arc-2026;\r\n\tb={folded(signature('arc-seal', n, 344))}",
+            f"ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d={PROVIDER}; s=arc-2026; t={stamp};\r\n\th=from:to:subject:date:message-id; bh={signature('arc-bh', n, 43)}=;\r\n\tb={folded(signature('arc-ms', n, 344))}",
+            f"ARC-Authentication-Results: i=1; {PROVIDER}; {checks}",
+        ]
+    head += [
+        f"DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d={domain_of(sender[1])}; s=mail2026; t={stamp};\r\n\th=from:to:subject:date:message-id:mime-version:content-type;\r\n\tbh={signature('bh', n, 43)}=;\r\n\tb={folded(signature('dkim', n, 344))}",
+        f"From: {address(*sender)}",
+        f"To: {to}",
+        f"Subject: {header_text(t(f'Message {n} about the matter {n % 50}', f'Message {n} au sujet de l’affaire {n % 50}'))}",
+        f"Date: {date}",
+        f"Message-ID: <bulk-{n}@bulk.example>",
+        "MIME-Version: 1.0",
+        "X-Mailer: Exemple Mail 4.2",
+    ]
+    if n % 5 == 4 and n >= 7:
+        head += [f"In-Reply-To: <bulk-{n - 7}@bulk.example>", f"References: <bulk-{n - 7}@bulk.example>"]
+    if role != "sent" and k % 3 == 0:
+        head += [f"List-Id: <news{k % 10}.bulk.example>", f"List-Unsubscribe: <mailto:leave-{k}@bulk.example>"]
+    paragraphs = [" ".join(sentences("mail", n * 16 + j, 2 + spread("mail-length", n * 16 + j, 4))) for j in range(3 + spread("mail-paragraphs", n, 10))]
+    text = "\r\n\r\n".join(paragraphs) + "\r\n"
+    links = "".join(f'<p style="margin:0 0 8px 0"><a href="https://news.bulk.example/l/{n}/{i}" style="color:#2a5d84;text-decoration:underline">{html_escape(t("Read more", "Lire la suite"))} ({i})</a></p>\r\n'
+                    for i in range(2 + spread("mail-links", n, 8)))
+    html = ('<!DOCTYPE html>\r\n<html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;color:#222222;background:#f4f4f4}'
+            '.box{max-width:600px;margin:0 auto;padding:16px;background:#ffffff}</style></head>\r\n<body><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="box">\r\n'
+            + "".join(f'<p style="margin:0 0 12px 0;line-height:1.5;font-size:15px">{html_escape(paragraph)}</p>\r\n' for paragraph in paragraphs)
+            + links + '<p style="font-size:12px;color:#777777">bulk.example</p>\r\n</td></tr></table></body></html>\r\n')
+    alternative = f"=_sioul_bulk_alt_{n}"
+    body = [f"--{alternative}", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", text,
+            f"--{alternative}", "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", html, f"--{alternative}--", ""]
+    if n % 20 == 7:
+        mixed = f"=_sioul_bulk_mix_{n}"
+        lines = [t(f"Statement {n}", f"Relevé {n}")] + [" ".join(sentences("pdf", n * 1000 + j, 2)) for j in range(300 + spread("pdf", n, 900))]
+        attached = base64.encodebytes(pdf(lines)).decode("ascii").replace("\n", "\r\n")
+        head.append(f'Content-Type: multipart/mixed; boundary="{mixed}"')
+        parts = [f"--{mixed}", f'Content-Type: multipart/alternative; boundary="{alternative}"', ""] + body + [
+            f"--{mixed}", f'Content-Type: application/pdf; name="statement-{n}.pdf"', f'Content-Disposition: attachment; filename="statement-{n}.pdf"',
+            "Content-Transfer-Encoding: base64", "", attached, f"--{mixed}--", ""]
+    else:
+        head.append(f'Content-Type: multipart/alternative; boundary="{alternative}"')
+        parts = body
+    return "\r\n".join(head) + "\r\n\r\n" + "\r\n".join(parts)
+
+
+# Invented words for the bulk tasks' titles.
+TASK_VERBS = [("Call", "Appeler"), ("Write to", "Écrire à"), ("Check with", "Vérifier avec"), ("Pay", "Payer"), ("Answer", "Répondre à"), ("Book", "Réserver"),
+              ("Send the papers to", "Envoyer les papiers à"), ("Ask", "Demander à"), ("Thank", "Remercier"), ("Sort the mail of", "Trier le courrier de")]
+TASK_OBJECTS = [("the insurer", "l'assureur"), ("the bank", "la banque"), ("the landlord", "le propriétaire"), ("the school", "l'école"), ("the plumber", "le plombier"),
+                ("the tax office", "les impôts"), ("the garage", "le garage"), ("the dentist", "le dentiste"), ("the library", "la médiathèque"), ("the club", "le club"),
+                ("the printer", "l'imprimeur"), ("the town hall", "la mairie")]
+
+
+def write_bulk_tasks(p: Profile, count: int):
+    """`count` invented tasks more (--bulk-tasks N, docs/benchmarks.md), in
+    groups of ten over the two lists of tasks: three in ten done over the last
+    year, the others open, one in three of those with a day it is due, one in
+    five started, one in twenty under way, one in eight in a project of the
+    demo; in each group one bigger task with three steps in order; a note
+    with boxes to tick on one in four. Made up."""
+    c = p.clock
+    work, admin = t("work", "travail"), t("admin", "démarches")
+    kinds = ["make", "online", "write", "call", "read", "out"]
+    projects = ["fernhill", "taxes-2026", "choir"]
+    estimates = [5, 10, 15, 20, 30, 45, 60, 90, 120]
+    for n in range(count):
+        group, place = divmod(n, 10)
+        calendar = "work-tasks" if group % 2 == 0 else "home-tasks"
+        verb, thing = TASK_VERBS[spread("task-verb", n, len(TASK_VERBS))], TASK_OBJECTS[spread("task-object", n, len(TASK_OBJECTS))]
+        title = f"{t(*verb)} {t(*thing)} ({n})"
+        made_ago = 1 + spread("task-made", n, 400)
+        created = c.at(c.day(-made_ago), "09:00")
+        done = place in (0, 1, 2)
+        steps = place in (4, 5, 6)
+        completed = c.at(c.day(-spread("task-done", n, made_ago)), "17:00") if done else None
+        status = "COMPLETED" if done else ("IN-PROCESS" if spread("task-going", n, 20) == 0 else "NEEDS-ACTION")
+        due = c.day(spread("task-due-day", n, 100) - 20) if not done and spread("task-due", n, 3) == 0 else None
+        start = c.day(-spread("task-start-day", n, 30)) if not done and spread("task-start", n, 5) == 0 else None
+        notes = t(f"What this needs ({n}).\n\n- [ ] Find the papers\n- [ ] Write the answer", f"Ce qu'il faut ({n}).\n\n- [ ] Trouver les papiers\n- [ ] Écrire la réponse") if spread("task-notes", n, 4) == 0 else ""
+        categories = [work if calendar == "work-tasks" else admin] + (["someday"] if spread("task-someday", n, 15) == 0 else [])
+        text = task(c, f"bulk-{n}", title, status=status, start=start, due=due, estimate=estimates[spread("task-estimate", n, len(estimates))],
+                    kind=kinds[spread("task-kind", n, len(kinds))], categories=categories,
+                    project=projects[n % 3] if spread("task-project", n, 8) == 0 else None,
+                    parent=f"bulk-{group * 10 + 3}" if steps and group * 10 + 3 < count else None, order=1000 * (place - 3) if steps else None,
+                    notes=notes, completed=completed, created=created)
+        p.write(p.data / "calendars" / DAV / calendar / f"demo-task-bulk-{n}.ics", text, completed or created)
+
+
+# Invented first names any person may have, and syllables for invented family names.
+FIRST_NAMES = ["Alex", "Sam", "Robin", "Charlie", "Jules", "Camille", "Dominique", "Morgan", "Lou", "Eden", "Sacha", "Ange", "Claude", "Maxime", "Andrea", "Noa"]
+SYLLABLES = ["ba", "ce", "di", "fo", "ga", "lu", "mi", "no", "pa", "ri", "sa", "to", "va", "ze", "mor", "lin"]
+
+
+def write_bulk_contacts(p: Profile, count: int):
+    """`count` invented contacts more (--bulk-contacts N), in the demo's
+    address book: the first 150 are the bulk messages' senders (their
+    addresses, s0@bulk.example to s149@bulk.example), the others write from
+    nowhere; one in four with an organisation, one in five with a number of
+    the range kept for fiction (for the first 5,000), one in twelve with a
+    birthday, one in five in a group, one in six with a note. No postal
+    address: none is looked up on a map. Made up."""
+    groups = [t("clients", "clients"), t("family", "famille"), t("friends", "amis"), t("colleagues", "collègues")]
+    for n in range(count):
+        last = "".join(SYLLABLES[spread(f"surname-{i}", n, len(SYLLABLES))] for i in range(2 + spread("surname-length", n, 2))).capitalize()
+        first = FIRST_NAMES[spread("first-name", n, len(FIRST_NAMES))]
+        person = dict(name=f"{first} {last}", first=first, last=last, email=[("home", f"s{n}@bulk.example" if n < 150 else f"person{n}@bulk.example")])
+        if n % 5 == 0 and n < 5000:
+            m = n // 5
+            person["phone"] = [("cell", f"+33 4 65 71 {90 + (m // 100) % 10} {m % 100:02d}")]
+        if spread("contact-org", n, 4) == 0:
+            person["org"] = t(f"Company {n % 40}", f"Société {n % 40}")
+            person["title"] = t("Adviser", "Conseil")
+        if spread("contact-birthday", n, 12) == 0:
+            person["bday"] = f"--{1 + spread('bday-month', n, 12):02d}-{1 + spread('bday-day', n, 28):02d}"
+        if spread("contact-group", n, 5) == 0:
+            person["cats"] = [groups[spread("contact-which", n, len(groups))]]
+        if spread("contact-note", n, 6) == 0:
+            person["note"] = " ".join(sentences("contact", n, 2))
+        p.write(p.data / "contacts" / DAV / "contacts" / f"demo-contact-bulk-{n}.vcf", vcard(f"bulk-{n}", person))
+
+
+def write_bulk_events(p: Profile, count: int):
+    """`count` invented events more (--bulk-events N), in the personal
+    calendar: the first sixty one a day in the next two months, at 20:00 for
+    half an hour (the demo's days keep their own shape); the others over the
+    last two years, from 8:00 to 19:00, one in fifteen over a whole day, one in
+    forty every week twelve times (each ending before today), one in five with
+    a place, one in six with a description. Made up."""
+    c = p.clock
+    folder = p.data / "calendars" / DAV / "personal"
+    titles = [("Meeting", "Réunion"), ("Appointment", "Rendez-vous"), ("Lunch", "Déjeuner"), ("Call", "Appel"), ("Class", "Cours"), ("Visit", "Visite")]
+    for n in range(count):
+        uid = f"bulk-event-{n}"
+        title = f"{t(*titles[spread('event-title', n, len(titles))])} {n}"
+        lines = ["BEGIN:VEVENT", f"UID:{uid}"]
+        if n < 60:
+            day = c.day(n + 1)
+            begin = c.at(day, "20:00")
+            lines += [f"DTSTART:{utc(begin)}", f"DTEND:{utc(begin + timedelta(minutes=30))}"]
+        else:
+            day = c.day(-1 - spread("event-day", n, 730))
+            if spread("event-whole-day", n, 15) == 0:
+                lines += [f"DTSTART;VALUE=DATE:{ics_date(day)}", f"DTEND;VALUE=DATE:{ics_date(day + timedelta(days=1))}"]
+                begin = c.at(day, "00:00")
+            else:
+                begin = c.at(day, f"{8 + spread('event-hour', n, 11):02d}:{15 * spread('event-minute', n, 4):02d}")
+                lines += [f"DTSTART:{utc(begin)}", f"DTEND:{utc(begin + timedelta(minutes=[30, 45, 60, 90, 120][spread('event-length', n, 5)]))}"]
+            if spread("event-weekly", n, 40) == 0 and (c.today - day).days > 100:
+                lines.append("RRULE:FREQ=WEEKLY;COUNT=12")
+        made = begin - timedelta(days=3)
+        lines.insert(2, f"DTSTAMP:{utc(made)}")
+        lines.append(f"SUMMARY:{escape(title)}")
+        if spread("event-place", n, 5) == 0:
+            lines.append(f"LOCATION:{escape(t(f'Room {n % 12}', f'Salle {n % 12}'))}")
+        if spread("event-notes", n, 6) == 0:
+            lines.append(f"DESCRIPTION:{escape(' '.join(sentences('event', n, 2)))}")
+        lines.append("END:VEVENT")
+        p.write(folder / f"{uid}.ics", vcalendar(lines), made)
+
+
+def write_bulk_notes(p: Profile, count: int):
+    """`count` invented notes more (--bulk-notes N): two in five a journal's
+    days going back from yesterday, one in five reading notes, one in four
+    notes of twelve projects, the rest ideas; a few hundred to a few thousand
+    characters each, linked to earlier ones by [[wikilinks]], one in three
+    with a tag, one in four with front matter, one in three with boxes to
+    tick; their times over the last three years. Made up."""
+    c = p.clock
+
+    def place(m: int) -> tuple[str, str, datetime]:
+        """The `m`th note's folder, name and time."""
+        kind = spread("note-kind", m, 20)
+        if kind < 8:
+            day = c.day(-(m + 1))
+            return t("Journal", "Journal") + f"/{day.year}", day.isoformat(), c.at(day, "21:00")
+        when = c.at(c.day(-spread("note-day", m, 1095)), "18:00")
+        if kind < 12:
+            return t("Reading", "Lectures"), t(f"Book {m}", f"Livre {m}"), when
+        if kind < 17:
+            return t("Projects", "Projets") + "/" + t(f"Project {1 + spread('note-project', m, 12):02}", f"Projet {1 + spread('note-project', m, 12):02}"), t(f"Note {m}", f"Note {m}"), when
+        return t("Ideas", "Idées"), t(f"Idea {m}", f"Idée {m}"), when
+
+    tags = ["reading", "idea", "project", "admin", "later"]
+    for n in range(count):
+        folder, name, when = place(n)
+        parts = []
+        if spread("note-front", n, 4) == 0:
+            parts.append(f"---\ntags: [{tags[spread('note-front-tag', n, len(tags))]}]\ncreated: {when.date().isoformat()}\n---\n")
+        parts.append(f"# {name}\n")
+        for j in range(1 + spread("note-paragraphs", n, 6)):
+            parts.append(" ".join(sentences("note", n * 8 + j, 2 + spread("note-length", n * 8 + j, 5))) + "\n")
+        if spread("note-boxes", n, 3) == 0:
+            parts.append("\n".join(f"- [{'x' if (n + i) % 3 == 0 else ' '}] " + sentences("note-box", n * 4 + i, 1)[0] for i in range(3)) + "\n")
+        if n > 0:
+            linked = sorted({spread(f"note-link-{i}", n, n) for i in range(spread("note-links", n, 4))})
+            if linked:
+                parts.append(t("See also ", "Voir aussi ") + ", ".join(f"[[{place(m)[1]}]]" for m in linked) + ".\n")
+        if spread("note-tag", n, 3) == 0:
+            parts.append(f"#{tags[spread('note-hash-tag', n, len(tags))]}\n")
+        p.write(p.notes / folder / f"{name}.md", "\n".join(parts), when)
 
 
 def moving_note(p: Profile):
@@ -3789,6 +4078,16 @@ def main():
     parser.add_argument("--notes-at", help="where Sioul finds DIR/notes when it runs (default: DIR/notes)")
     parser.add_argument("--bulk", type=int, default=int(os.environ.get("SIOUL_DEMO_BULK") or 0),
                         help="that many invented messages more, over 20 folders of the two addresses: the mailbox measured on a large profile")
+    parser.add_argument("--bulk-shape", choices=("light", "full"), default=os.environ.get("SIOUL_DEMO_BULK_SHAPE") or "light",
+                        help="the bulk messages: light (four headers and one line, some 250 bytes) or full (a provider's headers, a text and an HTML body, a PDF on one in twenty: some 15 kB)")
+    parser.add_argument("--bulk-tasks", type=int, default=int(os.environ.get("SIOUL_DEMO_BULK_TASKS") or 0), metavar="N",
+                        help="N invented tasks more over the two lists of tasks, three in ten done (docs/benchmarks.md)")
+    parser.add_argument("--bulk-contacts", type=int, default=int(os.environ.get("SIOUL_DEMO_BULK_CONTACTS") or 0), metavar="N",
+                        help="N invented contacts more, the first 150 the bulk messages' senders")
+    parser.add_argument("--bulk-notes", type=int, default=int(os.environ.get("SIOUL_DEMO_BULK_NOTES") or 0), metavar="N",
+                        help="N invented notes more: a journal, reading notes, twelve projects' notes, ideas, linked to each other")
+    parser.add_argument("--bulk-events", type=int, default=int(os.environ.get("SIOUL_DEMO_BULK_EVENTS") or 0), metavar="N",
+                        help="N invented events more in the personal calendar, over the last two years and the next two months' evenings")
     # On by default (decision 51 of 26 November 2026): the demo shows Sioul as it is used, its filter at work.
     parser.add_argument("--spam", action=argparse.BooleanOptionalAction, default=os.environ.get("SIOUL_DEMO_SPAM", "1") != "0",
                         help="Sioul's own spam filter: a table made by hand, strangers' messages in its review queue; on unless --no-spam (or SIOUL_DEMO_SPAM=0)")
@@ -3856,7 +4155,7 @@ def main():
     write_rule_acts(profile, mails)
     moving_note(profile)
     if args.bulk:
-        write_bulk(profile, args.bulk)
+        write_bulk(profile, args.bulk, args.bulk_shape)
     if args.spam:
         profile.write(profile.data / "spam" / "table.bin", spam_table(clock), clock.ago(hours=26))
         moved_log(profile, [m for m in mails if m.key == "moved"])
@@ -3876,6 +4175,15 @@ def main():
     write_calendars(profile, mails)
     scenario = write_scenario(profile, args.scenario) if args.scenario else []
     write_notes(profile, mails)
+    # A profile the size of years of use, for the benchmarks (docs/benchmarks.md).
+    if args.bulk_tasks:
+        write_bulk_tasks(profile, args.bulk_tasks)
+    if args.bulk_contacts:
+        write_bulk_contacts(profile, args.bulk_contacts)
+    if args.bulk_events:
+        write_bulk_events(profile, args.bulk_events)
+    if args.bulk_notes:
+        write_bulk_notes(profile, args.bulk_notes)
     if args.old_projects:
         as_written_before(profile)
     sessions = write_time(profile)
