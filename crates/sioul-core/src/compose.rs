@@ -496,8 +496,235 @@ fn prefixed(subject: &str, prefix: &str, known: &[String]) -> String {
 /// fetches nothing.
 pub fn markdown_html(markdown: &str) -> String {
     let mut out = String::new();
-    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None).into_iter().map(|(event, _)| event));
+    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None, false).into_iter().map(|(event, _)| event));
     out
+}
+
+/// A message's text as its HTML version leaves (`build_with`, the copy on
+/// the server) and as the writing window's Preview shows it: `markdown_html`'s
+/// rules, except that no path of this computer is ever written. A picture
+/// that is neither of the web nor written in the text (`data:image/…`) is
+/// written as its words, or its file's name when it has none ("logo.png" of
+/// "C:/Users/…/logo.png"), never its address; a link to a path (`path_here`)
+/// as its words alone. A picture from the web stays a link to it. The notes'
+/// writer is `markdown_html`, whose pictures of this computer draw.
+pub fn mail_html(markdown: &str) -> String {
+    let mut out = String::new();
+    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None, true).into_iter().map(|(event, _)| event));
+    out
+}
+
+/// A message's text as its plain version leaves: the Markdown as typed, but
+/// what `mail_html` writes as words is its words here too, so that no path
+/// of this computer leaves in either version. A picture written as words is
+/// its words as typed (its file's name when it has none), a link to a path
+/// its words, a reference that names a path (or such a picture) left out,
+/// and a picture typed as HTML (`pictures_as_words`) its words.
+pub fn mail_text(markdown: &str) -> String {
+    use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
+    let parser = Parser::new_ext(markdown, markdown_options());
+    // Each reference: its label, where it leads, its place in the text.
+    let references: Vec<(String, String, std::ops::Range<usize>)> = parser.reference_definitions().iter().map(|(label, def)| (label.to_lowercase(), def.dest.to_string(), def.span.clone())).collect();
+    let by_reference = |kind: LinkType| matches!(kind, LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut);
+    let mut spans: Vec<Said> = Vec::new();
+    // Each picture and link open: its place in `spans` when it is written as
+    // its words, and its words' bytes so far. The labels of references used so.
+    let mut open: Vec<Option<(usize, Option<std::ops::Range<usize>>)>> = Vec::new();
+    let mut said: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (event, range) in parser.into_offset_iter() {
+        if let Some(Some((_, words))) = open.last_mut()
+            && !matches!(event, Event::End(TagEnd::Image | TagEnd::Link))
+        {
+            let words = words.get_or_insert_with(|| range.clone());
+            words.start = words.start.min(range.start);
+            words.end = words.end.max(range.end);
+        }
+        match event {
+            Event::Start(Tag::Image { link_type, dest_url, id, .. }) => {
+                if web_address(&dest_url) || written_in(&dest_url) {
+                    open.push(None);
+                    continue;
+                }
+                if by_reference(link_type) {
+                    said.insert(id.to_lowercase());
+                }
+                spans.push(Said { range, words: None, instead: file_name_of(&dest_url) });
+                open.push(Some((spans.len() - 1, None)));
+            }
+            Event::Start(Tag::Link { link_type, dest_url, id, .. }) => {
+                if !path_here(&dest_url) {
+                    open.push(None);
+                    continue;
+                }
+                if by_reference(link_type) {
+                    said.insert(id.to_lowercase());
+                }
+                spans.push(Said { range, words: None, instead: String::new() });
+                open.push(Some((spans.len() - 1, None)));
+            }
+            Event::End(TagEnd::Image | TagEnd::Link) => {
+                if let Some(Some((at, words))) = open.pop() {
+                    // Words of blank only: a picture's file's name, as `mail_html` writes it.
+                    let named = !spans[at].instead.is_empty();
+                    spans[at].words = words.filter(|w| !(named && markdown[w.clone()].trim().is_empty()));
+                }
+            }
+            Event::Html(_) | Event::InlineHtml(_) => {
+                if let std::borrow::Cow::Owned(words) = pictures_as_words(&markdown[range.clone()]) {
+                    spans.push(Said { range, words: None, instead: words });
+                }
+            }
+            _ => {}
+        }
+    }
+    for (label, dest, range) in references {
+        if path_here(&dest) || said.contains(&label) {
+            spans.push(Said { range, words: None, instead: String::new() });
+        }
+    }
+    spans.sort_by_key(|s| (s.range.start, std::cmp::Reverse(s.range.end)));
+    let mut out = String::with_capacity(markdown.len());
+    plain_written(markdown, 0, markdown.len(), &spans, &mut 0, &mut out);
+    out
+}
+
+/// A piece of a message's text that its plain version writes otherwise (`mail_text`).
+struct Said {
+    range: std::ops::Range<usize>,
+    /// Its words, written in its place, what they hold written out the same way.
+    words: Option<std::ops::Range<usize>>,
+    /// Else what goes in its place: a picture's file's name, HTML's words, nothing.
+    instead: String,
+}
+
+/// The text from `at` to `to` (`mail_text`), each span in it written as its
+/// words or what goes instead; `next` is the first span not met yet. Spans
+/// are sorted by where they start, the outer first, and nest or stand apart,
+/// as the parser's events do: each is met once.
+fn plain_written(source: &str, mut at: usize, to: usize, spans: &[Said], next: &mut usize, out: &mut String) {
+    while let Some(span) = spans.get(*next) {
+        if span.range.start >= to {
+            break;
+        }
+        *next += 1;
+        // Inside a span written already.
+        if span.range.start < at {
+            continue;
+        }
+        out.push_str(&source[at..span.range.start]);
+        match &span.words {
+            Some(words) => plain_written(source, words.start, words.end, spans, next, out),
+            None => out.push_str(&span.instead),
+        }
+        at = span.range.end.min(to).max(at);
+    }
+    out.push_str(&source[at..to]);
+}
+
+/// An address of the web, "http://…" or "https://…": the only pictures a
+/// message names by their address (as a link to them).
+fn web_address(address: &str) -> bool {
+    let lower = address.trim().to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
+/// A picture written in the text itself (`data:image/…`): no path in it.
+fn written_in(address: &str) -> bool {
+    address.trim().to_ascii_lowercase().starts_with("data:image/")
+}
+
+/// Whether a link's address is a path of this computer or of its network,
+/// which a message never carries: a `file:` address, a drive letter ("C:/…",
+/// "C:\…"), a backslash, "//host/…", or no scheme at all ("cv.pdf", "../a",
+/// "/home/…", "#top"). An address with a scheme of its own (the web's,
+/// `mailto:`, `tel:`, `sioul:`) is not one.
+fn path_here(address: &str) -> bool {
+    let lower = address.trim().to_ascii_lowercase();
+    if lower.is_empty() || web_address(&lower) {
+        return false;
+    }
+    if lower.starts_with("file:") || lower.contains('\\') || lower.starts_with("//") {
+        return true;
+    }
+    // A scheme: a letter, then letters, digits, "+", "-" or "."; a single letter is a drive.
+    let scheme = lower.split_once(':').map(|(scheme, _)| scheme).filter(|scheme| {
+        scheme.len() > 1 && scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    });
+    scheme.is_none()
+}
+
+/// The file a picture's address names, for its words when it has none:
+/// "logo.png" of "C:\Users\…\logo.png" or "file:///home/…/my%20logo.png"
+/// ("my logo.png"), never a folder; empty when the address ends with one.
+fn file_name_of(address: &str) -> String {
+    let path = address.trim().split(['?', '#']).next().unwrap_or_default();
+    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
+    crate::contacts::percent_decoded(name).trim().to_string()
+}
+
+/// HTML typed in a message (`mail_html`, `mail_text`): each `<img>` whose
+/// source is neither of the web nor written in (`data:image/…`), or that has
+/// none, becomes its words (`alt`), or its file's name when it has none, so
+/// that no path of this computer leaves; the rest as it is. Borrowed when
+/// nothing changed.
+fn pictures_as_words(raw: &str) -> std::borrow::Cow<'_, str> {
+    let lower = raw.to_ascii_lowercase();
+    let mut out: Option<String> = None;
+    let (mut copied, mut from) = (0usize, 0usize);
+    while let Some(at) = lower[from..].find("<img").map(|at| from + at) {
+        from = at + "<img".len();
+        if !raw[from..].starts_with(char::is_whitespace) {
+            continue;
+        }
+        // The tag, to its ">" outside quotes.
+        let mut quote: Option<char> = None;
+        let Some(end) = raw[from..]
+            .char_indices()
+            .find(|&(_, c)| match quote {
+                Some(q) => {
+                    if c == q {
+                        quote = None;
+                    }
+                    false
+                }
+                None if c == '"' || c == '\'' => {
+                    quote = Some(c);
+                    false
+                }
+                None => c == '>',
+            })
+            .map(|(i, _)| from + i)
+        else {
+            break;
+        };
+        let Some(attributes) = tag_attributes(raw[from..end].trim_end_matches('/')) else { continue };
+        let value = |name: &str| attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.trim().to_string());
+        if value("src").is_some_and(|src| web_address(&src) || written_in(&src)) {
+            continue;
+        }
+        let words = value("alt")
+            .map(|alt| alt.replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+            .filter(|alt| !alt.trim().is_empty())
+            .unwrap_or_else(|| value("src").map(|src| file_name_of(&src)).unwrap_or_default());
+        let out = out.get_or_insert_with(|| String::with_capacity(raw.len()));
+        out.push_str(&raw[copied..at]);
+        out.push_str(&words);
+        copied = end + 1;
+        from = end + 1;
+    }
+    match out {
+        None => std::borrow::Cow::Borrowed(raw),
+        Some(mut out) => {
+            out.push_str(&raw[copied..]);
+            std::borrow::Cow::Owned(out)
+        }
+    }
+}
+
+/// The Markdown Sioul reads: CommonMark with tables, strikethrough and task lists.
+fn markdown_options() -> pulldown_cmark::Options {
+    use pulldown_cmark::Options;
+    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
 }
 
 /// A note's checklist drawn to be ticked (`note_blocks`): the line of the
@@ -517,6 +744,16 @@ impl NoteBoxes {
     }
 }
 
+/// A picture open while `shown_events` writes it: drawn as it is; from
+/// elsewhere, written as a link to it (its address, whether it has words,
+/// whether the link is its own: in a link, its words are enough); or, in a
+/// message, of this computer, written as its words or its file's name.
+enum Drawn {
+    Kept,
+    Far { address: String, words: bool, link: bool },
+    Near { name: String, words: bool },
+}
+
 /// The events of `markdown` as `markdown_html` and `markdown_blocks` write
 /// them, its rules applied (HTML written in it, pictures from elsewhere, line
 /// breaks), each with the bytes of `markdown` it comes from.
@@ -526,16 +763,21 @@ impl NoteBoxes {
 /// `sioul-check:<its line in the file>` where the file's checklist holds that
 /// line (`NoteBoxes::listed`), else for reading only; never in a block of
 /// code, which the parser keeps as written. Without, a box is GFM's HTML.
-fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>) -> Vec<(pulldown_cmark::Event<'a>, std::ops::Range<usize>)> {
-    use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd};
+///
+/// With `mail` (a message that leaves, `mail_html`), no path of this
+/// computer is written: a picture neither of the web nor written in is its
+/// words, or its file's name, and a link to a path (`path_here`) its words.
+fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: bool) -> Vec<(pulldown_cmark::Event<'a>, std::ops::Range<usize>)> {
+    use pulldown_cmark::{CowStr, Event, Parser, Tag, TagEnd};
     use crate::checklist::Mark;
-    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options = markdown_options();
     let mut events: Vec<(Event, std::ops::Range<usize>)> = Vec::new();
-    // Links open around here, the lines of a block of HTML so far, and a
-    // picture from elsewhere being written: its address, whether it has words,
-    // whether it is a link of its own (in a link, its words are enough).
+    // Links kept open around here, the lines of a block of HTML so far, each
+    // picture open (`Drawn`), and whether each link open is kept (a message's
+    // link to a path is its words alone).
     let (mut links, mut lines) = (0usize, 0usize);
-    let mut far: Option<(String, bool, bool)> = None;
+    let mut drawn: Vec<Drawn> = Vec::new();
+    let mut kept_links: Vec<bool> = Vec::new();
     // Where each line starts, for a box's line; the parser's texts merged when
     // boxes are drawn: it cuts "[-] Keys" at its bracket.
     let starts: Vec<usize> = std::iter::once(0).chain(markdown.match_indices('\n').map(|(at, _)| at + 1)).collect();
@@ -558,13 +800,13 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>) -> Vec<(pulldo
         Event::InlineHtml(CowStr::from(crate::description::box_html(mark, boxes.listed.contains(&line).then_some(line))))
     };
     for (event, range) in parsed {
-        if let (Some((_, words, _)), Event::Text(text) | Event::Code(text)) = (far.as_mut(), &event) {
+        if let (Some(Drawn::Far { words, .. } | Drawn::Near { words, .. }), Event::Text(text) | Event::Code(text)) = (drawn.last_mut(), &event) {
             *words |= !text.trim().is_empty();
         }
         // An item's first words: "[-] …" is a box too (not needed this time), which GFM does not read.
         let first_words = boxes.is_some()
             && links == 0
-            && far.is_none()
+            && !drawn.iter().any(|d| matches!(d, Drawn::Far { .. }))
             && matches!(events.as_slice(), [.., (Event::Start(Tag::Item), _)] | [.., (Event::Start(Tag::Item), _), (Event::Start(Tag::Paragraph), _)]);
         if let Event::Text(text) = &event
             && first_words
@@ -594,17 +836,25 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>) -> Vec<(pulldo
                     push(Event::HardBreak);
                 }
                 lines += 1;
-                push(written_html(raw.trim_end_matches('\n')));
+                push(written_html(raw.trim_end_matches('\n'), mail));
             }
-            Event::InlineHtml(raw) => push(written_html(&raw)),
+            Event::InlineHtml(raw) => push(written_html(&raw, mail)),
+            // A message's picture of this computer: its words pass as words, its file's name when none.
+            Event::Start(Tag::Image { dest_url, .. }) if mail && !web_address(&dest_url) && !written_in(&dest_url) => {
+                drawn.push(Drawn::Near { name: file_name_of(&dest_url), words: false });
+            }
             Event::Start(Tag::Image { link_type, dest_url, title, id }) if !local_source(&dest_url) => {
-                far = Some((dest_url.to_string(), false, links == 0));
+                drawn.push(Drawn::Far { address: dest_url.to_string(), words: false, link: links == 0 });
                 if links == 0 {
                     events.push((Event::Start(Tag::Link { link_type, dest_url, title, id }), range));
                 }
             }
-            Event::End(TagEnd::Image) if far.is_some() => {
-                if let Some((address, words, link)) = far.take() {
+            Event::Start(Tag::Image { .. }) => {
+                drawn.push(Drawn::Kept);
+                events.push((event, range));
+            }
+            Event::End(TagEnd::Image) => match drawn.pop() {
+                Some(Drawn::Far { address, words, link }) => {
                     if !words {
                         push(Event::Text(address.into()));
                     }
@@ -612,14 +862,24 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>) -> Vec<(pulldo
                         push(Event::End(TagEnd::Link));
                     }
                 }
-            }
+                Some(Drawn::Near { name, words }) => {
+                    if !words && !name.is_empty() {
+                        push(Event::Text(name.into()));
+                    }
+                }
+                Some(Drawn::Kept) | None => push(Event::End(TagEnd::Image)),
+            },
+            Event::Start(Tag::Link { dest_url, .. }) if mail && path_here(&dest_url) => kept_links.push(false),
             Event::Start(Tag::Link { .. }) => {
                 links += 1;
+                kept_links.push(true);
                 events.push((event, range));
             }
             Event::End(TagEnd::Link) => {
-                links = links.saturating_sub(1);
-                events.push((event, range));
+                if kept_links.pop().unwrap_or(true) {
+                    links = links.saturating_sub(1);
+                    events.push((event, range));
+                }
             }
             other => events.push((other, range)),
         }
@@ -707,7 +967,7 @@ fn blocks(markdown: &str, boxes: Option<&NoteBoxes>) -> Vec<Block> {
     let (mut start, mut first, mut last) = (0usize, String::new(), String::new());
     let mut list: Option<(bool, Option<u64>, bool)> = None;
     let mut depth = 0usize;
-    for (event, range) in shown_events(markdown, boxes) {
+    for (event, range) in shown_events(markdown, boxes, false) {
         match (&event, depth, list.is_some()) {
             // A list at the top: its items are the blocks.
             (Event::Start(Tag::List(number)), 0, _) => {
@@ -789,12 +1049,15 @@ const PLAIN_MARKS: &[&str] = &["b", "i", "u", "s", "em", "strong", "del", "sub",
 
 /// One piece of HTML written in Markdown: a mark of plain formatting, or a
 /// picture of this computer rebuilt from its address, size and words alone;
-/// anything else as text, shown as it was written.
-fn written_html(raw: &str) -> pulldown_cmark::Event<'static> {
+/// anything else as text, shown as it was written. In a message (`mail`), a
+/// picture of this computer is its words first (`pictures_as_words`): only
+/// one written in (`data:image/…`) stays a picture.
+fn written_html(raw: &str, mail: bool) -> pulldown_cmark::Event<'static> {
     use pulldown_cmark::{CowStr, Event};
-    match plain_mark(raw).or_else(|| local_picture(raw)) {
+    let raw = if mail { pictures_as_words(raw) } else { std::borrow::Cow::Borrowed(raw) };
+    match plain_mark(&raw).or_else(|| local_picture(&raw)) {
         Some(kept) => Event::InlineHtml(CowStr::from(kept)),
-        None => Event::Text(CowStr::from(raw.to_string())),
+        None => Event::Text(CowStr::from(raw.into_owned())),
     }
 }
 
@@ -957,8 +1220,9 @@ pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, mes
     if encrypt && own.is_empty() {
         return Ok(None);
     }
-    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}</body></html>", markdown_html(&draft.body));
-    let alternative = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", draft.body.clone()), MimePart::new("text/html", html)]);
+    // As it would leave: no path of this computer (`mail_html`, `mail_text`), another mail program may send it.
+    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}</body></html>", mail_html(&draft.body));
+    let alternative = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", mail_text(&draft.body)), MimePart::new("text/html", html)]);
     let held: Vec<&PathBuf> = draft.attachments.iter().filter(|p| p.present_file()).collect();
     let size: u64 = held.iter().filter_map(|p| crate::files::metadata(p).ok()).map(|m| m.len()).sum();
     let mut files = Vec::new();
@@ -1052,10 +1316,11 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
         return Err(tr.text("compose-no-recipient", None));
     }
     let quote = original.and_then(|raw| quote(raw, draft.kind, tr));
-    let html_text = markdown_html(&draft.body);
+    // Your text as it leaves, in both versions: no path of this computer (`mail_html`, `mail_text`).
+    let (body_text, html_text) = (mail_text(&draft.body), mail_html(&draft.body));
     let (text, html) = match &quote {
-        Some(q) => (format!("{}\n\n{}", draft.body.trim_end(), q.text), format!("{html_text}\n{}", q.html)),
-        None => (draft.body.clone(), html_text),
+        Some(q) => (format!("{}\n\n{}", body_text.trim_end(), q.text), format!("{html_text}\n{}", q.html)),
+        None => (body_text, html_text),
     };
     let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{html}</body></html>");
     // Signed text must come out exactly as it went in: quoted-printable keeps
@@ -1681,6 +1946,66 @@ mod tests {
         for near in ["photo.png", "../pictures/p.png", "/notes/p.png", "file:///C:/Notes/p.png", "file://localhost/notes/p.png", "data:image/png;base64,AAAA"] {
             assert!(local_source(near), "{near}");
         }
+    }
+
+    /// A picture of this computer never leaves in a message, in either
+    /// version (mail-html design, part 0's table): each way of writing one, in
+    /// the text and in a signature, leaves as its words or its file's name, a
+    /// link to a path as its words, a reference to a path not at all; the
+    /// copy on the server the same; Preview (`mail_html`) is the HTML that
+    /// leaves. A note's picture still draws (`html_in_the_text_is_shown_not_read`).
+    #[test]
+    fn no_path_of_this_computer_leaves_in_a_message() {
+        let tr = Translator::new("en");
+        let written = [
+            ("![](C:/Users/me/logo.png)", "logo.png"),
+            ("![](C:\\Users\\me\\logo.png)", "logo.png"),
+            ("![](file:///C:/Users/me/logo.png)", "logo.png"),
+            ("![](/home/me/logo.png)", "logo.png"),
+            ("![](logo.png)", "logo.png"),
+            ("![](../me/logo.png)", "logo.png"),
+            ("![](<C:/Users/me/my logo.png>)", "my logo.png"),
+            ("![our **logo**](C:/Users/me/logo.png)", "logo"),
+            ("<img src=\"file:///C:/Users/me/logo.png\">", "logo.png"),
+            ("Our <img src=\"/home/me/logo.png\" alt=\"brand\"> inline.", "brand"),
+            ("![brand][l]\n\n[l]: /home/me/logo.png", "brand"),
+            ("[my CV](C:/Users/me/cv.pdf) and [the plan](/home/me/plan.pdf)", "my CV"),
+            ("![share](//server/me/logo.png)", "share"),
+        ];
+        for (text, words) in written {
+            let body = format!("Hello.\n\n{text}\n\n-- \nJane\n![](C:/Users/me/signature.png)");
+            let draft = Draft { to: vec!["sam@example.org".into()], subject: "Hi".into(), body: body.clone(), ..Draft::new("me") };
+            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+            let parsed = MessageParser::default().parse(&out.raw).unwrap();
+            let html = parsed.body_html(0).unwrap().replace("\r\n", "\n");
+            let plain = parsed.body_text(0).unwrap().to_string();
+            let copy = server_copy(&draft, ("Me", "me@example.net"), 1_790_000_000, "1", "copy@example.net", false, false, &[]).unwrap().unwrap();
+            let copied = MessageParser::default().parse(&copy).unwrap();
+            let (copy_html, copy_plain) = (copied.body_html(0).unwrap().to_string(), copied.body_text(0).unwrap().to_string());
+            for version in [&html, &plain, &copy_html, &copy_plain] {
+                for path in ["C:", "Users", "/home", "file:", "../", "\\", "//server"] {
+                    assert!(!version.contains(path), "{text:?} leaves {path:?}: {version}");
+                }
+                assert!(version.contains(words) && version.contains("signature.png") && version.contains("Hello."), "{text:?}: {version}");
+            }
+            // The writing window's Preview shows the HTML that leaves.
+            assert!(html.contains(&mail_html(&body)), "{text:?}: {html}");
+        }
+        // As typed, but for the picture: its words, or its file's name.
+        assert_eq!(mail_text("See ![our logo](C:/Users/me/logo.png) here."), "See our logo here.");
+        assert_eq!(mail_text("![](C:\\Users\\me\\logo.png)"), "logo.png");
+        assert_eq!(mail_text("[cv](/home/me/cv.pdf), [site](https://example.org)"), "cv, [site](https://example.org)");
+        assert_eq!(mail_text("[![logo](/home/me/logo.png)](https://example.org)"), "[logo](https://example.org)");
+        let typed = "No picture, **as typed**.\n\n- a\n- b\n\n`![](C:/in/code.png)` stays code.\n";
+        assert_eq!(mail_text(typed), typed);
+        // The web's pictures stay links to them, pictures written in stay, web and mail links stay.
+        let html = mail_html("![chart](https://example.org/c.png) ![x](data:image/png;base64,AAAA) [site](https://example.org) [mail](mailto:a@example.org)");
+        assert!(html.contains("<a href=\"https://example.org/c.png\">chart</a>"), "{html}");
+        assert!(html.contains("<img src=\"data:image/png;base64,AAAA\""), "{html}");
+        assert!(html.contains("<a href=\"https://example.org\">site</a>") && html.contains("<a href=\"mailto:a@example.org\">mail</a>"), "{html}");
+        // A note's pictures of this computer still draw.
+        assert!(markdown_html("![x](photo.png)").contains("<img src=\"photo.png\" alt=\"x\""));
+        assert!(markdown_html("<img src=\"file:///notes/photo.png\">").contains("<img src=\"file:///notes/photo.png\">"));
     }
 
     /// Invented notes holding every kind of block the reader meets.

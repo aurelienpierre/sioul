@@ -618,9 +618,15 @@ pub mod qobject {
         #[qinvokable]
         fn detach(self: Pin<&mut Sioul>, id: &QString, index: i32, forwarded: bool);
 
-        /// What the Markdown becomes, for the preview.
+        /// What the Markdown becomes, for the preview of a note (the day's review).
         #[qinvokable]
         fn preview(self: &Sioul, markdown: &QString) -> QString;
+
+        /// A message's text as its HTML version leaves (`compose::mail_html`),
+        /// for the writing window's Preview: a picture of this computer as
+        /// its words, as the recipients get it, never drawn from its file.
+        #[qinvokable]
+        fn mail_preview(self: &Sioul, markdown: &QString) -> QString;
 
         /// The notes of a task or an event, their Markdown drawn safely
         /// (`description::description_html`): no HTML, no picture, links for
@@ -9197,6 +9203,10 @@ impl qobject::Sioul {
 
     fn preview(&self, markdown: &QString) -> QString {
         QString::from(&sioul_core::compose::markdown_html(&markdown.to_string()))
+    }
+
+    fn mail_preview(&self, markdown: &QString) -> QString {
+        QString::from(&sioul_core::compose::mail_html(&markdown.to_string()))
     }
 
     fn description_html(&self, markdown: &QString, tickable: bool) -> QString {

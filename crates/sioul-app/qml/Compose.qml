@@ -544,8 +544,9 @@ Item {
 
                     TextEdit {
                         width: previewScroll.availableWidth
-                        // rich on purpose: Markdown made HTML in Rust (compose::markdown_html): HTML written in it shows as words, a picture from elsewhere as a link.
-                        text: compose.previewing ? compose.sioul.preview(body.text).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
+                        // rich on purpose: Markdown made HTML in Rust as it leaves (compose::mail_html): HTML written in it shows as words, a picture
+                        // from elsewhere as a link, one of this computer as its words, as the recipients get it.
+                        text: compose.previewing ? compose.sioul.mailPreview(body.text).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true
