@@ -730,9 +730,9 @@ fn kinds_held(dir: &Path, pass: &crate::files::Pass) -> Vec<&'static str> {
     static SEEN: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (Option<std::time::SystemTime>, usize, Vec<&'static str>)>>> = std::sync::Mutex::new(None);
     let items: Vec<PathBuf> = pass.read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ics")).collect();
     let time = pass.metadata(dir).and_then(|m| m.modified()).ok();
-    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let known = seen.get_or_insert_with(Default::default);
-    if let Some((t, n, held)) = known.get(dir)
+    // Looked up under the lock, the items read outside it (I/O audit #12): another
+    // calendar's reader never waits for this folder's reading.
+    if let Some((t, n, held)) = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(Default::default).get(dir)
         && *t == time
         && *n == items.len()
     {
@@ -745,7 +745,7 @@ fn kinds_held(dir: &Path, pass: &crate::files::Pass) -> Vec<&'static str> {
         tasks |= text.contains("BEGIN:VTODO");
     }
     let held: Vec<&'static str> = [(events, "VEVENT"), (tasks, "VTODO")].into_iter().filter(|(h, _)| *h).map(|(_, k)| k).collect();
-    known.insert(dir.to_path_buf(), (time, items.len(), held.clone()));
+    SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(Default::default).insert(dir.to_path_buf(), (time, items.len(), held.clone()));
     held
 }
 
@@ -2037,15 +2037,17 @@ fn marks_of_in(state: &Path, pass: &crate::files::Pass) -> Marks {
     static SEEN: std::sync::Mutex<Seen> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let meta = pass.metadata(state).ok();
     let (when, size) = (meta.as_ref().and_then(|m| m.modified().ok()), meta.as_ref().map_or(0, crate::files::Metadata::len));
-    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((at, length, marks)) = seen.get(state)
+    // Looked up under the lock, the state read outside it (I/O audit #12).
+    if let Some((at, length, marks)) = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(state)
         && (*at, *length) == (when, size)
     {
         return marks.clone();
     }
     // A state that does not read now is never kept for its stamp (the check
     // of ef8c0ca, low 21): the marks last read meanwhile, read again next time.
-    match pass.read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok()) {
+    let read = pass.read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok());
+    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match read {
         Some(read) => {
             let marks = Marks { read_only: read.read_only, components: read.components, transparent: read.transparent, transp_known: read.transp_known, owned: read.owned };
             seen.insert(state.to_path_buf(), (when, size, marks.clone()));
@@ -2650,4 +2652,23 @@ mod tests {
         assert!(!theirs.items[0].made, "someone else's list: nothing marked");
     }
 
+
+    /// I/O audit #12: what a calendar's folder holds and its state's marks are looked up in
+    /// their caches under the lock and read outside it: no statement that holds a lock
+    /// reads a file.
+    #[test]
+    fn the_calendars_caches_hold_their_lock_for_copies_only() {
+        let source = include_str!("vdir.rs");
+        for name in ["fn kinds_held(dir: &Path", "fn marks_of_in(state: &Path"] {
+            let body = source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap();
+            let held: Vec<&str> = body.match_indices("SEEN.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+            assert_eq!(held.len(), 2, "{name}: a look, a reading kept");
+            for statement in &held {
+                assert!(!statement.contains("read_to_string(") && !statement.contains("read_dir("), "{name}: a read under the lock: {statement}");
+            }
+        }
+        // `marks_of_in`'s second lock is taken once the state is read.
+        let marks = source.split("fn marks_of_in(state: &Path").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(marks.find("let read = pass.read_to_string(state)").unwrap() < marks.find("let mut seen = SEEN.lock()").unwrap());
+    }
 }
