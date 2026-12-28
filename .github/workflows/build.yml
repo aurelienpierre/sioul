@@ -133,7 +133,7 @@ jobs:
       # refusals, and the step lists' words they rely on in main.qml
       # (tools/bench/, docs/benchmarks.md): nothing is started.
       - name: The benchmarks' own checks
-        run: python3 tools/bench/results.py --self-test && python3 tools/bench/computer.py --self-test && python3 tools/bench/compare.py --self-test
+        run: python3 tools/bench/results.py --self-test && python3 tools/bench/computer.py --self-test && python3 tools/bench/phone.py --self-test && python3 tools/bench/compare.py --self-test
 
       # Every Rust file of every crate maps to a module (the scope's map).
       - name: The map of the tests
