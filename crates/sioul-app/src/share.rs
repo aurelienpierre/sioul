@@ -1556,6 +1556,34 @@ pub(crate) fn set_never(folders: &str) -> String {
     between_exchanges(|| sioul_core::config::set_value(&crate::backend::config_path(), "share_never", &sioul_core::config::SettingValue::Texts(kept.clone())).err().unwrap_or_default())
 }
 
+/// One folder added to (`add`) or taken out of the folders that never travel,
+/// over the list as it is when the act runs: read, changed and written between
+/// two exchanges (Settings ▸ Sharing's acts, made one after the other on their
+/// worker). Two edits pressed while an exchange runs compose: the second never
+/// writes back a list that lacks the first (review 97 R97-1). A folder added is
+/// refused as `set_never` refuses it. "" when kept, else why not.
+pub(crate) fn change_never(folder: &str, add: bool) -> String {
+    between_exchanges(|| {
+        let before = load_config().share_never;
+        if add && let Some(refused) = never_refused(folder.trim().trim_matches('/'), load_config().notes_root_path().as_deref(), &before) {
+            return refused;
+        }
+        sioul_core::config::set_value(&crate::backend::config_path(), "share_never", &sioul_core::config::SettingValue::Texts(never_changed(&before, folder, add))).err().unwrap_or_default()
+    })
+}
+
+/// The folders that never travel after one edit of `now`: `folder` added
+/// (once, whatever its form: `share::never_folders`), or taken out.
+pub(crate) fn never_changed(now: &[String], folder: &str, add: bool) -> Vec<String> {
+    let folder = folder.trim().trim_matches('/').to_string();
+    let same = |f: &String| share::never_folders(std::slice::from_ref(f)) == share::never_folders(std::slice::from_ref(&folder));
+    let mut out: Vec<String> = now.iter().filter(|f| add || !same(f)).cloned().collect();
+    if add && !now.iter().any(same) {
+        out.push(folder);
+    }
+    out
+}
+
 /// Why a folder said for "never travels" is refused, in words; none when it
 /// is kept. One already in the list (`before`) is kept as it is, whatever
 /// this device holds (another device may hold that folder alone); a new one
@@ -5523,5 +5551,25 @@ mod tests {
         let missing: serde_json::Value = serde_json::from_str(&folders_in(&base.join("nowhere").display().to_string())).unwrap();
         assert_eq!(missing["readable"], false);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Review 97 R97-1: two « never travel » edits pressed while an exchange runs each carry one
+    /// folder, applied in turn to the list as the one before left it: the second never drops
+    /// what the first added, whatever their order.
+    #[test]
+    fn two_never_edits_pressed_together_compose() {
+        let start = vec!["Archive".to_string(), "Other".to_string()];
+        let added = never_changed(&start, "Private/", true);
+        assert_eq!(added, ["Archive", "Other", "Private"]);
+        assert_eq!(never_changed(&added, "Other", false), ["Archive", "Private"], "added, then another taken out: both stand");
+        assert_eq!(never_changed(&never_changed(&start, "Other", false), "Private", true), ["Archive", "Private"], "the other order");
+        assert_eq!(never_changed(&added, " Private ", true), added, "said twice, kept once");
+        assert_eq!(never_changed(&added, "/Private/", false), ["Archive", "Other"], "taken out whatever its form");
+        assert_eq!(never_changed(&added, "Nowhere", false), added, "taking out what is not there changes nothing");
+        // Each edit reads the list between two exchanges, where it writes it.
+        let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let body = source.split("pub(crate) fn change_never(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (between, read, written) = (body.find("between_exchanges(").unwrap(), body.find("load_config().share_never").unwrap(), body.find("never_changed(&before, folder, add)").unwrap());
+        assert!(between < read && read < written, "{body}");
     }
 }

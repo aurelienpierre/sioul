@@ -283,10 +283,14 @@ ColumnLayout {
                     objectName: "shareNeverTravel"
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     flat: true
+                    // Its act waiting (an exchange runs): pressed once (review 97 R97-3).
+                    enabled: !panel.shareActs.busy("never-remove", neverRow.modelData)
                     text: panel.sioul.text("share-never-travel-again")
+                    // One folder taken out, applied on the worker to the list as it is then, so that
+                    // an edit pressed meanwhile is never undone (review 97 R97-1).
                     onClicked: {
-                        const folders = JSON.stringify((panel.status.never || []).filter(folder => folder !== neverRow.modelData))
-                        panel.shareActs.act("never", { folders: folders }, () => panel.sioul.setShareNever(folders), panel.acted)
+                        const folder = neverRow.modelData
+                        panel.shareActs.act("never-remove", { folder: folder }, () => panel.sioul.setShareNever(JSON.stringify((panel.status.never || []).filter(f => f !== folder))), panel.acted)
                     }
                 }
             }
@@ -302,12 +306,13 @@ ColumnLayout {
             Button {
                 objectName: "shareNeverAdd"
                 implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                enabled: neverField.text.trim() !== ""
+                enabled: neverField.text.trim() !== "" && !panel.shareActs.busy("never-add", neverField.text.trim())
                 text: panel.sioul.text("share-never-add")
+                // One folder added, applied on the worker to the list as it is then (review 97 R97-1).
                 onClicked: {
-                    const folders = JSON.stringify((panel.status.never || []).concat([neverField.text.trim()]))
-                    panel.shareActs.act("never", { folders: folders }, () => panel.sioul.setShareNever(folders), problem => {
-                        if (problem === "")
+                    const folder = neverField.text.trim()
+                    panel.shareActs.act("never-add", { folder: folder }, () => panel.sioul.setShareNever(JSON.stringify((panel.status.never || []).concat([folder]))), problem => {
+                        if (problem === "" && neverField.text.trim() === folder)
                             neverField.text = ""
                         panel.acted(problem)
                     })
@@ -674,6 +679,7 @@ ColumnLayout {
         Button {
             width: Math.min(implicitWidth, parent.width)
             visible: panel.status.on && !panel.stopping
+            enabled: !panel.shareActs.busy("stop")
             flat: true
             text: panel.sioul.text("share-stop")
             onClicked: panel.stopping = true
@@ -694,6 +700,7 @@ ColumnLayout {
         spacing: 8
 
         Button {
+            enabled: !panel.shareActs.busy("stop")
             text: panel.sioul.text("share-stop-confirm")
             onClicked: {
                 panel.stopping = false
@@ -749,6 +756,8 @@ ColumnLayout {
             }
             Button {
                 visible: panel.removing !== gone.modelData.id
+                // Its removal waiting (an exchange runs): offered again once answered (review 97 R97-3).
+                enabled: !panel.shareActs.busy("device-files", gone.modelData.id)
                 flat: true
                 text: panel.sioul.text("share-device-remove")
                 onClicked: panel.askRemoval(gone.modelData.id)
@@ -1006,10 +1015,15 @@ ColumnLayout {
             spacing: 8
 
             Switch {
+                objectName: "sharePart:" + part.modelData.id
+                // While its act waits (an exchange runs), the value asked, never the status read
+                // meanwhile; pressed again only once answered (review 97 R97-3).
+                readonly property var askedNow: panel.shareActs.asked("part", part.modelData.id)
+
                 Layout.alignment: Qt.AlignTop
-                checked: part.modelData.on
+                checked: askedNow !== null ? askedNow.on === true : part.modelData.on
                 // Refused here (a sync app carries the notes folder): it can only be switched off.
-                enabled: part.modelData.refused === "" || part.modelData.on
+                enabled: (part.modelData.refused === "" || part.modelData.on) && askedNow === null
                 Accessible.name: part.modelData.name
                 onToggled: {
                     // Notes and papers: what would travel is said before they are switched on.
@@ -1064,6 +1078,7 @@ ColumnLayout {
                 // On a phone the refusal is a guess (Sioul cannot read the sync app's settings there): you say.
                 Button {
                     visible: part.modelData.guessed === true
+                    enabled: !panel.shareActs.busy("carried")
                     flat: true
                     text: panel.sioul.text("share-carried-wrong")
                     onClicked: panel.shareActs.act("carried", { carried: false }, () => panel.sioul.setNotesCarried(false), panel.acted)
@@ -1095,6 +1110,7 @@ ColumnLayout {
 
                     Button {
                         highlighted: true
+                        enabled: !panel.shareActs.busy("carried") && !panel.shareActs.busy("part", part.modelData.id)
                         text: panel.sioul.text((panel.status.carried_ask || "") !== "" ? "share-carried-not" : "share-switch-on")
                         onClicked: {
                             const id = part.modelData.id
@@ -1108,6 +1124,7 @@ ColumnLayout {
                     }
                     Button {
                         visible: (panel.status.carried_ask || "") !== ""
+                        enabled: !panel.shareActs.busy("carried")
                         text: panel.sioul.text("share-carried-yes")
                         onClicked: {
                             panel.shareActs.act("carried", { carried: true }, () => panel.sioul.setNotesCarried(true), panel.acted)
@@ -1144,6 +1161,7 @@ ColumnLayout {
                 color: panel.theme.warm
             }
             Button {
+                enabled: !panel.shareActs.busy("medicines", medicines.modelData.file)
                 text: panel.theme.plain(medicines.modelData.button)
                 onClicked: {
                     const file = medicines.modelData.file
@@ -1199,6 +1217,7 @@ ColumnLayout {
                 color: panel.theme.warm
             }
             Button {
+                enabled: !panel.shareActs.busy("gone", vanished.modelData.store)
                 text: panel.sioul.text("share-vanished-confirm")
                 onClicked: {
                     const store = vanished.modelData.store
@@ -1259,7 +1278,7 @@ ColumnLayout {
                     }
                 }
                 Button {
-                    enabled: panel.bringingBack === ""
+                    enabled: panel.bringingBack === "" && !panel.shareActs.busy("withheld-out", held.modelData.store)
                     text: panel.sioul.text("porch-withheld-take-out")
                     onClicked: {
                         const store = held.modelData.store
@@ -1302,6 +1321,7 @@ ColumnLayout {
             }
             Button {
                 visible: leaving.modelData.device !== "" && panel.removing !== leaving.modelData.device
+                enabled: !panel.shareActs.busy("device-files", leaving.modelData.device)
                 flat: true
                 text: panel.sioul.text("share-device-remove-live")
                 onClicked: panel.askRemoval(leaving.modelData.device, "leaving")

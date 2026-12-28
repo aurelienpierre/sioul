@@ -53,6 +53,12 @@ Item {
         // The folders of the notes that never travel (`setShareNever`), and the last list set.
         property var never: []
         property var neverSet: []
+        // The parts shown (`parts`), none unless a test gives some.
+        property var parts: []
+        // Sharing's acts asked off the window's thread (`shareAct`, answered by `shareActed`):
+        // null, the panel asks the old doors at once; a test sets a function that holds them.
+        property var shareAct: null
+        signal shareActed(string token, string problem)
         property var asked: []
         // Made up: no real device, no real server.
         readonly property var words: ({
@@ -135,7 +141,7 @@ Item {
                 sealed: true,
                 lines: [],
                 problems: [],
-                parts: [],
+                parts: mock.parts,
                 never: mock.never,
                 days: mock.daysBroken ? [{ file: "data/health-days.toml", text: "Your meals, naps and nights of each day do not read here: your other devices keep them.", button: "Take them from your other devices" }] : [],
                 vanished: mock.never.length > 0 ? [{ store: "files/notes/archive/", text: "2 files of archive, which never travels, were sealed into the sharing before." }] : [],
@@ -250,6 +256,8 @@ Item {
         }
 
         function init() {
+            mock.shareAct = null
+            mock.parts = []
             mock.sends = []
             mock.again = 0
             mock.sent = false
@@ -298,6 +306,60 @@ Item {
             compare(mock.confirmed, ["files/notes/archive/"])
             walk(panel, i => i.objectName === "shareNeverTravel" && i.visible, [])[0].clicked()
             compare(mock.neverSet, [], "travels again")
+        }
+
+        // Review 97 R97-1 and R97-3: while an exchange runs, each act waits on the sharing's worker.
+        // Two « never travel » edits in flight each carry one folder, applied in turn to the list as
+        // the other left it: the second never drops the first. Each control waits for its own act;
+        // a part's switch shows the value asked, whatever the status read meanwhile says, until
+        // its answer; an answer is heard once.
+        function test_two_never_edits_in_flight_compose_and_each_control_waits() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.never = ["Other"]
+            mock.parts = [{ id: "contacts", name: "Contacts", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            const field = walk(panel, i => i.objectName === "shareNeverField", [])[0]
+            const add = walk(panel, i => i.objectName === "shareNeverAdd", [])[0]
+            field.text = "Private"
+            add.clicked()
+            compare(held.map(h => h.name + " " + h.args.folder), ["never-add Private"], "one folder, never the whole list")
+            verify(!add.enabled, "pressed once while it waits")
+            compare(mock.neverSet, [], "no old door")
+            // The panel still shows the list without « Private »: « travel again » on « Other ».
+            const again = walk(panel, i => i.objectName === "shareNeverTravel" && i.visible, [])[0]
+            again.clicked()
+            compare(held.map(h => h.name + " " + h.args.folder), ["never-add Private", "never-remove Other"])
+            verify(!again.enabled, "its row waits too")
+            compare(panel.shareActs.pending, 2)
+            // A part switched on: the value asked shown, the switch waiting.
+            const part = walk(panel, i => i.objectName === "sharePart:contacts", [])[0]
+            part.toggle()
+            part.toggled()
+            compare([held[2].name, held[2].args.part, held[2].args.on], ["part", "contacts", true])
+            panel.reload()
+            wait(50)
+            const waiting = walk(panel, i => i.objectName === "sharePart:contacts", [])[0]
+            verify(waiting.checked && !waiting.enabled, "the status read meanwhile says off: the value asked shown, waiting")
+            // The worker applies them in their order, each to the list as it is then: both stand.
+            for (const h of held.filter(h => h.name !== "part")) {
+                mock.never = h.name === "never-add" ? mock.never.concat([h.args.folder]) : mock.never.filter(f => f !== h.args.folder)
+                mock.shareActed(h.token, "")
+            }
+            compare(mock.never, ["Private"], "the folder added stays left out")
+            compare(field.text, "", "emptied once its folder is kept")
+            mock.parts = [{ id: "contacts", name: "Contacts", on: true, refused: "" }]
+            mock.shareActed(held[2].token, "")
+            compare(panel.shareActs.pending, 0)
+            tryVerify(() => {
+                const now = walk(panel, i => i.objectName === "sharePart:contacts", [])[0]
+                return now.checked && now.enabled
+            }, 2000, "answered: as the status says, pressable again")
+            panel.problem = ""
+            mock.shareActed(held[0].token, "share-never-refused")
+            compare(panel.problem, "", "an answer heard once")
+            mock.shareAct = null
         }
 
         // The notes folder is the Notes page's: one line says which it is (or that there

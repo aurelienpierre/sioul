@@ -1070,6 +1070,8 @@ ColumnLayout {
                                     // Its files taken out of the folder, forgotten first (docs/database.md, "Removing a device's files").
                                     Button {
                                         visible: tab.removing !== device.deviceId
+                                        // Its removal waiting (an exchange runs): offered again once answered (review 97 R97-3).
+                                        enabled: !tab.shareActs.busy("device-files", device.deviceId)
                                         flat: true
                                         text: tab.sioul.text("share-device-remove-live")
                                         onClicked: tab.askRemoval(device.deviceId)

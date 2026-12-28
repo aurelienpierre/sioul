@@ -1056,7 +1056,8 @@ Item {
                                     }
                                 }
                                 Button {
-                                    enabled: page.puttingBack === ""
+                                    // Its act waiting (an exchange runs): pressed once (review 97 R97-3).
+                                    enabled: page.puttingBack === "" && !page.shareActs.busy("withheld-out", withheldCard.modelData.store)
                                     text: page.sioul.text("porch-withheld-take-out")
                                     onClicked: {
                                         const store = withheldCard.modelData.store, key = withheldCard.modelData.key

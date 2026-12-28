@@ -6570,7 +6570,9 @@ fn share_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, args: &serde_j
     let text = |key: &str| args[key].as_str().unwrap_or_default().to_string();
     let flag = |key: &str| args[key].as_bool().unwrap_or(false);
     let problem = match act {
-        "never" => crate::share::set_never(&text("folders")),
+        // One folder each, applied to the list as it is then (review 97 R97-1).
+        "never-add" => crate::share::change_never(&text("folder"), true),
+        "never-remove" => crate::share::change_never(&text("folder"), false),
         "stop" => crate::share::stop(&shared.hours),
         "part" => crate::share::set_part(&shared.hours, &text("part"), flag("on")),
         "carried" => crate::share::set_notes_carried(&shared.hours, flag("carried")),
@@ -6589,7 +6591,7 @@ fn share_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, args: &serde_j
             crate::health::show_health(qt, shared);
             crate::share::exchange(qt, shared);
         }
-        "never" | "part" | "gone" | "medicines" | "withheld-out" if problem.is_empty() => crate::share::exchange(qt, shared),
+        "never-add" | "never-remove" | "part" | "gone" | "medicines" | "withheld-out" if problem.is_empty() => crate::share::exchange(qt, shared),
         _ => {}
     }
     problem
@@ -9055,6 +9057,9 @@ impl qobject::Sioul {
         // A mail act pressed a moment ago, then an Undo's putting back, on their way.
         self.shared().mail_acts.wait_idle(std::time::Duration::from_secs(3));
         self.shared().undo_writes.wait_idle(std::time::Duration::from_secs(3));
+        // Settings ▸ Sharing's act pressed a moment ago (« Stop sharing », a part, a device's files):
+        // it waits for the exchange running, so a longer bound; past it, said in the log (review 97 R97-2).
+        self.shared().share_acts.wait_idle(std::time::Duration::from_secs(10));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
@@ -13564,6 +13569,10 @@ impl qobject::Sioul {
             "share-acts",
             Box::new(move || {
                 let problem = share_act_made(&qt, &shared, &act, &serde_json::from_str(&args).unwrap_or_default());
+                // Said in the status line too: a panel closed meanwhile loses nothing (review 97 R97-3).
+                if !problem.is_empty() {
+                    set_status(&qt, problem.clone());
+                }
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().share_acted(QString::from(&token), QString::from(&problem)));
             }),
         );
@@ -15628,9 +15637,13 @@ mod tests {
         let invokable = source.split("    fn share_act(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(invokable.contains("shared.share_acts.clone()") && invokable.find(".put(").unwrap() < invokable.find("share_act_made(").unwrap(), "{invokable}");
         assert!(invokable.contains("share_acted(QString::from(&token)"), "answered by its token");
+        assert!(invokable.find("set_status(&qt, problem.clone())").unwrap() < invokable.find("share_acted(QString::from(&token)").unwrap(), "a problem said in the status line too (R97-3)");
+        let closing = source.split("    fn flush(self: Pin<&mut Self>)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(closing.find("share_acts.wait_idle(").unwrap() < closing.find("mail::flush(").unwrap(), "a sharing act pressed before the close is made first (R97-2)");
         let made = body("fn share_act_made(");
         for (act, door) in [
-            ("\"never\"", "crate::share::set_never("),
+            ("\"never-add\"", "crate::share::change_never(&text(\"folder\"), true)"),
+            ("\"never-remove\"", "crate::share::change_never(&text(\"folder\"), false)"),
             ("\"stop\"", "crate::share::stop("),
             ("\"part\"", "crate::share::set_part("),
             ("\"carried\"", "crate::share::set_notes_carried("),
