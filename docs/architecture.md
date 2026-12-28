@@ -105,6 +105,8 @@ A thread with no keeper (the command line, Java's threads on a phone, a test's) 
 
 **Undo** (the status line's, and a contact merge's or cleaning's): what is in memory is done on the window's thread at the press (the act taken off the list and shown again, a draft given back, what waited simply never done); whatever puts files back goes to one worker, `Shared::undo_writes`, one Undo after the other in the order pressed (`mail::undo`, `mail::put_back`, `duplicates::undo`). The status line says « Undone », or what went wrong instead, once it is done. Tests: `mail::tests::an_undo_that_puts_files_back_goes_to_its_worker`.
 
+**The Porch's and the mailbox's acts** (a message read, flagged, archived, moved, said spam or forged; several at once; a sender's standing, blocked or a person; the Porch's Done) are made by one worker of their own, `Shared::mail_acts`, in the order pressed (`Sioul::mail_act`): each found its message's file, read the settings, renamed the file and wrote the journal on the window's thread before. An Undo pressed while one is still being made goes after it in that queue, so that it undoes that act and never an older one. Tests: `backend::tests::the_porch_s_and_the_mailbox_s_acts_are_made_off_the_window_s_thread`.
+
 **A page's lists** come through `ask(kind, args)` (`asked.rs`, `Asked.qml`): the page shows what it has at once and fills in on `answered`. Since 0.6.1 the wallet (`papers-view`), the letters (`letters-view`) and the Porch's cards (`share-withheld`, `github-invite`, `topics-card`, `spam-card`, a card's « nothing » said as `{text: ""}` since an empty answer means « not known yet ») go this way too (`backend::tests::the_pages_lists_and_the_porch_s_cards_are_asked_off_the_window_s_thread`).
 
 ## Known hurdles

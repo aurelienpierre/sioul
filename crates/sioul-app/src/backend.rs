@@ -4826,6 +4826,10 @@ pub(crate) struct Shared {
     /// trash, the day's state, mail left where it is), one after the other in the order
     /// pressed, by its own thread, never the window's (the owner's rule of 15 December 2026).
     pub(crate) undo_writes: crate::eventwrites::Queue,
+    /// The Porch's and the mailbox's acts (a message marked, moved, archived, a sender's
+    /// standing, the Porch's Done), one after the other in the order pressed, by their own
+    /// thread, never the window's (`Sioul::mail_act`; I/O audit #8).
+    pub(crate) mail_acts: crate::eventwrites::Queue,
     /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
     /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
     pub(crate) form_moved: Mutex<crate::things::Moved>,
@@ -6500,6 +6504,17 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
 /// problem: the same refusal, the same sentence) is the person's, and a
 /// phone shows it, even when the line itself does not change (StatusLine.qml
 /// `ownAnswer`; review 47, R47-1).
+/// A sender's standing changed (`senders::set_standing_of`, `set_person`), from the mail
+/// acts' worker: its line said, the Porch and the agenda made again; nothing for "".
+fn standing_said(qt: &QtThread, shared: &Arc<Shared>, line: String) {
+    if line.is_empty() {
+        return;
+    }
+    set_status(qt, line);
+    show(qt, shared);
+    pim::show_pim(qt, shared);
+}
+
 pub(crate) fn set_status(qt: &QtThread, line: String) {
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_status_background(QString::default());
@@ -7848,6 +7863,16 @@ impl qobject::Sioul {
         Arc::clone(&self.rust().shared.0)
     }
 
+    /// A Porch's or a mailbox's act, made by the mail acts' own worker (`Shared::mail_acts`),
+    /// after every act pressed before it, never on the window's thread (I/O audit #8: each
+    /// found its message's file, read the settings, renamed it and wrote the journal there).
+    /// What it says goes to the status line, as before.
+    fn mail_act(&self, act: impl FnOnce(&QtThread, &Arc<Shared>) + Send + 'static) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let queue = shared.mail_acts.clone();
+        queue.put("mail-acts", Box::new(move || act(&qt, &shared)));
+    }
+
     fn text(&self, id: &QString) -> QString {
         QString::from(&tr().text(&id.to_string(), None))
     }
@@ -8095,16 +8120,19 @@ impl qobject::Sioul {
         show(&self.qt_thread(), &shared);
     }
 
-    fn done(mut self: Pin<&mut Self>) {
+    fn done(self: Pin<&mut Self>) {
         let shared = self.shared();
+        // What the Porch shows now, closed as it is now (memory); the state's file on the acts' worker.
         let newest = shared.shown.lock().map(|s| s.clone()).unwrap_or_default();
-        let path = PorchState::default_path();
-        let mut state = PorchState::load(&path);
-        state.close(&newest);
-        let line = state_saved(&path, state.save(&path), tr().text(if newest.is_empty() { "done-nothing" } else { "done-closed" }, None));
         shared.opened_anyway.store(false, Ordering::Relaxed);
-        self.as_mut().set_status(QString::from(&line));
-        show(&self.qt_thread(), &shared);
+        self.mail_act(move |qt, shared| {
+            let path = PorchState::default_path();
+            let mut state = PorchState::load(&path);
+            state.close(&newest);
+            let line = state_saved(&path, state.save(&path), tr().text(if newest.is_empty() { "done-nothing" } else { "done-closed" }, None));
+            set_status(qt, line);
+            show(qt, shared);
+        });
     }
 
     fn read_message(self: Pin<&mut Self>, key: &QString) {
@@ -8364,16 +8392,21 @@ impl qobject::Sioul {
     }
 
     fn block_from(self: Pin<&mut Self>, entry: &QString, key: &QString) {
-        crate::mail::label_blocked(&key.to_string());
-        self.block(entry);
+        let (key, entry) = (key.to_string(), entry.to_string().trim().to_ascii_lowercase());
+        self.mail_act(move |qt, shared| {
+            crate::mail::label_blocked(&key);
+            standing_said(qt, shared, crate::senders::set_standing_of(&serde_json::json!([entry]).to_string(), "blocked"));
+        });
     }
 
-    fn unblock(mut self: Pin<&mut Self>, entry: &QString) {
-        let line = crate::senders::unblock(&entry.to_string());
-        self.as_mut().set_status(QString::from(&line));
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
+    fn unblock(self: Pin<&mut Self>, entry: &QString) {
+        let entry = entry.to_string();
+        self.mail_act(move |qt, shared| {
+            let line = crate::senders::unblock(&entry);
+            set_status(qt, line);
+            show(qt, shared);
+            pim::show_pim(qt, shared);
+        });
     }
 
     fn set_standing(self: Pin<&mut Self>, entry: &QString, standing: &QString) {
@@ -8390,26 +8423,14 @@ impl qobject::Sioul {
         QString::from(&crate::senders::standing_json(&addresses.to_string()))
     }
 
-    fn set_standing_of(mut self: Pin<&mut Self>, addresses: &QString, standing: &QString) {
-        let line = crate::senders::set_standing_of(&addresses.to_string(), &standing.to_string());
-        if line.is_empty() {
-            return;
-        }
-        self.as_mut().set_status(QString::from(&line));
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
+    fn set_standing_of(self: Pin<&mut Self>, addresses: &QString, standing: &QString) {
+        let (addresses, standing) = (addresses.to_string(), standing.to_string());
+        self.mail_act(move |qt, shared| standing_said(qt, shared, crate::senders::set_standing_of(&addresses, &standing)));
     }
 
-    fn set_person(mut self: Pin<&mut Self>, key: &QString, standing: &QString) {
-        let line = crate::senders::set_person(&key.to_string(), &standing.to_string());
-        if line.is_empty() {
-            return;
-        }
-        self.as_mut().set_status(QString::from(&line));
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
+    fn set_person(self: Pin<&mut Self>, key: &QString, standing: &QString) {
+        let (key, standing) = (key.to_string(), standing.to_string());
+        self.mail_act(move |qt, shared| standing_said(qt, shared, crate::senders::set_person(&key, &standing)));
     }
 
     fn add_mail_line(mut self: Pin<&mut Self>, key: &QString, budget: &QString) {
@@ -8827,7 +8848,8 @@ impl qobject::Sioul {
     }
 
     fn act(self: Pin<&mut Self>, key: &QString, action: &QString, target: &QString) {
-        mail::act(&self.qt_thread(), &self.shared(), &key.to_string(), &action.to_string(), &target.to_string());
+        let (key, action, target) = (key.to_string(), action.to_string(), target.to_string());
+        self.mail_act(move |qt, shared| mail::act(qt, shared, &key, &action, &target));
     }
 
     fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool, key: &QString) {
@@ -8835,11 +8857,13 @@ impl qobject::Sioul {
     }
 
     fn act_many(self: Pin<&mut Self>, keys: &QString, action: &QString) {
-        mail::act_many(&self.qt_thread(), &self.shared(), &mail::rows_of(&keys.to_string()), &action.to_string());
+        let (rows, action) = (mail::rows_of(&keys.to_string()), action.to_string());
+        self.mail_act(move |qt, shared| mail::act_many(qt, shared, &rows, &action));
     }
 
     fn move_messages(self: Pin<&mut Self>, keys: &QString, account: &QString, folder: &QString) {
-        mail::move_many(&self.qt_thread(), &self.shared(), &mail::rows_of(&keys.to_string()), &account.to_string(), &folder.to_string());
+        let (rows, account, folder) = (mail::rows_of(&keys.to_string()), account.to_string(), folder.to_string());
+        self.mail_act(move |qt, shared| mail::move_many(qt, shared, &rows, &account, &folder));
     }
 
     fn unsubscribe(self: Pin<&mut Self>, key: &QString) -> QString {
@@ -8855,7 +8879,18 @@ impl qobject::Sioul {
             self.as_mut().set_status(QString::from(&say("compose-undo-wait", &[])));
             return;
         }
-        if let Some(draft) = mail::undo(&self.qt_thread(), &self.shared()) {
+        // A mail act pressed a moment ago still being made on its worker: the Undo goes after
+        // it, in the same queue, so that it undoes that act and never an older one.
+        let shared = self.shared();
+        if !shared.mail_acts.idle() {
+            self.mail_act(|qt, shared| {
+                if let Some(draft) = mail::undo(qt, shared) {
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().compose_requested(QString::from(&draft)));
+                }
+            });
+            return;
+        }
+        if let Some(draft) = mail::undo(&self.qt_thread(), &shared) {
             self.as_mut().compose_requested(QString::from(&draft));
         }
     }
@@ -8879,7 +8914,8 @@ impl qobject::Sioul {
         // The event card's changes and the forms' saves on their way (`eventwrites`).
         self.shared().event_writes.wait_idle(std::time::Duration::from_secs(3));
         self.shared().form_writes.wait_idle(std::time::Duration::from_secs(3));
-        // An Undo pressed a moment ago, its putting back on its way (`mail::undo`).
+        // A mail act pressed a moment ago, then an Undo's putting back, on their way.
+        self.shared().mail_acts.wait_idle(std::time::Duration::from_secs(3));
         self.shared().undo_writes.wait_idle(std::time::Duration::from_secs(3));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
@@ -15249,5 +15285,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// I/O audit #8: the Porch's and the mailbox's acts are made by the mail acts' own worker
+    /// (`Sioul::mail_act`, `Shared::mail_acts`), in the order pressed, never on the window's
+    /// thread; an Undo pressed while one is still being made goes after it in that queue.
+    #[test]
+    fn the_porch_s_and_the_mailbox_s_acts_are_made_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n    }\n").next().unwrap().to_string();
+        for (name, act) in [
+            ("    fn act(self: Pin<&mut Self>, key: &QString", "mail::act(qt, shared"),
+            ("    fn act_many(self: Pin<&mut Self>", "mail::act_many(qt, shared"),
+            ("    fn move_messages(self: Pin<&mut Self>", "mail::move_many(qt, shared"),
+            ("    fn done(self: Pin<&mut Self>)", "PorchState::load(&path)"),
+            ("    fn block_from(self: Pin<&mut Self>", "crate::mail::label_blocked(&key)"),
+            ("    fn unblock(self: Pin<&mut Self>", "crate::senders::unblock(&entry)"),
+            ("    fn set_standing_of(self: Pin<&mut Self>", "crate::senders::set_standing_of(&addresses"),
+            ("    fn set_person(self: Pin<&mut Self>", "crate::senders::set_person(&key"),
+        ] {
+            let f = body(name);
+            let queued = f.find("self.mail_act(").unwrap_or_else(|| panic!("{name}: not on the acts' worker: {f}"));
+            assert!(f.find(act).is_some_and(|at| at > queued), "{name}: {act} inside the act: {f}");
+        }
+        let helper = body("    fn mail_act(&self");
+        assert!(helper.contains("shared.mail_acts.clone()") && helper.contains(".put(\"mail-acts\""), "{helper}");
+        let undo = body("    fn undo(mut self: Pin<&mut Self>)");
+        let (busy, queued, now) = (undo.find("!shared.mail_acts.idle()").unwrap(), undo.find("self.mail_act(").unwrap(), undo.rfind("mail::undo(&self.qt_thread()").unwrap());
+        assert!(busy < queued && queued < now, "an act still being made: the Undo after it: {undo}");
+        let closing = body("    fn flush(self: Pin<&mut Self>)");
+        assert!(closing.find("mail_acts.wait_idle(").unwrap() < closing.find("mail::flush(").unwrap(), "the acts made before what waits is done");
     }
 }
