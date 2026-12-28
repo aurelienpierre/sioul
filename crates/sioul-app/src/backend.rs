@@ -13169,6 +13169,14 @@ impl qobject::Sioul {
                 let shared = self.shared();
                 Arc::new(move || crate::dated::card(&shared, &dated, &key))
             }
+            // An open task's card, read whole off the window's thread at each open and each change
+            // (TaskPanel.qml `taskAsk`), by {uid}: what `task` gives.
+            "task-card" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let uid = asked["uid"].as_str().unwrap_or_default().to_string();
+                let shared = self.shared();
+                Arc::new(move || work::task(&shared, &uid))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();

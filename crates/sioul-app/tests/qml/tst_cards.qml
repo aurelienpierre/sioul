@@ -166,6 +166,12 @@ Item {
             held.forEach(json => mock.answered("dated-card " + json, mock.datedCard(JSON.parse(json).kind, JSON.parse(json).key)))
         }
         function ask(kind, json) {
+            // A task's card (TaskPanel.qml `taskAsk`): as `task` reads it, at once.
+            if (kind === "task-card") {
+                const answer = mock.task(JSON.parse(json).uid)
+                mock.answered(kind + " " + json, answer)
+                return answer
+            }
             if (kind === "dated-card") {
                 mock.datedAsks += 1
                 if (mock.holdDated) {

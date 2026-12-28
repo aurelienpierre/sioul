@@ -472,6 +472,16 @@ CardFrame {
             })
     }
 
+    // The task read whole off the window's thread (`ask("task-card")`, `work::task`), as the
+    // other cards read theirs: `reload` asks, `took` shows the answer. A stand-in without `ask`
+    // (the window's tests) reads it at once.
+    readonly property Asked taskAsk: Asked {
+        sioul: panel.sioul
+        kind: "task-card"
+        direct: () => panel.sioul.task(panel.uid)
+        onArrived: text => panel.took(text)
+    }
+
     function reload() {
         if (panel.uid === "") {
             if (!panel.making)
@@ -481,8 +491,14 @@ CardFrame {
         // Its changes still being written or read: the card stays as kept; read once they are (`onBusyChanged`).
         if (panel.busy)
             return
-        const text = panel.sioul.task(panel.uid)
-        if (text === "")
+        panel.taskAsk.args = JSON.stringify({ uid: panel.uid })
+        panel.taskAsk.againSaid()
+    }
+
+    // The task's answer (`taskAsk`): its card, its form and its ties, at once.
+    function took(text) {
+        // A change on its way since it was asked: the card stays as kept, read again once written.
+        if (text === "" || panel.uid === "" || panel.busy)
             return
         const read = JSON.parse(text)
         // Changed while it was being read: saved over what was read, and shown as changed.

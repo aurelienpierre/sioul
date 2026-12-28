@@ -8086,10 +8086,11 @@ mod tests {
 
     /// « Cuisiner… » and a step said before or after its appointment write
     /// off the window's thread (the owner's rule of 15 December 2026): each
-    /// invokable spawns, and returns nothing to wait on. The re-plan lets a
-    /// cooking's turn go with its meal (R9). Read from the sources.
+    /// invokable spawns, and returns nothing to wait on; the task card asks
+    /// its file (`task-card`) rather than reading it there. The re-plan lets
+    /// a cooking's turn go with its meal (R9). Read from the sources.
     #[test]
-    fn a_cooking_and_a_step_s_side_are_written_off_the_window_s_thread() {
+    fn a_cooking_a_step_s_side_and_the_task_card_stay_off_the_window_s_thread() {
         let backend = include_str!("backend.rs");
         for invokable in ["    fn cook_for(self: Pin<&mut Self>", "    fn set_step_after(self: Pin<&mut Self>"] {
             let from = backend.find(invokable).unwrap_or_else(|| panic!("{invokable}"));
@@ -8101,6 +8102,12 @@ mod tests {
         let from = source.find("fn replan_now(").unwrap();
         let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
         assert!(body.contains("sioul_core::mealtie::gone(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)"), "a cooking goes with its meal");
+        // The task card's file, read at each open and each change: asked, never read on the window's thread.
+        let panel = include_str!("../qml/TaskPanel.qml");
+        let from = panel.find("    function reload() {").unwrap();
+        let body = &panel[from..from + panel[from..].find("\n    }\n").unwrap()];
+        assert!(!body.contains("sioul.task(") && body.contains("panel.taskAsk.againSaid()"), "the card asks its task");
+        assert!(backend.contains("\"task-card\" => {") && backend.contains("Arc::new(move || work::task(&shared, &uid))"), "answered off the window's thread");
     }
 
     /// A routine that cooks and skips goes to its next turn once its meal of
