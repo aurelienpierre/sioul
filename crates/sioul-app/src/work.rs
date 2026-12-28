@@ -2258,7 +2258,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
 }
 
 /// A task's tie « Avant » a meal on its card (model §7.3.1, review 99
-/// R99-12): {key, on, said, choices: [{key, on, label}]}: its words
+/// R99-12): `{key, on, said, choices: [{key, on, label}]}`: its words
 /// (« Dîner, aujourd'hui », « Dîner, chaque jour »), today's meals still to
 /// end and tomorrow's, and each day's usual meals for a routine; null for a
 /// task done, tied to an appointment or in a list only read, and for one
