@@ -656,6 +656,99 @@ pub fn is_added(key: &str) -> bool {
     key.starts_with("added-")
 }
 
+/// The usual meals' own names (`Block::id`) written into the health file at
+/// `path` once, the first time a build that knows them sees meals kept
+/// without them (review 99b R99b-1). Until then each meal's name is its
+/// place (`Needs::meal_ids`), and a meal taken out by an older build, which
+/// writes the meals without names, would give a cooking tied to a later meal
+/// to the one after it. Written, the names travel with the file, and an
+/// older build keeps them (`Block::other`).
+///
+/// Only `needs.meals[*].id` is written, in the file's own text (`toml_edit`):
+/// every other byte as it was, the medicines' included; a file that lists no
+/// meals gets the usual three, named. Under the file's lock, which the
+/// sharing takes too; a file that does not read as the health file, or
+/// whose meals cannot be matched one by one, is left as it is. Nothing to
+/// name (meals not kept, or named already): nothing read twice, nothing
+/// written. True when the file was written.
+pub fn name_meals(path: &Path) -> Result<bool, String> {
+    crate::filelock::with_lock(path, || {
+        // A file that does not read is never written over (`Health::change`).
+        let Ok((health, bytes)) = crate::health::Health::read_bytes(path) else { return Ok(false) };
+        let needs = &health.needs;
+        if !needs.meals_on || needs.meals.iter().all(|b| !b.id.is_empty()) {
+            return Ok(false);
+        }
+        let Ok(text) = String::from_utf8(bytes) else { return Ok(false) };
+        let Ok(mut doc) = text.parse::<toml_edit::DocumentMut>() else { return Ok(false) };
+        let ids = needs.meal_ids();
+        if !named_in(&mut doc, needs, &ids)? {
+            return Ok(false);
+        }
+        let named = doc.to_string();
+        // What is written must read back as the same needs, the names given, and the same medicines.
+        let check: crate::health::Health = toml::from_str(&named).map_err(|e| e.to_string())?;
+        if check.needs != needs.clone().with_ids() || check.medicines != health.medicines {
+            return Ok(false);
+        }
+        crate::health::write_witnessed(path, named.as_bytes())?;
+        Ok(true)
+    })
+}
+
+/// Each meal of the document's `needs` without a name given its own
+/// (`ids`, in the order serde reads them): an array of tables
+/// (`[[needs.meals]]`, as Sioul writes it) or an array of inline tables. No
+/// list of meals: the usual ones (`needs.meals`), named, as an array of
+/// tables. False when the document's meals do not match `needs` one by one.
+fn named_in(doc: &mut toml_edit::DocumentMut, needs: &Needs, ids: &[String]) -> Result<bool, String> {
+    // A table of its own (`[needs]`, or dotted keys) can take an array of tables; an inline one cannot.
+    let whole = doc.get("needs").is_some_and(toml_edit::Item::is_table);
+    let Some(table) = doc.get_mut("needs").and_then(toml_edit::Item::as_table_like_mut) else { return Ok(false) };
+    let unnamed = |id: Option<&toml_edit::Item>| id.and_then(toml_edit::Item::as_str).is_none_or(str::is_empty);
+    match table.get_mut("meals") {
+        Some(toml_edit::Item::ArrayOfTables(meals)) if meals.len() == ids.len() => {
+            for (meal, id) in meals.iter_mut().zip(ids) {
+                if unnamed(meal.get("id")) {
+                    meal.insert("id", toml_edit::value(id.as_str()));
+                }
+            }
+            Ok(true)
+        }
+        Some(toml_edit::Item::Value(toml_edit::Value::Array(meals))) if meals.len() == ids.len() && meals.iter().all(toml_edit::Value::is_inline_table) => {
+            for (meal, id) in meals.iter_mut().zip(ids) {
+                if let Some(meal) = meal.as_inline_table_mut()
+                    && meal.get("id").and_then(toml_edit::Value::as_str).is_none_or(str::is_empty)
+                {
+                    meal.insert("id", id.as_str().into());
+                }
+            }
+            Ok(true)
+        }
+        Some(_) => Ok(false),
+        None => {
+            #[derive(Serialize)]
+            struct Meals {
+                meals: Vec<Block>,
+            }
+            let usual = toml::to_string(&Meals { meals: needs.clone().with_ids().meals }).map_err(|e| e.to_string())?;
+            let mut usual = usual.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string())?;
+            let Some(mut meals) = usual.remove("meals") else { return Ok(false) };
+            let toml_edit::Item::ArrayOfTables(tables) = &mut meals else { return Ok(false) };
+            if !whole {
+                return Ok(false);
+            }
+            // Laid out after `[needs]`, each on a header of its own, not where the other text had them.
+            for meal in tables.iter_mut() {
+                meal.set_position(None);
+                meal.decor_mut().clear();
+            }
+            table.insert("meals", meals);
+            Ok(true)
+        }
+    }
+}
+
 /// How long a past day's changes are kept: two weeks.
 const KEPT_DAYS: i64 = 14;
 
@@ -2207,6 +2300,64 @@ mod tests {
 
     fn zone() -> TimeZone {
         TimeZone::get("Europe/Paris").unwrap()
+    }
+
+    /// Review 99b R99b-1: the usual meals' own names written into the health
+    /// file once, their ids alone. Every other byte as it was: the
+    /// medicines' as typed (comments and spacing), a meal's later key, an id
+    /// written already, and the days' file beside it; the file reads as the
+    /// same needs with the names given. A second look writes nothing; meals
+    /// not kept, or a file that does not read, are left alone; a file that
+    /// lists no meals gets the usual three, named; inline meals are named in
+    /// place.
+    #[test]
+    fn the_usual_meals_are_named_once_and_nothing_else_moves() {
+        let dir = std::env::temp_dir().join(format!("sioul-meal-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health.toml");
+        let days = dir.join("health-days.toml");
+        let days_text = "[[day]]\ndate = 2026-10-05\n\n[day.\"meal:2\"]\nat = \"19:00\"\n";
+        std::fs::write(&days, days_text).unwrap();
+        let medicines = "# typed by hand\n[[medicine]]\nid    = \"iron\"   # spaces kept\nname = 'Iron'\n[medicine.schedule]\nevery = \"day\"\ntimes = [ \"08:00\",\"20:00\" ]\n\n";
+        let text = format!("{medicines}[needs]\nmeals_on = true\n\n[[needs.meals]]\nat = \"08:00\"\nminutes = 20\n\n[[needs.meals]]\nid = \"m42\"\nat = \"12:30\"\nminutes = 30\n\n[[needs.meals]]\nat = \"19:30\"\nminutes = 30\nlater_meal = 3\n");
+        std::fs::write(&path, &text).unwrap();
+        let before = crate::health::Health::read(&path).unwrap();
+        assert_eq!(before.needs.meal_ids(), ["0", "m42", "2"]);
+        assert_eq!(name_meals(&path), Ok(true));
+        let named = std::fs::read_to_string(&path).unwrap();
+        assert!(named.starts_with(medicines), "the medicines byte for byte: {named}");
+        let others: Vec<&str> = named.lines().filter(|l| *l != "id = \"0\"" && *l != "id = \"2\"").collect();
+        assert_eq!(others, text.lines().collect::<Vec<_>>(), "two lines added, nothing else: {named}");
+        let after = crate::health::Health::read(&path).unwrap();
+        assert_eq!(after.needs, before.needs.clone().with_ids());
+        assert!(after.needs.meals.iter().all(|b| !b.id.is_empty()) && after.needs.meals[2].other.contains_key("later_meal"));
+        assert_eq!(after.medicines, before.medicines);
+        assert_eq!(std::fs::read(&days).unwrap(), days_text.as_bytes(), "the days' file byte for byte");
+        // Named already: nothing written.
+        assert_eq!(name_meals(&path), Ok(false));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), named);
+        // Meals not kept, a file that does not read: left as they are.
+        for left in ["[needs]\nmeals_on = false\n\n[[needs.meals]]\nat = \"08:00\"\nminutes = 20\n", "[needs\nmeals_on = true\n"] {
+            std::fs::write(&path, left).unwrap();
+            assert_eq!(name_meals(&path), Ok(false), "{left}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), left);
+        }
+        // No meals listed: the usual three, named, the rest as it was.
+        let bare = format!("{medicines}[needs]\nmeals_on = true\n");
+        std::fs::write(&path, &bare).unwrap();
+        assert_eq!(name_meals(&path), Ok(true));
+        let usual = std::fs::read_to_string(&path).unwrap();
+        assert!(usual.starts_with(&bare), "{usual}");
+        assert_eq!(crate::health::Health::read(&path).unwrap().needs, Needs { meals_on: true, ..Needs::default() }.with_ids());
+        assert_eq!(Needs::read(&path).meals.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["0", "1", "2"]);
+        // Inline meals: named in place.
+        let inline = "[needs]\nmeals_on = true\nmeals = [{ at = \"08:00\", minutes = 20 }, { id = \"x\", at = \"12:30\", minutes = 30 }]\n";
+        std::fs::write(&path, inline).unwrap();
+        assert_eq!(name_meals(&path), Ok(true));
+        assert_eq!(Needs::read(&path).meals.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["0", "x"]);
+        assert_eq!(std::fs::read(&days).unwrap(), days_text.as_bytes(), "the days' file still as it was");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn hm(seconds: i64) -> String {

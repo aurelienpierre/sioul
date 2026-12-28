@@ -689,6 +689,8 @@ sioul-core/src/needs.rs	load	1	crate::files::copy(path, path.with_extension("tom
 sioul-core/src/needs.rs	write	1	crate::files::write(&temporary, text)
 sioul-core/src/needs.rs	write	1	crate::files::rename(&temporary, path)
 sioul-core/src/needs.rs	save	1	crate::files::write(path, toml::to_string(self).map_err(|e| e.to_string())?)
+# sioul-core/src/needs.rs: the usual meals' own names written once into the health file, its ids alone, as the health file's own writer writes it (`health::write_witnessed`, under its lock; review 99b R99b-1): no item.
+sioul-core/src/needs.rs	name_meals	1	crate::health::write_witnessed(path, named.as_bytes())
 
 # sioul-core/src/notes.rs: notes in the notes folder: trash, rename, write, and the days this device saw notes made (state): no item.
 sioul-core/src/notes.rs	trash	1	crate::files::rename(root.join(&path), &to)

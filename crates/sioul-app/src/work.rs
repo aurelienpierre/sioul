@@ -1335,6 +1335,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let _ = lapse_turns(&desk.loaded.tasks, now.date(), &meal_over);
         // Cookings tied to a meal by its place, before meals had a name of their own: re-keyed once (R99-1).
         let _ = rekey_meal_ties(&desk.loaded.tasks, &desk.settings.needs);
+        // The usual meals' own names written once into the health file, their ids alone (review 99b
+        // R99b-1): a meal taken out by an older build then moves no cooking to another meal.
+        name_meals_once(&desk.settings.needs);
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -4128,6 +4131,21 @@ pub(crate) fn rekey_meal_ties(tasks: &[Task], needs: &sioul_core::needs::Needs) 
         }
     }
     written
+}
+
+/// The usual meals' own names (`needs::Block::id`) written into the health
+/// file the first time this build sees meals kept without them (review 99b
+/// R99b-1), as the plan read them (`needs`): nothing read nor written once
+/// they are named. Only `needs.meals[*].id` is written, under the file's
+/// lock (`sioul_core::needs::name_meals`), never from a task's path (R99-10,
+/// safety 8). On the re-plan's thread, never the window's.
+fn name_meals_once(needs: &sioul_core::needs::Needs) {
+    if !needs.meals_on || needs.meals.iter().all(|b| !b.id.is_empty()) {
+        return;
+    }
+    if let Err(e) = sioul_core::needs::name_meals(&sioul_core::health::Health::default_path()) {
+        eprintln!("sioul: the usual meals' names are not written yet: {e}");
+    }
 }
 
 fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -> Vec<PathBuf> {
@@ -8233,6 +8251,13 @@ mod tests {
         let from = source.find("fn replan_now(").unwrap();
         let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
         assert!(body.contains("sioul_core::mealtie::over(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)") && body.contains("rekey_meal_ties(&desk.loaded.tasks, &desk.settings.needs)"), "a cooking goes with its meal once it is over; ties by place re-keyed");
+        // The usual meals named once in the health file, from the re-plan, never a task's path (review 99b R99b-1).
+        assert!(body.contains("name_meals_once(&desk.settings.needs)"));
+        for task_path in ["pub(crate) fn set_task_meal(", "pub(crate) fn cook_for("] {
+            let Some(from) = source.find(task_path) else { continue };
+            let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+            assert!(!body.contains("name_meals") && !body.contains("change_health"), "{task_path} writes no health");
+        }
         // The task card's file, read at each open and each change: asked, never read on the window's thread.
         let panel = include_str!("../qml/TaskPanel.qml");
         let from = panel.find("    function reload() {").unwrap();
