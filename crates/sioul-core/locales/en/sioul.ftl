@@ -4987,6 +4987,26 @@ extension-list-for = The task list for { $name }
 extension-list-chosen = The tasks of { $name } go into this list from now on.
 extension-list-stopped = The tasks of { $name } are no longer brought; those already here stay as they are.
 extension-list-not-kept = The task list chosen could not be kept in your settings.
+extension-brings-money = It brings the lines of accounts: each account goes into a bank account of yours that you choose, after the last export you took in, and a line you already have from an export is never counted twice.
+extension-money-wait = { $name } brought its accounts: choose, on its line in Settings ▸ Extensions, the bank account each goes into.
+extension-money-not-taken = Not taken in. Choose the bank account its lines go into.
+extension-money-gone = The bank account chosen for it is gone: nothing was written. Choose another.
+extension-money-currency = Its lines are in another currency than your budgets: Sioul does not convert yet, so none was taken in.
+extension-money-not-written = Its lines could not be written into { $card }; the extension's log on this device says why.
+extension-money-read = Into { $card }: { $count ->
+        [one] one new line
+       *[other] { $count } new lines
+    }, read { $when }.
+extension-money-next = Its lines go into { $card } at the next refresh.
+extension-money-until = Readable until { $day }.
+extension-account-not-taken = Not taken in
+extension-account-new = A new bank account, under a name you type
+extension-account-for = The bank account for { $name }
+extension-account-name = Name of the new bank account
+extension-account-make = Make it
+extension-account-chosen = The lines of { $name } go into this bank account from now on.
+extension-account-stopped = The lines of { $name } are no longer taken in; those already here stay as they are.
+extension-account-not-kept = The bank account chosen could not be kept in your settings.
 extension-task-from-line = From { $name }, through Sioul: these notes follow { $name } until you change them.
 extension-cred-token = Access token
 extension-make-token = Make one on { $site }

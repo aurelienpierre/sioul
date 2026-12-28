@@ -18,6 +18,8 @@
 //! - [`tasks`]: a set of tasks written into a task list of the person's
 //!   own, each task bound to its item by a mark (or adopted by its link),
 //!   the service's state followed only when it changes, never deleted;
+//! - [`money`]: an account's lines taken in as lines of the person's bank
+//!   account card, by the bank's two-sources rule (`bank::Bank::take`);
 //! - [`state`]: what this device enabled, accepted and last saw.
 //!
 //! The engine that runs a file, what an extension may ask and the store live
@@ -26,6 +28,7 @@
 pub mod cards;
 pub mod door;
 pub mod manifest;
+pub mod money;
 pub mod origin;
 pub mod reply;
 pub mod state;
@@ -46,11 +49,11 @@ pub const LOWEST_SERIAL: u64 = 8;
 pub const SECRET_BYTES: usize = 2400;
 
 /// The kinds of data an extension may bring in this version: agendas, sets
-/// of contacts, sets of tasks and invoices issued at a service (the last
-/// three added in version 1: an extension built before them never hands any
-/// back, and a Sioul before them shows an offer that brings them as one it
-/// cannot run).
-pub const BRINGS: [&str; 4] = ["agenda", "contacts", "tasks", "invoices"];
+/// of contacts, sets of tasks, invoices issued at a service and the lines of
+/// accounts (`money`, 28 December 2026; the last four added in version 1: an
+/// extension built before them never hands any back, and a Sioul before them
+/// shows an offer that brings them as one it cannot run).
+pub const BRINGS: [&str; 5] = ["agenda", "contacts", "tasks", "invoices", "money"];
 
 /// Whether `id` may name an extension: lower-case letters, digits and `-`,
 /// 32 at most, neither beginning nor ending with `-`. It names a keyring

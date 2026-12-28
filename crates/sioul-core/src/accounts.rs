@@ -800,7 +800,7 @@ mod tests {
         let mut bank = Bank { movements: vec![m("paypal", "7AB12345CD6789012", "2026-10-01", 5200, "Client Exemple"), m("mybank", "b1", "2026-10-04", -3000, "PRLV PAYPAL EUROPE")], ..Bank::default() };
         let why = |bank: &Bank| place(&ledger, bank, crate::words::Words::builtin_ref()).into_iter().find(|p| p.movement.id == "b1").map(|p| p.why);
         assert_eq!(why(&bank), Some(Why::Between), "an export's line covers its days");
-        bank.marks.insert(("paypal".into(), "7AB12345CD6789012".into()), crate::bank::LineMark { origin: crate::bank::FROM_MAIL.into(), aliases: Vec::new() });
+        bank.marks.insert(("paypal".into(), "7AB12345CD6789012".into()), crate::bank::LineMark { origin: crate::bank::FROM_MAIL.into(), ..crate::bank::LineMark::default() });
         assert_eq!(why(&bank), Some(Why::First), "a message's covers none");
     }
 

@@ -163,6 +163,32 @@ pub struct BroughtInvoices {
     pub problem: Option<String>,
 }
 
+/// An account an extension brought (`reply::MoneySet`), as last seen here:
+/// the card its lines went to, how it went, and when the service's
+/// permission to read it ends.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BroughtMoney {
+    pub id: String,
+    pub name: String,
+    /// The bank account card its lines go into, by its id; "" none chosen yet.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub card: String,
+    /// Its lines new on the card at the last refresh that wrote them.
+    #[serde(default)]
+    pub new: usize,
+    /// When it was last read and written here (seconds since 1970); 0 never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub read: i64,
+    /// The last day the service may read it, when it says one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<jiff::civil::Date>,
+    /// Why its lines were not written at the last refresh, one word
+    /// ("choose" while no card is chosen, "gone", "currency", "written");
+    /// none when they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
 fn is_zero_u32(n: &u32) -> bool {
     *n == 0
 }
@@ -224,11 +250,14 @@ pub struct Installed {
     /// times in a row at most.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub more: u32,
+    /// The accounts it brought (`MOST_KEPT` at most), as last seen here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub money: Vec<BroughtMoney>,
 }
 
 impl Installed {
     pub fn new(offer: Offer) -> Self {
-        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0 }
+        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0, money: Vec::new() }
     }
 
     /// Its last problem noted, with its detail as the card shows it

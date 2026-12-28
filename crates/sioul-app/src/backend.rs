@@ -3849,6 +3849,10 @@ pub mod qobject {
         #[qinvokable]
         fn extension_list(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
+        /// The bank account card an extension's account goes into: `choice` "" (not taken in), `new:<name typed>` or `place:<card id>`.
+        #[qinvokable]
+        fn extension_account(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
+
         /// The sign-in page's word (SignInWindow.qml): the address it returned to, "" when closed.
         #[qinvokable]
         fn sign_in_returned(self: Pin<&mut Sioul>, address: &QString);
@@ -12564,6 +12568,10 @@ impl qobject::Sioul {
 
     fn extension_list(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
         crate::extensions::choose_list(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
+    }
+
+    fn extension_account(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
+        crate::extensions::choose_account(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
     }
 
     fn sign_in_returned(self: Pin<&mut Self>, address: &QString) {

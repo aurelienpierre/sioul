@@ -1721,6 +1721,14 @@ pub struct ExtensionSettings {
     /// before it keeps the table as it is. Read leniently, as the calendars are.
     #[serde(default, deserialize_with = "extension_calendars")]
     pub lists: std::collections::BTreeMap<String, String>,
+    /// The bank account card each account an extension brings goes into
+    /// (`[extensions.accounts]`, `"<extension>/<account>" = "<card id>"`),
+    /// chosen in Settings ▸ Extensions as a task list is; an account not
+    /// named here is not taken in. An ordinary shared setting, so that every
+    /// device writes into the same card; a device before it keeps the table
+    /// as it is. Read leniently, as the calendars are.
+    #[serde(default, deserialize_with = "extension_calendars")]
+    pub accounts: std::collections::BTreeMap<String, String>,
     /// The people let go from the sets of contacts that let go of deleted
     /// cards (`[extensions.let_go]`, `"<mark>" = true`, one key per person, so
     /// that two devices letting go at once keep both): each the mark of a card
@@ -1834,19 +1842,35 @@ pub fn set_extension_list(path: &Path, extension: &str, set: &str, place: &str) 
     })
 }
 
-/// Everything chosen for an extension taken out of the shared settings
-/// (Remove, its lessons taken out): its calendars, its busy choices, its
-/// address books and its task lists. Another device that still runs it then
-/// writes nothing until a calendar, an address book or a list is chosen again.
-pub fn forget_extension(path: &Path, extension: &str) -> Result<(), String> {
-    forget_extension_maps(path, extension, &["calendars", "busy", "addressbooks", "clients", "lists"])
+/// The bank account card an extension's account goes into (`card`, its id
+/// among the ledger's bank accounts), written in the shared settings
+/// (`[extensions.accounts]`, keyed as a calendar is); "" takes it out: the
+/// account is not taken in. Under the file's lock.
+pub fn set_extension_account(path: &Path, extension: &str, set: &str, card: &str) -> Result<(), String> {
+    edit_extension_map(path, "accounts", |accounts| {
+        let key = extension_calendar_key(extension, set);
+        if card.trim().is_empty() {
+            accounts.remove(&key);
+        } else {
+            accounts.insert(&key, value(card.trim()));
+        }
+    })
 }
 
-/// The address books and task lists chosen for an extension's sets taken out
-/// of the shared settings alone (Remove, whether or not its lessons stay: its
-/// contacts and its tasks always stay where they are).
+/// Everything chosen for an extension taken out of the shared settings
+/// (Remove, its lessons taken out): its calendars, its busy choices, its
+/// address books, its task lists and its accounts' cards. Another device
+/// that still runs it then writes nothing until a calendar, an address book,
+/// a list or a card is chosen again.
+pub fn forget_extension(path: &Path, extension: &str) -> Result<(), String> {
+    forget_extension_maps(path, extension, &["calendars", "busy", "addressbooks", "clients", "lists", "accounts"])
+}
+
+/// The address books, task lists and cards chosen for an extension's sets
+/// taken out of the shared settings alone (Remove, whether or not its
+/// lessons stay: its contacts, its tasks and its lines always stay where they are).
 pub fn forget_extension_books(path: &Path, extension: &str) -> Result<(), String> {
-    forget_extension_maps(path, extension, &["addressbooks", "lists"])
+    forget_extension_maps(path, extension, &["addressbooks", "lists", "accounts"])
 }
 
 fn forget_extension_maps(path: &Path, extension: &str, maps: &[&str]) -> Result<(), String> {

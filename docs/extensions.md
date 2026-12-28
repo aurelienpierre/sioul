@@ -1,6 +1,6 @@
 # Extensions: the interface, version 1
 
-An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back four kinds of data: agendas, sets of contacts, sets of tasks, and invoices issued at a service. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
+An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back five kinds of data: agendas, sets of contacts, sets of tasks, invoices issued at a service, and the lines of accounts. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
 
 This page is the reference. The design and its reasons are in the settings rework's notes (wave G); the code is `sioul_core::extensions` (the manifest, its origin, the messages), `sioul_sync::extensions` (the engine, what an extension may ask, the store) and the window's `extensions.rs`.
 
@@ -157,7 +157,7 @@ Sioul wants the extension's data now. The call also carries `"memo"`: the text t
 }
 ```
 
-Each of `agendas`, `contacts`, `tasks` and `invoices` is optional, and only for an extension whose manifest brings that kind (`brings`): agendas from one that does not bring `agenda`, contacts from one that does not bring `contacts`, tasks from one that does not bring `tasks`, or invoices from one that does not bring `invoices`, is nonsense (below), nothing of the reply taken in (`reply::check_brought`). An empty list is no data. A reply may also carry `"memo"` (below) and `"more": true` (below, "More to hand").
+Each of `agendas`, `contacts`, `tasks`, `invoices` and `money` is optional, and only for an extension whose manifest brings that kind (`brings`): agendas from one that does not bring `agenda`, contacts from one that does not bring `contacts`, tasks from one that does not bring `tasks`, invoices from one that does not bring `invoices`, or money from one that does not bring `money`, is nonsense (below), nothing of the reply taken in (`reply::check_brought`). An empty list is no data. A reply may also carry `"memo"` (below) and `"more": true` (below, "More to hand").
 
 ## More to hand
 
@@ -372,6 +372,43 @@ Since 24 November 2026 (`sioul_core::extensions::tasks`, `crates/sioul-app/src/e
 - **Remove** leaves every task as it is; the lists chosen for it leave the shared settings with the address books, and its memo goes.
 - **Its problems** reach the extension's log as fixed words and counts (items, made, bound, changed, unchanged, let go, closed and not made, in a list read only, refused).
 
+## What it hands back: money
+
+Added 28 December 2026 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings money as one it cannot run). An extension whose manifest says `brings = ["money"]` may hand back the lines of accounts it reads at a service: a bank's feed through a licensed account-information provider, a payment service's activity. Sioul takes them in as lines of the person's bank account cards, the same path as an export taken in by hand ([accounting.md](accounting.md#one-line-from-two-sources)). Nothing in Sioul names the service. A `refresh` reply may carry:
+
+```json
+{
+  "money": [
+    {
+      "id": "current",
+      "name": "Current account …0042",
+      "currency": "EUR",
+      "period": {"from": "2026-12-01", "until": "2026-12-28"},
+      "balance": {"day": "2026-12-28", "amount": "812.40"},
+      "until": "2027-06-26",
+      "lines": [
+        {"id": "e-20261214-001", "day": "2026-12-14", "amount": "-23.98", "label": "CB SHOP", "who": "Shop Exemple", "category": "5411", "refs": ["CMD-2026-77"]},
+        {"id": "e-20261215-002", "day": "2026-12-15", "amount": "96.80", "gross": "100.00", "fee": "3.20", "label": "Payment", "who": "Client Exemple"},
+        {"id": "e-20261227-003", "day": "2026-12-27", "amount": "-45.00", "label": "CB STATION", "state": "pending"}
+      ]
+    }
+  ]
+}
+```
+
+- **A set per account**, 16 at most (`reply::MOST_MONEY_SETS`): its `id` as an agenda's (stable: the extension's own name for the account, never its number), its `name` (shown beside the card it goes to), its `currency` (three letters; absent, the budgets' own), the days it read (`period`), its `balance` and its day, and `until`, the last day the service may read it (a bank's consent under PSD2, 180 days at most), which the card says ("Readable until 26 June").
+- **Each line**, 10,000 a set at most: its `id`, the service's own and stable (a bank's entry reference, a processor's transaction id), required and once per set; its booking `day`; its `amount`, what moved on the account, a signed decimal string (`reply::decimal`); `gross` and `fee`, when the service says them (what the payer paid, the fee without sign); its `label` and `who` (the creditor or the debtor, a payer's name), written into the line's label as "who · label"; its `refs`, 8 at most (an invoice's number in a transfer's remittance), added to the label for the matching; its `state`, `booked` (or absent) or `pending`; its `category`, a card payment's merchant category code (four digits, ISO 18245).
+- **Nonsense**, nothing of the reply taken in: a set without an id or a name, or named twice; a line without an id, a day or an amount, or handed twice in its set; an amount that is no decimal; a category that is not four digits; a state of another word; money from an extension that does not bring it.
+
+## Where money goes: a bank account card of the person's own
+
+- **The person chooses the card**, one per account, in Settings ▸ Extensions, as a task list is: one of their bank account cards, **a new card** under a name they type (`new:<name>`; a plain bank account in the budgets, `accounts::save_bank_account`), or **Not taken in**, where an account starts. The choice is an ordinary shared setting, `[extensions.accounts]` `"<extension>/<account>" = "<card id>"`; this device's record keeps what it last wrote (`state::BroughtMoney`). An account with no card waits, said on its line ("Not taken in. Choose the bank account its lines go into.") and once in the status line.
+- **Taken in** (`extensions::money::take`): booked lines after the last day the card's exports taken in by hand cover (the person's choice of 28 December 2026: a feed starts after the last export; older months are a choice of their own), then `movements::acts::take_in_from` with the origin `feed`: each line matched with the card's own by the bank's two-sources rule (the same id, or a line an export gave for the same days, one day apart at most, of the same amount, paired one to one, the export's id kept and the feed's as its alias), so that a fetch beside an export, or the same fetch twice, adds only what is missing. Pending lines become the card's holds; `gross` and `fee` go into the store's `[[fee]]`; the category stays beside its line (`mcc`); the balance is the card's when newer. A line a payment service's message told of first, with the same id, is completed (docs/accounting.md, "A processor's message counts by itself").
+- **Not taken in**, said on its line in warm words: the card chosen is gone (`gone`), the account is in another currency than the budgets (`currency`: Sioul does not convert yet), the bank's file refused (`written`).
+- **Two devices that both run the extension** write the same lines, by their ids: the second adds nothing. The freshest writer's rule of agendas applies all the same.
+- **Remove** leaves every line where it is; the cards chosen for it leave the shared settings.
+- **Its log** says, per account, how many lines were handed, how many new and how many left out before the last export, never a label nor an amount.
+
 ## Woken by mail
 
 Added in version 1 (24 November 2026), for a service that already says by mail that something changed (GitHub's notifications): a refresh within minutes instead of three hours, with no faster clock and no polling.
@@ -427,7 +464,7 @@ file = "https://github.com/<owner>/sioul-extensions/releases/download/skolengo-0
 sha256 = "<64 hexadecimal digits>"
 ```
 
-- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, `invoices`, or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
+- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, `invoices`, `money` (28 December 2026), or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
 - A sign-in is a redirect (`sign_in`) **or** credentials (`credentials`), never both. `credentials` is an array of fixed field kinds, one of `email`, `username`, `password`, `server`, `one-time-code`, `web-address`, `token`: at least one `password` or `token`, no kind twice, four at most. It declares which fields Sioul's own form asks for; Sioul chooses every label (see "A credentials sign-in"). Example: `credentials = ["email", "password"]`. With a `token`, `make_token` may name the page where one is made (an `https` address on one of `hosts` or the organisational domain one of them is under, never a public suffix). **A field's own words** (optional, 26 November 2026): `[extension.fields.<kind>]` with `label` and `help`, each `{ en = "…", fr = "…" }` (a language left out shows the other): the label in place of Sioul's word for that kind, 40 characters at most, and a line of help under the field, 400 at most, each one line once control characters and the marks that turn a line around are taken out; one longer, empty or that does not read is passed over (Sioul's word shows, no help), never the entry (`manifest::FieldWords`). Words ask for nothing more: an update that only changes them is taken without a question. A Sioul before them passes the key over and shows its own words.
 - `pace` (optional, 14 December 2026): `{ requests = 25, seconds = 5 }`, how fast its service lets it ask, 1 to 100 requests in 1 second to an hour (anything else leaves the entry out); a request past it waits within the call's time ("A web request"). It asks for nothing more. A Sioul before it passes it over.
 - `methods` (optional, 15 December 2026): the methods its web requests may use, `["GET"]` for an extension that only reads; absent, `GET` and `POST`, as before the key. Read in any case, kept in upper case in this device's record of the accepted offer (`Offer::methods`, `Grants::methods`), and held by Sioul's host, never by the extension's goodwill: a service's token that can write is then used for reading alone. A method this Sioul does not send is passed over and never widens anything; a value that is not a list of words, or names no method this Sioul sends, gives no method at all, and the entry is then shown as needing a newer Sioul. Settings ▸ Extensions says "It only reads" after the sites of an offer that reads alone. Asking for a method not accepted before is asking for more (below). Sioul's own fetch of an invoice's file is a GET without the token, and is not made for an offer whose methods leave GET out. A Sioul before it passes it over; none of those runs an offer that brings invoices, the first kind of extension to declare it.

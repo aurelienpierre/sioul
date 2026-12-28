@@ -54,6 +54,10 @@ pub struct Statement {
     /// `sioul-bank.toml`, which every version writes whole: in the store's
     /// `[[fee]]` (`movements::acts::take_in`).
     pub fees: Vec<RowFee>,
+    /// A card payment's merchant category code by its line's id, when the
+    /// service gives one (ISO 18245; `extensions::money`): kept beside the
+    /// line in `sioul-bank.toml` (`LineMark::category`), never by an export.
+    pub categories: Vec<(String, String)>,
 }
 
 /// One booked line's fee, as its export says it.
@@ -70,6 +74,14 @@ pub struct RowFee {
     pub bank: bool,
     /// The line's place among the statement's movements, until its id is known.
     at: usize,
+}
+
+impl RowFee {
+    /// A booked line's fee by its id, as a service other than an export
+    /// says it (`extensions::money`): what the payer paid, when known, and the fee.
+    pub fn new(id: &str, gross: Option<Money>, fee: Money) -> RowFee {
+        RowFee { id: id.to_string(), gross, fee: fee.abs(), bank: false, at: 0 }
+    }
 }
 
 /// An amount as banks write it: "-62,00", "1 234,56", "1,234.56", "+780.00 EUR", "(62.00)".
@@ -603,6 +615,10 @@ pub struct LineMark {
     /// The ids another source gave the same line, by the two-sources rule
     /// (`Bank::take`): given again, it is this line.
     pub aliases: Vec<String>,
+    /// A card payment's merchant category code (four digits, ISO 18245) as
+    /// a feed gave it (`mcc`): what places an everyday card payment by its
+    /// category (`accounts::place`). Empty when unknown.
+    pub category: String,
 }
 
 /// A line's origin: an export taken in by hand (OFX, CAMT.053, CSV).
@@ -645,7 +661,7 @@ pub struct Unread {
 
 /// The keys this version reads of an account, of a movement, of the file.
 const ACCOUNT_KEYS: [&str; 5] = ["id", "title", "bank", "balance", "as_of"];
-const MOVEMENT_KEYS: [&str; 7] = ["account", "date", "amount", "label", "id", "origin", "aliases"];
+const MOVEMENT_KEYS: [&str; 8] = ["account", "date", "amount", "label", "id", "origin", "aliases", "mcc"];
 const FILE_KEYS: [&str; 2] = ["account", "movement"];
 
 /// What an import added.
@@ -733,6 +749,7 @@ impl Bank {
                 let mark = LineMark {
                     origin: text_of(m.get("origin")),
                     aliases: m.get("aliases").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(toml::Value::as_str).filter(|a| !a.is_empty()).map(str::to_string).collect()).unwrap_or_default(),
+                    category: text_of(m.get("mcc")),
                 };
                 if !movement.id.is_empty() && mark != LineMark::default() {
                     marks.entry(key.clone()).or_insert(mark);
@@ -801,7 +818,10 @@ impl Bank {
             .map(|m| m.date)
             .fold(None, |span: Option<(Date, Date)>, d| Some(span.map_or((d, d), |(a, b)| (a.min(d), b.max(d)))));
         let mut paired_now: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+        // A line's merchant category, as the statement gives it, kept on the line it is (never over one known).
+        let mut categories: Vec<((String, String), String)> = Vec::new();
         for m in &statement.movements {
+            let category = statement.categories.iter().find(|(id, c)| *id == m.id && !c.is_empty()).map(|(_, c)| c.clone());
             // 1. The same id, or one it is known by.
             let known = self.movements.iter().position(|old| ours(&old.account) && (old.id == m.id || (!m.id.is_empty() && self.marks.get(&(old.account.clone(), old.id.clone())).is_some_and(|k| k.aliases.contains(&m.id)))));
             if let Some(at) = known {
@@ -820,8 +840,9 @@ impl Bank {
                     } else {
                         self.marks.insert(key.clone(), mark);
                     }
-                    taken.completed.push(key);
+                    taken.completed.push(key.clone());
                 }
+                categories.extend(category.map(|c| (key, c)));
                 continue;
             }
             // 2. Another source's line for the same days: one day apart at most, the same amount.
@@ -843,8 +864,9 @@ impl Bank {
                     paired_now.insert(at);
                     let key = (self.movements[at].account.clone(), self.movements[at].id.clone());
                     if !m.id.is_empty() && !key.1.is_empty() {
-                        self.marks.entry(key).or_default().aliases.push(m.id.clone());
+                        self.marks.entry(key.clone()).or_default().aliases.push(m.id.clone());
                     }
+                    categories.extend(category.map(|c| (key, c)));
                     taken.paired += 1;
                     continue;
                 }
@@ -852,9 +874,18 @@ impl Bank {
             // 3. A line of its own.
             self.movements.push(Movement { account: account.clone(), ..m.clone() });
             if origin != FROM_EXPORT && !m.id.is_empty() {
-                self.marks.insert((account.clone(), m.id.clone()), LineMark { origin: origin.to_string(), aliases: Vec::new() });
+                self.marks.insert((account.clone(), m.id.clone()), LineMark { origin: origin.to_string(), ..LineMark::default() });
             }
+            categories.extend(category.map(|c| ((account.clone(), m.id.clone()), c)));
             taken.new.push((account.clone(), m.id.clone()));
+        }
+        for (key, category) in categories {
+            if !key.1.is_empty() {
+                let mark = self.marks.entry(key).or_default();
+                if mark.category.is_empty() {
+                    mark.category = category;
+                }
+            }
         }
         self.movements.sort_by(|a, b| (a.date, &a.account, &a.id).cmp(&(b.date, &b.account, &b.id)));
         // A message names no account's balance, nor its bank.
@@ -925,6 +956,9 @@ impl Bank {
                 }
                 if !mark.aliases.is_empty() {
                     t["aliases"] = toml_edit::value(mark.aliases.iter().map(String::as_str).collect::<toml_edit::Array>());
+                }
+                if !mark.category.is_empty() {
+                    t["mcc"] = toml_edit::value(&mark.category);
                 }
             }
             if let Some(other) = self.unread.movements.get(&(m.account.clone(), m.id.clone())) {

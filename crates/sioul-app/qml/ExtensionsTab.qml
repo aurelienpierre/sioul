@@ -11,6 +11,7 @@
 // timetable) with the calendar of yours its lessons go into, chosen here
 // (`extensionCalendar`), each set of contacts it brought (a business's
 // clients) with the address book of yours they go into (`extensionBook`),
+// each account it brought with the bank account card its lines go into,
 // each set of tasks it brought (issues assigned to you) with the task list of
 // yours they go into or "Not brought" (`extensionList`), Disable, Remove (which asks whether to take its lessons out of your
 // calendars, and says its contacts stay), and the yes an update asks when it
@@ -109,6 +110,19 @@ Item {
         tab.naming = ""
         if (choice !== "" && choice !== "place:" + contactSet.place)
             tab.sioul.extensionBook(id, contactSet.id, choice)
+    }
+
+    // A bank account card chosen for an account it brings, or "" for not taken in: kept, unless it is
+    // the one already chosen; a new card asks its name first.
+    function chooseAccount(id, moneySet, choice) {
+        if (choice === "new:") {
+            tab.naming = "account:" + id + "/" + moneySet.id
+            return
+        }
+        tab.naming = ""
+        const now = moneySet.place === "" ? "" : "place:" + moneySet.place
+        if (choice !== now)
+            tab.sioul.extensionAccount(id, moneySet.id, choice)
     }
 
     // A task list chosen for a set of tasks, or "" for not brought: kept, unless it is the one already chosen.
@@ -551,6 +565,80 @@ Item {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: offer.modelData.invoicesWarn ? tab.theme.warm : tab.theme.muted
+                }
+                // Each account it brought: its name as the extension gave it (plain text, never Sioul's
+                // voice), where its lines go and how it went, and the bank account card chosen or "Not taken in".
+                Repeater {
+                    model: (offer.modelData.moneySets || []).length
+
+                    delegate: ColumnLayout {
+                        id: moneySet
+
+                        required property int index
+                        readonly property var modelData: (offer.modelData.moneySets || [])[moneySet.index] || ({})
+                        // "Not taken in", your bank account cards, then a new card under a name you type.
+                        readonly property var choices: tab.view.cards || []
+
+                        objectName: "extensionMoney:" + moneySet.modelData.id
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        spacing: 2
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: moneySet.modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.bold: true
+                            color: tab.theme.text
+                        }
+                        Label {
+                            objectName: "extensionMoneyLine:" + moneySet.modelData.id
+                            Layout.fillWidth: true
+                            text: moneySet.modelData.line
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: moneySet.modelData.warn ? tab.theme.warm : tab.theme.muted
+                        }
+                        ComboBox {
+                            objectName: "extensionAccount:" + moneySet.modelData.id
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 460
+                            model: moneySet.choices.map(c => tab.theme.plain(c.label))
+                            currentIndex: Math.max(0, moneySet.choices.findIndex(c => c.choice === (moneySet.modelData.place === "" ? "" : "place:" + moneySet.modelData.place)))
+                            Accessible.name: tab.sioul.textWith("extension-account-for", "name", moneySet.modelData.name)
+                            onActivated: index => tab.chooseAccount(offer.modelData.id, moneySet.modelData, moneySet.choices[index].choice)
+                        }
+                        RowLayout {
+                            visible: tab.naming === "account:" + offer.modelData.id + "/" + moneySet.modelData.id
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 460
+                            spacing: 6
+
+                            TextField {
+                                id: cardName
+
+                                objectName: "extensionAccountName:" + moneySet.modelData.id
+                                Layout.fillWidth: true
+                                placeholderText: tab.sioul.text("extension-account-name")
+                                Accessible.name: placeholderText
+                            }
+                            Button {
+                                objectName: "extensionAccountMake:" + moneySet.modelData.id
+                                enabled: cardName.text.trim() !== ""
+                                text: tab.sioul.text("extension-account-make")
+                                onClicked: {
+                                    tab.naming = ""
+                                    tab.sioul.extensionAccount(offer.modelData.id, moneySet.modelData.id, "new:" + cardName.text.trim())
+                                }
+                            }
+                            Button {
+                                flat: true
+                                text: tab.sioul.text("ui-cancel")
+                                onClicked: tab.naming = ""
+                            }
+                        }
+                    }
                 }
                 // Each set of tasks it brought: its name as the extension gave it (plain text, never
                 // Sioul's voice), where its tasks go and how it went, and the list chosen or "Not brought".

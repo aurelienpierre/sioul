@@ -5014,6 +5014,26 @@ extension-list-for = La liste de tâches pour { $name }
 extension-list-chosen = Les tâches de { $name } vont désormais dans cette liste.
 extension-list-stopped = Les tâches de { $name } ne sont plus apportées ; celles déjà là restent telles quelles.
 extension-list-not-kept = La liste de tâches choisie n’a pas pu être gardée dans vos réglages.
+extension-brings-money = Elle apporte les lignes de comptes : chaque compte va dans un compte bancaire à vous que vous choisissez, après le dernier export que vous avez importé, et une ligne déjà venue d’un export n’est jamais comptée deux fois.
+extension-money-wait = { $name } a apporté ses comptes : choisissez, sur sa ligne dans Réglages ▸ Extensions, le compte bancaire où va chacun.
+extension-money-not-taken = Pas importées. Choisissez le compte bancaire où vont ses lignes.
+extension-money-gone = Le compte bancaire choisi pour lui n’existe plus : rien n’a été écrit. Choisissez-en un autre.
+extension-money-currency = Ses lignes sont dans une autre monnaie que vos budgets : Sioul ne convertit pas encore, donc aucune n’a été importée.
+extension-money-not-written = Ses lignes n’ont pas pu être écrites dans { $card } ; le journal de l’extension sur cet appareil dit pourquoi.
+extension-money-read = Dans { $card } : { $count ->
+        [one] une nouvelle ligne
+       *[other] { $count } nouvelles lignes
+    }, lu { $when }.
+extension-money-next = Ses lignes vont dans { $card } au prochain passage.
+extension-money-until = Lisible jusqu’au { $day }.
+extension-account-not-taken = Pas importées
+extension-account-new = Un nouveau compte bancaire, sous un nom que vous tapez
+extension-account-for = Le compte bancaire pour { $name }
+extension-account-name = Nom du nouveau compte bancaire
+extension-account-make = Le créer
+extension-account-chosen = Les lignes de { $name } vont désormais dans ce compte bancaire.
+extension-account-stopped = Les lignes de { $name } ne sont plus importées ; celles déjà là restent telles quelles.
+extension-account-not-kept = Le compte bancaire choisi n’a pas pu être gardé dans vos réglages.
 extension-task-from-line = Vient de { $name }, par Sioul : ces notes suivent { $name } tant que vous ne les changez pas.
 extension-cred-token = Jeton d’accès
 extension-make-token = En créer un sur { $site }
