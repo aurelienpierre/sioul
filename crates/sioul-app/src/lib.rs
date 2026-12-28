@@ -955,8 +955,14 @@ pub fn run() -> i32 {
     // On a computer, do-not-disturb's table as it holds without Sioul (its
     // inhibition ended with it): sent by the exchange that follows.
     everywhere::closing();
-    // What was marked goes out, and your other devices learn this one closed.
-    share::closing(&hours);
+    // What was marked goes out, and your other devices learn this one closed: on a thread of its
+    // own, waited for `CLOSING_MOST` at most (I/O audit #15), as a phone's going away runs it; an
+    // exchange held by a slow server no longer keeps Sioul from quitting, and what did not go out
+    // goes at the next start.
+    let hours_closing = hours.clone();
+    if !done_within("closing", CLOSING_MOST, move || share::closing(&hours_closing)) {
+        eprintln!("sioul: closing: the sharing's last exchange still running after {} s; what is left goes at the next start", CLOSING_MOST.as_secs());
+    }
     if sioul_core::sealed::counting() {
         say_store_asks();
     }
@@ -967,6 +973,21 @@ pub fn run() -> i32 {
     // Closed as it should: nothing to name at the next start.
     crash::finish();
     code
+}
+
+/// How long the window's close waits for the sharing's last exchange (`share::closing`): the
+/// exchange running let finish, then one of its own, with a slow server.
+const CLOSING_MOST: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// `work` run on a thread of its own named `name`, waited for `most` at most: whether it ended
+/// within it. Past it, its thread is left running (the process may end with it).
+fn done_within(name: &str, most: std::time::Duration, work: impl FnOnce() + Send + 'static) -> bool {
+    let (told, heard) = std::sync::mpsc::channel();
+    crate::spawn_named(name, move || {
+        work();
+        let _ = told.send(());
+    });
+    heard.recv_timeout(most).is_ok()
 }
 
 /// The profile's store's asks of the disk by caller since the last line
@@ -1328,6 +1349,27 @@ fn after_store() {
     // written without them once, through the door opened above (review of
     // 1e8551e, F5).
     crate::spawn_named("sioul-app", pim::tidy_meetings);
+}
+
+#[cfg(test)]
+mod closing_tests {
+    /// I/O audit #15: the sharing's last exchange at a computer's close runs on a thread of its
+    /// own, waited for a bounded time: a slow one is left behind, a quick one waited for.
+    #[test]
+    fn the_last_exchange_at_quit_is_waited_for_a_bounded_time() {
+        let began = std::time::Instant::now();
+        let (told, heard) = std::sync::mpsc::channel();
+        let slow = super::done_within("closing-test", std::time::Duration::from_millis(50), move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            let _ = told.send(std::thread::current().name().map(str::to_string));
+        });
+        assert!(!slow && began.elapsed() < std::time::Duration::from_millis(300), "a slow one left behind at its bound");
+        assert_eq!(heard.recv().unwrap().as_deref(), Some("closing-test"), "on a thread of its own, let finish");
+        assert!(super::done_within("closing-test", std::time::Duration::from_secs(5), || {}), "a quick one waited for");
+        let lib = include_str!("lib.rs");
+        let run = lib.split("crash::step(\"closing\");").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(run.contains("done_within(\"closing\", CLOSING_MOST, move || share::closing(&hours_closing))") && !run.contains("\n    share::closing(&hours);"), "{run}");
+    }
 }
 
 #[cfg(test)]
