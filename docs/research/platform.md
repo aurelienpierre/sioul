@@ -1,6 +1,6 @@
 # Google, security keys and one-time codes, GitHub
 
-**The question**: what technical facts decide how Sioul reaches Google calendars, contacts and tasks from a desktop app; how security keys (WebAuthn, FIDO2) and one-time codes (TOTP) can work in its embedded browser (Qt WebEngine 6.11); and how GitHub's issues and pull requests can become tasks?
+**The question**: what technical facts decide how Sioul reaches Google calendars, contacts and tasks from an app on the person's computer; how security keys (WebAuthn, FIDO2) and one-time codes (TOTP) can work in its embedded browser (Qt WebEngine 6.11); and how GitHub's issues and pull requests can become tasks?
 
 Researched on 3 October 2026, from official documentation (linked at each fact), source code (Qt WebEngine 6.11, Chromium, systemd) and third-party reports (named as such). "(unverified)" marks what could not be confirmed; "inferred from source" means read in the code, not documented. "Built", "not built" and "next" say where Sioul stood on 4 October 2026. The features: [google.md](../google.md), [sites.md](../sites.md), [github.md](../github.md).
 

@@ -56,7 +56,6 @@ add = { "Ma Banque" = ["mabanque.example"] }   # a named list: names and their w
 remove = ["Banque Exemple"]                      # names
 ```
 - `add` and `remove` of one list; a word in both is there (`apply_one`).
-- **They travel word by word**: each word you added to a list and each you took away is an element of its own in the settings' sharing (format 2, `sioul_sync::share`'s `CONFIG_RULES_2`, [database.md](database.md)), so two devices changing the same list in the same exchange keep both changes.
 - **Older settings** still win while written and while `[words]` says nothing of the same list: `filed_words` is `senders.automatic`, `[quiet] personal` and `work` are `tasks.personal` and `tasks.work` (`older_settings`). The Settings rows "quiet.work" and "quiet.personal" show those lists and keep writing `[quiet]`.
 - **The writers** (`words.rs`), each through `config::read_document`/`write_document`, comments kept: `write_list(config_path, path, wanted, shipped)` writes the difference between the list you want and the packs' (`compared(config).shipped`), and takes the changes out when you want the packs' list; `write_names(config_path, path, wanted, shipped)` does the same for a named list (a shipped name given fewer words is taken away and added back with those wanted); `reset(config_path, recogniser)` takes out every change of a recogniser, `reset_lists(config_path, paths)` those of some lists; `write_setting(config_path, "languages" | "countries", values)`; `keep_first(config_path)` and `keep_first_once(config_path, marker)`.
 
