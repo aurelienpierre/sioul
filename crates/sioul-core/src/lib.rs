@@ -214,6 +214,13 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+// Every network client of the programs made in a door, or named with why (tests/network-doors.txt).
+#[cfg(test)]
+mod network_doors_tests;
+// The programs' sources as the guards that scan them read them (agenda's, the network's doors).
+#[cfg(test)]
+#[path = "source_scan_tests.rs"]
+pub(crate) mod source_scan;
 pub mod agents;
 // Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
 #[cfg(test)]

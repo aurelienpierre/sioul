@@ -1,0 +1,53 @@
+# Every place of the programs, tests aside, that makes a network client
+# (network_doors_tests.rs, no_network_client_outside_the_doors): file under
+# the repository, function (`-` outside Rust), how many of its lines, the
+# words they hold, separated by tabs. A comment line says why the lines below
+# it may make one. A new client fails the test until it goes through a door
+# or is named here. The list only shrinks: MOST in the test counts its names,
+# so that a name taken out lowers it and a new one raises it, both in sight.
+
+# The doors. sioul-sync's http: every HTTP agent's configuration, with the system's check of certificates (tls::ureq_config) and the middleware where the connection log is to write.
+crates/sioul-sync/src/http.rs	config_builder	1	ureq::config::Config::builder(
+# sioul-sync's stalls: ureq's transport under the door's configuration, each wait bounded, or public addresses only.
+crates/sioul-sync/src/stalls.rs	agent	1	Agent::with_parts(
+crates/sioul-sync/src/stalls.rs	shared_agent	1	Agent::with_parts(
+crates/sioul-sync/src/stalls.rs	public_agent	1	Agent::with_parts(
+# sioul-sync's imap: the one place a mail connection opens (TLS from the first byte, or STARTTLS), for every IMAP session (imap::open).
+crates/sioul-sync/src/imap.rs	connect	1	TcpStream::connect
+crates/sioul-sync/src/imap.rs	connect	1	TlsConnector::from(
+# sioul-sync's send: the one builder of every connection to a sending server (mail-send), with mail's check of certificates.
+crates/sioul-sync/src/send.rs	smtp_builder	1	SmtpClientBuilder::new(
+crates/sioul-sync/src/send.rs	smtp_builder	1	TlsConnector::from(
+# sioul-sync's loopback: Google's and Microsoft's sign-ins come back to it, on this computer alone (RFC 8252); nothing leaves.
+crates/sioul-sync/src/loopback.rs	open	2	TcpListener::bind
+
+# Until a door of the DNS: the resolvers of the senders' checks (verify) and of discovery (its MX and SRV records), and the names looked up before a connection (discovery's certificate check; a name checked public before a proxy).
+crates/sioul-sync/src/verify.rs	new	1	MessageAuthenticator::new_system_conf(
+crates/sioul-sync/src/verify.rs	quick	1	MessageAuthenticator::new(
+crates/sioul-sync/src/discover.rs	mx_hosts	1	MessageAuthenticator::new_system_conf(
+crates/sioul-sync/src/discover.rs	srv_records	1	MessageAuthenticator::new_system_conf(
+crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	lookup_host(
+crates/sioul-sync/src/stalls.rs	resolves_public	1	to_socket_addrs(
+# Until a door of other connections: discovery's check that a guessed server shows a certificate of its own name (a TLS handshake, nothing sent after it).
+crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TcpStream::connect
+crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TlsConnector::from(
+# Another program that reaches the network for Sioul: ClamAV's freshclam, once a day at most, where the system keeps no signatures of its own.
+crates/sioul-sync/src/antivirus.rs	refresh_signatures	3	"freshclam"
+# The map's tiles, which Qt's location module fetches itself (its OSM plugin), until a relay through the HTTP door.
+crates/sioul-app/qml/ContactMap.qml	-	1	name: "osm"
+# The extensions' sign-in window and screen, web views of their own, off the record: their navigations are to be written to the connection log.
+crates/sioul-app/qml/SignInWindow.qml	-	1	WebEngineView {
+crates/sioul-app/qml/SignInWindow.qml	-	1	WebEngineProfilePrototype {
+android/package/src/com/aurelienpierre/sioul/SignIn.java	-	1	new WebView(
+
+# The Sites, where Sioul acts as a browser: a site's own requests stay outside the connection log, as in a browser (the owner's word of 28 December 2026): the sites' views and their one profile, a site's pop-up, a bookmark's capture, a site on a phone and the file it offers there, fetched with the site's session.
+crates/sioul-app/qml/SitesWeb.qml	-	1	WebEngineProfilePrototype {
+crates/sioul-app/qml/SitesWeb.qml	-	1	WebEngineView {
+crates/sioul-app/qml/SitesPage.qml	-	1	WebEngineView {
+crates/sioul-app/qml/SitePopup.qml	-	1	WebEngineView {
+crates/sioul-app/qml/BookmarkView.qml	-	1	WebEngineView {
+android/package/src/com/aurelienpierre/sioul/SiteScreen.java	-	1	new WebView(
+android/package/src/com/aurelienpierre/sioul/SiteDownload.java	-	4	HttpURLConnection
+
+# Never the network: the window's picture steps read a list of this computer's files (file://, docs/building.md, "Working on the window").
+crates/sioul-app/qml/main.qml	-	1	XMLHttpRequest
