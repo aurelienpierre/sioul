@@ -395,7 +395,10 @@ impl ContactsDoor for Door {
         // person's cards judged by the lists of who may reach them, as they stand.
         let config = load_config();
         // The people let go (a card deleted in Sioul, on any device, from a set that lets go): passed over.
-        let done = cards::take_with(extension, set, &book, sioul_core::reach::region(&config), &cards::Trust::load(&config), &config.extensions.let_go)?;
+        // A set of the person's clients is also found by proof in their other address books
+        // (docs/extensions.md, "Where contacts go"): one card for a client wherever it is kept.
+        let also = if set.clients { cards::other_books(&book) } else { Vec::new() };
+        let done = cards::take_among(extension, set, &book, &also, sioul_core::reach::region(&config), &cards::Trust::load(&config), &config.extensions.let_go)?;
         // Its people made clients when the set says so and the person did not take it back (docs/clients.md).
         sioul_core::clients::extension::after_set(&config, extension, set, &done.cards);
         Ok(done)
@@ -1916,7 +1919,9 @@ fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
     let credentials: Vec<CredField> = accepted.credentials.iter().filter(|c| listed.credentials.contains(c)).copied().collect();
     // Only the methods both give: a list that now says GET alone takes POST away at once.
     let methods = accepted.methods_under(listed);
-    Offer { hosts, methods, sign_in, credentials, ..accepted.clone() }
+    // Only the acts both offer: a list that drops one takes it away at once.
+    let acts: Vec<String> = accepted.acts.iter().filter(|a| listed.acts.contains(a)).cloned().collect();
+    Offer { hosts, methods, sign_in, credentials, acts, ..accepted.clone() }
 }
 
 /// The changes `manifest` brings to `state` (M1): an installed extension it

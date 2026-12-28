@@ -36,7 +36,7 @@ Item {
             name: "Camille Exemple", trade_name: "", address: "2 place de l’Exemple", postcode: "69001", city: "Lyon", country: "", country_default: "FR", email: "",
             banks: [{ holder: "Camille Exemple", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "", valid: true }], qr: true, payment: "",
             terms_days: null, terms_default: 30, end_of_month: false, penalty_rate: null, penalty_default: "12.15 % (ECB rate + 10 points)",
-            language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: "yearly", credit_pattern: "", next: "2026-015",
+            language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: mock.reset, credit_pattern: "", next: "2026-015",
             lines: [{ id: "penalties", text: "Late payment: { $rate }.", own: "", subject: "PMT", off: false, preset: true }], insurance: "", capital: "",
             declares: true, activities: ["services-bic"], activity_choices: [{ id: "services-bic", name: "Services (BIC)" }, { id: "bnc", name: "Liberal profession (BNC)" }], declare: "", periods: [{ id: "quarter", name: "Each quarter" }, { id: "month", name: "Each month" }],
             vl: false, started: "", vat_period: "", debits: false, contributions: [], platform: "", unread: [], external_overlap: mock.overlap
@@ -51,6 +51,8 @@ Item {
         property var taxRows: []
         // A service's numbers of the same shape as yours, said under the next number.
         property string overlap: ""
+        // The numbering's reset, as the settings say it.
+        property string reset: "yearly"
 
         function text(key) {
             return key
@@ -108,6 +110,23 @@ Item {
             mock.saved = []
             mock.taxRows = []
             mock.overlap = ""
+            mock.reset = "yearly"
+        }
+
+        // Numbers may start again each day (sales numbered by their day and
+        // index): the reset said shows as chosen, and a choice saves its id.
+        function test_numbers_may_start_again_each_day() {
+            mock.asked = false
+            mock.reset = "daily"
+            const block = createTemporaryObject(blockComponent, root, { width: 700 })
+            tryVerify(() => named(block, "invoiceReset").length === 1 && block.view !== null, 3000)
+            const reset = named(block, "invoiceReset")[0]
+            compare(reset.count, 3)
+            compare(reset.currentIndex, 2, "each day")
+            reset.activated(1)
+            compare(JSON.stringify(mock.saved[mock.saved.length - 1]), JSON.stringify({ key: "reset", value: "never" }))
+            reset.activated(2)
+            compare(JSON.stringify(mock.saved[mock.saved.length - 1]), JSON.stringify({ key: "reset", value: "daily" }))
         }
 
         // A service's numbers of the same shape as yours (an extension's external invoices): said, once, under the next number.

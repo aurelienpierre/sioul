@@ -14,7 +14,10 @@
 //!    set's and the person's, nothing of those ids), or a UID of that mark
 //!    (a card the door made, whose server dropped Sioul's lines).
 //! 2. **Else a card of the chosen book that is the same person, by proof
-//!    alone**: a number equal once both are keyed (`phones::key`, in the
+//!    alone** (for a set of the person's clients, of the chosen book first,
+//!    then of every other address book the person keeps that can be written,
+//!    `take_among`: a client who also books elsewhere, a friend, a relative
+//!    keeps one card): a number equal once both are keyed (`phones::key`, in the
 //!    country of the Contacts settings; never a short code), else an e-mail
 //!    address equal case aside. One card: it is bound (the mark written on
 //!    it). Several: the one whose name has the same words whatever their
@@ -214,6 +217,13 @@ pub fn book_at(place: &str) -> Option<vdir::Collection> {
     crate::addressbooks::find(place)
 }
 
+/// The folders of every address book but `chosen` that can be written, in
+/// the order Sioul lists them: where a set of the person's clients is also
+/// looked for by proof (`take_among`).
+pub fn other_books(chosen: &vdir::Collection) -> Vec<PathBuf> {
+    vdir::collections(vdir::Kind::Contacts).into_iter().filter(|b| b.dir != chosen.dir && writable(b)).map(|b| b.dir).collect()
+}
+
 /// A hash of the person as the extension gave them: what a refresh compares.
 fn person_hash(person: &Person) -> String {
     // A person without profiles hashes as before them: no card is written again for their sake.
@@ -341,15 +351,17 @@ struct Found {
     by_profile: BTreeMap<String, Vec<usize>>,
 }
 
-fn scan(extension: &str, set: &str, chosen: &vdir::Collection, region: Option<&Region>, trust: &Trust) -> Found {
+fn scan(extension: &str, set: &str, chosen: &vdir::Collection, also: &[PathBuf], region: Option<&Region>, trust: &Trust) -> Found {
     let key = super::set_key(extension, set);
     let ours = |mark: &str| super::uid_mark(mark).is_some_and(|m| m.extension == extension && m.agenda == key);
     let mut books = vdir::collections(vdir::Kind::Contacts);
-    books.sort_by_key(|b| b.dir != chosen.dir);
+    // The chosen book first, then the others looked in, in the order given.
+    books.sort_by_key(|b| if b.dir == chosen.dir { 0 } else { also.iter().position(|d| *d == b.dir).map_or(usize::MAX, |at| at + 1) });
     let mut found = Found::default();
     for book in books {
         let can_write = writable(&book);
-        let is_chosen = book.dir == chosen.dir;
+        // A card of the chosen book, or of another looked in that can be written, may be found by proof.
+        let is_chosen = book.dir == chosen.dir || (can_write && also.contains(&book.dir));
         for path in book.items() {
             let Some(card) = read_card(&path) else { continue };
             let uid = uid_of(&card);
@@ -739,13 +751,25 @@ pub fn take(extension: &str, set: &ContactSet, book: &vdir::Collection, region: 
 /// carry no `LET_GO_LINE`): its rule stays, a deleted card comes back while
 /// the service has the person.
 pub fn take_with(extension: &str, set: &ContactSet, book: &vdir::Collection, region: Option<&Region>, trust: &Trust, let_go: &BTreeSet<String>) -> Result<Done, Problem> {
+    take_among(extension, set, book, &[], region, trust, let_go)
+}
+
+/// `take_with`, a person also found by proof (a whole number, an e-mail
+/// address; never a name) among the cards of the books `also` names (their
+/// folders, in order, after the chosen book's), those that can be written:
+/// for a set of the person's clients, every other address book the person
+/// keeps (`other_books`), so that a client already in the person's own book,
+/// or brought by another extension (a booking service's clients), keeps one
+/// card. A card found there stays where it is, bound as any (the mark, then
+/// additive only); a person found nowhere gets a new card in the chosen book.
+pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, also: &[PathBuf], region: Option<&Region>, trust: &Trust, let_go: &BTreeSet<String>) -> Result<Done, Problem> {
     if !writable(book) {
         return Err(Problem::BookGone);
     }
     // A set whose people are the person's clients carries no category on a
     // server's card: it would say who is a client (docs/clients.md).
     let category = if set.clients { String::new() } else { super::category(extension) };
-    let found = scan(extension, &set.id, book, region, trust);
+    let found = scan(extension, &set.id, book, also, region, trust);
     let sharing = Sharing::of(&set.people, region);
     let mut noted = load_noted(extension);
     let mut taken = BTreeSet::new();
@@ -1180,6 +1204,59 @@ mod tests {
         let renamed = set(json!([{ "id": "c-1", "name": "Marie Exemple-Martin", "phones": ["+33 1 23 45 67 89"], "emails": ["marie@example.org"], "org": "Salon" }]));
         take(EXT, &renamed, &book, fr(), &plain()).unwrap();
         assert!(text_at(&mine).contains("FN:Marie E.\r\n"));
+    }
+
+    /// A set of clients looks for its people by proof in the other books it
+    /// is given too (`take_among`): a client kept in the person's own book,
+    /// or brought by another extension, is bound where it is, by a number or
+    /// an address, never by a name; a book that is only read is never looked
+    /// in; a person found nowhere gets a new card in the chosen book; and a
+    /// set looking in no other book binds nothing outside its own.
+    #[test]
+    fn a_client_is_found_by_proof_in_the_person_s_other_books() {
+        const EXT: &str = "cards-among";
+        forget(EXT);
+        let chosen = book("Cards among chosen");
+        let own_book = book("Cards among own");
+        let booked = book("Cards among booked");
+        let closed = book("Cards among closed");
+        vdir::State { read_only: true, ..vdir::State::default() }.save(&closed.state_path()).unwrap();
+        let closed = book_at(&format!("{LOCAL}/{}", closed.id)).unwrap();
+        // Invented numbers no other test writes: the books of other tests are listed too.
+        let friend = own(&own_book, "friend.vcf", &["UID:friend@example.org", "FN:Claire Amie", "TEL:+33 6 98 76 01 01"]);
+        let from_booking = own(&booked, "booked.vcf", &["UID:booked@example.org", "FN:Paul Exemple", "EMAIL:paul.among@example.org", "X-SIOUL-EXTENSION:other.k1.k2@extensions.sioul"]);
+        let namesake = own(&own_book, "namesake.vcf", &["UID:namesake@example.org", "FN:Lou Exemple", "TEL:+33 6 98 76 02 02"]);
+        let unread = own(&closed, "unread.vcf", &["UID:unread@example.org", "FN:Ana Exemple", "TEL:+33 6 98 76 03 03"]);
+        let before = |p: &Path| std::fs::read(p).unwrap();
+        let (namesake_before, unread_before) = (before(&namesake), before(&unread));
+        let reply = set(json!([
+            { "id": "c-1", "name": "Claire Amie", "phones": ["06 98 76 01 01"] },
+            { "id": "c-2", "name": "Paul Exemple", "emails": ["Paul.Among@example.org"] },
+            { "id": "c-3", "name": "Lou Exemple", "phones": ["06 98 76 09 09"] },
+            { "id": "c-4", "name": "Ana Exemple", "phones": ["06 98 76 03 03"] }
+        ]));
+        // Looking in no other book: nothing outside the chosen one is bound.
+        let alone = take_among(EXT, &reply, &chosen, &[], fr(), &plain(), &BTreeSet::new()).unwrap();
+        assert_eq!((alone.bound, alone.made), (0, 4));
+        forget(EXT);
+        for path in cards(&chosen.dir) {
+            std::fs::remove_file(chosen.dir.join(path)).unwrap();
+        }
+        let also = vec![own_book.dir.clone(), booked.dir.clone(), closed.dir.clone()];
+        let done = take_among(EXT, &reply, &chosen, &also, fr(), &plain(), &BTreeSet::new()).unwrap();
+        assert_eq!((done.bound, done.made), (2, 2), "the friend and the booked client bound where they are; the namesake and the unread one made");
+        assert!(text_at(&friend).contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "c-1"))), "bound in the person's own book");
+        let booked_text = text_at(&from_booking);
+        assert!(booked_text.contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "c-2"))) && booked_text.contains("X-SIOUL-EXTENSION:other.k1.k2@extensions.sioul"), "bound beside the other extension's mark:\n{booked_text}");
+        assert_eq!((before(&namesake), before(&unread)), (namesake_before, unread_before), "a name alone, and a book only read, are left byte for byte");
+        assert!(made_at(&chosen, EXT, "c-3").exists() && made_at(&chosen, EXT, "c-4").exists());
+        assert!(!made_at(&chosen, EXT, "c-1").exists() && !made_at(&chosen, EXT, "c-2").exists());
+        // Found again by their marks at the next refresh, in any book: nothing more written.
+        let again = take_among(EXT, &reply, &chosen, &also, fr(), &plain(), &BTreeSet::new()).unwrap();
+        assert_eq!((again.bound, again.made, again.unchanged), (0, 0, 4));
+        // The books Sioul would look in: every one that can be written but the chosen one.
+        let others = other_books(&chosen);
+        assert!(others.contains(&own_book.dir) && others.contains(&booked.dir) && !others.contains(&chosen.dir) && !others.contains(&closed.dir));
     }
 
     /// A name alone never binds: the person's card of the same name, with

@@ -334,6 +334,13 @@ fn the_reset_written_is_the_one_followed() {
     draft.lines = vec![sold("Advice", 10_000, Nature::Service)];
     refresh(&mut draft, &yearly, day("2026-11-17"));
     assert!(checks(&draft, &yearly, day("2026-11-17"), &[]).iter().any(|c| c.required && c.text.contains("start again from 1 each year")));
+    // From 1 each day: with the whole day in the numbering, followed; without it, refused in words before issue.
+    let daily = InvoiceSettings { pattern: "{YYYY}{MM}{DD}{N}".into(), reset: "daily".into(), ..french("franchise") };
+    assert_eq!(pattern_of(&daily, Kind::Invoice).unwrap().reset(), Reset::Daily);
+    let dayless = InvoiceSettings { reset: "daily".into(), ..french("franchise") };
+    assert!(pattern_of(&dayless, Kind::Invoice).is_err(), "the usual pattern has no day");
+    refresh(&mut draft, &dayless, day("2026-11-17"));
+    assert!(checks(&draft, &dayless, day("2026-11-17"), &[]).iter().any(|c| c.required && c.text.contains("start again from 1 each day")));
 }
 
 /// Reading a draft never writes it (the second review of phase 3, R3): lines

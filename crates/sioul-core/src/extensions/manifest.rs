@@ -61,13 +61,21 @@ const MOST_CREDS: usize = 4;
 
 /// The methods of web request Sioul's host sends for an extension
 /// (`engine::web_answer`), in the order an offer's `methods` is kept in.
-pub const METHODS: &[&str] = &["GET", "POST"];
+/// PUT and DELETE since 28 December 2026, and only in an act's call
+/// (`Grants::for_call`).
+pub const METHODS: &[&str] = &["GET", "POST", "PUT", "DELETE"];
 
-/// Every method the host sends: what an offer without `methods` is given,
-/// as every offer was before the field.
+/// What an offer without `methods` is given, as every offer was before the
+/// field: GET and POST, never PUT nor DELETE.
 pub fn every_method() -> BTreeSet<String> {
-    METHODS.iter().map(|m| m.to_string()).collect()
+    ["GET", "POST"].iter().map(|m| m.to_string()).collect()
 }
+
+/// The acts on its service an extension may offer (`Offer::acts`), each the
+/// person's own, done from Sioul's window when they press it, never by
+/// Sioul alone: `finalize` an invoice's draft at the service (it is
+/// numbered there and can no longer change), `delete` a draft there.
+pub const ACTS: &[&str] = &["finalize", "delete"];
 
 /// The most senders whose mail wakes an extension.
 const MOST_WOKEN_BY: usize = 4;
@@ -153,6 +161,16 @@ pub struct Offer {
     /// to declare it.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "methods_read")]
     pub methods: Option<Vec<String>>,
+    /// The acts it offers on its service (`acts = ["finalize", "delete"]`,
+    /// those of `ACTS`, in its order; an unknown one passed over, anything
+    /// else read as none): each is a call of its own (`act`), made only when
+    /// the person presses its button and has let Sioul write to that service
+    /// (`[extensions.writes]`). An extension that offers acts reads alone in
+    /// every other call, GET only, whatever its methods (`Grants::for_call`),
+    /// and an update that offers a new act asks again. A Sioul before it
+    /// passes it over and offers no act.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "acts_read")]
+    pub acts: Vec<String>,
     /// An `https` address, or a name beside the manifest.
     pub file: String,
     pub sha256: String,
@@ -213,6 +231,16 @@ fn fields_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<BTre
     Ok(raw.into_iter().filter_map(|(kind, words)| Some((kind, words.try_into().ok()?))).collect())
 }
 
+/// `Offer::acts` read leniently: the words of `ACTS` a list names, once each,
+/// in its order; anything else reads as no act.
+fn acts_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
+    let words: Vec<String> = match toml::Value::deserialize(deserializer) {
+        Ok(toml::Value::Array(items)) => items.iter().filter_map(|item| item.as_str().map(str::to_ascii_lowercase)).collect(),
+        _ => Vec::new(),
+    };
+    Ok(ACTS.iter().filter(|a| words.iter().any(|w| w == *a)).map(|a| a.to_string()).collect())
+}
+
 /// `Offer::methods` read leniently: a list of words, each in any case, those
 /// this Sioul sends kept once each in `METHODS`' order, the others passed
 /// over; anything else reads as no method at all, never as every method.
@@ -238,11 +266,14 @@ pub struct Grants {
     /// The credential fields its form may ask for (the manifest's order kept).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub credentials: Vec<CredField>,
+    /// The acts it may do on its service (`Offer::acts`).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub acts: BTreeSet<String>,
 }
 
 impl Offer {
     pub fn grants(&self) -> Grants {
-        Grants { hosts: self.hosts.iter().map(|h| h.to_ascii_lowercase()).collect(), methods: self.methods_given(), sign_in: self.sign_in.clone(), credentials: self.credentials.clone() }
+        Grants { hosts: self.hosts.iter().map(|h| h.to_ascii_lowercase()).collect(), methods: self.methods_given(), sign_in: self.sign_in.clone(), credentials: self.credentials.clone(), acts: self.acts.iter().cloned().collect() }
     }
 
     /// The methods its requests may use: every one this Sioul sends when its
@@ -291,7 +322,19 @@ impl Grants {
     /// accepted (a new field, or credentials where there were none).
     pub fn asks_more_than(&self, accepted: &Grants) -> bool {
         let credentials = !self.credentials.iter().all(|c| accepted.credentials.contains(c));
-        !self.hosts.is_subset(&accepted.hosts) || !self.methods.is_subset(&accepted.methods) || (self.sign_in.is_some() && self.sign_in != accepted.sign_in) || credentials
+        !self.hosts.is_subset(&accepted.hosts) || !self.methods.is_subset(&accepted.methods) || (self.sign_in.is_some() && self.sign_in != accepted.sign_in) || credentials || !self.acts.is_subset(&accepted.acts)
+    }
+
+    /// What one call is given: an act's call (`acting`, the person's own act
+    /// on the service) every method accepted; any other call never PUT nor
+    /// DELETE, and GET alone for an extension that offers acts, so that a
+    /// token able to write is used for reading alone until the person acts.
+    pub fn for_call(&self, acting: bool) -> Grants {
+        if acting {
+            return self.clone();
+        }
+        let reading: &[&str] = if self.acts.is_empty() { &["GET", "POST"] } else { &["GET"] };
+        Grants { methods: self.methods.iter().filter(|m| reading.contains(&m.as_str())).cloned().collect(), ..self.clone() }
     }
 }
 
@@ -813,12 +856,12 @@ woken_by = ["notifications@example.org"]"#))
         assert_eq!(get.methods, Some(vec!["GET".to_string()]));
         assert_eq!(get.grants().methods, BTreeSet::from(["GET".to_string()]));
         assert!(get.only_reads() && get.usable());
-        for same in [r#"methods = ["get"]"#, r#"methods = ["Get", "GET"]"#, r#"methods = ["GET", "DELETE", "PATCH"]"#, r#"methods = ["delete", "get"]"#] {
+        for same in [r#"methods = ["get"]"#, r#"methods = ["Get", "GET"]"#, r#"methods = ["GET", "TRACE", "PATCH"]"#, r#"methods = ["patch", "get"]"#] {
             assert_eq!(read(same).methods, get.methods, "{same}");
             assert!(read(same).only_reads(), "{same}");
         }
         assert_eq!(read(r#"methods = ["post", "GET"]"#).methods, Some(vec!["GET".to_string(), "POST".to_string()]), "kept in METHODS' order");
-        for none in ["methods = []", r#"methods = ["DELETE"]"#, r#"methods = "GET""#, "methods = [1]", "methods = { GET = true }"] {
+        for none in ["methods = []", r#"methods = ["PATCH"]"#, r#"methods = "GET""#, "methods = [1]", "methods = { GET = true }"] {
             let parsed = parse(&with(none)).unwrap();
             assert_eq!(parsed.offers.len(), 1, "{none}: listed, {:?}", parsed.left_out);
             let offer = &parsed.offers[0];
@@ -838,7 +881,8 @@ woken_by = ["notifications@example.org"]"#))
         assert!(before.grants().asks_more_than(&get.grants()));
         assert!(read(r#"methods = ["GET", "POST"]"#).grants().asks_more_than(&get.grants()));
         assert!(!get.grants().asks_more_than(&before.grants()), "reading alone after GET and POST is less");
-        assert!(!read(r#"methods = ["GET", "DELETE"]"#).grants().asks_more_than(&get.grants()), "an unknown method asks for nothing");
+        assert!(!read(r#"methods = ["GET", "PATCH"]"#).grants().asks_more_than(&get.grants()), "an unknown method asks for nothing");
+        assert!(read(r#"methods = ["GET", "DELETE"]"#).grants().asks_more_than(&get.grants()), "DELETE asks again");
         // What an accepted offer is still given under a newer list.
         assert_eq!(before.methods_under(&before), None);
         assert_eq!(before.methods_under(&get), Some(vec!["GET".to_string()]));
@@ -846,6 +890,40 @@ woken_by = ["notifications@example.org"]"#))
         // A record a newer Sioul could write by hand with a method this one does not send: none given.
         let odd = Offer { methods: Some(vec!["PATCH".into()]), ..before.clone() };
         assert!(odd.grants().methods.is_empty() && !odd.usable());
+    }
+
+    /// The acts an offer names (28 December 2026): those Sioul knows, once
+    /// each, in its order; anything else none. An offer that names acts reads
+    /// alone outside an act's call, GET only, whatever its methods; one with
+    /// none never sends PUT nor DELETE outside it either; an act's call is
+    /// given every method accepted. An update that offers a new act asks
+    /// again; an offer without methods is given GET and POST, never PUT nor
+    /// DELETE. Kept in this device's record as read.
+    #[test]
+    fn an_offer_s_acts_are_read_and_its_other_calls_only_read() {
+        let with = |lines: &str| SAMPLE.replace(r#"brings = ["agenda"]"#, &format!("brings = [\"agenda\"]\n{lines}"));
+        let read = |lines: &str| parse(&with(lines)).unwrap().offers.remove(0);
+        let before = parse(SAMPLE).unwrap().offers.remove(0);
+        assert!(before.acts.is_empty() && !before.grants().methods.contains("PUT") && !before.grants().methods.contains("DELETE"), "no methods: GET and POST alone");
+        let acting = read("methods = [\"GET\", \"POST\", \"PUT\", \"DELETE\"]\nacts = [\"delete\", \"Finalize\", \"send\", \"delete\"]");
+        assert_eq!(acting.acts, vec!["finalize".to_string(), "delete".to_string()], "known ones, once, in ACTS' order");
+        for none in ["acts = \"finalize\"", "acts = [1]", "acts = []", "acts = [\"send\"]"] {
+            assert!(read(none).acts.is_empty(), "{none}");
+        }
+        let grants = acting.grants();
+        assert_eq!(grants.for_call(true).methods, BTreeSet::from(["GET", "POST", "PUT", "DELETE"].map(String::from)), "an act: every method accepted");
+        assert_eq!(grants.for_call(false).methods, BTreeSet::from(["GET".to_string()]), "any other call reads alone");
+        let plain = read("methods = [\"GET\", \"POST\", \"DELETE\"]").grants();
+        assert_eq!(plain.for_call(false).methods, BTreeSet::from(["GET", "POST"].map(String::from)), "no acts: never DELETE outside an act");
+        assert_eq!(before.grants().for_call(false), before.grants(), "an offer of before is given what it was");
+        // A new act asks again; fewer do not.
+        let finalizing = read("methods = [\"GET\", \"PUT\"]\nacts = [\"finalize\"]");
+        assert!(acting.grants().asks_more_than(&finalizing.grants()));
+        assert!(!finalizing.grants().asks_more_than(&acting.grants()));
+        // Kept as read; a record of before has none.
+        let kept: Offer = toml::from_str(&toml::to_string(&acting).unwrap()).unwrap();
+        assert_eq!(kept.acts, acting.acts);
+        assert!(!toml::to_string(&before).unwrap().contains("acts"));
     }
 
     /// A pace is read and bounded; an offer without one has none; it asks for nothing more.

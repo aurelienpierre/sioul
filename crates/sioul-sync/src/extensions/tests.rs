@@ -87,7 +87,7 @@ impl Services for Stand {
 }
 
 fn grants(hosts: &[&str], sign_in: Option<&str>) -> Grants {
-    Grants { hosts: hosts.iter().map(|h| h.to_string()).collect::<BTreeSet<_>>(), methods: manifest::every_method(), sign_in: sign_in.map(str::to_string), credentials: Vec::new() }
+    Grants { hosts: hosts.iter().map(|h| h.to_string()).collect::<BTreeSet<_>>(), methods: manifest::every_method(), sign_in: sign_in.map(str::to_string), credentials: Vec::new(), acts: BTreeSet::new() }
 }
 
 /// A WebAssembly text's string of bytes.
@@ -211,7 +211,7 @@ fn a_module_importing_all_nine_loads_whatever_its_grants() {
     let file = module(&ALL, &["{}"], &echo("now"));
     // Credentials grants (no redirect `sign_in`): the real Planity shape. It loads
     // and runs, replying the `now` answer, though it also imports `sign_in` and `web`.
-    let credentials = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let credentials = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password], acts: BTreeSet::new() };
     let (outcome, _) = run_it(&file, &credentials, Stand::default(), false);
     let reply: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
     assert_eq!(reply["unix"], 1_794_996_000, "loads and runs under credentials grants: {reply}");
@@ -294,7 +294,7 @@ fn a_request_by_a_method_not_accepted_is_refused_before_anything_is_sent() {
     let answer: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
     assert_eq!((answer["status"].as_u64(), stand.asked.len()), (Some(200), 1), "reading goes");
     // Named in another case, or beside methods this Sioul does not send: GET alone still.
-    for same in ["methods = [\"get\"]\n", "methods = [\"Get\", \"DELETE\", \"PATCH\"]\n"] {
+    for same in ["methods = [\"get\"]\n", "methods = [\"Get\", \"TRACE\", \"PATCH\"]\n"] {
         let given = offered(same);
         assert_eq!(given.methods, reading.methods, "{same}");
         let (outcome, stand) = run_it(&post, &given, Stand::default(), false);
@@ -314,7 +314,7 @@ fn a_request_by_a_method_not_accepted_is_refused_before_anything_is_sent() {
     let (_, stand) = run_it(&post, &before, Stand::default(), false);
     assert_eq!(stand.asked.len(), 1, "an offer without methods posts as before");
     // Nothing this Sioul sends, or a list that does not read: no method, nothing sent.
-    for none in ["methods = []\n", "methods = [\"DELETE\"]\n", "methods = \"GET\"\n", "methods = [1]\n"] {
+    for none in ["methods = []\n", "methods = [\"PATCH\"]\n", "methods = \"GET\"\n", "methods = [1]\n"] {
         let given = offered(none);
         assert!(given.methods.is_empty(), "{none}");
         for file in [&get, &post] {
@@ -328,6 +328,37 @@ fn a_request_by_a_method_not_accepted_is_refused_before_anything_is_sent() {
     let (outcome, stand) = run_it(&get, &bare, Stand::default(), false);
     assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
     assert!(stand.asked.is_empty());
+}
+
+/// An act on the service, the person's own (28 December 2026): PUT and
+/// DELETE go only in an act's call, and only for an offer that names them;
+/// an offer that offers acts reads alone, GET only, in every other call,
+/// whatever its token could do; one that offers none never sends PUT nor
+/// DELETE outside an act either. The act's call names the act and the
+/// service's id of what it acts on.
+#[test]
+fn put_and_delete_go_only_in_an_act_s_call() {
+    let put = module(&["web", "answer", "reply"], &[r#"{"method":"PUT","url":"https://api.example.org/v2/customer_invoices/1/finalize","headers":[["Authorization","Bearer w-r1te-t0ken"]]}"#], &echo("web"));
+    let delete = module(&["web", "answer", "reply"], &[r#"{"method":"DELETE","url":"https://api.example.org/v2/customer_invoices/1"}"#], &echo("web"));
+    let post = module(&["web", "answer", "reply"], &[r#"{"method":"POST","url":"https://api.example.org/v2/customers","body":"{}"}"#], &echo("web"));
+    let acting = offered("methods = [\"GET\", \"POST\", \"PUT\", \"DELETE\"]\nacts = [\"finalize\", \"delete\"]\n");
+    for file in [&put, &delete, &post] {
+        // A refresh: reading alone, nothing sent, the token never in the log.
+        let (outcome, stand) = run_it(file, &acting.for_call(false), Stand::default(), false);
+        assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
+        assert!(stand.asked.is_empty() && !outcome.log.iter().any(|l| l.contains("w-r1te-t0ken")));
+        // The person's act: sent.
+        let (outcome, stand) = run_it(file, &acting.for_call(true), Stand::default(), false);
+        assert_eq!(stand.asked.len(), 1, "{:?}", outcome.reply);
+    }
+    // No acts offered: DELETE named still goes in no other call.
+    let plain = offered("methods = [\"GET\", \"DELETE\"]\n");
+    let (outcome, stand) = run_it(&delete, &plain.for_call(false), Stand::default(), false);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
+    assert!(stand.asked.is_empty());
+    // The act's call as the extension reads it.
+    let text: serde_json::Value = serde_json::from_str(&call_text(Call::Act { act: "finalize", invoice: "1001" }, true)).unwrap();
+    assert_eq!(text, serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": "fr", "act": "finalize", "invoice": "1001" }));
 }
 
 #[test]

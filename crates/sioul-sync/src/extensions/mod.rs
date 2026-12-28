@@ -113,12 +113,18 @@ impl Services for Real {
         // the proxy's address, never the host asked, and a public proxy would reach any.
         let config = ureq::Agent::config_builder().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(wait)).user_agent(AGENT).proxy(None).build();
         let agent = crate::stalls::public_agent(config);
-        let answer = if request.method == "POST" {
-            let mut asked = agent.post(&request.url);
+        let answer = if request.method == "POST" || request.method == "PUT" {
+            let mut asked = if request.method == "PUT" { agent.put(&request.url) } else { agent.post(&request.url) };
             for (name, value) in &request.headers {
                 asked = asked.header(name.as_str(), value.as_str());
             }
             asked.send(request.body.as_deref().unwrap_or(""))
+        } else if request.method == "DELETE" {
+            let mut asked = agent.delete(&request.url);
+            for (name, value) in &request.headers {
+                asked = asked.header(name.as_str(), value.as_str());
+            }
+            asked.call()
         } else {
             let mut asked = agent.get(&request.url);
             for (name, value) in &request.headers {
@@ -250,6 +256,12 @@ pub enum Call<'a> {
     /// so that an extension whose service allows few reads a day keeps its
     /// own rhythm's reads for when they are wanted.
     Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String], asked: Asked },
+    /// The person pressed an act's button on one of the extension's things
+    /// (`manifest::ACTS`: `finalize`, `delete`), naming it by the service's id
+    /// (an invoice's). The only call given PUT and DELETE (`Grants::for_call`);
+    /// made only for an act the offer names, once the person let Sioul write
+    /// to that service. Its reply is a refresh's, holding what changed.
+    Act { act: &'a str, invoice: &'a str },
 }
 
 /// Why a refresh runs (`Call::Refresh::asked`).
@@ -295,6 +307,7 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             }
             object
         }
+        Call::Act { act, invoice } => serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": lang, "act": act, "invoice": invoice }),
     };
     text.to_string()
 }
@@ -316,8 +329,18 @@ pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outc
         }
     };
     let may_sign_in = matches!(call, Call::SignIn { .. });
+    // An act the offer does not name is never run: nothing sent.
+    if let Call::Act { act, .. } = call
+        && !offer.acts.iter().any(|a| a == act)
+    {
+        let stop = engine::Stop::AsksMore(format!("the act {act}, which its manifest does not offer"));
+        let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
+        return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, services);
+    }
+    let acting = matches!(call, Call::Act { .. });
     let (id, text) = (services.id.clone(), call_text(call, french));
-    let grants = offer.grants();
+    // PUT and DELETE in an act's call alone; an extension that offers acts reads alone otherwise.
+    let grants = offer.grants().for_call(acting);
     // The service's pace, from the manifest alone.
     let limits = Limits { pace: offer.pace.map(|p| (p.requests, Duration::from_secs(u64::from(p.seconds)))), ..Limits::default() };
     caught(&id, || engine::call(&file, &grants, &text, services, &limits, may_sign_in))
