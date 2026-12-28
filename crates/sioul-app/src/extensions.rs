@@ -395,7 +395,10 @@ impl ContactsDoor for Door {
         // person's cards judged by the lists of who may reach them, as they stand.
         let config = load_config();
         // The people let go (a card deleted in Sioul, on any device, from a set that lets go): passed over.
-        let done = cards::take_with(extension, set, &book, sioul_core::reach::region(&config), &cards::Trust::load(&config), &config.extensions.let_go)?;
+        // A set of the person's clients is also found by proof in their other address books
+        // (docs/extensions.md, "Where contacts go"): one card for a client wherever it is kept.
+        let also = if set.clients { cards::other_books(&book) } else { Vec::new() };
+        let done = cards::take_among(extension, set, &book, &also, sioul_core::reach::region(&config), &cards::Trust::load(&config), &config.extensions.let_go)?;
         // Its people made clients when the set says so and the person did not take it back (docs/clients.md).
         sioul_core::clients::extension::after_set(&config, extension, set, &done.cards);
         Ok(done)
