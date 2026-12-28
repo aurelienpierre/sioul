@@ -45,6 +45,27 @@ ColumnLayout {
         panel.problem = problem
         panel.reload()
     }
+    // Parts switched and answered with no problem, by id: {on, reads}. The switch keeps the
+    // value asked until a status read agrees, never flipping back for a read made before the
+    // write (review 97 R97-12); a second read that still disagrees wins (changed elsewhere).
+    property var partsHeld: ({})
+    function partActed(id, on, problem) {
+        if (problem === "") {
+            const held = Object.assign({}, panel.partsHeld)
+            held[id] = { on: on, reads: 0 }
+            panel.partsHeld = held
+        }
+        panel.acted(problem)
+    }
+    function partsRead() {
+        const held = {}
+        for (const id of Object.keys(panel.partsHeld)) {
+            const kept = panel.partsHeld[id], now = (panel.status.parts || []).find(p => p.id === id)
+            if (now !== undefined && now.on !== kept.on && kept.reads < 1)
+                held[id] = { on: kept.on, reads: kept.reads + 1 }
+        }
+        panel.partsHeld = held
+    }
     // Notes or papers about to be switched on: what would travel, said first.
     property string asking: ""
     property string estimate: ""
@@ -167,6 +188,8 @@ ColumnLayout {
         direct: () => panel.sioul.shareStatus(folderField.text)
         onArrived: text => {
             panel.status = JSON.parse(text)
+            if (Object.keys(panel.partsHeld).length > 0)
+                panel.partsRead()
             if (!folderField.activeFocus)
                 folderField.text = panel.status.folder
             if (!placeField.activeFocus)
@@ -1018,11 +1041,13 @@ ColumnLayout {
             Switch {
                 objectName: "sharePart:" + part.modelData.id
                 // While its act waits (an exchange runs), the value asked, never the status read
-                // meanwhile; pressed again only once answered (review 97 R97-3).
+                // meanwhile; pressed again only once answered (review 97 R97-3). Answered with no
+                // problem, still the value asked until a status read agrees (R97-12).
                 readonly property var askedNow: panel.shareActs.asked("part", part.modelData.id)
+                readonly property var heldNow: panel.partsHeld[part.modelData.id] || null
 
                 Layout.alignment: Qt.AlignTop
-                checked: askedNow !== null ? askedNow.on === true : part.modelData.on
+                checked: askedNow !== null ? askedNow.on === true : heldNow !== null ? heldNow.on === true : part.modelData.on
                 // Refused here (a sync app carries the notes folder): it can only be switched off.
                 enabled: (part.modelData.refused === "" || part.modelData.on) && askedNow === null
                 Accessible.name: part.modelData.name
@@ -1035,7 +1060,7 @@ ColumnLayout {
                         panel.reload()
                     } else {
                         const id = part.modelData.id, on = checked
-                        panel.shareActs.act("part", { part: id, on: on }, () => panel.sioul.setSharePart(id, on), panel.acted)
+                        panel.shareActs.act("part", { part: id, on: on }, () => panel.sioul.setSharePart(id, on), problem => panel.partActed(id, on, problem))
                     }
                 }
             }
@@ -1115,7 +1140,7 @@ ColumnLayout {
                         text: panel.sioul.text((panel.status.carried_ask || "") !== "" ? "share-carried-not" : "share-switch-on")
                         onClicked: {
                             const id = part.modelData.id
-                            const switchOn = () => panel.shareActs.act("part", { part: id, on: true }, () => panel.sioul.setSharePart(id, true), panel.acted)
+                            const switchOn = () => panel.shareActs.act("part", { part: id, on: true }, () => panel.sioul.setSharePart(id, true), problem => panel.partActed(id, true, problem))
                             if ((panel.status.carried_ask || "") !== "")
                                 panel.shareActs.act("carried", { carried: false }, () => panel.sioul.setNotesCarried(false), problem => problem === "" ? switchOn() : panel.acted(problem))
                             else

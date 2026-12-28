@@ -362,6 +362,52 @@ Item {
             mock.shareAct = null
         }
 
+        // Review 97 R97-12: a part switched with no problem keeps the value asked until a status
+        // read agrees: a read made before the write (still « off ») does not flip it back. Once a
+        // read agrees, the switch follows the status again; a second read that still disagrees
+        // wins (changed elsewhere). A refusal follows the status at once.
+        function test_a_part_answered_keeps_its_value_until_the_status_agrees() {
+            const held = []
+            const partSwitch = () => walk(panel, i => i.objectName === "sharePart:contacts", [])[0]
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.parts = [{ id: "contacts", name: "Contacts", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            let part = partSwitch()
+            part.toggle()
+            part.toggled()
+            compare([held[0].name, held[0].args.on], ["part", true])
+            // Answered: the write made, but the read made before it still says off.
+            mock.shareActed(held[0].token, "")
+            part = partSwitch()
+            verify(part.checked && part.enabled, "the value asked, not the read made before the write")
+            mock.parts = [{ id: "contacts", name: "Contacts", on: true, refused: "" }]
+            panel.reload()
+            wait(50)
+            verify(partSwitch().checked, "the status agrees")
+            compare(panel.partsHeld, ({}), "let go once it agrees")
+            mock.parts = [{ id: "contacts", name: "Contacts", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            verify(!partSwitch().checked, "then the status again: switched off elsewhere")
+            // Switched on again; two reads that still say off: the status wins.
+            partSwitch().toggle()
+            partSwitch().toggled()
+            mock.shareActed(held[1].token, "")
+            verify(partSwitch().checked, "one read that disagrees: still the value asked")
+            panel.reload()
+            wait(50)
+            verify(!partSwitch().checked, "a second one: the status")
+            // A refusal: the status at once.
+            partSwitch().toggle()
+            partSwitch().toggled()
+            mock.shareActed(held[2].token, "share-part-refused")
+            verify(!partSwitch().checked, "refused: as the status says")
+            compare(panel.partsHeld, ({}))
+            panel.problem = ""
+            mock.shareAct = null
+        }
+
         // The notes folder is the Notes page's: one line says which it is (or that there
         // is none), with a button to its row there, by its key.
         // Where Sioul keeps its lists: one line, and the window of the move from it at any time.
