@@ -44,7 +44,7 @@ A project is open, waiting, closed or archived (`projects::State`, `Project::sta
 | `waiting` (`en attente`) | waiting | current | offered | bring mail in |
 | `closed` | closed | under **Closed** | left out | bring nothing new |
 | `closed` with `archived = true`, or `archived` | archived | under **Archived**, and the search | left out, **Link to…** too | bring nothing new |
-| any other word (a newer Sioul's, a hand's) | closed: never shown as open | under **Closed** | left out | bring nothing new |
+| any other word (a newer Sioul's, a hand's) | open: never closed by a word it does not know (the owner's word of 28 December 2026) | current | offered | bring mail in |
 
 - **Written in place** (`set_state`, `put_state_back`, `write_state`): open takes `status` out; archived writes `status = "closed"` and `archived = true`; the others their word, `archived` taken out. The form (`save_project`) writes the state only when it asks another than the one it read, so a newer Sioul's word stays.
 - **Older devices, no gate**: before this version, any word but `closed` read as open (the list's order, `status != "closed"` in the task, letters and time pickers), and the form showed an unknown status as Open and wrote it back so. Archived is therefore written as `closed` beside a key they do not know: an older device reads an archived project as closed at once (dimmed, out of its pickers, its form saying Closed), with no wait for every device to update. A device that opens it again takes `status` out and leaves `archived`, which this version reads only beside `closed`: open everywhere, and the key goes at the next write of its state (`an_older_device_reads_an_archived_project_as_closed`).

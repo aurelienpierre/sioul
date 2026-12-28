@@ -351,16 +351,17 @@ impl State {
 /// Where a project stands, from its `status` and `archived` keys: nothing,
 /// "open" (and older words for it), open; "waiting", waiting; "closed",
 /// closed, or archived beside `archived = true`; "archived", archived. Any
-/// other word, one a newer Sioul or a hand wrote, reads as closed: a state
-/// this Sioul does not know is never shown as open.
+/// other word, one a newer Sioul or a hand wrote, reads as open (the owner's
+/// word of 28 December 2026): a project is never closed, nor left out of the
+/// lists and its mail, by a word this Sioul does not know.
 pub fn state_of(status: Option<&str>, archived: bool) -> State {
     let word = status.unwrap_or_default().trim().to_lowercase();
     match word.as_str() {
-        "" | "open" | "ouvert" | "en cours" | "active" => State::Open,
         "waiting" | "en attente" => State::Waiting,
         "closed" if archived => State::Archived,
+        "closed" | "fermé" | "clos" => State::Closed,
         "archived" | "archivé" => State::Archived,
-        _ => State::Closed,
+        _ => State::Open,
     }
 }
 
@@ -1990,7 +1991,7 @@ mod tests {
     }
 
     /// Where a project stands: open (nothing said), waiting, closed,
-    /// archived; a word no state names reads as closed, never as open.
+    /// archived; a word no state names reads as open, never as closed.
     /// Closing and archiving write in place, comments and other keys kept;
     /// archived is "closed" with `archived = true`; the Undo puts back the
     /// keys as they were, a newer Sioul's word too; a form that gives back
@@ -1999,7 +2000,7 @@ mod tests {
     fn a_project_is_closed_archived_reopened_and_put_back() {
         assert_eq!(
             [state_of(None, false), state_of(Some("open"), false), state_of(Some("waiting"), false), state_of(Some("closed"), false), state_of(Some("closed"), true), state_of(Some("archived"), false), state_of(Some("someday"), false), state_of(Some("open"), true)],
-            [State::Open, State::Open, State::Waiting, State::Closed, State::Archived, State::Archived, State::Closed, State::Open]
+            [State::Open, State::Open, State::Waiting, State::Closed, State::Archived, State::Archived, State::Open, State::Open]
         );
         assert!(State::Open.is_current() && State::Waiting.is_current() && !State::Closed.is_current() && !State::Archived.is_current());
         assert_eq!(State::ALL.map(State::id).map(State::parse), State::ALL.map(Some));
@@ -2024,10 +2025,11 @@ mod tests {
         set_state(&file, "garden", State::Open).unwrap();
         let garden = ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
         assert_eq!((garden.status.as_deref(), garden.archived, garden.state()), (None, false, State::Open), "reopened: nothing said, as a new one");
-        // A newer Sioul's word reads as closed, and stays through a form that does not change it.
-        assert_eq!(state("later"), State::Closed);
+        // A newer Sioul's word reads as open, and stays through a form that does not change it.
+        assert_eq!(state("later"), State::Open);
         let later = ProjectEdit::of(ProjectStore::load(&dir).unwrap().get("later").unwrap());
-        assert_eq!(later.status, "closed");
+        assert_eq!(later.status, "", "open, as the form says it");
+        assert_eq!((state_of(Some("fermé"), false), state_of(Some("Closed"), false)), (State::Closed, State::Closed));
         save_project(&file, "later", &ProjectEdit { title: "Later on".into(), ..later.clone() }).unwrap();
         assert_eq!(ProjectStore::load(&dir).unwrap().get("later").unwrap().status.as_deref(), Some("someday"));
         // Archived from its form, and its Undo puts back that word.
