@@ -164,6 +164,7 @@ nav = [
     { "Building" = [
       { "Building and running" = "dev/building.md" },
       { "Android" = "dev/android.md" },
+      { "Benchmarks" = "dev/benchmarks.md" },
       { "Architecture" = "dev/architecture.md" },
       { "Languages" = "dev/i18n.md" },
       { "The words Sioul looks for" = "dev/words.md" },
