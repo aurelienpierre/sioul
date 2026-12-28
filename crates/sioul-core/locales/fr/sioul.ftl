@@ -7540,6 +7540,7 @@ sleep-changed = Sommeil noté : changé.
 sleep-deleted = Sommeil noté : ligne retirée.
 sleep-set-aside = Un fichier du sommeil noté ne se lisait pas : il a été mis de côté, entier : { $files }.
 agent-sleep-changed = Un agent IA a changé votre sommeil noté ({ $what }), à votre demande.
+agent-reading-changed = Un agent IA a changé le relevé de votre montre du { $what }, à votre demande.
 need-said-nap = Sieste jusqu’à { $until }.
 need-said-moved = { $name } à { $time }.
 need-said-off = { $name } : pas aujourd’hui.

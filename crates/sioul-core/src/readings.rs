@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The readings of the body's charge (« relevés », docs/health.md, « Your
+//! watch's readings »): one entry a day, as a watch's service gave it through
+//! an extension (`brings = ["readings"]`, docs/extensions.md). Brand-free: the
+//! core names no watch nor service, only what was read and which extension
+//! read it (`source`), so that another watch can plug in.
+//!
+//! What a day keeps: the morning's highest charge (`morning`, 0 to 100, the
+//! value the day's weather is weighed by), what the night charged, what the
+//! day drained so far, its lowest and highest, whether the night was covered
+//! (worn, with no long gap), when it was read and when the watch last synced.
+//! Nothing else: no series, no score, no goal.
+//!
+//! One file a year, `readings/<year>.toml` of Sioul's own data, its own
+//! format number (`FORMAT`), readable and editable by hand: one table per
+//! day (`[day."2026-12-28"]`). The sharing carries it field by field in the
+//! health part (`sioul_sync::share::READINGS`), once every device says it
+//! reads the store (`devices::Entry::reads["readings"]`, `share::all_read`),
+//! so that an older Sioul never holds a record it would keep waiting.
+//!
+//! **Who writes**: the extension's refresh (`record_in`), which never changes
+//! a day the person corrected (`kept`) or deleted (`gone`); the person or an
+//! agent at their word (`change_in`, `delete_in`), each with Undo
+//! (`put_back_if`). **What reads it**: the Health page's numbers, agents with
+//! the person's own health open, and the preset « Votre montre allège la
+//! journée » (`today::Today::lighten`, docs/rules.md, J.4), which weighs the
+//! morning by the watch maker's own zones (`zone_of`) once a morning, only
+//! to lower a day, never above the person's own choice. Never the budgets.
+
+use crate::today::Weather;
+use jiff::Zoned;
+use jiff::civil::{Date, Time};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The record's format: 1 from its first version. A file written by a later
+/// version says a higher one and is never written into.
+pub const FORMAT: u32 = 1;
+
+/// The highest a charge reads.
+pub const MOST: u8 = 100;
+
+/// A morning read at this hour or later weighs nothing on the day: the
+/// morning is over (design « Mornings only »).
+pub const NOON: Time = Time::constant(12, 0, 0, 0);
+
+/// What a person reads first in a year's file.
+const HEADER: &str = "# The readings of your watch, one a day (Sioul, Health).\n# The morning's highest charge and what the night charged, as read; nothing else.\n\n";
+
+/// The fields of an entry, by their names in the file and for agents.
+pub const FIELDS: &[&str] = &["morning", "charged", "drained", "lowest", "highest", "covered", "read", "synced", "source", "struck", "kept"];
+
+/// One day's reading, as its table holds it (`[day."<day>"]`). A value not
+/// read is absent; a time not known is "".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Stored {
+    /// The morning's highest charge, 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morning: Option<u8>,
+    /// What the night charged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charged: Option<u8>,
+    /// What the day drained since waking, as far as it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drained: Option<u8>,
+    /// The day's lowest and highest charge, as far as it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lowest: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highest: Option<u8>,
+    /// The night before was covered: worn, with no gap longer than an hour.
+    /// An uncovered night's morning weighs nothing on the day.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covered: bool,
+    /// When it was read, an instant with its offset (`2026-12-28T07:42:00+01:00`); "" unknown.
+    /// A hand edit may write it bare, as TOML's own date-time: read as text.
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub read: String,
+    /// When the watch last gave its service its data, as the service said; "" unknown.
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub synced: String,
+    /// What read it: the extension's id.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// The person said this reading is wrong: it is shown struck and weighs nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub struck: bool,
+    /// Set or changed in the record itself (the person, an agent at their
+    /// word): a later read of that day never changes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
+    /// Deleted by the person: hidden everywhere, never read again for that
+    /// day; a mark that travels, so that another device's copy does not
+    /// bring it back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
+    /// What a later version writes in an entry, kept as it is.
+    #[serde(flatten)]
+    pub later: toml::Table,
+}
+
+impl Stored {
+    /// Nothing left to keep: the table goes.
+    fn is_empty(&self) -> bool {
+        *self == Stored::default()
+    }
+}
+
+/// A date-time as the file holds it, TOML's own or a string, as text.
+fn text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    match toml::Value::deserialize(d)? {
+        toml::Value::Datetime(when) => Ok(when.to_string()),
+        toml::Value::String(when) => Ok(when),
+        other => Err(serde::de::Error::custom(format!("a date-time expected, not {other}"))),
+    }
+}
+
+/// One day's reading, with its day.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Reading {
+    /// The day, `2026-12-28`.
+    pub day: String,
+    pub stored: Stored,
+}
+
+/// What one write did to day `day`: its table before and after it (none:
+/// no table), for an Undo that puts it back only while the day still holds
+/// what that write left (`put_back_if`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    pub day: String,
+    pub before: Option<Stored>,
+    pub after: Option<Stored>,
+}
+
+/// A year's file.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Year {
+    /// `FORMAT` as written; 0 when a hand-made file says none.
+    #[serde(default)]
+    format: u32,
+    /// Each day's reading by its day.
+    #[serde(default, rename = "day")]
+    days: BTreeMap<String, Stored>,
+    /// What a later version writes in the file, kept as it is.
+    #[serde(flatten)]
+    later: toml::Table,
+}
+
+/// The record's folder in Sioul's own data.
+pub fn folder() -> PathBuf {
+    crate::config::data_dir().join("readings")
+}
+
+/// The year file a day's reading lives in; refused for what is not a day.
+fn path_of(dir: &Path, day: &str) -> Result<PathBuf, String> {
+    day.parse::<Date>().map_err(|_| format!("{day}: not a day, 2026-12-28"))?;
+    Ok(dir.join(format!("{}.toml", &day[..4])))
+}
+
+fn read_year(path: &Path) -> Option<Year> {
+    toml::from_str::<Year>(&crate::files::read_to_string(path).ok()?).ok()
+}
+
+/// A year's file written whole (`files::write_whole`): beside its place,
+/// private from its creation, put on the disk, then moved over it.
+fn write_year(path: &Path, year: &mut Year) -> Result<(), String> {
+    year.format = FORMAT;
+    let text = toml::to_string(&*year).map_err(|e| e.to_string())?;
+    let temporary = path.with_extension("toml.new");
+    crate::files::write_whole(path, &temporary, format!("{HEADER}{text}")).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The days of `day`'s year changed by `change`, under that file's lock;
+/// written only when something changed. A file there that does not read is
+/// moved aside whole first, then the change written over an empty one; one a
+/// newer Sioul wrote (`FORMAT` higher) is never written into.
+fn change_year<R>(dir: &Path, day: &str, change: impl FnOnce(&mut BTreeMap<String, Stored>) -> R) -> Result<R, String> {
+    let path = path_of(dir, day)?;
+    crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::filelock::with_lock(&path, || -> Result<R, String> {
+        let mut year: Year = match crate::filelock::load_to_write(&path) {
+            Ok(year) => year,
+            Err(why) => match crate::filelock::set_aside_if_unreadable::<Year>(&path, crate::filelock::Form::Toml)? {
+                Some(_) => Year::default(),
+                None => return Err(why),
+            },
+        };
+        if year.format > FORMAT {
+            return Err(format!("{}: written by a newer Sioul (format {}): nothing was written", path.display(), year.format));
+        }
+        let before = year.days.clone();
+        let out = change(&mut year.days);
+        year.days.retain(|_, stored| !stored.is_empty());
+        if year.days != before {
+            write_year(&path, &mut year)?;
+        }
+        Ok(out)
+    })
+}
+
+/// Every reading kept, oldest first, a deleted one left out.
+pub fn all_in(dir: &Path) -> Vec<Reading> {
+    let Ok(read) = crate::files::read_dir(dir) else { return Vec::new() };
+    let mut paths: Vec<PathBuf> = read.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+    paths.sort();
+    paths.iter().filter_map(|p| read_year(p)).flat_map(|y| y.days.into_iter()).filter(|(_, s)| !s.gone).map(|(day, stored)| Reading { day, stored }).collect()
+}
+
+/// Day `day`'s reading, none when absent or deleted.
+pub fn get_in(dir: &Path, day: &str) -> Option<Reading> {
+    let year = read_year(&path_of(dir, day).ok()?)?;
+    year.days.get(day).filter(|s| !s.gone).map(|stored| Reading { day: day.to_string(), stored: stored.clone() })
+}
+
+/// The readings of the days from `from` to `to`, both included.
+pub fn between(readings: &[Reading], from: Date, to: Date) -> Vec<Reading> {
+    readings.iter().filter(|r| r.day.parse::<Date>().is_ok_and(|d| d >= from && d <= to)).cloned().collect()
+}
+
+/// A reading as a reader brings it, bounded: charges within 0 to 100, the
+/// times as instants. What does not read is refused whole.
+pub fn checked(reading: &Reading) -> Result<(), String> {
+    path_of(Path::new(""), &reading.day)?;
+    let s = &reading.stored;
+    for (name, value) in [("morning", s.morning), ("charged", s.charged), ("drained", s.drained), ("lowest", s.lowest), ("highest", s.highest)] {
+        if value.is_some_and(|v| v > MOST) {
+            return Err(format!("{name}: a charge reads from 0 to {MOST}"));
+        }
+    }
+    for (name, value) in [("read", &s.read), ("synced", &s.synced)] {
+        if !value.is_empty() && value.parse::<jiff::Timestamp>().is_err() {
+            return Err(format!("{name}: an instant with its offset, 2026-12-28T07:42:00+01:00"));
+        }
+    }
+    Ok(())
+}
+
+/// A day's reading as its reader (an extension) brought it: written over
+/// what an earlier read of the same day left, the person's marks kept
+/// (`struck`); never over a day the person corrected (`kept`) or deleted
+/// (`gone`). Whether it changed anything.
+pub fn record_in(dir: &Path, reading: &Reading) -> Result<bool, String> {
+    checked(reading)?;
+    change_year(dir, &reading.day, |days| {
+        let was = days.get(&reading.day).cloned().unwrap_or_default();
+        if was.kept || was.gone {
+            return false;
+        }
+        let now = Stored { struck: was.struck, kept: false, gone: false, later: was.later.clone(), ..reading.stored.clone() };
+        if now == was {
+            return false;
+        }
+        days.insert(reading.day.clone(), now);
+        true
+    })
+}
+
+/// Entry `before` with `field` set to `value` as typed: a charge as a whole
+/// number from 0 to 100 ("" clears it), a mark as true or false, a time as an
+/// instant with its offset ("" clears it), the source as text. Kept as set
+/// (`kept`), but for the marks `struck` and `kept` themselves.
+pub fn changed(before: &Stored, field: &str, value: &str) -> Result<Stored, String> {
+    let value = value.trim();
+    let mut after = before.clone();
+    let charge = |value: &str| -> Result<Option<u8>, String> {
+        if value.is_empty() {
+            return Ok(None);
+        }
+        value.parse::<u8>().ok().filter(|v| *v <= MOST).map(Some).ok_or_else(|| format!("{value}: a charge reads from 0 to {MOST}"))
+    };
+    let mark = |value: &str| -> Result<bool, String> {
+        match value {
+            "true" => Ok(true),
+            "false" => Ok(false),
+            other => Err(format!("{other}: true or false")),
+        }
+    };
+    let instant = |value: &str| -> Result<String, String> {
+        if value.is_empty() || value.parse::<jiff::Timestamp>().is_ok() { Ok(value.to_string()) } else { Err(format!("{value}: an instant with its offset, 2026-12-28T07:42:00+01:00")) }
+    };
+    match field {
+        "morning" => after.morning = charge(value)?,
+        "charged" => after.charged = charge(value)?,
+        "drained" => after.drained = charge(value)?,
+        "lowest" => after.lowest = charge(value)?,
+        "highest" => after.highest = charge(value)?,
+        "covered" => after.covered = mark(value)?,
+        "read" => after.read = instant(value)?,
+        "synced" => after.synced = instant(value)?,
+        "source" => after.source = value.chars().filter(|c| !c.is_control()).take(64).collect(),
+        "struck" => after.struck = mark(value)?,
+        "kept" => {
+            after.kept = mark(value)?;
+            return Ok(after);
+        }
+        other => return Err(format!("{other}: a reading's fields are {}", FIELDS.join(", "))),
+    }
+    if field != "struck" {
+        after.kept = true;
+    }
+    Ok(after)
+}
+
+/// One field of day `day` changed (`changed`): the person's correction or an
+/// agent's, asked. A day not read yet gets a table of its own. What it did,
+/// for Undo.
+pub fn change_in(dir: &Path, day: &str, field: &str, value: &str) -> Result<Done, String> {
+    let before = read_year(&path_of(dir, day)?).and_then(|y| y.days.get(day).cloned()).filter(|s| !s.gone).unwrap_or_default();
+    let after = changed(&before, field, value)?;
+    change_year(dir, day, |days| {
+        let was = days.get(day).cloned();
+        let base = was.clone().filter(|s| !s.gone).unwrap_or_default();
+        let after = changed(&base, field, value).unwrap_or(after);
+        days.insert(day.to_string(), after.clone());
+        Done { day: day.to_string(), before: was, after: Some(after) }
+    })
+}
+
+/// Day `day`'s reading deleted: marked so in the record (`gone`, its values
+/// cleared), never read again for that day. What it did, for Undo; none when
+/// there was nothing to delete.
+pub fn delete_in(dir: &Path, day: &str) -> Result<Option<Done>, String> {
+    change_year(dir, day, |days| {
+        let was = days.get(day).filter(|s| !s.gone).cloned()?;
+        let after = Stored { gone: true, later: was.later.clone(), ..Stored::default() };
+        days.insert(day.to_string(), after.clone());
+        Some(Done { day: day.to_string(), before: Some(was), after: Some(after) })
+    })
+}
+
+/// An Undo that compares: day `done.day` put back as it was before only while
+/// it still holds what that write left; else nothing changes (a new read, a
+/// correction or another device's word came since, and stays). Whether it
+/// was put back.
+pub fn put_back_if(dir: &Path, done: &Done) -> Result<bool, String> {
+    change_year(dir, &done.day, |days| {
+        if days.get(&done.day) != done.after.as_ref() {
+            return false;
+        }
+        match &done.before {
+            Some(before) => days.insert(done.day.clone(), before.clone()),
+            None => days.remove(&done.day),
+        };
+        true
+    })
+}
+
+/// The watch maker's own zones of a charge (the owner's decision of 28 December
+/// 2026, Garmin's bands: 0–25 low, 26–50 medium, 51–75 high, 76–100 very
+/// high): "low", "medium", "high" or "very-high".
+pub fn zone_of(charge: u8) -> &'static str {
+    match charge {
+        0..=25 => "low",
+        26..=50 => "medium",
+        51..=75 => "high",
+        _ => "very-high",
+    }
+}
+
+/// The weather a morning's charge gives the day by its zone: fog in the low
+/// zone, haze in the medium one, nothing above. Only ever lower.
+pub fn weather_of(charge: u8) -> Option<Weather> {
+    match zone_of(charge) {
+        "low" => Some(Weather::Fog),
+        "medium" => Some(Weather::Haze),
+        _ => None,
+    }
+}
+
+/// What the morning's reading says of today (`now`'s day), once weighed:
+/// `Some(None)` it was weighed and gives nothing (a high morning), `Some(w)`
+/// the weather it gives; `None` there is nothing to weigh yet or any more:
+/// no reading of today, one struck, a night not covered, no morning value,
+/// a reading made on another day, or the morning over (`NOON`).
+pub fn morning_word(reading: Option<&Reading>, now: &Zoned) -> Option<Option<Weather>> {
+    let reading = reading?;
+    let today = now.date();
+    if reading.day != today.to_string() || now.time() >= NOON {
+        return None;
+    }
+    let s = &reading.stored;
+    if s.struck || s.gone || !s.covered {
+        return None;
+    }
+    let morning = s.morning?;
+    // Read today, in the person's zone: a reading of yesterday's file carried over is not this morning's.
+    let read = s.read.parse::<jiff::Timestamp>().ok()?.to_zoned(now.time_zone().clone());
+    if read.date() != today {
+        return None;
+    }
+    Some(weather_of(morning))
+}
+
+/// The usual mornings of the last `days` days before `day`, for the Health
+/// page's one plain line: the morning values in order, struck ones left out.
+pub fn mornings(readings: &[Reading], day: Date, days: i64) -> Vec<(String, u8)> {
+    let from = day.checked_sub(jiff::Span::new().days(days)).unwrap_or(day);
+    between(readings, from, day).into_iter().filter(|r| !r.stored.struck).filter_map(|r| r.stored.morning.map(|m| (r.day, m))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sioul-readings-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn reading(day: &str, morning: u8) -> Reading {
+        Reading { day: day.into(), stored: Stored { morning: Some(morning), charged: Some(40), covered: true, read: format!("{day}T07:42:00+01:00"), source: "watch".into(), ..Stored::default() } }
+    }
+
+    /// A read is kept by its day; a second read of the day replaces the
+    /// first; a day corrected by the person or deleted is never written over
+    /// by a read; struck stays struck through a read.
+    #[test]
+    fn a_read_never_writes_over_the_person_s_word() {
+        let dir = dir("record");
+        assert!(record_in(&dir, &reading("2026-12-28", 34)).unwrap());
+        assert!(!record_in(&dir, &reading("2026-12-28", 34)).unwrap(), "the same read changes nothing");
+        assert!(record_in(&dir, &reading("2026-12-28", 37)).unwrap());
+        assert_eq!(get_in(&dir, "2026-12-28").unwrap().stored.morning, Some(37));
+        change_in(&dir, "2026-12-28", "struck", "true").unwrap();
+        record_in(&dir, &reading("2026-12-28", 40)).unwrap();
+        let read = get_in(&dir, "2026-12-28").unwrap().stored;
+        assert_eq!((read.morning, read.struck, read.kept), (Some(40), true, false), "struck stays through a read");
+        change_in(&dir, "2026-12-28", "morning", "55").unwrap();
+        assert!(!record_in(&dir, &reading("2026-12-28", 20)).unwrap(), "a day corrected is the person's");
+        assert_eq!(get_in(&dir, "2026-12-28").unwrap().stored.morning, Some(55));
+        delete_in(&dir, "2026-12-27").unwrap();
+        record_in(&dir, &reading("2026-12-27", 20)).unwrap();
+        let done = delete_in(&dir, "2026-12-27").unwrap().unwrap();
+        assert!(get_in(&dir, "2026-12-27").is_none());
+        assert!(!record_in(&dir, &reading("2026-12-27", 22)).unwrap(), "a day deleted is never read again");
+        assert!(put_back_if(&dir, &done).unwrap(), "its Undo");
+        assert_eq!(get_in(&dir, "2026-12-27").unwrap().stored.morning, Some(20));
+        assert_eq!(all_in(&dir).iter().map(|r| r.day.as_str()).collect::<Vec<_>>(), ["2026-12-27", "2026-12-28"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Out of bounds, refused whole: a charge above 100, a time that is not
+    /// an instant, a day that is not one; a field that does not exist.
+    #[test]
+    fn what_does_not_read_is_refused() {
+        let dir = dir("bounds");
+        let mut wrong = reading("2026-12-28", 30);
+        wrong.stored.highest = Some(101);
+        assert!(record_in(&dir, &wrong).is_err());
+        let mut wrong = reading("2026-12-28", 30);
+        wrong.stored.synced = "yesterday".into();
+        assert!(record_in(&dir, &wrong).is_err());
+        assert!(record_in(&dir, &reading("2026-13-01", 30)).is_err());
+        assert!(change_in(&dir, "2026-12-28", "morning", "-3").is_err());
+        assert!(change_in(&dir, "2026-12-28", "mood", "3").is_err());
+        assert!(all_in(&dir).is_empty(), "nothing written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The Undo of a change puts the day back only while it holds what the
+    /// change left: a later read or correction stays.
+    #[test]
+    fn an_undo_leaves_a_later_word() {
+        let dir = dir("undo");
+        record_in(&dir, &reading("2026-12-28", 30)).unwrap();
+        let done = change_in(&dir, "2026-12-28", "morning", "60").unwrap();
+        change_in(&dir, "2026-12-28", "charged", "10").unwrap();
+        assert!(!put_back_if(&dir, &done).unwrap(), "changed since: left");
+        let done = change_in(&dir, "2026-12-28", "morning", "61").unwrap();
+        assert!(put_back_if(&dir, &done).unwrap());
+        assert_eq!(get_in(&dir, "2026-12-28").unwrap().stored.morning, Some(60));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The watch maker's zones: 25 is low, 26 medium, 50 medium, 51 high,
+    /// 76 very high; low gives fog, medium haze, nothing above.
+    #[test]
+    fn the_zones_give_the_weather() {
+        assert_eq!([0, 25, 26, 50, 51, 75, 76, 100].map(zone_of), ["low", "low", "medium", "medium", "high", "high", "very-high", "very-high"]);
+        assert_eq!([10, 40, 60, 90].map(weather_of), [Some(Weather::Fog), Some(Weather::Haze), None, None]);
+    }
+
+    /// The morning weighs only today's reading, read today, after a covered
+    /// night, not struck, before noon in the person's zone.
+    #[test]
+    fn only_this_morning_weighs() {
+        let zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(1));
+        let at = |when: &str| when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+        let low = reading("2026-12-28", 20);
+        assert_eq!(morning_word(Some(&low), &at("2026-12-28T08:00")), Some(Some(Weather::Fog)));
+        assert_eq!(morning_word(Some(&reading("2026-12-28", 40)), &at("2026-12-28T08:00")), Some(Some(Weather::Haze)));
+        assert_eq!(morning_word(Some(&reading("2026-12-28", 80)), &at("2026-12-28T08:00")), Some(None), "a good morning: weighed, nothing");
+        assert_eq!(morning_word(Some(&low), &at("2026-12-28T12:00")), None, "after noon");
+        assert_eq!(morning_word(Some(&low), &at("2026-12-29T08:00")), None, "yesterday's");
+        assert_eq!(morning_word(None, &at("2026-12-28T08:00")), None);
+        let uncovered = Reading { stored: Stored { covered: false, ..low.stored.clone() }, ..low.clone() };
+        assert_eq!(morning_word(Some(&uncovered), &at("2026-12-28T08:00")), None, "a night not covered");
+        let struck = Reading { stored: Stored { struck: true, ..low.stored.clone() }, ..low.clone() };
+        assert_eq!(morning_word(Some(&struck), &at("2026-12-28T08:00")), None, "struck");
+        // Read the evening before, in the person's zone: not this morning's.
+        let early = Reading { stored: Stored { read: "2026-12-27T22:30:00+00:00".into(), ..low.stored.clone() }, ..low.clone() };
+        assert_eq!(morning_word(Some(&early), &at("2026-12-28T08:00")), None, "read yesterday");
+        // 23:30 UTC is already the 28th at UTC+1: the day boundary in the person's zone.
+        let midnight = Reading { stored: Stored { read: "2026-12-27T23:30:00+00:00".into(), ..low.stored.clone() }, ..low };
+        assert_eq!(morning_word(Some(&midnight), &at("2026-12-28T08:00")), Some(Some(Weather::Fog)), "the person's day");
+    }
+
+    /// A file written by a newer Sioul is never written into; a later
+    /// version's keys stay through a read.
+    #[test]
+    fn a_newer_file_is_left_alone() {
+        let dir = dir("newer");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("2026.toml"), "format = 2\n").unwrap();
+        assert!(record_in(&dir, &reading("2026-12-28", 30)).is_err());
+        std::fs::write(dir.join("2026.toml"), "format = 1\n[day.\"2026-12-28\"]\nmorning = 30\nlater_key = \"kept\"\n").unwrap();
+        record_in(&dir, &reading("2026-12-28", 31)).unwrap();
+        assert!(std::fs::read_to_string(dir.join("2026.toml")).unwrap().contains("later_key = \"kept\""));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

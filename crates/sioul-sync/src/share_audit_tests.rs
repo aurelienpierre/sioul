@@ -286,6 +286,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.background = BACKGROUND_SHARED;
         e.turns = TURNS_MINUTES;
         e.reads.insert(SLEEP_READS.to_string(), SLEEP_SHARED);
+        e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -511,6 +512,7 @@ const STORES: &[StoreRow] = &[
     store(BACKGROUND, "time", Check::Key),
     store(TURNS, "time", Check::Key),
     store(SLEEP, "health", Check::Test("the_record_of_sleep_waits_for_a_device_that_has_it")),
+    store(READINGS, "health", Check::Test("the_readings_wait_for_a_device_that_has_them")),
     store("data/time/", "time", Check::Key),
     store("data/reviews/", "time", Check::Key),
     store("data/drafts/", "drafts", Check::Test("two_computers_agree")),

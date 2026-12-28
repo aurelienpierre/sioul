@@ -2063,6 +2063,57 @@ fn the_record_of_sleep_waits_for_a_device_that_has_it() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The readings of the body's charge (`READINGS`), gated as the record of
+/// sleep by `all_read` on the entry's map `reads`: kept on each device while
+/// the other has no word for them; once both say `reads.readings = 1`, a read
+/// on the phone and a correction on the desk are one day, and a day deleted
+/// on one leaves the other.
+#[test]
+fn the_readings_wait_for_a_device_that_has_them() {
+    use sioul_core::readings::{Reading, Stored, all_in, change_in, delete_in, record_in};
+    let base = scratch("readings-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let dir = |c: &Computer| c.roots.data.join("readings");
+    let held = |c: &Computer| all_in(&dir(c)).into_iter().map(|r| (r.day, r.stored.morning, r.stored.charged)).collect::<Vec<_>>();
+    let read = Reading { day: "2026-12-14".into(), stored: Stored { morning: Some(42), charged: Some(30), covered: true, read: "2026-12-14T07:40:00+01:00".into(), source: "watch".into(), ..Stored::default() } };
+    record_in(&dir(&phone), &read).unwrap();
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert!(held(&desk).is_empty(), "nothing travels while the phone says nothing of the store");
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
+    });
+    rounds(&mut now);
+    let one = |morning: u8| vec![("2026-12-14".to_string(), Some(morning), Some(30))];
+    for c in [&desk, &phone] {
+        assert_eq!(held(c), one(42), "{}: one day", c.id);
+    }
+    change_in(&dir(&desk), "2026-12-14", "morning", "55").unwrap();
+    rounds(&mut now);
+    assert_eq!(held(&phone), one(55), "the correction travels");
+    delete_in(&dir(&phone), "2026-12-14").unwrap().expect("there");
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert!(held(c).is_empty(), "{}: the deletion travels", c.id);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

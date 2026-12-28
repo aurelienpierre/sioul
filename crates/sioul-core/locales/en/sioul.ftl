@@ -7510,6 +7510,7 @@ sleep-changed = Sleep noted: changed.
 sleep-deleted = Sleep noted: line deleted.
 sleep-set-aside = A file of sleep noted did not read and was set aside, kept whole: { $files }.
 agent-sleep-changed = An AI agent changed your sleep noted ({ $what }), as you asked.
+agent-reading-changed = An AI agent changed your watch's reading of { $what }, as you asked.
 need-said-nap = Nap until { $until }.
 need-said-moved = { $name } at { $time }.
 need-said-off = { $name }: not today.
