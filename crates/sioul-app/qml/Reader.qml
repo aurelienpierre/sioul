@@ -391,10 +391,20 @@ CardFrame {
             // Found with the message, off the window's thread (every address book is read for it).
             reader.senderContact = reader.reading && reader.reading.sender_contact ? reader.reading.sender_contact : ""
             reader.flagged = reader.reading ? reader.reading.flagged : false
-            if (reader.reading) {
-                reader.readHereOnly = reader.sioul.opened(reader.key) === true
-                reader.unread = reader.readHereOnly
-            }
+            // Marked read off the window's thread (`opened`); read here only, said by `messageOpened`.
+            if (reader.reading)
+                reader.sioul.opened(reader.key)
+        }
+    }
+    Connections {
+        target: reader.sioul
+        ignoreUnknownSignals: true
+
+        function onMessageOpened(key, hereOnly) {
+            if (key !== reader.key)
+                return
+            reader.readHereOnly = hereOnly
+            reader.unread = hereOnly
         }
     }
 

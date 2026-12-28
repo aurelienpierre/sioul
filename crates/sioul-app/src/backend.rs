@@ -528,10 +528,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_account_colour(self: Pin<&mut Sioul>, id: &QString, colour: i32) -> QString;
 
-        /// A message was opened: it is marked read; on a device that is not
-        /// for its address, read here only (`mail::opened`): true then.
+        /// A message was opened: it is marked read, on the mail acts' worker (I/O audit #9:
+        /// its file found and renamed on the window's thread before); on a device that is
+        /// not for its address, read here only (`mail::opened`). Answered by `message_opened`.
         #[qinvokable]
-        fn opened(self: Pin<&mut Sioul>, key: &QString) -> bool;
+        fn opened(self: Pin<&mut Sioul>, key: &QString);
 
         /// Does something to a message: "read", "unread", "flag", "unflag" at once;
         /// "archive", "trash", "junk", "not-junk", "not-spam" (mail set aside as
@@ -4361,6 +4362,10 @@ pub mod qobject {
         /// A sharing's act asked by `share_act` made: its token, what went wrong ("" for nothing).
         #[qsignal]
         fn share_acted(self: Pin<&mut Sioul>, token: QString, problem: QString);
+
+        /// A message opened (`opened`) marked: read here only (true), or read everywhere.
+        #[qsignal]
+        fn message_opened(self: Pin<&mut Sioul>, key: QString, here_only: bool);
 
         /// The days' file set aside (`share_set_aside_days`): what is said of it.
         #[qsignal]
@@ -8891,8 +8896,12 @@ impl qobject::Sioul {
         QString::from(&said)
     }
 
-    fn opened(self: Pin<&mut Self>, key: &QString) -> bool {
-        mail::opened(&self.qt_thread(), &self.shared(), &key.to_string())
+    fn opened(self: Pin<&mut Self>, key: &QString) {
+        let key = key.to_string();
+        self.mail_act(move |qt, shared| {
+            let here_only = mail::opened(qt, shared, &key);
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().message_opened(QString::from(&key), here_only));
+        });
     }
 
     fn act(self: Pin<&mut Self>, key: &QString, action: &QString, target: &QString) {
@@ -15373,6 +15382,7 @@ mod tests {
             ("    fn unblock(self: Pin<&mut Self>", "crate::senders::unblock(&entry)"),
             ("    fn set_standing_of(self: Pin<&mut Self>", "crate::senders::set_standing_of(&addresses"),
             ("    fn set_person(self: Pin<&mut Self>", "crate::senders::set_person(&key"),
+            ("    fn opened(self: Pin<&mut Self>", "mail::opened(qt, shared, &key)"),
         ] {
             let f = body(name);
             let queued = f.find("self.mail_act(").unwrap_or_else(|| panic!("{name}: not on the acts' worker: {f}"));

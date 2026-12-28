@@ -100,7 +100,11 @@ Item {
         function contactFor(address) {
             return ""
         }
+        // A message opened, marked read by the mail acts' worker (`opened`), answered by `messageOpened`.
+        signal messageOpened(string key, bool hereOnly)
+        property var openedKeys: []
         function opened(key) {
+            mock.openedKeys = mock.openedKeys.concat([key])
         }
         function attachmentsUnscanned() {
             return false
@@ -533,6 +537,22 @@ Item {
         // A forged message's link (review of dde0aba0, S8): the first press shows where it goes,
         // the second says it is a forged message's link, and only a third would open it;
         // another message's opens at its second press, nothing said.
+        // I/O audit #9: a message opened is marked read off the window's thread (`opened`, no answer
+        // to wait for); « read here only » comes by `messageOpened`, for this message alone.
+        function test_a_message_opened_is_marked_off_the_window_s_thread() {
+            mock.reading = JSON.stringify({ subject: "Rehearsal", from_name: "Choir", from_address: "choir@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:r@example.org", flagged: false })
+            mock.openedKeys = []
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/7"
+            tryCompare(shown, "opening", false)
+            compare(mock.openedKeys, ["/stand-in/mail/alice/cur/7"], "marked once it is read")
+            verify(!shown.readHereOnly && !shown.unread, "nothing said before the answer")
+            mock.messageOpened("/stand-in/mail/alice/cur/8", true)
+            verify(!shown.readHereOnly, "another message's answer")
+            mock.messageOpened("/stand-in/mail/alice/cur/7", true)
+            verify(shown.readHereOnly && shown.unread, "read here only: said, and still unread elsewhere")
+        }
+
         function test_a_forged_message_s_link_asks_first() {
             const banner = { title: "This message borrows the name Exemple.", text: "", claims: "Exemple", block: "", account: "alice", folder: "", choices: [], suggested: "Forged" }
             mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:link@web.example", flagged: false, forged: banner })
