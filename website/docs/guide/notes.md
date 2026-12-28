@@ -72,7 +72,7 @@ A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the
 
 ## New notes
 
-**New ▾ ▸ A note ▸ A written note** asks for its title (on the Notes page, the first line of **New**, so Ctrl+N then Enter). Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:
+**New ▾ ▸ A note ▸ A written note** opens a new note on its card, its title a field to type in: Enter makes it, as leaving the card with a title does; left empty, nothing is made (on the Notes page, the first line of **New**, so Ctrl+N then Enter). **Link to…** on it holds what you choose, tied once the note is made. Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:
 
 - from a message: titled with its subject, starting with who wrote it and its first lines quoted, the message tied to it;
 - from an event: dated, its guests listed, tied both ways, then **Send to the guests**;

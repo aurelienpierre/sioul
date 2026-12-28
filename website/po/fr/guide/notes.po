@@ -219,8 +219,8 @@ msgstr "Nouvelles notes"
 
 #. paragraph
 #: docs/guide/notes.md:75
-msgid "**New ▾ ▸ A note ▸ A written note** asks for its title (on the Notes page, the first line of **New**, so Ctrl+N then Enter). Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:"
-msgstr "**Nouveau ▾ ▸ Une note ▸ Une note écrite** demande son titre (sur la page Notes, la première ligne de **Nouveau** : Ctrl+N puis Entrée). Chaque nouvelle note va dans un dossier de vos notes, réglé dans le ⚙ de la page Notes, sous le dossier des notes : **Les nouvelles notes vont dans** (`notes`, sauf si vous le changez). Les notes que vous faites depuis ailleurs y vont aussi :"
+msgid "**New ▾ ▸ A note ▸ A written note** opens a new note on its card, its title a field to type in: Enter makes it, as leaving the card with a title does; left empty, nothing is made (on the Notes page, the first line of **New**, so Ctrl+N then Enter). **Link to…** on it holds what you choose, tied once the note is made. Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:"
+msgstr "**Nouveau ▾ ▸ Une note ▸ Une note écrite** ouvre une nouvelle note sur sa carte, son titre en champ à remplir : Entrée la crée, comme quitter la carte avec un titre ; laissée vide, rien n’est créé (sur la page Notes, la première ligne de **Nouveau** : Ctrl+N puis Entrée). **Lier à…** y garde ce que vous choisissez, lié une fois la note créée. Chaque nouvelle note va dans un dossier de vos notes, réglé dans le ⚙ de la page Notes, sous le dossier des notes : **Les nouvelles notes vont dans** (`notes`, sauf si vous le changez). Les notes que vous faites depuis ailleurs y vont aussi :"
 
 #. item
 #: docs/guide/notes.md:77

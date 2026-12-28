@@ -147,6 +147,14 @@ Item {
     }
     property string path: ""
     property var note: null
+    // A note being made on its card (card-unity step 10; creation design §2): its title a field,
+    // made at Enter or when the card is left with a title, nothing made when it is left empty.
+    property bool making: false
+    property string typedTitle: ""
+    // What « Lier à… » chose for it meanwhile: tied once it is made.
+    property var heldTies: []
+    // A note shows in the card's place: one open, or one being made.
+    readonly property bool noteShown: page.note !== null || page.making
     // The note as read: its blocks, each { html, kind, end, picture, key } (`notesview::blocks_json`),
     // and the stamp of the text they were made from. Its file unchanged, the note is not read again.
     property var blocks: []
@@ -161,7 +169,7 @@ Item {
     property bool newer: false
     // On a phone, the note open takes the page; Back keeps it (saved) and
     // closes it (main.qml).
-    readonly property bool canGoBack: page.note !== null
+    readonly property bool canGoBack: page.noteShown
     // On a phone, the ⚙ in the window's bar (main.qml) while the folder is asked for in the
     // page's place (FolderNeeded.qml): the page's head, which holds it otherwise, is hidden then.
     readonly property bool barSettings: page.window.compact === true && folderNeeded.shown
@@ -175,6 +183,11 @@ Item {
     }
 
     function back() {
+        // Left while being made: made when a title was typed, else nothing; the card closes.
+        if (page.making) {
+            page.leaveMaking()
+            return
+        }
         page.open("")
     }
     // A picture, a PDF, a sound: read or played, never edited here; an office document ("document"): named, opened elsewhere.
@@ -261,6 +274,9 @@ Item {
     }
 
     function open(path) {
+        // Another note opened while one is being made: that one made first if it has a title.
+        if (page.making)
+            page.leaveMaking()
         if (page.dirty)
             page.save()
         page.path = path
@@ -470,10 +486,69 @@ Item {
         editor.insert(editor.length, words)
     }
 
-    // The note changed last, for the window's images.
-    // A new note: its name asked first.
+    // A new note on its card, where a note shows (no popup, as every data object: card-unity
+    // step 10): its title a field with the caret in it, « Lier à… » holding ties, made at Enter.
     function startNew() {
-        newNote.now().open()
+        if (page.dirty)
+            page.save()
+        page.path = ""
+        page.note = null
+        page.blocks = []
+        page.shownStamp = ""
+        page.editing = false
+        page.typedTitle = ""
+        page.heldTies = []
+        page.making = true
+        Qt.callLater(() => {
+            if (page.making)
+                noteFrame.writeTitle()
+        })
+    }
+
+    function stopMaking() {
+        page.making = false
+        page.typedTitle = ""
+        page.heldTies = []
+    }
+
+    // The card being made left (✕, Back, another note): made when a title was typed, not opened.
+    function leaveMaking() {
+        const typed = noteFrame.titleEditing ? noteFrame.titleTyping : page.typedTitle
+        page.typedTitle = typed.trim()
+        if (page.typedTitle !== "")
+            page.makeNote(false)
+        else
+            page.stopMaking()
+    }
+
+    // The note made from its card: in the folder chosen, else where new notes go (the page's ⚙),
+    // tied to what « Lier à… » held; at Enter (`openIt`) opened to be written in. Its path, "" for none.
+    function makeNote(openIt) {
+        const title = page.typedTitle.trim()
+        if (!page.making || title === "")
+            return ""
+        const at = notesTree.selected
+        const ties = page.heldTies.map(t => t.uri)
+        const inFolder = !(at === "" || at.startsWith("/"))
+        const made = inFolder ? page.sioul.createNoteIn(at, title) : page.sioul.createNote(title, JSON.stringify(ties))
+        page.stopMaking()
+        if (made === "")
+            return ""
+        if (inFolder)
+            for (const uri of ties)
+                page.sioul.linkThings(page.sioul.uriOf("note", made), uri)
+        if (openIt === true) {
+            page.open(made)
+            page.editing = true
+        }
+        return made
+    }
+
+    // A thing chosen by « Lier à… » on a note not made yet: held once, tied when it is made.
+    function holdTie(item) {
+        if (!page.making || !item || !item.uri || page.heldTies.some(t => t.uri === item.uri))
+            return
+        page.heldTies = page.heldTies.concat([{ uri: item.uri, title: item.title || "", kind: item.kind || "" }])
     }
 
     // « Un mémo vocal » (NewMenu.qml), from any page: the recording starts at once.
@@ -877,7 +952,7 @@ Item {
         ColumnLayout {
             id: listColumn
 
-            visible: !(page.window.compact && page.note !== null)
+            visible: !(page.window.compact && page.noteShown)
             Layout.fillHeight: true
             Layout.fillWidth: page.window.compact === true
             Layout.preferredWidth: page.window.compact === true ? -1 : page.listWidth
@@ -1227,7 +1302,7 @@ Item {
             readonly property int pad: page.theme.cardPadding
 
             objectName: "notePanel"
-            visible: !page.window.compact || page.note !== null
+            visible: !page.window.compact || page.noteShown
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
@@ -1249,7 +1324,7 @@ Item {
                 color: page.theme.line
             }
             Label {
-                visible: page.note === null
+                visible: !page.noteShown
                 anchors.centerIn: parent
                 text: page.sioul.text("note-none-open")
                 color: page.theme.muted
@@ -1274,7 +1349,7 @@ Item {
                 id: noteFrame
 
                 objectName: "noteFrame"
-                visible: page.note !== null
+                visible: page.noteShown
                 // Its ground and its line on the left are the page's (above), as the window's card
                 // place draws them; the frame draws none.
                 anchors.fill: parent
@@ -1288,15 +1363,31 @@ Item {
                 closeName: "noteClose"
                 titleName: "noteTitle"
                 lineName: "noteBarLine"
-                title: page.note ? page.note.title : ""
-                toolSource: page.source
-                deletable: page.note !== null
+                title: page.making ? page.typedTitle : page.note ? page.note.title : ""
+                toolSource: page.making ? null : page.source
+                deletable: page.note !== null && !page.making
                 onDeleteAsked: page.trashShown()
+                // Being made: « Nouvelle note » on the bar, its title a field, « Lier à… » holding.
+                making: page.making
+                typeWord: page.making ? page.sioul.text("note-new") : ""
+                titleWritable: page.making
+                titlePlaceholder: page.making ? page.sioul.text("note-title") : ""
+                heldCount: page.heldTies.length
+                onTitleWritten: title => {
+                    if (page.making)
+                        page.typedTitle = title
+                }
+                onTitleCleared: {
+                    if (page.making)
+                        page.typedTitle = ""
+                }
+                onTitleAccepted: page.makeNote(true)
+                onLinkAsked: notePicker.now().show({ uri: "" }, "")
 
                 // Its actions at the bar's right, the last first: Save, Edit or Read, Open elsewhere.
                 actions: [
                     Button {
-                        visible: page.editing
+                        visible: page.editing && !page.making
                         enabled: page.dirty
                         text: page.sioul.text("note-save")
                         highlighted: true
@@ -1304,7 +1395,7 @@ Item {
                     },
                     Button {
                         objectName: "noteEdit"
-                        visible: page.kind === "text"
+                        visible: page.kind === "text" && !page.making
                         text: page.editing ? page.sioul.text("note-read") : page.sioul.text("ui-edit")
                         icon.name: page.editing ? "view-hidden" : "document-edit"
                         icon.color: page.theme.text
@@ -1325,7 +1416,7 @@ Item {
                     // A picture, a PDF, a sound, an office document: also with the desktop's own application.
                     Button {
                         objectName: "noteOpenElsewhere"
-                        visible: page.kind !== "text"
+                        visible: page.kind !== "text" && !page.making
                         flat: true
                         text: page.sioul.text("note-open-elsewhere")
                         icon.name: "document-open"
@@ -1379,6 +1470,8 @@ Item {
 
                 GridLayout {
                     objectName: "noteBody"
+                    // Being made, the card is its title alone until the note exists.
+                    visible: !page.making
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     columns: page.narrow ? 1 : 2
@@ -1768,58 +1861,17 @@ Item {
         page.editing = false
     }
 
+    // « Lier à… » on a note being made: what is chosen held, tied once it is made.
     Later {
-        id: newNote
+        id: notePicker
 
         sourceComponent: Component {
-            SafeDialog {
-                id: newNoteForm
-
-                parent: Overlay.overlay
-                anchors.centerIn: parent
-                modal: true
-                width: Math.min(440, Math.min(page.width, newNoteForm.roomWidth) - 2 * page.theme.gap)
-                title: page.sioul.text("note-new")
-                onAboutToShow: noteTitle.clear()
-
-                header: DialogHead {
-                    sioul: page.sioul
-                    theme: page.theme
-                    title: newNoteForm.title
-                    closes: false
-                }
-
-                footer: DialogFoot {
-                    sioul: page.sioul
-                    theme: page.theme
-                    mainText: page.sioul.text("note-make")
-                    onAccepted: newNoteForm.accept()
-                    onRejected: newNoteForm.reject()
-                }
-                onAccepted: {
-                    // In the folder chosen; else where new notes go (the page's ⚙).
-                    const at = notesTree.selected
-                    const made = at === "" || at.startsWith("/") ? page.sioul.createNote(noteTitle.text, "[]") : page.sioul.createNoteIn(at, noteTitle.text)
-                    if (made !== "") {
-                        page.open(made)
-                        page.editing = true
-                    }
-                }
-
-                contentItem: ScrollView {
-                    id: newNoteFormScroll
-
-                    contentWidth: availableWidth
-                    clip: true
-
-                    TextField {
-                        id: noteTitle
-
-                        width: newNoteFormScroll.availableWidth
-                        placeholderText: page.sioul.text("note-title")
-                        onAccepted: newNoteForm.accept()
-                    }
-                }
+            LinkPicker {
+                objectName: "noteTiePicker"
+                sioul: page.sioul
+                theme: page.theme
+                chooseOnly: true
+                onChosen: item => page.holdTie(item)
             }
         }
     }

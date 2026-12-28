@@ -7297,7 +7297,6 @@ google-page-granted-phone = Sioul a l’accès. Revenez à Sioul : il termine 
 ui-all-files = Tous les fichiers
 ## Formulaires, notes et mémos : montants illisibles, boutons, liens, micro.
 amount-unreadable = « { $text } » n’est pas un montant : écrivez-le en chiffres, comme 1200 ou -650,50.
-note-make = Créer la note
 ui-rename = Renommer
 audio-cannot-play = Ce son ne peut pas être lu ici ({ $why }).
 note-memo-failed = Le mémo n’a pas pu être enregistré ({ $why }).

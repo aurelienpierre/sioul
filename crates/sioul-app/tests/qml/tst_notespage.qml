@@ -123,6 +123,20 @@ Item {
         function saveNote(path, text, stamp) {
             return JSON.stringify({ problem: "", stamp: "2", path: path, kept: "" })
         }
+        // A note made from its card (`createNote`, `createNoteIn`), and the ties made after it.
+        property var made: []
+        property var linked: []
+        function createNote(title, links) {
+            mock.made = mock.made.concat([{ title: title, links: JSON.parse(links) }])
+            return "Projects/Fernhill Library.md"
+        }
+        function createNoteIn(folder, title) {
+            mock.made = mock.made.concat([{ title: title, folder: folder }])
+            return "Projects/Fernhill Library.md"
+        }
+        function linkThings(from, to) {
+            mock.linked = mock.linked.concat([[from, to]])
+        }
 
         // The English words of what the page shows, the rest by their keys.
         readonly property var words: ({
@@ -588,6 +602,47 @@ Item {
                 }
                 tryCompare(page, "note", null, 2000, "closed, compact " + compact)
             }
+        }
+
+        // A new note is made on its card, as every data object (card-unity step 10, no popup):
+        // its title a field with the caret in it, made at Enter and opened to be written in;
+        // left empty, nothing made; left with a title, made once; « Lier à… » holds its ties.
+        function test_a_new_note_is_made_on_its_card() {
+            fakeWindow.compact = false
+            room.width = 1600
+            page.open("")
+            mock.made = []
+            page.startNew()
+            const field = () => named(named(page, "noteFrame"), "cardTitleField")
+            tryVerify(() => field() !== null && field().visible && field().activeFocus, 2000, "its title a field, the caret in it")
+            verify(named(page, "noteFrame").visible && page.making, "the card shows, being made")
+            verify(!named(page, "noteBody").visible && !named(page, "noteEdit").visible, "its title alone until it exists")
+            compare(Overlay.overlay ? Overlay.overlay.children.filter(c => c.visible && c.opened === true).length : 0, 0, "no popup")
+            // Left empty: nothing made.
+            page.back()
+            compare(mock.made, [], "nothing made when it is left empty")
+            verify(!page.making && !named(page, "noteFrame").visible)
+            // Typed, Enter: made, opened, being written.
+            page.startNew()
+            tryVerify(() => field() !== null && field().visible && field().activeFocus, 2000)
+            page.holdTie({ uri: "sioul:task/t1", title: "Call the library", kind: "task" })
+            page.holdTie({ uri: "sioul:task/t1", title: "Call the library", kind: "task" })
+            compare(page.heldTies.length, 1, "a tie held once")
+            field().text = "Opening hours"
+            keyClick(Qt.Key_Return)
+            compare(mock.made.length, 1, "made once, at Enter")
+            compare([mock.made[0].title, mock.made[0].links], ["Opening hours", ["sioul:task/t1"]], "its title and its held ties")
+            verify(!page.making && page.editing && page.path === "Projects/Fernhill Library.md", "opened to be written in")
+            // Typed, then left: made, not opened.
+            page.open("")
+            page.startNew()
+            tryVerify(() => field() !== null && field().visible && field().activeFocus, 2000)
+            field().text = "Launch day"
+            page.back()
+            compare(mock.made.length, 2, "made once as it is left")
+            compare(mock.made[1].title, "Launch day")
+            verify(!page.making && page.note === null, "closed")
+            mock.made = []
         }
 
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {
