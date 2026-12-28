@@ -12394,7 +12394,7 @@ supplies-code-found = { $count ->
 }
 supplies-code-use = L’utiliser
 supplies-code-again = Lire de nouveau
-supplies-code-look-up = L’utiliser et le chercher
+supplies-code-use-help = Un produit que Sioul ne connaît pas encore est cherché aussitôt : Open Food Facts et ses bases sœurs reçoivent son EAN seul, avec l’adresse internet (IP) de cet appareil, qu’elles gardent 3 ans.
 supplies-code-filled = Rempli d’après le code : { $what }.
 supplies-code-filled-ean = l’EAN
 supplies-code-filled-count = le premier compte

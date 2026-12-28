@@ -120,8 +120,10 @@ Item {
             page.sioul.status = (answer.problem || "") !== "" ? answer.problem : page.sioul.text("supplies-code-none")
             return
         }
+        // A product Sioul knows opens as it is, nothing asked; one it does not know is looked up
+        // once made, when its code may be (the scan's « Use it » is the press).
         if (read.product !== null && read.product !== undefined)
-            page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: lookUp } })
+            page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: false } })
         else
             page.newFromCode(read, lookUp)
     }

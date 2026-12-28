@@ -362,9 +362,9 @@ Item {
         }
 
         // A code read from the page goes to the forms' thread, never read on the window's: a known
-        // EAN opens its product's side card with what the code says (and the lookup asked); an
-        // unknown one opens a new supply's card where you are, its EAN filled and its count as its
-        // first count; a code with an expiry or a batch fills that first lot's expiry and batch
+        // EAN opens its product's side card with what the code says (nothing looked up: Sioul knows
+        // it); an unknown one opens a new supply's card where you are, its EAN filled and its count
+        // as its first count; a code with an expiry or a batch fills that first lot's expiry and batch
         // beside its count, all written once at its making, its block offering no lot of it
         // again (review 85 R85-1); a code that says nothing is said in the status line.
         function test_a_code_read_opens_the_side_card_filled() {
@@ -374,7 +374,7 @@ Item {
             compare(shell.opened.length, 0, "nothing opened before the answer")
             tryVerify(() => shell.opened.length === 1, 2000)
             const opened = shell.opened[0]
-            compare([opened.kind, opened.itemId, opened.code.lookUp, opened.code.read.reading.batch].join("|"), "supply|envelopes|true|ABC1")
+            compare([opened.kind, opened.itemId, opened.code.lookUp, opened.code.read.reading.batch].join("|"), "supply|envelopes|false|ABC1")
             // Unknown, a plain EAN: a new supply's card, its EAN and its count.
             page.fromCode([{ text: "9520123456788", format: "EAN-13", gs1: false }], false)
             tryVerify(() => shell.made.length === 1, 2000)
@@ -399,8 +399,8 @@ Item {
         // "Read a code" on a computer: an image with no code says so in one line, the card
         // stays. Codes found are said in words and the card waits (the person's word of 5 December
         // 2026): nothing is given before Use it; several are listed, one chosen by a tap or
-        // the arrows; Enter uses it; Read again clears the list; Use it and look it up, for
-        // a plain EAN alone. No camera there.
+        // the arrows; Enter uses it, a plain EAN to be looked up when Sioul does not know it,
+        // with no second button (28 December 2026); Read again clears the list. No camera there.
         function test_read_a_code_from_an_image() {
             scan.got = null
             scan.begin()
@@ -418,11 +418,10 @@ Item {
             const lines = () => every(scan.contentItem, c => c.objectName === "codeLine" && c.visible, [])
             compare(lines().map(l => l.contentItem.text).join(" | "), "said 4006381333931 | said (01)09520123456788(17)270131")
             compare(find(scan.contentItem, "codeFound").text, "supplies-code-found 2")
-            verify(find(scan.footer, "codeLookUp").visible, "a plain EAN: Use it and look it up")
+            compare(find(scan.footer, "codeLookUp"), null, "one button uses it, and looks it up")
             // The second chosen by a tap, the first again by the arrow, the second by the other.
             mouseClick(lines()[1])
             compare(scan.chosen, 1)
-            verify(!find(scan.footer, "codeLookUp").visible, "not for a GS1 code")
             keyClick(Qt.Key_Up)
             compare(scan.chosen, 0)
             keyClick(Qt.Key_Down)
@@ -439,14 +438,14 @@ Item {
             compare(scan.got.length, 1)
             compare(scan.got[0].text, "4006381333931")
             compare(scan.got[0].raw, "4006381333931")
-            verify(!scan.gotLookUp)
+            verify(scan.gotLookUp, "a plain EAN: looked up on that press, when Sioul does not know it")
             tryVerify(() => !scan.opened)
-            // Use it and look it up.
+            // A code that may not be looked up (here, a GS1 one): used, nothing asked.
             scan.begin()
             tryVerify(() => scan.opened)
-            scan.found([two[0]])
-            find(scan.footer, "codeLookUp").clicked()
-            verify(scan.gotLookUp, "the lookup asked for, on that press")
+            scan.found([two[1]])
+            keyClick(Qt.Key_Return)
+            verify(!scan.gotLookUp, "nothing asked for it")
             tryVerify(() => !scan.opened)
         }
 

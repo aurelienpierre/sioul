@@ -76,6 +76,8 @@ ColumnLayout {
     // A field of the side card to change (a code's link or note kept): the card writes it,
     // said with « Annuler ».
     signal fieldAsked(string field, var value)
+    // A lookup found nothing: the card's name is to be typed, its field ready for it.
+    signal nameWanted
     // A field for every supply added or taken off: the card reads its own fields again.
     signal changed
 
@@ -309,6 +311,9 @@ ColumnLayout {
         const f = JSON.parse(text)
         if (f.error || f.none) {
             block.lookedUp = f.error || f.line
+            // Nothing found: its name is to be typed, the field ready for it.
+            if (f.none)
+                block.nameWanted()
             return
         }
         block.lookedUp = block.sioul.textWith("supplies-look-up-found", "source", f.source)

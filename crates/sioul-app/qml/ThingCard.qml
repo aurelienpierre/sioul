@@ -1322,6 +1322,7 @@ CardFrame {
                     if (spot)
                         card.change(spot, value)
                 }
+                onNameWanted: card.writeTitle()
                 onChanged: card.cardAsk.again()
             }
         }

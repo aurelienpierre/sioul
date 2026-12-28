@@ -17,9 +17,9 @@
 // words (`supplies::codes_said`: "A barcode (EAN-13): 3 760 123 456 784, a number
 // only", "A medicine's code: use by 31 March 2028, batch AB12 (and its product
 // number)"), outlined in the view, and the card waits: Use it (Enter) fills the
-// product's card, which says what it filled, with Undo; Use it and look it up,
-// for a plain EAN, also asks the public bases (still only on that press); Read
-// again goes on looking. Several codes: each listed, one chosen (the arrows and
+// product's card, which says what it filled, with Undo; for a product's code Sioul does not
+// know yet, it also asks the public bases at once (still only on that press, its help saying
+// what is sent); Read again goes on looking. Several codes: each listed, one chosen (the arrows and
 // Enter, or a tap). The camera counts only what lies in its aiming frame.
 
 pragma ComponentBehavior: Bound
@@ -88,13 +88,15 @@ SafeDialog {
             camera.chosen = scan.chosen
     }
 
-    // "Use it" (Enter), or "Use it and look it up": the chosen code given, and the card closes.
-    function use(lookUp) {
+    // "Use it" (Enter): the chosen code given, and the card closes. A product's code that may be
+    // looked up (`can_look_up`: never a shop's, a book's or a medicine's) is looked up at once when
+    // Sioul does not know the product yet (SuppliesPage.qml, `codeHeard`): the scan is the press.
+    function use() {
         const code = scan.chosenCode
         if (!code)
             return
         const given = { text: code.text, raw: code.raw || "", symbology: code.symbology || "", format: code.format, gs1: code.gs1 === true }
-        scan.read([given], lookUp === true && code.can_look_up === true)
+        scan.read([given], code.can_look_up === true)
         scan.close()
     }
 
@@ -295,23 +297,24 @@ SafeDialog {
     }
 
     footer: DialogFoot {
+        id: scanFoot
+
         sioul: scan.sioul
         theme: scan.theme
-        // The code found: used at once, or looked up, or read again (review 96 R96-2).
+        // The code found: used at once (and a product Sioul does not know looked up), or read again (review 96 R96-2).
         mainName: "codeUse"
         mainText: scan.codes.length > 0 ? scan.sioul.text("supplies-code-use") : ""
-        onAccepted: scan.use(false)
+        onAccepted: scan.use()
         cancelText: scan.sioul.text("ui-close")
         onRejected: scan.reject()
 
-        Button {
-            objectName: "codeLookUp"
-            visible: scan.codes.length > 0 && scan.chosenCode !== null && scan.chosenCode.can_look_up === true
-            text: scan.sioul.text("supplies-code-look-up")
-            ToolTip.visible: hovered
-            ToolTip.delay: 300
-            ToolTip.text: scan.sioul.text("supplies-look-up-help")
-            onClicked: scan.use(true)
+        // What « Use it » sends for a product Sioul does not know: said where it is pressed.
+        ToolTip {
+            objectName: "codeUseHelp"
+            parent: scanFoot.mainButton
+            visible: scanFoot.mainButton.hovered && scan.chosenCode !== null && scan.chosenCode.can_look_up === true
+            delay: 300
+            text: scan.sioul.text("supplies-code-use-help")
         }
         Button {
             objectName: "codeAgain"
