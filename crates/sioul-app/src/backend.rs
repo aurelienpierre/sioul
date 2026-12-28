@@ -1254,8 +1254,9 @@ pub mod qobject {
         /// An act whose answer the window waits for, made by the Porch's and the mailbox's acts'
         /// worker (`Shared::mail_acts`), never on the window's thread (`act_off_made`): "conflict"
         /// {key, answer} (`answer_conflict`'s JSON), "aside" {keys} ({problem}: `set_overlap_aside`),
-        /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON).
-        /// Answered by `acted_off(token, answer)`; ActsOff.qml asks it.
+        /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON),
+        /// "batch" {things, asked} (`change_things`' JSON). Answered by `acted_off(token, answer)`;
+        /// ActsOff.qml asks it.
         #[qinvokable]
         fn act_off(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
 
@@ -6665,6 +6666,9 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             serde_json::json!({ "said": said }).to_string()
         }
         "bring-back" => work::bring_back(qt, shared, &text("uid")),
+        // Several tasks or events changed in one act (the lists' selection bar, `batch::apply`):
+        // every file read and written here, never on the window's thread (data-loss brief 3).
+        "batch" => crate::batch::apply(qt, shared, &asked["things"].to_string(), &asked["asked"].to_string()),
         // A word said of a Porch row's notices, or taken back ("dismiss", "read", "done", "undo"):
         // the words' logs written, a message marked, off the window's thread (I/O audit, the
         // Porch's `notices(verb…)`).
@@ -15710,6 +15714,11 @@ mod tests {
             assert!(made.find(act).is_some_and(|at| made[at..].contains(door)), "{act}: {door}: {made}");
         }
         assert!(made.contains("spam_changed("), "the spam's status said on the window's thread: {made}");
+        // A batch of the lists' selection bar, made here too, the bar asking it off the window's thread (data-loss brief 3).
+        assert!(made.find("\"batch\"").is_some_and(|at| made[at..].contains("crate::batch::apply(")), "{made}");
+        let bar = include_str!("../qml/BatchBar.qml");
+        let change = bar.split("    function change(asked) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(change.contains("bar.acts.act(\"batch\"") && change.contains("bar.acting = true"), "{change}");
         for (name, page, doors) in [
             ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), vec!["page.sioul.answerConflict(", "page.sioul.setOverlapAside(", "page.sioul.spamCardAway("]),
             ("EventCard.qml", include_str!("../qml/EventCard.qml"), vec!["card.sioul.bringBack("]),

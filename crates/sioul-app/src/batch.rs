@@ -103,6 +103,8 @@ struct Planned {
 }
 
 fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> Answer {
+    // The tasks as they were, for what a turn done uses of the supplies (data-loss brief 3).
+    let before = crate::work::loaded(shared);
     let Planned { written, removed, left, count, changed } = planned(shared, things, asked);
     if !removed.is_empty() {
         let line = tr().text("batch-deleted", Some(&tr().counted(count)));
@@ -128,16 +130,25 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
             crate::blocks::closed(qt, shared, uid, jiff::Timestamp::now().as_second(), done);
         }
     }
+    // Done: what each used of the supplies written as one tick writes it, a repeating task's turn
+    // included, which comes back open with nothing of it left to find (data-loss brief 3).
+    let (used, turns) = if asked.status.as_deref() == Some("completed") { supplies_used(&before.tasks, &changed) } else { (Vec::new(), Vec::new()) };
     let accounts: BTreeSet<String> = files.iter().filter_map(|f| pim::account_of(&f.path)).collect();
     for account in &accounts {
         pim::nudge(shared, account);
     }
     crate::work::replan_asked(shared);
-    let line = tr().text("batch-changed", Some(&tr().counted(count)));
+    let line = std::iter::once(tr().text("batch-changed", Some(&tr().counted(count)))).chain(used).collect::<Vec<_>>().join(" ");
     let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
     mail::offer_back(qt, shared, line.clone(), move |qt, shared| {
         if !said.put_back() {
             return tr().text("undo-too-late", None);
+        }
+        // The turns it wrote taken back: what they used said again at 0.
+        for (uid, stamp) in &turns {
+            if let Err(e) = crate::supplies::turn_taken_back(uid, *stamp) {
+                eprintln!("sioul: supplies: a batch's turn not taken back: {e}");
+            }
         }
         for account in &accounts {
             pim::nudge(shared, account);
@@ -155,6 +166,26 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
     crate::work::show_work(qt, shared);
     pim::show_pim(qt, shared);
     Answer { said: line, left, error: String::new() }
+}
+
+/// What the tasks `changed` by a batch's Done used of the supplies, each
+/// read back from its file and given to `supplies::finished_turn` as one tick
+/// gives it (`work::set_status_said`): the status line's words, and the turns
+/// of repeating tasks written, by UID and stamp, for Undo.
+fn supplies_used(before: &[Task], changed: &[String]) -> (Vec<String>, Vec<(String, i64)>) {
+    let (mut said, mut turns) = (Vec::new(), Vec::new());
+    for uid in changed {
+        let Some(was) = before.iter().find(|t| &t.uid == uid) else { continue };
+        let after = crate::work::from_its_file(was);
+        let (line, turn) = crate::supplies::finished_turn(was, after.as_ref());
+        if !line.is_empty() {
+            said.push(line);
+        }
+        if let Some(stamp) = turn {
+            turns.push((uid.clone(), stamp));
+        }
+    }
+    (said, turns)
 }
 
 /// Each thing's change, or why it is left out; nothing written.

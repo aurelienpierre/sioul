@@ -154,7 +154,7 @@ at = 1795435200
 - Lines of Sioul's own, an X- property with an X- parameter, as [compatibility.md](compatibility.md) says of the others: a phone's account manager keeps them byte for byte; Google Tasks keeps none (said first when a task moves there, "the supplies it uses"). A line of one supply said twice: the last counts.
 - **Planned**: the task's form, a section **Supplies** shown once you keep supplies or the task has some: a supply and how many a line, "Add a supply" (`TaskEdit::supplies`, written as a field of the form).
 - **Used**: `tasks::set_status` writes them when the task's state changes to done (its plan copied) and takes them off when it changes back (open again or dropped), in the same single write; a tick on a task done already keeps what was put right. A finished task without them (finished in another program) used what it planned (`used_by`).
-- **A repeating task**: a turn done comes back open, with no completion in its file, so no other device can see it. Its use is written at once by whatever finished it (the window, `sioul tasks done`, the agents' tools: `after_status` → `turn_done`, its id from the moment), never given back by `settle`; **Change…** in the status line puts that turn right while the window runs. No `X-SIOUL-SUPPLY-USED` on a repeating task.
+- **A repeating task**: a turn done comes back open, with no completion in its file, so no other device can see it. Its use is written at once by whatever finished it (the window's tick, a batch's Done in the lists' selection bar, `sioul tasks done`, the agents' tools: `after_status` → `turn_done`, its id from the moment), never given back by `settle`; a batch's Undo takes the turns it wrote back, what they used said again at 0 under the same stamp (`supplies::turn_taken_back`, `batch::supplies_used`); **Change…** in the status line puts that turn right while the window runs. No `X-SIOUL-SUPPLY-USED` on a repeating task.
 
 ## Shared lists: whose stock a line is
 
@@ -222,7 +222,6 @@ In the part **Projects and money** of the sharing ([database.md](database.md)), 
 
 - A project's page listing the supplies its routes and tasks use.
 - Named sets ("gift card kit"), the buying price as a sale's cost and a resupply as an expense in the books, one task per supplier for several low supplies, fields read from a mail, a card printed from a template, shops' orders: each on its own word.
-- A repeating task's turn done among several changed together (Search's batch) is not counted: only the window's tick, `sioul tasks done` and the agents' tools write a turn's use, since the task comes back open and keeps nothing of it.
 - No product was researched for a comparison: the guide's page has no table of other programs.
 - An item's serial number (GS1 21) is not kept: a box of medicine carries one, but a supply's item is a lot, not a box.
 - A code in a PDF (an invoice) is not read: Qt PDF would have to draw the page first.

@@ -1322,30 +1322,65 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, uid: &str, quantity: 
 /// any other applied at once from its file (the re-plan's `upkeep` would
 /// too, a moment later). Returns what the status line adds: "Used 1 Stamps."
 pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
-    let (Some(root), Some(after)) = (root(), after) else { return String::new() };
-    let now = sioul_core::zone::now().timestamp().as_second();
-    let turn = before.comes_back() && after.status != Status::Completed && !before.supplies.is_empty();
+    finished_turn(before, after).0
+}
+
+/// `finished`, with the stamp a repeating task's turn was written under
+/// when one was (`supplies::turn_stamp`): what Undo takes back
+/// (`turn_taken_back`, a batch's Done: data-loss brief 3).
+pub(crate) fn finished_turn(before: &Task, after: Option<&Task>) -> (String, Option<i64>) {
+    let (Some(root), Some(after)) = (root(), after) else { return (String::new(), None) };
     // A tick of a task that names no supply reads nothing (review-4 N2).
     let concerned = |t: &Task| !t.supplies.is_empty() || !t.supplies_used.is_empty() || t.used_said || !t.resupply.is_empty();
     if !concerned(before) && !concerned(after) {
-        return String::new();
+        return (String::new(), None);
     }
     // Whose stocks, read once for the tick (review-2 N3), on the queue's thread.
     let stocks = supplies::Stocks::here();
-    match supplies::after_status(&root, &device(), before, after, true, now, &stocks) {
-        Ok(_) if turn => {
-            // The stamp its turn was written under: its file's (`turn_stamp`), the same on every device (S4).
-            if let Ok(mut turns) = TURNS.lock() {
-                turns.insert(before.uid.clone(), supplies::turn_stamp(after, now));
-            }
-            of_task_value(after, Some(&stocks)).said
-        }
-        Ok(_) => of_task_value(after, Some(&stocks)).said,
+    match turn_written_in(&root, &device(), before, after, sioul_core::zone::now().timestamp().as_second(), &stocks) {
+        Ok(turn) => (of_task_value(after, Some(&stocks)).said, turn),
         Err(e) => {
             eprintln!("sioul: supplies: {e}");
-            String::new()
+            (String::new(), None)
         }
     }
+}
+
+/// `finished_turn`'s writes in `root` (`supplies::after_status`): the stamp a
+/// repeating task's turn was written under, kept for "Change…" (`TURNS`), or
+/// None when it wrote no turn.
+fn turn_written_in(root: &std::path::Path, device: &str, before: &Task, after: &Task, now: i64, stocks: &supplies::Stocks) -> Result<Option<i64>, String> {
+    let turn = before.comes_back() && after.status != Status::Completed && !before.supplies.is_empty();
+    supplies::after_status(root, device, before, after, true, now, stocks)?;
+    if !turn {
+        return Ok(None);
+    }
+    // The stamp its turn was written under: its file's (`turn_stamp`), the same on every device (S4).
+    let stamp = supplies::turn_stamp(after, now);
+    if let Ok(mut turns) = TURNS.lock() {
+        turns.insert(before.uid.clone(), stamp);
+    }
+    Ok(Some(stamp))
+}
+
+/// A repeating task's turn written by `finished_turn` taken back (a batch's
+/// Undo, data-loss brief 3): what it used said again at 0 under the same
+/// stamp (`supplies::turn_used` with no use), so that the stock is as it was;
+/// "Change…" forgets it. Off the window's thread (Undo's worker).
+pub(crate) fn turn_taken_back(uid: &str, stamp: i64) -> Result<(), String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    turn_taken_back_in(&root, &device(), uid, stamp, sioul_core::zone::now().timestamp().as_second())
+}
+
+/// `turn_taken_back` in `root`.
+fn turn_taken_back_in(root: &std::path::Path, device: &str, uid: &str, stamp: i64, now: i64) -> Result<(), String> {
+    supplies::turn_used(root, device, uid, stamp, &[], now)?;
+    if let Ok(mut turns) = TURNS.lock()
+        && turns.get(uid) == Some(&stamp)
+    {
+        turns.remove(uid);
+    }
+    Ok(())
 }
 
 /// After each re-plan, on its thread: the finished tasks applied
@@ -1450,6 +1485,51 @@ mod tests {
         supplies::record(&root, "dev-a", &[supplies::by_hand(&glue, Kind::Count, Qty::parse("1").unwrap(), 1_500)], &[]).unwrap();
         take_in(&root, "dev-a", &glue).unwrap();
         assert!(List::load(&root).unwrap().get(&glue).is_some_and(|s| s.archived), "a history: archived, never deleted");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Data-loss brief 3: a repeating task's turn done in a batch writes what it
+    /// uses, as one tick does (`turn_written_in`, what `batch::supplies_used`
+    /// calls through `finished_turn`): one Used line of 2 « stamps » at the
+    /// turn's stamp, the other task's nothing; the batch's Undo
+    /// (`turn_taken_back_in`) says it again at 0, the stock as it was, and
+    /// "Change…" forgets the turn. A source check that the batch's Done and
+    /// its Undo call them.
+    #[test]
+    fn a_turn_done_in_a_batch_writes_its_use_and_its_undo_takes_it_back() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-batch-turn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(supplies::file_in(&root), "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\nunit = \"sheet\"\n").unwrap();
+        supplies::record(&root, "dev-a", &[supplies::by_hand("stamps", Kind::Count, Qty::whole(10), 1_000)], &[]).unwrap();
+        let stock = || supplies::stock_of(&supplies::lines_of(&supplies::latest(&supplies::read_moves(&root, "dev-a").lines), "stamps"));
+        let used = |uid: &str| -> Vec<(i64, Qty)> { supplies::latest(&supplies::read_moves(&root, "dev-a").lines).into_values().filter(|m| m.task == uid && m.kind == Kind::Used).map(|m| (m.when(), m.quantity)).collect() };
+        let weekly = Task { uid: "batch-water".into(), title: "Water the plants".into(), repeat: "weekly".into(), supplies: vec![Use::of("stamps", Qty::whole(2))], ..Task::default() };
+        // Done in the batch: a repeating task comes back open, its next turn.
+        let after = Task { status: Status::NeedsAction, ..weekly.clone() };
+        let stocks = supplies::Stocks::default();
+        let stamp = turn_written_in(&root, "dev-a", &weekly, &after, 2_000, &stocks).unwrap();
+        assert_eq!(stamp, Some(2_000), "its turn written at the moment it was done");
+        assert_eq!(used("batch-water"), vec![(2_000, Qty::whole(2))], "one Used line of 2 at the turn's stamp");
+        assert_eq!(stock(), Qty::whole(8));
+        assert_eq!(TURNS.lock().unwrap().get("batch-water"), Some(&2_000), "« Change… » knows the turn");
+        // Another task of the batch, which uses nothing: nothing written.
+        let other = Task { uid: "batch-other".into(), title: "Call the bank".into(), ..Task::default() };
+        assert_eq!(turn_written_in(&root, "dev-a", &other, &Task { status: Status::Completed, ..other.clone() }, 2_000, &stocks).unwrap(), None);
+        assert!(used("batch-other").is_empty());
+        // The batch's Undo: the turn said again at 0, the stock as it was.
+        turn_taken_back_in(&root, "dev-a", "batch-water", 2_000, 2_100).unwrap();
+        assert_eq!(used("batch-water"), vec![(2_000, Qty::ZERO)]);
+        assert_eq!(stock(), Qty::whole(10));
+        assert!(!TURNS.lock().unwrap().contains_key("batch-water"), "« Change… » forgets it");
+        // The batch's Done calls it for every task it changed, and its Undo takes the turns back.
+        let batch = include_str!("batch.rs").split("#[cfg(test)]").next().unwrap();
+        let run = batch.split("fn run(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(run.contains("supplies_used(&before.tasks, &changed)") && run.contains("Some(\"completed\")"), "{run}");
+        let undo = run.split("mail::offer_back(").nth(1).unwrap();
+        assert!(undo.contains("crate::supplies::turn_taken_back(uid, *stamp)"), "{undo}");
+        assert!(batch.split("fn supplies_used(").nth(1).unwrap().contains("crate::supplies::finished_turn(was, after.as_ref())"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

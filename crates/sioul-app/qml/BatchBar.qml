@@ -45,6 +45,12 @@ ColumnLayout {
     readonly property bool folded: bar.inHead && acts.wanted > bar.room
 
     readonly property bool any: bar.things.length > 0
+    // An act asked and not answered yet (made off the window's thread, `actOff` "batch"): no second one.
+    property bool acting: false
+    readonly property bool ready: bar.any && !bar.acting
+    readonly property ActsOff acts: ActsOff {
+        sioul: bar.sioul
+    }
     readonly property bool hasTasks: bar.any ? bar.things.some(t => t.thing === "task") : bar.offers !== "events"
     readonly property bool hasEvents: bar.any ? bar.things.some(t => t.thing === "event") : bar.offers !== "tasks"
 
@@ -56,10 +62,20 @@ ColumnLayout {
     spacing: 4
     visible: bar.any || bar.selecting || bar.leftOut.length > 0
 
-    // One act on everything selected; what it left out kept to be said.
+    // One act on everything selected, made off the window's thread (`actOff` "batch", data-loss
+    // brief 3: it reads and writes every file selected); what it left out kept to be said.
     function change(asked) {
-        const text = bar.sioul.changeThings(JSON.stringify(bar.things.map(t => ({ thing: t.thing, key: t.key, uid: t.uid }))), JSON.stringify(asked))
-        const answer = text ? JSON.parse(text) : {}
+        if (bar.acting)
+            return
+        const things = bar.things.map(t => ({ thing: t.thing, key: t.key, uid: t.uid }))
+        bar.acting = true
+        bar.acts.act("batch", { things: things, asked: asked }, () => bar.sioul.changeThings(JSON.stringify(things), JSON.stringify(asked)), answer => {
+            bar.acting = false
+            bar.answered(answer)
+        })
+    }
+
+    function answered(answer) {
         if (answer.error)
             bar.sioul.status = answer.error
         else if (answer.said)
@@ -104,7 +120,7 @@ ColumnLayout {
 
             objectName: "batchProject"
             visible: projectAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-project") + " ▾"
             onClicked: projectMenu.popup()
 
@@ -134,7 +150,7 @@ ColumnLayout {
 
             objectName: "batchKind"
             visible: kindAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-kind") + " ▾"
             onClicked: kindMenu.popup()
 
@@ -165,7 +181,7 @@ ColumnLayout {
 
             objectName: "batchArea"
             visible: areaAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-area") + " ▾"
             onClicked: areaMenu.popup()
 
@@ -196,7 +212,7 @@ ColumnLayout {
 
             objectName: "batchCategory"
             visible: categoryAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-category") + " ▾"
             onClicked: categoryMenu.popup()
 
@@ -226,7 +242,7 @@ ColumnLayout {
 
             objectName: "batchDate"
             visible: dateAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-date")
             onClicked: datePopup.open()
 
@@ -283,7 +299,7 @@ ColumnLayout {
 
             objectName: "batchStatus"
             visible: statusAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-status") + " ▾"
             onClicked: statusMenu.popup()
 
@@ -323,7 +339,7 @@ ColumnLayout {
 
             objectName: "batchList"
             visible: listAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text(bar.hasEvents ? "batch-list" : "task-field-list") + " ▾"
             onClicked: listMenu.popup()
 
@@ -353,7 +369,7 @@ ColumnLayout {
 
             objectName: "batchDone"
             visible: doneAct.offered
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-done")
             Accessible.name: bar.sioul.text("batch-done")
             // Beside ⋮ on a short line: its icon alone.
@@ -371,7 +387,7 @@ ColumnLayout {
 
             objectName: "batchPrepare"
             visible: false
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-prepare")
             onClicked: bar.prepare(bar.things.map(t => t.thing === "task" ? "sioul:task/" + t.uid : "sioul:event/" + t.uid))
         }
@@ -382,7 +398,7 @@ ColumnLayout {
 
             objectName: "batchDelete"
             visible: deleteAct.offered && !bar.folded
-            enabled: bar.any
+            enabled: bar.ready
             text: bar.sioul.text("batch-delete")
             icon.name: "edit-delete"
             onClicked: bar.change({ delete: true })
