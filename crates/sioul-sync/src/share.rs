@@ -9296,9 +9296,9 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // The others' changes, written into the files: notes and papers taken out
     // first, so that a file renamed by its case comes in the same exchange.
     _stage = sioul_core::stages::enter("share: their changes written");
-    // A test's press made between this exchange's look and its writes (`tests::BEFORE_WRITING`).
+    // A test's press made between this exchange's look and its writes (`tests::PRESS_BEFORE_WRITES`).
     #[cfg(test)]
-    if let Some(press) = tests::BEFORE_WRITING.with(|hook| hook.borrow_mut().take()) {
+    if let Some(press) = tests::PRESS_BEFORE_WRITES.with(|hook| hook.borrow_mut().take()) {
         press();
     }
     let mut by_file: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
@@ -13792,7 +13792,7 @@ mod tests {
         pub(super) static STOP_AFTER_MOVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         /// Run once by this thread's next exchange between its look and its writes: a press
         /// made while an exchange runs (review 95 D-1).
-        pub(super) static BEFORE_WRITING: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+        pub(super) static PRESS_BEFORE_WRITES: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
     }
 
     /// A computer of its own: its folders, its name, its memory.

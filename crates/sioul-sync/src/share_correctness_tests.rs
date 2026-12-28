@@ -2220,13 +2220,13 @@ fn a_press_made_while_the_rebuild_exchange_runs_is_never_written_over() {
     std::fs::write(&path, "[2026-10-07\n").unwrap();
     assert!(matches!(set_aside_days(&a, None), Ok(SetAside::Moved(_))));
     let pressed = path.clone();
-    super::tests::BEFORE_WRITING.with(|hook| {
+    super::tests::PRESS_BEFORE_WRITES.with(|hook| {
         *hook.borrow_mut() = Some(Box::new(move || {
             Days::change_file(&pressed, day(TODAY), |days| days.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())).unwrap();
         }));
     });
     a.exchange(&folder, &key, NOW + 4 * MINUTE);
-    assert!(super::tests::BEFORE_WRITING.with(|hook| hook.borrow().is_none()), "the press made between the look and the writes");
+    assert!(super::tests::PRESS_BEFORE_WRITES.with(|hook| hook.borrow().is_none()), "the press made between the look and the writes");
     assert_eq!(at_of(&a, "2026-10-07", "meal:1").as_deref(), Some("12:00"), "never written over by the older record");
     a.exchange(&folder, &key, NOW + 5 * MINUTE);
     b.exchange(&folder, &key, NOW + 6 * MINUTE);
