@@ -261,7 +261,11 @@ pub enum Call<'a> {
     /// (an invoice's). The only call given PUT and DELETE (`Grants::for_call`);
     /// made only for an act the offer names, once the person let Sioul write
     /// to that service. Its reply is a refresh's, holding what changed.
-    Act { act: &'a str, invoice: &'a str },
+    /// `allowed`: the person's switch for this extension, `[extensions.writes]`
+    /// in the shared settings (`Config::extensions.writes`), read by the
+    /// caller: off, `run` refuses the act before anything runs (review
+    /// R-MONEY-7). Never sent to the extension.
+    Act { act: &'a str, invoice: &'a str, allowed: bool },
 }
 
 /// Why a refresh runs (`Call::Refresh::asked`).
@@ -307,7 +311,7 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             }
             object
         }
-        Call::Act { act, invoice } => serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": lang, "act": act, "invoice": invoice }),
+        Call::Act { act, invoice, .. } => serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": lang, "act": act, "invoice": invoice }),
     };
     text.to_string()
 }
@@ -319,6 +323,22 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
 /// ends the call calmly (`Stop::Panicked`), said in its log with where it
 /// happened; its services, gone with it, come back fresh, without a page to show.
 pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outcome, Real) {
+    // An act the person has not let it make (`[extensions.writes]` off), or one the offer does
+    // not name, is never run: refused before its file is read, nothing sent.
+    if let Call::Act { act, allowed, .. } = call {
+        let refused = if !allowed {
+            Some(format!("the act {act}, which the person has not let it make"))
+        } else if !offer.acts.iter().any(|a| a == act) {
+            Some(format!("the act {act}, which its manifest does not offer"))
+        } else {
+            None
+        };
+        if let Some(why) = refused {
+            let stop = engine::Stop::AsksMore(why);
+            let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
+            return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, services);
+        }
+    }
     let file = match checked_file(offer) {
         Ok(file) => file,
         Err(why) => {
@@ -329,14 +349,6 @@ pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outc
         }
     };
     let may_sign_in = matches!(call, Call::SignIn { .. });
-    // An act the offer does not name is never run: nothing sent.
-    if let Call::Act { act, .. } = call
-        && !offer.acts.iter().any(|a| a == act)
-    {
-        let stop = engine::Stop::AsksMore(format!("the act {act}, which its manifest does not offer"));
-        let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
-        return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, services);
-    }
     let acting = matches!(call, Call::Act { .. });
     let (id, text) = (services.id.clone(), call_text(call, french));
     // PUT and DELETE in an act's call alone; an extension that offers acts reads alone otherwise.

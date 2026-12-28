@@ -357,8 +357,31 @@ fn put_and_delete_go_only_in_an_act_s_call() {
     assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
     assert!(stand.asked.is_empty());
     // The act's call as the extension reads it.
-    let text: serde_json::Value = serde_json::from_str(&call_text(Call::Act { act: "finalize", invoice: "1001" }, true)).unwrap();
-    assert_eq!(text, serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": "fr", "act": "finalize", "invoice": "1001" }));
+    let text: serde_json::Value = serde_json::from_str(&call_text(Call::Act { act: "finalize", invoice: "1001", allowed: true }, true)).unwrap();
+    assert_eq!(text, serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "act", "lang": "fr", "act": "finalize", "invoice": "1001" }), "the person's switch is never sent");
+}
+
+/// The person's switch holds every act (review R-MONEY-7, 28 December 2026):
+/// with `[extensions.writes]` off for the extension, an act its offer names
+/// is refused before its file is read, nothing sent; with it on, an act the
+/// offer does not name is still refused. Allowed and offered, the call goes
+/// on to the file (none is installed here: it then stops as not read).
+#[test]
+fn an_act_is_refused_while_the_person_s_switch_is_off() {
+    let text = format!(
+        "format = 1\nserial = 1\n[[extension]]\nid = \"ledger-acts\"\nversion = \"1\"\ninterface = 1\nname = {{ en = \"L\" }}\nabout = {{ en = \"L\" }}\nbrings = [\"invoices\"]\nhosts = [\"api.example.org\"]\nmethods = [\"GET\", \"POST\", \"PUT\", \"DELETE\"]\nacts = [\"finalize\", \"delete\"]\nfile = \"l.wasm\"\nsha256 = \"{}\"\n",
+        "0".repeat(64)
+    );
+    let offer = manifest::parse(&text).unwrap().offers.remove(0);
+    assert_eq!(offer.acts, ["finalize", "delete"]);
+    let ran = |act: &str, allowed: bool| run(&offer, Call::Act { act, invoice: "1001", allowed }, false, Real::new(&offer.id, None)).0;
+    for act in ["finalize", "delete"] {
+        let outcome = ran(act, false);
+        assert!(matches!(&outcome.reply, Err(Stop::AsksMore(why)) if why.contains("has not let it make")), "{act}: {:?}", outcome.reply);
+        assert_eq!(outcome.log.len(), 1, "one line of Sioul's, nothing of the extension's");
+    }
+    assert!(matches!(ran("send", true).reply, Err(Stop::AsksMore(why)) if why.contains("does not offer")));
+    assert!(matches!(ran("finalize", true).reply, Err(Stop::NotRead(_))), "past both refusals, to the file");
 }
 
 #[test]
