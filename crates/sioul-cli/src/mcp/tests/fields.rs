@@ -396,6 +396,10 @@ fn a_task_s_window_is_read_and_written_through_mcp() {
 fn a_task_s_meal_is_read_and_written_through_mcp() {
     let _home = super::home_lock();
     home();
+    // The usual three meals, whatever another test left in the health file.
+    let health = sioul_core::health::Health::default_path();
+    std::fs::create_dir_all(health.parent().unwrap()).unwrap();
+    std::fs::write(&health, "[needs]\nmeals_on = true\n").unwrap();
     let mut server = server();
     let added = call(&mut server, "add_task", json!({ "title": "Zz meal, gratin", "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }));
     assert_eq!(added["isError"], false, "{added}");
@@ -440,7 +444,7 @@ fn a_task_s_meal_is_read_and_written_through_mcp() {
     assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal_on": "2099-11-24" } }))["isError"], true);
     let text = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&uid)).unwrap()).join("\n");
     assert!(!text.contains("sioul:need/") && !text.contains("X-SIOUL-ANCHOR"), "{text}");
-    for gone in [task_file(&uid), task_file(&cook), task_file(&prepared)] {
+    for gone in [task_file(&uid), task_file(&cook), task_file(&prepared), health] {
         let _ = std::fs::remove_file(gone);
     }
 }
