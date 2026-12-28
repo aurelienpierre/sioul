@@ -161,7 +161,8 @@ pub(crate) fn start(hours: &crate::hours::Hours) {
                     hours.beats().restarted();
                 }
                 let due = beats::kept(&share_dir()).at;
-                if beat::beat_due((due > 0).then_some(due), now, beat::COMPUTER_EVERY, 0) || hours.beats().owed() {
+                // The next look comes a minute on: a beat now when that one would be past the five minutes.
+                if beat::beat_due((due > 0).then_some(due), now, beat::COMPUTER_EVERY, 60) || hours.beats().owed() {
                     hours.beats().beat(beat::ON);
                 }
             }
@@ -222,16 +223,14 @@ fn read_others() {
     let share = share_dir();
     let held = beats::heard_now(&share);
     let seen = beats::clock_now().now;
-    let mut read: Vec<(sioul_core::beat::Beat, Option<sioul_core::beat::ServerAge>)> = beats::read_folder(&folder, &key).into_iter().map(|b| (b, None)).collect();
+    let folder_copies = beats::read_folder(&folder, &key);
     let server = crate::share::beat_by_server(&folder);
     let mut proof = (!server).then_some(beat::Proof::Read);
+    let mut listed = Vec::new();
     if server && let Some((login, base)) = crate::share::beat_login() {
         match beats::list(&login, &base, &key, &held.peers, &seen) {
-            Ok(listed) => {
-                // The server's copies first: a folder's copy of the same beat takes nothing from them.
-                let mut both = listed;
-                both.append(&mut read);
-                read = both;
+            Ok(beats) => {
+                listed = beats;
                 proof = Some(beat::Proof::Read);
             }
             Err(e) => eprintln!("sioul-beat: listing stopped: {e}"),
@@ -239,9 +238,20 @@ fn read_others() {
     }
     if proof.is_none() {
         // The client brought a beat newer than the one held: this computer's own, or another's.
-        let newer = read.iter().any(|(b, _)| held.peers.get(&b.id).is_some_and(|h| b.seq > h.beat.seq) || (b.id == id && b.seq > beats::kept(&share).read_back));
+        let newer = folder_copies.iter().any(|b| held.peers.get(&b.id).is_some_and(|h| b.seq > h.beat.seq) || (b.id == id && b.seq > beats::kept(&share).read_back));
         proof = newer.then_some(beat::Proof::Client);
     }
+    // Reading the server, a folder's copy older than the one held is the desktop client
+    // behind it, never the device going back: left out. Then one beat per device, the newest,
+    // the server's on a tie (its age known there).
+    let folder_copies = folder_copies.into_iter().filter(|b| !server || held.peers.get(&b.id).is_none_or(|h| !matches!(beat::take(Some(&h.beat), b), beat::Take::Ignored { .. })));
+    let mut newest: std::collections::BTreeMap<String, (sioul_core::beat::Beat, Option<sioul_core::beat::ServerAge>)> = std::collections::BTreeMap::new();
+    for (b, age) in listed.into_iter().chain(folder_copies.map(|b| (b, None))) {
+        if newest.get(&b.id).is_none_or(|(h, _)| (b.seq, b.at) > (h.seq, h.at)) {
+            newest.insert(b.id.clone(), (b, age));
+        }
+    }
+    let read: Vec<(sioul_core::beat::Beat, Option<sioul_core::beat::ServerAge>)> = newest.into_values().collect();
     let stamps: Vec<sioul_core::beat::Beat> = read.iter().map(|(b, _)| b.clone()).collect();
     if let Err(e) = beats::note_read(&share, &id, read, &seen, proof) {
         eprintln!("sioul: beat: {e}");
