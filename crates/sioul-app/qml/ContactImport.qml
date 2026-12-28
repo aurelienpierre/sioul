@@ -30,6 +30,8 @@ SafeDialog {
     required property var theme
     // The import's step (`contactsImport`): {step, line, kind, name, columns, fields, books, homes, broken, kept, export, more, count}.
     readonly property var state: dialog.sioul.contactsImport ? JSON.parse(dialog.sioul.contactsImport) : ({ step: "closed" })
+    // Import pressed, its run not answered yet (`contactsImportRan`): pressed once.
+    property bool running: false
     // What was read (the first step), kept while the plan is asked.
     property var read: ({ columns: [], fields: [], books: [], homes: [] })
     // Each column's field, as chosen.
@@ -96,9 +98,16 @@ SafeDialog {
 
     Connections {
         target: dialog.sioul
+        ignoreUnknownSignals: true
 
         function onContactsImportChanged() {
+            dialog.running = false
             dialog.follow()
+        }
+        // The run asked answered: started (the dialog closed meanwhile), or why not, said in
+        // the status line by Rust; Import pressable again.
+        function onContactsImportRan(problem) {
+            dialog.running = false
         }
     }
 
@@ -469,11 +478,15 @@ SafeDialog {
         theme: dialog.theme
         mainName: "importGo"
         mainText: dialog.sioul.text("import-go")
-        mainEnabled: dialog.state.step === "planned" && !dialog.edited && (dialog.state.count || 0) > 0
+        mainEnabled: dialog.state.step === "planned" && !dialog.edited && (dialog.state.count || 0) > 0 && !dialog.running
         onAccepted: {
+            // Made off the window's thread: Import waits for its answer (`contactsImportRan`).
+            dialog.running = true
             const problem = dialog.sioul.runContactsImport()
-            if (problem !== "")
+            if (problem !== "") {
+                dialog.running = false
                 dialog.sioul.status = problem
+            }
         }
         onRejected: dialog.reject()
 

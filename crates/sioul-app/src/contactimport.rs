@@ -490,17 +490,47 @@ pub(crate) fn plan(qt: &QtThread, shared: &Arc<Shared>, text: &str) {
     });
 }
 
-/// The import planned, run as one batch: a new book made first, the columns
-/// kept under their name. "" once started, else why not.
+/// The import planned, run as one batch: taken here, in memory (a second
+/// press finds nothing to run), then made on a thread of its own (a new book
+/// made first, on the server too, the columns kept under their name, the
+/// batch started), never on the window's thread; `contacts_import_ran` says
+/// how it went, a problem said in the status line too. "" once asked, else
+/// why not.
 pub(crate) fn run(qt: &QtThread, shared: &Arc<Shared>) -> String {
-    let planned = SHOWN.lock().ok().and_then(|mut kept| kept.as_mut().and_then(|f| f.planned.take()));
-    let Some(Planned { imported, target, keep }) = planned else { return tr().text("import-gone", None) };
+    let planned = SHOWN.lock().ok().and_then(|mut kept| kept.as_mut().and_then(|f| f.planned.take().map(|p| (f.name.clone(), p))));
+    let Some((file, planned)) = planned else { return tr().text("import-gone", None) };
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("contact-import", move || {
+        let problem = run_planned(&qt, &shared, &file, planned);
+        if !problem.is_empty() {
+            crate::backend::set_status(&qt, problem.clone());
+        }
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().contacts_import_ran(QString::from(&problem)));
+    });
+    String::new()
+}
+
+/// `run`'s work, on its thread: "" once the batch started, else why not. A
+/// book that could not be made gives the plan back to the file still shown
+/// (`file`), so that Import can be pressed again.
+fn run_planned(qt: &QtThread, shared: &Arc<Shared>, file: &str, planned: Planned) -> String {
+    let new_book = match &planned.target {
+        Target::New { account, name } => Some((account.clone(), name.clone())),
+        Target::Book => None,
+    };
+    let made = match new_book {
+        Some((account, name)) => match sioul_core::addressbooks::make(&load_config(), &account, &name, tr()) {
+            Ok(made) => Some(made),
+            Err(problem) => {
+                give_back(file, planned);
+                return problem;
+            }
+        },
+        None => None,
+    };
+    let Planned { imported, keep, .. } = planned;
     let mut steps = imported.plan.steps;
-    if let Target::New { account, name } = &target {
-        let made = match sioul_core::addressbooks::make(&load_config(), account, name, tr()) {
-            Ok(made) => made,
-            Err(problem) => return problem,
-        };
+    if let Some(made) = made {
         // Its cards' places, in the book made now.
         for (_, step) in steps.iter_mut() {
             if let sioul_core::contactbatch::Step::Write { path, before: None, .. } = step {
@@ -519,9 +549,18 @@ pub(crate) fn run(qt: &QtThread, shared: &Arc<Shared>) -> String {
     }
     shown(qt, serde_json::json!({ "step": "closed" }));
     let started = crate::contactbatch::start(qt, shared, "import", steps, None, Box::new(|_: &sioul_core::contactbatch::Outcome| String::new()));
-    let qt = qt.clone();
     let _ = qt.queue(crate::outside::take);
     started
+}
+
+/// A plan taken for its run handed back to the file it was made for, while
+/// that file is still the one shown and holds no other plan.
+fn give_back(file: &str, planned: Planned) {
+    if let Ok(mut kept) = SHOWN.lock()
+        && let Some(shown_now) = kept.as_mut().filter(|f| f.name == file && f.planned.is_none())
+    {
+        shown_now.planned = Some(planned);
+    }
 }
 
 /// The file shown set aside, nothing written; the next one waiting shown.
@@ -536,6 +575,29 @@ pub(crate) fn close(qt: &QtThread) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Implementer 98's leftover: Import's run takes its plan in memory alone on the window's
+    /// thread; the book made (on the server too), the columns kept and the batch started are
+    /// on a thread of their own, the answer said by `contacts_import_ran`, a problem in the
+    /// status line too; a book that could not be made gives the plan back to its file.
+    #[test]
+    fn the_import_s_run_is_made_off_the_window_s_thread() {
+        let source = include_str!("contactimport.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n}\n").next().unwrap().to_string();
+        let run = body("pub(crate) fn run(qt: &QtThread");
+        let spawned = run.find("crate::spawn_named(\"contact-import\"").expect("a thread of its own");
+        assert!(run.find("f.planned.take()").unwrap() < spawned, "the plan taken in memory first");
+        for io in ["addressbooks::make(", "Mappings::keep(", "contactbatch::start(", "load_config("] {
+            assert!(!run[..spawned].contains(io), "{io} on the window's thread");
+        }
+        assert!(run[spawned..].contains("run_planned(&qt, &shared, &file, planned)") && run[spawned..].contains("set_status(&qt, problem.clone())") && run[spawned..].contains("contacts_import_ran("), "{run}");
+        let planned = body("fn run_planned(");
+        assert!(planned.contains("addressbooks::make(") && planned.contains("give_back(file, planned);"), "{planned}");
+        let back = body("fn give_back(");
+        assert!(back.contains("f.name == file && f.planned.is_none()"), "only to the file still shown, never over another plan");
+        let dialog = include_str!("../qml/ContactImport.qml");
+        assert!(dialog.contains("function onContactsImportRan(problem)") && dialog.contains("&& !dialog.running"), "Import waits for its answer");
+    }
 
     /// A file handed to a running Sioul (`sioul-app contacts.vcf`, or another
     /// Sioul's hand-over) waits for the window under a name of its own, its

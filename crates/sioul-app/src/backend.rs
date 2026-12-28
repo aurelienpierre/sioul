@@ -816,7 +816,8 @@ pub mod qobject {
         #[qinvokable]
         fn plan_contacts_import(self: Pin<&mut Sioul>, asked: &QString);
 
-        /// The import planned, run as one batch; "" once started, else why not.
+        /// The import planned, run as one batch off the window's thread
+        /// (`contacts_import_ran` says how it went); "" once asked, else why not.
         #[qinvokable]
         fn run_contacts_import(self: Pin<&mut Sioul>) -> QString;
 
@@ -4408,6 +4409,11 @@ pub mod qobject {
         /// A note asked by `make_note` made: its token, its path ("" when it was not made).
         #[qsignal]
         fn note_made(self: Pin<&mut Sioul>, token: QString, path: QString);
+
+        /// The contacts' import asked by `run_contacts_import` started ("") or why not (said in
+        /// the status line too).
+        #[qsignal]
+        fn contacts_import_ran(self: Pin<&mut Sioul>, problem: QString);
 
         /// A calls' action asked by `calls_act` made: its token, its answer ({said, url, shared}).
         #[qsignal]
