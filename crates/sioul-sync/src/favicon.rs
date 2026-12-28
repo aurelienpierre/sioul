@@ -16,7 +16,10 @@
 //! `/favicon.ico` with their home page or a sign-in page: that page is then
 //! read for the icons it names, as the site's own page is. Redirects are
 //! followed here, one at a time, so that the icons a page names are read
-//! against the address it was finally served from.
+//! against the address it was finally served from. Over HTTPS alone, at
+//! each redirect too: until 28 December 2026 a sender's domain that gave
+//! nothing over HTTPS was asked over plain HTTP, its name in clear on the
+//! network.
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
@@ -79,9 +82,6 @@ enum Miss {
 trait Web {
     /// The answer to a GET of `url`, its body up to `limit` bytes.
     fn get(&self, url: &str, accept: &str, limit: u64) -> Result<Raw, Miss>;
-    /// Whether `host` may be asked over plain HTTP: a name of the public
-    /// Internet, never a device of your network.
-    fn public(&self, host: &str) -> bool;
 }
 
 /// A host that does not answer is given this long to connect, its whole
@@ -89,17 +89,15 @@ trait Web {
 const CONNECT: Duration = Duration::from_secs(4);
 const WHOLE: Duration = Duration::from_secs(10);
 
-/// The network. Redirects are followed by `follow`, so that each step is
-/// checked: HTTPS always; plain HTTP only where `follow` allows it.
+/// The network, over HTTPS alone. Redirects are followed by `follow`, so
+/// that each step is checked.
 struct Net {
-    https: ureq::Agent,
-    plain: ureq::Agent,
+    agent: ureq::Agent,
 }
 
 impl Net {
     fn new() -> Net {
-        let agent = |https_only: bool| -> ureq::Agent { crate::http::agent(Said::new("icons"), Policy::new().timeout_global(Some(WHOLE)).timeout_connect(Some(CONNECT)).http_status_as_error(false).max_redirects(0).https_only(https_only)) };
-        Net { https: agent(true), plain: agent(false) }
+        Net { agent: crate::http::agent(Said::new("icons"), Policy::new().timeout_global(Some(WHOLE)).timeout_connect(Some(CONNECT)).http_status_as_error(false).max_redirects(0).https_only(true)) }
     }
 }
 
@@ -114,29 +112,12 @@ fn miss(error: &ureq::Error) -> Miss {
 
 impl Web for Net {
     fn get(&self, url: &str, accept: &str, limit: u64) -> Result<Raw, Miss> {
-        let agent = if url.starts_with("https://") { &self.https } else { &self.plain };
-        let mut answer = agent.get(url).header("User-Agent", AGENT).header("Accept", accept).header("Accept-Language", "en;q=0.8, *;q=0.5").call().map_err(|e| miss(&e))?;
+        let mut answer = self.agent.get(url).header("User-Agent", AGENT).header("Accept", accept).header("Accept-Language", "en;q=0.8, *;q=0.5").call().map_err(|e| miss(&e))?;
         let header = |name: &str| answer.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
         let (location, content_type) = (header("location"), header("content-type").unwrap_or_default());
         let status = answer.status().as_u16();
         let body = if (200..300).contains(&status) { answer.body_mut().with_config().limit(limit).read_to_vec().map_err(|e| miss(&e))? } else { Vec::new() };
         Ok(Raw { status, location, content_type, body })
-    }
-
-    /// Not an address of a device (`192.168.1.1`, `[::1]`), nor a name of
-    /// your network (`router.lan`, `nas.local`), nor a name that leads to one.
-    fn public(&self, host: &str) -> bool {
-        use std::net::{IpAddr, ToSocketAddrs};
-        if !public_name(host) {
-            return false;
-        }
-        let Ok(addresses) = (host, 80).to_socket_addrs() else { return false };
-        let addresses: Vec<IpAddr> = addresses.map(|a| a.ip()).collect();
-        !addresses.is_empty()
-            && addresses.iter().all(|ip| match ip {
-                IpAddr::V4(v4) => !(v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified() || v4.is_broadcast() || v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1])),
-                IpAddr::V6(v6) => !(v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00 || (v6.segments()[0] & 0xffc0) == 0xfe80),
-            })
     }
 }
 
@@ -159,26 +140,21 @@ fn host_of(url: &str) -> String {
 struct Search {
     /// The icons' addresses asked, at most `ASKS`.
     asked: Vec<String>,
-    /// Hosts that did not answer in time: never asked again in this search,
-    /// over HTTPS or plain HTTP (a host that does not answer costs its
-    /// connection's time once, not once per address).
+    /// Hosts that did not answer in time: never asked again in this search
+    /// (a host that does not answer costs its connection's time once, not
+    /// once per address).
     late: Vec<String>,
-    /// Some address answered over HTTPS, whatever it said: plain HTTP is
-    /// then not asked.
-    https_answered: bool,
     /// The hosts the pages asked were finally served from, after their redirects.
     reached: Vec<String>,
 }
 
 /// `url` asked, its redirects followed one at a time: the final address and
-/// its answer. HTTPS always; plain HTTP only when `plain` allows it and the
-/// host is public (`Web::public`), at the first step as at any redirect.
-fn follow(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64, plain: bool) -> Option<(String, Raw)> {
+/// its answer. HTTPS alone, at the first step as at any redirect.
+fn follow(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64) -> Option<(String, Raw)> {
     let mut url = url.to_string();
     for _ in 0..=REDIRECTS {
         let host = host_of(&url);
-        let allowed = url.starts_with("https://") || (plain && url.starts_with("http://") && web.public(&host));
-        if !allowed || search.late.contains(&host) {
+        if !url.starts_with("https://") || search.late.contains(&host) {
             return None;
         }
         let raw = match web.get(&url, accept, limit) {
@@ -189,7 +165,6 @@ fn follow(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u6
             }
             Err(Miss::Failed(_)) => return None,
         };
-        search.https_answered |= url.starts_with("https://");
         if matches!(raw.status, 301 | 302 | 303 | 307 | 308)
             && let Some(to) = raw.location.as_deref()
         {
@@ -215,8 +190,8 @@ fn is_html(raw: &Raw) -> bool {
 
 /// `url`'s answer: an icon when its bytes are one and it does not say it is
 /// HTML; a page when it is HTML; nothing else.
-fn ask(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64, plain: bool) -> Option<Found> {
-    let (at, raw) = follow(web, search, url, accept, limit, plain)?;
+fn ask(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64) -> Option<Found> {
+    let (at, raw) = follow(web, search, url, accept, limit)?;
     if !(200..300).contains(&raw.status) {
         // A page that refuses (a site's guard against programs, a 403) still
         // says where its redirects led: its `/favicon.ico` is asked there
@@ -352,9 +327,9 @@ fn icons_of(base: &str, html: &str) -> (Vec<String>, Vec<String>) {
 /// where it was asked), SVG last. An icon address that answers with a page
 /// has that page read too. A page that no one answers is passed by. An icon
 /// is taken only as a picture the window can show (`fit`): else the next.
-fn find(web: &dyn Web, search: &mut Search, pages: &[String], plain: bool) -> Option<(Vec<u8>, &'static str)> {
+fn find(web: &dyn Web, search: &mut Search, pages: &[String]) -> Option<(Vec<u8>, &'static str)> {
     for page in pages {
-        let Some(Found::Page(base, html)) = ask(web, search, page, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", PAGE, plain) else { continue };
+        let Some(Found::Page(base, html)) = ask(web, search, page, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", PAGE) else { continue };
         let reached = host_of(&base);
         if !search.reached.contains(&reached) {
             search.reached.push(reached);
@@ -369,7 +344,7 @@ fn find(web: &dyn Web, search: &mut Search, pages: &[String], plain: bool) -> Op
                 continue;
             }
             search.asked.push(url.clone());
-            match ask(web, search, &url, "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", LARGEST, plain) {
+            match ask(web, search, &url, "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", LARGEST) {
                 Some(Found::Icon(bytes, kind)) => {
                     if let Some(shown) = fit(bytes, kind) {
                         return Some(shown);
@@ -389,7 +364,7 @@ fn find(web: &dyn Web, search: &mut Search, pages: &[String], plain: bool) -> Op
                 continue;
             }
             search.asked.push(url.clone());
-            if let Some(Found::Icon(bytes, kind)) = ask(web, search, &url, "image/svg+xml,image/*;q=0.8", LARGEST, plain)
+            if let Some(Found::Icon(bytes, kind)) = ask(web, search, &url, "image/svg+xml,image/*;q=0.8", LARGEST)
                 && let Some(shown) = fit(bytes, kind)
             {
                 return Some(shown);
@@ -433,25 +408,22 @@ fn fetch_with(web: &dyn Web, url: &str, dir: &Path) -> Result<PathBuf, String> {
     if host.is_empty() {
         return Err("no host".into());
     }
-    let (bytes, kind) = find(web, &mut Search::default(), &[url.to_string()], false).ok_or_else(|| format!("{host}: no icon"))?;
+    let (bytes, kind) = find(web, &mut Search::default(), &[url.to_string()]).ok_or_else(|| format!("{host}: no icon"))?;
     keep(dir, &host, bytes, kind)
 }
 
 /// The pages asked for a domain's icon, in order: `https://<domain>/`, then
-/// `https://www.<domain>/`; then the same over plain HTTP, as some small
-/// sites answer only there (the icon then fetched as that page names it).
-fn domain_pages(domain: &str) -> (Vec<String>, Vec<String>) {
-    let www = format!("www.{domain}");
-    (vec![format!("https://{domain}/"), format!("https://{www}/")], vec![format!("http://{domain}/"), format!("http://{www}/")])
+/// `https://www.<domain>/`.
+fn domain_pages(domain: &str) -> Vec<String> {
+    vec![format!("https://{domain}/"), format!("https://www.{domain}/")]
 }
 
 /// The icon of a sender's domain (`sioul_core::faces`), kept in `dir` under
 /// the domain's name whichever of its pages gave it; its file. The domain is
 /// asked over HTTPS first, with and without `www.`; then the main domain its
 /// pages' redirects led to (`example.email` leads to `email.example.com`:
-/// `example.com` is asked); then, only when
-/// nothing answered over HTTPS, over plain HTTP: only a public name, never a
-/// device of your network. A host that does not answer in time is not asked again.
+/// `example.com` is asked); never over plain HTTP. A host that does not
+/// answer in time is not asked again.
 pub fn fetch_domain(domain: &str, dir: &Path) -> Result<PathBuf, String> {
     fetch_domain_with(&Net::new(), domain, dir)
 }
@@ -461,9 +433,8 @@ fn fetch_domain_with(web: &dyn Web, domain: &str, dir: &Path) -> Result<PathBuf,
     if !public_name(&domain) || safe(&domain) != domain {
         return Err(format!("{domain}: not a site's name"));
     }
-    let (secure, plain) = domain_pages(&domain);
     let mut search = Search::default();
-    let found = find(web, &mut search, &secure, false)
+    let found = find(web, &mut search, &domain_pages(&domain))
         .or_else(|| {
             let own = sioul_core::spam::tokenize::registrable(&domain);
             let mut led: Vec<String> = Vec::new();
@@ -473,10 +444,9 @@ fn fetch_domain_with(web: &dyn Web, domain: &str, dir: &Path) -> Result<PathBuf,
                     led.push(main);
                 }
             }
-            let pages: Vec<String> = led.iter().flat_map(|main| domain_pages(main).0).collect();
-            find(web, &mut search, &pages, false)
-        })
-        .or_else(|| if search.https_answered { None } else { find(web, &mut search, &plain, true) });
+            let pages: Vec<String> = led.iter().flat_map(|main| domain_pages(main)).collect();
+            find(web, &mut search, &pages)
+        });
     let (bytes, kind) = found.ok_or_else(|| format!("{domain}: no icon"))?;
     keep(dir, &domain, bytes, kind)
 }
@@ -509,10 +479,6 @@ impl Web for Traced<'_> {
             Err(Miss::Failed(why)) => format!("{url} → ✗ {why} ({took} ms)"),
         });
         answer
-    }
-
-    fn public(&self, host: &str) -> bool {
-        self.web.public(host)
     }
 }
 
@@ -584,8 +550,6 @@ mod tests {
     #[derive(Default)]
     struct Sites {
         answers: std::collections::BTreeMap<String, Raw>,
-        /// Hosts that lead to a device of your network.
-        private: Vec<String>,
         /// Hosts that do not answer in time.
         late: Vec<String>,
         asked: std::cell::RefCell<Vec<String>>,
@@ -633,9 +597,6 @@ mod tests {
                 None => return Err(Miss::Failed("no such host".into())),
             };
             if u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit { Ok(raw) } else { Err(Miss::Failed("too long".into())) }
-        }
-        fn public(&self, host: &str) -> bool {
-            public_name(host) && !self.private.iter().any(|p| p == host)
         }
     }
 
@@ -739,32 +700,35 @@ mod tests {
         assert_eq!(path, dir.join("mobile-co.example.png"), "kept under the domain, not under www.");
         assert_eq!(kept_bytes(&path), b"\x89PNG-32");
         assert!(web.asked("https://mobile-co.example/"), "the domain itself first");
-        assert!(!web.asked("http://mobile-co.example/"), "plain HTTP only when HTTPS gave nothing");
+        assert!(!web.asked("http://mobile-co.example/"), "never over plain HTTP");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A small site that answers over plain HTTP only: its page is read
-    /// there, the icon fetched as the page names it. Never a device of your
-    /// network, and never for your sites' list, which stays on HTTPS.
+    /// Icons over HTTPS alone (until 28 December 2026 a sender's domain
+    /// that gave nothing over HTTPS was asked over plain HTTP, its name in
+    /// clear on the network): a small site that answers over plain HTTP
+    /// alone gives no icon, and nothing is asked over plain HTTP, at first
+    /// or at a redirect, for a sender's domain as for your sites. A name
+    /// that is no public site's is never asked at all.
     #[test]
-    fn plain_http_last_and_only_for_a_public_name() {
+    fn never_over_plain_http() {
         let dir = folder("http");
         let web = Sites::default()
             .page("http://club.example/", r#"<link rel="icon" href="http://club.example/wp-content/logo-colours-150x150.png" sizes="32x32">"#)
             .file("http://club.example/wp-content/logo-colours-150x150.png", "image/png", PNG);
-        assert_eq!(kept_bytes(&fetch_domain_with(&web, "club.example", &dir).unwrap()), PNG);
-        let order: Vec<String> = web.asked.borrow().iter().take(3).cloned().collect();
-        assert_eq!(order, ["https://club.example/", "https://www.club.example/", "http://club.example/"]);
+        assert!(fetch_domain_with(&web, "club.example", &dir).is_err());
+        assert_eq!(*web.asked.borrow(), ["https://club.example/", "https://www.club.example/"]);
+        assert!(cached(&dir, "club.example").is_none());
 
-        let web = Sites { private: vec!["box.example".into(), "www.box.example".into()], ..Sites::default() }.page("http://box.example/", r#"<link rel="icon" href="/i.png">"#).file("http://box.example/i.png", "image/png", PNG);
-        assert!(fetch_domain_with(&web, "box.example", &dir).is_err());
-        assert!(!web.asked("http://box.example/"), "a name that leads to a device of your network is never asked");
-        assert!(fetch_domain_with(&web, "192.168.1.1", &dir).is_err() && fetch_domain_with(&web, "router.lan", &dir).is_err());
-
-        // HTTPS that sends to plain HTTP: followed for a sender's domain's last round only, never for your sites.
+        // HTTPS that sends to plain HTTP: not followed, for a sender's domain as for your sites.
         let web = Sites::default().moved("https://shop.example/", "http://shop.example/home").page("http://shop.example/home", r#"<link rel="icon" href="/i.png">"#).file("http://shop.example/i.png", "image/png", PNG);
         assert!(fetch_with(&web, "https://shop.example/", &dir).is_err());
-        assert!(!web.asked("http://shop.example/home"));
+        assert!(fetch_domain_with(&web, "shop.example", &dir).is_err());
+        assert!(!web.asked.borrow().iter().any(|u| u.starts_with("http://")), "{:?}", web.asked.borrow());
+
+        let web = Sites::default();
+        assert!(fetch_domain_with(&web, "192.168.1.1", &dir).is_err() && fetch_domain_with(&web, "router.lan", &dir).is_err());
+        assert!(web.asked.borrow().is_empty(), "{:?}", web.asked.borrow());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -834,13 +798,12 @@ mod tests {
         let path = fetch_domain_with(&web, "qa-site.email", &dir).unwrap();
         assert_eq!(path, dir.join("qa-site.email.ico"), "kept under the sender's domain");
         assert_eq!(kept_bytes(&path), ico());
-        assert!(!web.asked("http://qa-site.email/"), "HTTPS answered: no plain HTTP");
+        assert!(!web.asked("http://qa-site.email/"), "never over plain HTTP");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A host that does not answer in time costs its wait once: neither its
-    /// other addresses nor plain HTTP ask it again, while `www.` is still
-    /// asked. Plain HTTP is asked only when nothing answered over HTTPS.
+    /// A host that does not answer in time costs its wait once: its other
+    /// addresses do not ask it again, while `www.` is still asked.
     #[test]
     fn a_late_host_is_asked_once() {
         let dir = folder("late");
@@ -850,13 +813,8 @@ mod tests {
 
         let web = Sites { late: vec!["mail.dead.example".into()], ..Sites::default() };
         assert!(fetch_domain_with(&web, "mail.dead.example", &dir).is_err());
-        assert_eq!(web.asked.borrow().iter().filter(|u| host_of(u) == "mail.dead.example").count(), 1, "not over plain HTTP either: {:?}", web.asked.borrow());
-        assert!(web.asked("http://www.mail.dead.example/"), "another host, still asked");
-
-        // HTTPS answered, if only with a 404: plain HTTP is never asked.
-        let web = Sites::default().status("https://plain-too.example/", 404).page("http://plain-too.example/", r#"<link rel="icon" href="/i.png">"#).file("http://plain-too.example/i.png", "image/png", PNG);
-        assert!(fetch_domain_with(&web, "plain-too.example", &dir).is_err());
-        assert!(!web.asked("http://plain-too.example/"));
+        assert_eq!(web.asked.borrow().iter().filter(|u| host_of(u) == "mail.dead.example").count(), 1, "{:?}", web.asked.borrow());
+        assert!(web.asked("https://www.mail.dead.example/"), "another host, still asked");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
