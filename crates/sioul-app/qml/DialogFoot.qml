@@ -59,6 +59,12 @@ Pane {
     // The two at the right, for a page's tests and pictures.
     readonly property alias mainButton: mainButton
     readonly property alias cancelButton: cancelButton
+    // Cancel and the main action side by side, as wide as their words.
+    readonly property real pairWidth: (cancelButton.visible ? cancelButton.implicitWidth : 0) + (mainButton.visible ? mainButton.implicitWidth : 0) + (cancelButton.visible && mainButton.visible ? foot.theme.labelGap : 0)
+    // Too narrow for the two side by side (a main action that names someone, a phone at 360
+    // points): Cancel goes on a line above the main action, both at the right, each at most as
+    // wide as the foot, never past its left edge (review 96 R96-1).
+    readonly property bool pairStacked: cancelButton.visible && mainButton.visible && foot.pairWidth > foot.availableWidth
     // Too narrow for one line: what is at the left goes above.
     readonly property bool stacked: asideRow.implicitWidth > 0 && asideRow.implicitWidth + foot.theme.gap + rightRow.implicitWidth > foot.availableWidth
     // Where the buttons start: under what went wrong, when something did.
@@ -97,18 +103,22 @@ Pane {
             y: foot.buttonsTop + (foot.stacked ? 0 : Math.round((parent.height - foot.buttonsTop - height) / 2))
             spacing: foot.theme.labelGap
         }
-        Row {
+        Grid {
             id: rightRow
 
             x: parent.width - width
             y: foot.buttonsTop + (foot.stacked ? asideRow.height + foot.theme.rowGap : Math.round((parent.height - foot.buttonsTop - height) / 2))
-            spacing: foot.theme.labelGap
+            columns: foot.pairStacked ? 1 : 2
+            columnSpacing: foot.theme.labelGap
+            rowSpacing: foot.theme.rowGap
+            horizontalItemAlignment: Grid.AlignRight
             layoutDirection: Qt.LeftToRight
 
             Button {
                 id: cancelButton
 
                 objectName: foot.cancelName
+                width: Math.min(implicitWidth, foot.availableWidth)
                 visible: foot.cancels
                 enabled: foot.cancelEnabled
                 highlighted: foot.cautious
@@ -116,11 +126,19 @@ Pane {
                 onClicked: foot.rejected()
                 Keys.onReturnPressed: foot.rejected()
                 Keys.onEnterPressed: foot.rejected()
+
+                // A finger's height on a touch screen (review 96 R96-5).
+                Binding on implicitHeight {
+                    when: foot.theme.touch
+                    value: 48
+                    restoreMode: Binding.RestoreBindingOrValue
+                }
             }
             Button {
                 id: mainButton
 
                 objectName: foot.mainName
+                width: Math.min(implicitWidth, foot.availableWidth)
                 visible: foot.mainText !== ""
                 enabled: foot.mainEnabled
                 highlighted: foot.mainAccent && !foot.cautious
@@ -128,6 +146,12 @@ Pane {
                 onClicked: foot.accepted()
                 Keys.onReturnPressed: foot.accepted()
                 Keys.onEnterPressed: foot.accepted()
+
+                Binding on implicitHeight {
+                    when: foot.theme.touch
+                    value: 48
+                    restoreMode: Binding.RestoreBindingOrValue
+                }
             }
         }
     }

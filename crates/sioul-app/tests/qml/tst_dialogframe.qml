@@ -5,7 +5,8 @@
 // DialogFoot's Cancel and main action, the main one filled and Cancel filled
 // instead before what cannot be undone (ConfirmDialog.qml); its buttons' names
 // a dialog keeps for its tests; what went wrong said above its buttons; Cancel
-// greyed while it cannot be pressed; Enter presses a focused button; the foot
+// greyed while it cannot be pressed; Enter presses a focused button; a long
+// main action puts Cancel on a line above it, at 360 points too; the foot
 // never closes its dialog by itself. DialogHead wraps a long title rather than
 // cutting it. A stand-in for Sioul. Run by tools/qml-test.sh.
 
@@ -79,6 +80,30 @@ Item {
         }
     }
 
+    Theme {
+        id: phoneTheme
+
+        compact: true
+        touch: true
+    }
+
+    // A main action that names someone, on a phone 360 points wide (review 96 R96-1).
+    SafeDialog {
+        id: narrow
+
+        parent: root
+        anchors.centerIn: parent
+        modal: true
+        width: 340
+
+        footer: DialogFoot {
+            sioul: mock
+            theme: phoneTheme
+            mainText: "Retirer Marie-Hélène Lefebvre-Dubois de la maison pour de bon"
+            cautious: true
+        }
+    }
+
     ConfirmDialog {
         id: question
 
@@ -112,6 +137,7 @@ Item {
 
         function cleanup() {
             form.close()
+            narrow.close()
             question.close()
             form.problem = ""
             form.saved = 0
@@ -173,6 +199,32 @@ Item {
             cancel.forceActiveFocus()
             keyClick(Qt.Key_Enter)
             compare(form.cancelled, 1, "and Cancel")
+        }
+
+        // Too long for the two side by side: Cancel on a line above the main action, both at the
+        // right, neither past the foot's left edge; a finger's height on a touch screen.
+        function test_a_long_main_action_puts_cancel_above_it() {
+            narrow.open()
+            tryVerify(() => narrow.opened)
+            waitForRendering(narrow.footer)
+            const foot = narrow.footer
+            const act = named(foot, "dialogMain")
+            const cancel = named(foot, "dialogCancel")
+            verify(foot.pairStacked, "stacked")
+            const actAt = act.mapToItem(foot, 0, 0)
+            const cancelAt = cancel.mapToItem(foot, 0, 0)
+            verify(actAt.x >= 0 && cancelAt.x >= 0, "inside the foot: the act at " + actAt.x + ", Cancel at " + cancelAt.x)
+            verify(actAt.x + act.width <= foot.width + 0.5 && cancelAt.x + cancel.width <= foot.width + 0.5, "not past its right edge")
+            verify(cancelAt.y + cancel.height <= actAt.y, "Cancel above the act")
+            verify(Math.abs(actAt.x + act.width - (cancelAt.x + cancel.width)) < 1, "both at the right")
+            compare(act.height, 48)
+            compare(cancel.height, 48)
+            verify(cancel.highlighted && !act.highlighted, "the accent where it was")
+            // Room enough again: side by side.
+            foot.mainText = "Retirer"
+            waitForRendering(foot)
+            verify(!foot.pairStacked)
+            verify(Math.abs(named(foot, "dialogCancel").mapToItem(foot, 0, 0).y - named(foot, "dialogMain").mapToItem(foot, 0, 0).y) < 1)
         }
 
         // A long title goes on to a second line on a phone, whole.
