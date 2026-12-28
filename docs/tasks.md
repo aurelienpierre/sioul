@@ -165,7 +165,7 @@ Decided on 15 December 2026 (the person's 18 points; research and sources: [rese
 - **Agents** ([mcp.md](mcp.md)): `look_up_hours` asks at their request, whatever the switch; every field of the hours through `get_contact` and `update_contact`.
 - **An older Sioul** keeps the new lines and parameters (its writer changes only its own lines; its hours form, saving changed hours, writes them as typed, dropping `X-SIOUL-UPDATED`, `X-SIOUL-REF` and `X-SIOUL-PAGE`, which the next refresh writes again), never runs the presets (phase 16), and ignores `[contacts] public_hours` and `[offices]`.
 - **Phase 2, not built**: closures for a day (an absolute date with `off`, typed or written by an agent); a copy of the département's records on the device.
-- **Not built** (phase 3 of the design): "Call back when open" from the calls' list; the hours in the agents' tools and the command line; a card in a read-only address book copied into one of yours (it says only that its hours cannot be written there).
+- **Not built** (phase 3 of the design): "Call back when open" from the calls' list; the hours in the command line (agents have `look_up_hours`, above); a card in a read-only address book copied into one of yours (it says only that its hours cannot be written there).
 
 ## Pinned to a time
 A task is pinned to a time by a **time block**: an event in a calendar, tied to the task both ways (`sioul_core::blocks`; the window's side, `crates/sioul-app/src/blocks.rs`).
