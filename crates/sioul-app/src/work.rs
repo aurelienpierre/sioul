@@ -7114,6 +7114,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(root.join(sioul_sync::history::ACCOUNTS));
     }
 
+    /// Regression (TODO 15cq, 28 December 2026): an item of a task's notes
+    /// holding French typography's narrow no-break spaces (« x » : y) keeps
+    /// them byte for byte through the card: typed and saved as the card saves
+    /// (`guarded_notes`, `tasks::apply`), then ticked, its box alone changes.
+    #[test]
+    fn a_checklist_line_keeps_its_narrow_spaces_through_the_card() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let (calendar, uid, notes) = ticking_task("Narrow spaces", "narrow-spaces");
+        let file = calendar.dir.join(format!("{uid}.ics"));
+        let zone = TimeZone::system();
+        let line = "\u{ab}\u{202f}x\u{202f}\u{bb}\u{202f}: y";
+        let typed = format!("{notes}\n- [ ] {line}");
+        let (saved, refused) = guarded_notes(&notes, Some(&notes), &typed, false);
+        assert_eq!((saved.as_str(), refused), (typed.as_str(), None));
+        let text = std::fs::read_to_string(&file).unwrap();
+        let edit = TaskEdit { notes: saved, ..TaskEdit::of(&tasks::task_of_text(&text, &zone).unwrap()) };
+        vdir::write_item(&file, &tasks::apply(&text, &edit, &zone, &Zoned::now()).unwrap()).unwrap();
+        assert_eq!(tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &zone).unwrap().notes, typed, "saved byte for byte");
+        // Ticked from the card: shown at once with its words, then written, its box alone changed.
+        let at = item_line(&typed, line);
+        let shown: serde_json::Value = serde_json::from_str(&ticked_json(&typed, at, "toggle")).unwrap();
+        assert_eq!(shown["words"].as_str(), Some(line), "{shown}");
+        let ticked = check_written(&shared, &uid, at, "done", line).unwrap().unwrap();
+        assert_eq!(ticked.words, line);
+        assert_eq!(tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &zone).unwrap().notes, format!("{notes}\n- [x] {line}"));
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
     /// A task's notes written from its card (read and edited in place, 14
     /// December 2026) are said with Undo (`save_said`, `notes_undo`). Undo's
     /// order gives back the notes the file held, its notes alone over the

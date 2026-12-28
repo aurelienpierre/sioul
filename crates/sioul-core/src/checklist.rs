@@ -413,9 +413,23 @@ pub struct Group {
     pub items: Vec<Entry>,
 }
 
-/// One line's words: no line break, no control character.
+/// One line's words: no line break, no control character. A run of ASCII
+/// spaces, tabs and line breaks (and the other line separators) becomes one
+/// space; every other space is typography and stays as typed: the narrow
+/// no-break space before « : ; ? ! » and inside « », the no-break space
+/// (TODO 15cq: `split_whitespace` ate them, so a list written again lost them).
 fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).collect()
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_ascii_whitespace() || matches!(c, '\u{b}' | '\u{85}' | '\u{2028}' | '\u{2029}') {
+            if !out.ends_with(' ') {
+                out.push(' ');
+            }
+        } else if !c.is_control() {
+            out.push(c);
+        }
+    }
+    out.trim().to_string()
 }
 
 /// Notes in Sioul's form: `free`, a blank line, the items of no group, then
@@ -863,6 +877,28 @@ mod tests {
         assert_eq!(written("", &[], ""), "");
     }
 
+    /// Regression (TODO 15cq, 28 December 2026: a list written again lost the
+    /// narrow no-break spaces of French typography): an item's words keep
+    /// every space that is not an ASCII one, byte for byte, written by groups
+    /// and appended; ASCII spaces, tabs and line breaks still become one space
+    /// and control characters still go.
+    #[test]
+    fn an_item_keeps_its_narrow_and_no_break_spaces() {
+        let french = "\u{ab}\u{202f}x\u{202f}\u{bb}\u{202f}: y";
+        let nbsp = "Page\u{a0}2 ; 10\u{a0}%";
+        let groups = vec![Group { name: "Bring".into(), items: vec![Entry { text: french.into(), ..Entry::default() }, Entry { text: nbsp.into(), detail: vec![format!("  {french}  ")], ..Entry::default() }] }];
+        let notes = written("", &groups, "");
+        assert_eq!(notes, format!("Bring:\n- [ ] {french}\n- [ ] {nbsp}\n  {french}"));
+        assert_eq!(items(&notes).iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), [french, nbsp], "read back the same");
+        // Written again from what it reads: the same, byte for byte.
+        let again: Vec<Group> = vec![Group { name: "Bring".into(), items: items(&notes).into_iter().map(|i| Entry { text: i.text, detail: i.detail, ..Entry::default() }).collect() }];
+        assert_eq!(written("", &again, &notes), notes);
+        assert_eq!(appended("", french, Mark::Open, &[]), format!("- [ ] {french}"));
+        // ASCII spaces, tabs and line breaks: one space; controls and the ends' spaces go.
+        assert_eq!(one_line(" a\t\tb\r\nc  d\u{2028}e \u{1} f\u{a0}"), "a b c d e f");
+        assert_eq!(one_line("\u{202f}x\u{202f}!\u{202f}"), "x\u{202f}!");
+    }
+
     /// Regression (16 December 2026: a list sent again by an agent, its items'
     /// words alone, was said to have ticked an open item): the same items sent
     /// again with no state keep every mark as it was, item by item, in their
@@ -1016,7 +1052,7 @@ mod tests {
     /// each item ticked, only its character changes.
     #[test]
     fn written_into_a_file_and_read_back_the_same() {
-        let words = ["Carte Vitale", "Mutuelle, card", "Clé; USB", "Ordonnance d’hier", "Lunettes", "Pièce d'identité\\copie", "Ζ", "パスポート", "a very long item that goes past the seventy five octets of one content line, folded"];
+        let words = ["Carte Vitale", "Mutuelle, card", "Clé; USB", "Ordonnance d’hier", "Lunettes", "Pièce d'identité\\copie", "Ζ", "パスポート", "a very long item that goes past the seventy five octets of one content line, folded", "\u{ab}\u{202f}Clé\u{202f}\u{bb}\u{202f}: bleue\u{a0}!"];
         let mut seed: u64 = 0x5eed;
         let mut next = |n: usize| {
             seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);

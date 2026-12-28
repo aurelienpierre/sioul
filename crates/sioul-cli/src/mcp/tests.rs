@@ -6009,6 +6009,35 @@ fn checklists_are_read_apart_ticked_and_kept() {
     let _ = std::fs::remove_file(file(&uid).key);
 }
 
+/// Regression (TODO 15cq, 28 December 2026): an item holding French
+/// typography's narrow no-break spaces (« x » : y) and a no-break space,
+/// written by set_checklist, is in the task's file and read back byte for
+/// byte; sent again as it reads, nothing changes.
+#[test]
+fn a_checklist_line_keeps_its_narrow_spaces_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let line = "\u{ab}\u{202f}x\u{202f}\u{bb}\u{202f}: y";
+    let page = "Page\u{a0}2";
+    let made = call(&mut server, "add_task", json!({ "title": "Typography kept" }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let groups = json!([{ "name": "Check", "items": [line, { "text": page, "state": "open" }] }]);
+    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": groups }));
+    assert_eq!(set["isError"], false, "{set}");
+    said_about("list of “Typography kept”");
+    let file = || sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
+    assert_eq!(file().notes, format!("Check:\n- [ ] {line}\n- [ ] {page}"));
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((got["structuredContent"]["checklist"][0]["text"].as_str(), got["structuredContent"]["checklist"][1]["text"].as_str()), (Some(line), Some(page)), "{got}");
+    let kept = std::fs::read_to_string(file().key).unwrap();
+    let again = call(&mut server, "set_checklist", json!({ "of": uid, "groups": groups }));
+    assert_eq!(again["isError"], false, "{again}");
+    assert!(text(&again).contains("Nothing changed"), "{again}");
+    assert_eq!(std::fs::read_to_string(file().key).unwrap(), kept, "the file byte for byte");
+    let _ = std::fs::remove_file(file().key);
+}
+
 /// A task made a step and a task of its own again, an item made a step and
 /// folded back, a bigger task done with its last step (25 October 2026):
 /// each said with Undo; a loop refused, a step holding more than words asked
