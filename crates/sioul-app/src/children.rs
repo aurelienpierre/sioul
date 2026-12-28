@@ -947,7 +947,7 @@ pub(crate) fn proven_sender(card: &sioul_core::card::Card, trusted_ids: &[String
     let sealers = trust::sealers(trusted_ids, own_domains);
     let excused = card.is_list.then(|| trust::list_excused(auth.as_ref(), &card.headers, &sealers)).flatten();
     let (judged, _) = trust::judge_sender(auth.as_ref(), excused.as_ref(), card.sender_domain());
-    judged != trust::Trust::Forged && trust::authenticated(auth.as_ref(), &card.headers, &sealers, card.sender_domain())
+    judged != trust::Trust::Forged && trust::authenticated(auth.as_ref(), &card.headers, &sealers)
 }
 
 /// A REPLY in your mail to a child's event's invitation (RFC 5546 §3.2.3):
@@ -1302,11 +1302,14 @@ mod tests {
         let said = replied(reply, &failing, &trusted, &[]).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), asked, "nothing written");
         assert_eq!(said, say("holder-replied-unproven", &[("who", "Sam".into()), ("child", "Léa".into()), ("title", "Dentist".into())]));
-        // The forger's own server passing SPF for its own domain, DMARC failing under "none" (audit B-3, B-4):
-        // nothing aligned proves it, nothing written.
+        // A server whose SPF passes for its own domain, DMARC failing under "none": SPF and DKIM did not
+        // both fail, so it is taken as Sam's answer, as the Porch takes it for Sam's mail (the owner's
+        // choice of 28 December 2026: the security audit's B-3 taken back).
         let own_server = message("spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=example.org policy.dmarc=none");
-        assert_eq!(replied(reply, &own_server, &trusted, &[]).unwrap(), said);
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), asked, "nothing written");
+        replied(reply, &own_server, &trusted, &[]).unwrap();
+        let holder = holders::taken(&std::fs::read_to_string(&file).unwrap(), None, &sioul_core::zone::current()).to.unwrap();
+        assert_eq!(holder.answer, Answer::Accepted);
+        vdir::write_item(&file, &asked).unwrap();
         // Proven (SPF passing, nothing forged): the answer is written, at its DTSTAMP.
         let passing = message("spf=pass smtp.mailfrom=example.org; dkim=fail header.d=example.org; dmarc=none header.from=example.org");
         replied(reply, &passing, &trusted, &[]).unwrap();

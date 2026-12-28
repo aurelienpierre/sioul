@@ -846,7 +846,9 @@ mod tests {
             let ids = [id.clone(), "mx.provider.example".to_string()];
             let results = sioul_core::trust::read_auth_results(&read, &ids);
             assert_ne!(sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0, sioul_core::trust::Trust::Verified, "{inside}: the planted pass fills nothing");
-            assert!(!sioul_core::trust::authenticated(results.as_ref(), &read, &sioul_core::trust::sealers(&ids, &[]), Some("notif.post.example")), "{inside}: nor its ARC");
+            // Neither SPF nor DKIM failed, so the address shown is taken as the sender's: the owner's
+            // choice of 28 December 2026 (B-3 taken back); B-1's fix keeps it from being verified.
+            assert!(sioul_core::trust::authenticated(results.as_ref(), &read, &sioul_core::trust::sealers(&ids, &[])), "{inside}");
             assert_eq!(sioul_core::trust::late_stamp(&stamp).matches("(no line").count(), 3, "kept by a late stamp too");
         }
         let raw = format!("Return-Path: <bounce@notif.post.example>\r\n{written}{unsigned}");
@@ -878,9 +880,10 @@ mod tests {
     }
 
     /// Review 94 R94-2: checks that do not finish on arrival (a sender's keys that never answer)
-    /// leave a stamp that proves nothing, never no results at all: the sender unproven, the
-    /// message checked again at the next start, and a late check made then keeps that arrival
-    /// stamp under its own.
+    /// leave a stamp that proves nothing, never no results at all: nothing failed, so the sender
+    /// is taken as the address shown (as with no results; B-3 taken back on 28 December 2026),
+    /// never forged; the message is checked again at the next start, and a late check made then
+    /// keeps that arrival stamp under its own.
     #[tokio::test]
     async fn checks_that_do_not_finish_prove_nothing_and_are_made_again() {
         sioul_core::config::stand_ins_only();
@@ -898,7 +901,9 @@ mod tests {
         let headers = RawHeaders::parse(&cut);
         let ids = [id.clone()];
         let results = sioul_core::trust::read_auth_results(&headers, &ids);
-        assert!(results.is_some() && !sioul_core::trust::authenticated(results.as_ref(), &headers, &sioul_core::trust::sealers(&ids, &[]), Some("notif.post.example")), "unproven, never no results");
+        assert!(results.is_some(), "never no results");
+        assert!(sioul_core::trust::authenticated(results.as_ref(), &headers, &sioul_core::trust::sealers(&ids, &[])), "nothing failed: taken as the address shown");
+        assert_ne!(sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0, sioul_core::trust::Trust::Forged, "never forged");
         // Out of time again: the same stamp, once.
         assert_eq!(verifier.stamp_within(&cut, now, &Answers::default(), std::time::Duration::ZERO).await, cut);
         // Checked again in time: its stamp in place of the unfinished one.

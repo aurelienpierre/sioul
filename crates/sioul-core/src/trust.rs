@@ -582,37 +582,32 @@ pub fn origin(results: Option<&AuthResults>, sender_domain: Option<&str>) -> Ori
     if spf || dmarc { Origin::Server } else { Origin::Unknown }
 }
 
-/// Whether a message comes from the address it shows, as the results its
-/// account trusts record it (`read_auth_results`: Sioul's own stamp, else
-/// your provider's): a proof aligned with its From domain (`sender_domain`;
-/// relaxed alignment, as DMARC: `origin`), a DKIM signature of that domain
-/// or an SPF pass for it, DMARC passing; or ARC passing on a chain whose seal
-/// placed before your provider received the message is a sealer's you trust
+/// Whether a message is taken as coming from the address it shows, as the
+/// results its account trusts record it (`read_auth_results`: Sioul's own
+/// stamp, else your provider's). It is not when SPF and DKIM both failed,
+/// unless DMARC passed, or ARC passed on a chain whose seal placed before
+/// your provider received the message is a sealer's you trust
 /// (`arc_voucher`: your provider's, when mail was forwarded inside it, or one
 /// of your own domains'): forwarding breaks SPF, and a forwarder that changes
 /// the message breaks DKIM, but anyone can seal a chain of their own, and
 /// your provider's own seal on arrival answers for nothing below it (review
-/// of 01ca9df, 1). Results that prove nothing aligned (an SPF pass for
-/// another domain, nothing published, a softfail) leave it unproven: until
-/// 27 December 2026 only SPF and DKIM both failing did, and a From written
-/// at a domain without an enforcing DMARC policy took a known person's place
-/// (security audit, second pass, B-3). Unproven is no forgery: it is never
-/// set aside for it. No results at all (nothing could be checked), or results
-/// made only late with nothing from arrival under them, say nothing either way. DMARC failing under a policy is forged
-/// (`judge_sender`), set aside before this is asked. Mail that is not
-/// authenticated is not taken as coming from the address it shows: no route
-/// on that address, no rule acting on that sender's mail, no agent told it
-/// is theirs (porch.rs `Sender::unproven`).
-pub fn authenticated(results: Option<&AuthResults>, headers: &RawHeaders, sealers: &Sealers, sender_domain: Option<&str>) -> bool {
+/// of 01ca9df, 1). "none" (nothing published to check) is no failure, nor is
+/// a softfail, nor an SPF pass for another domain; no results at all say
+/// nothing, and a late check keeps its passes alone, so it never makes both
+/// fail. DMARC failing under a policy is forged (`judge_sender`), set aside
+/// before this is asked. Mail that is not authenticated is not taken as
+/// coming from the address it shows (porch.rs: its sender is a stranger).
+/// The owner's choice of 28 December 2026, with its risk stated: from 27 to
+/// 28 December only a proof aligned with the From domain authenticated (the
+/// security audit's B-3), and that tightening was taken back; a From written
+/// at a domain without an enforcing DMARC policy, sent from a server whose
+/// SPF passes for its own domain, is taken for the address it shows.
+pub fn authenticated(results: Option<&AuthResults>, headers: &RawHeaders, sealers: &Sealers) -> bool {
     let Some(r) = results else { return true };
-    // Checked only long after it arrived, with nothing recorded on arrival under it (a first sync
-    // of old mail on a host that writes no results): it says nothing either way, as no results do.
-    // A late check only raises what arrival said, never lowers it (the owner's rule of 16 December
-    // 2026; review 94 R94-1). What it kept that passes, aligned, still proves.
-    if r.late && !r.arrival {
+    if !(r.spf == Some(Outcome::Fail) && r.dkim == Some(Outcome::Fail)) || r.dmarc == Some(Outcome::Pass) {
         return true;
     }
-    origin(Some(r), sender_domain) != Origin::Unknown || (r.arc == Some(Outcome::Pass) && arc_voucher(headers, sealers).is_some_and(|voucher| sealers.trusts(&voucher)))
+    r.arc == Some(Outcome::Pass) && arc_voucher(headers, sealers).is_some_and(|voucher| sealers.trusts(&voucher))
 }
 
 /// Whose ARC seal vouches for mail that failed on its way (`authenticated`,
@@ -812,8 +807,9 @@ pub const NO_SIGNATURE: &str = "(no signature)";
 pub const UNFINISHED_COMMENT: &str = "(checks did not finish)";
 
 /// The stamp of checks that did not finish on arrival (a sender's keys that
-/// never answer, a slow network), under `own_id`: it proves nothing, so the
-/// sender stays unproven (`authenticated`), never forged; `sioul_sync::verify`
+/// never answer, a slow network), under `own_id`: it proves nothing and
+/// fails nothing, so the sender is not verified, never forged (`authenticated`
+/// takes it as the address shown, as with no results); `sioul_sync::verify`
 /// checks such a message again at its next start and puts its own stamp in
 /// its place. Without it, mail whose checks a sender makes run out of time
 /// would carry no results at all, which say nothing either way.
@@ -1847,48 +1843,41 @@ List-Id: <news.lists.club.example>
         assert_eq!(read_spam_verdict(&inside).map(|v| v.flagged), Some(true));
     }
 
-    /// Authenticated means a proof aligned with the From domain (security audit,
-    /// second pass, B-3): a DKIM signature of that domain, an SPF pass for it,
-    /// DMARC passing, or a trusted ARC seal. An SPF pass for the sender's own
-    /// server, nothing published, a softfail, or a pass for another domain prove
-    /// nothing; no results at all say nothing either way.
     #[test]
-    fn only_an_aligned_proof_authenticates() {
+    fn failing_spf_and_dkim_is_not_authenticated() {
         let ids = ["mx.example.net".to_string()];
         let read = |text: &str| {
             let h = headers(text);
             let results = read_auth_results(&h, &ids);
-            authenticated(results.as_ref(), &h, &sealers(&ids, &["mine.example".to_string()]), Some("a.example"))
+            authenticated(results.as_ref(), &h, &sealers(&ids, &["mine.example".to_string()]))
         };
         let failed = "Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=a.example; dkim=fail header.d=a.example";
         assert!(!read(&format!("{failed}\n\n")));
-        // DMARC passing, an aligned signature or an aligned SPF pass (its subdomain too: relaxed) authenticate.
+        // DMARC, or one of the two passing, authenticates; "none" and a softfail are no failure; no results say nothing.
         assert!(read(&format!("{failed}; dmarc=pass header.from=a.example\n\n")));
         assert!(read("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=a.example; dkim=pass header.d=a.example\n\n"));
-        assert!(read("Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=bounces.a.example; dkim=none\n\n"));
-        assert!(read("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=x.example; dkim=pass header.d=mail.a.example\n\n"));
-        // What proves nothing for the From domain: unproven.
-        assert!(!read("Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=a.example policy.dmarc=none\n\n"), "the attacker's own server");
-        assert!(!read("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=a.example; dkim=pass header.d=attacker.example\n\n"), "another domain's signature");
-        assert!(!read("Authentication-Results: mx.example.net; spf=none smtp.mailfrom=a.example; dkim=none\n\n"));
-        assert!(!read("Authentication-Results: mx.example.net; spf=softfail smtp.mailfrom=a.example; dkim=fail header.d=a.example\n\n"));
-        assert!(read("Subject: no results\n\n"), "nothing checked: nothing said");
-        // Checked only late, nothing kept, nothing recorded on arrival under it (a first sync on a
-        // host that writes no results): it says nothing either way (review 94 R94-1). Over an arrival
-        // stamp or the provider's results that prove nothing aligned: unproven.
+        assert!(read("Authentication-Results: mx.example.net; spf=none smtp.mailfrom=a.example; dkim=none\n\n"));
+        assert!(read("Authentication-Results: mx.example.net; spf=softfail smtp.mailfrom=a.example; dkim=fail header.d=a.example\n\n"));
+        assert!(read("Subject: no results\n\n"));
+        // Taken back on 28 December 2026 (the owner's choice; the security audit's B-3): what proves
+        // nothing aligned with the From domain still authenticates unless SPF and DKIM both failed.
+        assert!(read("Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=a.example policy.dmarc=none\n\n"), "another domain's SPF pass");
+        assert!(read("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=a.example; dkim=pass header.d=attacker.example\n\n"), "another domain's signature");
+        // Checked only late (passes alone kept): nothing said alone; over an arrival stamp where
+        // both failed, the failures read from it stay; a late pass raises it (review 94 R94-1).
         let own = "sioul-0123456789ab.invalid";
         let with_own = [own.to_string(), "mx.example.net".to_string()];
         let read_own = |text: &str| {
             let h = headers(text);
             let results = read_auth_results(&h, &with_own);
-            authenticated(results.as_ref(), &h, &sealers(&with_own, &[]), Some("a.example"))
+            authenticated(results.as_ref(), &h, &sealers(&with_own, &[]))
         };
         let late_none = format!("Authentication-Results: {own} {LATE_COMMENT};\r\n\tnone\r\n");
         assert!(read_own(&format!("{late_none}From: x@a.example\r\n\r\n")), "late alone: nothing said");
-        assert!(!read_own(&format!("{late_none}Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=a.example;\r\n\tdkim=none\r\nFrom: x@a.example\r\n\r\n")), "over its arrival stamp");
-        assert!(!read_own(&format!("{late_none}Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=other.example\r\nFrom: x@a.example\r\n\r\n")), "over the provider's results");
+        let arrival_failed = format!("Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=a.example;\r\n\tdkim=fail header.d=a.example\r\n");
+        assert!(!read_own(&format!("{late_none}{arrival_failed}From: x@a.example\r\n\r\n")), "over its arrival stamp");
         let late_pass = format!("Authentication-Results: {own} {LATE_COMMENT};\r\n\tdkim=pass header.d=a.example\r\n");
-        assert!(read_own(&format!("{late_pass}From: x@a.example\r\n\r\n")));
+        assert!(read_own(&format!("{late_pass}{arrival_failed}From: x@a.example\r\n\r\n")), "a late pass raises it");
         // ARC: the seal placed before your provider received it must be a trusted sealer's
         // (your provider's, one of your domains); `arc_answers_by_the_seal_placed_before_your_provider`.
         let sealed = |by: &str| format!("ARC-Seal: i=2; a=rsa-sha256; cv=pass; d={by}; s=arc; b=Ab+C/d==\nARC-Seal: i=1; a=rsa-sha256; cv=none; d=first.example; s=arc; b=xyz=\n{failed}; arc=pass\n\n");
@@ -1914,7 +1903,7 @@ List-Id: <news.lists.club.example>
         };
         let vouched = |h: &RawHeaders| {
             let r = read_auth_results(h, &ids);
-            (authenticated(r.as_ref(), h, &trusted, Some("bank.example")), list_excused(r.as_ref(), h, &trusted).map(|e| e.by))
+            (authenticated(r.as_ref(), h, &trusted), list_excused(r.as_ref(), h, &trusted).map(|e| e.by))
         };
         // A stranger's seal under your provider's arrival seal: not vouched.
         assert_eq!(vouched(&chain(&[(2, "provider.example", "pass"), (1, "sealer.example", "none")])), (false, None));

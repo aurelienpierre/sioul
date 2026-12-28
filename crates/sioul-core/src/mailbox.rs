@@ -694,7 +694,7 @@ fn topic_of(world: &World, card: &Card, copies: &[Copy], address: &Address, from
     let sealers = trust::sealers(&address.trusted, &world.own_domains);
     let excused = card.is_list.then(|| trust::list_excused(results.as_ref(), &card.headers, &sealers)).flatten();
     let (judged, _) = trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain());
-    let sender = (!from_own && judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers, card.sender_domain())).then(|| card.from_address.as_deref().map(|a| a.trim().to_lowercase())).flatten();
+    let sender = (!from_own && judged != Trust::Forged && trust::authenticated(results.as_ref(), &card.headers, &sealers)).then(|| card.from_address.as_deref().map(|a| a.trim().to_lowercase())).flatten();
     let id = card.message_id.as_deref().map(crate::mailindex::bare_id);
     let first = copies.first()?;
     let conversation = crate::topics::rules::conversation(&first.line.references, &first.line.in_reply_to);
@@ -810,7 +810,7 @@ impl World {
     /// until you say it is genuine. Its reason; none for mail that is not.
     pub fn usurped<'s>(&self, card: &Card, trusted: &[String], wanted: bool, in_forged_folder: bool, sent: impl FnOnce() -> &'s BTreeSet<String>) -> Option<crate::porch::Reason> {
         let (trust, results) = crate::view::sender_trust(card, trusted, &self.own_domains, &self.words);
-        let authenticated = trust::authenticated(results.as_ref(), &card.headers, &trust::sealers(trusted, &self.own_domains), card.sender_domain());
+        let authenticated = trust::authenticated(results.as_ref(), &card.headers, &trust::sealers(trusted, &self.own_domains));
         match crate::porch::usurped(card, trust, authenticated && knows(self, card), wanted, &self.words, &self.own_domains, &self.own_addresses) {
             Some(reason) if !crate::porch::reply_clears(&reason, card, sent()) => Some(reason),
             _ => (in_forged_folder && !wanted).then_some(crate::porch::Reason::Forged),
