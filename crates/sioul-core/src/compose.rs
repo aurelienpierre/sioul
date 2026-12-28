@@ -1615,9 +1615,10 @@ fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
     let sender = message.from().and_then(|a| a.first()).map_or_else(String::new, |p| entry(p.name(), p.address().unwrap_or("")));
     let date = message.date().map_or_else(String::new, |d| d.to_rfc822());
     let body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
+    // As mail programs read it: none of the marks only Qt's view reads, a plain original's links whole.
     let body_html = match &reading.html {
-        Some(h) => format!("{}{}", h.main, h.quoted.clone().unwrap_or_default()),
-        None => reading::linkify(&body_text),
+        Some(h) => reading::sent_html(&format!("{}{}", h.main, h.quoted.clone().unwrap_or_default())),
+        None => reading::linkify_whole(&body_text),
     };
     let mut args = i18n::args();
     args.set("name", sender.clone());
@@ -2006,6 +2007,38 @@ mod tests {
         // A note's pictures of this computer still draw.
         assert!(markdown_html("![x](photo.png)").contains("<img src=\"photo.png\" alt=\"x\""));
         assert!(markdown_html("<img src=\"file:///notes/photo.png\">").contains("<img src=\"file:///notes/photo.png\">"));
+    }
+
+    /// A reply and a forward carry the original without the marks only Qt's
+    /// view reads (`class="gap"`, `-qt-paragraph-type`), and a plain
+    /// original's links whole, as written, never shortened to their site.
+    #[test]
+    fn a_quote_leaves_without_the_reader_s_own_marks() {
+        let dir = std::env::temp_dir().join(format!("sioul-quote-marks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tr = Translator::new("en");
+        let own = ["me@example.net".to_string()];
+        let html = dir.join("html.eml");
+        std::fs::write(&html, "From: Jane <jane@example.org>\r\nTo: me@example.net\r\nSubject: Spaced\r\nMessage-ID: <spaced@example.org>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<div>One</div><div><br></div><div>Two</div><div><br></div>Three\r\n").unwrap();
+        let shown = reading::read(&html).unwrap().html.unwrap().main;
+        assert!(shown.contains("class=\"gap\"") || shown.contains("-qt-paragraph-type"), "the reader's own marks: {shown}");
+        for kind in [DraftKind::Reply, DraftKind::Forward] {
+            let mut draft = answer(&html, kind, "me", &own).unwrap();
+            draft.to = vec!["sam@example.org".into()];
+            draft.body = "See below.".into();
+            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+            let sent = MessageParser::default().parse(&out.raw).unwrap().body_html(0).unwrap().to_string();
+            assert!(sent.contains("One") && sent.contains("Two") && sent.contains("Three"), "{kind:?}: {sent}");
+            assert!(!sent.contains("class=\"gap\"") && !sent.contains("-qt-"), "{kind:?}: {sent}");
+        }
+        let plain = dir.join("plain.eml");
+        std::fs::write(&plain, "From: Jane <jane@example.org>\r\nTo: me@example.net\r\nSubject: Link\r\nMessage-ID: <link@example.org>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe form: https://example.org/forms/lease?id=42\r\n").unwrap();
+        let mut draft = answer(&plain, DraftKind::Reply, "me", &own).unwrap();
+        draft.body = "Done.".into();
+        let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+        let sent = MessageParser::default().parse(&out.raw).unwrap().body_html(0).unwrap().to_string();
+        assert!(sent.contains(">https://example.org/forms/lease?id=42</a>"), "{sent}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Invented notes holding every kind of block the reader meets.

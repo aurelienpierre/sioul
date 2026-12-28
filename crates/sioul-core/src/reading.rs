@@ -621,6 +621,15 @@ const SPACED_BELOW: &[&str] = &["</p>", "</ul>", "</ol>", "</blockquote>", "</pr
 const GAP: &str = " class=\"gap\"";
 const EMPTY_LINE: &str = "<div style=\"-qt-paragraph-type:empty\"><br></div>";
 
+/// A message's HTML as the reader writes it (`safe_html`), for a message
+/// that leaves (a reply's or a forward's quote, `compose::quote`): the marks
+/// only Qt's text view reads become plain HTML, the empty line
+/// `<div><br></div>` as mail programs write it, a paragraph's space above a
+/// block an inline margin; nothing else changes.
+pub fn sent_html(html: &str) -> String {
+    html.replace(EMPTY_LINE, "<div><br></div>").replace(GAP, " style=\"margin-top:1em\"")
+}
+
 /// Characters that show nothing: spacers' and preheaders' fill.
 fn blank_text(text: &str) -> bool {
     text.replace("&nbsp;", "").chars().all(|c| c.is_whitespace() || matches!(c, '\u{a0}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{34f}' | '\u{ad}'))
