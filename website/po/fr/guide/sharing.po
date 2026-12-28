@@ -697,14 +697,14 @@ msgstr "les messages qu’ont apportés les notifications de votre téléphone, 
 #. cell
 #: docs/guide/sharing.md:189
 msgctxt "column: Part"
-msgid "Texts"
-msgstr "SMS"
+msgid "Conversations"
+msgstr "Conversations"
 
 #. cell
 #: docs/guide/sharing.md:189
 msgctxt "column: What it carries"
-msgid "your phone's texts, the whole history with its multimedia messages' media, read on the phone and kept as an archive that only grows; the texts written on a computer for the phone to send, and what became of each; sealed, and sealed again on each device; off until you turn it on, on the phone and on each computer that should read or write them ([Texts](texts.md))"
-msgstr "les SMS de votre téléphone, tout l’historique avec les médias de ses messages multimédias, lus sur le téléphone et gardés comme une archive qui ne fait que grandir ; les SMS écrits sur un ordinateur pour que le téléphone les envoie, et ce qu’il est advenu de chacun ; scellés, et scellés à nouveau sur chaque appareil ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les lire ou les écrire ([Les SMS](texts.md))"
+msgid "your phone's texts, the whole history with its multimedia messages' media, read on the phone and kept as an archive that only grows; the texts written on a computer for the phone to send, and what became of each; the messages of Signal, Discord and WhatsApp read on your devices; sealed, and sealed again on each device; off until you turn it on, on the phone and on each computer that should read or write them ([Conversations](texts.md))"
+msgstr "les SMS de votre téléphone, tout l’historique avec les médias de ses messages multimédias, lus sur le téléphone et gardés comme une archive qui ne fait que grandir ; les SMS écrits sur un ordinateur pour que le téléphone les envoie, et ce qu’il est advenu de chacun ; les messages de Signal, de Discord et de WhatsApp lus sur vos appareils ; scellés, et scellés à nouveau sur chaque appareil ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les lire ou les écrire ([Les conversations](texts.md))"
 
 #. cell
 #: docs/guide/sharing.md:190
@@ -1313,3 +1313,7 @@ msgstr "**Non scellé** : les tailles et les heures. Les tailles arrondies par
 #: docs/guide/sharing.md:315
 msgid "**Format**: [the design notes](../dev/database.md)."
 msgstr "**Le format** : [les notes de conception (en anglais)](../dev/database.md)."
+
+#~ msgctxt "column: Part"
+#~ msgid "Texts"
+#~ msgstr "SMS"

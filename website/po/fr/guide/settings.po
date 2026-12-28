@@ -322,8 +322,8 @@ msgstr "**Messages sur vos ordinateurs** : la partie **Messages de votre tél�
 
 #. item
 #: docs/guide/settings.md:101
-msgid "**Texts**: what Sioul does with your texts once you allow it, the part **Texts**, what your phone holds and what has gone to your computers, what its carrier takes for a multimedia message. See [Texts](texts.md)."
-msgstr "**SMS** : ce que Sioul fait de vos SMS une fois que vous l’autorisez, la partie **SMS**, ce que garde votre téléphone et ce qui est parti vers vos ordinateurs, ce que prend son opérateur pour un message multimédia. Voir [Les SMS](texts.md)."
+msgid "**Texts**: what Sioul does with your texts once you allow it, the part **Conversations**, what your phone holds and what has gone to your computers, what its carrier takes for a multimedia message. See [Conversations](texts.md)."
+msgstr "**SMS** : ce que Sioul fait de vos SMS une fois que vous l’autorisez, la partie **Conversations**, ce que garde votre téléphone et ce qui est parti vers vos ordinateurs, ce que prend son opérateur pour un message multimédia. Voir [Les conversations](texts.md)."
 
 #. item
 #: docs/guide/settings.md:102
@@ -855,13 +855,13 @@ msgid ""
 "  - **One-time codes and passwords**: masked until you turn it on.\n"
 "  - **Account, card and social security numbers, and sign-in links**: masked until you turn it on.\n"
 "  - **Delete mail from the trash for good**: off until you turn it on; a message an agent puts in the trash stays there until you empty it.\n"
-"  - **Calls**: a switch of their own, apart from your texts; until you set it, it follows the texts' row. A missed call you are to return still reaches an agent as its task."
+"  - **Calls**: a switch of their own, apart from your conversations; until you set it, it follows the Conversations row. A missed call you are to return still reaches an agent as its task."
 msgstr ""
 "**Protections**, chacune son propre interrupteur, chacune dite en une phrase :\n"
 "  - **Codes à usage unique et mots de passe** : masqués tant que vous ne l’activez pas.\n"
 "  - **Numéros de compte, de carte et de sécurité sociale, et liens de connexion** : masqués tant que vous ne l’activez pas.\n"
 "  - **Supprimer définitivement un courriel de la corbeille** : désactivé tant que vous ne l’activez pas ; un message qu’un agent met à la corbeille y reste jusqu’à ce que vous la vidiez.\n"
-"  - **Appels** : un interrupteur à part, distinct de vos SMS ; tant que vous ne le réglez pas, il suit la ligne des SMS. Un appel manqué à rendre parvient toujours à un agent comme sa tâche."
+"  - **Appels** : un interrupteur à part, distinct de vos conversations ; tant que vous ne le réglez pas, il suit la ligne Conversations. Un appel manqué à rendre parvient toujours à un agent comme sa tâche."
 
 #. item
 #: docs/guide/settings.md:259
@@ -1071,8 +1071,8 @@ msgstr "le dossier des courriers, où arrivent les scans"
 #. cell
 #: docs/guide/settings.md:298
 msgctxt "column: Page"
-msgid "[Texts](texts.md#pictures-and-files)"
-msgstr "[SMS](texts.md#pictures-and-files)"
+msgid "[Conversations](texts.md#pictures-and-files)"
+msgstr "[Les conversations](texts.md#pictures-and-files)"
 
 #. cell
 #: docs/guide/settings.md:298

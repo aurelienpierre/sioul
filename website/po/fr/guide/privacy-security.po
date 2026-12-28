@@ -631,8 +631,8 @@ msgstr "Les images envoyées par SMS"
 
 #. paragraph
 #: docs/guide/privacy-security.md:188
-msgid "A picture you attach to a text on a computer is written again there, from its pixels alone, before anything leaves it ([Texts](texts.md#pictures-and-files))."
-msgstr "Une image que vous joignez à un SMS sur un ordinateur y est réécrite, depuis ses seuls pixels, avant que rien n’en parte ([SMS](texts.md#pictures-and-files))."
+msgid "A picture you attach to a text on a computer is written again there, from its pixels alone, before anything leaves it ([Conversations](texts.md#pictures-and-files))."
+msgstr "Une image que vous joignez à un SMS sur un ordinateur y est réécrite, depuis ses seuls pixels, avant que rien n’en parte ([Les conversations](texts.md#pictures-and-files))."
 
 #. item
 #: docs/guide/privacy-security.md:190

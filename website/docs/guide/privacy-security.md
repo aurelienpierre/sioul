@@ -185,7 +185,7 @@ Each device keeps its own data. What must travel between your computers and your
 
 ### Pictures sent by text {#pictures-sent-by-text}
 
-A picture you attach to a text on a computer is written again there, from its pixels alone, before anything leaves it ([Texts](texts.md#pictures-and-files)).
+A picture you attach to a text on a computer is written again there, from its pixels alone, before anything leaves it ([Conversations](texts.md#pictures-and-files)).
 
 - **It keeps** what it shows: turned the way the camera was held, in standard colours (sRGB), at most 1,600 pixels on its long side, as a JPEG.
 - **It loses** everything else a camera, a phone or an editing program writes in a picture's file: the GPS position where it was taken, the camera or phone that took it, the time, the settings, comments, captions and keywords (EXIF, XMP, IPTC, a PNG's texts), and its colour profile. Its file's name never goes either: the message calls it `image1.jpg`.
