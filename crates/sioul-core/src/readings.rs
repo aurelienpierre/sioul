@@ -395,6 +395,40 @@ pub fn morning_word(reading: Option<&Reading>, now: &Zoned) -> Option<Option<Wea
     Some(weather_of(morning))
 }
 
+/// The preset « Votre montre allège la journée » (docs/rules.md, J.4): run
+/// by this module on every device (`weigh`), on unless the person turns it
+/// off in the Rules page (`[presets.reading-lightens-day] on`).
+pub const LIGHTENS_DAY: &str = "reading-lightens-day";
+
+/// Its choice « Le dire seulement »: `[presets.reading-lightens-day.params]
+/// say_only = "true"`, the weather then only offered in words, never set.
+pub const SAY_ONLY: &str = "say_only";
+
+/// Whether the preset is on, and whether it sets the weather (false: « Le
+/// dire seulement »), as the settings say; read once by the caller.
+pub fn preset_of(config: &crate::config::Config) -> (bool, bool) {
+    use crate::wiring::call::{preset_on, preset_settings};
+    let say_only = preset_settings(config, LIGHTENS_DAY).params.get(SAY_ONLY).is_some_and(|v| v.trim() == "true");
+    (preset_on(config, LIGHTENS_DAY), !say_only)
+}
+
+/// The preset run: today's reading in `dir` weighed on `today` at `now`, as
+/// `preset` (`preset_of`) says. Nothing read once today was weighed or the
+/// person chose. Whether `today` changed: the caller saves it, under the
+/// file's lock (`Today::save`). Called where today's plan is made and where
+/// an extension's readings are taken in, never on the window's thread.
+pub fn weigh(today: &mut crate::today::Today, dir: &Path, preset: (bool, bool), now: &Zoned) -> bool {
+    let (on, set) = preset;
+    if !on || !today.reading.is_empty() || today.chosen_by_person() || today.date != now.date().to_string() {
+        return false;
+    }
+    let reading = get_in(dir, &now.date().to_string());
+    match morning_word(reading.as_ref(), now) {
+        Some(gave) => today.lighten(gave, set),
+        None => false,
+    }
+}
+
 /// The usual mornings of the last `days` days before `day`, for the Health
 /// page's one plain line: the morning values in order, struck ones left out.
 pub fn mornings(readings: &[Reading], day: Date, days: i64) -> Vec<(String, u8)> {
@@ -508,6 +542,29 @@ mod tests {
         // 23:30 UTC is already the 28th at UTC+1: the day boundary in the person's zone.
         let midnight = Reading { stored: Stored { read: "2026-12-27T23:30:00+00:00".into(), ..low.stored.clone() }, ..low };
         assert_eq!(morning_word(Some(&midnight), &at("2026-12-28T08:00")), Some(Some(Weather::Fog)), "the person's day");
+    }
+
+    /// The preset as the settings say it: on unless turned off, setting unless
+    /// « Le dire seulement »; weighed from the file, once, on today's day only.
+    #[test]
+    fn the_preset_weighs_today_s_reading() {
+        use crate::today::Today;
+        let config = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap();
+        assert_eq!(preset_of(&config("")), (true, true), "on, setting, as shipped");
+        assert_eq!(preset_of(&config("[presets.reading-lightens-day]\non = false\n")).0, false);
+        assert_eq!(preset_of(&config("[presets.reading-lightens-day.params]\nsay_only = \"true\"\n")), (true, false));
+        let dir = dir("weigh");
+        record_in(&dir, &reading("2026-12-28", 40)).unwrap();
+        let zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(1));
+        let now = "2026-12-28T08:10".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone).unwrap();
+        let mut today = Today { date: "2026-12-28".into(), ..Today::default() };
+        assert!(!weigh(&mut today, &dir, (false, true), &now), "off: nothing");
+        assert!(weigh(&mut today, &dir, (true, true), &now));
+        assert_eq!(today.weather, Weather::Haze);
+        assert!(!weigh(&mut today, &dir, (true, true), &now), "once");
+        let mut yesterday = Today { date: "2026-12-27".into(), ..Today::default() };
+        assert!(!weigh(&mut yesterday, &dir, (true, true), &now), "another day's file");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A file written by a newer Sioul is never written into; a later

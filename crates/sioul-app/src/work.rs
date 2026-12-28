@@ -407,7 +407,14 @@ impl Desk {
     fn new(loaded: Arc<Loaded>, shared: &Shared) -> Desk {
         let now = sioul_core::zone::now();
         let date = now.date();
-        let today = Today::load(&Today::default_path(), date);
+        let mut today = Today::load(&Today::default_path(), date);
+        // The morning's reading of a watch weighed once (preset J.4, `readings::weigh`), here where
+        // the day's plan is made, off the window's thread: a reading that came through the sharing too.
+        if sioul_core::readings::weigh(&mut today, &sioul_core::readings::folder(), sioul_core::readings::preset_of(&load_config()), &now) {
+            if let Err(why) = today.save(&Today::default_path()) {
+                eprintln!("sioul: the day's weather by the watch's reading not kept: {why}");
+            }
+        }
         let sessions = timelog::sessions();
         let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
@@ -1242,7 +1249,14 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
             not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             weather: desk.today.weather,
-            now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
+            now: {
+                // The morning's reading speaks in words, in the weather's own line (no row of its own).
+                let mut now = taskview::now(&cx, desk.today.weather, &desk.today.aside);
+                if let Some(note) = desk.today.reading_note(cx.tr) {
+                    now.weather_note = note;
+                }
+                now
+            },
             display: display.clone(),
             criteria: criteria.clone(),
             list: taskview::list(&full, crate::taskhead::order(&display), false, &state.query, taskview::Fold::Opened(&state.opened)),
@@ -4511,7 +4525,8 @@ pub(crate) fn plan_again(qt: &QtThread, shared: &Arc<Shared>) {
 /// How today is: "clear", "haze" or "fog".
 pub(crate) fn set_weather(qt: &QtThread, shared: &Arc<Shared>, weather: &str) {
     let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
-    today.weather = Weather::parse(weather);
+    // The person's own word: it stands, and the morning's reading never sets the day again (J.4).
+    today.choose(Weather::parse(weather));
     // Not saved, its sentence is said: the weather shown would go back at the next look.
     let said = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), String::new());
     if !said.is_empty() {

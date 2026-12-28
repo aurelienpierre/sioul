@@ -1993,6 +1993,11 @@ task-session = { $date }: { $minutes } minutes
 task-no-project = Without a project
 task-weather-haze-note = Haze: the plan keeps less for today.
 task-weather-fog-note = Fog: only small steps are shown. One step is a full day.
+# The morning's reading of a watch (preset J.4): words only, never its number.
+task-weather-reading-set-haze = Your watch suggests a lighter day: the plan keeps less for today. Tap Clear if the day feels clear.
+task-weather-reading-set-fog = Your watch suggests a foggy day: only small steps are shown. Tap Clear or Haze if the day feels lighter.
+task-weather-reading-offer-haze = Your watch suggests a lighter day. Tap Haze to keep less for today.
+task-weather-reading-offer-fog = Your watch suggests a foggy day. Tap Fog to show only small steps.
 # What a day holds (docs/capacity.md): words only, never a number.
 capacity-ratio-longer = Tasks like this usually take about { $factor }× the first guess; the plan already allows for it.
 capacity-ratio-shorter = Tasks like this usually take less than the first guess, about { $factor }×; the plan lays them so.
@@ -12126,6 +12131,7 @@ rules-action-none-tell = tell you
 rules-action-none-do-not-disturb = turn do-not-disturb on or off
 rules-action-none-follow = lay the next meal or nap after it
 rules-action-none-keep-spacing = keep the meals apart
+rules-action-none-lighten-day = lower the day by your watch's reading
 rules-param-project = The project
 rules-param-topic = The topic
 rules-param-type = Which attachments
@@ -13052,6 +13058,7 @@ rule-preset-dnd-busy = When a busy stretch begins (an event marked busy, or a ti
 rule-preset-first-meal-follows-waking = When you get up, the first meal follows at its usual distance from waking, earlier or later, on every device: only when it usually comes within two hours of waking.
 rule-preset-nap-follows-meal = When a meal ends, the nap after it follows at its usual distance, on every device: only when it usually comes within three hours of that meal's end. A time set as a limit takes the nap out of a day where it would start later.
 rule-preset-meals-keep-spacing = When a meal starts later than its place, the next meal moves by as much, that one alone; a meal moved too close to the next one is taken out of that day, and “Put back” brings it back. The last meal of the day is never taken out: you are asked instead.
+rule-preset-reading-lightens-day = When your night ends and your watch's morning reading comes before noon, after a night it covered, the day follows the watch maker's zones: a low morning makes it foggy, a medium one hazy, a high one changes nothing. Once a morning, never after you chose the day's weather yourself; one tap on the weather undoes it. With “Say it only”, the Tasks page offers it in words and sets nothing.
 rule-preset-work-hours-over = When your work hours are over, you are told once.
 rule-preset-books-thresholds = When your invoices come near a threshold of your books, you are told once.
 rule-preset-calls-screened = When a call rings on a phone, it rings or goes to voicemail as that phone's calls say: each phone's screening decides, before it rings.
