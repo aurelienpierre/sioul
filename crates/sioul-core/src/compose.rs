@@ -324,10 +324,13 @@ impl Draft {
         self.forwarded_from(raw.as_deref())
     }
 
-    /// The same from the original as it reads (`original`: opened in memory).
+    /// The same from the original as it reads (`original`: opened in memory),
+    /// read as the forward writes it (`reading::read_to_forward`): a picture
+    /// its text carries again is not attached too; one it leaves out (too
+    /// large, past the reader's bounds) is attached, never lost.
     pub fn forwarded_from(&self, original: Option<&[u8]>) -> Vec<(u32, String)> {
         let Some(raw) = original.filter(|_| self.kind == DraftKind::Forward) else { return Vec::new() };
-        let Some(reading) = reading::read_bytes(raw) else { return Vec::new() };
+        let Some((reading, _)) = reading::read_to_forward(raw) else { return Vec::new() };
         reading.attachments.into_iter().filter(|a| !self.dropped.contains(&a.index)).map(|a| (a.index, a.name)).collect()
     }
 }

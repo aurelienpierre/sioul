@@ -102,6 +102,11 @@ pub struct Pictures {
     written_pixels: u64,
     /// A forward's (`read_to_forward`): the pictures written as parts of the new message, not as `data:`.
     embedding: Option<Embedding>,
+    /// The message's own pictures written into its text, by Content-ID (as
+    /// `carried`): those alone are not listed again among its attachments
+    /// (`drawn_in_text`); one left out (too large, past the budget, pictures
+    /// not shown) stays listed, to be opened, saved or forwarded.
+    drawn: HashSet<String>,
 }
 
 /// The largest picture a message's HTML shows, carried or brought.
@@ -192,29 +197,14 @@ struct Embedding {
     parts: Vec<Embedded>,
 }
 
-/// The Content-IDs a message's HTML names (`cid:…`), as `picture` reads
-/// them: without `<>`, in lower case.
-fn named_in_text(message: &mail_parser::Message<'_>) -> HashSet<String> {
-    let Some(PartType::Html(html)) = message.html_part(0).map(|part| &part.body) else { return HashSet::new() };
-    let lower = html.to_ascii_lowercase();
-    lower
-        .match_indices("cid:")
-        .map(|(at, _)| {
-            let rest = &lower[at + "cid:".len()..];
-            let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '>' | ')' | '<')).unwrap_or(rest.len());
-            rest[..end].to_string()
-        })
-        .filter(|id| !id.is_empty())
-        .collect()
-}
-
-/// Whether a part is a picture its message's HTML shows (`named_in_text`),
-/// as `Pictures::of` takes one: then it is not listed again among the
-/// attachments, nor sent loose by a forward, which writes it again in its text.
-fn shown_in_text(part: &mail_parser::MessagePart<'_>, named: &HashSet<String>) -> bool {
+/// Whether a part is a picture its message's text drew (`Pictures::drawn`,
+/// by its Content-ID): then it is not listed again among the attachments,
+/// nor sent loose by a forward, which writes it again in its text. A picture
+/// the text names but did not draw (too large, past the budget, pictures not
+/// shown at all, for an agent or the command line) stays listed.
+fn drawn_in_text(part: &mail_parser::MessagePart<'_>, drawn: &HashSet<String>) -> bool {
     let Some(id) = part.content_id().map(|id| id.trim().trim_start_matches('<').trim_end_matches('>').to_ascii_lowercase()) else { return false };
-    let bytes = part.contents();
-    !id.is_empty() && named.contains(&id) && bytes.len() <= LARGEST_PICTURE && crate::notes::picture_type(bytes).is_some()
+    !id.is_empty() && drawn.contains(&id)
 }
 
 /// A message laid out for reading, its HTML's pictures as `pictures` allows.
@@ -223,8 +213,11 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
     // An invitation's calendar beside its text, and the same attached by name (Sioul's, Thunderbird's,
     // Google's): listed once, by that name (`part_name`).
     let named_calendar = message.attachments().any(|part| is_calendar(part) && part.attachment_name().is_some_and(|n| !n.trim().is_empty()));
-    // A picture the text shows is in its place there, not listed again (its index kept for the others).
-    let named = named_in_text(message);
+    // The text first: a picture it drew is in its place there, not listed again (its index kept for the others).
+    let html = message.html_part(0).and_then(|part| match &part.body {
+        PartType::Html(html) => Some(safe_html_with(html, pictures)),
+        _ => None,
+    });
     Reading {
         from: people(message.from()),
         to: people(message.to()),
@@ -234,7 +227,7 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
             .attachments()
             .enumerate()
             .filter(|(_, part)| !(named_calendar && is_calendar(part) && part.attachment_name().is_none_or(|n| n.trim().is_empty())))
-            .filter(|(_, part)| !shown_in_text(part, &named))
+            .filter(|(_, part)| !drawn_in_text(part, &pictures.drawn))
             .map(|(i, part)| Attachment {
                 index: i as u32,
                 name: part_name(part, i),
@@ -243,10 +236,7 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
             })
             .collect(),
         parts: parts(&text),
-        html: message.html_part(0).and_then(|part| match &part.body {
-            PartType::Html(html) => Some(safe_html_with(html, pictures)),
-            _ => None,
-        }),
+        html,
     }
 }
 
@@ -633,6 +623,10 @@ fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
     let pixels = u64::from(natural_width) * u64::from(natural_height);
     if natural_width > LARGEST_SIDE || natural_height > LARGEST_SIDE || pictures.written_pixels + pixels > MOST_PIXELS {
         return None;
+    }
+    // Drawn: one of the message's own is not listed again among its attachments.
+    if let Some(id) = lower.strip_prefix("cid:") {
+        pictures.drawn.insert(id.trim_start_matches('<').trim_end_matches('>').to_string());
     }
     // A forward: one part of the new message per source, named by its text as `cid:`.
     if let Some(embedding) = pictures.embedding.as_mut() {
@@ -1534,6 +1528,40 @@ mod tests {
         assert_eq!(names, ["other.png", "lease.pdf"]);
         assert_eq!(attachment_from(&raw, reading.attachments[0].index).unwrap().0, "other.png");
         assert!(reading.html.unwrap().main.contains("<img src=\"data:image/png;base64,"), "the picture shows in the text");
+    }
+
+    /// A picture the text names but does not draw stays listed among the
+    /// attachments, to be opened, saved, forwarded or given to an agent: one
+    /// with a side over `LARGEST_SIDE`, the third of three photos past
+    /// `MOST_PIXELS`, and any picture when pictures are not shown (an agent,
+    /// the command line, a reply's quote). A forward embeds what it draws
+    /// and lists the rest (review 103, R103-1).
+    #[test]
+    fn a_picture_the_text_does_not_draw_stays_listed() {
+        use mail_builder::mime::MimePart;
+        let message = |pictures: Vec<(&str, Vec<u8>)>| {
+            let html = pictures.iter().map(|(id, _)| format!("<img src=\"cid:{id}\">")).collect::<String>();
+            let mut related = vec![MimePart::new("text/html", format!("<p>Photos: {html}</p>"))];
+            related.extend(pictures.into_iter().map(|(id, bytes)| MimePart::new("image/png", bytes).inline().cid(id)));
+            mail_builder::MessageBuilder::new().from(("Jane", "jane@example.org")).to("me@example.net").subject("Photos").body(MimePart::new("multipart/related", related)).write_to_vec().unwrap()
+        };
+        let listed = |reading: &Reading| reading.attachments.iter().map(|a| a.index).collect::<Vec<u32>>();
+        // Too wide: not drawn, listed, and a forward attaches it rather than embedding it.
+        let wide = message(vec![("wide@example.org", png(5000, 100))]);
+        let shown = read_bytes_with(&wide, Some(HashMap::new())).unwrap();
+        assert_eq!(listed(&shown), [0], "{:?}", shown.attachments);
+        assert!(!shown.html.as_ref().unwrap().main.contains("data:image/png"), "not drawn");
+        let (forward, embedded) = read_to_forward(&wide).unwrap();
+        assert!(embedded.is_empty() && listed(&forward) == [0], "attached by a forward, never lost");
+        assert_eq!(attachment_from(&wide, 0).unwrap().1, png(5000, 100));
+        // Three photos of 12 megapixels: two drawn, the third past the budget listed.
+        let photos = message(vec![("a@example.org", png(4096, 3000)), ("b@example.org", png(4096, 3000)), ("c@example.org", png(4096, 3000))]);
+        let shown = read_bytes_with(&photos, Some(HashMap::new())).unwrap();
+        assert_eq!(listed(&shown), [2], "{:?}", shown.attachments);
+        let (forward, embedded) = read_to_forward(&photos).unwrap();
+        assert_eq!((embedded.len(), listed(&forward)), (2, vec![2]), "two embedded, the third attached");
+        // Pictures not shown (an agent, the command line): every picture listed.
+        assert_eq!(listed(&read_bytes(&photos).unwrap()), [0, 1, 2]);
     }
 
     /// A table of data reads as a table (mail-html design, 1.3 e): one with

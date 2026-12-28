@@ -185,6 +185,29 @@ fn a_message_s_secrets_stay_masked_in_its_html_headers_and_attachments() {
     assert!(!shown(&attachment).contains("482913"), "{attachment}");
 }
 
+/// A picture a message's text names is among its attachments for an agent,
+/// who reads no picture drawn, and is given by its index (review 103,
+/// R103-1: it was left out of the list as soon as the text named it).
+#[test]
+fn a_picture_the_text_names_reaches_an_agent() {
+    let _home = home_lock();
+    let (config, folders) = setup();
+    let pass = "Authentication-Results: mx.example.org; dkim=pass header.d=fields.example; spf=pass smtp.mailfrom=fields.example; dmarc=pass header.from=fields.example";
+    let date = Zoned::now().checked_sub(1.days()).unwrap().strftime("%a, %d %b %Y %H:%M:%S %z").to_string();
+    let raw = format!(
+        "{pass}\nFrom: Lena <lena@fields.example>\nTo: jane@fields.example\nSubject: The scan\nDate: {date}\nMessage-ID: <scan-picture-1@fields.example>\nMIME-Version: 1.0\nContent-Type: multipart/related; boundary=\"rel\"\n\n--rel\nContent-Type: text/html; charset=UTF-8\n\n<p>The scan: <img src=\"cid:scan@fields.example\"></p>\n--rel\nContent-Type: image/png\nContent-ID: <scan@fields.example>\nContent-Transfer-Encoding: base64\n\niVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAA=\n--rel--\n"
+    );
+    std::fs::write(home().root.join("mail/fields-mail").join(&folders[0].local).join("cur").join(name_of(30, "S")), raw.replace('\n', "\r\n")).unwrap();
+    let mut server = Server::new(&config, "en");
+    let read = call(&mut server, "read_message", json!({ "message": "mid:scan-picture-1@fields.example" }));
+    let fields = record(&read, "message");
+    let listed = fields["attachments"].as_array().cloned().unwrap_or_default();
+    assert!(listed.iter().any(|a| a["index"] == 0 && a["mime"] == "image/png"), "{read}");
+    let given = call(&mut server, "read_message", json!({ "message": "mid:scan-picture-1@fields.example", "attachment": 0 }));
+    assert_eq!(given["isError"], false, "{given}");
+    assert_eq!(given["structuredContent"]["attachment"]["about"]["mime"], "image/png", "{given}");
+}
+
 /// Every field a message's change writes, asked of Sioul's window in the
 /// order it does them (the marks, the topic, then the move), the file left
 /// as it was (the agent changes nothing itself); each refusal asks nothing;
