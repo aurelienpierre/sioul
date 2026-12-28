@@ -21,8 +21,8 @@ use aes::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use hmac::{Hmac, Mac};
+use rsa::PrivateKey as RsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
-use rsa::{Oaep, RsaPrivateKey};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -269,12 +269,17 @@ fn cose(message: &[u8], key: &Key) -> Result<Zeroizing<Vec<u8>>, Problem> {
 }
 
 /// An EncString opened with an RSA key: type 3 (OAEP-SHA256), 4 (OAEP-SHA1), 5 and 6 (the same, their MAC unused).
+///
+/// rsa 0.10 decrypts in constant time and blinds with the system's random
+/// numbers (0.9 leaked timing: the Marvin attack, RUSTSEC-2023-0071). Its
+/// digests are the 0.11 family: `rsa::sha2` and `sha1_oaep`, not the 0.10
+/// `sha2`/`sha1` the rest of this file hashes with.
 pub fn decrypt_rsa(text: &str, private: &RsaPrivateKey) -> Result<Zeroizing<Vec<u8>>, Problem> {
     let (kind, rest) = text.split_once('.').ok_or_else(|| Problem::Refused("EncString type".into()))?;
     let data = b64(rest.split('|').next().unwrap_or(rest))?;
     let plain = match kind {
-        "3" | "5" => private.decrypt(Oaep::new::<Sha256>(), &data),
-        "4" | "6" => private.decrypt(Oaep::new::<sha1::Sha1>(), &data),
+        "3" | "5" => private.oaep_decrypt::<rsa::sha2::Sha256>(&data),
+        "4" | "6" => private.oaep_decrypt::<sha1_oaep::Sha1>(&data),
         other => return Err(Problem::Refused(format!("EncString type {other}"))),
     };
     plain.map(Zeroizing::new).map_err(|_| Problem::Refused("RSA".into()))
@@ -1311,11 +1316,8 @@ mod tests {
     /// A fixed stream of bytes, for the RSA keys of the tests.
     struct Stream(u64);
 
-    impl rsa::rand_core::RngCore for Stream {
-        fn next_u32(&mut self) -> u32 {
-            self.next_u64() as u32
-        }
-        fn next_u64(&mut self) -> u64 {
+    impl Stream {
+        fn word(&mut self) -> u64 {
             // SplitMix64.
             self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
             let mut z = self.0;
@@ -1323,19 +1325,28 @@ mod tests {
             z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
             z ^ (z >> 31)
         }
-        fn fill_bytes(&mut self, dest: &mut [u8]) {
+    }
+
+    // rand_core 0.10: an infallible generator is a `TryRng` whose error is
+    // `Infallible`; `Rng` and `CryptoRng` follow from it.
+    impl rsa::rand_core::TryRng for Stream {
+        type Error = std::convert::Infallible;
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok(self.word() as u32)
+        }
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok(self.word())
+        }
+        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
             for chunk in dest.chunks_mut(8) {
-                let bytes = self.next_u64().to_le_bytes();
+                let bytes = self.word().to_le_bytes();
                 chunk.copy_from_slice(&bytes[..chunk.len()]);
             }
-        }
-        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-            self.fill_bytes(dest);
             Ok(())
         }
     }
 
-    impl rsa::rand_core::CryptoRng for Stream {}
+    impl rsa::rand_core::TryCryptoRng for Stream {}
 
     /// A passkey's keys made as Bitwarden's web vault makes them when its
     /// encryption is turned on (an RSA pair; the private key sealed by the
@@ -1357,7 +1368,7 @@ mod tests {
         mac.update(&data);
         let private = format!("2.{}|{}|{}", STANDARD.encode(iv), STANDARD.encode(&data), STANDARD.encode(mac.finalize().into_bytes()));
         let user: Vec<u8> = (0..64u8).collect();
-        let sealed_user = rsa::RsaPublicKey::from(&pair).encrypt(&mut stream, Oaep::new::<sha1::Sha1>(), &user).unwrap();
+        let sealed_user = rsa::PublicKey::from(&pair).oaep_encrypt_with_rng::<sha1_oaep::Sha1, _>(&mut stream, &user).unwrap();
         let option = serde_json::json!({ "EncryptedPrivateKey": private, "EncryptedUserKey": format!("4.{}", STANDARD.encode(sealed_user)), "CredentialId": "abc" });
         let opened = user_key_of_passkey(&secret, &option).unwrap();
         assert_eq!(opened.enc.as_slice(), &user[..32]);
@@ -1369,6 +1380,27 @@ mod tests {
         // No secret from the key: refused before Bitwarden is asked.
         let none = unlock_with_passkey(&Server::of("vault.invalid"), "device", "token", "{}", "");
         assert_eq!(none.err(), Some(Problem::NoKeySecret));
+    }
+
+    /// Both of Bitwarden's RSA types open with rsa 0.10's OAEP (type 3:
+    /// SHA-256, type 4: SHA-1; 5 and 6 the same, a MAC part after `|`
+    /// unused), and a ciphertext made with one digest never opens as the other.
+    #[test]
+    fn both_oaep_types_open_and_never_each_other() {
+        let mut stream = Stream(11);
+        let pair = RsaPrivateKey::new(&mut stream, 1024).unwrap();
+        let public = rsa::PublicKey::from(&pair);
+        // 1024 bits hold at most 62 bytes under OAEP-SHA256.
+        let secret: Vec<u8> = (100..148u8).collect();
+        let by256 = STANDARD.encode(public.oaep_encrypt_with_rng::<rsa::sha2::Sha256, _>(&mut stream, &secret).unwrap());
+        let by1 = STANDARD.encode(public.oaep_encrypt_with_rng::<sha1_oaep::Sha1, _>(&mut stream, &secret).unwrap());
+        assert_eq!(decrypt_rsa(&format!("3.{by256}"), &pair).unwrap().as_slice(), &secret[..]);
+        assert_eq!(decrypt_rsa(&format!("5.{by256}|bWFj"), &pair).unwrap().as_slice(), &secret[..]);
+        assert_eq!(decrypt_rsa(&format!("4.{by1}"), &pair).unwrap().as_slice(), &secret[..]);
+        assert_eq!(decrypt_rsa(&format!("6.{by1}|bWFj"), &pair).unwrap().as_slice(), &secret[..]);
+        assert_eq!(decrypt_rsa(&format!("3.{by1}"), &pair).err(), Some(Problem::Refused("RSA".into())));
+        assert_eq!(decrypt_rsa(&format!("4.{by256}"), &pair).err(), Some(Problem::Refused("RSA".into())));
+        assert_eq!(decrypt_rsa(&format!("2.{by1}"), &pair).err(), Some(Problem::Refused("EncString type 2".into())));
     }
 
     #[test]

@@ -36,7 +36,11 @@ sha1 = "0.10"
 sha2 = "0.10"
 hkdf = "0.12"
 argon2 = "0.5"
-rsa = "0.9"
+# 0.10: constant-time decryption, blinded (0.9 leaked timing: the Marvin
+# attack, RUSTSEC-2023-0071). Its OAEP takes the 0.11 digests: SHA-256 from
+# `rsa::sha2`, SHA-1 from `sha1_oaep` (sha1 above stays 0.10 for the HMACs).
+rsa = "0.10"
+sha1_oaep = { package = "sha1", version = "0.11" }
 zeroize = "1"
 # The sharing memory's part in files.json hashed, not serialized, to tell
 # whether it changed (share.rs, `sealed_digest_now`): XXH3, in the lock already (Sequoia's).
