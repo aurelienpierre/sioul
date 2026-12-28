@@ -262,9 +262,15 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     assert!(unasked["isError"] == true && text(&unasked).contains("person asked"), "{unasked}");
     let listed_now = server.call("readings", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
     let day = &listed_now["structuredContent"]["readings"][0];
+    // Two tuples: Debug and PartialEq stop at twelve fields.
     assert_eq!(
-        (day["day"].as_str(), day["morning"].as_u64(), day["charged"].as_u64(), day["drained"].as_u64(), day["lowest"].as_u64(), day["highest"].as_u64(), day["covered"].as_bool(), day["read"].as_str(), day["synced"].as_str(), day["source"].as_str(), day["struck"].as_bool(), day["kept"].as_bool(), day["zone"].as_str()),
-        (Some("2026-12-22"), Some(31), Some(44), Some(5), Some(26), Some(31), Some(true), Some("2026-12-22T07:42:00+01:00"), Some("2026-12-22T07:30:00+01:00"), Some("watch"), Some(false), Some(false), Some("medium")),
+        (day["day"].as_str(), day["morning"].as_u64(), day["charged"].as_u64(), day["drained"].as_u64(), day["lowest"].as_u64(), day["highest"].as_u64(), day["covered"].as_bool()),
+        (Some("2026-12-22"), Some(31), Some(44), Some(5), Some(26), Some(31), Some(true)),
+        "{listed_now}"
+    );
+    assert_eq!(
+        (day["read"].as_str(), day["synced"].as_str(), day["source"].as_str(), day["struck"].as_bool(), day["kept"].as_bool(), day["zone"].as_str()),
+        (Some("2026-12-22T07:42:00+01:00"), Some("2026-12-22T07:30:00+01:00"), Some("watch"), Some(false), Some(false), Some("medium")),
         "{listed_now}"
     );
     for (field, value) in [("morning", "60"), ("charged", "50"), ("drained", "9"), ("lowest", "20"), ("highest", "61"), ("covered", "false"), ("read", "2026-12-22T08:00:00+01:00"), ("synced", "2026-12-22T07:55:00+01:00"), ("source", "other"), ("struck", "true")] {

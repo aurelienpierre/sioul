@@ -465,7 +465,7 @@ fn a_refresh_says_why_it_runs_unless_it_is_sioul_s_rhythm() {
 /// extension that keeps no sign-in may not keep one.
 #[test]
 fn a_signing_key_is_kept_apart_and_signs_what_it_is_asked() {
-    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token] };
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token], acts: BTreeSet::new() };
     let pem = super::signing::stand_in_pem();
     let keep = serde_json::json!({ "keep_key": pem }).to_string();
     let sign = r#"{"sign":"eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0"}"#;
@@ -511,7 +511,7 @@ fn a_signing_key_is_kept_apart_and_signs_what_it_is_asked() {
 /// so no log line carries them. Sioul keeps nothing of them.
 #[test]
 fn a_credentials_sign_in_carries_the_values_and_hides_them() {
-    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password], acts: BTreeSet::new() };
     // The module logs a line holding the password, keeps a refresh token, and
     // replies the call it was handed (so the test can read what reached it).
     let imports = ["log", "secret", "answer", "reply"];
@@ -554,6 +554,7 @@ fn a_web_address_reaches_the_extension_and_is_hidden_with_its_key() {
         methods: manifest::every_method(),
         sign_in: None,
         credentials: vec![CredField::Email, CredField::Password, CredField::WebAddress],
+        acts: BTreeSet::new(),
     };
     let link = "https://calendar.example.org/feed?calendarId=cal-4821&businessId=biz-7730&key=k7f3a9e2b1c";
     let asks = [
@@ -613,7 +614,7 @@ fn the_secret_kept_never_reaches_the_log() {
 /// with a query or a token it never hid is scrubbed all the same.
 #[test]
 fn the_log_says_each_step_outside_the_extension() {
-    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password], acts: BTreeSet::new() };
     let get = module(&["secret", "answer", "reply"], &[r#"{"get":true}"#], &echo("secret"));
     // None kept here.
     let (outcome, _) = run_it(&get, &given, Stand::default(), false);
@@ -1146,7 +1147,7 @@ fn github_s_file_through_the_engine() {
         assert!(offer.make_token.as_deref().is_some_and(|a| a.starts_with("https://github.com/settings/personal-access-tokens/new?")));
         assert_eq!(manifest::file_address(&beside.display().to_string(), &offer.file), std::path::Path::new(&path).display().to_string(), "the file read beside the manifest");
     }
-    let given = Grants { hosts: ["api.github.com".to_string()].into(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token] };
+    let given = Grants { hosts: ["api.github.com".to_string()].into(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token], acts: BTreeSet::new() };
     let hosts = vec!["api.github.com".to_string()];
     // Signed in by the token as typed: GitHub's `/user` asked, the account kept in its secret.
     let typed = [(CredField::Token, format!("  {FORGE_TOKEN}\n"))];

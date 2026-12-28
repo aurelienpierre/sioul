@@ -165,7 +165,8 @@ mod tests {
         assert!(!file_allowed(SHOP, "https://github.com/x/releases/download/x.wasm"));
         assert!(!file_allowed(SHOP, "https://shop.example.org.example.net/x.wasm"));
         assert!(!file_allowed(SHOP, "http://shop.example.org/x.wasm"));
-        let (stand, out) = standing(SHOP, &[offer("gift-cards", "https://cdn.example.net/x.wasm")], &BTreeSet::new(), &[], &State::default());
+        let offers = [offer("gift-cards", "https://cdn.example.net/x.wasm")];
+        let (stand, out) = standing(SHOP, &offers, &BTreeSet::new(), &[], &State::default());
         assert!(stand.is_empty() && out == vec![("gift-cards".into(), LeftOut::FileElsewhere)]);
         let here = if cfg!(windows) { r"C:\lists\manifest.toml" } else { "/home/x/lists/manifest.toml" };
         assert!(file_allowed(here, &manifest::file_address(here, "x.wasm")));

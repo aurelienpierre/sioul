@@ -1299,8 +1299,11 @@ fn page_json() -> String {
     // Then each private list's offers that stand, in the order the lists were trusted.
     let private: Vec<(String, Vec<Offer>)> = PRIVATE.lock().map(|p| state.lists.iter().filter_map(|l| Some((l.address.clone(), p.get(&l.address)?.manifest.as_ref()?.offers.clone()))).collect()).unwrap_or_default();
     for (list, listed_offers) in &private {
-        for offer in listed_offers.iter().filter(|o| !seen.contains(&o.id)) {
-            seen.insert(offer.id.clone());
+        for offer in listed_offers {
+            // An id already shown (the public list's, or an earlier private list's) is passed over.
+            if !seen.insert(offer.id.clone()) {
+                continue;
+            }
             offers.push(from(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving && i.list == *list), running.contains(&offer.id), &calendars, &books, &lists, &cards), list));
         }
     }
