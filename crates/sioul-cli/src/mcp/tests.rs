@@ -7110,6 +7110,33 @@ fn an_agent_keeps_the_folder_trees() {
     let _ = said_about("readings");
 }
 
+/// A note a task links to, moved by an agent, and then its folder: the task
+/// follows each time, as in Sioul's window (the owner's decision of 28
+/// December 2026; before, both were refused).
+#[test]
+fn a_task_follows_the_note_an_agent_moves() {
+    let _home = home_lock();
+    let _ = home();
+    let mut server = server();
+    let note = call(&mut server, "add_note", json!({ "title": "Lease scan", "folder": "housing" }));
+    let path = note["structuredContent"]["path"].as_str().unwrap_or_else(|| panic!("{note}")).to_string();
+    let added = call(&mut server, "add_task", json!({ "title": "Send the lease", "links": [sioul_core::notes::uri_of(&path)] }));
+    assert_eq!(added["isError"], false, "{added}");
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let linked = |path: &str| std::fs::read_to_string(&file).unwrap().replace("\r\n ", "").contains(&sioul_core::notes::uri_of(path));
+    assert!(linked(&path), "{}", std::fs::read_to_string(&file).unwrap());
+    let made = call(&mut server, "change_folder", json!({ "store": "notes", "act": "make", "name": "papers", "into": "housing" }));
+    assert_ne!(made["isError"], true, "{made}");
+    let moved = call(&mut server, "move_note", json!({ "note": path, "folder": "housing/papers" }));
+    assert_ne!(moved["isError"], true, "{moved}");
+    let now = moved["structuredContent"]["path"].as_str().unwrap_or_else(|| panic!("{moved}")).to_string();
+    assert!(linked(&now) && !linked(&path), "the task follows the note: {}", std::fs::read_to_string(&file).unwrap());
+    let folder = call(&mut server, "change_folder", json!({ "store": "notes", "act": "move", "folder": "housing/papers", "into": "" }));
+    assert_ne!(folder["isError"], true, "{folder}");
+    assert!(linked("papers/Lease scan.md") && !linked(&now), "the task follows its folder: {}", std::fs::read_to_string(&file).unwrap());
+    let _ = said_about("Lease scan");
+}
+
 /// `draft_letter`, `update_letter_draft`, `render_letter`, `check_address`
 /// (docs/mcp.md, "Written letters"): a draft written as the window writes
 /// one, its source and its PDF side by side under draft/ and listed; changed

@@ -41,7 +41,7 @@ pub const TOOLS: [Tool; 3] = [
     Tool {
         name: "change_folder",
         title: "Make, rename, move or delete a folder",
-        description: "Only when the person asked for it: makes, renames, moves or deletes one folder, as its line's menu in the tree does. `store` notes, letters or mail; `act` make (`name`, inside `into`, the first level when \"\"), rename (`folder` to `name`), move (`folder` into `into`, \"\" for the first level, with all it holds), delete (`folder`). Letters: `state` (received, sent, draft) says which tree; a folder deleted keeps its letters, which go up to the state's own level, never lost. Notes: what names the notes moved follows (by path, by address, by relative link) and so do Sioul's own ties; a folder holding notes that tasks link to is refused (Sioul's window moves it, and the tasks follow); a folder deleted with notes in it goes to the notes' trash (.trash), each file under its own path. Mail: `account` and the folder by its server name (folders gives it); done on the server at once, its folders inside with it, never a folder with a purpose (inbox, sent, drafts, archive, junk, trash), a folder deleted only when empty; a server that refuses changes nothing, and nothing is kept to try later. Said in Sioul's window; the reverse act undoes it. Nothing else changes.",
+        description: "Only when the person asked for it: makes, renames, moves or deletes one folder, as its line's menu in the tree does. `store` notes, letters or mail; `act` make (`name`, inside `into`, the first level when \"\"), rename (`folder` to `name`), move (`folder` into `into`, \"\" for the first level, with all it holds), delete (`folder`). Letters: `state` (received, sent, draft) says which tree; a folder deleted keeps its letters, which go up to the state's own level, never lost. Notes: what names the notes moved follows (by path, by address, by relative link) and so do Sioul's own ties; the tasks that link to its notes follow them, as in Sioul's window; a folder deleted with notes in it goes to the notes' trash (.trash), each file under its own path. Mail: `account` and the folder by its server name (folders gives it); done on the server at once, its folders inside with it, never a folder with a purpose (inbox, sent, drafts, archive, junk, trash), a folder deleted only when empty; a server that refuses changes nothing, and nothing is kept to try later. Said in Sioul's window; the reverse act undoes it. Nothing else changes.",
         writes: true,
         idempotent: false,
         open_world: true,
@@ -64,7 +64,7 @@ pub const TOOLS: [Tool; 3] = [
     Tool {
         name: "move_note",
         title: "Move a note into a folder",
-        description: "Only when the person asked for it: moves one note (or a picture, a PDF, a sound of the notes folder), by its path or sioul:note/ address, into `folder` (\"\" for the notes' own folder), its name kept, as a drop on the tree does. What names it follows (by path, by address, by relative link), its own relative links are written from its new folder, and Sioul's own ties follow; a note a task links to is refused (Sioul's window moves it, and the task follows). Said in Sioul's window; moving it back undoes it. Nothing else changes.",
+        description: "Only when the person asked for it: moves one note (or a picture, a PDF, a sound of the notes folder), by its path or sioul:note/ address, into `folder` (\"\" for the notes' own folder), its name kept, as a drop on the tree does. What names it follows (by path, by address, by relative link), its own relative links are written from its new folder, and Sioul's own ties follow; the tasks that link to it follow it, as in Sioul's window. Said in Sioul's window; moving it back undoes it. Nothing else changes.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -143,13 +143,36 @@ fn folders(s: &Session, args: &Args) -> Result<Answer, String> {
     }
 }
 
-/// Refused when a task links to one of these notes: the window follows them (`work::retarget_note`).
-fn no_task_names(loaded: &Loaded, paths: &[String]) -> Result<(), String> {
-    let uris: Vec<String> = paths.iter().map(|p| notes::uri_of(p)).collect();
-    match loaded.tasks.iter().find(|t| t.links.iter().any(|l| uris.contains(&l.uri))) {
-        Some(task) => Err(format!("The task “{}” links to a note moved by this: move it in Sioul's window, which makes the task follow.", one_line(&task.title))),
-        None => Ok(()),
+/// The tasks that link to the notes moved follow them to their new paths, as
+/// the window's `work::retarget_note` makes them (the owner's decision of 28
+/// December 2026: an agent may move a note or a folder tied to a task): each
+/// task's links written over its file as it is now, sent at the next sync. A
+/// task of a list that can only be read keeps its link as it is. Only a
+/// link's address changes, whoever the task is open to. How many tasks followed.
+fn tasks_follow(loaded: &Loaded, moved: &[(String, String)]) -> Result<usize, String> {
+    let pairs: Vec<(String, String)> = moved.iter().filter(|(from, to)| from != to).map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
+    if pairs.is_empty() {
+        return Ok(0);
     }
+    let zone = sioul_core::zone::current();
+    let mut followed = 0;
+    for task in loaded.tasks.iter().filter(|t| !t.read_only && t.links.iter().any(|l| pairs.iter().any(|(from, _)| *from == l.uri))) {
+        let path = std::path::Path::new(&task.key);
+        let Ok(text) = crate::files::read_to_string(path) else { continue };
+        let Some(now) = sioul_core::tasks::task_of_text(&text, &zone) else { continue };
+        let mut edit = sioul_core::tasks::TaskEdit::of(&now);
+        for link in edit.links.iter_mut() {
+            if let Some((_, to)) = pairs.iter().find(|(from, _)| *from == link.uri) {
+                link.uri = to.clone();
+            }
+        }
+        let written = sioul_core::tasks::apply(&text, &edit, &zone, &sioul_core::zone::now())?;
+        if written != text {
+            sioul_core::vdir::write_item(path, &written)?;
+            followed += 1;
+        }
+    }
+    Ok(followed)
 }
 
 /// Sioul's own ties to the notes moved, followed to their new paths.
@@ -229,24 +252,23 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
     // Written where it goes: its projects, or none at the first level (things outside projects).
     let at = if act == "make" || act == "move" { into } else { folder };
     may_write(consent, &if at.is_empty() { Vec::new() } else { consent.note_projects(at).into_iter().collect::<Vec<_>>() })?;
-    let inside: Vec<String> = vault.notes.iter().filter(|n| n.path.starts_with(&format!("{folder}/"))).map(|n| n.path.clone()).collect();
     match act {
         "make" => {
             let made = notes::make_folder(&root, into, name)?;
             Ok(s.say("tree-folder-made", &[("name", leaf(&made))]))
         }
         "rename" => {
-            no_task_names(loaded, &inside)?;
             let (new_path, moved) = notes::with_lock(|| notes::rename_folder(&vault, folder, name))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
+            tasks_follow(loaded, &moved)?;
             Ok(s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]))
         }
         "move" => {
-            no_task_names(loaded, &inside)?;
             let (new_path, moved) = notes::with_lock(|| notes::move_folder(&vault, folder, into))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
+            tasks_follow(loaded, &moved)?;
             Ok(s.say("tree-folder-moved", &[("name", leaf(folder))]))
         }
         _ => {
@@ -342,12 +364,12 @@ fn move_note(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(access::kept("This note"));
     }
     may_write(&consent, &consent.note_projects(if folder.is_empty() { &path } else { &folder }).into_iter().collect::<Vec<_>>())?;
-    no_task_names(&loaded, std::slice::from_ref(&path))?;
     let (new_path, changed) = notes::with_lock(|| notes::move_note(&vault, &path, &folder))?;
     if new_path != path {
         plain_moved(&sioul_core::config::state_dir(), &root.join(&path), &root.join(&new_path));
     }
     ties_follow(&[(path.clone(), new_path.clone())]);
+    tasks_follow(&loaded, &[(path.clone(), new_path.clone())])?;
     let said = s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]);
     say_in_window(said.clone(), Vec::new());
     Ok(Answer { text: format!("{said} <{}>", notes::uri_of(&new_path)), data: json!({ "uri": notes::uri_of(&new_path), "path": new_path, "changed": changed }) })
