@@ -337,7 +337,10 @@ pub fn judged(card: &Card, trusted: &[String], own_domains: &[String]) -> Trust 
 const FRESH: std::time::Duration = std::time::Duration::from_secs(120);
 
 type Gathered = Option<(std::time::Instant, Arc<Dealings>)>;
-static CURRENT: Mutex<Gathered> = Mutex::new(None);
+/// The dealings gathered, beside how many times they were forgotten (`forget`): a gathering
+/// begun before a `forget` is never kept (review 97 R97-7: the count lives here, no static of
+/// its own).
+static CURRENT: Mutex<(u64, Gathered)> = Mutex::new((0, None));
 
 /// The dealings of this process: gathered from the configuration
 /// (`config::default_path`, the one Sioul reads), again two minutes later at
@@ -347,28 +350,28 @@ pub fn current() -> Arc<Dealings> {
     // read and the gathering never hold another reader. Two threads past the two minutes
     // at once may both gather; the later one's is kept. A gathering begun before a
     // `forget` is used once and never kept (it may predate the word that asked it).
-    let asked = FORGOTTEN.load(std::sync::atomic::Ordering::SeqCst);
-    if let Some((at, dealings)) = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
-        && at.elapsed() < FRESH
-    {
-        return Arc::clone(dealings);
-    }
+    let asked = {
+        let kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((at, dealings)) = kept.1.as_ref()
+            && at.elapsed() < FRESH
+        {
+            return Arc::clone(dealings);
+        }
+        kept.0
+    };
     let dealings = Arc::new(Config::load(&crate::config::default_path()).map(|c| Dealings::gather(&c)).unwrap_or_default());
     let mut kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if FORGOTTEN.load(std::sync::atomic::Ordering::SeqCst) == asked {
-        *kept = Some((std::time::Instant::now(), Arc::clone(&dealings)));
+    if kept.0 == asked {
+        kept.1 = Some((std::time::Instant::now(), Arc::clone(&dealings)));
     }
     dealings
 }
 
-/// How many times the dealings were forgotten (`forget`), counted under `CURRENT`'s lock.
-static FORGOTTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 /// The dealings gathered again at the next ask: after your word on a message (Spam, Not spam).
 pub fn forget() {
     let mut kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    FORGOTTEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    *kept = None;
+    kept.0 += 1;
+    kept.1 = None;
 }
 
 /// `vouched`, with this process's dealings (`current`).
@@ -537,6 +540,11 @@ mod tests {
         }
         let current = source.split("pub fn current()").nth(1).unwrap().split("\n}\n").next().unwrap();
         let (gathered, kept) = (current.find("Dealings::gather(").unwrap(), current.find("let mut kept = CURRENT.lock()").unwrap());
-        assert!(gathered < kept && current[kept..].contains("FORGOTTEN.load("), "kept only when nothing was forgotten meanwhile");
+        assert!(gathered < kept && current[kept..].contains("if kept.0 == asked"), "kept only when nothing was forgotten meanwhile");
+        // The count of forgettings lives in CURRENT itself: no static of its own (R97-7).
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        assert!(!code.contains("static FORGOTTEN") && code.contains("static CURRENT: Mutex<(u64, Gathered)>"));
+        let forget_body = source.split("pub fn forget()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(forget_body.contains("kept.0 += 1") && forget_body.contains("kept.1 = None"), "{forget_body}");
     }
 }
