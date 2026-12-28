@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Invoice numbers: a pattern ("{YYYY}-{N:3}") and its reset (each year, or
-//! never) make a sequence; each number given is one more than the largest
+//! Invoice numbers: a pattern ("{YYYY}-{N:3}") and its reset (each year,
+//! each day, or never) make a sequence; each number given is one more than the largest
 //! of the series journal's, the records' and every device's claim on
 //! invoices (`sioul_sync::lease`), so that a number is never given twice,
 //! even after a record was deleted by hand (docs/projects.md, "Invoices").
@@ -44,18 +44,26 @@ pub enum Reset {
     #[default]
     Yearly,
     Never,
+    /// Each day: a sale's index within its day, as an accountant may number
+    /// sales made by hand ("{YYYY}{MM}{DD}{N}": 202612281, 202612282…).
+    Daily,
 }
 
 impl Reset {
     pub fn named(name: &str) -> Reset {
-        if name == "never" { Reset::Never } else { Reset::Yearly }
+        match name {
+            "never" => Reset::Never,
+            "daily" => Reset::Daily,
+            _ => Reset::Yearly,
+        }
     }
 
-    /// Its name in the settings: "yearly", "never".
+    /// Its name in the settings: "yearly", "never", "daily".
     pub fn id(self) -> &'static str {
         match self {
             Reset::Yearly => "yearly",
             Reset::Never => "never",
+            Reset::Daily => "daily",
         }
     }
 }
@@ -67,6 +75,8 @@ enum Part {
     Year4,
     Year2,
     Month,
+    /// The day of the month, two digits.
+    Day,
     /// The counter, at least this many digits.
     N(usize),
 }
@@ -81,11 +91,25 @@ pub struct Pattern {
 /// What `Pattern::with_reset` says of numbers asked to start again each
 /// year without the year in them (said in words by `life::checks`).
 pub const NEEDS_YEAR: &str = "numbers that start again each year have the year in them, {YYYY}";
+/// The same, of numbers asked to start again each day without the whole day in them.
+pub const NEEDS_DAY: &str = "numbers that start again each day have the whole day in them, {YYYY}{MM}{DD}";
+
+/// Whether `parts` may start again as `reset` says: each year with the year
+/// in them, each day with the year, the month and the day.
+fn fits(parts: &[Part], reset: Reset) -> Result<(), &'static str> {
+    let year = parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2));
+    match reset {
+        Reset::Yearly if !year => Err(NEEDS_YEAR),
+        Reset::Daily if !(year && parts.contains(&Part::Month) && parts.contains(&Part::Day)) => Err(NEEDS_DAY),
+        _ => Ok(()),
+    }
+}
 
 impl Pattern {
-    /// `text` read: `{YYYY}`, `{YY}`, `{MM}`, `{N}` or `{N:k}` (k digits at
-    /// least), the rest as written. Refused, in words, without exactly one
-    /// counter, or restarting each year without the year in it.
+    /// `text` read: `{YYYY}`, `{YY}`, `{MM}`, `{DD}`, `{N}` or `{N:k}` (k
+    /// digits at least), the rest as written. Refused, in words, without
+    /// exactly one counter, restarting each year without the year in it, or
+    /// each day without the whole day.
     pub fn parse(text: &str, reset: Reset) -> Result<Pattern, String> {
         let mut parts = Vec::new();
         let mut rest = text;
@@ -98,6 +122,7 @@ impl Pattern {
                         "YYYY" => Part::Year4,
                         "YY" => Part::Year2,
                         "MM" => Part::Month,
+                        "DD" => Part::Day,
                         "N" => Part::N(1),
                         _ => match token.strip_prefix("N:").and_then(|w| w.parse::<usize>().ok()) {
                             Some(width) if (1..=12).contains(&width) => Part::N(width),
@@ -119,8 +144,8 @@ impl Pattern {
         if parts.iter().filter(|p| matches!(p, Part::N(_))).count() != 1 {
             return Err(format!("“{text}”: a pattern has one counter, {{N}} or {{N:3}}"));
         }
-        if reset == Reset::Yearly && !parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2)) {
-            return Err(format!("“{text}”: numbers that start again each year have the year in them, {{YYYY}}"));
+        if let Err(why) = fits(&parts, reset) {
+            return Err(format!("“{text}”: {why}"));
         }
         Ok(Pattern { parts, reset })
     }
@@ -133,9 +158,7 @@ impl Pattern {
     /// The same pattern, starting again as `reset` says: refused in words
     /// when it would start again each year without the year in it.
     pub fn with_reset(&self, reset: Reset) -> Result<Pattern, String> {
-        if reset == Reset::Yearly && !self.parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2)) {
-            return Err(NEEDS_YEAR.to_string());
-        }
+        fits(&self.parts, reset).map_err(str::to_string)?;
         Ok(Pattern { parts: self.parts.clone(), reset })
     }
 
@@ -152,17 +175,21 @@ impl Pattern {
     }
 
     /// The sequence numbers of `day` belong to, as the journal names it: the
-    /// pattern with the year written in when it restarts each year ("2026-{N:3}").
+    /// pattern with the year written in when it restarts each year
+    /// ("2026-{N:3}"), the whole day when it restarts each day ("20261228{N}").
     pub fn sequence(&self, day: Date) -> String {
         self.parts
             .iter()
             .map(|p| match p {
                 Part::Text(t) => t.replace('{', "{{").replace('}', "}}"),
-                Part::Year4 if self.reset == Reset::Yearly => format!("{:04}", day.year()),
-                Part::Year2 if self.reset == Reset::Yearly => format!("{:02}", day.year() % 100),
+                Part::Year4 if self.reset != Reset::Never => format!("{:04}", day.year()),
+                Part::Year2 if self.reset != Reset::Never => format!("{:02}", day.year() % 100),
+                Part::Month if self.reset == Reset::Daily => format!("{:02}", day.month()),
+                Part::Day if self.reset == Reset::Daily => format!("{:02}", day.day()),
                 Part::Year4 => "{YYYY}".into(),
                 Part::Year2 => "{YY}".into(),
                 Part::Month => "{MM}".into(),
+                Part::Day => "{DD}".into(),
                 Part::N(1) => "{N}".into(),
                 Part::N(w) => format!("{{N:{w}}}"),
             })
@@ -178,6 +205,7 @@ impl Pattern {
                 Part::Year4 => format!("{:04}", day.year()),
                 Part::Year2 => format!("{:02}", day.year() % 100),
                 Part::Month => format!("{:02}", day.month()),
+                Part::Day => format!("{:02}", day.day()),
                 Part::N(w) => format!("{n:0w$}"),
             })
             .collect()
@@ -198,9 +226,10 @@ impl Pattern {
         for (i, part) in self.parts.iter().enumerate() {
             match part {
                 Part::Text(t) => rest = rest.strip_prefix(t.as_str())?,
-                Part::Year4 => year(4, &mut rest, (self.reset == Reset::Yearly).then(|| format!("{:04}", day.year())))?,
-                Part::Year2 => year(2, &mut rest, (self.reset == Reset::Yearly).then(|| format!("{:02}", day.year() % 100)))?,
-                Part::Month => year(2, &mut rest, None)?,
+                Part::Year4 => year(4, &mut rest, (self.reset != Reset::Never).then(|| format!("{:04}", day.year())))?,
+                Part::Year2 => year(2, &mut rest, (self.reset != Reset::Never).then(|| format!("{:02}", day.year() % 100)))?,
+                Part::Month => year(2, &mut rest, (self.reset == Reset::Daily).then(|| format!("{:02}", day.month())))?,
+                Part::Day => year(2, &mut rest, (self.reset == Reset::Daily).then(|| format!("{:02}", day.day())))?,
                 Part::N(_) => {
                     // The counter's digits run up to what the next part starts with.
                     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
@@ -208,7 +237,7 @@ impl Pattern {
                         Some(Part::Text(_)) | None => digits,
                         // A year or month right after the counter: the last digits are theirs.
                         Some(Part::Year4) => digits.checked_sub(4)?,
-                        Some(Part::Year2 | Part::Month) => digits.checked_sub(2)?,
+                        Some(Part::Year2 | Part::Month | Part::Day) => digits.checked_sub(2)?,
                         Some(Part::N(_)) => return None,
                     };
                     if take == 0 {
@@ -359,7 +388,7 @@ pub fn missing(journal: &Journal, records: &[Invoice]) -> Vec<Missing> {
         let Ok(day) = last.day.parse::<Date>() else { continue };
         // The sequence as a pattern of its own: its year written in when it restarts each year.
         let Ok(pattern) = Pattern::parse(sequence, Reset::Never) else { continue };
-        let whole = !pattern.parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2 | Part::Month));
+        let whole = !pattern.parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2 | Part::Month | Part::Day));
         let have: std::collections::BTreeSet<u64> = records.iter().filter_map(|r| pattern.counter(day, &r.number)).collect();
         out.extend((1..=last.last).filter(|n| !have.contains(n)).map(|n| Missing { sequence: sequence.clone(), counter: n, number: whole.then(|| pattern.number(day, n)) }));
     }
@@ -429,6 +458,38 @@ mod tests {
         assert!(Pattern::parse("{YYYY}-001", Reset::Yearly).is_err(), "no counter");
         assert!(Pattern::parse("F-{N}", Reset::Yearly).is_err(), "restarting each year without the year");
         assert!(Pattern::parse("{YYYY}-{Q}-{N}", Reset::Yearly).is_err());
+    }
+
+    /// Numbers that start again each day, as an accountant may number the
+    /// sales made by hand ({YYYY}{MM}{DD}{N}: the day, then its index): the
+    /// whole day is written in the sequence, the counter starts again from 1
+    /// the next day, yesterday's numbers count for nothing today, and a
+    /// pattern without the whole day is refused in words.
+    #[test]
+    fn numbers_may_start_again_each_day() {
+        let daily = Pattern::parse("{YYYY}{MM}{DD}{N}", Reset::Daily).unwrap();
+        let (none, claims) = (Journal::default(), BTreeMap::new());
+        assert_eq!(daily.sequence(day("2026-12-28")), "20261228{N}");
+        assert_eq!(daily.number(day("2026-12-28"), 3), "202612283");
+        assert_eq!(daily.counter(day("2026-12-28"), "2026122812"), Some(12));
+        assert_eq!(daily.counter(day("2026-12-29"), "2026122812"), None, "another day's sequence");
+        let records = numbered(&["202612281", "202612282", "202612271"]);
+        assert_eq!(next(&daily, day("2026-12-28"), &none, &records, &claims).0, "202612283");
+        assert_eq!(next(&daily, day("2026-12-29"), &none, &records, &claims).0, "202612291", "again from 1 the next day");
+        let mut journal = Journal::default();
+        journal.series.insert("20261228{N}".into(), Last { last: 9, number: "202612289".into(), day: "2026-12-28".into() });
+        assert_eq!(next(&daily, day("2026-12-28"), &journal, &records, &claims).0, "2026122810", "the journal holds the day's numbers");
+        assert_eq!(missing(&journal, &records).iter().filter_map(|m| m.number.clone()).next().as_deref(), Some("202612283"), "a number of the day with no record is said");
+        // With dashes and a width, and the reset named as the settings write it.
+        let dashed = Pattern::parse("V-{YY}{MM}{DD}-{N:2}", Reset::named("daily")).unwrap();
+        assert_eq!((dashed.reset().id(), dashed.number(day("2027-01-05"), 4)), ("daily", "V-270105-04".to_string()));
+        for wrong in ["{YYYY}-{N}", "{YYYY}{MM}{N}", "{MM}{DD}{N}"] {
+            assert!(Pattern::parse(wrong, Reset::Daily).unwrap_err().contains(NEEDS_DAY), "{wrong}");
+        }
+        assert_eq!(Pattern::parse(PATTERN, Reset::Yearly).unwrap().with_reset(Reset::Daily).unwrap_err(), NEEDS_DAY);
+        // A day in a pattern that starts again each year: written, never checked against the day asked.
+        let yearly = Pattern::parse("{YYYY}{MM}{DD}-{N:3}", Reset::Yearly).unwrap();
+        assert_eq!(yearly.counter(day("2026-12-28"), "20260301-007"), Some(7));
     }
 
     /// A number is never given twice: the journal remembers past a record

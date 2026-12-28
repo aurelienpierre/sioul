@@ -2160,7 +2160,7 @@ pub struct InvoiceSettings {
     /// The numbering pattern: "{YYYY}-{N:3}"; from `prefix` when empty.
     #[serde(default)]
     pub pattern: String,
-    /// "yearly" or "never"; with `pattern` only.
+    /// "yearly", "daily" or "never"; with `pattern` only.
     #[serde(default)]
     pub reset: String,
     /// Credit notes' own pattern; empty: the invoices' series.

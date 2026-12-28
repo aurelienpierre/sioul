@@ -751,7 +751,14 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
         say(true, preset.why_not.get(&language).to_string());
     }
     if let Err(e) = pattern_of(s, draft.kind) {
-        say(true, if e == super::series::NEEDS_YEAR { words("invoice-check-reset-year") } else { e });
+        say(
+            true,
+            match e.as_str() {
+                super::series::NEEDS_YEAR => words("invoice-check-reset-year"),
+                super::series::NEEDS_DAY => words("invoice-check-reset-day"),
+                _ => e,
+            },
+        );
     }
     if draft.lines.is_empty() {
         say(true, words("invoice-check-no-lines"));

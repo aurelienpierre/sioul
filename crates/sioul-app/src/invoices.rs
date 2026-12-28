@@ -1783,6 +1783,8 @@ pub(crate) fn set_setting(qt: &QtThread, shared: &Arc<Shared>, key: &str, value:
             s.reset = text.clone();
             match life::pattern_of(&s, Kind::Invoice) {
                 Err(e) if e.contains("start again each year") => Err(tr().text("invoice-check-reset-year", None)),
+                // From 1 each day asks the whole day in the numbers: {YYYY}{MM}{DD}{N}.
+                Err(e) if e.contains("start again each day") => Err(tr().text("invoice-check-reset-day", None)),
                 _ => sioul_core::config::set_value(&path, &config_key, &SettingValue::Text(text.clone())),
             }
         }

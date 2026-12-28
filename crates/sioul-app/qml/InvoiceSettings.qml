@@ -618,9 +618,12 @@ ColumnLayout {
                 onEditingFinished: block.saveText("pattern", text)
             }
             PlainComboBox {
-                model: [block.sioul.text("invoices-settings-reset-yearly"), block.sioul.text("invoices-settings-reset-never")]
-                currentIndex: block.view && block.view.reset === "never" ? 1 : 0
-                onActivated: index => block.save("reset", index === 1 ? "never" : "yearly")
+                objectName: "invoiceReset"
+                // The ids in the order shown: each day for sales numbered by their day and index.
+                readonly property var resets: ["yearly", "never", "daily"]
+                model: [block.sioul.text("invoices-settings-reset-yearly"), block.sioul.text("invoices-settings-reset-never"), block.sioul.text("invoices-settings-reset-daily")]
+                currentIndex: Math.max(0, resets.indexOf(block.view ? block.view.reset : "yearly"))
+                onActivated: index => block.save("reset", resets[index])
             }
             TextField {
                 width: 180
