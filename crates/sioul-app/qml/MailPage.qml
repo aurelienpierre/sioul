@@ -99,11 +99,23 @@ Item {
         page.boxChip = kept.chip || "all"
         page.listThreads = kept.threads || {}
         page.byTopic = typeof page.sioul.viewDisplay === "function" && JSON.parse(page.sioul.viewDisplay("mail") || "{}").sort === "topic"
-        page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
-        // The topics ticked last, on this device, while they are still topics.
-        const yours = JSON.parse(page.sioul.topics() || "[]").map(t => t.id)
-        page.boxTopics = (kept.topics || []).filter(t => yours.indexOf(t) >= 0)
+        // The topics ticked last, on this device; those no longer topics dropped once the topics come.
+        page.boxTopics = kept.topics || []
+        page.topicsAsk.again()
         page.takeShown()
+    }
+    // Mail's topics, read off the window's thread (`ask("topics-view")`): their count, and the
+    // ticked ones that are still topics.
+    readonly property Asked topicsAsk: Asked {
+        sioul: page.sioul
+        kind: "topics-view"
+        direct: () => typeof page.sioul.topics === "function" ? page.sioul.topics() || "[]" : "[]"
+        onArrived: text => {
+            const yours = (JSON.parse(text || "[]") || []).map(t => t.id)
+            page.topicsCount = yours.length
+            if (page.boxTopics.some(t => yours.indexOf(t) < 0))
+                page.boxTopics = page.boxTopics.filter(t => yours.indexOf(t) >= 0)
+        }
     }
     property string mailFolderText: ""
     readonly property var shown: page.mailFolderText ? JSON.parse(page.mailFolderText) : null
@@ -603,10 +615,10 @@ Item {
         target: page.sioul
 
         function onUndoLineChanged() {
-            page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
+            page.topicsAsk.again()
         }
         function onTopicsChanged() {
-            page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
+            page.topicsAsk.again()
         }
     }
 

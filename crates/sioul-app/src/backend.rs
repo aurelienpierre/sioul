@@ -12979,6 +12979,15 @@ impl qobject::Sioul {
             "github-invite" => Arc::new(|| serde_json::json!({ "text": crate::extensions::github_invite() }).to_string()),
             "topics-card" => Arc::new(|| serde_json::json!({ "text": crate::topics::card() }).to_string()),
             "spam-card" => Arc::new(|| serde_json::json!({ "said": crate::spam::card() }).to_string()),
+            // Mail's topics (MailPage.qml: the topic filter and its count), read off the window's thread.
+            "topics-view" => Arc::new(crate::topics::view),
+            // An event's menu (EventMenu.qml, by {key, start}): what its writers allow, read from its file.
+            "event-menu" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let (key, start) = (asked["key"].as_str().unwrap_or_default().to_string(), asked["start"].as_f64().unwrap_or(0.0) as i64);
+                let shared = self.shared();
+                Arc::new(move || crate::agenda::event_card(&shared, &key, start))
+            }
             // The official calendars offered (Agenda ⚙ ▸ Subscribe to a calendar…, SubscribeForm.qml):
             // the configuration read off the window's thread (`subscriptions::officials`).
             "subscribe-officials" => Arc::new(crate::subscriptions::officials),
@@ -15417,5 +15426,26 @@ mod tests {
         }
         let acts = include_str!("../qml/ShareActs.qml");
         assert!(acts.contains("acts.sioul.shareAct(token, name") && acts.contains("function onShareActed(token, problem)"), "{acts}");
+    }
+
+    /// I/O audit #9: Mail's topics (their count and the filter's ticked ones) and an
+    /// appointment's menu are asked off the window's thread (`topics-view`, `event-menu`);
+    /// MailPage.qml and EventMenu.qml call their old doors only as a stand-in's fallback.
+    #[test]
+    fn the_mail_topics_and_an_event_s_menu_are_asked_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let asks = source.split("fn ask_as(&self").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(asks.contains("\"topics-view\" => Arc::new(crate::topics::view)"), "topics-view");
+        let menu = asks.split("\"event-menu\" =>").nth(1).expect("event-menu").split("\n            }\n").next().unwrap();
+        assert!(menu.contains("crate::agenda::event_card(&shared, &key, start)"), "{menu}");
+        for (name, qml, door) in [
+            ("MailPage.qml", include_str!("../qml/MailPage.qml"), "sioul.topics()"),
+            ("EventMenu.qml", include_str!("../qml/EventMenu.qml"), "sioul.eventCard("),
+        ] {
+            for (at, _) in qml.match_indices(door) {
+                let line = qml[..at].rsplit('\n').next().unwrap_or_default();
+                assert!(line.contains("direct:"), "{name}: {door} on the window's thread: {line}");
+            }
+        }
     }
 }

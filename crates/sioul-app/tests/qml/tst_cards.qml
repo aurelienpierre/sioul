@@ -177,6 +177,13 @@ Item {
                 mock.answered(kind + " " + json, answer)
                 return answer
             }
+            // An event's menu (EventMenu.qml): its file's card, as `agenda::event_card` reads it.
+            if (kind === "event-menu") {
+                const asked = JSON.parse(json)
+                const answer = mock.eventCard(asked.key, asked.start) || "{}"
+                mock.answered(kind + " " + json, answer)
+                return answer
+            }
             if (kind !== "event-card")
                 return ""
             mock.cardAsks += 1

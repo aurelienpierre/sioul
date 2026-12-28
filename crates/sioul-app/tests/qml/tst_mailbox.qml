@@ -196,7 +196,8 @@ Item {
 
         function ask(kind, json) {
             mock.asks = mock.asks.concat([kind + " " + json])
-            return ""
+            // Mail's topics, answered at once here (`topics-view`).
+            return kind === "topics-view" ? mock.topicsText : ""
         }
         property var fr: null
         // Mail's categories (`topics::view`): none unless a test gives some.

@@ -24,12 +24,28 @@ SioulMenu {
     readonly property bool isTask: menu.there && (menu.event.task || "") !== ""
     readonly property var source: menu.there && menu.event.uid ? { uri: "sioul:event/" + encodeURIComponent(menu.event.uid), kind: "event", key: menu.event.key, title: menu.event.summary, start: menu.event.start } : null
 
+    // Its event read off the window's thread (`ask("event-menu")`): the menu opens on the answer.
+    property bool asking: false
+    readonly property Asked eventAsk: Asked {
+        sioul: menu.sioul
+        kind: "event-menu"
+        direct: () => typeof menu.sioul.eventCard === "function" && menu.ref ? menu.sioul.eventCard(menu.ref.srcKey || "", menu.ref.srcStart || 0) || "{}" : "{}"
+        onArrived: text => {
+            const read = JSON.parse(text || "{}")
+            menu.event = read.key === undefined ? null : read
+            if (menu.asking && menu.there) {
+                menu.asking = false
+                menu.popup()
+            }
+        }
+    }
+
     function ask(ref) {
         menu.ref = ref
-        const read = JSON.parse(menu.sioul.eventCard(ref.srcKey || "", ref.srcStart || 0) || "{}")
-        menu.event = read.key === undefined ? null : read
-        if (menu.there)
-            menu.popup()
+        menu.event = null
+        menu.asking = true
+        menu.eventAsk.args = JSON.stringify({ key: ref.srcKey || "", start: ref.srcStart || 0 })
+        menu.eventAsk.againSaid()
     }
 
     // Its card, then what was asked there.
