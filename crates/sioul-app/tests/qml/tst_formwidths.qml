@@ -93,6 +93,23 @@ Item {
         function zoneOffset() { return 60 }
         function routines() { return "[]" }
         function readAmount(text, currency) { return JSON.stringify({ ok: false, value: 0, words: "" }) }
+        function textCounted(key, n) { return mock.text(key).replace(/\{ *\$n *\}/g, String(n)) }
+        function bitwardenState() { return JSON.stringify({ configured: false }) }
+        function appPasswordFor(address) { return "{}" }
+        function taskSupplies(uid) { return JSON.stringify({ used: [], planned: [{ id: "s", quantity: 2 }], choices: [{ id: "s", name: "Un article au nom assez long pour la ligne", unit: "pièce" }], resupply: false }) }
+        function viewFlag(name) { return false }
+        function personAct(token, act, args) { return "" }
+        function extensionCredentials(token, json) { return "" }
+        function readHours(text) { return JSON.stringify({ days: [], short: text }) }
+        function calendarFileKnown(id) { return "[]" }
+        function closeCalendarFile() {}
+    }
+
+    // The window, its language a locale (a date's field reads its days' names there).
+    QtObject {
+        id: localeWindow
+
+        property var sioulLocale: Qt.locale("fr_FR")
     }
 
     // The window's few properties a form reads.
@@ -100,6 +117,7 @@ Item {
         id: windowMock
 
         property string sioulLocale: mock.text("qt-locale")
+        function openDraft(key) {}
         property var pdfForms: null
         function hasForm(address) { return false }
     }
@@ -111,6 +129,7 @@ Item {
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
     // The dialogs that remain, on the one frame (card-unity step 15): a question, a folder's name,
     // which times, categories, a project closed, an invoice's credit, payment and deposit, a letter's dates.
+    // Each is measured on both edges, with a phone's theme under 720 points, at 360 too in French.
     Component { id: confirmMade; ConfirmDialog { sioul: mock; theme: testTheme } }
     Component { id: treeMade; TreeDialog { sioul: mock; theme: testTheme } }
     Component { id: whichMade; WhichTimes { sioul: mock; theme: testTheme } }
@@ -120,6 +139,17 @@ Item {
     Component { id: paidMade; InvoicePaidDialog { sioul: mock; theme: testTheme } }
     Component { id: depositMade; InvoiceDepositDialog { sioul: mock; theme: testTheme } }
     Component { id: letterDatesMade; LetterDatesForm { sioul: mock; theme: testTheme } }
+    // Review 96 R96-4: the file-level dialogs a stand-in can open.
+    Component { id: removePersonMade; RemovePersonDialog { sioul: mock; theme: testTheme } }
+    Component { id: doneMade; DoneDialog { sioul: mock; theme: testTheme; window: windowMock } }
+    Component { id: needDayMade; NeedDayForm { sioul: mock; theme: testTheme } }
+    Component { id: suppliesUsedMade; SuppliesUsed { sioul: mock; theme: testTheme } }
+    Component { id: passwordMade; AccountPassword { sioul: mock; theme: testTheme } }
+    Component { id: signInMade; ExtensionSignIn { sioul: mock; theme: testTheme } }
+    Component { id: lineMade; LineDialog { sioul: mock; theme: testTheme; window: localeWindow } }
+    Component { id: hoursMade; OpeningHoursForm { sioul: mock; theme: testTheme } }
+    Component { id: calendarFileMade; CalendarFileDialog { sioul: mock; theme: testTheme } }
+    Component { id: timeExportMade; TimeExport { sioul: mock; theme: testTheme; window: windowMock; projects: [{ id: "p", title: "Un projet au long titre pour un client" }] } }
 
     TestCase {
         name: "FormWidths"
@@ -168,6 +198,9 @@ Item {
                 const at = item.mapToItem(box, 0, 0)
                 if (at.x + item.width > edge)
                     out.push(named(item) + " ends at " + Math.round(at.x + item.width) + " of " + Math.round(box.width))
+                // Past the left edge too: a foot's buttons pushed out by a long main action (review 96 R96-1).
+                if (at.x < -1)
+                    out.push(named(item) + " starts at " + Math.round(at.x))
             }
             return out
         }
@@ -206,11 +239,25 @@ Item {
             { name: "credit note", made: creditMade, show: d => d.ask({ title: "Facture 2026-014", lines: [{ description: long, time: "3 h", amount: "240,00 €" }] }) },
             { name: "invoice paid", made: paidMade, show: d => d.ask({ title: "Facture 2026-014", kind: "invoice", currency: "EUR", left_text: "240,00" }) },
             { name: "deposit", made: depositMade, show: d => d.ask("p") },
-            { name: "letter's dates", made: letterDatesMade, show: d => d.edit("l", { deadline: "2027-01-15", appointment: "", time: "" }) }
+            { name: "letter's dates", made: letterDatesMade, show: d => d.edit("l", { deadline: "2027-01-15", appointment: "", time: "" }) },
+            // A removal that names someone: the act long, Cancel above it on a phone (review 96 R96-1).
+            { name: "person removed", made: removePersonMade, show: d => { d.shown = { id: "x", name: "Marie-Hélène Lefebvre-Dubois", papers: 2, letters: 1, sites: 0, links: 3 } } },
+            { name: "done", made: doneMade, show: d => d.show({ put_away: "Le dossier de la banque", first: { text: long }, did: [long], rest: [], leave: [], starts_with: "", deadline: null }) },
+            { name: "need's day", made: needDayMade, show: d => d.edit("add", { date: "2026-12-28", title: "Lundi 28 décembre", today: false }, null) },
+            { name: "supplies used", made: suppliesUsedMade, show: d => d.ask("t") },
+            { name: "password", made: passwordMade, show: d => d.ask({ id: "a", address: "une.adresse.assez.longue@exemple.org", host: "imap.exemple.org", login: "une.adresse.assez.longue@exemple.org", password_wanted: true, status: long, status_error: true }) },
+            { name: "sign-in", made: signInMade, show: d => d.show({ id: "e", name: "Une extension au nom long", make: "", fields: [{ kind: "text", label: "Identifiant", help: long, masked: false }, { kind: "password", label: "Mot de passe", help: "", masked: true }] }) },
+            { name: "time export", made: timeExportMade, show: d => d.begin("p") },
+            { name: "budget line", made: lineMade, show: d => d.begin({ uri: "sioul:budget/b", day: "2026-12-28", value: -12.4, label: long }) },
+            { name: "opening hours", made: hoursMade, show: d => d.edit("/books/hall.vcf", { name: "La mairie d'une ville au nom assez long", open: null, phone: null, note: long }) },
+            { name: "calendar file", made: calendarFileMade, show: d => d.show(JSON.stringify({ events: [{ uid: "u", title: long, when: "lundi 28 décembre 2026, 9 h 00 – 10 h 00", place: "Une salle au nom long", organizer: "quelqu'un@exemple.org", there: [], notes: long }], calendars: [{ id: "c", name: "Un agenda au nom assez long" }], categories: [] })) }
         ]
 
         function run(lang, width, height) {
             mock.words = lang === "fr" ? root.french : root.english
+            // A phone's theme under 720 points: its gaps and paddings, its finger-sized buttons.
+            testTheme.compact = width < 720
+            testTheme.touch = width < 720
             frame.width = width
             frame.height = height
             for (const one of cases)
@@ -237,6 +284,11 @@ Item {
 
         function test_english_on_a_computer() {
             run("en", 1280, 900)
+        }
+
+        // The narrowest phone: a removal that names someone still keeps both its buttons inside.
+        function test_french_on_a_small_phone() {
+            run("fr", 360, 780)
         }
     }
 }
