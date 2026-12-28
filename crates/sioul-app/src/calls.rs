@@ -140,9 +140,12 @@ pub(crate) fn screens_here() -> bool {
 
 // ---------------------------------------------------------------- the table
 
-/// What the table is made of, as the files' times say it, with the day: the
-/// same, nothing to make again before ten minutes.
-type Inputs = (jiff::civil::Date, Vec<Option<(SystemTime, u64)>>);
+/// What the table is made of, as the files' times say it, with the day and
+/// the busy stretches of its span (`busy_of`): the same, nothing to make
+/// again before ten minutes. An event cancelled, moved, shortened or
+/// declined changes its stretches, so the table is made again at the next
+/// look, not ten minutes later (data-loss brief 7).
+type Inputs = (jiff::civil::Date, Vec<Option<(SystemTime, u64)>>, Vec<(i64, i64)>);
 
 /// When a file last changed, with its length: a file's time may not move
 /// between two writes close together (Windows' and the store's coarse clocks).
@@ -150,7 +153,7 @@ fn changed(path: &Path) -> Option<(SystemTime, u64)> {
     crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
-fn inputs(config: &Config, now: &Zoned) -> Inputs {
+fn inputs(config: &Config, now: &Zoned, busy: &[(i64, i64)]) -> Inputs {
     let files = [
         crate::backend::config_path(),
         config.safe_senders_path(),
@@ -172,7 +175,26 @@ fn inputs(config: &Config, now: &Zoned) -> Inputs {
     let mut times: Vec<Option<(SystemTime, u64)>> = files.iter().map(|f| changed(f)).collect();
     // This phone's own press of Expecting a call, among Java's files.
     times.push(crate::kept::stamp(&java_file(rules::THROUGH_HERE)).map(|(len, at)| (at, len)));
-    (now.date(), times)
+    (now.date(), times, busy.to_vec())
+}
+
+/// The table's span: from today's midnight, `rules::TABLE_DAYS` on.
+fn span(now: &Zoned) -> (Zoned, Zoned) {
+    let from = now.date().to_zoned(now.time_zone().clone()).unwrap_or_else(|_| now.clone());
+    let until = from.checked_add(jiff::Span::new().days(rules::TABLE_DAYS)).unwrap_or_else(|_| now.clone());
+    (from, until)
+}
+
+/// The busy stretches the table reads over its span (`busy_stretches`), read
+/// once per look: only when this phone's line says something, the one case
+/// the table asks them (`sioul_core::calls::build`); none otherwise, as before.
+fn busy_of(config: &Config, now: &Zoned) -> Vec<(i64, i64)> {
+    let says = config.devices.get(&here_id()).and_then(|said| said.calls.as_ref()).is_some_and(|line| line.says());
+    if !says {
+        return Vec::new();
+    }
+    let (from, until) = span(now);
+    busy_stretches(from.timestamp().as_second(), until.timestamp().as_second())
 }
 
 /// What was made last in this process: its inputs, when (seconds), what it said.
@@ -202,7 +224,9 @@ pub(crate) fn refresh(hours: &crate::hours::Hours, now: bool) {
     let at = sioul_core::zone::now();
     let stamp = at.timestamp().as_second();
     let there = crate::kept::exists(&java_file(rules::TABLE));
-    let before = inputs(&config, &at);
+    // The calendars read once for this look: what it compares and what it makes.
+    let busy = busy_of(&config, &at);
+    let before = inputs(&config, &at, &busy);
     let fresh = MADE.lock().ok().and_then(|made| made.as_ref().map(|(inputs, when, _)| *inputs == before && (0..REMAKE_EVERY).contains(&(stamp - when)))).unwrap_or(false);
     if !now && there && fresh {
         return;
@@ -210,11 +234,11 @@ pub(crate) fn refresh(hours: &crate::hours::Hours, now: bool) {
     carry();
     // What it is made of, read once carrying wrote the switch and before reading it: a
     // change after this is a change the next refresh sees (F4).
-    let made_of = inputs(&config, &at);
+    let made_of = inputs(&config, &at, &busy);
     // The switch as every reader reads it: a gone device's Expecting a call read as "Screen
     // calls again" at its stamp, which opens nothing (review of part 3, R-1).
     let switch = switches::read_switch(&here_id());
-    let table = make(hours, &config, &switch, &at);
+    let table = make_with(hours, &config, &switch, &at, &busy);
     // The numbers called lately, kept only the days they count (none, the setting off).
     if let Err(e) = prune_called(at.timestamp().as_millisecond(), table.screening.as_ref().map_or(0, |s| s.called_days)) {
         eprintln!("sioul: calls: {}: {e}", rules::CALLED);
@@ -287,7 +311,14 @@ fn numbers() -> &'static screening::Numbers {
 /// this phone's own line in Settings ▸ Devices when it says something
 /// (`sioul_core::calls_line`), the busy stretches among its moments;
 /// otherwise from the shared screening, as before (`rules::build`).
+#[cfg(test)]
 fn make(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now: &Zoned) -> rules::Table {
+    let busy = busy_of(config, now);
+    make_with(hours, config, switch, now, &busy)
+}
+
+/// `make`, the busy stretches of its span read already (`busy_of`).
+fn make_with(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now: &Zoned, busy: &[(i64, i64)]) -> rules::Table {
     let senders = Senders::load(config);
     let attention = Attention::of(config);
     let clock = if crate::steps::in_service() {
@@ -299,8 +330,7 @@ fn make(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now: &Zon
     } else {
         Clock::load(config, now)
     };
-    let from = now.date().to_zoned(now.time_zone().clone()).unwrap_or_else(|_| now.clone());
-    let until = from.checked_add(jiff::Span::new().days(rules::TABLE_DAYS)).unwrap_or_else(|_| now.clone());
+    let (from, until) = span(now);
     let people = People::load(&People::default_path());
     let line = config.devices.get(&here_id()).and_then(|said| said.calls.as_ref());
     rules::build(
@@ -316,7 +346,7 @@ fn make(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now: &Zon
             numbers: numbers(),
             from: &from,
             until: &until,
-            busy: &busy_stretches,
+            busy: &|_: i64, _: i64| busy.to_vec(),
             press: switch.latest().as_ref(),
             busy_is_dnd: busy_turns_dnd(config),
             sleep_is_dnd: config.dnd.sleep,
@@ -1750,6 +1780,34 @@ mod tests {
     /// Past 4096 memos, those of letters still listed stay, voicemail or not
     /// ("not one": None), and only those no folder lists go: a large inbox
     /// that changes reads its new letters alone, never every head again.
+    /// Data-loss brief 7: a cancelled event's busy stretch leaves the table
+    /// at the next look, not ten minutes later. What the table is made of
+    /// holds the busy stretches of its span, so a stretch cancelled, moved or
+    /// shortened makes the inputs differ and the table is made again; the
+    /// calendars are read once per look, for both the comparison and the
+    /// table (`busy_of`), and only when this phone's line says something.
+    /// That a cancelled event holds no stretch is `sioul_core::busy`'s own
+    /// test (`counts`: never one cancelled or declined).
+    #[test]
+    fn a_cancelled_event_s_stretch_leaves_the_table_at_the_next_look() {
+        let config = Config::default();
+        let now: Zoned = "2026-10-20T14:05:00+02:00[Europe/Paris]".parse().unwrap();
+        let (from, until) = span(&now);
+        assert_eq!((from.time(), until.date()), (jiff::civil::time(0, 0, 0, 0), now.date().checked_add(jiff::Span::new().days(rules::TABLE_DAYS)).unwrap()));
+        let appointment = vec![(now.timestamp().as_second() - 300, now.timestamp().as_second() + 6_900)];
+        let held = inputs(&config, &now, &appointment);
+        assert_eq!(held, inputs(&config, &now, &appointment), "the same stretches: nothing to make again");
+        assert_ne!(held, inputs(&config, &now, &[]), "the appointment cancelled: made again at once");
+        assert_ne!(held, inputs(&config, &now, &[(appointment[0].0, appointment[0].1 - 3_600)]), "shortened");
+        // No line said on this phone: no calendar read, as before.
+        assert!(busy_of(&config, &now).is_empty());
+        // Read once per look, handed to the comparison and to the table.
+        let source = include_str!("calls.rs").split("#[cfg(test)]").next().unwrap();
+        let look = source.split("pub(crate) fn refresh(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert_eq!(look.matches("busy_of(").count(), 1, "{look}");
+        assert!(look.contains("inputs(&config, &at, &busy)") && look.contains("make_with(hours, &config, &switch, &at, &busy)"), "{look}");
+    }
+
     #[test]
     fn letters_still_listed_keep_their_memo() {
         let mut letters: BTreeMap<String, Memo> = (0..5000).map(|n| (format!("acc/{n}"), Memo::Not)).collect();
