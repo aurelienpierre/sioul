@@ -2077,6 +2077,28 @@ mod tests {
         Task { uid: uid.into(), title: title.into(), estimate: 15, ..Task::default() }
     }
 
+    /// A cooking tied to its meal (R9) says where the plan lays it, as a
+    /// pinned task does: « Before the meal: today, 19:00 – 19:30 », its
+    /// start beside the pin; a task the plan lays nowhere says nothing.
+    #[test]
+    fn a_cooking_says_where_it_is_laid_before_its_meal() {
+        let now: jiff::Zoned = "2026-10-05T08:00[Europe/Paris]".parse().unwrap();
+        let at = |text: &str| format!("{text}[Europe/Paris]").parse::<jiff::Zoned>().unwrap().timestamp().as_second();
+        let gratin = Task { meal: "meal:2".into(), meal_on: Some(now.date()), ..task("gratin", "Gratin") };
+        let tasks = vec![gratin.clone(), task("plain", "Read")];
+        let pin = crate::blocks::Pin { key: crate::mealtie::uri("meal:2"), uid: String::new(), start: at("2026-10-05T19:00"), end: at("2026-10-05T19:30"), date: now.date(), before: 0, after: 0, read_only: false };
+        let plan = crate::plan::Plan { cooking: BTreeMap::from([("gratin".to_string(), pin)]), ..crate::plan::Plan::default() };
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let offices = Offices { now: Some(now.clone()), ..Offices::always() };
+        let cx = Context { filter: &filter, offices, tasks: &tasks, plan: &plan, today: now.date(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let shown = card(&cx, &gratin);
+        let when = cx.say("task-pinned-today", &[("from", "19:00".into()), ("to", "19:30".into())]);
+        assert_eq!((shown.pinned, shown.pinned_time.as_str()), (cx.say("meal-cook-pinned", &[("when", when)]), "19:00"));
+        let plain = card(&cx, &tasks[1]);
+        assert!(plain.pinned.is_empty() && plain.pinned_time.is_empty());
+    }
+
     /// The tasks page's filter by whom a task is assigned to: by address, or
     /// by card for someone without one, either form of the card; the choices
     /// the people of open tasks, the most assigned first, each once.
