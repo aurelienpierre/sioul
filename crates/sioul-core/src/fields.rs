@@ -941,6 +941,7 @@ const MOVEMENT_FACTS: &[Fact] = &[
     ("gross_currency", ReadOnly, "Option<String>", "The currency of gross, when another.", "The processor's.", ""),
     ("fees", ReadWrite, "Vec<Fee>", "Its fees, each {kind, amount, from, about}: kind processor, commission, conversion, contributions or bank.", "", "As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's."),
     ("fees_unknown", ReadOnly, "bool", "Its fees are not known yet.", "Computed from its sources.", ""),
+    ("origin", ReadOnly, "String", "Where its bank line came from: empty for an export taken in, \"mail\" for a payment service's own proven message, \"feed\" for an extension that brings money.", "Computed from its bank line; an export or a feed that gives the same line completes it.", ""),
     ("paid_on", ReadWrite, "Option<String>", "The day it was paid at the processor, which a declaration counts; null: its day.", "", "As its card (acts::change's paid_on)."),
     ("budgets", ReadWrite, "Vec<Share>", "Its budgets, each {id, title, amount}: one, or its parts.", "", "One budget, as its card moves it (acts::change's budget), or its parts between budgets, as the money page's split writes them (update_movement's parts, acts::move_to). Each budget open to agents."),
     ("account", ReadWrite, "Option<String>", "The bank account, by its id.", "", "As its card (acts::change's account)."),

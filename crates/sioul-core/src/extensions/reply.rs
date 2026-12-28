@@ -500,6 +500,58 @@ fn readings_of(found: Option<&Value>) -> Result<Vec<ReadingReply>, Nonsense> {
     Ok(out)
 }
 
+/// One line of an account a refresh hands back (`brings = ["money"]`,
+/// docs/extensions.md, "What it hands back: money"): what Sioul takes in as
+/// a line of the person's bank account card (`extensions::money`). Interface
+/// stays version 1 (additive).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MoneyLine {
+    /// The service's own id of the line, stable (a bank's entry reference, a
+    /// processor's transaction id): the line's id in `sioul-bank.toml`.
+    pub id: String,
+    /// The day it was booked.
+    pub day: jiff::civil::Date,
+    /// What moved on the account, signed (+ in, − out), a `decimal`.
+    pub amount: String,
+    /// What the payer paid and the fee kept, when the service says them
+    /// (a processor's gross and fee, the fee without sign); "" unsaid.
+    pub gross: String,
+    pub fee: String,
+    /// The service's label (a bank's remittance lines), and who the line is
+    /// with (the creditor or the debtor, a payer's name).
+    pub label: String,
+    pub who: String,
+    /// References it carries (an invoice's number, an order's), for the matching.
+    pub refs: Vec<String>,
+    /// Not final yet (a card hold): never a line of `sioul-bank.toml`, the
+    /// account's hold instead, as an export's pending row.
+    pub pending: bool,
+    /// The merchant's category code of a card payment (ISO 18245, four
+    /// digits), when the service gives it; "" none.
+    pub category: String,
+}
+
+/// One account a refresh hands back: its lines, its balance, the days read,
+/// and the day the service's permission to read it ends.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MoneySet {
+    /// As an agenda's: lower-case letters, digits and `-`, 48 at most, stable.
+    pub id: String,
+    /// What the service calls the account; shown beside the card it goes to.
+    pub name: String,
+    /// ISO 4217, in capitals; "" unsaid.
+    pub currency: String,
+    /// The days the extension read, from and until (both included).
+    pub period: Option<(jiff::civil::Date, jiff::civil::Date)>,
+    /// The account's balance and its day, when the service gives one.
+    pub balance: Option<(jiff::civil::Date, String)>,
+    /// The last day the service may read the account (a bank's consent under
+    /// PSD2, 180 days at most): Sioul says it on the card, and asks for its
+    /// renewal a week before.
+    pub until: Option<jiff::civil::Date>,
+    pub lines: Vec<MoneyLine>,
+}
+
 /// The reply to a `refresh` call.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RefreshReply {
@@ -512,6 +564,8 @@ pub struct RefreshReply {
     /// `readings_of`). Interface stays version 1 (additive: a Sioul before it
     /// shows an offer that brings readings as one it cannot run).
     pub readings: Vec<ReadingReply>,
+    /// The accounts' lines (`brings = ["money"]`), one set per account. Interface stays version 1 (additive).
+    pub money: Vec<MoneySet>,
     /// The extension has more to hand now (a first read paged): Sioul calls
     /// `refresh` again a minute later, `MOST_MORE` times in a row at most.
     /// Interface stays version 1 (additive: a Sioul before it refreshes
@@ -573,6 +627,11 @@ pub const MOST_PAID_ON: usize = 32;
 pub const MOST_LISTED: usize = 20_000;
 /// The most characters of the address of an invoice's file (a signed link is long).
 pub const MOST_FILE_ADDRESS: usize = 2_048;
+/// The most accounts a reply hands, the most lines an account holds, and
+/// the most references a line carries.
+pub const MOST_MONEY_SETS: usize = 16;
+pub const MOST_MONEY_LINES: usize = 10_000;
+pub const MOST_REFS: usize = 8;
 /// The most refreshes in a row a reply's `more` asks for.
 pub const MOST_MORE: u32 = 20;
 /// The most invoices whose files a `refresh` call asks again (`wanted_files`).
@@ -731,6 +790,7 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
     let tasks = task_sets(reply.get("tasks"))?;
     let invoices = invoice_set(reply.get("invoices"))?;
     let readings = readings_of(reply.get("readings"))?;
+    let money = money_sets(reply.get("money"))?;
     let more = match reply.get("more") {
         None | Some(Value::Null) => false,
         Some(Value::Bool(more)) => *more,
@@ -743,7 +803,7 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
         Some(Value::String(_)) => return nonsense("a memo larger than Sioul keeps"),
         Some(_) => return nonsense("a memo that is not a text"),
     };
-    Ok(RefreshReply { agendas, contacts, tasks, invoices, readings, more, memo, problem })
+    Ok(RefreshReply { agendas, contacts, tasks, invoices, readings, money, more, memo, problem })
 }
 
 /// Whether `text` is an address an item may give: `https`, a host name
@@ -1287,6 +1347,101 @@ fn invoice_set(value: Option<&Value>) -> Result<Option<InvoiceSet>, Nonsense> {
     }))
 }
 
+/// A refresh's accounts (docs/extensions.md, "What it hands back: money"):
+/// counted before any is read, every text cleaned and bounded, every amount a
+/// signed `decimal`, every day a day. A set without an id or a name, or
+/// named twice; a line without an id, a day or an amount, or handed twice in
+/// its set; a category that is not four digits; a currency that is not three
+/// letters; a state of no known word: nonsense.
+fn money_sets(value: Option<&Value>) -> Result<Vec<MoneySet>, Nonsense> {
+    let mut sets = Vec::new();
+    let mut names = BTreeSet::new();
+    for set in listed(value, MOST_MONEY_SETS, "accounts")? {
+        if !set.is_object() {
+            return nonsense("an account that is not one");
+        }
+        let id = set["id"].as_str().unwrap_or("");
+        if !set_id(id) {
+            return nonsense("an account whose id is not one");
+        }
+        if !names.insert(id.to_string()) {
+            return nonsense("an account handed twice");
+        }
+        let name = person_text(set.get("name"), MOST_TEXT, false, "an account's name")?;
+        if name.is_empty() {
+            return nonsense("an account without a name");
+        }
+        let currency = person_text(set.get("currency"), MOST_TEXT, false, "a currency")?.to_ascii_uppercase();
+        if !currency.is_empty() && !(currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase())) {
+            return nonsense("a currency that is not three letters");
+        }
+        let period = match set.get("period") {
+            None | Some(Value::Null) => None,
+            Some(period) => match (day(period.get("from"), "a period's start")?, day(period.get("until"), "a period's end")?) {
+                (Some(from), Some(until)) if from <= until => Some((from, until)),
+                _ => return nonsense("a period read that does not read"),
+            },
+        };
+        let balance = match set.get("balance") {
+            None | Some(Value::Null) => None,
+            Some(balance) => match (day(balance.get("day"), "a balance's day")?, amount(balance.get("amount"), "a balance")?) {
+                (Some(day), amount) if !amount.is_empty() => Some((day, amount)),
+                _ => return nonsense("a balance that does not read"),
+            },
+        };
+        let mut lines = Vec::new();
+        let mut ids = BTreeSet::new();
+        for line in listed(set.get("lines"), MOST_MONEY_LINES, "lines")? {
+            if !line.is_object() {
+                return nonsense("an account's line that is not one");
+            }
+            let id = person_text(line.get("id"), MOST_TEXT, false, "a line's id")?;
+            if id.is_empty() {
+                return nonsense("a line without an id");
+            }
+            if !ids.insert(id.clone()) {
+                return nonsense("a line handed twice");
+            }
+            let Some(on) = day(line.get("day"), "a line's day")? else { return nonsense("a line without a day") };
+            let amount_of = amount(line.get("amount"), "a line's amount")?;
+            if amount_of.is_empty() {
+                return nonsense("a line without an amount");
+            }
+            let pending = match line.get("state").and_then(Value::as_str) {
+                None | Some("booked") => false,
+                Some("pending") => true,
+                Some(_) => return nonsense("a line's state of no known word"),
+            };
+            let category = person_text(line.get("category"), MOST_TEXT, false, "a category")?;
+            if !category.is_empty() && !(category.len() == 4 && category.bytes().all(|b| b.is_ascii_digit())) {
+                return nonsense("a category that is not four digits");
+            }
+            let fee = amount(line.get("fee"), "a fee")?;
+            let mut refs = Vec::new();
+            for one in listed(line.get("refs"), MOST_REFS, "references")? {
+                let one = person_text(Some(one), MOST_TEXT, false, "a reference")?;
+                if !one.is_empty() && !refs.contains(&one) {
+                    refs.push(one);
+                }
+            }
+            lines.push(MoneyLine {
+                id,
+                day: on,
+                amount: amount_of,
+                gross: amount(line.get("gross"), "a gross")?,
+                fee: fee.trim_start_matches('-').to_string(),
+                label: person_text(line.get("label"), MOST_TEXT, false, "a line's label")?,
+                who: person_text(line.get("who"), MOST_TEXT, false, "a line's who")?,
+                refs,
+                pending,
+                category,
+            });
+        }
+        sets.push(MoneySet { id: id.to_string(), name, currency, period, balance, until: day(set.get("until"), "a permission's end")?, lines });
+    }
+    Ok(sets)
+}
+
 /// Whether a refresh's reply hands back only the kinds of data its manifest
 /// says it brings (`Offer::brings`): agendas from an extension that brings
 /// none, or contacts from one that brings none, is nonsense, nothing of the
@@ -1307,6 +1462,9 @@ pub fn check_brought(reply: &RefreshReply, brings: &[String]) -> Result<(), Nons
     }
     if !reply.readings.is_empty() && !brings("readings") {
         return nonsense("readings from an extension that does not bring them");
+    }
+    if !reply.money.is_empty() && !brings("money") {
+        return nonsense("money from an extension that does not bring it");
     }
     Ok(())
 }
@@ -2165,6 +2323,71 @@ mod tests {
         let read = refresh_reply(&invoices(serde_json::json!([]), serde_json::json!({}))).unwrap();
         assert!(check_brought(&read, &["contacts".to_string()]).is_err());
         assert!(check_brought(&read, &["contacts".to_string(), "invoices".to_string()]).is_ok());
+    }
+
+    fn money(lines: serde_json::Value, extra: serde_json::Value) -> String {
+        let mut set = serde_json::json!({ "id": "current", "name": "Current account", "lines": lines });
+        for (key, value) in extra.as_object().unwrap() {
+            set[key] = value.clone();
+        }
+        serde_json::json!({ "money": [set] }).to_string()
+    }
+
+    /// An account's lines read and cleaned (docs/extensions.md, "What it
+    /// hands back: money"): amounts exact strings, a fee without its sign,
+    /// a pending line apart, references kept once, the permission's last day;
+    /// money only from an extension that brings it.
+    #[test]
+    fn an_account_s_lines_are_read() {
+        let text = money(
+            serde_json::json!([
+                { "id": "e1", "day": "2026-12-14", "amount": "-23.98", "label": "CB SHOP\u{202e}", "who": "Shop Exemple", "category": "5411", "refs": ["CMD-77", "CMD-77"] },
+                { "id": "e2", "day": "2026-12-15", "amount": "96.80", "gross": "100.00", "fee": "-3.20" },
+                { "id": "e3", "day": "2026-12-27", "amount": "-45.00", "state": "pending" }
+            ]),
+            serde_json::json!({ "currency": "eur", "period": { "from": "2026-12-01", "until": "2026-12-28" }, "balance": { "day": "2026-12-28", "amount": "812.40" }, "until": "2027-06-26" }),
+        );
+        let read = refresh_reply(&text).unwrap();
+        let set = &read.money[0];
+        assert_eq!((set.id.as_str(), set.name.as_str(), set.currency.as_str()), ("current", "Current account", "EUR"));
+        assert_eq!(set.until, Some("2027-06-26".parse().unwrap()));
+        assert_eq!(set.balance.as_ref().map(|(_, a)| a.as_str()), Some("812.40"));
+        assert_eq!((set.lines[0].label.as_str(), set.lines[0].refs.clone(), set.lines[0].category.as_str()), ("CB SHOP", vec!["CMD-77".to_string()], "5411"));
+        assert_eq!((set.lines[1].gross.as_str(), set.lines[1].fee.as_str()), ("100.00", "3.20"));
+        assert!(!set.lines[0].pending && set.lines[2].pending);
+        assert!(check_brought(&read, &["tasks".to_string()]).is_err());
+        assert!(check_brought(&read, &["money".to_string()]).is_ok());
+        assert!(refresh_reply("{}").unwrap().money.is_empty());
+    }
+
+    /// What does not read as an account's line refuses the whole reply.
+    #[test]
+    fn an_account_that_does_not_read_refuses_the_reply() {
+        let line = |changes: serde_json::Value| {
+            let mut one = serde_json::json!({ "id": "e1", "day": "2026-12-14", "amount": "-23.98" });
+            for (key, value) in changes.as_object().unwrap() {
+                one[key] = value.clone();
+            }
+            money(serde_json::json!([one]), serde_json::json!({}))
+        };
+        assert!(refresh_reply(&line(serde_json::json!({}))).is_ok());
+        for (changes, why) in [
+            (serde_json::json!({ "id": "" }), "a line without an id"),
+            (serde_json::json!({ "day": null }), "a line without a day"),
+            (serde_json::json!({ "amount": "-23,98" }), "an amount that is no decimal"),
+            (serde_json::json!({ "amount": null }), "a line without an amount"),
+            (serde_json::json!({ "category": "54" }), "a category that is not four digits"),
+            (serde_json::json!({ "state": "maybe" }), "a state of no known word"),
+        ] {
+            assert!(refresh_reply(&line(changes)).is_err(), "{why}");
+        }
+        let twice = serde_json::json!([{ "id": "e1", "day": "2026-12-14", "amount": "1.00" }, { "id": "e1", "day": "2026-12-15", "amount": "2.00" }]);
+        assert!(refresh_reply(&money(twice, serde_json::json!({}))).is_err(), "a line handed twice");
+        assert!(refresh_reply(&money(serde_json::json!([]), serde_json::json!({ "id": "Current" }))).is_err(), "an id that is not one");
+        assert!(refresh_reply(&money(serde_json::json!([]), serde_json::json!({ "currency": "euro" }))).is_err(), "a currency that is not three letters");
+        assert!(refresh_reply(&money(serde_json::json!([]), serde_json::json!({ "balance": { "day": "2026-12-28" } }))).is_err(), "a balance without its amount");
+        let two = serde_json::json!({ "money": [{ "id": "a", "name": "A" }, { "id": "a", "name": "B" }] }).to_string();
+        assert!(refresh_reply(&two).is_err(), "an account handed twice");
     }
 
     /// `more` is true or false, absent false.

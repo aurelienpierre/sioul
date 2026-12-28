@@ -184,6 +184,37 @@ fn labelled_party(words: &Words, text: &str, kind: PaymentKind) -> Option<String
     })
 }
 
+/// The transaction number a processor's message states under its label
+/// (`Payments::transaction`: "Numéro de transaction", "Transaction ID"): the
+/// first run of letters and digits, 8 to 40 long and holding a digit, after
+/// the label on its line, else at the start of the next line. Its export
+/// gives the same payment the same id (docs/accounting.md, "A processor's
+/// message counts by itself"). None when the message states none.
+pub fn transaction(words: &Words, text: &str) -> Option<String> {
+    let labels: Vec<&String> = words.payments.transaction.iter().filter(|l| !l.trim().is_empty()).collect();
+    if labels.is_empty() {
+        return None;
+    }
+    let id = |word: &str| {
+        let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        (word.len() >= 8 && word.len() <= 40 && word.chars().all(|c| c.is_ascii_alphanumeric()) && word.chars().any(|c| c.is_ascii_digit())).then(|| word.to_ascii_uppercase())
+    };
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    for (at, line) in lines.iter().enumerate() {
+        let folded = fold(line);
+        let Some(end) = labels.iter().filter_map(|l| find_word(&folded, l.trim(), 0).map(|start| start + fold(l.trim()).len())).min() else { continue };
+        // After the label on its line: the folded text keeps one character for each.
+        let after: String = line.chars().skip(end).collect();
+        if let Some(found) = after.split_whitespace().find_map(id) {
+            return Some(found);
+        }
+        if let Some(found) = lines.get(at + 1).and_then(|next| next.split_whitespace().next()).and_then(id) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 /// The start of a message's text, as `detect` reads it.
 pub fn start(card: &Card) -> String {
     card.excerpt.chars().take(READ).collect()
@@ -448,5 +479,29 @@ mod tests {
         assert!(detect(&card("Banque <notification@bank.example>", "Message de notification", "Un nouveau message vous attend.\r\nBanque Exemple, SA au capital de 1 000 000 €")).is_none());
         assert!(detect(&card("Ami <ami@example.org>", "Samedi ?", "On se voit samedi ?")).is_none());
         assert!(detect(&card("Opérateur <factures@telecom.example>", "Votre mandat SEPA a bien été signé", "Les prélèvements commenceront le mois prochain.")).is_none());
+    }
+
+    /// A payment service's transaction number, after its label on its line
+    /// or at the start of the next (docs/accounting.md, "A processor's
+    /// message counts by itself"); a fee's line, an amount or a date is none.
+    /// The payer read under "Acheteur" when the sentence names nobody.
+    #[test]
+    fn a_transaction_number_and_the_buyer_under_their_labels() {
+        let words = crate::words::Words::builtin();
+        let id = |text: &str| transaction(&words, text);
+        assert_eq!(id("Numéro de transaction : 7ab12345cd6789012"), Some("7AB12345CD6789012".to_string()));
+        assert_eq!(id("Détails\nNuméro de transaction\n7AB12345CD6789012\nDate : 1 oct. 2026"), Some("7AB12345CD6789012".to_string()));
+        assert_eq!(id("Transaction ID: 1XY23456AB7890123 (completed)"), Some("1XY23456AB7890123".to_string()));
+        assert_eq!(id("Frais de transaction : 0,35 €\nNuméro de commande 12345678"), None);
+        assert_eq!(id("Numéro de transaction : 12,50 €\n01/10/2026"), None);
+        assert_eq!(id("Vous avez reçu 52,00 € EUR."), None);
+        let received = super::detect(
+            &words,
+            &card("Pay Exemple <service@pay.example>", "Vous avez reçu un paiement", "Vous avez reçu 52,00 € EUR.\r\nAcheteur\r\nClient Exemple\r\nclient@example.org\r\nNuméro de transaction\r\n7AB12345CD6789012"),
+        )
+        .unwrap();
+        assert_eq!((received.kind, cents(&received), received.party.as_str()), (PaymentKind::Received, Some(5200), "Client Exemple"));
+        let money = super::detect(&words, &card("Pay Exemple <service@pay.example>", "Vous avez reçu de l'argent", "Montant reçu : 10,00 € EUR")).unwrap();
+        assert_eq!(money.kind, PaymentKind::Received);
     }
 }

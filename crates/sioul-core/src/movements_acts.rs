@@ -62,36 +62,108 @@ pub struct InvoicePaid {
 /// gives it, its account named already (a card's own name when the export
 /// gives none). Nothing names the account after the file (`Bank::import`).
 pub fn take_in(root: &Path, statement: &Statement, words: &crate::words::Words, today: Date, device: &str) -> Result<TakenIn, String> {
+    take_in_from(root, statement, crate::bank::FROM_EXPORT, words, today, device)
+}
+
+/// `take_in` for lines from `origin` (`bank::FROM_EXPORT`, `FROM_MAIL`,
+/// `FROM_FEED`): each line matched with what the bank's file holds of the
+/// same card by the two-sources rule (`Bank::take`). A processor's message
+/// changes neither the account's holds nor the days its exports cover: it
+/// tells of its one payment. A line it told of first and an export or a feed
+/// now completes takes that statement's fees.
+pub fn take_in_from(root: &Path, statement: &Statement, origin: &str, words: &crate::words::Words, today: Date, device: &str) -> Result<TakenIn, String> {
     let account = if statement.account.is_empty() { "account".to_string() } else { statement.account.clone() };
-    let known: BTreeSet<(String, String)> = Bank::load(root)?.movements.iter().map(|m| (m.account.clone(), m.id.clone())).collect();
-    let added = Bank::change(root, |bank| bank.import(statement))?;
+    let ledger = Ledger::load(root).unwrap_or_default();
+    let owner = accounts::account_of(&ledger, &account).cloned();
+    let same = |name: &str| owner.as_ref().is_some_and(|card| card.owns(name));
+    let taken = Bank::change(root, |bank| bank.take(statement, origin, &same))?;
+    let mail = origin == crate::bank::FROM_MAIL;
     // Its holds: what this export says is not final yet, in place of what the last one said.
     let holds: Vec<Hold> = statement.pending.iter().map(|m| Hold { account: account.clone(), id: m.id.clone(), date: m.date, amount: m.amount, label: m.label.clone() }).collect();
     let held = Store::load(root).map(|s| s.holds.iter().any(|h| h.account == account)).unwrap_or(false);
-    if !holds.is_empty() || held {
+    if !mail && (!holds.is_empty() || held) {
         Store::edit(root, |edit| edit.holds(&account, &holds))?;
     }
-    let new: Vec<(String, String)> = Bank::load(root)?.movements.iter().map(|m| (m.account.clone(), m.id.clone())).filter(|line| !known.contains(line)).collect();
+    let new: Vec<(String, String)> = taken.new.clone();
     // What its rows say of their fees, by their keys in the store (never in
     // `sioul-bank.toml`, which every version writes whole), and the export
     // itself, whose day tells when Sioul was told of each of its lines.
-    let ledger = Ledger::load(root).unwrap_or_default();
-    let card = accounts::account_of(&ledger, &account).map_or_else(|| account.clone(), |a| a.id.clone());
-    let processor = accounts::account_of(&ledger, &account).and_then(|a| crate::processors::known().by_id(a.kind())).map(|p| p.id.clone());
+    let card = owner.as_ref().map_or_else(|| account.clone(), |a| a.id.clone());
+    let processor = owner.as_ref().and_then(|a| crate::processors::known().by_id(a.kind())).map(|p| p.id.clone());
     let days: Vec<Date> = statement.movements.iter().map(|m| m.date).collect();
+    let fresh: BTreeSet<&str> = taken.new.iter().chain(taken.completed.iter()).map(|(_, id)| id.as_str()).collect();
     if let (Some(first), Some(last)) = (days.iter().min().copied(), days.iter().max().copied()) {
         Store::edit(root, |edit| {
-            // Its new lines' only: the same export twice changes nothing.
-            for row in statement.fees.iter().filter(|r| !known.contains(&(account.clone(), r.id.clone()))) {
+            // Its new lines' only, and those it completes: the same export twice changes nothing.
+            for row in statement.fees.iter().filter(|r| fresh.contains(r.id.as_str())) {
                 let kind = if row.bank { FeeKind::Bank } else { FeeKind::Processor };
                 let told = FeeTold { gross: row.gross, currency: None, fees: vec![Fee { kind, amount: row.fee, from: FeeFrom::Export, about: false }], paid_on: None, processor: processor.clone() };
                 edit.fee(&bank_key(&card, &row.id), &told);
             }
-            edit.import(&card, first, last);
+            if !mail {
+                edit.import(&card, first, last);
+            }
         })?;
     }
     let (joined, paid) = resolve(root, words, &new, today, device)?;
-    Ok(TakenIn { read: added.read, new: added.new, holds: holds.len(), joined, paid })
+    Ok(TakenIn { read: taken.read, new: taken.new.len(), holds: if mail { 0 } else { holds.len() }, joined, paid })
+}
+
+/// Money received through a processor (PayPal and the like), told by the
+/// processor's own message, counted by itself as a line of the processor's
+/// account (docs/accounting.md, "A processor's message counts by itself";
+/// preset F.11 `processor-mail-counted`, its switch in Rules): its
+/// transaction number the line's id, what the payer paid its amount, the
+/// payer its label, its fees not known yet. The processor's export, or a
+/// feed, later gives the same id and completes it (`Bank::take`): nothing
+/// counts twice. Only a message waiting for you (`MailState::Proposed`),
+/// never doubtful and proven by its signature (`MailLine::proven`), from
+/// a processor's own domain (`processors.json`), of money received in euros
+/// with a transaction number, whose processor has one account among yours
+/// (with several, which one received it is yours to say: it stays proposed).
+/// A payment you made through a processor is left to the bank's line it
+/// pairs with: counted on the processor's account too, it would count twice
+/// beside the bank's debit that funded it. Each message joins its line at
+/// once, sure. Returns how many lines were counted.
+pub fn count_processor_mails(root: &Path, words: &crate::words::Words, mail: &[MailLine], today: Date, device: &str) -> Result<usize, String> {
+    let Ok(ledger) = Ledger::load(root) else { return Ok(0) };
+    let processors = crate::processors::known();
+    let store = Store::load(root).unwrap_or_default();
+    let carried: BTreeSet<&str> = store.carried.iter().flat_map(|c| c.payments.iter().map(|p| p.source.as_str())).collect();
+    let linked: BTreeSet<&str> = store.links.iter().map(|l| l.source.as_str()).collect();
+    // By card: its lines, and each message with the line it tells of.
+    let mut by_card: std::collections::BTreeMap<String, (Statement, Vec<(String, String, Money, Date, String)>)> = std::collections::BTreeMap::new();
+    for l in mail {
+        if l.state != MailState::Proposed || l.doubtful || !l.proven || l.payment.kind != PaymentKind::Received || linked.contains(l.key.as_str()) || carried.contains(l.key.as_str()) {
+            continue;
+        }
+        let (Some(id), Some(amount)) = (l.transaction.as_deref(), l.payment.amount.as_ref()) else { continue };
+        if amount.currency != "EUR" || amount.money.cents() <= 0 {
+            continue;
+        }
+        let Some(processor) = l.sender_domain.as_deref().and_then(|d| processors.by_domain(d)) else { continue };
+        let cards: Vec<&crate::budget::BankAccount> = ledger.bank_accounts.iter().filter(|a| a.kind() == processor.id).collect();
+        let [card] = cards[..] else { continue };
+        let label = if l.payment.party.trim().is_empty() { l.label.clone() } else { l.payment.party.clone() };
+        let entry = by_card.entry(card.id.clone()).or_insert_with(|| (Statement { account: card.id.clone(), ..Statement::default() }, Vec::new()));
+        if entry.0.movements.iter().any(|m| m.id == id) {
+            continue;
+        }
+        entry.0.movements.push(crate::bank::Movement { account: String::new(), date: l.date, amount: amount.money, label: label.clone(), id: id.to_string() });
+        entry.1.push((bank_key(&card.id, id), l.key.clone(), amount.money, l.date, label));
+    }
+    let mut counted = 0;
+    for (statement, told) in by_card.values() {
+        let taken = take_in_from(root, statement, crate::bank::FROM_MAIL, words, today, device)?;
+        counted += taken.new;
+        // Each message joins the line it told of, sure: its transaction number is the line's id.
+        Store::edit(root, |edit| {
+            for (line, message, amount, day, label) in told {
+                edit.link(line, message, "sure", Some((*amount, *day, label.as_str())));
+            }
+        })?;
+    }
+    Ok(counted)
 }
 
 /// Each of the bank's lines `new` (an export's name of its account, the
@@ -851,6 +923,14 @@ pub(super) fn settle_fees(out: &mut [Movement], input: &Input, lines: &HashMap<S
         let card = input.ledger.bank_accounts.iter().find(|a| Some(a.id.as_str()) == account)?;
         processors.by_id(card.kind())
     };
+    // Where each line came from, by its key, when not from an export taken in by hand (`bank::LineMark`).
+    let origins: HashMap<String, String> = input
+        .bank
+        .marks
+        .iter()
+        .filter(|(_, mark)| !mark.origin.is_empty())
+        .map(|((account, id), mark)| (bank_key(&accounts::account_of(input.ledger, account).map_or_else(|| account.clone(), |a| a.id.clone()), id), mark.origin.clone()))
+        .collect();
     // Each account's own rate: the median of its past year's exact fees, as a share of what was paid.
     let mut rates: HashMap<String, Vec<f64>> = HashMap::new();
     // What is still expected, for its fee about once the rates are known.
@@ -946,6 +1026,12 @@ pub(super) fn settle_fees(out: &mut [Movement], input: &Input, lines: &HashMap<S
         m.gross = gross.as_ref().map(|(g, _)| *g).filter(|g| *g != net || !fees.is_empty() || m.fees_unknown);
         m.gross_currency = gross.and_then(|(_, c)| c);
         m.fees = fees;
+        m.origin = m.sources.iter().filter(|s| s.kind == Kind::Bank).find_map(|s| origins.get(&s.key)).cloned().unwrap_or_default();
+        // Told by a processor's message alone: what the payer paid, its fee not known yet, until its export or a feed completes the line.
+        if m.fees.is_empty() && m.gross.is_none() && m.origin == crate::bank::FROM_MAIL {
+            m.fees_unknown = true;
+            m.gross = Some(net);
+        }
     }
     // What is still expected: about, by your own rate on its account, else the processor's rule.
     for (index, paid, processor) in expected {

@@ -355,6 +355,8 @@ fn mail(key: &str, on: &str, kind: PaymentKind, cents: i64, currency: &'static s
         refs: Vec::new(),
         due: None,
         instalments: None,
+        transaction: None,
+        proven: false,
     }
 }
 
@@ -1239,5 +1241,83 @@ fn the_payers_ties_are_written_once_and_kept_apart_when_corrected() {
     let other = crate::links::movement_uri("bank:main/A2");
     acts::tie_payers_in(&root, &[(other.clone(), lou)], &cards, &persons, &links).unwrap();
     assert!(crate::links::LocalLinks::load(&links).links.iter().any(|e| e.from == other));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A payment service's own message, proven by its signature, of money
+/// received with its transaction number, counts by itself as a line of the
+/// service's account (docs/accounting.md, "A processor's message counts by
+/// itself"): the number its id, what the payer paid its amount, its fee not
+/// known yet; the message joined to it, sure. It covers no day of the
+/// account and leaves its holds alone. A message doubtful, not proven, of a
+/// payment made, without a number, or for a service with two accounts stays
+/// proposed. The service's export later gives the same id and completes the
+/// line: one line, its fee the export's.
+#[test]
+fn a_processor_s_proven_message_counts_by_itself() {
+    let root = folder("paypal-message");
+    std::fs::write(
+        root.join(crate::budget::LEDGER),
+        format!("{BUDGETS}[[bank_account]]\nid = 'main'\ntitle = 'My bank'\nfills = ['work']\nexports = ['0123456A']\n[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n"),
+    )
+    .unwrap();
+    let words = crate::words::Words::builtin();
+    let today = day("2026-10-02");
+    let told = |key: &str, kind: PaymentKind, id: Option<&str>, proven: bool, doubtful: bool| {
+        let mut l = mail(key, "2026-10-01", kind, 5200, "EUR", "Client Exemple");
+        l.sender_domain = Some("paypal.fr".into());
+        l.transaction = id.map(str::to_string);
+        l.proven = proven;
+        l.doubtful = doubtful;
+        l
+    };
+    let lines = vec![
+        told("mid:counted@paypal.example", PaymentKind::Received, Some("7AB12345CD6789012"), true, false),
+        told("mid:unproven@paypal.example", PaymentKind::Received, Some("8AB12345CD6789012"), false, false),
+        told("mid:doubtful@paypal.example", PaymentKind::Received, Some("9AB12345CD6789012"), true, true),
+        told("mid:paid@paypal.example", PaymentKind::Paid, Some("1AB12345CD6789012"), true, false),
+        told("mid:no-number@paypal.example", PaymentKind::Received, None, true, false),
+    ];
+    assert_eq!(acts::count_processor_mails(&root, &words, &lines, today, "test").unwrap(), 1);
+    let bank = Bank::load(&root).unwrap();
+    assert_eq!(bank.movements.iter().map(|m| (m.account.as_str(), m.id.as_str(), m.amount, m.label.as_str())).collect::<Vec<_>>(), vec![("paypal", "7AB12345CD6789012", Money(5200), "Client Exemple")]);
+    assert_eq!(bank.mark_of(&bank.movements[0]).origin, crate::bank::FROM_MAIL);
+    let store = Store::load(&root).unwrap();
+    assert_eq!(store.links.iter().map(|l| (l.movement.as_str(), l.source.as_str(), l.how.as_str())).collect::<Vec<_>>(), vec![("bank:paypal/7AB12345CD6789012", "mid:counted@paypal.example", "sure")]);
+    assert!(store.imports.is_empty() && store.holds.is_empty(), "a message covers no day: {:?}", store.imports);
+    // Again: nothing more, its message joined already.
+    assert_eq!(acts::count_processor_mails(&root, &words, &lines, today, "test").unwrap(), 0);
+    let all = load(&root, &words, day("2026-09-01"), day("2026-10-31"), today).list;
+    let counted = one(&all, "bank:paypal/7AB12345CD6789012");
+    assert_eq!((counted.state, counted.sum, counted.gross, counted.fees_unknown, counted.origin.as_str()), (State::Done, Sum::Exact(Money(5200)), Some(Money(5200)), true, "mail"));
+    assert!(counted.has("mid:counted@paypal.example"), "{counted:#?}");
+    let mut joined = lines.clone();
+    acts::join_mails(&root, &words, &mut joined, today).unwrap();
+    assert!(matches!(&joined[0].state, MailState::Joined { address, .. } if *address == crate::links::movement_uri("bank:paypal/7AB12345CD6789012")), "{:?}", joined[0].state);
+    // PayPal's export, later: the same id, its net and its fee. One line, completed.
+    let french = "\u{feff}\"Date\",\"Heure\",\"Fuseau horaire\",\"Nom\",\"Type\",\"État\",\"Devise\",\"Avant commission\",\"Commission\",\"Net\",\"Solde\",\"Numéro de transaction\"\n\
+        \"01/10/2026\",\"10:02:11\",\"Europe/Paris\",\"Client Exemple\",\"Paiement reçu\",\"Terminé\",\"EUR\",\"52,00\",\"-1,86\",\"50,14\",\"50,14\",\"7AB12345CD6789012\"\n\
+        \"02/10/2026\",\"09:00:00\",\"Europe/Paris\",\"Client Autre\",\"Paiement reçu\",\"Terminé\",\"EUR\",\"10,00\",\"-0,64\",\"9,36\",\"59,50\",\"T2\"\n";
+    let mut statement = crate::bank::read(&words.bank, french).unwrap();
+    statement.account = "paypal".into();
+    let taken = acts::take_in(&root, &statement, &words, today, "test").unwrap();
+    assert_eq!((taken.read, taken.new), (2, 1));
+    let bank = Bank::load(&root).unwrap();
+    let line = bank.movements.iter().find(|m| m.id == "7AB12345CD6789012").unwrap();
+    assert_eq!((line.amount, bank.covers(line), bank.movements.len()), (Money(5014), true, 2));
+    let all = load(&root, &words, day("2026-09-01"), day("2026-10-31"), today).list;
+    let completed = one(&all, "bank:paypal/7AB12345CD6789012");
+    assert_eq!((completed.sum, completed.gross, completed.fee_total(), completed.fees_unknown, completed.origin.as_str()), (Sum::Exact(Money(5014)), Some(Money(5200)), Money(186), false, ""));
+    assert!(completed.has("mid:counted@paypal.example"), "the message stays its source");
+    let _ = std::fs::remove_dir_all(&root);
+    // Two accounts of the same service: which one received it is yours to say; it stays proposed.
+    let root = folder("paypal-message-two");
+    std::fs::write(
+        root.join(crate::budget::LEDGER),
+        format!("{BUDGETS}[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n[[bank_account]]\nid = 'paypal-2'\ntitle = 'PayPal 2'\nkind = 'paypal'\nfills = ['home']\n"),
+    )
+    .unwrap();
+    assert_eq!(acts::count_processor_mails(&root, &words, &lines, today, "test").unwrap(), 0);
+    assert!(Bank::load(&root).unwrap().movements.is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -39,7 +39,8 @@ argon2 = "0.5"
 # 0.10: constant-time decryption, blinded (0.9 leaked timing: the Marvin
 # attack, RUSTSEC-2023-0071). Its OAEP takes the 0.11 digests: SHA-256 from
 # `rsa::sha2`, SHA-1 from `sha1_oaep` (sha1 above stays 0.10 for the HMACs).
-rsa = "0.10"
+# `pkcs1v15`: an extension's signing key signs RS256 (extensions::signing); a feature of its own, no other crate.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 sha1_oaep = { package = "sha1", version = "0.11" }
 zeroize = "1"
 # The sharing memory's part in files.json hashed, not serialized, to tell

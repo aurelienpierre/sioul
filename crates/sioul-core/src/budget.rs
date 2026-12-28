@@ -909,6 +909,14 @@ pub struct MailLine {
     pub due: Option<Date>,
     /// A purchase paid in instalments: how many (`payments::instalments`).
     pub instalments: Option<u32>,
+    /// The transaction number a processor's message states
+    /// (`payments::transaction`): the id its export and its feed give the
+    /// same payment, so that the message counts by itself
+    /// (`movements::acts::count_processor_mails`).
+    pub transaction: Option<String>,
+    /// Proven by its signature: its sender's domain vouches for it (DMARC,
+    /// or a valid DKIM signature; `trust::Trust::Verified`).
+    pub proven: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1021,14 +1029,16 @@ pub fn mail_lines(ledger: &Ledger, rules: &[MailRule], items: &[Triaged], ignore
 
 fn mail_line(rules: &[MailRule], t: &Triaged, words: &crate::words::Words, index: &crate::moneyindex::Reader) -> Option<MailLine> {
     let doubtful = t.lane == Lane::Screener && t.trust != Trust::Verified;
+    let proven = t.trust == Trust::Verified;
     // What the money index found in it, when it was looked at already: never read twice.
     if let (Some(account), Some(path)) = (t.card.account.as_deref(), t.card.path.as_deref())
         && let Some(kept) = crate::mailpass::kept_for(index, account, path)
     {
-        return kept.and_then(|columns| crate::moneyindex::mail_line(&columns, &t.card, doubtful));
+        return kept.and_then(|columns| crate::moneyindex::mail_line(&columns, &t.card, doubtful)).map(|line| MailLine { proven, ..line });
     }
     let mut line = mail_line_of(rules, &t.card, words)?;
     line.doubtful = doubtful;
+    line.proven = proven;
     Some(line)
 }
 
@@ -1062,6 +1072,13 @@ pub fn mail_line_of(rules: &[MailRule], card: &crate::card::Card, words: &crate:
     // What it says for the matching, and what its attached invoice says of itself.
     let text = format!("{}\n{}", card.subject, payments::start(card));
     let mut refs = crate::matching::references(&words.payments.references, &text);
+    // A processor's transaction number: the id its export gives the same payment, and a sure key.
+    let transaction = payments::transaction(words, &payments::start(card));
+    if let Some(id) = &transaction {
+        refs.push(format!("ref:{id}"));
+        refs.sort();
+        refs.dedup();
+    }
     let invoice = payments::invoice_of(card);
     if let Some(invoice) = &invoice {
         refs.extend(invoice.references());
@@ -1092,6 +1109,8 @@ pub fn mail_line_of(rules: &[MailRule], card: &crate::card::Card, words: &crate:
         refs,
         due: invoice.as_ref().and_then(|i| i.due),
         instalments: payments::instalments(words, &text),
+        transaction,
+        proven: false,
         label: rule.and_then(|r| r.label.clone()).unwrap_or_else(|| payment.party.clone()),
         subject: card.subject.clone(),
         sender: card.sender().to_string(),

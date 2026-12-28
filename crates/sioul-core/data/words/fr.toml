@@ -165,7 +165,7 @@ transfer = [
 # Money that came in.
 received = [
     "vous avez recu un paiement", "paiement recu", "vous avez recu un virement", "vous avez recu un don", "nouveau don",
-    "virement recu",
+    "virement recu", "vous avez recu de l'argent", "reception de don",
 ]
 # A merchant's order confirmation.
 order = [
@@ -180,7 +180,7 @@ bill = [
 # The label above who was paid, in a receipt.
 to = ["beneficiaire", "marchand", "vendeur"]
 # The label above who paid, in a receipt.
-from = ["envoye par"]
+from = ["envoye par", "acheteur", "donateur"]
 # Words before the party's name, after an amount ("de Jean").
 leads = ["de la part de", "de", "à", "chez"]
 # A subject naming an order…
@@ -200,6 +200,8 @@ fee = ["frais", "commission", "frais de transaction", "frais de service"]
 net = ["montant net", "net", "vous recevrez", "montant verse", "somme versee"]
 # Words in an attachment's name that make it look like an invoice (moneyindex.rs).
 attachments = ["facture", "recu", "quittance", "avoir", "releve", "echeancier"]
+# The label of a processor's transaction number: the id its export gives the same payment (payments.rs).
+transaction = ["numero de transaction", "id de transaction", "identifiant de transaction"]
 
 # Bank and payment-processor exports (bank.rs).
 [bank]

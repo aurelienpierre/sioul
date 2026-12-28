@@ -3850,6 +3850,10 @@ pub mod qobject {
         #[qinvokable]
         fn extension_list(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
+        /// The bank account card an extension's account goes into: `choice` "" (not taken in), `new:<name typed>` or `place:<card id>`.
+        #[qinvokable]
+        fn extension_account(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
+
         /// The sign-in page's word (SignInWindow.qml): the address it returned to, "" when closed.
         #[qinvokable]
         fn sign_in_returned(self: Pin<&mut Sioul>, address: &QString);
@@ -6386,8 +6390,15 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
     let budgets = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()).map_or_else(String::new, |root| {
         // The money read once (`movements::books`, made again only when a file changed).
         let words = sioul_core::words::Words::of(&world.config);
-        let books = sioul_core::movements::books(&root, &words, now.date());
+        let mut books = sioul_core::movements::books(&root, &words, now.date());
         let mut mail = world.mail_lines(&books.counted);
+        // Money received through a processor, told by its own proven message, counts by itself as
+        // its account's line (preset F.11, on until turned off in Rules): the books read again then.
+        if sioul_core::wiring::call::preset_on(&world.config, sioul_core::wiring::declare::PROCESSOR_MAIL_COUNTED)
+            && sioul_core::movements::acts::count_processor_mails(&root, &words, &mail, now.date(), &crate::notices::here_id()).is_ok_and(|n| n > 0)
+        {
+            books = sioul_core::movements::books(&root, &words, now.date());
+        }
         // Mail about money that tells of a movement already counted joins it, without a question.
         let _ = sioul_core::movements::acts::join_mails(&root, &words, &mut mail, now.date());
         // Budgets shown by area, as the hours say or as you ticked (Mail's filter,
@@ -8300,6 +8311,9 @@ impl qobject::Sioul {
         if let Ok(mut asked) = shared.sync_asked.lock() {
             asked.ask(jiff::Timestamp::now().as_second());
         }
+        // The extensions too, each said to run at the person's word (`Asked::Person`): a bank's feed
+        // reads past its own six hours then (the owner's choice of 28 December 2026).
+        crate::extensions::refresh_all(&qt);
         let calendars = pim::start_dav_watchers(&qt, &shared);
         if start_watchers(&qt, &shared) == 0 && calendars == 0 {
             self.as_mut().set_status(QString::from(&tr().text("sync-nothing", None)));
@@ -12561,6 +12575,10 @@ impl qobject::Sioul {
 
     fn extension_list(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
         crate::extensions::choose_list(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
+    }
+
+    fn extension_account(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
+        crate::extensions::choose_account(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
     }
 
     fn sign_in_returned(self: Pin<&mut Self>, address: &QString) {

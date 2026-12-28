@@ -20,6 +20,7 @@
 
 pub mod engine;
 pub mod files;
+pub mod signing;
 
 use engine::{Limits, Outcome, Services, WebAnswer, WebRequest};
 use sioul_core::extensions::manifest::{self, Manifest, Offer};
@@ -173,6 +174,23 @@ impl Services for Real {
         forget_secret(&self.id).map_err(|e| self.failed("keyring", e))
     }
 
+    // The signing key's own entry (`signing`): its PKCS#8 bytes, never handed to the extension.
+    fn key(&mut self) -> Result<Option<Vec<u8>>, &'static str> {
+        crate::secret::named_bytes(&sioul_core::extensions::key_name(&self.id)).map_err(|e| self.failed("keyring", e))
+    }
+
+    fn keep_key(&mut self, der: &[u8]) -> Result<(), &'static str> {
+        self.looked = None;
+        if self.removed() {
+            return Err(self.failed("not-now", "removed meanwhile"));
+        }
+        crate::secret::save_named_bytes(&sioul_core::extensions::key_name(&self.id), der).map_err(|e| self.failed("keyring", e))
+    }
+
+    fn forget_key(&mut self) -> Result<(), &'static str> {
+        crate::secret::forget_named(&sioul_core::extensions::key_name(&self.id)).map_err(|e| self.failed("keyring", e))
+    }
+
     fn last_failure(&mut self) -> Option<String> {
         self.failure.take()
     }
@@ -199,9 +217,11 @@ impl Services for Real {
     }
 }
 
-/// Forgets an extension's secret (its removal, or its sign-in's).
+/// Forgets an extension's secret (its removal, or its sign-in's), and its
+/// signing key when it kept one (`signing`).
 pub fn forget_secret(id: &str) -> Result<(), crate::SyncError> {
-    crate::secret::forget_named(&sioul_core::extensions::secret_name(id))
+    crate::secret::forget_named(&sioul_core::extensions::secret_name(id))?;
+    crate::secret::forget_named(&sioul_core::extensions::key_name(id))
 }
 
 // ---------------------------------------------------------------- one call
@@ -225,7 +245,23 @@ pub enum Call<'a> {
     /// the service's ids (`reply::MOST_WANTED` at most), so that the
     /// extension hands fresh addresses for them; sent only when there are
     /// some (a Sioul before it never sends the key).
-    Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String] },
+    /// `asked`: why it runs now (28 December 2026): Sioul's own rhythm, a
+    /// mail that wakes it, or the person (a sign-in, a choice, Refresh now),
+    /// so that an extension whose service allows few reads a day keeps its
+    /// own rhythm's reads for when they are wanted.
+    Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String], asked: Asked },
+}
+
+/// Why a refresh runs (`Call::Refresh::asked`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// Sioul's own rhythm (every three hours, a phone's background step): the
+    /// call carries no `asked` key, as a Sioul before it never did.
+    Timer,
+    /// A mail from a sender the manifest names (`woken_by`): `"asked": "mail"`.
+    Mail,
+    /// The person: a sign-in, a choice of where its data goes, Refresh now: `"asked": "person"`.
+    Person,
 }
 
 /// The longest id of an invoice whose file a refresh asks again (`Call::Refresh::wanted_files`).
@@ -244,8 +280,14 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             }
             object
         }
-        Call::Refresh { memo, brought, wanted_files } => {
+        Call::Refresh { memo, brought, wanted_files, asked } => {
             let mut object = serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "refresh", "lang": lang, "memo": memo, "brought": brought });
+            // Sioul's own rhythm says nothing: an extension reads an absent `asked` as it.
+            match asked {
+                Asked::Timer => {}
+                Asked::Mail => object["asked"] = serde_json::json!("mail"),
+                Asked::Person => object["asked"] = serde_json::json!("person"),
+            }
             // Short ids alone, `MOST_WANTED` at most: with a memo at its bound the call still fits (`Limits::call`).
             let wanted: Vec<&String> = wanted_files.iter().filter(|id| !id.is_empty() && id.len() <= WANTED_ID_BYTES && !id.contains(['"', '\\'])).take(sioul_core::extensions::reply::MOST_WANTED).collect();
             if !wanted.is_empty() {

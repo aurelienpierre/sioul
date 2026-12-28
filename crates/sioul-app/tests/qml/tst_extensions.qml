@@ -138,6 +138,9 @@ Item {
         function extensionList(id, taskSet, choice) {
             mock.asked = mock.asked.concat(["list " + id + " " + taskSet + " " + choice])
         }
+        function extensionAccount(id, moneySet, choice) {
+            mock.asked = mock.asked.concat(["account " + id + " " + moneySet + " " + choice])
+        }
     }
 
     function offer(changes) {
@@ -158,7 +161,8 @@ Item {
             list: extra.list || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
             calendars: extra.calendars || [{ choice: "new:cloud", label: "A new calendar on cloud.example.org" }, { choice: "new:local", label: "A new calendar on this device" }, { choice: "place:local/kids", label: "Kids · this computer" }],
             books: [{ choice: "new:cloud", label: "A new address book on cloud.example.org" }, { choice: "place:cloud/clients", label: "Clients · example.org" }, { choice: "new:local", label: "A new address book on this device" }],
-            lists: [{ choice: "", label: "Not brought" }, { choice: "place:local/github", label: "GitHub · this computer" }, { choice: "new:cloud", label: "A new list on cloud.example.org" }, { choice: "new:local", label: "A new list on this device" }] })
+            lists: [{ choice: "", label: "Not brought" }, { choice: "place:local/github", label: "GitHub · this computer" }, { choice: "new:cloud", label: "A new list on cloud.example.org" }, { choice: "new:local", label: "A new list on this device" }],
+            cards: [{ choice: "", label: "Not taken in" }, { choice: "place:main", label: "My bank" }, { choice: "place:paypal", label: "PayPal" }, { choice: "new:", label: "A new bank account…" }] })
     }
 
     Component {
@@ -506,6 +510,41 @@ Item {
             not.activated(1)
             brought.activated(0)
             compare(mock.asked, ["list timetable mentioned place:local/github", "list timetable assigned "], "the one already chosen asks nothing; Not brought goes back as \"\"")
+        }
+
+        // Each account an extension brings says where its lines go, its name as plain text; a card
+        // chosen goes back to Sioul, "Not taken in" as "", the one already chosen asks nothing; a new
+        // card asks its name first, and nothing goes back without one.
+        function test_each_account_says_which_bank_account_its_lines_go_into() {
+            const tab = make([offer({ installed: true, enabled: true, signedIn: true, brings: "It brings the lines of accounts.", moneySets: [
+                { id: "current", name: "Current <i>account</i>", line: "Into My bank: 12 new lines, read today. Readable until 26 June.", warn: false, place: "main" },
+                { id: "savings", name: "Savings", line: "Not taken in: choose the bank account its lines go into.", warn: false, place: "" }
+            ] })])
+            const shown = texts(tab, []).join("\n")
+            verify(shown.indexOf("Current <i>account</i>") >= 0, "a name the extension gave, as plain text: " + shown)
+            verify(shown.indexOf("Readable until 26 June.") >= 0, shown)
+            const current = find(tab, "extensionAccount:current")
+            const savings = find(tab, "extensionAccount:savings")
+            compare(current.currentIndex, 1, "the card chosen")
+            compare(savings.currentIndex, 0, "Not taken in")
+            compare(savings.model.length, 4)
+            current.activated(1)
+            savings.activated(2)
+            current.activated(0)
+            compare(mock.asked, ["account timetable savings place:paypal", "account timetable current "])
+            savings.activated(3)
+            waitForRendering(tab)
+            const name = find(tab, "extensionAccountName:savings")
+            const make = find(tab, "extensionAccountMake:savings")
+            verify(name.visible && !make.enabled, "a new card asks its name first")
+            compare(mock.asked.length, 2, "nothing went back yet")
+            name.text = "  Livret  "
+            verify(make.enabled)
+            make.clicked()
+            compare(mock.asked[2], "account timetable savings new:Livret")
+            verify(!find(tab, "extensionAccountName:savings").visible, "the name's row closes")
+            const warned = find(tab, "extensionMoneyLine:current")
+            verify(warned.color !== testTheme.warm)
         }
 
         // An extension's invoices: where they are kept and how many, in a line of its own, a warning in warm words.

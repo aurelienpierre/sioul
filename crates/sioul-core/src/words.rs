@@ -253,6 +253,10 @@ pub struct Payments {
     /// Words in an attachment's name that make it look like an invoice: the
     /// money index opens such a message (`moneyindex`).
     pub attachments: Vec<String>,
+    /// The label of a processor's transaction number ("Numéro de
+    /// transaction", "Transaction ID"): the id its export gives the same
+    /// payment (`payments::transaction`).
+    pub transaction: Vec<String>,
 }
 
 /// A CSV export's columns, by their names (`bank`).

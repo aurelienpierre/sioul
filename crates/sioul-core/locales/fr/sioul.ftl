@@ -5018,6 +5018,26 @@ extension-list-for = La liste de tâches pour { $name }
 extension-list-chosen = Les tâches de { $name } vont désormais dans cette liste.
 extension-list-stopped = Les tâches de { $name } ne sont plus apportées ; celles déjà là restent telles quelles.
 extension-list-not-kept = La liste de tâches choisie n’a pas pu être gardée dans vos réglages.
+extension-brings-money = Elle apporte les lignes de comptes : chaque compte va dans un compte bancaire à vous que vous choisissez, après le dernier export que vous avez importé, et une ligne déjà venue d’un export n’est jamais comptée deux fois.
+extension-money-wait = { $name } a apporté ses comptes : choisissez, sur sa ligne dans Réglages ▸ Extensions, le compte bancaire où va chacun.
+extension-money-not-taken = Pas importées. Choisissez le compte bancaire où vont ses lignes.
+extension-money-gone = Le compte bancaire choisi pour lui n’existe plus : rien n’a été écrit. Choisissez-en un autre.
+extension-money-currency = Ses lignes sont dans une autre monnaie que vos budgets : Sioul ne convertit pas encore, donc aucune n’a été importée.
+extension-money-not-written = Ses lignes n’ont pas pu être écrites dans { $card } ; le journal de l’extension sur cet appareil dit pourquoi.
+extension-money-read = Dans { $card } : { $count ->
+        [one] une nouvelle ligne
+       *[other] { $count } nouvelles lignes
+    }, lu { $when }.
+extension-money-next = Ses lignes vont dans { $card } au prochain passage.
+extension-money-until = Lisible jusqu’au { $day }.
+extension-account-not-taken = Pas importées
+extension-account-new = Un nouveau compte bancaire, sous un nom que vous tapez
+extension-account-for = Le compte bancaire pour { $name }
+extension-account-name = Nom du nouveau compte bancaire
+extension-account-make = Le créer
+extension-account-chosen = Les lignes de { $name } vont désormais dans ce compte bancaire.
+extension-account-stopped = Les lignes de { $name } ne sont plus importées ; celles déjà là restent telles quelles.
+extension-account-not-kept = Le compte bancaire choisi n’a pas pu être gardé dans vos réglages.
 extension-task-from-line = Vient de { $name }, par Sioul : ces notes suivent { $name } tant que vous ne les changez pas.
 extension-cred-token = Jeton d’accès
 extension-make-token = En créer un sur { $site }
@@ -12595,6 +12615,7 @@ rules-action-event-make = créer un rendez-vous
 rules-action-event-move = le déplacer
 rules-action-event-pause = suspendre sa série
 rules-action-movement-join = le joindre au mouvement dont il parle
+rules-action-movement-count = le compter comme une ligne du compte de son service de paiement
 rules-action-movement-plan = prévoir un mouvement d’argent
 rules-action-supply-take-out = sortir les articles du stock
 rules-action-call-decline = le refuser
@@ -13368,6 +13389,10 @@ rule-do-movement-join = { $same ->
         [yes] le joindre au paiement qu’il est
        *[no] le joindre au paiement dont il parle
     }
+rule-do-movement-count = { $same ->
+        [yes] le compter comme une ligne du compte de son service de paiement
+       *[no] compter le paiement dont il parle comme une ligne du compte de son service de paiement
+    }
 rule-do-movement-plan-plain = { $same ->
         [yes] le compter dans son budget
        *[no] compter le paiement dont il parle dans son budget
@@ -13500,6 +13525,7 @@ rule-preset-spam-leaves-list = Quand vous dites qu’un courriel est indésirabl
 rule-preset-invitation-replies-read = Quand vous ouvrez un courriel qui répond à une invitation, sa réponse est reportée dans l’événement.
 rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’une facture, d’une commande ou d’un remboursement, Sioul le propose comme une ligne de vos budgets.
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
+rule-preset-processor-mail-counted = Quand le courriel d’un service de paiement, prouvé par sa signature, annonce de l’argent reçu avec son numéro de transaction, il compte de lui-même comme une ligne du compte de ce service dans vos budgets. Son export complète plus tard la même ligne.
 rule-preset-supplies-used = Quand une tâche est faite, les articles qu’elle prévoyait sont retirés de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
 rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.

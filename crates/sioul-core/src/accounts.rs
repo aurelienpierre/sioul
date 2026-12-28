@@ -111,9 +111,11 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
     // without its number, later with it) is one: counted once.
     let mut seen: std::collections::BTreeSet<(&str, &str)> = std::collections::BTreeSet::new();
     movements.retain(|(account, m)| m.id.is_empty() || seen.insert((account.id.as_str(), m.id.as_str())));
-    // What each account's exports cover: a movement elsewhere names it only inside.
+    // What each account's exports cover: a movement elsewhere names it only
+    // inside. A processor's message tells of its one payment, never of the
+    // days around it (`Bank::covers`).
     let mut covered: BTreeMap<&str, (Date, Date)> = BTreeMap::new();
-    for (account, m) in &movements {
+    for (account, m) in movements.iter().filter(|(_, m)| bank.covers(m)) {
         let span = covered.entry(account.id.as_str()).or_insert((m.date, m.date));
         span.0 = span.0.min(m.date);
         span.1 = span.1.max(m.date);
@@ -777,8 +779,29 @@ mod tests {
                 m("paypal", "p2", "2026-10-06", -3000, "Jean Exemple · Paiement envoyé"),
                 m("elsewhere", "x1", "2026-10-06", -999, "NOT DECLARED"),
             ],
+            marks: Default::default(),
             unread: crate::bank::Unread::default(),
         }
+    }
+
+    /// A payment service's own message tells of its one payment, never of the
+    /// days around it: its line on the service's account leaves the bank's
+    /// debits to that service where they were, never "moved between your
+    /// accounts" for want of the service's other lines (bank::FROM_MAIL).
+    #[test]
+    fn a_message_s_line_covers_no_days_of_its_account() {
+        let ledger: Ledger = toml::from_str(
+            "[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\
+             [[bank_account]]\nid = 'mybank'\ntitle = 'My bank'\nfills = ['home']\n\
+             [[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['home']\n",
+        )
+        .unwrap();
+        let m = |account: &str, id: &str, date: &str, cents: i64, label: &str| Movement { account: account.into(), date: day(date), amount: Money(cents), label: label.into(), id: id.into() };
+        let mut bank = Bank { movements: vec![m("paypal", "7AB12345CD6789012", "2026-10-01", 5200, "Client Exemple"), m("mybank", "b1", "2026-10-04", -3000, "PRLV PAYPAL EUROPE")], ..Bank::default() };
+        let why = |bank: &Bank| place(&ledger, bank, crate::words::Words::builtin_ref()).into_iter().find(|p| p.movement.id == "b1").map(|p| p.why);
+        assert_eq!(why(&bank), Some(Why::Between), "an export's line covers its days");
+        bank.marks.insert(("paypal".into(), "7AB12345CD6789012".into()), crate::bank::LineMark { origin: crate::bank::FROM_MAIL.into(), ..crate::bank::LineMark::default() });
+        assert_eq!(why(&bank), Some(Why::First), "a message's covers none");
     }
 
     #[test]

@@ -58,8 +58,8 @@ use sioul_core::extensions::manifest::{CredField, FieldWords, Grants, Manifest, 
 use sioul_core::extensions::tasks as listed_tasks;
 use sioul_core::extensions::{cards, door, origin};
 use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, InvoiceItem, InvoiceSet, ProblemKind, RefreshReply, SignInReply};
-use sioul_core::extensions::state::{self, Brought, BroughtInvoices, BroughtSet, BroughtTasks, Installed, State};
-use sioul_sync::extensions::{self as store, Call, Real, SignInPage, engine::Outcome};
+use sioul_core::extensions::state::{self, Brought, BroughtInvoices, BroughtMoney, BroughtSet, BroughtTasks, Installed, State};
+use sioul_sync::extensions::{self as store, Asked, Call, Real, SignInPage, engine::Outcome};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
@@ -1047,7 +1047,7 @@ fn wake(qt: Option<&QtThread>, id: &str, last_run: i64) {
     };
     let _ = state::append_log(&state::log_path(id), &[format!("{} sioul: woken by a mail; a refresh {}", stamp(), if at <= moment { "now".to_string() } else { format!("in {} min", (at - moment + 59) / 60) })]);
     let Some(qt) = qt else {
-        refresh(None, id);
+        refresh_since(None, id, None, Asked::Mail);
         return;
     };
     let (qt, id) = (qt.clone(), id.to_string());
@@ -1056,7 +1056,7 @@ fn wake(qt: Option<&QtThread>, id: &str, last_run: i64) {
         if wait > 0 {
             std::thread::sleep(std::time::Duration::from_secs(wait as u64));
         }
-        refresh(Some(&qt), &id);
+        refresh_since(Some(&qt), &id, None, Asked::Mail);
     });
 }
 
@@ -1103,7 +1103,7 @@ fn when(at: i64) -> String {
 /// What an offer brings, said: a sentence for each kind its list names, in the interface's order.
 fn brings_line(offer: &Offer) -> String {
     let mut said = Vec::new();
-    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks"), ("invoices", "extension-brings-invoices")] {
+    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks"), ("invoices", "extension-brings-invoices"), ("money", "extension-brings-money")] {
         if offer.brings.iter().any(|b| b == kind) {
             said.push(say(id, &[]));
         }
@@ -1121,16 +1121,18 @@ fn sites_line(offer: &Offer) -> String {
 }
 
 /// An offer, and this device's record of it, for ExtensionsTab.qml.
-fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calendars: &Calendars, books: &Books, lists: &Lists) -> Value {
+fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calendars: &Calendars, books: &Books, lists: &Lists, cards: &Cards) -> Value {
     let fr = french();
     let name = offer.name.said(fr).to_string();
     let mut line = String::new();
     let mut agendas = Vec::new();
     let mut sets = Vec::new();
     let mut task_sets = Vec::new();
+    let mut money_sets = Vec::new();
     if let Some(installed) = installed {
         sets = installed.contacts.iter().map(|s| set_json(&offer.id, s, books)).collect();
         task_sets = installed.tasks.iter().map(|s| tasks_json(&offer.id, s, lists)).collect();
+        money_sets = installed.money.iter().map(|s| money_json(&offer.id, s, cards)).collect();
         line = if installed.last_run == 0 {
             say("extension-never-ran", &[])
         } else if installed.agendas.is_empty() {
@@ -1171,6 +1173,8 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "agendas": agendas,
         "sets": sets,
         "taskSets": task_sets,
+        // Its accounts: each into a bank account card of yours, chosen beside it.
+        "moneySets": money_sets,
         // Its invoices: kept in Budgets ▸ Invoices, with how it went (no place to choose).
         "invoicesLine": installed.and_then(|i| i.invoices.as_ref()).map(invoices_line).unwrap_or_default(),
         "invoicesWarn": installed.and_then(|i| i.invoices.as_ref()).is_some_and(|b| b.problem.is_some()),
@@ -1247,6 +1251,7 @@ fn page_json() -> String {
     let calendars = Calendars::now();
     let books = Books::now();
     let lists = Lists::now();
+    let cards = Cards::now();
     let running = RUNNING.lock().map(|r| r.clone()).unwrap_or_default();
     let listed = LISTED.lock().ok();
     let listed = listed.as_ref().and_then(|l| l.as_ref());
@@ -1255,12 +1260,12 @@ fn page_json() -> String {
     if let Some(manifest) = listed.and_then(|l| l.manifest.as_ref()) {
         for offer in &manifest.offers {
             seen.insert(offer.id.clone());
-            offers.push(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving), running.contains(&offer.id), &calendars, &books, &lists));
+            offers.push(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving), running.contains(&offer.id), &calendars, &books, &lists, &cards));
         }
     }
     // Those removed here are gone from the page, even while their sign-in is still to forget.
     for installed in state.extensions.iter().filter(|i| !seen.contains(&i.offer.id) && !i.leaving) {
-        offers.push(offer_json(&installed.offer, Some(installed), running.contains(&installed.offer.id), &calendars, &books, &lists));
+        offers.push(offer_json(&installed.offer, Some(installed), running.contains(&installed.offer.id), &calendars, &books, &lists, &cards));
     }
     let address = listed.map(|l| l.address.clone()).unwrap_or_else(|| load_config().extensions.manifest_address().to_string());
     // An address other than the repository's, set on this device and not yet trusted here: asked once.
@@ -1284,6 +1289,7 @@ fn page_json() -> String {
         "calendars": calendars.choices,
         "books": books.choices,
         "lists": lists.choices,
+        "cards": cards.choices,
     })
     .to_string()
 }
@@ -1574,6 +1580,179 @@ fn invoices_line(set: &BroughtInvoices) -> String {
         (Some(_), _) => say("extension-invoices-not-written", &[("name", set.name.clone())]),
         (None, 0) => say("extension-invoices-next", &[("name", set.name.clone())]),
         (None, read) => say("extension-invoices-read", &[("name", set.name.clone()), ("count", set.kept.to_string()), ("when", when(read))]),
+    }
+}
+
+/// A refresh's accounts (`brings = ["money"]`) taken in when `write` (this
+/// device's fetch is the freshest): each into the bank account card the
+/// shared settings name for it (`accounts`, `[extensions.accounts]`), by the
+/// core (`extensions::money::take`: after the card's last export, by the
+/// bank's two-sources rule). An account with no card chosen is not taken in
+/// and waits for the person's choice ("choose"). The sets as last seen here,
+/// and the log's lines (counts and words, never a label nor an amount).
+pub(crate) fn take_in_money(extension: &str, reply: &RefreshReply, write: bool, accounts: &BTreeMap<String, String>, fetched: i64) -> (Vec<BroughtMoney>, Vec<String>) {
+    let mut sets = Vec::new();
+    let mut log = Vec::new();
+    let config = load_config();
+    let words = sioul_core::words::Words::of(&config);
+    let today = sioul_core::zone::now().date();
+    for set in &reply.money {
+        let card = accounts.get(&sioul_core::config::extension_calendar_key(extension, &set.id)).cloned().unwrap_or_default();
+        let mut brought = BroughtMoney { id: set.id.clone(), name: set.name.clone(), card: card.clone(), until: set.until, ..BroughtMoney::default() };
+        if card.is_empty() {
+            brought.problem = Some("choose".into());
+            log.push(format!("money {}: {} lines handed, no bank account chosen: nothing written", set.id, set.lines.len()));
+        } else if !write {
+            log.push(format!("money {}: {} lines handed, not written: another device's fetch is fresher", set.id, set.lines.len()));
+        } else {
+            let Some(root) = config.records_root() else {
+                brought.problem = Some("written".into());
+                log.push(format!("money {}: nothing written: no records' folder on this device", set.id));
+                sets.push(brought);
+                continue;
+            };
+            match sioul_core::extensions::money::take(&root, set, &card, &words, today, &crate::notices::here_id()) {
+                Ok(taken) => {
+                    brought.new = taken.new;
+                    brought.read = fetched;
+                    log.push(format!("money {}: {} lines handed, {} new, {} before the last export left out", set.id, taken.read, taken.new, taken.before));
+                }
+                Err(why) => {
+                    log.push(format!("money {}: nothing written: {}", set.id, why.word()));
+                    brought.problem = Some(why.word().to_string());
+                }
+            }
+        }
+        sets.push(brought);
+    }
+    (sets, log)
+}
+
+/// The accounts as last seen here, the newest of each first: one not handed
+/// this time stays as it was; one handed with nothing written keeps the day it
+/// was last read while its card is the same.
+fn merged_money(before: &[BroughtMoney], now: Vec<BroughtMoney>) -> Vec<BroughtMoney> {
+    let mut out: Vec<BroughtMoney> = now
+        .into_iter()
+        .map(|mut set| {
+            if let Some(old) = before.iter().find(|b| b.id == set.id)
+                && set.read == 0
+                && set.card == old.card
+            {
+                set.read = old.read;
+                set.new = old.new;
+            }
+            set
+        })
+        .collect();
+    for old in before {
+        if !out.iter().any(|b| b.id == old.id) {
+            out.push(old.clone());
+        }
+    }
+    out.truncate(state::MOST_KEPT);
+    out
+}
+
+/// The bank account cards an extension's account may go into, as the page
+/// offers them: "Not taken in", each card of the budgets, then a new card
+/// under a name typed; and what the shared settings chose for each account.
+struct Cards {
+    /// {choice, label}: "" (not taken in), `place:<card id>` or `new:`.
+    choices: Vec<Value>,
+    /// The cards by id: their names.
+    labels: BTreeMap<String, String>,
+    /// `[extensions.accounts]`, as the settings read now (none when they do not).
+    chosen: Option<BTreeMap<String, String>>,
+}
+
+impl Cards {
+    fn now() -> Self {
+        let config = load_config();
+        let mut choices = vec![json!({ "choice": "", "label": say("extension-account-not-taken", &[]) })];
+        let mut labels = BTreeMap::new();
+        let ledger = config.records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).unwrap_or_default();
+        for card in &ledger.bank_accounts {
+            let label = if card.title.trim().is_empty() { card.id.clone() } else { card.title.trim().to_string() };
+            choices.push(json!({ "choice": format!("place:{}", card.id), "label": label }));
+            labels.insert(card.id.clone(), label);
+        }
+        choices.push(json!({ "choice": "new:", "label": say("extension-account-new", &[]) }));
+        Self { choices, labels, chosen: crate::backend::config_read().map(|c| c.extensions.accounts) }
+    }
+}
+
+/// An account an extension brought, for the page: its name, the card its
+/// lines go into and how it went, in one line, with the day the service's
+/// permission ends folded into it; the card chosen ("" not taken in).
+fn money_json(extension: &str, set: &BroughtMoney, cards: &Cards) -> Value {
+    let card = cards.chosen.as_ref().and_then(|c| c.get(&sioul_core::config::extension_calendar_key(extension, &set.id))).cloned().unwrap_or_default();
+    let label = cards.labels.get(&card).cloned();
+    let (mut line, warn) = match (card.is_empty(), &label, set.problem.as_deref()) {
+        (true, ..) => (say("extension-money-not-taken", &[]), false),
+        (false, None, _) | (false, _, Some("gone")) => (say("extension-money-gone", &[]), true),
+        (false, Some(_), Some("currency")) => (say("extension-money-currency", &[]), true),
+        (false, Some(label), Some("written")) => (say("extension-money-not-written", &[("card", label.clone())]), true),
+        (false, Some(label), _) if set.read > 0 && set.card == card => (say("extension-money-read", &[("card", label.clone()), ("count", set.new.to_string()), ("when", when(set.read))]), false),
+        (false, Some(label), _) => (say("extension-money-next", &[("card", label.clone())]), false),
+    };
+    if let Some(until) = set.until {
+        line = format!("{line} {}", say("extension-money-until", &[("day", tr().day_month(until))]));
+    }
+    json!({ "id": set.id, "name": set.name, "line": line, "warn": warn, "place": card })
+}
+
+/// The bank account card an extension's account goes into: `choice` "" (not
+/// taken in), `place:<card id>`, or `new:<name typed>`, a card made under
+/// that name in the budgets first. Off the window's thread.
+pub(crate) fn choose_account(qt: &QtThread, shared: &std::sync::Arc<crate::backend::Shared>, id: &str, set: &str, choice: &str) {
+    let (qt, id, set, choice) = (qt.clone(), id.to_string(), set.to_string(), choice.to_string());
+    shared.extension_choices.ask(move || account_chosen(&qt, &id, &set, &choice));
+}
+
+fn account_chosen(qt: &QtThread, id: &str, set: &str, choice: &str) {
+    let Some(installed) = state::load(&state::path()).get(id).cloned() else { return };
+    let Some(brought) = installed.money.iter().find(|s| s.id == set).cloned() else { return };
+    let root = load_config().records_root();
+    let card = if choice.is_empty() {
+        String::new()
+    } else if let Some(name) = choice.strip_prefix("new:") {
+        let name = name.trim();
+        let Some(root) = root.filter(|_| !name.is_empty()) else {
+            crate::backend::set_status(qt, say("extension-new-needs-name", &[]));
+            return;
+        };
+        match sioul_core::accounts::save_bank_account(&root.join(sioul_core::budget::LEDGER), "", &sioul_core::accounts::BankAccountEdit { title: name.to_string(), kind: "bank".into(), ..sioul_core::accounts::BankAccountEdit::default() }) {
+            Ok(made) => made,
+            Err(why) => {
+                eprintln!("sioul: extensions: {id}: a bank account made: {why}");
+                crate::backend::set_status(qt, say("extension-account-not-kept", &[]));
+                return;
+            }
+        }
+    } else if let Some(card) = choice.strip_prefix("place:").filter(|c| root.as_ref().and_then(|r| sioul_core::budget::Ledger::load(r).ok()).is_some_and(|l| l.bank_accounts.iter().any(|a| a.id == *c))) {
+        card.to_string()
+    } else {
+        crate::backend::set_status(qt, say("extension-money-gone", &[]));
+        show(qt);
+        return;
+    };
+    if let Err(why) = sioul_core::config::set_extension_account(&crate::backend::config_path(), id, set, &card) {
+        eprintln!("sioul: extensions: {id}: a bank account chosen: {why}");
+        crate::backend::set_status(qt, say("extension-account-not-kept", &[]));
+        return;
+    }
+    let _ = state::change(&state::path(), |s| {
+        if let Some(m) = s.get_mut(id).and_then(|i| i.money.iter_mut().find(|m| m.id == set)) {
+            m.problem = None;
+        }
+    });
+    let said = if card.is_empty() { "extension-account-stopped" } else { "extension-account-chosen" };
+    crate::backend::set_status(qt, say(said, &[("name", brought.name.clone())]));
+    show(qt);
+    if !card.is_empty() && installed.enabled && may_run(&installed) {
+        let (qt, id) = (qt.clone(), id.to_string());
+        crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
     }
 }
 
@@ -2632,12 +2811,13 @@ fn run_lock(id: &str) -> Option<Option<crate::files::File>> {
 /// One refresh of `id`, here and now (off the window's thread): its agendas
 /// taken in when this device's fetch is the freshest, its state noted.
 pub(crate) fn refresh(qt: Option<&QtThread>, id: &str) {
-    refresh_since(qt, id, None);
+    refresh_since(qt, id, None, Asked::Person);
 }
 
 /// A refresh decided from a record whose last run was `seen` (the minute's
 /// tick, the phone's step): none when another process ran it meanwhile.
-fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
+/// `asked`: why it runs, which the call says (`Call::Refresh::asked`).
+fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Asked) {
     let Some(running) = start(id) else { return };
     // One call of an extension at a time across processes: the other process runs it.
     let Some(_held) = run_lock(id) else { return };
@@ -2659,7 +2839,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
     // sets the shared settings give a place, so that it may ask its service only those.
     let memo = state::memo(id);
     let brought = crate::backend::config_read().map(|c| brought_sets(&c.extensions, id)).unwrap_or_default();
-    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted }, french(), Real::new(id, None).removable());
+    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted, asked }, french(), Real::new(id, None).removable());
     keep_log(id, "refresh", &outcome);
     // The data's age: when its last answer came, not when the run began (R2 b).
     let fetched = outcome.answered.unwrap_or_else(now);
@@ -2667,6 +2847,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
     let mut brought_sets: Option<Vec<BroughtSet>> = None;
     let mut brought_tasks: Option<Vec<BroughtTasks>> = None;
     let mut brought_invoices: Option<InvoicesTaken> = None;
+    let mut brought_money: Option<Vec<BroughtMoney>> = None;
     let mut more = false;
     let mut wrote = false;
     // Whether the reply brought anything (an agenda, a set of contacts): a sign-in problem
@@ -2698,7 +2879,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     Some("settings".into())
                 }
                 Some(((calendars, books), lists)) => {
-                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty() || reply.invoices.is_some() || !reply.readings.is_empty();
+                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty() || reply.invoices.is_some() || !reply.readings.is_empty() || !reply.money.is_empty();
                     let write = brought_any && may_write(id, fetched);
                     // The sets first: an appointment is tied to its client's card as the books stand
                     // once they are written (a card made now, bound, merged since: `door::lessons`).
@@ -2712,11 +2893,16 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     lines.extend(invoices.log.iter().cloned());
                     // The readings of the body's charge, and the morning weighed on the day (preset J.4).
                     lines.extend(take_in_readings(&sioul_core::readings::folder(), &sioul_core::today::Today::default_path(), id, &reply, write, crate::backend::config_read().map(|c| sioul_core::readings::preset_of(&c)), &sioul_core::zone::now()));
+                    // The accounts' lines, each into the card chosen for it (`[extensions.accounts]`).
+                    let accounts = crate::backend::config_read().map(|c| c.extensions.accounts).unwrap_or_default();
+                    let (money, money_lines) = take_in_money(id, &reply, write, &accounts, fetched);
+                    lines.extend(money_lines);
                     more = reply.more;
                     let at = stamp();
                     let _ = state::append_log(&state::log_path(id), &lines.iter().map(|line| format!("{at} sioul: {line}")).collect::<Vec<_>>());
-                    wrote = taken.iter().any(|b| b.read == fetched) || sets.iter().any(|s| s.read == fetched) || task_sets.iter().any(|s| s.read == fetched) || invoices.brought.as_ref().is_some_and(|b| b.read == fetched);
+                    wrote = taken.iter().any(|b| b.read == fetched) || sets.iter().any(|s| s.read == fetched) || task_sets.iter().any(|s| s.read == fetched) || invoices.brought.as_ref().is_some_and(|b| b.read == fetched) || money.iter().any(|m| m.read == fetched);
                     brought_invoices = Some(invoices);
+                    brought_money = Some(money);
                     if wrote {
                         note_written(id, fetched);
                     }
@@ -2750,6 +2936,9 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
             }
             if let Some(sets) = &brought_tasks {
                 i.tasks = merged_tasks(&i.tasks, sets.clone());
+            }
+            if let Some(sets) = &brought_money {
+                i.money = merged_money(&i.money, sets.clone());
             }
             if let Some(invoices) = &brought_invoices {
                 if let Some(now) = &invoices.brought {
@@ -2790,6 +2979,9 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
         } else if brought_sets.iter().flatten().any(|s| s.problem.as_deref() == Some("choose")) {
             // Its sets of contacts likewise: where they go is the person's to choose.
             crate::backend::set_status(qt, say("extension-contacts-wait", &[("name", name_of(id))]));
+        } else if brought_money.iter().flatten().any(|s| s.problem.as_deref() == Some("choose")) {
+            // Its accounts likewise: the card each goes into is the person's to choose.
+            crate::backend::set_status(qt, say("extension-money-wait", &[("name", name_of(id))]));
         }
         show(qt);
     }
@@ -2852,7 +3044,9 @@ pub(crate) fn sign_in(qt: &QtThread, id: &str, choice: Option<String>) {
         // before the call; Cancel runs nothing. What became of the form is in
         // the log (shown, sent with which fields filled, cancelled, or its wait
         // ended), never a value; a wait that ended is said on the card too.
-        let collected: Vec<(CredField, String)> = if wants_credentials.is_empty() {
+        // A choice asked after the form (the bank, once the application's key is given) calls
+        // again with the choice alone: the extension kept from the first call what it needs.
+        let collected: Vec<(CredField, String)> = if wants_credentials.is_empty() || choice.is_some() {
             Vec::new()
         } else {
             let name = name_of(&id);
@@ -2899,14 +3093,13 @@ pub(crate) fn sign_in(qt: &QtThread, id: &str, choice: Option<String>) {
 /// Off the window's thread.
 fn signing_in(qt: &QtThread, id: &str, installed: &Installed, choice: Option<String>, collected: &[(CredField, String)]) {
     let (qt, id) = (qt.clone(), id.to_string());
-    let wants_credentials = installed.offer.credentials.clone();
     {
         let Some(running) = start(&id) else { return };
         // A refresh of the background service holds it: the sign-in waits for none.
         let Some(held) = run_lock(&id) else { return };
-        // A redirect sign-in shows a web page during the call; a credentials
-        // sign-in shows none (its form was shown already).
-        let shower: Option<store::SignInShower> = if wants_credentials.is_empty() {
+        // A redirect sign-in shows a web page during the call, after the credentials form when
+        // it has one too (a bank's consent); a credentials sign-in alone shows none.
+        let shower: Option<store::SignInShower> = if installed.offer.sign_in.is_some() {
             show(&qt);
             let (shower_qt, shower_id) = (qt.clone(), id.clone());
             Some(Box::new(move |page| show_page(&shower_qt, &shower_id, page)))
@@ -2997,7 +3190,7 @@ pub(crate) fn tick(qt: &QtThread) {
     for installed in due(&state, now, &started, &attempted()) {
         let seen = state.get(&installed).map(|i| i.last_run);
         let (qt, id) = (qt.clone(), installed);
-        crate::spawn_named("extensions", move || refresh_since(Some(&qt), &id, seen));
+        crate::spawn_named("extensions", move || refresh_since(Some(&qt), &id, seen, Asked::Timer));
     }
 }
 
@@ -3019,6 +3212,21 @@ fn due(state: &State, now: i64, started: &BTreeSet<String>, attempted: &BTreeMap
         .collect()
 }
 
+/// Refresh (« Actualiser », everything again): each extension enabled here,
+/// signed in when it signs in and not running, refreshed now at the person's
+/// word (`Asked::Person`), each on a thread of its own. Nothing in a demo profile.
+pub(crate) fn refresh_all(qt: &QtThread) {
+    if crate::backend::offline() {
+        return;
+    }
+    let state = state::load(&state::path());
+    let running = RUNNING.lock().map(|r| r.clone()).unwrap_or_default();
+    for installed in state.extensions.iter().filter(|i| i.enabled && !i.leaving && may_run(i) && !running.contains(&i.offer.id)) {
+        let (qt, id) = (qt.clone(), installed.offer.id.clone());
+        crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
+    }
+}
+
 /// The phone's background step: the extensions due refreshed here, in the
 /// service's process (no sign-in page there); never waited for long.
 pub(crate) fn background_step() {
@@ -3032,7 +3240,7 @@ pub(crate) fn background_step() {
         .collect();
     for id in ids {
         let seen = state.get(&id).map(|i| i.last_run);
-        refresh_since(None, &id, seen);
+        refresh_since(None, &id, seen, Asked::Timer);
     }
 }
 

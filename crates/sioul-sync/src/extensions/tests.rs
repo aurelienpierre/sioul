@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 struct Stand {
     asked: Vec<WebRequest>,
     secret: Option<String>,
+    /// The signing key's own entry (`signing`), its PKCS#8 bytes.
+    key: Option<Vec<u8>>,
     returned: Option<String>,
     pages: Vec<String>,
     removed_after: Option<usize>,
@@ -58,6 +60,17 @@ impl Services for Stand {
     }
     fn forget_secret(&mut self) -> Result<(), &'static str> {
         self.secret = None;
+        Ok(())
+    }
+    fn key(&mut self) -> Result<Option<Vec<u8>>, &'static str> {
+        Ok(self.key.clone())
+    }
+    fn keep_key(&mut self, der: &[u8]) -> Result<(), &'static str> {
+        self.key = Some(der.to_vec());
+        Ok(())
+    }
+    fn forget_key(&mut self) -> Result<(), &'static str> {
+        self.key = None;
         Ok(())
     }
     fn sign_in(&mut self, open: &str, _: &str, host: &str, _: Duration) -> Result<Option<String>, &'static str> {
@@ -125,7 +138,7 @@ fn small() -> Limits {
 }
 
 fn run_it(file: &[u8], grants: &Grants, services: Stand, may_sign_in: bool) -> (engine::Outcome, Stand) {
-    engine::call(file, grants, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), services, &small(), may_sign_in)
+    engine::call(file, grants, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), services, &small(), may_sign_in)
 }
 
 #[test]
@@ -356,6 +369,86 @@ fn a_sign_in_is_shown_only_on_a_sign_in_call_and_hidden_from_the_log() {
         let (outcome, _) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &small(), true);
         assert!(outcome.reply.unwrap().starts_with(r#"{"refused""#), "{ask}");
     }
+}
+
+/// A sign-in that returns to an `https` page of another host than the
+/// manifest's (a bank's consent, `manifest::https_return`): the page shown,
+/// the return given back whole; a return on one of the manifest's own hosts,
+/// or without a path, refused before anything is shown.
+#[test]
+fn a_sign_in_may_return_to_an_https_page_of_another_host() {
+    let given = grants(&["auth.example.org"], Some("https://app.example.net/bank-return"));
+    let ask = r#"{"open":"https://auth.example.org/start","watch":"https://app.example.net/bank-return"}"#;
+    let file = module(&["sign_in", "answer", "reply"], &[ask], &echo("sign_in"));
+    let stand = Stand { returned: Some("https://app.example.net/bank-return?code=C-1&state=s".into()), ..Stand::default() };
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), stand, &small(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"returned":"https://app.example.net/bank-return?code=C-1&state=s"}"#);
+    assert_eq!(stand.pages, vec!["auth.example.org https://auth.example.org/start".to_string()]);
+    for (prefix, watch) in [("https://auth.example.org/return", "https://auth.example.org/return"), ("https://app.example.net/bank-return", "https://app.example.net")] {
+        let given = grants(&["auth.example.org"], Some(prefix));
+        let ask = format!(r#"{{"open":"https://auth.example.org/start","watch":"{watch}"}}"#);
+        let file = module(&["sign_in", "answer", "reply"], &[ask.as_str()], &echo("sign_in"));
+        let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &small(), true);
+        assert!(outcome.reply.unwrap().starts_with(r#"{"refused""#), "{watch}");
+        assert!(stand.pages.is_empty(), "{watch}");
+    }
+}
+
+/// Why a refresh runs: Sioul's own rhythm says nothing, as a Sioul before
+/// it never did; a mail and the person say so (`Call::Refresh::asked`).
+#[test]
+fn a_refresh_says_why_it_runs_unless_it_is_sioul_s_rhythm() {
+    let text = |asked| call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked }, false);
+    assert!(!text(Asked::Timer).contains("asked"), "{}", text(Asked::Timer));
+    assert!(text(Asked::Mail).contains(r#""asked":"mail""#), "{}", text(Asked::Mail));
+    assert!(text(Asked::Person).contains(r#""asked":"person""#), "{}", text(Asked::Person));
+}
+
+/// The person's own application's signing key (`signing`): handed once
+/// through `secret`'s `keep_key`, kept apart from the secret as PKCS#8 bytes,
+/// never handed back; `sign` gives an RS256 signature that the log never
+/// shows, nor the key; with no key kept, none; `forget` forgets it too; an
+/// extension that keeps no sign-in may not keep one.
+#[test]
+fn a_signing_key_is_kept_apart_and_signs_what_it_is_asked() {
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token] };
+    let pem = super::signing::stand_in_pem();
+    let keep = serde_json::json!({ "keep_key": pem }).to_string();
+    let sign = r#"{"sign":"eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0"}"#;
+    let body = "(drop (call $secret (i32.const $at_0) (i32.const $len_0)))
+    (local.set $n (call $secret (i32.const $at_1) (i32.const $len_1)))
+    (call $answer (i32.const 49152))
+    (call $reply (i32.const 49152) (local.get $n))
+    i32.const 0";
+    let file = module(&["secret", "answer", "reply"], &[keep.as_str(), sign], body);
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    let reply: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
+    let signature = reply["signature"].as_str().unwrap().to_string();
+    assert_eq!(signature.len(), 342, "256 bytes in URL-safe base64 without padding");
+    let der = stand.key.clone().unwrap();
+    assert_eq!(super::signing::sign(&der, b"eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0").unwrap(), signature);
+    assert!(stand.secret.is_none(), "the key is never the secret");
+    let log = outcome.log.join("\n");
+    assert!(log.contains("signing key kept") && log.contains("signed with its signing key"), "{log}");
+    assert!(!log.contains(&signature) && !log.contains("PRIVATE KEY"), "{log}");
+    // With no key kept: no signature, nothing refused.
+    let file = module(&["secret", "answer", "reply"], &[sign], &echo("secret"));
+    let (outcome, _) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand::default(), &Limits::default(), false);
+    assert_eq!(outcome.reply.unwrap(), r#"{"signature":null}"#);
+    // Forgotten with the secret.
+    let file = module(&["secret", "answer", "reply"], &[r#"{"forget":true}"#], &echo("secret"));
+    let (_, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand { key: Some(der), ..Stand::default() }, &Limits::default(), false);
+    assert!(stand.key.is_none());
+    // Not a key: refused, nothing kept.
+    let file = module(&["secret", "answer", "reply"], &[r#"{"keep_key":"not a key"}"#], &echo("secret"));
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"form"}"#);
+    assert!(stand.key.is_none());
+    // An extension that keeps no sign-in keeps no key either.
+    let file = module(&["secret", "answer", "reply"], &[keep.as_str()], &echo("secret"));
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"not-now"}"#);
+    assert!(stand.key.is_none());
 }
 
 /// A credentials sign-in: Sioul's form collected the fields and they travel
@@ -604,11 +697,11 @@ fn a_file_runs_only_with_the_hash_the_manifest_names() {
     // Installed and run (the data folder is the tests' own: cargo-apart.sh's XDG folders).
     let kept = install(&address, &offer).unwrap();
     assert_eq!(std::fs::read(&kept).unwrap(), file);
-    let (outcome, _) = run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false, Real::new(&offer.id, None));
+    let (outcome, _) = run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false, Real::new(&offer.id, None));
     assert!(outcome.reply.unwrap().contains("\"unix\""));
     // A file changed after it was checked is not run.
     std::fs::write(&kept, b"(changed)").unwrap();
-    assert!(matches!(run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false, Real::new(&offer.id, None)).0.reply, Err(Stop::NotRead(_))));
+    assert!(matches!(run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false, Real::new(&offer.id, None)).0.reply, Err(Stop::NotRead(_))));
     // A file whose hash is not the manifest's is not kept.
     let mut wrong = offer.clone();
     wrong.sha256 = "0".repeat(64);
@@ -743,7 +836,7 @@ fn what_sioul_holds_for_a_call_is_bounded_in_bytes() {
     );
     let file = wat::parse_str(&text).unwrap();
     let limits = Limits { memory: 2 << 20, ..Limits::default() };
-    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &limits, false);
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand::default(), &limits, false);
     assert_eq!(outcome.reply.as_deref(), Ok("{}"));
     assert!(stand.asked.is_empty(), "no request left");
     // 40 requests of 100 kB and 40 values of 100 kB: about 8 MB if each were kept.
@@ -765,7 +858,7 @@ fn a_memo_at_its_bound_goes_back_in_a_call_that_runs() {
     let memo: String = "\"\n".repeat((bound - 2) / 4);
     assert!(sioul_core::extensions::reply::memo_weight(&memo) <= bound);
     let brought = vec!["t".repeat(48); 16];
-    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, true);
+    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[], asked: Asked::Timer }, true);
     assert!(text.len() <= Limits::default().call, "{} bytes", text.len());
     let file = module(&["now", "answer", "reply"], &["{}"], &echo("now"));
     let (outcome, _) = engine::call(&file, &grants(&[], None), &text, Stand::default(), &small(), false);
@@ -777,13 +870,13 @@ fn a_memo_at_its_bound_goes_back_in_a_call_that_runs() {
 #[test]
 fn a_refresh_asks_again_for_the_files_it_wants() {
     let wanted = ["inv-1001".to_string(), "inv-1002".to_string()];
-    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &wanted }, false), r#"{"brought":[],"call":"refresh","interface":1,"lang":"en","memo":null,"wanted_files":["inv-1001","inv-1002"]}"#);
+    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &wanted, asked: Asked::Timer }, false), r#"{"brought":[],"call":"refresh","interface":1,"lang":"en","memo":null,"wanted_files":["inv-1001","inv-1002"]}"#);
     let odd = ["a\"b".to_string(), "x".repeat(129), String::new()];
-    assert!(!call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &odd }, false).contains("wanted_files"), "none that fits: no key");
+    assert!(!call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &odd, asked: Asked::Timer }, false).contains("wanted_files"), "none that fits: no key");
     let many: Vec<String> = (0..300).map(|i| format!("{i:0>128}")).collect();
     let memo: String = "\"\n".repeat((sioul_core::extensions::reply::MOST_MEMO - 2) / 4);
     let brought = vec!["t".repeat(48); 16];
-    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &many }, false);
+    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &many, asked: Asked::Timer }, false);
     let read: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(read["wanted_files"].as_array().map(Vec::len), Some(sioul_core::extensions::reply::MOST_WANTED));
     assert!(text.len() <= Limits::default().call, "{} bytes", text.len());
@@ -827,14 +920,14 @@ fn the_service_s_pace_makes_a_request_wait() {
     let answers = |outcome: engine::Outcome| -> Vec<serde_json::Value> { outcome.reply.unwrap().split('\0').filter(|a| !a.is_empty()).map(|a| serde_json::from_str(a).unwrap()).collect() };
     let paced = Limits { pace: Some((2, Duration::from_millis(400))), ..small() };
     let started = std::time::Instant::now();
-    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &paced, false);
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand::default(), &paced, false);
     assert!(started.elapsed() >= Duration::from_millis(350), "the third waited for the span: {:?}", started.elapsed());
     assert_eq!(stand.asked.len(), 3);
     assert!(answers(outcome).iter().all(|a| a["status"] == 200));
     // A wait longer than the call has left: refused at once, said in the log.
     let short = Limits { pace: Some((1, Duration::from_secs(3_600))), ..small() };
     let started = std::time::Instant::now();
-    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &short, false);
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand::default(), &short, false);
     assert!(started.elapsed() < Duration::from_secs(60), "never slept");
     assert_eq!(stand.asked.len(), 1);
     assert!(outcome.log.iter().any(|l| l.contains("waited for the service's pace")), "{:?}", outcome.log);
@@ -844,9 +937,9 @@ fn the_service_s_pace_makes_a_request_wait() {
 
 #[test]
 fn calls_are_written_as_the_interface_says() {
-    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, true), r#"{"brought":[],"call":"refresh","interface":1,"lang":"fr","memo":null}"#);
+    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, true), r#"{"brought":[],"call":"refresh","interface":1,"lang":"fr","memo":null}"#);
     let brought = ["assigned".to_string(), "reviews".to_string(), "people".to_string()];
-    assert_eq!(call_text(Call::Refresh { memo: Some("etag=\"1\""), brought: &brought, wanted_files: &[] }, false), r#"{"brought":["assigned","reviews","people"],"call":"refresh","interface":1,"lang":"en","memo":"etag=\"1\""}"#, "the memo handed back as it was kept, the sets brought said");
+    assert_eq!(call_text(Call::Refresh { memo: Some("etag=\"1\""), brought: &brought, wanted_files: &[], asked: Asked::Timer }, false), r#"{"brought":["assigned","reviews","people"],"call":"refresh","interface":1,"lang":"en","memo":"etag=\"1\""}"#, "the memo handed back as it was kept, the sets brought said");
     // A sign-in's call carries neither.
     assert!(!call_text(Call::SignIn { choice: None, credentials: &[] }, false).contains("brought"));
     assert_eq!(call_text(Call::SignIn { choice: Some("example"), credentials: &[] }, false), r#"{"call":"sign-in","choice":"example","interface":1,"lang":"en"}"#);
@@ -879,7 +972,7 @@ fn skolengo_s_file_through_the_engine() {
     let sioul_core::extensions::reply::SignInReply::Choose(choices) = reply else { panic!("{reply:?}") };
     assert!(choices.len() > 1 && choices.iter().all(|(id, name)| !id.is_empty() && !name.is_empty()), "{choices:?}");
     // No sign-in kept: a refresh says so, nothing asked.
-    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &Limits::default(), false);
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Stand::default(), &Limits::default(), false);
     let reply = sioul_core::extensions::reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(reply.problem.map(|p| p.kind), Some(sioul_core::extensions::reply::ProblemKind::SignIn));
     assert!(stand.asked.is_empty());
@@ -1013,7 +1106,7 @@ fn github_s_file_through_the_engine() {
     // A first refresh, two sets given a list and the people a book.
     let brought = ["assigned".to_string(), "reviews".to_string(), "people".to_string()];
     let services = Forge { secret: Some(secret.clone()), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &brought, wanted_files: &[] }, false), services, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &brought, wanted_files: &[], asked: Asked::Timer }, false), services, &Limits::default(), false);
     let text = outcome.reply.unwrap();
     let read = reply::refresh_reply(&text).unwrap();
     reply::check_brought(&read, &["tasks".to_string(), "contacts".to_string()]).unwrap();
@@ -1032,17 +1125,17 @@ fn github_s_file_through_the_engine() {
     }
     // The second: the memo handed back as kept; only the searches of the sets brought.
     let services = Forge { secret: Some(secret), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), services, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[], asked: Asked::Timer }, false), services, &Limits::default(), false);
     let again = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(again.problem, None);
     assert!(forge.asked.iter().all(|r| r.url.contains("/search/issues")), "nothing but searches: {:?}", forge.asked.iter().map(|r| &r.url).collect::<Vec<_>>());
     assert_eq!(forge.asked.len(), 3, "two searches for the assigned, one for the reviews");
     // A token GitHub refuses: `sign-in`, and the extension asks nothing more until a new one.
     let refused = Forge { secret: Some(serde_json::json!({ "t": "a-token-github-refuses", "l": "octo--dev", "i": 9_990_001 }).to_string()), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), refused, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[], asked: Asked::Timer }, false), refused, &Limits::default(), false);
     let said = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(said.problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), Forge { secret: forge.secret, ..Forge::default() }, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[], asked: Asked::Timer }, false), Forge { secret: forge.secret, ..Forge::default() }, &Limits::default(), false);
     assert_eq!(reply::refresh_reply(&outcome.reply.unwrap()).unwrap().problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
     assert!(forge.asked.is_empty(), "a refused token is never sent again");
 }

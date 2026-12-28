@@ -4992,6 +4992,26 @@ extension-list-for = The task list for { $name }
 extension-list-chosen = The tasks of { $name } go into this list from now on.
 extension-list-stopped = The tasks of { $name } are no longer brought; those already here stay as they are.
 extension-list-not-kept = The task list chosen could not be kept in your settings.
+extension-brings-money = It brings the lines of accounts: each account goes into a bank account of yours that you choose, after the last export you took in, and a line you already have from an export is never counted twice.
+extension-money-wait = { $name } brought its accounts: choose, on its line in Settings ▸ Extensions, the bank account each goes into.
+extension-money-not-taken = Not taken in. Choose the bank account its lines go into.
+extension-money-gone = The bank account chosen for it is gone: nothing was written. Choose another.
+extension-money-currency = Its lines are in another currency than your budgets: Sioul does not convert yet, so none was taken in.
+extension-money-not-written = Its lines could not be written into { $card }; the extension's log on this device says why.
+extension-money-read = Into { $card }: { $count ->
+        [one] one new line
+       *[other] { $count } new lines
+    }, read { $when }.
+extension-money-next = Its lines go into { $card } at the next refresh.
+extension-money-until = Readable until { $day }.
+extension-account-not-taken = Not taken in
+extension-account-new = A new bank account, under a name you type
+extension-account-for = The bank account for { $name }
+extension-account-name = Name of the new bank account
+extension-account-make = Make it
+extension-account-chosen = The lines of { $name } go into this bank account from now on.
+extension-account-stopped = The lines of { $name } are no longer taken in; those already here stay as they are.
+extension-account-not-kept = The bank account chosen could not be kept in your settings.
 extension-task-from-line = From { $name }, through Sioul: these notes follow { $name } until you change them.
 extension-cred-token = Access token
 extension-make-token = Make one on { $site }
@@ -12130,6 +12150,7 @@ rules-action-event-make = make an event
 rules-action-event-move = move it
 rules-action-event-pause = pause its series
 rules-action-movement-join = join it to the movement it tells of
+rules-action-movement-count = count it as its processor account's line
 rules-action-movement-plan = plan a money movement
 rules-action-supply-take-out = take the supplies out of the stock
 rules-action-call-decline = decline it
@@ -12903,6 +12924,10 @@ rule-do-movement-join = { $same ->
         [yes] join it to the payment it is
        *[no] join it to the payment it tells of
     }
+rule-do-movement-count = { $same ->
+        [yes] count it as its processor account's line
+       *[no] count the payment it tells of as its processor account's line
+    }
 rule-do-movement-plan-plain = { $same ->
         [yes] count it in its budget
        *[no] count the payment it tells of in its budget
@@ -13035,6 +13060,7 @@ rule-preset-spam-leaves-list = When you say a message is spam and its list offer
 rule-preset-invitation-replies-read = When you open a message that answers an invitation, its answer is written into the event.
 rule-preset-money-mail-planned = When a message tells of a payment, a bill, an order or a refund, Sioul proposes it as a line of your budgets.
 rule-preset-money-mail-joined = When a message tells of a payment already counted in your budgets, it is joined to it without a question.
+rule-preset-processor-mail-counted = When a payment service's own message, proven by its signature, tells of money you received with its transaction number, it counts by itself as a line of that service's account in your budgets. Its export, later, completes the same line.
 rule-preset-supplies-used = When a task is done, the supplies it planned to use are taken out of your stock.
 rule-preset-resupply-task = When a supply runs low, a task to buy more is made, once.
 rule-preset-external-invoice-client = When an invoice from another service arrives or changes, it is tied to the client its customer's card proves, never by a name alone.
