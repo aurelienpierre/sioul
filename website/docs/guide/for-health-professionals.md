@@ -1,5 +1,5 @@
 ---
-description: Sioul for health professionals - therapists, nurses, physiotherapists, psychologists and other independent practitioners - for your own admin: hours, professional mail, a booking service pinned as a site, your practice's time without names, patients who pay you directly billed as clients, patients kept from AI agents, one certified host for what leaves your devices, and a day lived with it.
+description: "Sioul for health professionals - therapists, nurses, physiotherapists, psychologists and other independent practitioners - for your own admin: hours, professional mail, a booking service pinned as a site, your practice's time without names, patients who pay you directly billed as clients, patients kept from AI agents, one certified host for what leaves your devices, and a day lived with it."
 ---
 
 # Sioul for health professionals {#for-health-professionals}
