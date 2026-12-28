@@ -21,6 +21,8 @@ const ENDPOINT: &str = "https://world.openfoodfacts.org/api/v3/product/";
 const FIELDS: &str = "product_name,brands,quantity,image_front_small_url,product_type";
 /// A picture is small (200 pixels a side): more than this is not taken.
 const PICTURE_BYTES: u64 = 300_000;
+/// Why a medicine's code is not asked: what one takes stays on the device.
+pub const MEDICINE: &str = "a medicine's code is never sent";
 
 /// What a lookup found.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -40,11 +42,15 @@ fn agent() -> ureq::Agent {
 }
 
 /// The product of `gtin`, asked of the four bases in one call; none when
-/// none knows it. Only a product's GTIN may be given (`barcodes::Reading::can_look_up`).
+/// none knows it. Only a product's GTIN may be given (`barcodes::Reading::can_look_up`):
+/// a medicine's code (`barcodes::is_medicine`) is refused before anything leaves.
 pub fn look_up(gtin: &str) -> Result<Option<Found>, String> {
     let code: String = gtin.chars().filter(char::is_ascii_digit).collect();
     if sioul_core::barcodes::gtin(&code).is_none() {
         return Err(format!("{gtin}: not an EAN"));
+    }
+    if sioul_core::barcodes::is_medicine(&code) {
+        return Err(MEDICINE.to_string());
     }
     let mut answer = agent()
         .get(&format!("{ENDPOINT}{code}"))
@@ -127,5 +133,12 @@ mod tests {
         assert!(picture_address(text).is_some(), "the base's own picture");
         assert!(picture_address(&text.replace("images.openfoodfacts.org", "example.com")).is_none(), "never a picture from elsewhere");
         assert!(parse(r#"{"result":{"id":"product_not_found"},"status":"failure"}"#).is_none());
+    }
+
+    /// A medicine's code (a CIP13, prefix 3400) is refused before any request is made.
+    #[test]
+    fn a_medicine_s_code_is_refused_before_anything_leaves() {
+        assert_eq!(look_up("3400930000120"), Err(MEDICINE.to_string()));
+        assert_eq!(look_up("0 3400930 000120"), Err(MEDICINE.to_string()));
     }
 }

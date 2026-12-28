@@ -62,6 +62,8 @@ struct Row {
     /// What is free, "4 planned", the word: one line.
     line: String,
     ean: String,
+    /// Its EAN is a medicine's code (`barcodes::is_medicine`): no « Chercher », no « Comparer ».
+    medicine: bool,
     sku: String,
     packaging: String,
     reference: String,
@@ -135,6 +137,7 @@ fn row(supply: &Supply, standing: &supplies::Standing, projects: &[(String, Stri
         word,
         line,
         ean: supply.ean.clone(),
+        medicine: sioul_core::barcodes::is_medicine(&supply.ean),
         sku: supply.sku.clone(),
         packaging: supply.packaging.clone(),
         reference: supply.reference.clone(),
@@ -719,8 +722,12 @@ pub(crate) fn look_up(qt: &QtThread, ean: &str) {
 }
 
 /// "Compare prices": the address of the search for `ean`, from
-/// Settings ▸ Supplies (`supplies.compare`), opened in the browser by the window.
+/// Settings ▸ Supplies (`supplies.compare`), opened in the browser by the
+/// window; none for a medicine's code, which never goes to a search.
 pub(crate) fn compare_address(ean: &str) -> String {
+    if sioul_core::barcodes::is_medicine(ean) {
+        return String::new();
+    }
     load_config().supplies.compare_address(ean)
 }
 
@@ -1439,6 +1446,13 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A medicine's code never goes to a web search: « Comparer » gets no address for it.
+    #[test]
+    fn a_medicine_s_code_is_never_compared() {
+        assert_eq!(compare_address("3400930000120"), "");
+        assert_eq!(compare_address("03400930000120"), "");
+    }
 
     /// The inventory's rows on a list in a folder of their own: a row's fields and its count
     /// written, then taken back (its count's line out, its fields as they were); a new row made

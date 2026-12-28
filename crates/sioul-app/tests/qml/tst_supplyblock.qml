@@ -406,6 +406,18 @@ Item {
             compare(JSON.stringify(acted("save")[1].args.change), JSON.stringify({ archived: true }))
         }
 
+        // A medicine's code never leaves: no « Chercher », no « Comparer », and nothing asked
+        // even when the card is told to look it up.
+        function test_a_medicine_is_never_looked_up_nor_compared() {
+            mock.kept = { stamps: Object.assign(root.stamps(), { ean: "3400930000120", medicine: true }) }
+            const block = made()
+            verify(!find(block, "supplyLookUp").visible && !find(block, "supplyCompare").visible, "a medicine: no « Chercher », no « Comparer »")
+            block.lookUp()
+            block.compare()
+            compare(mock.lookedUp.length, 0, "nothing asked of a product base")
+            compare(acted("compare").length, 0, "nothing given to a search")
+        }
+
         // A field for every supply added by its name and type, taken off by its ✕; the card told.
         function test_a_field_for_every_supply() {
             const block = made()

@@ -70,6 +70,8 @@ ColumnLayout {
         return read && read.id === block.supplyId ? read : null
     }
     readonly property string ean: block.shown ? block.shown.ean || "" : ""
+    // A medicine's code never leaves: no « Chercher », no « Comparer » (supplies.rs, `medicine`).
+    readonly property bool medicine: block.shown ? block.shown.medicine === true : false
 
     // A field of the side card to change (a code's link or note kept): the card writes it,
     // said with « Annuler ».
@@ -292,7 +294,7 @@ ColumnLayout {
 
     // « Chercher », on a press: asked of Open Food Facts and its sisters (on a thread of its own).
     function lookUp() {
-        if (block.ean === "" || block.lookingUp)
+        if (block.ean === "" || block.lookingUp || block.medicine)
             return
         block.lookingUp = true
         block.lookedUp = ""
@@ -325,7 +327,7 @@ ColumnLayout {
 
     // « Comparer »: the browser on a web search for the EAN (Settings ▸ Supplies says which).
     function compare() {
-        if (block.ean !== "")
+        if (block.ean !== "" && !block.medicine)
             block.act("compare", { ean: block.ean }, answer => {
                 if ((answer.address || "") !== "")
                     Qt.openUrlExternally(answer.address)
@@ -805,8 +807,8 @@ ColumnLayout {
 
     // ---------------------------------------------------------------- its foot
 
-    // « Chercher » and « Comparer » once it has an EAN, each only on a press; « Archiver »; a
-    // field for every supply, asked in place.
+    // « Chercher » and « Comparer » once it has an EAN, each only on a press, never for a
+    // medicine's; « Archiver »; a field for every supply, asked in place.
     Flow {
         visible: block.shown !== null
         Layout.fillWidth: true
@@ -815,7 +817,7 @@ ColumnLayout {
 
         Button {
             objectName: "supplyLookUp"
-            visible: block.ean !== ""
+            visible: block.ean !== "" && !block.medicine
             flat: true
             enabled: !block.lookingUp
             text: block.lookingUp ? block.sioul.text("supplies-look-up-asking") : block.sioul.text("supplies-look-up")
@@ -828,7 +830,7 @@ ColumnLayout {
         }
         Button {
             objectName: "supplyCompare"
-            visible: block.ean !== ""
+            visible: block.ean !== "" && !block.medicine
             flat: true
             text: block.sioul.text("supplies-compare")
             icon.name: "internet-web-browser"

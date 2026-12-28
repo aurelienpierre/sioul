@@ -81,9 +81,11 @@ pub struct Reading {
 }
 
 impl Reading {
-    /// Whether a lookup may send its GTIN: a product's, never a shop's own code.
+    /// Whether a lookup may send its GTIN: a product's, never a shop's own
+    /// code, a book's, nor a medicine's (`is_medicine`: what one takes is health
+    /// data, never sent to a product base or a search).
     pub fn can_look_up(&self) -> bool {
-        !self.gtin.is_empty() && matches!(self.kind, Kind::Product | Kind::Gs1) && !is_shop_code(&self.gtin) && !is_book(&self.gtin)
+        !self.gtin.is_empty() && matches!(self.kind, Kind::Product | Kind::Gs1) && !is_shop_code(&self.gtin) && !is_book(&self.gtin) && !is_medicine(&self.gtin)
     }
 }
 
@@ -147,9 +149,14 @@ pub fn read(text: &str, raw: &str, symbology: &str, format: &str, gs1: bool, tod
     }
 }
 
-/// A French medicine's GTIN (its CIP13 code, prefix 3400): said as a medicine's code.
+/// A French medicine's GTIN (its CIP13 code, prefix 3400): said as a
+/// medicine's code, and never sent anywhere (`Reading::can_look_up`,
+/// `sioul_sync::products::look_up`, a supply's « Chercher » and « Comparer »).
+/// Typed with its spaces or read as a GTIN-14 alike. Once the medicines'
+/// table is on the device, a code it knows counts too.
 pub fn is_medicine(gtin: &str) -> bool {
-    gtin14(gtin)[1..].starts_with("3400")
+    let digits: String = gtin.chars().filter(char::is_ascii_digit).collect();
+    !digits.is_empty() && gtin14(&digits).get(1..).is_some_and(|thirteen| thirteen.starts_with("3400"))
 }
 
 /// The `(ai, value)` pairs of a GS1 element string as read (`read`): none when it
@@ -448,6 +455,20 @@ mod tests {
         let book = reading("9782070612758", "EAN-13", false, today());
         assert_eq!(book.kind, Kind::Book);
         assert!(!book.can_look_up());
+    }
+
+    /// A medicine's code, linear (a CIP13 printed as an EAN-13) or in its box's
+    /// Data Matrix, is never offered for a lookup: what one takes is health data.
+    #[test]
+    fn a_medicine_s_code_is_never_looked_up() {
+        let linear = reading("3400930000120", "EAN-13", false, today());
+        assert_eq!(linear.gtin, "3400930000120");
+        assert!(!linear.can_look_up(), "a CIP13 read as an EAN-13");
+        let boxed = read("(01)03400930000120(17)280331(10)AB12(21)0123456789", "", "]d2", "DataMatrix", true, today());
+        assert_eq!(boxed.gtin, "3400930000120");
+        assert!(!boxed.can_look_up(), "a box's Data Matrix");
+        assert!(is_medicine("3400 9300 0012 0") && is_medicine("03400930000120"));
+        assert!(!is_medicine("") && !is_medicine("4006381333931") && !is_medicine("036000291452"));
     }
 
     #[test]

@@ -71,6 +71,7 @@ A code never holds a name or a price. Codes a shop prints itself (starting with 
 
 - **Look it up**, only when you press it: asks Open Food Facts and its sister bases (beauty, pet food, other products) for this EAN, and fills what is empty: the name, the packaging and a small picture. What you typed is never replaced. They receive the EAN alone, with your device's internet address (IP), which Open Food Facts keeps 3 years. Outside food, they know few products; when none knows it, Sioul says "No public base knows this product."
 - **Compare prices**, only when you press it: your browser opens a web search for the EAN, Google Shopping by default. **⚙** ▸ **Compare prices with** takes any other address, `{ean}` standing for the EAN.
+- **Never for a medicine**: a medicine's code stays on your device, so a medicine's card has neither button.
 
 ## Tasks that use supplies {#tasks-that-use-supplies}
 
