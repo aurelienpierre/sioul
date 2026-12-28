@@ -96,10 +96,19 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
 /// to pay.
 fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
     let subject = Indexed::new(fold(&card.subject));
-    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) || words.kinds.said_in(&card.subject, &words.kinds.parcel) {
+    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
         return None;
     }
-    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| {
+    // The subject's own money words first: a refund or a bill whose subject also holds a parcel
+    // phrase (« Your refund for order #4417 is on its way », « Invoice for your Premium package »)
+    // stays one; the parcel's veto counts only when the subject names no payment (review 101 R101-11).
+    if let Some(kind) = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)) {
+        return Some(kind);
+    }
+    if words.kinds.said_in(&card.subject, &words.kinds.parcel) {
+        return None;
+    }
+    order_subject(words, &subject).or_else(|| {
         let kind = kind_in(words, &Indexed::new(fold(start)))?;
         let an_order = words.payments.order_words.iter().any(|w| find_word(&subject, w, 0).is_some());
         Some(if kind == PaymentKind::Bill && an_order { PaymentKind::Order } else { kind })
@@ -439,6 +448,10 @@ mod tests {
         assert_eq!(kind("Paiement de votre commande", "Total 96,15 €"), Some(PaymentKind::Paid));
         assert_eq!(kind("Votre commande n°12 : facture à régler avant le 5", "Montant à régler : 120,00 €"), Some(PaymentKind::Bill), "a bill its subject says stays a bill");
         assert_eq!(kind("Your refund is on its way", "We have refunded €12.00 to your card."), Some(PaymentKind::Refund), "a refund « on its way » is no parcel");
+        // Review 101 R101-11: a subject that names its payment keeps it, a parcel phrase in it or not.
+        assert_eq!(kind("Your refund for order #4417 is on its way", "We have refunded €12.00 to your card."), Some(PaymentKind::Refund), "« order is on its way » in a refund");
+        assert_eq!(kind("Le remboursement de votre commande n° 4114784 a été envoyé", "Montant remboursé : 12,00 €"), Some(PaymentKind::Refund), "« commande envoyée » in a refund");
+        assert_eq!(kind("Invoice for your Premium package", "Amount due: €9.99"), Some(PaymentKind::Bill), "« your package » in a bill");
     }
 
     #[test]
