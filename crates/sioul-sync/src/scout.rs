@@ -63,12 +63,27 @@ fn nextcloud_at(host: &str) -> Option<Nextcloud> {
     })
 }
 
-/// A Nextcloud's capabilities, asked with a login and password: the apps it has.
+/// A Nextcloud's capabilities, asked with a login and password: the apps it
+/// has. As every request carrying a login (`hostclock`): never sent while the
+/// host asks to wait or refused that password before; a refusal kept, a
+/// request to wait kept, an answer clearing both.
 fn nextcloud_apps(server: &str, login: &str, password: &str) -> Vec<String> {
     use base64::Engine;
+    let host = crate::hostclock::of_url(server);
+    if crate::hostclock::may_ask(&host, Some(login)).is_err() {
+        return Vec::new();
+    }
     let url = format!("{server}/ocs/v2.php/cloud/capabilities?format=json");
     let authorization = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{login}:{password}")));
     let Ok(mut answer) = agent().get(&url).header("User-Agent", "Sioul").header("OCS-APIRequest", "true").header("Authorization", &authorization).call() else { return Vec::new() };
+    match answer.status().as_u16() {
+        401 => crate::hostclock::refused(&host, login, "401"),
+        429 | 503 => {
+            let retry_after = answer.headers().get("Retry-After").and_then(|v| v.to_str().ok()).map(str::to_string);
+            crate::hostclock::asked_to_wait(&host, retry_after.as_deref());
+        }
+        _ => crate::hostclock::answered(&host, Some(login)),
+    }
     if !answer.status().is_success() {
         return Vec::new();
     }
@@ -117,6 +132,20 @@ pub fn known_app(name: &str) -> Option<(&'static str, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A login the host refused before is never sent again by scouting, as
+    /// by every request carrying a login (`hostclock`): nothing reaches it.
+    #[test]
+    fn a_refused_login_is_never_sent_again() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let server = format!("https://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let host = crate::hostclock::of_url(&server);
+        crate::hostclock::refused(&host, "ann", "401");
+        assert!(nextcloud_apps(&server, "ann", "a password").is_empty());
+        assert!(listener.accept().is_err(), "nothing reached the host");
+        crate::hostclock::forgive_login(&host, "ann");
+    }
 
     #[test]
     fn apps_named() {

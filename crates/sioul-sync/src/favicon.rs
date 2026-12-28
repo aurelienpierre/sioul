@@ -89,15 +89,17 @@ trait Web {
 const CONNECT: Duration = Duration::from_secs(4);
 const WHOLE: Duration = Duration::from_secs(10);
 
-/// The network, over HTTPS alone. Redirects are followed by `follow`, so
-/// that each step is checked.
+/// The network, over HTTPS alone, public addresses only (a device of your
+/// network, or a public name pointing to one, is never asked: as mail
+/// pictures and photos). Redirects are followed by `follow`, so that each
+/// step is checked.
 struct Net {
     agent: ureq::Agent,
 }
 
 impl Net {
     fn new() -> Net {
-        Net { agent: crate::http::agent(Said::new("icons"), Policy::new().timeout_global(Some(WHOLE)).timeout_connect(Some(CONNECT)).http_status_as_error(false).max_redirects(0).https_only(true)) }
+        Net { agent: crate::http::agent(Said::new("icons"), Policy::new().timeout_global(Some(WHOLE)).timeout_connect(Some(CONNECT)).http_status_as_error(false).max_redirects(0).https_only(true).public_only()) }
     }
 }
 
@@ -517,6 +519,18 @@ pub fn gravatar(hash: &str, dir: &Path) -> Result<Option<PathBuf>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The icons' agent reaches public addresses only, as mail pictures and
+    /// photos do: a device of this network, here this computer, is never asked.
+    #[test]
+    fn icons_never_reach_a_device_of_this_network() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let refused = Net::new().get(&format!("https://127.0.0.1:{port}/favicon.ico"), "image/*", 1024);
+        assert!(matches!(&refused, Err(Miss::Failed(why)) if why.contains("not a public address")), "{refused:?}");
+        assert!(listener.accept().is_err(), "nothing reached the address");
+    }
 
     #[test]
     fn icons_a_page_names() {
