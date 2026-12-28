@@ -2014,7 +2014,8 @@ pub mod qobject {
         #[qinvokable]
         fn make_step_of(self: Pin<&mut Sioul>, uid: &QString, bigger: &QString, confirmed: bool) -> QString;
 
-        /// A step said to come after its appointment, or before it (part E6): {"uid"} or {"error"}.
+        /// A step said to come after its appointment, or before it (part E6), written off the
+        /// window's thread: "" returned, what it refuses said on the status line.
         #[qinvokable]
         fn set_step_after(self: Pin<&mut Sioul>, uid: &QString, after: bool) -> QString;
 
@@ -11107,7 +11108,17 @@ impl qobject::Sioul {
     }
 
     fn set_step_after(self: Pin<&mut Self>, uid: &QString, after: bool) -> QString {
-        QString::from(&work::set_step_after(&self.qt_thread(), &self.shared(), &uid.to_string(), after))
+        let (qt, shared, uid) = (self.qt_thread(), self.shared(), uid.to_string());
+        // The step's file read and written on a thread of its own, never the window's (the owner's rule of
+        // 15 December 2026): what it refuses is said on the status line; the card reads the step again
+        // once it is written.
+        crate::spawn_named("backend", move || {
+            let answer: serde_json::Value = serde_json::from_str(&work::set_step_after(&qt, &shared, &uid, after)).unwrap_or_default();
+            if let Some(error) = answer["error"].as_str().filter(|e| !e.is_empty()) {
+                tell(&qt, &shared, error.to_string());
+            }
+        });
+        QString::default()
     }
 
     fn save_journey(self: Pin<&mut Self>, key: &QString, journey: &QString) -> QString {

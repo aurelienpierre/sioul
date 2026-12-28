@@ -8084,6 +8084,50 @@ mod tests {
         }
     }
 
+    /// « Cuisiner… » and a step said before or after its appointment write
+    /// off the window's thread (the owner's rule of 15 December 2026): each
+    /// invokable spawns, and returns nothing to wait on. The re-plan lets a
+    /// cooking's turn go with its meal (R9). Read from the sources.
+    #[test]
+    fn a_cooking_and_a_step_s_side_are_written_off_the_window_s_thread() {
+        let backend = include_str!("backend.rs");
+        for invokable in ["    fn cook_for(self: Pin<&mut Self>", "    fn set_step_after(self: Pin<&mut Self>"] {
+            let from = backend.find(invokable).unwrap_or_else(|| panic!("{invokable}"));
+            let body = &backend[from..from + backend[from..].find("\n    }\n").unwrap()];
+            assert!(body.contains("crate::spawn_named(\"backend\", move ||"), "{invokable}: on a thread of its own");
+            assert!(body.contains("QString::default()") || !body.contains("-> QString"), "{invokable}: nothing to wait on");
+        }
+        let source = include_str!("work.rs");
+        let from = source.find("fn replan_now(").unwrap();
+        let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+        assert!(body.contains("sioul_core::mealtie::gone(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)"), "a cooking goes with its meal");
+    }
+
+    /// A routine that cooks and skips goes to its next turn once its meal of
+    /// today is over (R9): `lapse_turns` asks `meal_over` of a turn of today
+    /// tied to a meal, and leaves one whose meal is still to come.
+    #[test]
+    fn a_cooking_s_turn_goes_with_its_meal_at_the_re_plan() {
+        sioul_core::config::stand_ins_only();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "meal lapse", None, &["VTODO"]).unwrap();
+        let zone = sioul_core::zone::current();
+        let now = Zoned::now();
+        let today = now.date();
+        let write = |uid: &str| {
+            let edit = tasks::TaskEdit { title: uid.into(), start: today.to_string(), repeat: "daily".into(), every: 1, tight: tasks::Tight::Skips, ..tasks::TaskEdit::default() };
+            let path = list.dir.join(format!("{uid}.ics"));
+            let text = sioul_core::mealtie::tied(&tasks::new_task(&edit, uid, &zone, &now).unwrap(), "meal:2", None, &zone, &now).unwrap();
+            vdir::write_item(&path, &text).unwrap();
+            Task { key: path.display().to_string(), ..tasks::read(&path, &list, &zone).unwrap() }
+        };
+        let (over, to_come) = (write("meal-lapse-over"), write("meal-lapse-to-come"));
+        let written = lapse_turns(&[over.clone(), to_come.clone()], today, &|t: &Task| t.uid == "meal-lapse-over");
+        assert_eq!(written, [PathBuf::from(&over.key)]);
+        assert_eq!(tasks::turn_day(&tasks::read(Path::new(&over.key), &list, &zone).unwrap()), today.tomorrow().ok(), "its next turn, tomorrow");
+        assert_eq!(tasks::turn_day(&tasks::read(Path::new(&to_come.key), &list, &zone).unwrap()), Some(today), "its meal to come: today's turn stays");
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
     /// The re-plan's timing line says where its time went, in order, and
     /// when the tasks' lists were sent: times only (docs/building.md).
     #[test]
