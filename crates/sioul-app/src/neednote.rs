@@ -157,8 +157,8 @@ fn put(_note: Option<&Note>) -> bool {
     false
 }
 
-/// A press as Java hands it: "eat", "up", …, or "up@<Unix seconds>" for a waking kept
-/// before the first unlock and said at the minute it was pressed; then "|<key>" for the
+/// A press as Java hands it: "eat", "up", …, or `"up@<Unix seconds>"` for a waking kept
+/// before the first unlock and said at the minute it was pressed; then `"|<key>"` for the
 /// block the card named. The word, the block and when; none for a word not known.
 fn press_of(action: &str, now: i64) -> Option<(String, String, i64)> {
     let (said, key) = action.split_once('|').unwrap_or((action, ""));
