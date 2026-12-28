@@ -375,10 +375,11 @@ pub fn safe_html_with(html: &str, pictures: &mut Pictures) -> Html {
 
 /// Only text, structure, links and pictures: no styles, scripts, forms or
 /// frames, no attribute but a link's address and a picture's, its size and
-/// its words, only web and mail links, and pictures from the web, the message
-/// itself (`cid:`) or written in (`data:image/…`), each then as `pictures`
-/// allows (`picture`). Layout tables become plain blocks, headings bold
-/// paragraphs, empty blocks go.
+/// its words, a table's border and a cell's spans, only web and mail links,
+/// and pictures from the web, the message itself (`cid:`) or written in
+/// (`data:image/…`), each then as `pictures` allows (`picture`). A table of
+/// data stays a table, a layout table becomes plain blocks (`tables`),
+/// headings bold paragraphs, empty blocks go.
 fn clean_html(html: &str, pictures: &mut Pictures) -> String {
     let tags: HashSet<&str> = [
         "a", "b", "strong", "i", "em", "u", "p", "br", "div", "span", "ul", "ol", "li", "blockquote", "pre", "code",
@@ -389,8 +390,16 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
     .collect();
     let removed: HashSet<&str> = ["style", "script", "head", "title"].into_iter().collect();
     // A picture's style is read only to tell a hidden one (`picture`), then dropped.
-    let attributes: HashMap<&str, HashSet<&str>> =
-        [("a", ["href"].into_iter().collect()), ("img", ["src", "width", "height", "alt", "style"].into_iter().collect())].into_iter().collect();
+    // A table's border and a cell's spans tell a table of data and keep its shape (`tables`).
+    let attributes: HashMap<&str, HashSet<&str>> = [
+        ("a", ["href"].into_iter().collect()),
+        ("img", ["src", "width", "height", "alt", "style"].into_iter().collect()),
+        ("table", ["border"].into_iter().collect()),
+        ("td", ["colspan", "rowspan"].into_iter().collect()),
+        ("th", ["colspan", "rowspan"].into_iter().collect()),
+    ]
+    .into_iter()
+    .collect();
     // Outlook's paragraphs, which are its lines (`spacing`), by their one class.
     let classes: HashMap<&str, HashSet<&str>> = [("p", ["MsoNormal"].into_iter().collect())].into_iter().collect();
     let cleaned = ammonia::Builder::empty()
@@ -407,6 +416,8 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
             let fits = match (element, attribute) {
                 ("a", "href") => starts("http:") || starts("https:") || starts("mailto:"),
                 ("img", "src") => starts("http:") || starts("https:") || starts("cid:") || starts("data:image/"),
+                // A number, and a small one.
+                ("table", "border") | ("td" | "th", "colspan" | "rowspan") => (1..=3).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
                 _ => true,
             };
             fits.then_some(std::borrow::Cow::Borrowed(value))
@@ -418,19 +429,112 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
         .strip_comments(true)
         .clean(&shallow(html))
         .to_string();
-    let mut out = cleaned;
-    // Tables laid out a page, not data: one block after another reads better.
-    for (from, to) in [
-        ("<table>", "<div>"), ("</table>", "</div>"), ("<tr>", "<div>"), ("</tr>", "</div>"), ("<td>", "<div>"),
-        ("</td>", "</div>"), ("<th>", "<div><b>"), ("</th>", "</b></div>"), ("<tbody>", ""), ("</tbody>", ""),
-        ("<thead>", ""), ("</thead>", ""), ("<tfoot>", ""), ("</tfoot>", ""),
-    ] {
-        out = out.replace(from, to);
-    }
+    let mut out = tables(&cleaned);
     for level in 1..=6 {
         out = out.replace(&format!("<h{level}>"), "<p><b>").replace(&format!("</h{level}>"), "</b></p>");
     }
     spacing(&out, pictures).trim().to_string()
+}
+
+/// The parts of a table of data that the reader keeps (`tables`, `spacing`).
+const TABLE_PARTS: &[&str] = &["table", "tr", "td", "th"];
+
+/// A message's tables made plain to read (`clean_html`). A table of data, one
+/// that holds no other table and has header cells (`<th>`) or a visible
+/// border (`border` above 0), stays a table, written `border="1"
+/// cellpadding="6" cellspacing="0"`, as Qt's text view draws one, its cells'
+/// spans kept (mail-html design, 1.3 e). Any other lays out a page: its rows
+/// and cells become blocks one under the other, its header cells bold, as
+/// before. A table's head, body and foot marks go. Read from ammonia's
+/// output (balanced tags, attributes quoted with `"`), in two passes over
+/// its tags: the work grows with the text, never with its square.
+fn tables(html: &str) -> String {
+    // The tables' tags, in order: where each starts and ends, its name, whether it closes.
+    let mut tags: Vec<(usize, usize, String, bool)> = Vec::new();
+    let mut from = 0;
+    while let Some(lt) = html[from..].find('<').map(|at| from + at) {
+        let mut quoted = false;
+        let end = html[lt..]
+            .char_indices()
+            .find(|&(_, c)| {
+                if c == '"' {
+                    quoted = !quoted;
+                }
+                c == '>' && !quoted
+            })
+            .map_or(html.len(), |(at, _)| lt + at + 1);
+        from = end;
+        let closing = html[lt..].starts_with("</");
+        let name = html[lt..end].trim_start_matches(['<', '/']).chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        if matches!(name.as_str(), "table" | "tr" | "td" | "th" | "thead" | "tbody" | "tfoot") {
+            tags.push((lt, end, name, closing));
+        }
+    }
+    if tags.is_empty() {
+        return html.to_string();
+    }
+    // Each table, by its order: one of data or not. Those open: its number,
+    // whether it holds a table, whether it has a header cell.
+    let mut data: Vec<bool> = Vec::new();
+    let mut open: Vec<(usize, bool, bool)> = Vec::new();
+    for (start, end, name, closing) in &tags {
+        match (name.as_str(), *closing) {
+            ("table", false) => {
+                if let Some(outer) = open.last_mut() {
+                    outer.1 = true;
+                }
+                let border = attributes(&html[*start..*end]).into_iter().find(|(n, _)| n == "border").and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(0);
+                data.push(border > 0);
+                open.push((data.len() - 1, false, false));
+            }
+            ("table", true) => {
+                if let Some((at, holds, headed)) = open.pop() {
+                    data[at] = !holds && (headed || data[at]);
+                }
+            }
+            ("th", false) => {
+                if let Some(table) = open.last_mut() {
+                    table.2 = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    for (at, holds, headed) in open {
+        data[at] = !holds && (headed || data[at]);
+    }
+    let mut out = String::with_capacity(html.len());
+    let mut copied = 0;
+    // The tables open, of data or not; the next table's number.
+    let mut kinds: Vec<bool> = Vec::new();
+    let mut number = 0;
+    for (start, end, name, closing) in &tags {
+        out.push_str(&html[copied..*start]);
+        copied = *end;
+        let in_data = kinds.last().copied().unwrap_or(false);
+        match (name.as_str(), *closing) {
+            ("table", false) => {
+                let kept = data.get(number).copied().unwrap_or(false);
+                number += 1;
+                kinds.push(kept);
+                out.push_str(if kept { "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">" } else { "<div>" });
+            }
+            ("table", true) => out.push_str(if kinds.pop().unwrap_or(false) { "</table>" } else { "</div>" }),
+            ("thead" | "tbody" | "tfoot", _) => {}
+            ("tr" | "td" | "th", false) if in_data => out.push_str(&html[*start..*end]),
+            ("tr" | "td" | "th", true) if in_data => {
+                out.push_str("</");
+                out.push_str(name);
+                out.push('>');
+            }
+            ("th", false) => out.push_str("<div><b>"),
+            ("th", true) => out.push_str("</b></div>"),
+            (_, false) => out.push_str("<div>"),
+            (_, true) => out.push_str("</div>"),
+        }
+    }
+    out.push_str(&html[copied..]);
+    out
 }
 
 /// A tag's attributes, as ammonia writes them (`name="value"`), their values
@@ -800,7 +904,14 @@ fn spacing(html: &str, pictures: &mut Pictures) -> String {
                 at_boundary(&mut breaks, &mut paragraph, &mut mark);
                 in_line = false;
             }
-            if element.shown {
+            // A table of data keeps its rows and cells, an empty one too (`tables`),
+            // and nothing waiting in a cell runs into the next.
+            let cell = TABLE_PARTS.contains(&element.name.as_str());
+            if cell {
+                (paragraph, breaks, mark) = (false, 0, None);
+                in_line = false;
+            }
+            if element.shown || cell {
                 if let Some(parent) = open.last_mut() {
                     parent.shown = true;
                 }
@@ -851,6 +962,18 @@ fn spacing(html: &str, pictures: &mut Pictures) -> String {
                     top.shown = true;
                 }
                 out.push_str(&shown);
+            }
+            "table" | "tr" | "td" | "th" => {
+                // A table of data (`tables`): what waits goes before it, never between its rows and cells.
+                if name == "table" {
+                    write_waiting(&mut out, &mut mark, &mut paragraph, &mut breaks, words);
+                } else {
+                    (paragraph, breaks, mark) = (false, 0, None);
+                }
+                in_line = false;
+                let start = out.len();
+                out.push_str(tag);
+                open.push(Open { name: name.clone(), start, shown: false });
             }
             _ if VOID.contains(&name.as_str()) || tag.ends_with("/>") => out.push_str(tag),
             _ => {
@@ -1411,6 +1534,28 @@ mod tests {
         assert_eq!(names, ["other.png", "lease.pdf"]);
         assert_eq!(attachment_from(&raw, reading.attachments[0].index).unwrap().0, "other.png");
         assert!(reading.html.unwrap().main.contains("<img src=\"data:image/png;base64,"), "the picture shows in the text");
+    }
+
+    /// A table of data reads as a table (mail-html design, 1.3 e): one with
+    /// header cells or a visible border, holding no other table, keeps its
+    /// rows, its cells (an empty one too) and their spans; a layout table, or
+    /// one that holds another, becomes blocks, as before.
+    #[test]
+    fn a_table_of_data_reads_as_a_table() {
+        let kept = "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">";
+        let headed = clean_html("<p>Prices:</p><table><tr><th>Day</th><th>What</th></tr><tr><td colspan=\"2\">Monday</td></tr><tr><td>Tuesday</td><td></td></tr></table><p>After.</p>", &mut Pictures::none());
+        assert!(headed.contains(kept) && headed.contains("<th>Day</th><th>What</th>"), "{headed}");
+        assert!(headed.contains("<td colspan=\"2\">Monday</td>") && headed.contains("<td>Tuesday</td><td></td>"), "{headed}");
+        assert!(!headed.contains("tbody") && headed.contains("<p>After.</p>"), "{headed}");
+        let bordered = clean_html("<table border=\"2\"><tr><td>a</td><td>b</td></tr></table>", &mut Pictures::none());
+        assert!(bordered.contains(kept) && bordered.contains("<td>a</td><td>b</td>"), "{bordered}");
+        // A page's layout: blocks, as before; a table of data inside one stays a table.
+        assert_eq!(clean_html("<table border=\"0\"><tr><td colspan=\"2\">x</td></tr></table>", &mut Pictures::none()), "<div><div><div>x</div></div></div>");
+        let nested = clean_html("<table><tr><td><table><tr><th>A</th></tr><tr><td>1</td></tr></table></td></tr></table>", &mut Pictures::none());
+        assert!(nested.starts_with("<div><div><div>") && nested.contains(kept) && nested.contains("<th>A</th>"), "{nested}");
+        // A span that is not a small number goes.
+        let odd = clean_html("<table><tr><th colspan=\"x\" rowspan=\"9999\">A</th></tr></table>", &mut Pictures::none());
+        assert!(odd.contains("<th>A</th>"), "{odd}");
     }
 
     /// A PNG's first bytes, enough for its type and size.
