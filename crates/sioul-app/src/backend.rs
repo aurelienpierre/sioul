@@ -4553,6 +4553,23 @@ pub mod qobject {
 use qobject::Sioul;
 pub(crate) type QtThread = cxx_qt::CxxQtThread<Sioul>;
 
+/// A press that writes the days' file (a meal or a nap moved, had, made the
+/// usual one, skipped, changed; the needs saved), on a thread of its own, never
+/// the window's (the owner's rule of 15 December 2026; format-4 design F-3):
+/// the invokable returns "" at once, the plan and the Health page are made again
+/// after the write, and what went wrong is said in the status line, as for
+/// « I'm eating now » (`eat_now`).
+fn days_job(qt: QtThread, shared: Arc<Shared>, write: impl FnOnce(&QtThread, &Arc<Shared>) -> String + Send + 'static) {
+    crate::spawn_named("days", move || {
+        let problem = write(&qt, &shared);
+        work::show_work(&qt, &shared);
+        crate::health::show_health(&qt, &shared);
+        if !problem.is_empty() {
+            set_status(&qt, problem);
+        }
+    });
+}
+
 /// Android: the window waiting for the phone's account chooser to answer.
 #[cfg(target_os = "android")]
 static PHONE_CHOOSER: std::sync::Mutex<Option<QtThread>> = std::sync::Mutex::new(None);
@@ -11067,19 +11084,17 @@ impl qobject::Sioul {
     }
 
     fn save_needs(self: Pin<&mut Self>, edit: &QString, shown: &QString) -> QString {
-        let problem = crate::health::save_needs(&self.shared().hours, &edit.to_string(), &shown.to_string());
-        // The plan goes around them at once; the Health page reads its days again
+        let (edit, shown) = (edit.to_string(), shown.to_string());
+        // The plan goes around them after; the Health page reads its days again
         // (they are set in Settings ▸ Hours, away from it).
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        crate::work::show_work(&qt, &shared);
-        crate::health::show_health(&qt, &shared);
-        QString::from(&problem)
+        days_job(self.qt_thread(), self.shared(), move |_, shared| crate::health::save_needs(&shared.hours, &edit, &shown));
+        QString::default()
     }
 
     fn skip_need(self: Pin<&mut Self>, key: &QString, skip: bool) -> QString {
-        let problem = crate::health::skip_today(&self.shared().hours, &key.to_string(), skip);
-        crate::work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        let key = key.to_string();
+        days_job(self.qt_thread(), self.shared(), move |_, shared| crate::health::skip_today(&shared.hours, &key, skip));
+        QString::default()
     }
 
     fn needs_today(&self) -> QString {
@@ -11096,29 +11111,22 @@ impl qobject::Sioul {
     }
 
     fn drag_need(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        let problem = crate::health::drag_need(&qt, &shared, &edit.to_string());
+        let edit = edit.to_string();
         // The plan goes around it as that day has it now; the page shows it.
-        work::show_work(&qt, &shared);
-        crate::health::show_health(&qt, &shared);
-        QString::from(&problem)
+        days_job(self.qt_thread(), self.shared(), move |qt, shared| crate::health::drag_need(qt, shared, &edit));
+        QString::default()
     }
 
     fn had_need(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        let problem = crate::health::had_need(&qt, &shared, &edit.to_string());
-        // The plan goes around it as that day has it now; the page shows it.
-        work::show_work(&qt, &shared);
-        crate::health::show_health(&qt, &shared);
-        QString::from(&problem)
+        let edit = edit.to_string();
+        days_job(self.qt_thread(), self.shared(), move |qt, shared| crate::health::had_need(qt, shared, &edit));
+        QString::default()
     }
 
     fn need_every_day(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        let problem = crate::health::every_day(&qt, &shared, &edit.to_string());
-        work::show_work(&qt, &shared);
-        crate::health::show_health(&qt, &shared);
-        QString::from(&problem)
+        let edit = edit.to_string();
+        days_job(self.qt_thread(), self.shared(), move |qt, shared| crate::health::every_day(qt, shared, &edit));
+        QString::default()
     }
 
     fn new_event_minutes(&self) -> i32 {
@@ -11172,11 +11180,10 @@ impl qobject::Sioul {
     }
 
     fn change_need(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let problem = crate::health::change_need(&self.shared().hours, &edit.to_string());
+        let edit = edit.to_string();
         // The plan goes around it as that day has it now; the page shows it.
-        crate::work::show_work(&self.qt_thread(), &self.shared());
-        crate::health::show_health(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        days_job(self.qt_thread(), self.shared(), move |_, shared| crate::health::change_need(&shared.hours, &edit));
+        QString::default()
     }
 
     fn health_settings(&self) -> QString {
@@ -11198,10 +11205,10 @@ impl qobject::Sioul {
     }
 
     fn move_need(self: Pin<&mut Self>, key: &QString, minutes: i32, time: &QString) -> QString {
-        let problem = crate::health::move_today(&self.shared().hours, &key.to_string(), i64::from(minutes), &time.to_string());
+        let (key, time) = (key.to_string(), time.to_string());
         // The plan goes around it where it is now.
-        crate::work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        days_job(self.qt_thread(), self.shared(), move |_, shared| crate::health::move_today(&shared.hours, &key, i64::from(minutes), &time));
+        QString::default()
     }
 
     fn needs_later(&self) -> i32 {

@@ -4912,11 +4912,15 @@ pub(crate) fn had_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Strin
     let line = blocks_now(&load().needs, &after, date, &now).iter().find(|k| k.key == asked.key).map(|k| say("need-had", &[("what", name_of(k)), ("time", clock(k.at, &zone))])).unwrap_or_else(|| tr().text("drag-done-plain", None));
     let key = asked.key;
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        let problem = if wrote == was { String::new() } else { undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref()) };
-        unmark_given(&key, &given);
-        crate::work::show_work(qt, shared);
-        show_health(qt, shared);
-        problem
+        let (key, given, was, wrote) = (key.clone(), given.clone(), was.clone(), wrote.clone());
+        // The days' file and the notices' marks written on a thread of their own, never the window's (format-4 design F-3, R-2).
+        crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
+            let problem = if wrote == was { String::new() } else { undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref()) };
+            unmark_given(&key, &given);
+            crate::work::show_work(qt, shared);
+            show_health(qt, shared);
+            problem
+        })
     });
     String::new()
 }
@@ -5005,17 +5009,21 @@ pub(crate) fn every_day(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
         blocks_now(&after, &days(), date, &now).iter().find(|k| k.key == key).map_or_else(|| tr().text("drag-done-plain", None), |k| say("need-every-day", &[("what", name_of(k)), ("time", clock(k.at, now.time_zone()))]))
     };
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        // The usual blocks back, unless changed since (another device, Settings ▸ Hours).
-        let usual = change_health(&shared.hours, |health| {
-            if health.needs == after {
-                health.needs = before.clone();
-            }
-            Ok(())
-        });
-        let day = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref());
-        crate::work::show_work(qt, shared);
-        show_health(qt, shared);
-        usual.err().unwrap_or(day)
+        let (key, before, after, was, wrote) = (key.clone(), before.clone(), after.clone(), was.clone(), wrote.clone());
+        // The health file and the days' file written on a thread of their own, never the window's (format-4 design F-3, R-2).
+        crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
+            // The usual blocks back, unless changed since (another device, Settings ▸ Hours).
+            let usual = change_health(&shared.hours, |health| {
+                if health.needs == after {
+                    health.needs = before.clone();
+                }
+                Ok(())
+            });
+            let day = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref());
+            crate::work::show_work(qt, shared);
+            show_health(qt, shared);
+            usual.err().unwrap_or(day)
+        })
     });
     String::new()
 }
@@ -9690,5 +9698,36 @@ mod tests {
         // Each put-back of the record compares (review 94 R94-4): only `put_back_if`, never an unconditional one.
         let record = include_str!("sleepnoted.rs").split("#[cfg(test)]").next().unwrap();
         assert!(record.contains("sleep::put_back_if(") && !record.contains("sleep::put_back_in("), "the record's Undos compare");
+    }
+
+    /// Format-4 design F-3, R-2: no press that writes the days' file, and no Undo of one,
+    /// waits on the window's thread. In backend.rs each days' invokable hands its write to
+    /// `days_job` (a thread of its own) and returns at once; `days_job` spawns; in health.rs
+    /// every closure given to `offer_back` hands its days' write to `back_on_its_thread`
+    /// before any `Days::change_file`, `undo_drag`, `days_change` or `put_back_whole`.
+    #[test]
+    fn no_days_write_waits_on_the_window_s_thread() {
+        let backend = include_str!("backend.rs");
+        let body = |source: &str, name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n    }\n").next().unwrap().to_string();
+        for name in ["fn save_needs(self:", "fn skip_need(self:", "fn drag_need(self:", "fn had_need(self:", "fn need_every_day(self:", "fn change_need(self:", "fn move_need(self:"] {
+            let invokable = body(backend.split("impl qobject::Sioul").nth(1).unwrap_or(backend), name);
+            assert!(invokable.contains("days_job(") && invokable.contains("QString::default()"), "{name}: its write on its own thread, the window answered at once: {invokable}");
+            assert!(!invokable.contains("crate::health::") || invokable.find("days_job(").unwrap() < invokable.find("crate::health::").unwrap(), "{name}: the health module reached only inside the job");
+        }
+        let job = backend.split("fn days_job(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(job.contains("spawn_named(") && job.find("spawn_named(").unwrap() < job.find("write(").unwrap(), "the job's write runs on the thread it spawns");
+        let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let undos: Vec<&str> = source.split("crate::mail::offer_back(").skip(1).collect();
+        assert!(undos.len() >= 6, "every Undo of the days found: {}", undos.len());
+        for undo in undos {
+            // The closure given to `offer_back`, to the end of its statement.
+            let closure = undo.split("\n    });\n").next().unwrap();
+            let thread = closure.find("back_on_its_thread(");
+            for write in ["Days::change_file(", "undo_drag(", "days_change(", "put_back_whole(", "change_health("] {
+                if let Some(at) = closure.find(write) {
+                    assert!(thread.is_some_and(|t| t < at), "an Undo writes `{write}` on the window's thread: {closure}");
+                }
+            }
+        }
     }
 }

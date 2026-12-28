@@ -38,9 +38,21 @@ ColumnLayout {
     function edit(change) {
         const needs = JSON.parse(JSON.stringify(section.shown.needs))
         change(needs)
-        // With what the page showed: the change is set over the settings as they are now.
+        // With what the page showed: the change is set over the settings as they are now. Saved
+        // on a thread of its own: shown as changed at once, read again once the Health page's
+        // view comes back (below); what went wrong is said in the status line.
         section.problem = section.sioul.saveNeeds(JSON.stringify(needs), JSON.stringify(section.shown.needs))
-        section.reload()
+        section.shown = Object.assign({}, section.shown, { needs: needs })
+    }
+
+    // The save done (the Health page's view made again after it): read again as it is now.
+    Connections {
+        target: section.sioul
+        ignoreUnknownSignals: true
+
+        function onNeedsViewChanged() {
+            section.reload()
+        }
     }
 
     // "08:30" as typed, or nothing when it is no time.
