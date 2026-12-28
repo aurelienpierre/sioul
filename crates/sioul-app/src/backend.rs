@@ -8307,6 +8307,9 @@ impl qobject::Sioul {
         if let Ok(mut asked) = shared.sync_asked.lock() {
             asked.ask(jiff::Timestamp::now().as_second());
         }
+        // The extensions too, each said to run at the person's word (`Asked::Person`): a bank's feed
+        // reads past its own six hours then (the owner's choice of 28 December 2026).
+        crate::extensions::refresh_all(&qt);
         let calendars = pim::start_dav_watchers(&qt, &shared);
         if start_watchers(&qt, &shared) == 0 && calendars == 0 {
             self.as_mut().set_status(QString::from(&tr().text("sync-nothing", None)));

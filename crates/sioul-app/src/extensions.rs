@@ -59,7 +59,7 @@ use sioul_core::extensions::tasks as listed_tasks;
 use sioul_core::extensions::{cards, door, origin};
 use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, InvoiceItem, InvoiceSet, ProblemKind, RefreshReply, SignInReply};
 use sioul_core::extensions::state::{self, Brought, BroughtInvoices, BroughtMoney, BroughtSet, BroughtTasks, Installed, State};
-use sioul_sync::extensions::{self as store, Call, Real, SignInPage, engine::Outcome};
+use sioul_sync::extensions::{self as store, Asked, Call, Real, SignInPage, engine::Outcome};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
@@ -1014,7 +1014,7 @@ fn wake(qt: Option<&QtThread>, id: &str, last_run: i64) {
     };
     let _ = state::append_log(&state::log_path(id), &[format!("{} sioul: woken by a mail; a refresh {}", stamp(), if at <= moment { "now".to_string() } else { format!("in {} min", (at - moment + 59) / 60) })]);
     let Some(qt) = qt else {
-        refresh(None, id);
+        refresh_since(None, id, None, Asked::Mail);
         return;
     };
     let (qt, id) = (qt.clone(), id.to_string());
@@ -1023,7 +1023,7 @@ fn wake(qt: Option<&QtThread>, id: &str, last_run: i64) {
         if wait > 0 {
             std::thread::sleep(std::time::Duration::from_secs(wait as u64));
         }
-        refresh(Some(&qt), &id);
+        refresh_since(Some(&qt), &id, None, Asked::Mail);
     });
 }
 
@@ -2778,12 +2778,13 @@ fn run_lock(id: &str) -> Option<Option<crate::files::File>> {
 /// One refresh of `id`, here and now (off the window's thread): its agendas
 /// taken in when this device's fetch is the freshest, its state noted.
 pub(crate) fn refresh(qt: Option<&QtThread>, id: &str) {
-    refresh_since(qt, id, None);
+    refresh_since(qt, id, None, Asked::Person);
 }
 
 /// A refresh decided from a record whose last run was `seen` (the minute's
 /// tick, the phone's step): none when another process ran it meanwhile.
-fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
+/// `asked`: why it runs, which the call says (`Call::Refresh::asked`).
+fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Asked) {
     let Some(running) = start(id) else { return };
     // One call of an extension at a time across processes: the other process runs it.
     let Some(_held) = run_lock(id) else { return };
@@ -2805,7 +2806,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
     // sets the shared settings give a place, so that it may ask its service only those.
     let memo = state::memo(id);
     let brought = crate::backend::config_read().map(|c| brought_sets(&c.extensions, id)).unwrap_or_default();
-    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted }, french(), Real::new(id, None).removable());
+    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted, asked }, french(), Real::new(id, None).removable());
     keep_log(id, "refresh", &outcome);
     // The data's age: when its last answer came, not when the run began (R2 b).
     let fetched = outcome.answered.unwrap_or_else(now);
@@ -3154,7 +3155,7 @@ pub(crate) fn tick(qt: &QtThread) {
     for installed in due(&state, now, &started, &attempted()) {
         let seen = state.get(&installed).map(|i| i.last_run);
         let (qt, id) = (qt.clone(), installed);
-        crate::spawn_named("extensions", move || refresh_since(Some(&qt), &id, seen));
+        crate::spawn_named("extensions", move || refresh_since(Some(&qt), &id, seen, Asked::Timer));
     }
 }
 
@@ -3176,6 +3177,21 @@ fn due(state: &State, now: i64, started: &BTreeSet<String>, attempted: &BTreeMap
         .collect()
 }
 
+/// Refresh (« Actualiser », everything again): each extension enabled here,
+/// signed in when it signs in and not running, refreshed now at the person's
+/// word (`Asked::Person`), each on a thread of its own. Nothing in a demo profile.
+pub(crate) fn refresh_all(qt: &QtThread) {
+    if crate::backend::offline() {
+        return;
+    }
+    let state = state::load(&state::path());
+    let running = RUNNING.lock().map(|r| r.clone()).unwrap_or_default();
+    for installed in state.extensions.iter().filter(|i| i.enabled && !i.leaving && may_run(i) && !running.contains(&i.offer.id)) {
+        let (qt, id) = (qt.clone(), installed.offer.id.clone());
+        crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
+    }
+}
+
 /// The phone's background step: the extensions due refreshed here, in the
 /// service's process (no sign-in page there); never waited for long.
 pub(crate) fn background_step() {
@@ -3189,7 +3205,7 @@ pub(crate) fn background_step() {
         .collect();
     for id in ids {
         let seen = state.get(&id).map(|i| i.last_run);
-        refresh_since(None, &id, seen);
+        refresh_since(None, &id, seen, Asked::Timer);
     }
 }
 
