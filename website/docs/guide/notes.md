@@ -90,7 +90,7 @@ A PDF's pages fill the width; Ctrl and the wheel, or two fingers, make them larg
 
 `![[scan.png]]` shows the picture inside a note.
 
-**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records.
+**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records. Once **Transcribe** is on, the memo becomes a written note beside its sound, the memo under its words ([Voice](voice.md#writing-down)).
 
 ## Renaming and deleting
 

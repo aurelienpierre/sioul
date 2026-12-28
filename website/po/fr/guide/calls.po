@@ -210,8 +210,8 @@ msgstr "« Pendant votre sommeil, un numéro absent de vos contacts a appelé 
 
 #. paragraph
 #: docs/guide/calls.md:67
-msgid "If your operator can mail you each message with its sound (Free can: your subscriber area, Messagerie vocale ▸ Notification, with the audio file), name the domain its mail comes from in Settings ▸ Words ▸ **Voicemail by mail** ([Settings](settings.md#words)): the line then says \"They left a message (0:42).\" with **Listen**. The mail stays in your mail."
-msgstr "Si votre opérateur peut vous envoyer chaque message par courriel avec son fichier son (Free le peut : Espace Abonné, Messagerie vocale ▸ Notification, avec fichier audio), nommez le domaine d’où viennent ses courriels dans Paramètres ▸ Mots ▸ **Messagerie vocale par courriel** ([Paramètres](settings.md#words)) : la ligne dit alors « Un message a été laissé (0:42). » avec **Écouter**. Le courriel reste parmi vos courriels."
+msgid "If your operator can mail you each message with its sound (Free can: your subscriber area, Messagerie vocale ▸ Notification, with the audio file), name the domain its mail comes from in Settings ▸ Words ▸ **Voicemail by mail** ([Settings](settings.md#words)): the line then says \"They left a message (0:42).\" with **Listen**, and its words under it once **Transcribe** is on ([Voice](voice.md#writing-down)). The mail stays in your mail."
+msgstr "Si votre opérateur peut vous envoyer chaque message par courriel avec son fichier son (Free le peut : Espace Abonné, Messagerie vocale ▸ Notification, avec fichier audio), nommez le domaine d’où viennent ses courriels dans Paramètres ▸ Mots ▸ **Messagerie vocale par courriel** ([Paramètres](settings.md#words)) : la ligne dit alors « Un message a été laissé (0:42). » avec **Écouter**, et ses mots dessous une fois **Transcrire** allumé ([La voix](voice.md#writing-down)). Le courriel reste parmi vos courriels."
 
 #. heading
 #: docs/guide/calls.md:69

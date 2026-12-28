@@ -125,15 +125,25 @@ msgstr "Chaque appareil garde toutes ses données et fonctionne seul ; un doss
 
 #. heading
 #: docs/guide/find-your-way.md:49
+msgid "Hear my messages, read my voice messages"
+msgstr "Entendre mes messages, lire mes messages vocaux"
+
+#. paragraph
+#: docs/guide/find-your-way.md:51
+msgid "Sioul reads aloud the message, the mail or the day you point at, on a phone with the screen off or in the car, and writes down voice messages on your own devices, never saying a code aloud. [Voice: reading aloud and writing down](voice.md)"
+msgstr "Sioul lit à voix haute le message, le courriel ou la journée que vous montrez, sur un téléphone écran éteint ou en voiture, et transcrit les messages vocaux sur vos propres appareils, sans jamais dire un code à voix haute. [La voix : lire à voix haute et transcrire](voice.md)"
+
+#. heading
+#: docs/guide/find-your-way.md:53
 msgid "See how one thing leads to another"
 msgstr "Voir comment une chose mène à une autre"
 
 #. paragraph
-#: docs/guide/find-your-way.md:51
+#: docs/guide/find-your-way.md:55
 msgid "**Ties**, the links between related things, let a message, the task it asks for, the appointment, the person who wrote and the payment open one another. [Ties](ties.md)"
 msgstr "Les **Liens**, ceux entre les choses qui vont ensemble, font qu’un courriel, la tâche qu’il demande, le rendez-vous, la personne qui a écrit et le paiement s’ouvrent l’un l’autre. [Les liens](ties.md)"
 
 #. paragraph
-#: docs/guide/find-your-way.md:53
+#: docs/guide/find-your-way.md:57
 msgid "New to Sioul and not sure where to begin? [Getting started](getting-started.md) sets up the base in six steps."
 msgstr "Vous découvrez Sioul et ne savez pas par où commencer ? [Pour commencer](getting-started.md) installe la base en six étapes."

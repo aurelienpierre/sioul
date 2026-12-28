@@ -261,6 +261,10 @@ What an AI agent you connect with `sioul mcp` may read and change, on one page. 
 
 See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
 
+## Voice {#voice}
+
+Each device's own voices and engines: **Read aloud** (a voice per language you read, **Listen**, **Other engines…**, the pace, and on a phone the Play button of a headset or a car), **Transcribe** (off until you turn it on, the engines per language, **Settle with the online assistant**). Nothing is downloaded until you press **Download**. [Voice: reading aloud and writing down](voice.md#set-it-up)
+
 ## Features {#features}
 
 Mail, the agenda, tasks, projects and contacts are always there, and so are notes, sites and bookmarks. The other parts are yours to keep or to turn off, each with one switch and a sentence saying what it brings: **Clients**, **Supplies**, **Time spent**, **Invoices**, **Budgets**, **Papers**, **Letters** and **Health**. AI agents have their switch at the top of [AI agents](#ai-agents).
@@ -328,6 +332,7 @@ Sioul recognises things by their words: a code in a message, a bill, a letter fr
 - **Your changes are kept as differences**: the words you added and those you took away, never a copy of a list, so the words a newer Sioul brings still reach you. A word you take away and add again is there. Your changes travel with your other settings.
 - **Your provider's spam marks** ("[SPAM]" at the start of a subject) are taken off before your own spam filter reads a message. A change counts from the filter's next training, on every device at once.
 - **Your provider's subject tags** (`***SPAM***`, `[SPAM]`, `{Spam?}` before a subject) are left out of every view, the "Re:" of an answer included; the message keeps them ([Mail](mail.md#your-own-spam-filter)). Write a tag as it shows; `_SCORE_` stands for a score.
+- **Reading aloud**: the abbreviations said in full when Sioul reads aloud ("RDV", "n°"), each with its words ([Voice](voice.md#reading-aloud)).
 - **Voicemail by mail** is read only from the operators you name, by the domain their mail comes from; none is named at first ([Calls](calls.md#afterwards-on-the-porch)).
 - **A public address**: the words that make a message to it hostile or rude, and those of each topic. Add the words of your own field to the support topic.
 

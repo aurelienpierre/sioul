@@ -78,6 +78,7 @@ nav = [
       { "The weather and the air" = "guide/weather.md" },
       { "Time for you: hours kept for what you enjoy" = "guide/time-for-you.md" },
       { "Calls: who may ring, and when" = "guide/calls.md" },
+      { "Voice: reading aloud and writing down" = "guide/voice.md" },
       # texts: SMS phase (b).
       { "Texts: read and sent from your computer" = "guide/texts.md" },
       { "Ties: the chain from any thing" = "guide/ties.md" },

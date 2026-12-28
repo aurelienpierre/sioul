@@ -64,7 +64,7 @@ Whatever the screening lets ring never rings where your contacts wait: under do-
 
 "While you slept, a number not in your contacts called at 09:30." Each call waits until its caller's Calls row lets them reach you, or until your work and admin time for a row that never rings; never counted, no badge, never a notification. Beside it: **Text back**, since writing is easier than calling, and **Dismiss**; its **⋮** (or a long press, a right click, the Menu key) holds **Call back**, **Listen**, **Add to contacts**, **Block**, **How they reach you…** and **Why?**. When the same number called again and that call rang, the line says so: you may have spoken already. Sioul cannot see your voicemail, and the section's **?** says so once: a caller may have left a message. The phone's own call history lists every declined call too, with Sioul's name.
 
-If your operator can mail you each message with its sound (Free can: your subscriber area, Messagerie vocale ▸ Notification, with the audio file), name the domain its mail comes from in Settings ▸ Words ▸ **Voicemail by mail** ([Settings](settings.md#words)): the line then says "They left a message (0:42)." with **Listen**. The mail stays in your mail.
+If your operator can mail you each message with its sound (Free can: your subscriber area, Messagerie vocale ▸ Notification, with the audio file), name the domain its mail comes from in Settings ▸ Words ▸ **Voicemail by mail** ([Settings](settings.md#words)): the line then says "They left a message (0:42)." with **Listen**, and its words under it once **Transcribe** is on ([Voice](voice.md#writing-down)). The mail stays in your mail.
 
 ### Calls you missed, and yours that did not reach them {#calls-missed}
 
