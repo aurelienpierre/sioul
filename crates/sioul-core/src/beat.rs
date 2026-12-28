@@ -752,6 +752,23 @@ mod tests {
         assert!(matches!(knowing(&now, &own, None, T, T, std::slice::from_ref(&apart_on), &[]).as_slice(), [Reason::Apart { .. }]));
     }
 
+    /// P5: a device without beats (an older Sioul) is judged by today's rule, whole, its doubts said under « Older ».
+    #[test]
+    fn a_device_without_beats_is_judged_by_todays_rule() {
+        let said = crate::health::Said { started: T - 600, closed: 0, working: true, exported: T - 600, imported: T - 600, doses: true, left: false, phone: false, tablet: false };
+        let legacy = Peer { id: "old".into(), name: "tablet".into(), heard: T - 600, said: Some(said.clone()), complete: true, seen: T - 600, ..Peer::default() };
+        let now = clock(660, T + 660);
+        let own = reading(600, T + 600);
+        let reasons = knowing(&now, &own, None, T, T, &[], std::slice::from_ref(&legacy));
+        assert!(matches!(reasons.as_slice(), [Reason::Older { doubts, .. }] if !doubts.is_empty()), "{reasons:?}");
+        // Closed cleanly after the dose, everything it wrote read here: known, as today.
+        let closed = Peer { said: Some(crate::health::Said { closed: T + 300, working: false, ..said }), ..legacy.clone() };
+        assert!(knowing(&now, &own, None, T, T, &[], std::slice::from_ref(&closed)).is_empty());
+        // Its records behind its entry (`Coming`): still doubted, as today.
+        let coming = Peer { complete: false, ..closed };
+        assert!(!knowing(&now, &own, None, T, T, &[], std::slice::from_ref(&coming)).is_empty());
+    }
+
     #[test]
     fn reading_shows_fifteen_seconds_then_says_the_doubt() {
         let own = OwnReading { read_at: Some(at("b1", 100, T)), looking_since: Some(at("b1", 1000, T + 900)), looking: true, next_by: PHONE_NEXT_BY, proof: Proof::Read };
