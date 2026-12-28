@@ -4748,7 +4748,7 @@ extensions-list-origin = La liste des extensions n’a pas été lue : son adr
 extensions-trust-ask = Cet appareil est réglé pour lire la liste des extensions à { $address }, et non dans le dépôt de Sioul. Rien n’en est pris tant que vous ne lui faites pas confiance : qui contrôle cette adresse décide des extensions proposées ici, et de leurs fichiers.
 extensions-trust = Faire confiance à cette adresse
 extensions-trust-not-kept = L’adresse n’a pas pu être notée comme sûre sur cet appareil. Rien n’y a été lu.
-# Listes privées (docs/extensions.md, « Private lists ») : des listes d’extensions à côté de la liste publique de Sioul, chacune approuvée sur cet appareil.
+# Listes privées (docs/extensions.md, « Private lists ») : des listes d’extensions à côté de la liste publique de Sioul, chacune approuvée sur cet appareil.
 extensions-private-title = Listes privées
 extensions-private-add = Ajouter une liste privée…
 extensions-private-intro = Une liste privée propose des extensions qui ne sont pas dans la liste publique de Sioul. Collez l’adresse que vous a donnée la personne qui la publie.
