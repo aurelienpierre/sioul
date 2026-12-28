@@ -2,10 +2,12 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! Phase 17: « Avant chaque fois » (docs/rules.md, "Phase 17"). The bins'
-//! case: two collections of one agenda on the same Tuesday give one turn of
-//! the template « Put the bins out », named after both, from 19:00 the day
-//! before, by the collection; once across passes and devices; Undo takes it
-//! out. Invented names only.
+//! case: two collections of one agenda on the same Tuesday give two turns of
+//! the template « Put the bins out », one for each (the owner's choice of 28
+//! December 2026), each named after its own, tied to it, from 19:00 the day
+//! before, by its time; once across passes and devices; Undo takes out only
+//! its own turn. A day an earlier version made one turn for is left as it is.
+//! Invented names only.
 
 use crate::i18n::Translator;
 use crate::tasks::{Rhythm, TaskEdit};
@@ -31,11 +33,41 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// A collection every `weeks` weeks on Tuesdays at 04:00 UTC from `first`.
-fn collection(calendar: &Collection, uid: &str, title: &str, first: &str, weeks: u8) -> PathBuf {
+/// A collection every `weeks` weeks on Tuesdays at `hour`:00 UTC from `first`, an hour long.
+fn collection(calendar: &Collection, uid: &str, title: &str, first: &str, weeks: u8, hour: u8) -> PathBuf {
     let path = calendar.dir.join(format!("{uid}.ics"));
-    std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261201T000000Z\r\nDTSTART:{first}T040000Z\r\nDTEND:{first}T050000Z\r\nRRULE:FREQ=WEEKLY;INTERVAL={weeks};BYDAY=TU\r\nSUMMARY:{title}\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
+    let end = hour + 1;
+    std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261201T000000Z\r\nDTSTART:{first}T{hour:02}0000Z\r\nDTEND:{first}T{end:02}0000Z\r\nRRULE:FREQ=WEEKLY;INTERVAL={weeks};BYDAY=TU\r\nSUMMARY:{title}\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
     path
+}
+
+/// The turns of a template in a list, by the event each is tied to.
+fn turns_in(list: &Collection, template: &str) -> std::collections::BTreeMap<String, (PathBuf, crate::tasks::Task)> {
+    std::fs::read_dir(&list.dir)
+        .unwrap()
+        .flatten()
+        .filter_map(|f| {
+            let text = std::fs::read_to_string(f.path()).ok()?;
+            let task = crate::tasks::task_of_text(&text, &TimeZone::UTC)?;
+            (task.template_of == template).then(|| (crate::pairs::appointment_of(&task).unwrap_or_default(), (f.path(), task)))
+        })
+        .collect()
+}
+
+/// The rule « Put the bins out » by day on a calendar, out from 19:00 the day before.
+fn bins_rule(calendar: &Collection) -> Rule {
+    let mut with = std::collections::BTreeMap::new();
+    with.insert("template".to_string(), Param::Text("put the BINS out".into()));
+    with.insert("by-day".to_string(), Param::Flag(true));
+    with.insert("from-days".to_string(), Param::Number(1));
+    with.insert("from-time".to_string(), Param::Text("19:00".into()));
+    Rule {
+        id: "r-bins-out".into(),
+        on: true,
+        when: When { kind: "event".into(), event: "time-comes".into(), conditions: vec![Condition { field: "calendar".into(), test: "is".into(), value: vec![format!("{}/{}", calendar.account, calendar.id)], until: String::new() }], ..When::default() },
+        then: Then { kind: "task".into(), action: "call-template".into(), with },
+        ..Rule::default()
+    }
 }
 
 fn engine<'a>(dir: &Path, device: &str, rule: Rule) -> Engine<'a> {
@@ -53,32 +85,23 @@ fn items_of(calendar: &Collection) -> Vec<objects::Item> {
     crate::agenda::event_refs().into_iter().filter(|e| Path::new(&e.key).parent() == Some(calendar.dir.as_path())).map(|e| objects::of_event(&e, &id)).collect()
 }
 
-/// One turn for the day of both collections, named after both, its window from
-/// the rule; the template untouched; once on the desk, once across devices;
-/// Undo takes it out.
+/// Two collections the same Tuesday, at 04:00 and 08:00: two turns, one for
+/// each (the owner's choice of 28 December 2026), each tied to its own
+/// collection and done before it, its name its box after the template's own,
+/// its window from the rule; the template untouched; once on the desk, once
+/// across devices; Undo of one takes out its own turn alone.
 #[test]
-fn each_collection_day_calls_one_turn_of_the_template() {
+fn each_collection_of_a_day_calls_a_turn_of_its_own() {
     let dir = scratch("bins");
     let calendar = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime collections", None, &["VEVENT"]).unwrap();
     let list = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime chores", None, &["VTODO"]).unwrap();
-    collection(&calendar, "eachtime-recycling", "Recycling", "20261201", 1);
-    collection(&calendar, "eachtime-trash", "Trash", "20261208", 2);
+    collection(&calendar, "eachtime-recycling", "Recycling", "20261201", 1, 4);
+    collection(&calendar, "eachtime-trash", "Trash", "20261208", 2, 8);
     let template = TaskEdit { title: "Put the bins out".into(), notes: "- [x] Yellow bin".into(), estimate: 5, rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
     let template_text = crate::tasks::new_task(&template, "eachtime-bins-out", &TimeZone::UTC, &noon()).unwrap();
     let template_path = list.dir.join("eachtime-bins-out.ics");
     crate::vdir::write_item(&template_path, &template_text).unwrap();
-    let mut with = std::collections::BTreeMap::new();
-    with.insert("template".to_string(), Param::Text("put the BINS out".into()));
-    with.insert("by-day".to_string(), Param::Flag(true));
-    with.insert("from-days".to_string(), Param::Number(1));
-    with.insert("from-time".to_string(), Param::Text("19:00".into()));
-    let rule = Rule {
-        id: "r-bins-out".into(),
-        on: true,
-        when: When { kind: "event".into(), event: "time-comes".into(), conditions: vec![Condition { field: "calendar".into(), test: "is".into(), value: vec![format!("{}/{}", calendar.account, calendar.id)], until: String::new() }], ..When::default() },
-        then: Then { kind: "task".into(), action: "call-template".into(), with },
-        ..Rule::default()
-    };
+    let rule = bins_rule(&calendar);
     let items = items_of(&calendar);
     assert_eq!(items.len(), 2);
     let moment = objects::Moment { now: noon().timestamp().as_second(), today: noon().date(), zone: TimeZone::UTC };
@@ -88,26 +111,58 @@ fn each_collection_day_calls_one_turn_of_the_template() {
     let out = engine(&dir, "desk", rule.clone()).on_items(&items, &kinds_of(&items), &mut memory, &tr);
     assert!(out.problems.is_empty(), "{:?}", out.problems);
     let called: Vec<&str> = out.done.iter().filter(|d| d.act.wrote).map(|d| d.act.act.as_str()).collect();
-    assert_eq!(called, ["called"], "{:?}", out.done.iter().map(|d| (&d.act.act, d.act.wrote)).collect::<Vec<_>>());
-    let uid = super::eachtime::turn_uid("eachtime-bins-out", "day\n2026-12-22");
-    let text = std::fs::read_to_string(list.dir.join(format!("{uid}.ics"))).unwrap();
-    let turn = crate::tasks::task_of_text(&text, &TimeZone::UTC).unwrap();
-    assert_eq!((turn.title.as_str(), turn.start.as_str(), turn.due.as_str()), ("Put the bins out", "2026-12-21T19:00", "2026-12-22T04:00"), "{text}");
-    assert_eq!((turn.template_of.as_str(), turn.tie_from.as_str(), turn.tie_by.as_str(), turn.template()), ("eachtime-bins-out", "-P1D@1900", "START", false));
-    let boxes: Vec<(String, bool)> = crate::checklist::items(&turn.notes).into_iter().map(|i| (i.text, i.mark == crate::checklist::Mark::Open)).collect();
-    assert_eq!(boxes, [("Yellow bin".to_string(), true), ("Recycling".to_string(), true), ("Trash".to_string(), true)], "the template's boxes open, the day's names after");
-    assert_eq!(crate::pairs::appointment_of(&turn).as_deref(), Some("eachtime-recycling"), "tied to the day's first, by its UID");
+    assert_eq!(called, ["called", "called"], "{:?}", out.done.iter().map(|d| (&d.act.act, d.act.wrote)).collect::<Vec<_>>());
+    let turns = turns_in(&list, "eachtime-bins-out");
+    assert_eq!(turns.keys().map(String::as_str).collect::<Vec<_>>(), ["eachtime-recycling", "eachtime-trash"], "one turn for each, tied to its own");
+    for (event, name, due) in [("eachtime-recycling", "Recycling", "2026-12-22T04:00"), ("eachtime-trash", "Trash", "2026-12-22T08:00")] {
+        let (_, turn) = &turns[event];
+        assert_eq!((turn.title.as_str(), turn.start.as_str(), turn.due.as_str()), ("Put the bins out", "2026-12-21T19:00", due), "{event}: done before its own time");
+        assert_eq!((turn.tie_from.as_str(), turn.tie_by.as_str(), turn.template()), ("-P1D@1900", "START", false));
+        let boxes: Vec<(String, bool)> = crate::checklist::items(&turn.notes).into_iter().map(|i| (i.text, i.mark == crate::checklist::Mark::Open)).collect();
+        assert_eq!(boxes, [("Yellow bin".to_string(), true), (name.to_string(), true)], "the template's boxes open, its own name after");
+    }
+    assert_ne!(turns["eachtime-recycling"].1.uid, turns["eachtime-trash"].1.uid);
     assert_eq!(std::fs::read_to_string(&template_path).unwrap(), template_text, "the template untouched");
     // Again, and on the phone reading the desk's record: nothing more.
     assert!(engine(&dir, "desk", rule.clone()).on_items(&items, &kinds_of(&items), &mut memory, &tr).done.iter().all(|d| !d.act.wrote));
     let mut phone = Memory::load(&dir.join("phone.json"));
     assert!(engine(&dir, "phone", rule.clone()).on_items(&items, &kinds_of(&items), &mut phone, &tr).done.iter().all(|d| !d.act.wrote), "once across devices");
-    // Undo takes the turn out while it is as made.
-    let made = out.done.iter().find(|d| d.act.act == "called" && d.act.wrote).unwrap();
+    // Undo of the recycling's turn takes it out alone: the trash's stays, byte for byte.
+    let (recycling_path, recycling) = turns["eachtime-recycling"].clone();
+    let (trash_path, _) = turns["eachtime-trash"].clone();
+    let trash_text = std::fs::read_to_string(&trash_path).unwrap();
+    let made = out.done.iter().find(|d| d.act.act == "called" && d.act.wrote && d.act.result == crate::links::task_uri(&recycling.uid)).unwrap();
     let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
     let lists = list.clone();
     assert!(engine::undo(&made.act, &place, None, &|_: &str| Some(lists.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
-    assert!(!list.dir.join(format!("{uid}.ics")).exists(), "taken out");
+    assert!(!recycling_path.exists(), "its own turn taken out");
+    assert_eq!(std::fs::read_to_string(&trash_path).unwrap(), trash_text, "the other turn untouched");
+    assert_eq!(std::fs::read_to_string(&template_path).unwrap(), template_text, "the template untouched");
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A day an earlier version made one turn for (one per day, tied to its first
+/// time, every name a box) is left as it is: no time of it gets a second task.
+#[test]
+fn a_day_made_whole_by_an_earlier_version_is_left_as_it_is() {
+    let dir = scratch("bins-before");
+    let calendar = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime collections before", None, &["VEVENT"]).unwrap();
+    let list = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime chores before", None, &["VTODO"]).unwrap();
+    collection(&calendar, "eachtime-before-recycling", "Recycling", "20261201", 1, 4);
+    collection(&calendar, "eachtime-before-trash", "Trash", "20261208", 2, 8);
+    let template = TaskEdit { title: "Put the bins out".into(), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
+    crate::vdir::write_item(&list.dir.join("eachtime-bins-out.ics"), &crate::tasks::new_task(&template, "eachtime-bins-out", &TimeZone::UTC, &noon()).unwrap()).unwrap();
+    let whole = super::eachtime::turn_uid("eachtime-bins-out", "day\n2026-12-22");
+    let made_before = TaskEdit { title: "Put the bins out".into(), notes: "- [ ] Recycling\n- [ ] Trash".into(), ..TaskEdit::default() };
+    crate::vdir::write_item(&list.dir.join(format!("{whole}.ics")), &crate::tasks::new_task(&made_before, &whole, &TimeZone::UTC, &noon()).unwrap()).unwrap();
+    let items = items_of(&calendar);
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let out = engine(&dir, "desk", bins_rule(&calendar)).on_items(&items, &kinds_of(&items), &mut memory, &Translator::new("en"));
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    assert!(out.done.iter().all(|d| !d.act.wrote), "{:?}", out.done.iter().map(|d| (&d.act.act, d.act.wrote)).collect::<Vec<_>>());
+    assert_eq!(std::fs::read_dir(&list.dir).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|x| x == "ics")).count(), 2, "the template and the day's one turn");
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_dir_all(&list.dir);
     let _ = std::fs::remove_dir_all(&dir);

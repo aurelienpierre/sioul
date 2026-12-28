@@ -989,8 +989,8 @@ const TASK: TypeDecl = TypeDecl {
             records: &["freed"],
         },
         // « Avant chaque fois » (phase 17): a time of an appointment comes, a template is called for it as a
-        // task of its own, tied to that time with its window (`eachtime`); with `by-day`, one per day for
-        // every appointment the rule's conditions name that day, their names its boxes.
+        // task of its own, tied to that time with its window (`eachtime`), several the same day included;
+        // with `by-day`, its appointment's name a box of its task.
         ActionDecl {
             id: "call-template",
             group: "make",

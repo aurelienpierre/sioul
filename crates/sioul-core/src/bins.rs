@@ -16,9 +16,10 @@
 //!   home, whose undone turn goes by itself once its day is over (`skips`):
 //!   « Sortir les bacs » and « Rentrer les bacs », both marked as the offered
 //!   routine `bins` (`tasks::PRESET`), so that it leaves the offer once taken.
-//! - **Two rules of the person** call them for each collection day
-//!   (`task/call-template`, phase 17, `by-day`): out from an hour the day
-//!   before, by the collection; back from its end, by an hour of that day.
+//! - **Two rules of the person** call them for each collection
+//!   (`task/call-template`, phase 17, `by-day`): one « Sortir les bacs » per
+//!   collection, its bin its box, out from an hour the day before, by the
+//!   collection; back from its end, by an hour of that day.
 //!   They are rules like any other, seen, changed and turned off on the Rules
 //!   page; nothing between the objects is written in code.
 //! - **« Une amende s'applique »** adds one reminder that rings to « Rentrer »,
