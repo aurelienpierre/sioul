@@ -856,7 +856,14 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // This phone keeps the sorting of new mail while its steps run (`sorting`): its claim
     // renewed at each step, before the exchange, so that this step's send carries it.
     crate::sorting::renew(&SORTING, 0);
+    // This phone's beat when its next wake could come past its promise, the others' beats read (`beatlane`).
+    let beat_in = crate::beatlane::phone_step(hours);
     let (reason, names) = reason.split_once(':').unwrap_or((reason, ""));
+    // Another device's beat its sync app brought (`StepService`'s observer of `beats/`): read
+    // with this step's beat above, nothing else; the next step's alarm stays as it was.
+    if reason == "beat" {
+        return serde_json::json!({ "skip": true });
+    }
     // A file the sync app just wrote that the pull brought already: nothing new to read.
     if reason == "folder" && brought_already(&folder, names) {
         return serde_json::json!({ "skip": true });
@@ -1067,6 +1074,8 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     let next = rest_cap(next, now, resting.then(|| crate::hours::mode_now(hours).until.map(|until| until.timestamp().as_second())).flatten());
     // A code may be on its way: the next step within two minutes, while it may.
     let next = if code_expected(unlocked, now, expecting) { next.min(CODE_MAIL_EVERY) } else { next };
+    // Never past this phone's next beat (the sync redesign §2.2): one alarm, the earlier of the two.
+    let next = next.min(beat_in);
     let words = words();
     serde_json::json!({
         "next": next,

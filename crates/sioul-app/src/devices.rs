@@ -186,6 +186,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.reads.insert(sioul_sync::share::SLEEP_READS.to_string(), sioul_sync::share::SLEEP_SHARED);
         // It reads the readings of the body's charge: they travel once every device says so.
         entry.reads.insert(sioul_sync::share::READINGS_READS.to_string(), sioul_sync::share::READINGS_SHARED);
+        // It writes beats (the sync redesign): 2 once its knowing from them decides what is shown.
+        entry.reads.insert(sioul_sync::beats::READS.to_string(), sioul_sync::beats::WRITES);
         // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
         entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.
@@ -403,6 +405,11 @@ fn active_here() -> Option<bool> {
     }
     watch_system();
     active_of(false, sioul_sync::power::kept_session(), PRESSED.load(Ordering::SeqCst), now())
+}
+
+/// Whether a person is at this device now, as its entry and its beat say it (`active_here`).
+pub(crate) fn active_now() -> Option<bool> {
+    active_here()
 }
 
 /// Whether someone is at this device now, for its notices

@@ -275,6 +275,8 @@ pub mod device_kind;
 pub mod device_said;
 pub mod description;
 pub mod doses;
+// Each device's beat, and what the doses know from the beats (the sync redesign, phases 1 and 2).
+pub mod beat;
 pub mod downloads;
 pub mod draftcopies;
 // draftserver: each draft's copy in its account's Drafts folder, for other mail programs (docs/client.md, "Drafts on the server").

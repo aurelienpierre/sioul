@@ -48,3 +48,4 @@ sioul-sync/src/plain.rs	make_place	.mkcol(
 # Inside a folder the person chose: the folders a file's own path goes through, its content, no resource of its own.
 sioul-sync/src/plain.rs	folders_for	.mkcol(
 sioul-sync/src/remote.rs	make_folders	.mkcol(
+sioul-sync/src/beats.rs	send_with	.mkcol(

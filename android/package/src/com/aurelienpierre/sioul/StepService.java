@@ -117,6 +117,8 @@ public final class StepService extends Service
     private Handler worker;
     private PowerManager.WakeLock awake;
     private FileObserver watch;
+    /** The others' beats (`beats/`, the sync redesign): a beat written there brings a read. */
+    private FileObserver beatsWatch;
     private String watched = "";
     private String own = "";
     /** Its text: while this phone screens calls, the calls screened or ringing until when (Rust's `steps::note`). */
@@ -607,6 +609,8 @@ public final class StepService extends Service
             unregisterReceiver(unlocks);
         if (watch != null)
             watch.stopWatching();
+        if (beatsWatch != null)
+            beatsWatch.stopWatching();
         Texts.unwatch(this);
         cancelLater(this);
         if (awake.isHeld())
@@ -1164,6 +1168,9 @@ public final class StepService extends Service
         if (watch != null)
             watch.stopWatching();
         watch = null;
+        if (beatsWatch != null)
+            beatsWatch.stopWatching();
+        beatsWatch = null;
         watched = folder;
         if (folder.isEmpty())
             return;
@@ -1182,6 +1189,19 @@ public final class StepService extends Service
         };
         watch = observer;
         watch.startWatching();
+        // The root's observer sees no file in `beats/` (it is not recursive): one of its own.
+        // Another device's beat written there brings a read of the beats alone, never a whole step.
+        @SuppressWarnings("deprecation")
+        FileObserver beats = new FileObserver(folder + "/beats", FileObserver.CLOSE_WRITE | FileObserver.MOVED_TO) {
+            @Override
+            public void onEvent(int event, String name)
+            {
+                if (othersFile(name, own))
+                    step("beat", SETTLE_MS);
+            }
+        };
+        beatsWatch = beats;
+        beatsWatch.startWatching();
     }
 
     /**

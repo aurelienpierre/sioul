@@ -171,6 +171,7 @@ mod crypto;
 mod dated;
 mod daypage;
 mod desktop;
+mod beatlane;
 mod devicekind;
 mod devices;
 mod dispatch;
@@ -923,6 +924,8 @@ pub fn run() -> i32 {
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
     let hours_opened = hours.clone();
     crate::spawn_named("sioul-app", move || devices::window_opened(&hours_opened));
+    // This device's beat: at once, then on its rhythm (`beatlane`; a phone's background steps beat there).
+    beatlane::start(&hours);
     // With SIOUL_STORE_COUNTS: what the disk was asked through the profile's store, by the code
     // that asked and its thread, said each minute and at the close (`Store::asks_line`).
     if sioul_core::sealed::counting() {
