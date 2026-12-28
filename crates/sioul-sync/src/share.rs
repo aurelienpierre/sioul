@@ -12017,16 +12017,40 @@ fn take_set_asides(sharing: &Sharing, stores: &[Store]) -> Vec<String> {
     problems
 }
 
+/// The few fields of the memory a press asks about, read alone from
+/// `memory.json` (the rest passed over, never built): a press polls them.
+#[derive(Deserialize, Default)]
+struct Retaking {
+    #[serde(default)]
+    computer: String,
+    #[serde(default)]
+    rebuild: BTreeSet<String>,
+    #[serde(default)]
+    retaken: BTreeMap<String, Retaken>,
+}
+
+fn retaking(memory: &Path, computer: &str) -> Retaking {
+    crate::files::read_to_string(memory).ok().and_then(|text| serde_json::from_str::<Retaking>(&text).ok()).filter(|r| r.computer == computer).unwrap_or_default()
+}
+
 /// Whether the sharing writes `file` again from every device's records at
 /// its next exchange (`Memory::rebuild`), as its memory says on the disk.
 pub fn rebuild_pending(memory: &Path, computer: &str, file: &str) -> bool {
-    Memory::read_all(memory, computer).rebuild.contains(file)
+    retaking(memory, computer).rebuild.contains(file)
 }
 
 /// When `file` was last set aside here and when the exchange that rebuilt it
 /// ran (`Memory::retaken`), as the memory says on the disk.
 pub fn retaken(memory: &Path, computer: &str, file: &str) -> Option<Retaken> {
-    Memory::read_all(memory, computer).retaken.get(file).copied()
+    retaking(memory, computer).retaken.get(file).copied()
+}
+
+/// Whether an Undo of a press made at `pressed_at` (milliseconds) may still
+/// run over the days' file: not when the file was set aside after the press
+/// (its « before » describes a day that no longer stands), nor when the press
+/// ran while the rebuild was pending (format-4 design §6.2, F-4).
+pub fn undo_stands(retaken: Option<Retaken>, pressed_at: i64) -> bool {
+    retaken.is_none_or(|r| pressed_at >= r.set_aside_at && r.rebuilt_at > 0 && pressed_at >= r.rebuilt_at)
 }
 
 /// Of the changes to the days' file, those of a day that would not read as
@@ -13663,6 +13687,20 @@ mod tests {
         }
         assert!(original_rules("config/config.toml#topic").is_some_and(|rules| std::ptr::eq(rules, &CONFIG_RULES)));
         assert!(original_rules("data/health-days.toml#2027-01-04").is_none(), "only the settings restate whole lists");
+    }
+
+    /// Format-4 design F-4: an Undo of a press made before the days' file was set aside, or
+    /// while it was being taken back, is too late; one made after the rebuild, or with no
+    /// set-aside at all, stands.
+    #[test]
+    fn an_undo_from_before_a_set_aside_or_during_its_rebuild_is_too_late() {
+        assert!(undo_stands(None, 5), "no set-aside: it stands");
+        let pending = Retaken { set_aside_at: 100, rebuilt_at: 0 };
+        assert!(!undo_stands(Some(pending), 50), "pressed before the set-aside");
+        assert!(!undo_stands(Some(pending), 150), "pressed while the rebuild waits");
+        let rebuilt = Retaken { set_aside_at: 100, rebuilt_at: 200 };
+        assert!(!undo_stands(Some(rebuilt), 50) && !undo_stands(Some(rebuilt), 150), "before the rebuild");
+        assert!(undo_stands(Some(rebuilt), 200) && undo_stands(Some(rebuilt), 900), "after it");
     }
 
     /// Review 60 R60-5: a list kept apart (`Keyed::apart`, `by_own_ids`) names an element by its

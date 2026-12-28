@@ -634,10 +634,10 @@ impl Days {
     /// then, never over a copy read earlier. Returns what `change` returns.
     pub fn change_file<R>(path: &Path, today: Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
         crate::filelock::with_lock(path, || {
-            // A file there that does not read (a hand edit cut short): kept aside whole, byte for
-            // byte (`.broken-<time>`), then the change written over an empty one, as before the
-            // audit of 24 December 2026: nothing lost, and no press of a meal or a nap refused for
-            // good (review 40 R40-3). Refused only when it cannot even be set aside.
+            // A file there that does not read (a hand edit cut short): refused, never moved nor
+            // written over (`to_change`). A press of the person sets it aside through the sharing
+            // first, which writes it again from every device's records (the window's
+            // `health::days_change`, format-4 design §6); Sioul's background writers skip.
             let mut days = Days::to_change(path, crate::filelock::load_to_write(path))?;
             let before = days.clone();
             let out = change(&mut days);
@@ -654,23 +654,20 @@ impl Days {
     }
 
     /// The days a change is set over (`change_file`, under the file's lock), from the file's
-    /// first strict read (`first`). A file that does not read is moved aside whole and the
-    /// change set over an empty one. One that was not moved (it read on the second try, the
-    /// first failing for a passing reason, or it holds white space alone) is read again and
-    /// the change set over what it holds, never over an empty one with no copy kept (review 41
-    /// R41-2: every other day's changes would have gone, then gone on every device).
+    /// first strict read (`first`). One whose first read failed for a passing reason is read
+    /// again; one of white space alone is no days. A file that does not read is refused
+    /// (`filelock::read_to_write`'s « does not read … nothing was written »), never moved nor
+    /// written over: moved here, with nothing said to the sharing, every other day would read
+    /// as taken out, on every device (review 41 R41-2, format-4 design §6.1).
     fn to_change(path: &Path, first: Result<Days, String>) -> Result<Days, String> {
         let why = match first {
             Ok(days) => return Ok(days),
             Err(why) => why,
         };
-        match crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml)? {
-            Some(_) => Ok(Days::default()),
-            None => crate::filelock::load_to_write(path).or_else(|again| {
-                let blank = crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty());
-                if blank { Ok(Days::default()) } else { Err(format!("{again} (first: {why})")) }
-            }),
-        }
+        crate::filelock::load_to_write(path).or_else(|again| {
+            let blank = crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty());
+            if blank { Ok(Days::default()) } else { Err(format!("{again} (first: {why})")) }
+        })
     }
 
     /// Written next to its place, then moved: never half a file. Yours alone.
@@ -2799,19 +2796,10 @@ mod tests {
         std::fs::write(&path, "[2026-10-07\n").unwrap();
         assert_eq!(Days::load(&path), Days::default());
         assert!(dir.join("health-days.toml.unreadable").exists());
-        // A meal's press over it (review 40 R40-3): the broken file kept aside whole, byte for byte,
-        // then the change written: nothing lost, the press not refused.
-        let broken = b"[2026-10-07\n";
-        let aside = || -> Vec<PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
-        assert!(aside().is_empty());
-        let pressed = Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into()));
-        assert!(pressed.is_ok(), "{pressed:?}");
-        assert_eq!(aside().len(), 1, "kept aside once");
-        assert_eq!(std::fs::read(&aside()[0]).unwrap(), broken, "byte for byte");
-        assert_eq!(Days::load(&path).get(day("2026-10-07"), "meal:1").map(|b| b.at.as_str()), Some("12:00"), "the press written");
-        // Its Undo, the next press: as on any file.
-        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:30".into())).is_ok());
-        assert_eq!(aside().len(), 1, "nothing more set aside");
+        // A change over it is refused, the file left byte for byte and never moved: a press sets it
+        // aside through the sharing first (`a_days_file_that_does_not_read_is_refused_never_moved`).
+        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"[2026-10-07\n");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2842,6 +2830,30 @@ mod tests {
         // White space alone: the press set over an empty file, as before.
         std::fs::write(&path, "\n  \n").unwrap();
         assert_eq!(Days::to_change(&path, Err("a read that failed once".into())).unwrap(), Days::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format-4 design §6.1: a change over a days' file that does not read is refused, said as
+    /// « does not read … nothing was written »; the file stays byte for byte where it is, and no
+    /// `.broken-` copy is made (only the sharing's set-aside moves it, its memory marked first).
+    #[test]
+    fn a_days_file_that_does_not_read_is_refused_never_moved() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        for broken in [&b"[2026-10-07\n"[..], &b"not-a-date = 1\n"[..], &b"[2026-10-07.\"meal:1\"]\nat = 1330\n"[..]] {
+            std::fs::write(&path, broken).unwrap();
+            let pressed = Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into()));
+            let why = pressed.expect_err("refused");
+            assert!(why.contains("nothing was written") || why.contains("does not read"), "said as a refused write: {why}");
+            assert_eq!(std::fs::read(&path).unwrap(), broken, "byte for byte");
+            let moved = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().contains(".broken-")).count();
+            assert_eq!(moved, 0, "never moved");
+        }
+        // White space alone: no days, the change written.
+        std::fs::write(&path, "\n").unwrap();
+        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

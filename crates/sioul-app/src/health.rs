@@ -4753,6 +4753,42 @@ pub(crate) fn change_need(hours: &crate::hours::Hours, edit: &str) -> String {
     }
 }
 
+/// How long a press that takes a value back waits for the exchange that writes
+/// the days again from every device's records, before it says « coming back ».
+const TAKE_BACK_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// The days' file changed by a press of the person or its Undo, as
+/// `Days::change_file` changes it, through the route of a file that does not
+/// read (format-4 design §6.2): set aside and written again from every
+/// device's records (`share::set_aside_days`), the press then written over the
+/// fresh file; when the set-aside is left to the next exchange, « Your days are
+/// coming back… » and nothing written. A press that takes a value back
+/// (`takes_back`: « As usual », an Undo) waits for the exchange that writes the
+/// days again, then runs over the day taken back, never over an empty one.
+/// Never on the window's thread (`backend::days_job`, `mail::back_on_its_thread`).
+/// Sioul's background writers use `Days::change_file` itself, which refuses
+/// such a file: they skip, and move nothing.
+pub(crate) fn days_change<R>(path: &std::path::Path, today: Date, takes_back: bool, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+    if !Days::reads(path) && matches!(crate::share::set_aside_days(path)?, sioul_sync::share::SetAside::Asked) {
+        return Err(tr().text("days-coming-back", None));
+    }
+    if takes_back && path == Days::default_path() && !crate::share::wait_days_rebuilt(TAKE_BACK_WAIT) {
+        return Err(tr().text("days-coming-back", None));
+    }
+    Days::change_file(path, today, change)
+}
+
+/// An Undo's write of the days' file (`days_change`, taking a value back),
+/// refused « too late » when the file was set aside after its press, or the
+/// press ran while the days were being taken back: its « before » describes a
+/// day that no longer stands (format-4 design F-4, `share::undo_stands`).
+fn days_undo<R>(pressed_at: i64, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+    if !crate::share::days_undo_stands(pressed_at) {
+        return Err(tr().text("undo-too-late", None));
+    }
+    days_change(&Days::default_path(), Zoned::now().date(), true, change)
+}
+
 fn change_day(hours: &crate::hours::Hours, date: &str, edit: &DayEdit) -> String {
     match change_day_seen(hours, date, edit) {
         Ok((date, was, wrote)) => {
@@ -4787,7 +4823,9 @@ fn change_day_seen_at(hours: &crate::hours::Hours, date: &str, edit: &DayEdit, n
     };
     let Some(date) = date else { return Err(tr().text("need-times-wrong", None)) };
     let held = held_on(date, &now);
-    let (changed, was, wrote) = Days::change_file(&Days::default_path(), now.date(), |days| {
+    // « As usual », « Turn on » and the notices again take a value back: over the day taken back.
+    let takes_back = matches!(edit.action.as_str(), "usual" | "on" | "loud");
+    let (changed, was, wrote) = days_change(&Days::default_path(), now.date(), takes_back, |days| {
         let was = days.get(date, &edit.key).cloned();
         let changed = needs.change_day(days, date, edit, &now, &held);
         (changed, was, days.get(date, &edit.key).cloned())
@@ -4832,6 +4870,7 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
     // The night's bedtime or waking dragged: the record too, on its own thread; its Undo waits for
     // that write, then takes the record back with the day (review 92 R92-7).
     let recorded = std::sync::Mutex::new(crate::sleepnoted::said_later(date, &key, was.clone(), wrote.clone()));
+    let pressed_at = now.timestamp().as_millisecond();
     let after = days();
     // Said as the day has it now: its name, where it went ("Lunch moved to 13:30 today.").
     let line = blocks_now(&load().needs, &after, date, &now).iter().find(|k| k.key == key).map(|k| moved_line(k, date, was.as_ref(), wrote.as_ref(), &now)).unwrap_or_else(|| tr().text("drag-done-plain", None));
@@ -4840,7 +4879,7 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
         let (key, was, wrote) = (key.clone(), was.clone(), wrote.clone());
         // The wait, the day put back and the record after it, all off the window's thread: the
         // record's write holds the year file's lock, which an exchange takes too (review 92 R92-16).
-        crate::mail::back_on_its_thread(qt, shared, "sleep-noted", move |qt, shared| drag_put_back(qt, shared, write, date, &key, was.as_ref(), wrote.as_ref()))
+        crate::mail::back_on_its_thread(qt, shared, "sleep-noted", move |qt, shared| drag_put_back(qt, shared, write, date, &key, was.as_ref(), wrote.as_ref(), pressed_at))
     });
     String::new()
 }
@@ -4850,9 +4889,10 @@ pub(crate) fn drag_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
 /// back (`undo_drag`), then the record's entry put back while it still holds what the drag
 /// wrote (`sleepnoted::said_back`: a newer statement stays; review 94 R94-4); the plan and
 /// the page made again. What went wrong, else "".
-fn drag_put_back(qt: &QtThread, shared: &Arc<Shared>, write: Option<std::thread::JoinHandle<Option<sioul_core::sleep::Done>>>, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> String {
+#[allow(clippy::too_many_arguments)]
+fn drag_put_back(qt: &QtThread, shared: &Arc<Shared>, write: Option<std::thread::JoinHandle<Option<sioul_core::sleep::Done>>>, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>, pressed_at: i64) -> String {
     let done = write.and_then(|write| write.join().ok().flatten());
-    let mut problem = undo_drag(&shared.hours, date, key, was, wrote);
+    let mut problem = undo_drag(&shared.hours, date, key, was, wrote, pressed_at);
     if problem.is_empty() {
         problem = crate::sleepnoted::said_back(done.as_ref());
     }
@@ -4907,6 +4947,7 @@ pub(crate) fn had_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Strin
         Err(problem) => return problem,
     };
     let given = mark_given(&asked.key, &now);
+    let pressed_at = now.timestamp().as_millisecond();
     let after = days();
     let zone = now.time_zone().clone();
     let line = blocks_now(&load().needs, &after, date, &now).iter().find(|k| k.key == asked.key).map(|k| say("need-had", &[("what", name_of(k)), ("time", clock(k.at, &zone))])).unwrap_or_else(|| tr().text("drag-done-plain", None));
@@ -4915,7 +4956,7 @@ pub(crate) fn had_need(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Strin
         let (key, given, was, wrote) = (key.clone(), given.clone(), was.clone(), wrote.clone());
         // The days' file and the notices' marks written on a thread of their own, never the window's (format-4 design F-3, R-2).
         crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
-            let problem = if wrote == was { String::new() } else { undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref()) };
+            let problem = if wrote == was { String::new() } else { undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref(), pressed_at) };
             unmark_given(&key, &given);
             crate::work::show_work(qt, shared);
             show_health(qt, shared);
@@ -4987,7 +5028,8 @@ pub(crate) fn every_day(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
         Ok(None) => return String::new(),
         Err(e) => return e,
     };
-    let cleared = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
+    let pressed_at = jiff::Timestamp::now().as_millisecond();
+    let cleared = days_change(&Days::default_path(), Zoned::now().date(), true, |days| {
         let was = days.get(date, &key).cloned();
         days.change(date, &key, |b| {
             b.at.clear();
@@ -5019,7 +5061,7 @@ pub(crate) fn every_day(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
                 }
                 Ok(())
             });
-            let day = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref());
+            let day = undo_drag(&shared.hours, date, &key, was.as_ref(), wrote.as_ref(), pressed_at);
             crate::work::show_work(qt, shared);
             show_health(qt, shared);
             usual.err().unwrap_or(day)
@@ -5077,7 +5119,7 @@ fn problem_said(problem: DayProblem, action: &str) -> String {
 /// put back, each with its change before and after, or what went wrong.
 fn eat_now_written(path: &std::path::Path, needs: &Needs, asked: &str, pressed: Option<&MealPressed>, now: &Zoned, held: &[(i64, i64)]) -> Result<(MealPressed, Option<MealPressed>), String> {
     let date = now.date();
-    Days::change_file(path, date, |days: &mut Days| -> Result<(MealPressed, Option<MealPressed>), String> {
+    days_change(path, date, false, |days: &mut Days| -> Result<(MealPressed, Option<MealPressed>), String> {
         // The meal that gives way, as it was before, and as it was put back.
         let mut replaced: Option<(String, Option<sioul_core::needs::DayBlock>)> = None;
         let mut put_back = |days: &mut Days, other: &str| {
@@ -5097,7 +5139,7 @@ fn eat_now_written(path: &std::path::Path, needs: &Needs, asked: &str, pressed: 
 /// after, or what went wrong.
 fn finished_written(path: &std::path::Path, needs: &Needs, now: &Zoned, held: &[(i64, i64)]) -> Result<MealPressed, String> {
     let date = now.date();
-    Days::change_file(path, date, |days: &mut Days| -> Result<MealPressed, String> {
+    days_change(path, date, false, |days: &mut Days| -> Result<MealPressed, String> {
         let before = days.clone();
         let key = needs.done_eating(days, now, held).map_err(|problem| problem_said(problem, "finished"))?;
         Ok(MealPressed { date, key: key.clone(), was: before.get(date, &key).cloned(), wrote: days.get(date, &key).cloned() })
@@ -5124,6 +5166,7 @@ pub(crate) fn eat_now(qt: &QtThread, shared: &Arc<Shared>, asked: &str) -> Strin
         *kept = Some(press.clone());
     }
     let zone = now.time_zone().clone();
+    let pressed_at = now.timestamp().as_millisecond();
     let line = blocks_now(&load().needs, &days(), press.date, &now).iter().find(|k| k.key == press.key).map(|k| say("meal-started", &[("name", name_of(k)), ("until", clock(k.end, &zone))])).unwrap_or_else(|| tr().text("drag-done-plain", None));
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         if let Ok(mut kept) = shared.meal_pressed.lock() {
@@ -5132,7 +5175,7 @@ pub(crate) fn eat_now(qt: &QtThread, shared: &Arc<Shared>, asked: &str) -> Strin
         let (press, replaced) = (press.clone(), replaced.clone());
         // The day put back off the window's thread (review 92 R92-16).
         crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
-            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
+            let back = days_undo(pressed_at, |days| {
                 let mut back = put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
                 if let Some(other) = replaced.as_ref() {
                     back |= put_back_whole(days, other.date, &other.key, other.was.as_ref(), other.wrote.as_ref());
@@ -5167,10 +5210,11 @@ pub(crate) fn done_eating(qt: &QtThread, shared: &Arc<Shared>) -> String {
     };
     let name = blocks_now(&load().needs, &days(), ended.date, &now).iter().find(|k| k.key == ended.key).map(name_of).unwrap_or_default();
     let line = say("meal-ended", &[("name", name), ("time", clock(now.timestamp().as_second(), now.time_zone()))]);
+    let pressed_at = now.timestamp().as_millisecond();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         let ended = ended.clone();
         crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
-            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, ended.date, &ended.key, ended.was.as_ref(), ended.wrote.as_ref()));
+            let back = days_undo(pressed_at, |days| put_back_whole(days, ended.date, &ended.key, ended.was.as_ref(), ended.wrote.as_ref()));
             meal_said(qt, shared);
             put_back_said(back)
         })
@@ -5229,7 +5273,7 @@ fn statement_edit(action: &str, key: &str, today: &[Kept], stamp: i64) -> Option
 /// press, its day (the night's own for the night: `Needs::night_to_bed`,
 /// `Needs::night_to_end`) and that day's change before and after, or what went wrong.
 fn statement_written(path: &std::path::Path, needs: &Needs, edit: &DayEdit, now: &Zoned, held: &[(i64, i64)]) -> Result<MealPressed, String> {
-    Days::change_file(path, now.date(), |days: &mut Days| -> Result<MealPressed, String> {
+    days_change(path, now.date(), false, |days: &mut Days| -> Result<MealPressed, String> {
         let on = match edit.action.as_str() {
             "down" => needs.night_to_bed(now, days),
             "up" => needs.night_to_end(now, days),
@@ -5260,6 +5304,7 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
     // The night or the nap said: the record of sleep, right after the days' file, on this thread.
     let noted = crate::sleepnoted::said(press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
     let line = statement_line(&needs, &days(), &press, &now);
+    let pressed_at = now.timestamp().as_millisecond();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         if let Ok(mut kept) = shared.meal_pressed.lock() {
             *kept = None;
@@ -5267,7 +5312,7 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
         let (press, noted) = (press.clone(), noted.clone());
         // The day, then the record, put back off the window's thread (review 92 R92-16).
         crate::mail::back_on_its_thread(qt, shared, "needs-undo", move |qt, shared| {
-            let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
+            let back = days_undo(pressed_at, |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref()));
             // The record's entry put back only while it holds what the statement wrote (review 94 R94-4).
             let record = if matches!(back, Ok(true)) { crate::sleepnoted::said_back(noted.as_ref()) } else { String::new() };
             meal_said(qt, shared);
@@ -5307,7 +5352,7 @@ pub(crate) fn statement_away(action: &str, key: &str, now: &Zoned) -> Result<(),
 /// what the statements write of it today (its time, `taken`, `quiet`, `off`, `down`, `up`),
 /// never its other changes (as the agents' `take_back`, review 35 R35-8). The record follows.
 fn taken_back_away(path: &std::path::Path, needs: &Needs, key: &str, now: &Zoned) -> Result<(), String> {
-    let (date, block, was, wrote) = Days::change_file(path, now.date(), |days| -> Result<_, String> {
+    let (date, block, was, wrote) = days_change(path, now.date(), true, |days| -> Result<_, String> {
         let (date, block) = if key.is_empty() || key == "sleep" {
             (needs.night_to_end(now, days).or_else(|| needs.night_to_bed(now, days)).ok_or_else(|| tr().text("undo-too-late", None))?, "sleep".to_string())
         } else {
@@ -5334,7 +5379,7 @@ fn taken_back_away(path: &std::path::Path, needs: &Needs, key: &str, now: &Zoned
 fn take_back(shared: &Arc<Shared>) -> String {
     let pressed = shared.meal_pressed.lock().ok().and_then(|mut p| p.take());
     let Some(press) = pressed else { return tr().text("undo-too-late", None) };
-    match Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref())) {
+    match days_change(&Days::default_path(), Zoned::now().date(), true, |days| put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref())) {
         Ok(true) => {
             // The record follows the day back: the times it said, as they were before.
             crate::sleepnoted::said(press.date, &press.key, press.wrote.as_ref(), press.was.as_ref());
@@ -5484,9 +5529,9 @@ fn meal_moment_of(needs: &Needs, days: &Days, kept: &[Kept], now: &Zoned) -> ser
 /// the file holds them now, under its lock, which the sharing takes too; a
 /// field changed since stays (`Days::put_back`). Nothing left to put back:
 /// "too late". Returns what went wrong, else "".
-fn undo_drag(hours: &crate::hours::Hours, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> String {
+fn undo_drag(hours: &crate::hours::Hours, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>, pressed_at: i64) -> String {
     let _ = days();
-    let problem = match Days::change_file(&Days::default_path(), Zoned::now().date(), |days| days.put_back(date, key, was, wrote)) {
+    let problem = match days_undo(pressed_at, |days| days.put_back(date, key, was, wrote)) {
         Ok(true) => String::new(),
         Ok(false) => tr().text("undo-too-late", None),
         Err(e) => e,
@@ -5590,8 +5635,8 @@ pub(crate) fn save_needs(hours: &crate::hours::Hours, edit: &str, shown: &str) -
     if meal.is_none() && nap.is_none() {
         return String::new();
     }
-    // A meal or a nap taken out: the days' changes of those after it move up a place.
-    Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
+    // A meal or a nap taken out: the days' changes of those after it move up a place, over the days taken back.
+    days_change(&Days::default_path(), Zoned::now().date(), true, |days| {
         if let Some(at) = meal {
             days.removed_usual("meal", at);
         }
@@ -9687,7 +9732,7 @@ mod tests {
         assert!(join < day && day < record, "the record's write waited for, the day put back, then the record");
         for name in ["pub(crate) fn eat_now(", "pub(crate) fn done_eating(", "fn need_written_said("] {
             let undo = body(name).split("offer_back(").nth(1).unwrap().to_string();
-            let (thread, write) = (undo.find("back_on_its_thread(").expect(name), undo.find("Days::change_file(").expect(name));
+            let (thread, write) = (undo.find("back_on_its_thread(").expect(name), undo.find("days_undo(").expect(name));
             assert!(thread < write, "{name}: the day put back on the Undo's own thread");
         }
         let helper = include_str!("mail.rs").split("pub(crate) fn back_on_its_thread(").nth(1).unwrap().split("\n}\n").next().unwrap();
@@ -9698,6 +9743,53 @@ mod tests {
         // Each put-back of the record compares (review 94 R94-4): only `put_back_if`, never an unconditional one.
         let record = include_str!("sleepnoted.rs").split("#[cfg(test)]").next().unwrap();
         assert!(record.contains("sleep::put_back_if(") && !record.contains("sleep::put_back_in("), "the record's Undos compare");
+    }
+
+    /// Format-4 design §6.2: a meal's press over a days' file that does not read, at a place no
+    /// sharing carries (`share::set_aside_days` then only moves it), goes through: the broken
+    /// file kept aside whole, byte for byte, the press written over a fresh one; the next press
+    /// as on any file.
+    #[test]
+    fn a_meal_press_over_a_days_file_that_does_not_read_goes_through() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-press-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        let broken = b"[2026-10-07\n";
+        std::fs::write(&path, broken).unwrap();
+        let day = jiff::civil::date(2026, 10, 7);
+        let aside = || -> Vec<std::path::PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
+        let pressed = days_change(&path, day, false, |days| days.change(day, "meal:1", |b| b.at = "12:00".into()));
+        assert!(pressed.is_ok(), "{pressed:?}");
+        assert_eq!(aside().len(), 1, "kept aside once");
+        assert_eq!(std::fs::read(&aside()[0]).unwrap(), broken, "byte for byte");
+        assert_eq!(Days::load(&path).get(day, "meal:1").map(|b| b.at.clone()).as_deref(), Some("12:00"), "the press written");
+        assert!(days_change(&path, day, true, |days| days.change(day, "meal:1", |b| b.at = "12:30".into())).is_ok(), "the next press, a take-back too");
+        assert_eq!(aside().len(), 1, "nothing more set aside");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format-4 design §6.2: Sioul's background writers (`told_once`; the `days()` move of
+    /// today's older shifts takes the same `Days::change_file`) over a days' file that does not
+    /// read are refused quietly: the file left byte for byte, nothing moved, no lock of the
+    /// sharing taken.
+    #[test]
+    fn background_writers_never_move_a_days_file_that_does_not_read() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-background-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        std::fs::write(&path, "[2026-10-07\n").unwrap();
+        assert!(!told_once(&path, jiff::civil::date(2026, 10, 7), "meal:1"), "refused quietly");
+        assert_eq!(std::fs::read(&path).unwrap(), b"[2026-10-07\n");
+        let moved = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().contains(".broken-")).count();
+        assert_eq!(moved, 0, "never moved");
+        let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        for name in ["fn told_once(", "pub(crate) fn days() -> Days {"] {
+            let body = source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap();
+            assert!(!body.contains("days_change(") && !body.contains("set_aside_days(") && !body.contains("BUSY"), "{name}: never the route of a press");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Format-4 design F-3, R-2: no press that writes the days' file, and no Undo of one,
@@ -9723,7 +9815,7 @@ mod tests {
             // The closure given to `offer_back`, to the end of its statement.
             let closure = undo.split("\n    });\n").next().unwrap();
             let thread = closure.find("back_on_its_thread(");
-            for write in ["Days::change_file(", "undo_drag(", "days_change(", "put_back_whole(", "change_health("] {
+            for write in ["Days::change_file(", "undo_drag(", "days_change(", "days_undo(", "put_back_whole(", "change_health("] {
                 if let Some(at) = closure.find(write) {
                     assert!(thread.is_some_and(|t| t < at), "an Undo writes `{write}` on the window's thread: {closure}");
                 }

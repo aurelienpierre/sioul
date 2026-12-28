@@ -2542,6 +2542,65 @@ pub(crate) fn rebuild_dose_reminders<T>(then: impl FnOnce() -> T) -> Result<T, S
     rebuild_then(&["state/health-reminders.toml"], then)
 }
 
+/// How long a press waits for this Sioul's exchange running, then for the
+/// exchanges' lock, before it leaves the set-aside of the days' file to the
+/// next exchange (`share::SetAside::Asked`).
+pub(crate) const SET_ASIDE_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The days' file at `path`, which does not read, set aside and written again
+/// from every device's records (`share::set_aside_and_rebuild`), for a press
+/// of the person or « Take them from your other devices »: on the caller's own
+/// thread, never the window's; `BUSY` and the exchanges' lock tried for
+/// `SET_ASIDE_WAIT` at most (`busy_within`), never waited for without end; past
+/// it, asked of the next exchange. Not this device's days' file, or the health
+/// part not shared here: only moved. After a move an exchange is asked at once,
+/// so that the rest comes back within the minute.
+pub(crate) fn set_aside_days(path: &std::path::Path) -> Result<share::SetAside, String> {
+    let here = here();
+    let shared = here.folder_path().is_some() && here.shares("health", &load_config()) && path == sioul_core::needs::Days::default_path();
+    let (reads, set_aside) = (|| sioul_core::needs::Days::reads(path), || sioul_core::needs::Days::set_aside(path));
+    let busy = if shared { busy_within(Some(SET_ASIDE_WAIT)) } else { None };
+    // This Sioul's exchange still running: the lock is not tried long, and the next exchange does it first.
+    let wait = if shared && busy.is_none() { std::time::Duration::ZERO } else { SET_ASIDE_WAIT };
+    let done = share::set_aside_and_rebuild(&memory_path(), &here.id, share::DAYS, shared, reads, set_aside, Some(wait));
+    drop(busy);
+    if shared && matches!(done, Ok(share::SetAside::Moved(_) | share::SetAside::Asked)) {
+        ask_exchange();
+    }
+    done
+}
+
+/// Whether the days' file waits for the exchange that writes it again from
+/// every device's records (`share::rebuild_pending`); asked for, and waited
+/// for at most `most` (a press that takes a value back runs over the rebuilt
+/// day, format-4 design F-4). True at once when nothing waits.
+pub(crate) fn wait_days_rebuilt(most: std::time::Duration) -> bool {
+    let here = here();
+    let until = std::time::Instant::now() + most;
+    loop {
+        if !share::rebuild_pending(&memory_path(), &here.id, share::DAYS) {
+            return true;
+        }
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        ask_exchange();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Whether the Undo of a press made at `pressed_at` (milliseconds) may still
+/// run over the days' file (`share::undo_stands`): not after a set-aside that
+/// came later, nor for a press made while the days were being taken back.
+pub(crate) fn days_undo_stands(pressed_at: i64) -> bool {
+    share::undo_stands(share::retaken(&memory_path(), &here().id, share::DAYS), pressed_at)
+}
+
+/// An exchange wanted soon, from any thread, once the window's worker runs (`exchange`).
+pub(crate) fn ask_exchange() {
+    want(|soon, now| soon.ask(now));
+}
+
 fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String> {
     let here = share::Here::load(&state_dir());
     let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

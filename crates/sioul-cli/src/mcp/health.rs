@@ -102,6 +102,31 @@ fn held_today(now: &jiff::Zoned) -> Vec<(i64, i64)> {
     sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0)
 }
 
+/// How long an agent's change of the days waits for the exchanges' lock before
+/// it leaves the set-aside to the next exchange (as the window's presses).
+const SET_ASIDE_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The days' file changed as the window's presses change it (`health::days_change`
+/// there; format-4 design §6.2): one that does not read is set aside and written
+/// again from every device's records first (`share::set_aside_and_rebuild`, under
+/// the exchanges' lock), the change then written over the fresh file; the lock
+/// not had in time, it is asked of the next exchange and nothing is written.
+/// Another path than this device's days' file, or the health part not shared
+/// here: the file only moved.
+pub(super) fn days_change<R>(config: &sioul_core::config::Config, path: &std::path::Path, today: jiff::civil::Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
+    if !Days::reads(path) {
+        let state = sioul_core::config::state_dir();
+        let here = sioul_sync::share::Here::load(&state);
+        let shared = here.folder_path().is_some() && here.shares("health", config) && path == Days::default_path();
+        let memory = state.join("share").join("memory.json");
+        let done = sioul_sync::share::set_aside_and_rebuild(&memory, &here.id, sioul_sync::share::DAYS, shared, || Days::reads(path), || Days::set_aside(path), Some(SET_ASIDE_WAIT))?;
+        if done == sioul_sync::share::SetAside::Asked {
+            return Err("The days' file does not read here: Sioul takes it back from the other devices at the next exchange. Nothing was changed; try again in a moment.".into());
+        }
+    }
+    Days::change_file(path, today, change)
+}
+
 /// One of `NEED_ACTIONS` written in the days' file (`path`) at `now`: the
 /// sentence said in the window, none when nothing changed.
 #[allow(clippy::too_many_arguments)]
@@ -120,7 +145,7 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
     let before_days = crate::files::read_to_string(path).ok();
     let days_before = Days::load(path);
     let wrote = (|| -> Result<(), String> {
-            Days::change_file(path, now.date(), |days| -> Result<(), String> {
+            days_change(&s.config, path, now.date(), |days| -> Result<(), String> {
                 let today = needs.blocks_of(now.date(), now.time_zone(), days, &|_| 0);
                 let nap_going = today.iter().find(|k| k.kind == "nap" && k.taken && k.at <= stamp && stamp < k.end).map(|k| k.key.clone());
                 let night = |down: bool| if down { needs.night_to_bed(now, days) } else { needs.night_to_end(now, days) };
@@ -232,7 +257,7 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let record = sioul_core::sleep::folder();
     let years = record_years(&record, &[date.yesterday().unwrap_or(date), date]);
     let before_days = crate::files::read_to_string(&path).ok();
-    let seen = Days::change_file(&path, now.date(), |days| {
+    let seen = days_change(&s.config, &path, now.date(), |days| {
         let before = days.clone();
         needs.change_day(days, date, &edit, &now, &held).map(|()| (before, days.clone()))
     })?

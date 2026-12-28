@@ -5204,6 +5204,7 @@ share-other-line = Une ligne des enregistrements d’un autre appareil n’a pas
 share-unreadable = { $file } n’a pas pu être lu : ce qui est venu pour lui attend qu’il puisse l’être.
 share-days-unreadable = Vos repas, siestes et nuits de chaque jour ne se lisent pas ici : vos autres appareils les gardent.
 share-days-refused = Le changement d’une journée venu d’un autre appareil ne se lit pas ici : il attend qu’on mette Sioul à jour là-bas ou ici.
+days-coming-back = Vos journées reviennent de vos autres appareils : réessayez dans un instant.
 share-key-missing = Tapez à nouveau la phrase de passe sur cet appareil : le trousseau ne la garde plus.
 share-not-shared = Pas partagé : la disposition des pages sur cet écran, les dossiers où chaque appareil garde ses fichiers, les notifications du navigateur de cet appareil, vos propres clés PGP (copiez-les à la main), les caches.
 share-found = Déjà partagé par vos autres appareils (choisissez-en un) :

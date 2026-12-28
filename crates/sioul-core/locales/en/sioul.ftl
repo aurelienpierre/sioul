@@ -5177,6 +5177,7 @@ share-other-line = A line of another device's records could not be read here: wh
 share-unreadable = { $file } could not be read: what came for it waits until it can be.
 share-days-unreadable = Your meals, naps and nights of each day do not read here: your other devices keep them.
 share-days-refused = A day's change from another device does not read here: it waits until Sioul is updated there or here.
+days-coming-back = Your days are coming back from your other devices: try again in a moment.
 share-key-missing = Type the passphrase again on this device: the keyring no longer holds it.
 share-not-shared = Not shared: how pages are laid out on this screen, the folders each device keeps its files in, this device's browser notices, your own PGP keys (copy them by hand), caches.
 share-found = Already shared by your other devices (pick one):
