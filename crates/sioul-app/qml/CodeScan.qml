@@ -277,33 +277,6 @@ SafeDialog {
                 }
             }
         }
-        Flow {
-            visible: scan.codes.length > 0
-            Layout.fillWidth: true
-            spacing: 6
-
-            Button {
-                objectName: "codeUse"
-                text: scan.sioul.text("supplies-code-use")
-                highlighted: true
-                onClicked: scan.use(false)
-            }
-            Button {
-                objectName: "codeLookUp"
-                visible: scan.chosenCode !== null && scan.chosenCode.can_look_up === true
-                text: scan.sioul.text("supplies-code-look-up")
-                ToolTip.visible: hovered
-                ToolTip.delay: 300
-                ToolTip.text: scan.sioul.text("supplies-look-up-help")
-                onClicked: scan.use(true)
-            }
-            Button {
-                objectName: "codeAgain"
-                flat: true
-                text: scan.sioul.text("supplies-code-again")
-                onClicked: scan.again()
-            }
-        }
         // An image being read: a large photo takes a moment.
         BusyIndicator {
             objectName: "codeReading"
@@ -324,8 +297,29 @@ SafeDialog {
     footer: DialogFoot {
         sioul: scan.sioul
         theme: scan.theme
+        // The code found: used at once, or looked up, or read again (review 96 R96-2).
+        mainName: "codeUse"
+        mainText: scan.codes.length > 0 ? scan.sioul.text("supplies-code-use") : ""
+        onAccepted: scan.use(false)
         cancelText: scan.sioul.text("ui-close")
         onRejected: scan.reject()
+
+        Button {
+            objectName: "codeLookUp"
+            visible: scan.codes.length > 0 && scan.chosenCode !== null && scan.chosenCode.can_look_up === true
+            text: scan.sioul.text("supplies-code-look-up")
+            ToolTip.visible: hovered
+            ToolTip.delay: 300
+            ToolTip.text: scan.sioul.text("supplies-look-up-help")
+            onClicked: scan.use(true)
+        }
+        Button {
+            objectName: "codeAgain"
+            visible: scan.codes.length > 0
+            flat: true
+            text: scan.sioul.text("supplies-code-again")
+            onClicked: scan.again()
+        }
     }
 
     FileDialog {

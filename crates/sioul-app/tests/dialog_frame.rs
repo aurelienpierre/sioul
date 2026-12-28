@@ -2,16 +2,17 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! Every dialog stands on one frame (card-unity step 15, 28 December 2026;
-//! docs/qt-quick.md, rules 15 and 16): its title in `DialogHead.qml`, a body
-//! that scrolls, and its buttons in `DialogFoot.qml`, which orders them alike
-//! on every system and never closes the dialog by itself. A `SafeDialog` (or a
-//! plain `Dialog`) written in any QML file has `footer: DialogFoot` among its
-//! own properties, and one that sets its `title` shows it through
-//! `header: DialogHead`; a dialog kept otherwise is named in
-//! tests/dialogs-unframed.txt with its reason. An entry that names a dialog on
-//! the frame, or none at all, fails too: the list only shrinks. QML's own
-//! measure of the dialogs, in both languages at a phone's and a computer's
-//! width, is tests/qml/tst_formwidths.qml.
+//! docs/qt-quick.md, rules 15 and 16): its title in `DialogHead.qml` and its
+//! buttons in `DialogFoot.qml`, which orders them alike on every system and
+//! never closes the dialog by itself. This guard checks those two and nothing
+//! else: a `SafeDialog` (or a plain `Dialog`) written in any QML file has
+//! `footer: DialogFoot` among its own properties, and one that sets its
+//! `title` shows it through `header: DialogHead`; a dialog kept otherwise is
+//! named in tests/dialogs-unframed.txt with its reason. An entry that names a
+//! dialog on the frame, or none at all, fails too: the list only shrinks. The
+//! body (that it scrolls, that nothing passes a dialog's edges) is measured by
+//! tests/qml/tst_formwidths.qml, in both languages at a phone's and a
+//! computer's width.
 
 use std::path::Path;
 
@@ -68,8 +69,10 @@ fn braces(line: &str, inside: &mut Option<char>) -> i32 {
 }
 
 /// Whether a line, trimmed, opens a dialog: `SafeDialog {`, `Dialog {`, `name: SafeDialog {`,
-/// `component Name: SafeDialog {`.
+/// `component Name: SafeDialog {`, a comment after it or not.
 fn opens_dialog(line: &str) -> bool {
+    // A comment after the brace (`SafeDialog { // …`) is no part of what the line opens (review 96 R96-9).
+    let line = line.split_once("//").map_or(line, |(code, _)| code).trim_end();
     let Some(rest) = line.strip_suffix('{') else {
         return false;
     };
@@ -184,6 +187,7 @@ mod reading {
         assert!(opens_dialog("Dialog {"));
         assert!(opens_dialog("component StoreCardFrame: SafeDialog {"));
         assert!(opens_dialog("x: SafeDialog {"));
+        assert!(opens_dialog("SafeDialog { // a question"));
         assert!(!opens_dialog("ConfirmDialog {"));
         assert!(!opens_dialog("FileDialog {"));
         assert!(!opens_dialog("footer: DialogFoot {"));

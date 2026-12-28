@@ -418,17 +418,19 @@ Item {
             const lines = () => every(scan.contentItem, c => c.objectName === "codeLine" && c.visible, [])
             compare(lines().map(l => l.contentItem.text).join(" | "), "said 4006381333931 | said (01)09520123456788(17)270131")
             compare(find(scan.contentItem, "codeFound").text, "supplies-code-found 2")
-            verify(find(scan.contentItem, "codeLookUp").visible, "a plain EAN: Use it and look it up")
+            verify(find(scan.footer, "codeLookUp").visible, "a plain EAN: Use it and look it up")
             // The second chosen by a tap, the first again by the arrow, the second by the other.
             mouseClick(lines()[1])
             compare(scan.chosen, 1)
-            verify(!find(scan.contentItem, "codeLookUp").visible, "not for a GS1 code")
+            verify(!find(scan.footer, "codeLookUp").visible, "not for a GS1 code")
             keyClick(Qt.Key_Up)
             compare(scan.chosen, 0)
             keyClick(Qt.Key_Down)
             compare(scan.chosen, 1)
             // Read again: the list gone, nothing given.
-            mouseClick(find(scan.contentItem, "codeAgain"))
+            // The foot's row places its buttons at its next frame (DialogFoot.qml).
+            waitForRendering(scan.footer)
+            mouseClick(find(scan.footer, "codeAgain"))
             compare(lines().length, 0)
             compare(scan.got, null)
             // Enter uses the chosen one, as the reader gave it.
@@ -443,7 +445,7 @@ Item {
             scan.begin()
             tryVerify(() => scan.opened)
             scan.found([two[0]])
-            find(scan.contentItem, "codeLookUp").clicked()
+            find(scan.footer, "codeLookUp").clicked()
             verify(scan.gotLookUp, "the lookup asked for, on that press")
             tryVerify(() => !scan.opened)
         }

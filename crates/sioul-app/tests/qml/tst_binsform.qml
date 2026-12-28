@@ -92,8 +92,10 @@ Item {
             waitForRendering(form.contentItem)
             verify(find(find(form.contentItem, "binsStream_1"), "binsStreamPhase").visible, "every other week: its phase")
             verify(!find(form.contentItem, "binsFine").checked, "off unless ticked")
-            for (const item of all(form.contentItem, i => i.visible && i.width > 0 && i.objectName !== ""))
+            // The body and the foot, « Fabriquer » included (review 96 R96-7).
+            for (const item of all(form.contentItem, i => i.visible && i.width > 0 && i.objectName !== "").concat(all(form.footer, i => i.visible && i.width > 0 && i.objectName !== "")))
                 verify(item.mapToItem(root, item.width, 0).x <= 412.5, item.objectName + " passes the right edge")
+            verify(all(form.footer, i => i.objectName === "binsMake")[0].visible, "« Fabriquer » measured")
             find(form.footer, "binsMake").clicked()
             compare(mock.asked.length, 1)
             const sent = mock.asked[0]

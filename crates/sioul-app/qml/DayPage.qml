@@ -817,7 +817,7 @@ Item {
         objectName: "dayGoDialog"
         modal: true
         anchors.centerIn: parent
-        title: page.sioul.text("day-go-to")
+        title: page.sioul.text("day-go-to").replace("…", "")
 
         header: DialogHead {
             sioul: page.sioul

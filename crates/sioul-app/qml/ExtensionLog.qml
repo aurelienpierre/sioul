@@ -100,10 +100,10 @@ SafeDialog {
     footer: DialogFoot {
         sioul: card.sioul
         theme: card.theme
-        cancelName: "extensionLogClose"
-        cancelText: card.sioul.text("ui-close")
-        cautious: true
-        onRejected: card.reject()
+        mainName: "extensionLogClose"
+        mainText: card.sioul.text("ui-close")
+        cancels: false
+        onAccepted: card.reject()
 
         Button {
             objectName: "extensionLogCopy"

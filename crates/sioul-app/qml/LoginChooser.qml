@@ -233,153 +233,145 @@ SafeDialog {
         closes: false
     }
 
-    contentItem: ScrollView {
-        id: chooserScroll
+    contentItem: ColumnLayout {
+        spacing: 8
 
-        contentWidth: availableWidth
-        clip: true
+        // The page the login will be filled in, by its host: on a phone the
+        // window covers the site and its bar while the chooser asks.
+        Label {
+            objectName: "fillsIn"
+            visible: chooser.fillsIn !== ""
+            Layout.fillWidth: true
+            text: chooser.sioul.textWith("bitwarden-choose-fills-in", "host", chooser.fillsIn)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: chooser.theme.text
+        }
+        // Side by side, one Tab apart; one above the other on a phone.
+        GridLayout {
+            Layout.fillWidth: true
+            columns: chooser.availableWidth >= 400 ? 2 : 1
+            columnSpacing: 8
+            rowSpacing: 6
 
-        ColumnLayout {
-            width: chooserScroll.availableWidth
-            spacing: 8
-
-            // The page the login will be filled in, by its host: on a phone the
-            // window covers the site and its bar while the chooser asks.
-            Label {
-                objectName: "fillsIn"
-                visible: chooser.fillsIn !== ""
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: chooser.sioul.textWith("bitwarden-choose-fills-in", "host", chooser.fillsIn)
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: chooser.theme.text
-            }
-            // Side by side, one Tab apart; one above the other on a phone.
-            GridLayout {
-                Layout.fillWidth: true
-                columns: chooser.availableWidth >= 400 ? 2 : 1
-                columnSpacing: 8
-                rowSpacing: 6
+                Layout.preferredWidth: 100
+                spacing: 2
 
-                ColumnLayout {
+                Label {
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 100
-                    spacing: 2
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: chooser.sioul.text("bitwarden-choose-by-site")
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        color: chooser.theme.muted
-                    }
-                    EmptiableField {
-                        id: siteField
-
-                        Layout.fillWidth: true
-                        placeholderText: chooser.sioul.text("bitwarden-choose-by-site-hint")
-                        Accessible.name: chooser.sioul.text("bitwarden-choose-by-site")
-                        KeyNavigation.tab: userField
-                        KeyNavigation.backtab: userField
-                    }
+                    text: chooser.sioul.text("bitwarden-choose-by-site")
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    color: chooser.theme.muted
                 }
-                ColumnLayout {
+                EmptiableField {
+                    id: siteField
+
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 100
-                    spacing: 2
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: chooser.sioul.text("bitwarden-choose-by-user")
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        color: chooser.theme.muted
-                    }
-                    EmptiableField {
-                        id: userField
-
-                        Layout.fillWidth: true
-                        placeholderText: chooser.sioul.text("bitwarden-choose-by-user-hint")
-                        Accessible.name: chooser.sioul.text("bitwarden-choose-by-user")
-                        KeyNavigation.tab: siteField
-                        KeyNavigation.backtab: siteField
-                    }
+                    placeholderText: chooser.sioul.text("bitwarden-choose-by-site-hint")
+                    Accessible.name: chooser.sioul.text("bitwarden-choose-by-site")
+                    KeyNavigation.tab: userField
+                    KeyNavigation.backtab: userField
                 }
             }
-            // Nothing asked, nothing found, the vault locked; or how many more the list leaves out.
-            Label {
-                visible: text !== ""
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: chooser.waiting !== 0 && chooser.shown.found.length === 0 ? ""
-                      : chooser.shown.error !== "" ? chooser.shown.error
-                      : !chooser.shown.asked ? chooser.sioul.text("bitwarden-choose-ask")
-                      : chooser.shown.found.length === 0 && chooser.shown.both ? chooser.sioul.text("bitwarden-choose-nothing-both")
-                      : chooser.shown.found.length === 0 ? chooser.sioul.text("bitwarden-choose-nothing")
-                      : chooser.shown.more > 0 ? chooser.sioul.textWith("bitwarden-choose-more", "count", String(chooser.shown.more))
-                      : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: chooser.theme.muted
+                Layout.preferredWidth: 100
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    text: chooser.sioul.text("bitwarden-choose-by-user")
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    color: chooser.theme.muted
+                }
+                EmptiableField {
+                    id: userField
+
+                    Layout.fillWidth: true
+                    placeholderText: chooser.sioul.text("bitwarden-choose-by-user-hint")
+                    Accessible.name: chooser.sioul.text("bitwarden-choose-by-user")
+                    KeyNavigation.tab: siteField
+                    KeyNavigation.backtab: siteField
+                }
             }
-            ListView {
-                id: list
+        }
+        // Nothing asked, nothing found, the vault locked; or how many more the list leaves out.
+        Label {
+            visible: text !== ""
+            Layout.fillWidth: true
+            text: chooser.waiting !== 0 && chooser.shown.found.length === 0 ? ""
+                  : chooser.shown.error !== "" ? chooser.shown.error
+                  : !chooser.shown.asked ? chooser.sioul.text("bitwarden-choose-ask")
+                  : chooser.shown.found.length === 0 && chooser.shown.both ? chooser.sioul.text("bitwarden-choose-nothing-both")
+                  : chooser.shown.found.length === 0 ? chooser.sioul.text("bitwarden-choose-nothing")
+                  : chooser.shown.more > 0 ? chooser.sioul.textWith("bitwarden-choose-more", "count", String(chooser.shown.more))
+                  : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: chooser.theme.muted
+        }
+        ListView {
+            id: list
 
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(list.contentHeight, 320)
-                clip: true
-                model: chooser.shown.found
-                boundsBehavior: Flickable.StopAtBounds
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(list.contentHeight, 320)
+            clip: true
+            model: chooser.shown.found
+            boundsBehavior: Flickable.StopAtBounds
 
-                delegate: ItemDelegate {
-                    id: row
+            delegate: ItemDelegate {
+                id: row
 
-                    required property var modelData
-                    required property int index
-                    readonly property bool warned: chooser.warnElsewhere && row.modelData.elsewhere && row.modelData.site !== ""
+                required property var modelData
+                required property int index
+                readonly property bool warned: chooser.warnElsewhere && row.modelData.elsewhere && row.modelData.site !== ""
 
-                    width: ListView.view.width
-                    highlighted: ListView.isCurrentItem
-                    Accessible.name: [row.modelData.name, row.modelData.username, siteLine.text].filter(t => t !== "").join(", ")
-                    onClicked: chooser.take(row.index)
+                width: ListView.view.width
+                highlighted: ListView.isCurrentItem
+                Accessible.name: [row.modelData.name, row.modelData.username, siteLine.text].filter(t => t !== "").join(", ")
+                onClicked: chooser.take(row.index)
 
-                    contentItem: ColumnLayout {
-                        spacing: 2
+                contentItem: ColumnLayout {
+                    spacing: 2
 
-                        // A vault's items may be shared with you by others: plain text.
+                    // A vault's items may be shared with you by others: plain text.
+                    Label {
+                        Layout.fillWidth: true
+                        text: row.modelData.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.weight: Font.DemiBold
+                        color: chooser.theme.text
+                    }
+                    RowLayout {
+                        visible: row.modelData.username !== "" || row.modelData.site !== ""
+                        Layout.fillWidth: true
+                        spacing: 8
+
                         Label {
+                            visible: text !== ""
                             Layout.fillWidth: true
-                            text: row.modelData.name
+                            text: row.modelData.username
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
-                            font.weight: Font.DemiBold
-                            color: chooser.theme.text
+                            color: chooser.theme.muted
                         }
-                        RowLayout {
-                            visible: row.modelData.username !== "" || row.modelData.site !== ""
-                            Layout.fillWidth: true
-                            spacing: 8
+                        // Its site; not made for the page's own host, said so, in the warm colour.
+                        Label {
+                            id: siteLine
 
-                            Label {
-                                visible: text !== ""
-                                Layout.fillWidth: true
-                                text: row.modelData.username
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: chooser.theme.muted
-                            }
-                            // Its site; not made for the page's own host, said so, in the warm colour.
-                            Label {
-                                id: siteLine
-
-                                visible: text !== ""
-                                Layout.fillWidth: row.modelData.username === ""
-                                Layout.maximumWidth: row.width * 0.6
-                                text: row.warned ? chooser.sioul.textWith("bitwarden-choose-other-site", "site", row.modelData.site) : row.modelData.site
-                                textFormat: Text.PlainText
-                                elide: Text.ElideMiddle
-                                horizontalAlignment: row.modelData.username === "" ? Text.AlignLeft : Text.AlignRight
-                                color: row.warned ? chooser.theme.warm : chooser.theme.muted
-                            }
+                            visible: text !== ""
+                            Layout.fillWidth: row.modelData.username === ""
+                            Layout.maximumWidth: row.width * 0.6
+                            text: row.warned ? chooser.sioul.textWith("bitwarden-choose-other-site", "site", row.modelData.site) : row.modelData.site
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            horizontalAlignment: row.modelData.username === "" ? Text.AlignLeft : Text.AlignRight
+                            color: row.warned ? chooser.theme.warm : chooser.theme.muted
                         }
                     }
                 }

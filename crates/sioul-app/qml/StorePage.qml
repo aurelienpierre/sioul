@@ -733,6 +733,7 @@ ColumnLayout {
     component StoreCardFrame: SafeDialog {
         id: frame
 
+        required property var sioul
         required property var theme
         default property alias sections: frameColumn.data
 
@@ -741,6 +742,14 @@ ColumnLayout {
         modal: true
         width: Math.min(560, frame.roomWidth - 2 * frame.theme.gap)
         height: Math.min(frameColumn.implicitHeight + 140, frame.roomHeight - 2 * frame.theme.gap)
+
+        // Each card's title in the one head; each card sets its own foot (DialogFoot).
+        header: DialogHead {
+            sioul: frame.sioul
+            theme: frame.theme
+            title: frame.title
+            closes: false
+        }
 
         contentItem: ScrollView {
             contentWidth: availableWidth
@@ -760,6 +769,7 @@ ColumnLayout {
     StoreCardFrame {
         id: sealCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeSealCard"
@@ -886,6 +896,7 @@ ColumnLayout {
     StoreCardFrame {
         id: unsealCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeUnsealCard"
@@ -922,6 +933,7 @@ ColumnLayout {
     StoreCardFrame {
         id: passphraseCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storePassphraseCard"
@@ -1052,6 +1064,7 @@ ColumnLayout {
     StoreCardFrame {
         id: removeCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeRemoveCard"
@@ -1168,6 +1181,7 @@ ColumnLayout {
     StoreCardFrame {
         id: codeCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeCodeCard"
@@ -1253,6 +1267,7 @@ ColumnLayout {
     StoreCardFrame {
         id: exportCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeCopyCard"
@@ -1358,6 +1373,7 @@ ColumnLayout {
     StoreCardFrame {
         id: opensCard
 
+        sioul: store.sioul
         theme: store.theme
 
         objectName: "storeOpensCard"

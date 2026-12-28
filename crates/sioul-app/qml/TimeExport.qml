@@ -138,14 +138,6 @@ SafeDialog {
                 wrapMode: Text.Wrap
                 color: exporting.theme.warm
             }
-            Button {
-                Layout.columnSpan: 2
-                Layout.alignment: Qt.AlignRight
-                enabled: projectChoice.currentIndex >= 0 && exporting.projects.length > 0
-                highlighted: true
-                text: exporting.sioul.text("time-export-save")
-                onClicked: saving.open()
-            }
         }
     }
 
@@ -164,9 +156,14 @@ SafeDialog {
         }
     }
 
+    // Its act in the foot, never at the body's end (review 96 R96-2): it asks where the file goes.
     footer: DialogFoot {
         sioul: exporting.sioul
         theme: exporting.theme
+        mainName: "timeExportSave"
+        mainText: exporting.sioul.text("time-export-save")
+        mainEnabled: projectChoice.currentIndex >= 0 && exporting.projects.length > 0
+        onAccepted: saving.open()
         onRejected: exporting.reject()
     }
 }
