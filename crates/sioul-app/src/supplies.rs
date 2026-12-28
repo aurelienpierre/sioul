@@ -1533,6 +1533,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Review 101 R101-6: a task that does not repeat, done in a batch, has its Used line
+    /// written under its COMPLETED time; the batch's Undo puts its file back with its old
+    /// LAST-MODIFIED, so `settle` alone never takes that line back. Its Undo says it again at
+    /// 0 under that stamp, and `settle` over the task as put back leaves it at 0.
+    #[test]
+    fn a_task_done_for_good_in_a_batch_gives_its_use_back_on_undo() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-batch-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(supplies::file_in(&root), "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\nunit = \"sheet\"\n").unwrap();
+        supplies::record(&root, "dev-a", &[supplies::by_hand("stamps", Kind::Count, Qty::whole(10), 1_000)], &[]).unwrap();
+        let stock = || supplies::stock_of(&supplies::lines_of(&supplies::latest(&supplies::read_moves(&root, "dev-a").lines), "stamps"));
+        let used = || -> Vec<(i64, Qty)> { supplies::latest(&supplies::read_moves(&root, "dev-a").lines).into_values().filter(|m| m.task == "batch-letter" && m.kind == Kind::Used).map(|m| (m.when(), m.quantity)).collect() };
+        let letter = Task { uid: "batch-letter".into(), title: "Send the letter".into(), supplies: vec![Use::of("stamps", Qty::whole(1))], modified: 1_500, ..Task::default() };
+        // Done in the batch at 3_000: its Used line, under its COMPLETED time, as `settle_for` writes it.
+        supplies::turn_used(&root, "dev-a", "batch-letter", 3_000, &[Use::of("stamps", Qty::whole(1))], 3_000).unwrap();
+        assert_eq!((used(), stock()), (vec![(3_000, Qty::whole(1))], Qty::whole(9)));
+        // The batch's Undo: the file back (open, its old LAST-MODIFIED), the line said again at 0.
+        turn_taken_back_in(&root, "dev-a", "batch-letter", 3_000, 3_100).unwrap();
+        assert_eq!((used(), stock()), (vec![(3_000, Qty::ZERO)], Qty::whole(10)));
+        supplies::settle_with(&root, "dev-a", std::slice::from_ref(&letter), 3_200, &supplies::Stocks::default(), |_| false).unwrap();
+        assert_eq!(used(), vec![(3_000, Qty::ZERO)], "settle over the task as put back leaves it at 0");
+        assert!(!TURNS.lock().unwrap().contains_key("batch-letter"), "no « Change… » for a task done for good");
+        // The batch records that stamp for such a task too, and its Undo takes every stamp back.
+        let batch = include_str!("batch.rs").split("#[cfg(test)]").next().unwrap();
+        let used_by_batch = batch.split("fn supplies_used(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(used_by_batch.contains("a.status == Status::Completed") && used_by_batch.contains("a.completed"), "{used_by_batch}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// A new supply made from a code that holds an expiry or a batch (review 85 R85-1): its
     /// first count written once, as one lot with the code's expiry and batch, at its making;
     /// without a count, neither (as the old form's Save); a day that does not read refused
