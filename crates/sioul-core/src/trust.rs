@@ -1437,14 +1437,15 @@ pub fn report_original(raw: &[u8]) -> Option<(Vec<u8>, usize)> {
 pub fn own_stamp_id() -> Option<String> {
     static KEPT: std::sync::Mutex<Option<(std::path::PathBuf, String)>> = std::sync::Mutex::new(None);
     let path = crate::config::state_dir().join("authserv-id");
-    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((known, id)) = kept.as_ref()
+    // Looked up under the lock, read outside it (I/O audit #12): until the first check made
+    // the file, every message judged read it while the others waited.
+    if let Some((known, id)) = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
         && *known == path
     {
         return Some(id.clone());
     }
     let id = crate::files::read_to_string(&path).ok().map(|t| t.trim().to_string()).filter(|t| t.ends_with(".invalid"))?;
-    *kept = Some((path, id.clone()));
+    *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((path, id.clone()));
     Some(id)
 }
 
@@ -2123,5 +2124,16 @@ List-Id: <news.lists.club.example>
         // The comment is no result: the stamp still reads as a pass.
         let results = read_auth_results(&stamp(own, &after_tags_comment(1)), &[own.to_string()]).unwrap();
         assert_eq!((results.dkim, results.dkim_passed.clone()), (Some(Outcome::Pass), vec!["notif.post.example".to_string()]));
+    }
+
+    /// I/O audit #12: this installation's id is looked up in its cache under the lock and
+    /// read outside it.
+    #[test]
+    fn the_own_stamp_id_s_cache_holds_its_lock_for_copies_only() {
+        let source = include_str!("trust.rs");
+        let body = source.split("pub fn own_stamp_id()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let held: Vec<&str> = body.match_indices("KEPT.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+        assert_eq!(held.len(), 2, "a look, an id kept");
+        assert!(held.iter().all(|statement| !statement.contains("read_to_string(")), "{held:?}");
     }
 }
