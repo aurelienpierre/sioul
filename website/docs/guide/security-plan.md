@@ -12,7 +12,7 @@ This page is a plan against that fear, made for a tired person. You learn one pa
 
 Two sections go further, for an evening when you have the energy: [what the plan protects against](#threat-model), the most likely first, and [two security keys that mirror each other](#mirrored-keys), step by step, with what to do when a PIN is blocked. Then [your disk and your phone](#disk-and-phone), and [S/MIME](#s-mime), which Sioul does not have.
 
-Two limits come first. Two security keys that hold the same OpenPGP key have not been tried in Sioul yet, and Sioul's use of a security key held against an Android phone (NFC) has been tested only against a stand-in card, not a real key ([Not built yet](#not-built-yet)). Test every step of this page yourself before you rely on it.
+Two limits come first. Two security keys that hold the same OpenPGP key have not been tried in Sioul yet, and Sioul's use of a security key held against an Android phone (NFC) has been tested only against a stand-in card, not a real key ([Not built](#not-built-yet)). Test every step of this page yourself before you rely on it.
 
 ## Why strong locks at all {#why-strong-locks}
 
@@ -104,7 +104,7 @@ The sharing folder passes changes between your devices; it is not a backup on it
 
 Sioul opens your Bitwarden vault itself, read only, and never keeps your master password ([Your password manager](accounts.md#your-password-manager)). On a computer, the vault opens with your security key as the second step, or with the security key alone when Bitwarden knows it as a passkey used for encryption; on a phone, with the master password and a code. Each device keeps your accounts' passwords in its own keyring, so a locked or forgotten vault never stops your mail from arriving on a device already set up.
 
-A security key works with Bitwarden in two different ways. **Registered as a second step** (two-step login), it is asked after the master password and never replaces it: it does not unlock the vault on its own. **Registered as a passkey with encryption turned on**, it opens the vault without the master password. That needs a browser and a security key that both support the PRF extension of WebAuthn; Bitwarden documents it in its web app and its browser extension in Chromium-based browsers, up to five passkeys per account, and not for accounts under an organisation's single sign-on, trusted devices or Key Connector. Such a passkey also skips two-step login. Try it before you rely on it: lock the vault and open it once with each key. In Sioul, the vault opened by a real security key has not been tried yet ([Not built yet](#not-built-yet)).
+A security key works with Bitwarden in two different ways. **Registered as a second step** (two-step login), it is asked after the master password and never replaces it: it does not unlock the vault on its own. **Registered as a passkey with encryption turned on**, it opens the vault without the master password. That needs a browser and a security key that both support the PRF extension of WebAuthn; Bitwarden documents it in its web app and its browser extension in Chromium-based browsers, up to five passkeys per account, and not for accounts under an organisation's single sign-on, trusted devices or Key Connector. Such a passkey also skips two-step login. Try it before you rely on it: lock the vault and open it once with each key. In Sioul, the vault opened by a real security key has not been tried yet ([Not built](#not-built-yet)).
 
 ### Security keys {#security-keys}
 
@@ -118,7 +118,7 @@ FIDO2 and OpenPGP are separate parts of the key, each with its own PIN. Sioul on
 
 ### Encrypted mail and its key {#encrypted-mail-and-its-key}
 
-An OpenPGP key is the one thing in this plan that cannot be made again: mail encrypted to a lost key stays closed. Sioul never shares your own secret keys between devices ([Encryption](accounts.md#encryption)). So the key that matters is best made outside the security key, with GnuPG, copied once to an offline place, then loaded onto your security keys or brought into Sioul with **Import a key…**. A key made on the security key itself cannot be copied, and a key made in Sioul cannot yet be handed to you as a copy for the kit (not built yet). For a key made in Sioul, **Save the revocation certificate** gives the paper that says, if it is ever lost or stolen, that the key must no longer be used. Step by step, with GnuPG: [one OpenPGP key on two security keys](#one-openpgp-key).
+An OpenPGP key is the one thing in this plan that cannot be made again: mail encrypted to a lost key stays closed. Sioul never shares your own secret keys between devices ([Encryption](accounts.md#encryption)). So the key that matters is best made outside the security key, with GnuPG, copied once to an offline place, then loaded onto your security keys or brought into Sioul with **Import a key…**. A key made on the security key itself cannot be copied, and a key made in Sioul cannot be handed to you as a copy for the kit (not built). For a key made in Sioul, **Save the revocation certificate** gives the paper that says, if it is ever lost or stolen, that the key must no longer be used. Step by step, with GnuPG: [one OpenPGP key on two security keys](#one-openpgp-key).
 
 ### Health data {#health-data}
 
@@ -385,7 +385,7 @@ A reinstalled system or a reset keyring loses the key that opens what Sioul keep
 
 **Your master password and the kit.** If you fear forgetting it (an illness, a long break), write it in one copy of the kit, the one in the place you trust most. Whoever finds that copy holds your vault, so the other copy stays without it.
 
-## Not built yet {#not-built-yet}
+## Not built {#not-built-yet}
 
 - **A copy of an OpenPGP key made in Sioul**, for the kit. Until then, make the key that matters with GnuPG and import it.
 - **Revoking an OpenPGP key** from Sioul: GnuPG does it.

@@ -268,8 +268,8 @@ msgstr "**Les nouvelles d’un site** viennent de sa propre application, ou de S
 
 #. item
 #: docs/guide/sites.md:83
-msgid "**The camera, the microphone and your location** are refused in this version; the menu above the site says that the site asked. A next version asks you, site by site."
-msgstr "**La caméra, le micro et votre position** sont refusés dans cette version ; le menu au-dessus du site dit que le site les a demandés. Une prochaine version vous le demandera, site par site."
+msgid "**The camera, the microphone and your location** are refused; the menu above the site says that the site asked. Asking you, site by site, is not built."
+msgstr "**La caméra, le micro et votre position** sont refusés ; le menu au-dessus du site dit que le site les a demandés. Vous le demander, site par site, n’est pas construit."
 
 #. item
 #: docs/guide/sites.md:84
@@ -278,8 +278,8 @@ msgstr "**Pas de clé de sécurité, pas de clé d’accès** dans Sioul, et **p
 
 #. item
 #: docs/guide/sites.md:85
-msgid "**Silence its sounds** and calmer colours are a computer's for now; calls and darker pages come in a next version."
-msgstr "**Couper ses sons** et les couleurs plus calmes restent ceux d’un ordinateur pour l’instant ; les appels et les pages plus sombres viennent dans une prochaine version."
+msgid "**Silence its sounds** and calmer colours are a computer's; calls and darker pages inside a site are not built on a phone."
+msgstr "**Couper ses sons** et les couleurs plus calmes restent ceux d’un ordinateur ; les appels et les pages plus sombres dans un site ne sont pas construits sur un téléphone."
 
 #. heading
 #: docs/guide/sites.md:87

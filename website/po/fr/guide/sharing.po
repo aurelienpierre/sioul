@@ -1251,8 +1251,8 @@ msgstr "Pas encore là"
 
 #. paragraph
 #: docs/guide/sharing.md:301
-msgid "Sizes padded to steps, so that the folder tells even less; a database server instead of a folder, for those who would rather have one; phones other than Android's. The format is plain and documented ([the design notes](../dev/database.md)), so that they can come."
-msgstr "Des tailles arrondies par paliers, pour que le dossier en dise encore moins ; un serveur de base de données au lieu d’un dossier, pour qui en préfère un ; les téléphones autres qu’Android. Le format est simple et documenté ([les notes de conception](../dev/database.md), en anglais), pour qu’ils puissent venir."
+msgid "Sizes padded to steps, so that the folder tells even less; a database server instead of a folder, for those who would rather have one; phones other than Android's. The format is plain and documented ([the design notes](../dev/database.md))."
+msgstr "Des tailles arrondies par paliers, pour que le dossier en dise encore moins ; un serveur de base de données au lieu d’un dossier, pour qui en préfère un ; les téléphones autres qu’Android. Le format est simple et documenté ([les notes de conception](../dev/database.md), en anglais)."
 
 #. heading
 #: docs/guide/sharing.md:303

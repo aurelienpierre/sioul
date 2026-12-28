@@ -285,8 +285,8 @@ msgstr "Une archive"
 
 #. paragraph
 #: docs/guide/texts.md:78
-msgid "Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built yet; for now the archive serves reading and writing on your computers."
-msgstr "Vos ordinateurs gardent chaque SMS et tout ce dont aurait besoin une restauration future sur un nouveau téléphone : chaque SMS tel que les messages de votre téléphone le gardent, et chaque média. Cette restauration n’est pas encore construite ; pour l’instant l’archive sert à lire et écrire sur vos ordinateurs."
+msgid "Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built: the archive serves reading and writing on your computers."
+msgstr "Vos ordinateurs gardent chaque SMS et tout ce dont aurait besoin une restauration future sur un nouveau téléphone : chaque SMS tel que les messages de votre téléphone le gardent, et chaque média. Cette restauration n’est pas construite : l’archive sert à lire et écrire sur vos ordinateurs."
 
 #. heading
 #: docs/guide/texts.md:80

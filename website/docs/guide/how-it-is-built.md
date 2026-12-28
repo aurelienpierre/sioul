@@ -58,4 +58,4 @@ Sioul's language tools come from there too. Its tokenizer, which both the spam f
 ## Not there yet {#not-there-yet}
 
 - **A phone that does not share**: the background work runs only once sharing is set up on the phone.
-- **Phones other than Android's**: none yet.
+- **Phones other than Android's**: none.

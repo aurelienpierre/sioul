@@ -694,8 +694,8 @@ msgstr "Pas encore là"
 
 #. paragraph
 #: docs/guide/contacts.md:220
-msgid "Changing a contact's photo in Sioul is planned. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts)."
-msgstr "Changer la photo d’un contact dans Sioul est prévu. Sioul ne fait pas d’agenda des anniversaires de vos contacts, et ne garde pas de corbeille pour les contacts supprimés au-delà d’**Annuler** : dix secondes dans la ligne d’état, trente jours pour un changement de plusieurs contacts à la fois (Contacts ⚙ ▸ Changements de nombreux contacts)."
+msgid "Changing a contact's photo in Sioul is not built. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts)."
+msgstr "Changer la photo d’un contact dans Sioul n’est pas construit. Sioul ne fait pas d’agenda des anniversaires de vos contacts, et ne garde pas de corbeille pour les contacts supprimés au-delà d’**Annuler** : dix secondes dans la ligne d’état, trente jours pour un changement de plusieurs contacts à la fois (Contacts ⚙ ▸ Changements de nombreux contacts)."
 
 #. heading
 #: docs/guide/contacts.md:222

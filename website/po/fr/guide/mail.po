@@ -712,8 +712,8 @@ msgstr "Pas encore là"
 
 #. paragraph
 #: docs/guide/mail.md:229
-msgid "Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names. They are planned. Sioul has no S/MIME."
-msgstr "Vider la corbeille ou les indésirables d’un coup, copier un courriel dans un dossier, l’enregistrer comme fichier, envoyer plus tard, un objet chiffré, révoquer une clé OpenPGP ou prolonger une clé gardée sur cet appareil, les noms de domaine qui en imitent d’autres. C’est prévu. Sioul n’a pas S/MIME."
+msgid "Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names: none is built. Sioul has no S/MIME."
+msgstr "Vider la corbeille ou les indésirables d’un coup, copier un courriel dans un dossier, l’enregistrer comme fichier, envoyer plus tard, un objet chiffré, révoquer une clé OpenPGP ou prolonger une clé gardée sur cet appareil, les noms de domaine qui en imitent d’autres : rien de cela n’est construit. Sioul n’a pas S/MIME."
 
 #. heading
 #: docs/guide/mail.md:231

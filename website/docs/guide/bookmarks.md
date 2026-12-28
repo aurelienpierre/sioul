@@ -10,7 +10,7 @@ description: Bookmarks in Sioul - web pages and files you keep as knowledge abou
 
 **What goes here, and what does not.** Bookmarks hold knowledge about the world. What is about you (your papers, your letters, your money, your health) goes in [Papers and letters](papers.md). Sioul never guesses which is which and never moves one to the other: you choose, when you add it.
 
-On computers for now.
+On computers only.
 
 ## Protected by default {#what-is-protected}
 

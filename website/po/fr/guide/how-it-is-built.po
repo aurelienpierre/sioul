@@ -180,8 +180,8 @@ msgstr "**Un téléphone qui ne partage pas** : le travail en arrière-plan ne
 
 #. item
 #: docs/guide/how-it-is-built.md:61
-msgid "**Phones other than Android's**: none yet."
-msgstr "**D’autres téléphones que ceux d’Android** : aucun encore."
+msgid "**Phones other than Android's**: none."
+msgstr "**D’autres téléphones que ceux d’Android** : aucun."
 
 #~ msgid "**When the phone fetches mail**: every quarter of an hour, while some new mail could reach you then, as your hours and [what reaches you](notifications.md) say, with new mail's notifications on. While you sleep, during a pause, or while every address rests, the phone fetches no mail, and the next round sorts what came in the meantime. A computer whose Sioul is open, or that runs `sioul watch`, fetches and sorts at any hour."
 #~ msgstr "**Quand le téléphone relève les courriels** : tous les quarts d’heure, tant qu’un nouveau courriel pourrait vous parvenir à ce moment-là, comme le disent vos heures et [ce qui vous joint](notifications.md), avec les notifications des nouveaux courriels activées. Pendant votre sommeil, pendant une pause, ou tant que toutes vos adresses se reposent, le téléphone ne relève aucun courriel, et le passage suivant trie ce qui est arrivé entre-temps. Un ordinateur dont Sioul est ouvert, ou qui fait tourner `sioul watch`, relève et trie à toute heure."

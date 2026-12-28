@@ -330,7 +330,7 @@ A calendar file (`.ics`: a booking, a ticket, an event a site lets you download)
 
 ## Reminders
 
-A quiet reminder before each event that takes your time, a quarter of an hour before it and its time to get ready and get there: "14:00 · Town hall, in 45 minutes", then "Getting ready, getting there: from 13:30." and where, with **Open**. How long before is yours (**Before an event**, in [Settings ▸ Reminders](settings.md#reminders), with a door in the [Agenda settings](#the-agenda-settings)), and each event can say its own: **Remind**, in its form and in its details, which also say when it reminds; for every time a repeating event comes. An outing, an appointment with a ride before it or a task preparing it with things to bring, is reminded once, in that reminder's place, as **leaving**: "Leave in 15 minutes for Doctor (14:00)", then "Bus 24 at 13:10." and "Bring: Health card, Glasses, Keys, and 1 more.", the unticked things to bring of its list (its Bring list, or a list with no group; never what is to check), three at most; it opens the appointment's card. On a phone or a tablet whose lock screen hides private content, it says only "Sioul has a reminder for you." Not for whole days, nor for an event cancelled or declined. An event that leaves you free (**Busy** off, or a calendar shared with you that its server keeps free) gets no reminder from Sioul by itself; an agenda of your own switched off for **Busy time** keeps its reminders, busy time and reminding being two things, an extension's events in it too (a calendar someone else shares with you, even to write, is not your own: it stays silent): "As usual" says so beside **Remind**, and a time you choose there still comes, as do the alarms it carries (a birthday's at 09:00) and the time to leave for an outing. Calendars you can only read (holidays, subscriptions) get no reminder from Sioul, unless an event in them asks for one; their own alarms still come. A work agenda's reminders wait for your working hours, and one too late by then is not told; an agenda you only see busy reminds of nothing.
+A quiet reminder before each event that takes your time, a quarter of an hour before it and its time to get ready and get there: "14:00 · Town hall, in 45 minutes", then "Getting ready, getting there: from 13:30." and where, with **Open**. How long before is yours (**Before an event**, in [Settings ▸ Reminders](settings.md#reminders), with a door in the [Agenda settings](#the-agenda-settings)), and each event can say its own: **Remind**, in its form and in its details, which also say when it reminds; for every time a repeating event comes. Beside it, **Add a reminder** adds more to an event of your own, each so long before, so many days before at an hour, or when it is time to leave, and each tells you or, with **Ring**, rings; they are Sioul's, so your other calendar programs do not ring them. An outing, an appointment with a ride before it or a task preparing it with things to bring, is reminded once, in that reminder's place, as **leaving**: "Leave in 15 minutes for Doctor (14:00)", then "Bus 24 at 13:10." and "Bring: Health card, Glasses, Keys, and 1 more.", the unticked things to bring of its list (its Bring list, or a list with no group; never what is to check), three at most; it opens the appointment's card. On a phone or a tablet whose lock screen hides private content, it says only "Sioul has a reminder for you." Not for whole days, nor for an event cancelled or declined. An event that leaves you free (**Busy** off, or a calendar shared with you that its server keeps free) gets no reminder from Sioul by itself; an agenda of your own switched off for **Busy time** keeps its reminders, busy time and reminding being two things, an extension's events in it too (a calendar someone else shares with you, even to write, is not your own: it stays silent): "As usual" says so beside **Remind**, and a time you choose there still comes, as do the alarms it carries (a birthday's at 09:00) and the time to leave for an outing. Calendars you can only read (holidays, subscriptions) get no reminder from Sioul, unless an event in them asks for one; their own alarms still come. A work agenda's reminders wait for your working hours, and one too late by then is not told; an agenda you only see busy reminds of nothing.
 
 The evening before an event, nothing: the Porch and the agenda show tomorrow. The alarms an event carries (set by you, your phone, or whoever invited you) come at their time too; one within five minutes of Sioul's reminder is told once. While you sleep, a reminder waits for your waking, unless the event itself is in the night: you chose it. No sound, never repeated; on Android too, Sioul open or not. See [Settings](settings.md#reminders).
 
@@ -368,7 +368,7 @@ Health's own day and week drawn in time, and Tasks' **The day**, are this agenda
 
 ## Not there yet
 
-Changing one occurrence's title or place (its time moves by hand) is planned. Not built either: sharing an agenda from a server other than Nextcloud and Google; exporting `.ics` files; more than one reminder of Sioul's for an event.
+Not built: changing one occurrence's title or place (its time moves by hand); sharing an agenda from a server other than Nextcloud and Google; exporting `.ics` files.
 
 ## Going further {#going-further}
 
@@ -443,7 +443,7 @@ As of November 2026, from each app's own documentation.
     | Says when to leave, from the traffic | ✗⁷ | ✗⁸ | ✓⁹ | ✗¹⁰ | ✗ | partly¹¹ |
     | Warns when two events overlap | ✓¹² | ? | ? | partly¹³ | ✗ | partly¹⁴ |
     | Places your tasks around your events, meals and rest kept | ✓¹⁵ | ?¹⁶ | ✗ | partly¹⁷ | ✗ | ✓¹⁸ |
-    | Several reminders for one event | partly¹⁹ | ✓ | ✓ | ?²⁰ | ✓²¹ | ✓ |
+    | Several reminders for one event | ✓¹⁹ | ✓ | ✓ | ?²⁰ | ✓²¹ | ✓ |
     | Repeats on rules like "the first Monday" | partly²² | ✓ | ✓ | ✓ | ✓ | ✓ |
     | Answers invitations that come by mail | ✓ | ✓ | ✓ | ✓ | ✓ | partly²³ |
     | Sends invitations | ✓²⁴ | ✓ | ✓²⁵ | ✓ | ✓ | ✓ |
@@ -469,7 +469,7 @@ As of November 2026, from each app's own documentation.
     16. Not described in Google's help; Gemini's "Suggested times", on paid Workspace plans, proposes meeting slots.
     17. Work accounts with Viva Insights book focus time, breaks and a lunch; To Do tasks are placed by dragging them.
     18. The AI Planner proposes up to 8 days of tasks, breaks adjustable, written once you approve; "Routines" hold fixed blocks such as lunch.
-    19. One reminder of Sioul's before each event (its time chosen per event, or none), and the alarms the event carries.
+    19. Sioul's reminder before each event (its time chosen per event, or none), further reminders of your own (**Add a reminder**), and the alarms the event carries.
     20. Microsoft describes one reminder choice per event, and one default per account.
     21. Several per event; one default for all calendars; reminders come only while Thunderbird runs.
     22. Sioul keeps any rule made elsewhere, and makes every so many days, weeks, months or years, until a day or for a number of times.

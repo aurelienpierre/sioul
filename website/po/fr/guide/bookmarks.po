@@ -35,8 +35,8 @@ msgstr "**Ce qui va ici, et ce qui n’y va pas.** Les signets gardent le savoir
 
 #. paragraph
 #: docs/guide/bookmarks.md:13
-msgid "On computers for now."
-msgstr "Sur les ordinateurs pour l’instant."
+msgid "On computers only."
+msgstr "Sur les ordinateurs seulement."
 
 #. heading
 #: docs/guide/bookmarks.md:15

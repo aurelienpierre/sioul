@@ -75,7 +75,7 @@ Your texts and their media travel through your own sharing folder, sealed with y
 
 ## An archive {#an-archive}
 
-Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built yet; for now the archive serves reading and writing on your computers.
+Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built: the archive serves reading and writing on your computers.
 
 ## Where to find it {#where-to-find-it}
 

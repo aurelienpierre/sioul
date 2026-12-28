@@ -226,7 +226,7 @@ Outside working hours, work addresses fold in the column, without their dots; so
 
 ## Not there yet {#not-there-yet}
 
-Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names. They are planned. Sioul has no S/MIME.
+Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names: none is built. Sioul has no S/MIME.
 
 ## Going further {#going-further}
 

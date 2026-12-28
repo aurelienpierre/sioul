@@ -217,7 +217,7 @@ Google contacts work the same way, with less kept: Sioul writes them as Google r
 
 ## Not there yet
 
-Changing a contact's photo in Sioul is planned. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).
+Changing a contact's photo in Sioul is not built. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).
 
 ## Going further {#going-further}
 
