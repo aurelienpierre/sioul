@@ -7456,6 +7456,15 @@ meal-started = { $name } now, until { $until }.
 meal-ended = { $name } ended at { $time }.
 meal-now-none = No meal is going on.
 meal-now-no-meals = No meal is set: set yours in Settings ▸ Hours.
+# A cooking tied « Before » a meal (docs/tasks.md, « A cooking and its meal »): the meal's menu, and what a tie refuses.
+meal-cook = Cook…
+meal-cook-tip = A cooking for { $name }, laid in its time to get ready, ending when you start eating.
+meal-cook-what = What are you cooking?
+meal-cook-made = { $name }: « { $title } » to cook before.
+meal-tie-no-task = This task's file does not read: nothing was tied.
+meal-tie-no-meal = This is not one of your meals: nothing was tied.
+meal-tie-has-appointment = This task comes before an appointment already: untie it first.
+meal-tie-each-day-routine = Only a routine comes before each day's meal: give this task a day, or a rhythm.
 need-say-eat = I'm eating
 need-say-finished = I've finished
 need-say-nap = I'm having a nap
@@ -13097,6 +13106,7 @@ rules-tell-body-item = { $event ->
         [task-needs-change] What a task needs changed: { $title }
         [task-held-changes] What people have, in a task, changed: { $title }
         [task-timer-starts] A task's timer started: { $title }
+        [task-meal-starts] A meal began, for a cooking tied to it: { $title }
         [event-needs-change] What an event needs changed: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
@@ -15878,3 +15888,14 @@ rule-act-status-set = { $wrote ->
            *[other] { $Subject }: started.
         }
     }
+
+# A cooking tied to its meal: its meal begins, what is under way, and the preset (phase 25, R9).
+rules-event-task-meal-starts = has its meal begin (a cooking tied to a meal)
+rules-field-task-started = it is under way
+rule-if-task-started = { $test ->
+        [missing] not under way
+       *[exists] under way
+    }
+rule-preset-name-cooking-done-when-meal-starts = When the meal begins, its cooking is done
+rule-preset-cooking-done-when-meal-starts = When you say « I'm eating » for a meal, here, on the phone or through an agent, a cooking tied to that meal and under way is done. A cooking never started is not counted: it goes with its meal.
+rule-act-cooked = { $Subject } is done: its meal began.

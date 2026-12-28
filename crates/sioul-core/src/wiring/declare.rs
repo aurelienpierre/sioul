@@ -62,7 +62,10 @@ use serde::Serialize;
 /// (`TIMER`, 27 December 2026): a task's timer starts (`task/timer-starts`),
 /// and a task's status is set (`task/set-status`): Start on a timer puts a
 /// task to do among those started by a preset (B.16), no longer in code.
-pub const PHASE: u8 = TIMER;
+/// Phase 25 (`COOKING`, 28 December 2026): a task tied to a meal has its
+/// meal begin (`task/meal-starts`), and « Je mange » ends a cooking under way
+/// by a preset (B.17), never one not started.
+pub const PHASE: u8 = COOKING;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -783,6 +786,9 @@ const TASK: TypeDecl = TypeDecl {
         // Its timer starts, by Start anywhere (the window, the phone, an agent): once per start, named by
         // that start, read from the running timer and the stretches the timer measured (`objects::TIMER`).
         event("timer-starts", TIMER),
+        // Its meal begins (`mealtie`, a cooking tied « Avant » a meal): « Je mange » for that meal on its
+        // day, by the window, an agent or the phone, read from the days' file (`objects::MEAL`), once per meal.
+        event("meal-starts", COOKING),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -812,6 +818,8 @@ const TASK: TypeDecl = TypeDecl {
         later("dry-soon", PRESENT, PLACES),
         // What waits of a routine that adds up, in minutes (`objects::WAITING`, chores-routines R3).
         later("waiting", NUMBER_TESTS, ROUTINES),
+        // Under way: started, by its timer or by hand (`objects::STARTED`).
+        later("started", PRESENT, COOKING),
     ],
     actions: &[
         ActionDecl {
@@ -848,7 +856,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 1,
             run: Some(super::dispatch::run_mark_done),
             back: Some(super::dispatch::back_closed),
-            records: &["closed", "done", "whole-done"],
+            records: &["closed", "done", "whole-done", "cooked"],
         },
         // A missed call's task (`callback`): one open task per person, the call's time added to it (`wiring::call`).
         ActionDecl {
@@ -2134,7 +2142,7 @@ pub const ITSELF: u8 = FOLLOWING;
 /// Whether a rule's action is done to the very task its event names (phase
 /// 11): a task's last step done, that task marked done (`engine::mark_done`).
 pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
-    matches!((when_kind, event, then_kind, action), ("task", "last-step-done", "task", "mark-done"))
+    matches!((when_kind, event, then_kind, action), ("task", "last-step-done" | "meal-starts", "task", "mark-done"))
 }
 
 /// Whether a rule acts again each time its event happens again to the same
@@ -2214,6 +2222,16 @@ pub const NEEDS: u8 = 23;
 /// phase 23 keeps such a rule and never runs it, and still moves the task
 /// at its own Start, with the same status written.
 pub const TIMER: u8 = 24;
+
+/// Phase 25 (28 December 2026, R9, TODO 15at.11): a task tied « Avant » a
+/// meal has that meal begin (`task/meal-starts`: « Je mange », said in the
+/// window, by an agent or on the phone, read from the days' file at the next
+/// pass), and the field « it is under way » (`started`); the preset B.17
+/// `cooking-done-when-meal-starts` ends a cooking under way when its meal
+/// begins. A meal is a thing rules read, never one they write: no type of
+/// the catalogue is a meal. A Sioul of phase 24 keeps such a rule and never
+/// runs it.
+pub const COOKING: u8 = 25;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2608,6 +2626,9 @@ const PRESETS: &[PresetDecl] = &[
     // Start on a task's timer, anywhere: a task to do goes among those started (phase 24, TODO 15w). On until
     // you turn it off; a task set back to « To do » while its timer runs stays so until its next start.
     PresetDecl { with: &[("status", "in-process")], ..preset(TIMER_MARKS_STARTED, "B.16", ("task", "timer-starts"), ("task", "set-status"), TIMER) },
+    // « Quand le repas commence, sa cuisine est faite » (R9): « Je mange » ends a cooking tied to that meal
+    // when it is under way; one never started goes with its meal, nothing counted (chores-routines §4.10).
+    PresetDecl { conditions: &[("started", "exists", &[])], ..preset(COOKING_DONE, "B.17", ("task", "meal-starts"), ("task", "mark-done"), COOKING) },
     // « Me dire quand le temps sec prévu pour une tâche disparaît » (conditions §4): off until you turn it on, once a day.
     PresetDecl { conditions: &[("dry-soon", "missing", &[])], with: &[("level", "now")], ..preset("dry-gone-told", "C.14", ("task", "sky-changes"), ("none", "tell"), PLACES) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
@@ -2796,6 +2817,7 @@ pub const BY_ENGINE: &[&str] = &[
     "place-hours-followed",
     "place-text-follows-card",
     "timer-marks-started",
+    "cooking-done-when-meal-starts",
     "bring-list-follows",
     "bring-list-follows-task",
     "bring-list-follows-held",
@@ -2831,6 +2853,10 @@ pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-
 /// starts (B.16, phase 24): the window's Start and the agents' `timer` did it
 /// in code before (TODO 15w).
 pub const TIMER_MARKS_STARTED: &str = "timer-marks-started";
+
+/// The preset that ends a cooking under way when its meal begins (B.17,
+/// phase 25, R9): « Quand le repas commence, sa cuisine est faite ».
+pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 
 /// The presets whose acts put no sentence in the status line: each is kept
 /// in the rule's history with its Undo, as every act (R91-2, decided
@@ -3123,6 +3149,7 @@ mod tests {
                 ("task", "needs-change"),
                 ("task", "held-changes"),
                 ("task", "timer-starts"),
+                ("task", "meal-starts"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),

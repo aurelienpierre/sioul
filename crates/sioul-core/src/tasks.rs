@@ -965,6 +965,12 @@ pub struct Task {
     /// By when, relative to its appointment (`X-SIOUL-ANCHOR;BY=…`); "" unsaid.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub tie_by: String,
+    /// The meal it is tied « Avant » (`mealtie`, a cooking: its link to
+    /// `sioul:need/<key>`), by its key ("meal:2"); "" for none.
+    pub meal: String,
+    /// The day of that meal (`X-SIOUL-ON` on the link); None: each day's
+    /// meal, for a routine with a rhythm (`mealtie::day_of`).
+    pub meal_on: Option<Date>,
     /// The template it is a turn of, for an appointment (« Avant chaque fois »,
     /// `X-SIOUL-TEMPLATE:<the template's UID>`); "" for any other task.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -1524,6 +1530,11 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                     }
                     if let Some(rid) = lines::param(line, crate::pairs::OCCURRENCE) {
                         task.occurrence = rid.trim().to_string();
+                    }
+                    // Tied to a meal (a cooking, `mealtie`): its key, its day when it names one.
+                    if let Some(key) = crate::mealtie::key_of(&link) {
+                        task.meal = key;
+                        task.meal_on = on_day(line);
                     }
                 }
                 // Both forms of one link (an older build wrote RFC 9253's beside Sioul's own): one link.

@@ -7486,6 +7486,15 @@ meal-started = { $name } maintenant, jusqu’à { $until }.
 meal-ended = { $name } : terminé à { $time }.
 meal-now-none = Aucun repas n’est en cours.
 meal-now-no-meals = Aucun repas n’est réglé : réglez les vôtres dans Paramètres ▸ Heures.
+# Une cuisine liée « Avant » un repas (docs/tasks.md, « A cooking and its meal ») : le menu du repas, et ce qu’un lien refuse.
+meal-cook = Cuisiner…
+meal-cook-tip = Une cuisine pour { $name }, dans son temps pour le préparer, finie quand vous commencez à manger.
+meal-cook-what = Que cuisinez-vous ?
+meal-cook-made = { $name } : « { $title } » à cuisiner avant.
+meal-tie-no-task = Le fichier de cette tâche ne se lit pas : rien n’a été lié.
+meal-tie-no-meal = Ce n’est pas l’un de vos repas : rien n’a été lié.
+meal-tie-has-appointment = Cette tâche vient déjà avant un rendez-vous : déliez-la d’abord.
+meal-tie-each-day-routine = Seule une routine vient avant le repas de chaque jour : donnez à cette tâche un jour, ou un rythme.
 need-say-eat = Je mange
 need-say-finished = J’ai fini
 need-say-nap = Je fais la sieste
@@ -13564,6 +13573,7 @@ rules-tell-body-item = { $event ->
         [task-needs-change] Ce qu’il faut pour une tâche a changé : { $title }
         [task-held-changes] Ce que chacun a, dans une tâche, a changé : { $title }
         [task-timer-starts] Le minuteur d’une tâche a démarré : { $title }
+        [task-meal-starts] Un repas a commencé, pour une cuisine liée à lui : { $title }
         [event-needs-change] Ce qu’il faut pour un événement a changé : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
@@ -16348,3 +16358,14 @@ rule-act-status-set = { $wrote ->
            *[other] { $Subject } : commencée.
         }
     }
+
+# Une cuisine liée à son repas : son repas commence, ce qui est en cours, et le préréglage (phase 25, R9).
+rules-event-task-meal-starts = voit son repas commencer (une cuisine liée à un repas)
+rules-field-task-started = elle est en cours
+rule-if-task-started = { $test ->
+        [missing] pas en cours
+       *[exists] en cours
+    }
+rule-preset-name-cooking-done-when-meal-starts = Quand le repas commence, sa cuisine est faite
+rule-preset-cooking-done-when-meal-starts = Quand vous dites « Je mange » pour un repas, ici, sur le téléphone ou par un agent, une cuisine liée à ce repas et en cours est faite. Une cuisine jamais commencée n’est pas comptée : elle s’en va avec son repas.
+rule-act-cooked = { $Subject } : faite, son repas a commencé.

@@ -1030,7 +1030,8 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     // proposed when nothing else is free.
     let stamp = cx.offices.now.as_ref().map_or_else(|| Timestamp::now().as_second(), |z| z.timestamp().as_second());
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
-    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
+    // A cooking tied to a meal waits for its meal's getting-ready time the same way (`Plan::cooking`).
+    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).or_else(|| cx.plan.cooking.get(&t.uid)).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
     let free: Vec<&Task> = sooner.into_iter().chain(later).collect();
     // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {

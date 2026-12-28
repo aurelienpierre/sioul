@@ -210,7 +210,38 @@ pub const PLACE_WORDS: &str = "place-words";
 /// out of its digest: the field "in the background", and the memos of when
 /// it went there, when it comes back, when it last asked for you and in which
 /// words, how long it was given, and when it last came back in hand.
-pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back", TIMER];
+pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back", TIMER, MEAL, STARTED];
+
+/// A task's memo: when the meal it is tied « Avant » began on its day (Unix
+/// seconds), « Je mange » said for it, in the window, by an agent or on the
+/// phone (`mark_meals`); out of its digest (`IN_TIME`). Its event
+/// `meal-starts`, once per meal (phase 25, R9).
+pub const MEAL: &str = "meal";
+
+/// A task's field: under way (started, by its timer or by hand), what the
+/// cooking's preset asks before it ends a turn (`mark_meals`, phase 25); out
+/// of its digest (`IN_TIME`), its status being there already.
+pub const STARTED: &str = "started";
+
+/// The tasks under way (`STARTED`) and, for each cooking tied to a meal
+/// (`mealtie`), the moment that meal began on its day when « Je mange » was
+/// said for it (`MEAL`, the meal `taken` in `days`): read from what the
+/// meal is (`kept`, the blocks of `today` as laid), the same on every device.
+pub fn mark_meals(items: &mut [Item], tasks: &[Task], kept: &[crate::needs::Kept], today: Date) {
+    let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
+        if task.status == crate::tasks::Status::InProcess {
+            item.fields.insert(STARTED, vec!["yes".to_string()]);
+        }
+        if crate::mealtie::day_of(task, today) != Some(today) {
+            continue;
+        }
+        if let Some(meal) = crate::mealtie::meal_in(kept, &task.meal).filter(|m| m.taken) {
+            item.memo.insert(MEAL, meal.at.to_string());
+        }
+    }
+}
 
 /// A task's memo: when its timer last started (Unix seconds), the running
 /// timer's or a stretch the timer measured within the week the engine reads
@@ -444,6 +475,18 @@ pub fn tasks_here() -> Vec<Item> {
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     // Each task's timer's last start within the week the engine reads (phase 24).
     mark_timer(&mut items, &crate::timelog::timer_starts_in(&crate::timelog::folder(), crate::zone::now().timestamp().as_second() - super::engine::NEWEST));
+    // What is under way, and the meals begun of the cookings tied to them (phase 25): Health's files read
+    // only when a cooking is tied to a meal of today.
+    let today = crate::zone::now().date();
+    let kept = if tasks.iter().any(|t| crate::mealtie::day_of(t, today) == Some(today)) {
+        let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
+        let days = crate::needs::Days::load(&crate::needs::Days::default_path());
+        let chain = needs.chain_on(today, &zone, &days, &[], &needs.chain.0);
+        needs.laid(today, &zone, &days, &chain)
+    } else {
+        Vec::new()
+    };
+    mark_meals(&mut items, &tasks, &kept, today);
     // What waits of the routines that add up: the settings' estimate and the sessions read only when one is open.
     if tasks.iter().any(|t| t.tight == crate::tasks::Tight::Adds && t.status.is_open()) {
         let estimate = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
@@ -1065,6 +1108,11 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     if let Some(start) = item.memo.get(TIMER).and_then(|s| s.parse::<i64>().ok()).filter(|s| *s > 0) {
         out.push(Happening::of("timer-starts", start, moment_object(&item.address, "timer-starts", &start.to_string())));
     }
+    // Its meal began (phase 25, R9): a state, read on every device from the days' file, once per meal,
+    // stamped with the moment eating began (the same bytes everywhere).
+    if let Some(began) = item.memo.get(MEAL).and_then(|s| s.parse::<i64>().ok()).filter(|s| *s > 0) {
+        out.push(Happening::of("meal-starts", began, moment_object(&item.address, "meal-starts", &began.to_string())));
+    }
     // Its last step done: a state, read from what the task is now on every device, whatever this device saw
     // before (review of bindings-1, M1): the task open, its steps all closed, the last of them closed a step
     // done (`steps_done_at`: steps all set aside, or a step set aside after the last one done, are no last step
@@ -1394,6 +1442,11 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     // A timer kept since the last pass, here by another program (an agent) or by the sharing (the phone): its
     // start is read at once (`task/timer-starts`, phase 24).
     if time(&crate::timelog::running_path(&crate::timelog::folder())) >= last {
+        return true;
+    }
+    // A day's meals changed since (« Je mange » by an agent, or brought by the sharing from the phone): a
+    // cooking tied to that meal hears it at once (`task/meal-starts`, phase 25).
+    if time(&crate::needs::Days::default_path()) >= last {
         return true;
     }
     // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a

@@ -1466,7 +1466,12 @@ impl<'a> Engine<'a> {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
             }
             // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
-            let name = if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") { "whole-done" } else { "closed" };
+            // A cooking ended as its meal began says so (`cooked`, preset B.17, phase 25).
+            let name = match (declare::on_itself(c.subject.kind(), c.event, "task", "mark-done"), c.event) {
+                (true, "meal-starts") => "cooked",
+                (true, _) => "whole-done",
+                _ => "closed",
+            };
             let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
             doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
         }
@@ -2014,7 +2019,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set", "cooked"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

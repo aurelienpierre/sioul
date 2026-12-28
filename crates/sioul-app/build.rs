@@ -126,6 +126,7 @@ fn main() {
         "qml/DoseCard.qml",
         "qml/NeedMenu.qml",
         "qml/HadAt.qml",
+        "qml/CookForm.qml",
         "qml/DatedCard.qml",
         "qml/CallCard.qml",
         "qml/TextCard.qml",

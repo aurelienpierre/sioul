@@ -587,6 +587,19 @@ Item {
                     else
                         host.hadNeed(needMenuForm.day.date, needMenuForm.item.key, kind, "")
                 }
+                onCookAsked: cookLater.now().ask(needMenuForm.day.date, needMenuForm.item.key, needMenuForm.item.name)
+            }
+        }
+    }
+
+    // « Cuisiner… » from a meal's menu: made the first time it is asked.
+    Later {
+        id: cookLater
+
+        sourceComponent: Component {
+            CookForm {
+                sioul: host.sioul
+                theme: host.theme
             }
         }
     }

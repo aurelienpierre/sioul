@@ -6,9 +6,9 @@
 // just now or at a time, for a meal or a nap of today not begun; later by
 // Health's minutes, moved, its times, no notice that day or back, the alarm
 // at the end of that night or that nap (a switch, on or off for it alone),
-// back to usual, taken out that day or put back.
-// It changes nothing itself: `acted(action)`, `formAsked(mode)` and
-// `hadAsked(at)` say what was chosen, and the one who opened it writes that
+// back to usual, taken out that day or put back; « Cuisiner… » for a meal.
+// It changes nothing itself: `acted(action)`, `formAsked(mode)`,
+// `hadAsked(at)` and `cookAsked()` say what was chosen, and the one who opened it writes that
 // day's change (`changeNeed`, `hadNeed`).
 
 import QtQuick
@@ -26,6 +26,8 @@ SioulMenu {
     signal formAsked(string mode)
     // "Had it": `at` "now", or "pick" for a time picked (HadAt.qml).
     signal hadAsked(string at)
+    // « Cuisiner… » (a meal not over): a cooking tied « Avant » it, typed in `CookForm`.
+    signal cookAsked()
 
     property var day: null
     property var item: null
@@ -67,6 +69,15 @@ SioulMenu {
     MenuSeparator {
         visible: menu.day !== null && menu.day.ahead === true && !menu.off && !menu.alarmOnly
         height: visible ? implicitHeight : 0
+    }
+    // A cooking tied « Avant » this meal, laid in its time to get ready (docs/tasks.md, « A cooking
+    // and its meal »): a meal of today or a day to come, not over, not taken out.
+    MenuItem {
+        objectName: "needCook"
+        visible: menu.item !== null && menu.item.kind === "meal" && !menu.off && !menu.alarmOnly && menu.day !== null && menu.day.past !== true && menu.item.past !== true
+        height: visible ? implicitHeight : 0
+        text: menu.sioul.text("meal-cook")
+        onTriggered: menu.cookAsked()
     }
     MenuItem {
         visible: !menu.off && !menu.alarmOnly

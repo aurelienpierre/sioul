@@ -997,8 +997,21 @@ Item {
                 // holds the night begun the evening before).
                 onActed: action => page.change(menu.item.date || menu.day.date, menu.item.key, action)
                 onFormAsked: mode => dayForm.now().edit(mode, menu.day, menu.item)
+                onCookAsked: cookForm.now().ask(menu.item.date || menu.day.date, menu.item.key, menu.item.name)
                 onOpened: page.menuOpen = true
                 onClosed: page.menuOpen = false
+            }
+        }
+    }
+
+    // « Cuisiner… » from a meal's menu: a cooking tied « Avant » it (docs/tasks.md).
+    Later {
+        id: cookForm
+
+        sourceComponent: Component {
+            CookForm {
+                sioul: page.sioul
+                theme: page.theme
             }
         }
     }

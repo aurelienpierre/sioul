@@ -277,7 +277,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     // What it frees and its appointment, at their other ends: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
     // What waits of a routine that adds up, for one that does: `a_routine_s_amount_is_read_and_said_through_mcp` (tests.rs).
     // What people have, stamped as it is written: `a_task_that_gathers_says_what_people_have` (fields_filed.rs).
-    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by", "frees", "appointment", "amount_on", "supplies_held"];
+    // The meal it is tied before, for a cooking: `a_task_s_meal_is_read_and_written_through_mcp`.
+    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by", "frees", "appointment", "amount_on", "supplies_held", "meal", "meal_on"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -383,6 +384,56 @@ fn a_task_s_window_is_read_and_written_through_mcp() {
     let third = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     assert_eq!((third["appointment_from"].as_str(), third["start"].as_str(), third["due"].as_str()), (Some(""), Some(""), Some("2099-11-24T04:00")), "{third:?}");
     for gone in [task_file(&uid), task_file(&loose)] {
+        let _ = std::fs::remove_file(gone);
+    }
+}
+
+/// A cooking tied « Avant » a meal (`meal`, `meal_on`; R9, TODO 15at.11):
+/// written through `add_task` and `update_task`, read back, its link and its
+/// anchor in the file; each day's meal for a routine alone; refused for a
+/// key that names no meal and on a task tied to an appointment; untied with "".
+#[test]
+fn a_task_s_meal_is_read_and_written_through_mcp() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_task", json!({ "title": "Zz meal, gratin", "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let first = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((first["meal"].as_str(), first["meal_on"].as_str()), (Some("meal:2"), Some("2099-11-24")), "{first:?}");
+    let text = std::fs::read_to_string(task_file(&uid)).unwrap();
+    assert!(text.contains("X-SIOUL-ON=20991124;VALUE=URI:sioul:need/meal:2") && text.contains("X-SIOUL-ANCHOR;BY=END:BEFORE"), "{text}");
+    // The whole record given back changes nothing.
+    let same = call(&mut server, "update_task", json!({ "task": uid, "fields": first }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Another meal, its day kept; another day, its meal kept.
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal": "meal:1" } }))["isError"], false);
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal_on": "2099-11-25" } }))["isError"], false);
+    let second = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((second["meal"].as_str(), second["meal_on"].as_str()), (Some("meal:1"), Some("2099-11-25")), "{second:?}");
+    // Refused: each day's meal for a task that does not come back, a key that names no meal.
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal_on": null } }))["isError"], true);
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal": "sleep" } }))["isError"], true);
+    // A routine with a rhythm: each day's meal.
+    let routine = call(&mut server, "add_task", json!({ "title": "Zz meal, cook", "start": "2099-11-24", "fields": { "repeat": "daily", "every": 1, "tight": "skips", "meal": "meal:2" } }));
+    assert_eq!(routine["isError"], false, "{routine}");
+    let cook = routine["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let each = record(&call(&mut server, "get_task", json!({ "task": cook })), "task");
+    assert_eq!((each["meal"].as_str(), each["meal_on"].is_null()), (Some("meal:2"), true), "{each:?}");
+    // Tied to an appointment: tied to nothing else.
+    let event = call(&mut server, "add_event", json!({ "title": "Zz meal, dentist", "start": "2099-11-24T10:00", "end": "2099-11-24T11:00" }));
+    let prepared = call(&mut server, "add_task", json!({ "title": "Zz meal, prepared" }))["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": prepared, "event": event["structuredContent"]["uri"] }))["isError"], false);
+    assert_eq!(call(&mut server, "update_task", json!({ "task": prepared, "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }))["isError"], true);
+    // Untied with "": the link and the anchor go.
+    let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal": "" } }));
+    assert_eq!(off["isError"], false, "{off}");
+    let third = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((third["meal"].as_str(), third["meal_on"].is_null()), (Some(""), true), "{third:?}");
+    let text = std::fs::read_to_string(task_file(&uid)).unwrap();
+    assert!(!text.contains("sioul:need/") && !text.contains("X-SIOUL-ANCHOR"), "{text}");
+    for gone in [task_file(&uid), task_file(&cook), task_file(&prepared)] {
         let _ = std::fs::remove_file(gone);
     }
 }

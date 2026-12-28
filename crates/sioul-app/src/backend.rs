@@ -3599,6 +3599,12 @@ pub mod qobject {
         #[qinvokable]
         fn done_eating(self: Pin<&mut Sioul>) -> QString;
 
+        /// « Cuisiner… » from a meal's menu: `line` made a task tied « Avant » the meal
+        /// `key` of `day` ("2026-12-28"), called `name` ("" for its usual name), laid in its
+        /// time to get ready (`mealtie`). Written off the window's thread; said in the status line.
+        #[qinvokable]
+        fn cook_for(self: Pin<&mut Sioul>, day: &QString, key: &QString, name: &QString, line: &QString);
+
         /// What the person says of the moment (health in the plan): `action` one of "eat",
         /// "finished", "to-bed", "up", "nap", "later", "not-today", "take-back", of the
         /// block `key` ("" for the one the moment names). Written off the window's thread;
@@ -12145,6 +12151,13 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         crate::spawn_named("backend", move || crate::health::need_said(&qt, &shared, "finished", ""));
         QString::default()
+    }
+
+    fn cook_for(self: Pin<&mut Self>, day: &QString, key: &QString, name: &QString, line: &QString) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let (day, key, name, line) = (day.to_string(), key.to_string(), name.to_string(), line.to_string());
+        // The task's file written on a thread of its own, never the window's (the owner's rule of 15 December 2026).
+        crate::spawn_named("backend", move || crate::work::cook_for(&qt, &shared, &day, &key, &name, &line));
     }
 
     fn say_need(self: Pin<&mut Self>, action: &QString, key: &QString) {

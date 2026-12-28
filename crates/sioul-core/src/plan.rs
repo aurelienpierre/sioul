@@ -463,11 +463,19 @@ impl Settings {
         self.kept_held(date, zone, today, held)
     }
 
-    /// `needs_on`.
-    fn kept_held(&self, date: Date, zone: &TimeZone, today: Date, held: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    /// The meals, naps and nights kept on `date` as the day's chain lays
+    /// them (`Needs::laid`): today's as made with the plan, another day's
+    /// moved past what it holds (`held`). What a cooking tied to a meal is
+    /// laid before (`mealtie`).
+    pub fn laid_on(&self, date: Date, zone: &TimeZone, today: Date, held: &[(i64, i64)]) -> Vec<crate::needs::Kept> {
         // Today's chain as made with the plan (`with_chain`), its moves `shifts`; another day's made here.
         let chain = if date == today { crate::needs::Chain { moves: self.shifts.clone(), ..self.chain.clone() } } else { self.needs.chain_on(date, zone, &self.needs_days, held, &self.needs.chain.0) };
-        let mut kept: Vec<(i64, i64)> = self.needs.laid(date, zone, &self.needs_days, &chain).into_iter().map(|k| (k.start, k.end)).collect();
+        self.needs.laid(date, zone, &self.needs_days, &chain)
+    }
+
+    /// `needs_on`.
+    fn kept_held(&self, date: Date, zone: &TimeZone, today: Date, held: &[(i64, i64)]) -> Vec<(i64, i64)> {
+        let mut kept: Vec<(i64, i64)> = self.laid_on(date, zone, today, held).into_iter().map(|k| (k.start, k.end)).collect();
         // The times for you, never pushed by an event: an event laid over one holds, the rest stays kept.
         kept.extend(self.for_you_on(date, zone).into_iter().map(|k| (k.start, k.end)));
         kept
@@ -979,6 +987,11 @@ pub struct Plan {
     pub slack: BTreeMap<Date, u32>,
     /// The open tasks pinned to a time, by UID: their block (`blocks`).
     pub pins: BTreeMap<String, crate::blocks::Pin>,
+    /// The cookings tied to a meal (`mealtie`), by UID: where each is laid
+    /// that day, ending when eating starts (its `key`, the meal's address).
+    /// Kept apart from `pins`: a meal is never pushed past its own cooking.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub cooking: BTreeMap<String, crate::blocks::Pin>,
     /// The open tasks that are not negotiable, or steps of one, by UID: the
     /// day and the hour each is kept before (`Firm`).
     pub firm: BTreeMap<String, Firm>,
@@ -1308,6 +1321,23 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let parked: Vec<bool> = appointment.iter().map(|a| matches!(a, Some(None))).collect();
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
+    // A cooking tied to a meal (`mealtie`): that day's meal as the day's chain lays it, read once
+    // per day; gone (off that day, taken out, not on that weekday, or over), its turn is neither
+    // laid nor offered: it goes with its meal, nothing said (« Ça saute », a routine's at the
+    // meal's end, `tasks::lapsed`).
+    let mut meals_of: BTreeMap<Date, Vec<crate::needs::Kept>> = BTreeMap::new();
+    let meal_day: Vec<Option<(Date, Option<crate::needs::Kept>)>> = (0..n)
+        .map(|i| {
+            let day = crate::mealtie::day_of(tasks[i], today)?;
+            if day < today {
+                return Some((day, None));
+            }
+            let kept = meals_of.entry(day).or_insert_with(|| settings.laid_on(day, &plan_zone, today, &[]));
+            let meal = crate::mealtie::meal_in(kept, &tasks[i].meal).filter(|m| day > today || moment < m.end).cloned();
+            Some((day, meal))
+        })
+        .collect();
+    let meal_gone: Vec<bool> = meal_day.iter().map(|m| matches!(m, Some((_, None)))).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
     // The pantry step (places §6) is no tie of the plan's own (review 20, R20-6: written nowhere,
     // it could not be untied and a cancelled check held the shop for good): the shop's step waits
@@ -1616,7 +1646,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
 
     // Free to do now: nothing it waits for still open, no day ahead to wait for;
     // a step started too soon waits like the others.
-    let free_now = |i: usize| waits_for[i].is_empty() && not_before[i].is_none() && !parked[i];
+    let free_now = |i: usize| waits_for[i].is_empty() && not_before[i].is_none() && !parked[i] && !meal_gone[i];
     let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && (!optional[i] || free_turn[i])))).collect();
     let best_ready = best_of(&ready);
     ready.sort_by_key(|&i| keyed(&best_ready, i));
@@ -1681,7 +1711,19 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         u32::try_from(minutes).unwrap_or(0)
     };
     // Pinned to a time (a block, `blocks`): on the block's day, its time held there already (`with_pins`).
-    let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().map(|t| settings.pins.get(&t.uid).filter(|_| t.status.is_open())).collect();
+    // A cooking tied to a meal (`mealtie::span`): laid that day ending when eating starts, as a
+    // block holds a task, never in the eating part; what of it is out of the meal's getting-ready
+    // time takes ordinary room (`cooking_outside`), the rest is kept already.
+    let cooking_pins: Vec<Option<crate::blocks::Pin>> = (0..n)
+        .map(|i| {
+            let (day, meal) = meal_day[i].as_ref()?;
+            let meal = meal.as_ref().filter(|_| open[i] && open_steps[i] == 0 && !settings.pins.contains_key(&tasks[i].uid))?;
+            let (start, end, _) = crate::mealtie::span(meal, laid[i]);
+            Some(crate::blocks::Pin { key: crate::mealtie::uri(&meal.key), uid: String::new(), start, end, date: *day, before: 0, after: 0, read_only: tasks[i].read_only })
+        })
+        .collect();
+    let cooking_outside: Vec<u32> = (0..n).map(|i| meal_day[i].as_ref().and_then(|(_, m)| m.as_ref()).filter(|_| cooking_pins[i].is_some()).map_or(0, |m| crate::mealtie::span(m, laid[i]).2)).collect();
+    let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().enumerate().map(|(i, t)| settings.pins.get(&t.uid).filter(|_| t.status.is_open()).or(cooking_pins[i].as_ref())).collect();
     // A step given a time today by a drag before blocks (`Task::at`, read still): today, whatever the room.
     let pinned: Vec<bool> = tasks.iter().enumerate().map(|(i, t)| pins[i].is_none() && t.at_on(today, &plan_zone).is_some()).collect();
     // Runs: short steps of one bigger task one after the other in the order
@@ -1714,7 +1756,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // is not negotiable (laid above, firmer), an optional task, a routine's turn (its routine
     // decides: it waits, is skipped or adds up), a parked preparation, a task held by others; nor
     // what was said « Pas aujourd'hui » today, nor its stream (review 32 R32-5).
-    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !held_by_others[i] && !optional[i] && !tasks[i].comes_back() && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
+    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !meal_gone[i] && cooking_pins[i].is_none() && !held_by_others[i] && !optional[i] && !tasks[i].comes_back() && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
     let mut dated: Vec<Option<i64>> = (0..n)
         .map(|i| {
             if !dated_ok(i) {
@@ -1812,6 +1854,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             (sum.0, sum.1) = (sum.0 + held as f32, sum.1 + (held as f32).powi(2));
             out.days.entry(day).or_default().push((i, held));
             (out.start[i], out.finish[i], out.on_start[i]) = (Some(day), Some(day), held);
+            // A cooking longer than its meal's getting-ready time: the rest takes that day's room.
+            let mut owed = cooking_outside[i];
+            let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
+            for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(usable[i])) {
+                let take = owed.min(room.0[k].1.saturating_sub(taken[k]));
+                taken[k] += take;
+                owed -= take;
+            }
         }
         // Not negotiable, next (`Firm`): on its edge's day, in the plan's order (a queue's steps in
         // their sequence), whatever the room, the budgets, the day's weather, the heavy count or
@@ -1954,7 +2004,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 earliest = earliest.max(add_days(day, 1));
                 rest = Some(left);
             }
-            if (optional[i] && tasks[i].status != Status::InProcess) || parked[i] || held_by_others[i] {
+            if (optional[i] && tasks[i].status != Status::InProcess) || parked[i] || meal_gone[i] || held_by_others[i] {
                 continue;
             }
             if open_steps[i] > 0 {
@@ -2275,7 +2325,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         streams: (0..n).map(|i| (tasks[i].uid.clone(), stream[i])).collect(),
         days: placed_days.into_iter().map(|(date, steps)| (date, steps.into_iter().map(|(i, m)| (tasks[i].uid.clone(), m)).collect())).collect(),
         slack,
-        pins: pins.iter().enumerate().filter_map(|(i, pin)| pin.map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
+        pins: pins.iter().enumerate().filter(|(i, _)| cooking_pins[*i].is_none()).filter_map(|(i, pin)| pin.map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
+        cooking: cooking_pins.iter().enumerate().filter_map(|(i, pin)| pin.as_ref().map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
         firm: edge.iter().enumerate().filter_map(|(i, firm)| firm.map(|firm| (tasks[i].uid.clone(), firm))).collect(),
         offered_at_rest: wanted_at_rest.iter().map(|&p| tasks[p].uid.clone()).collect(),
         eased,

@@ -453,6 +453,10 @@ pub(super) struct TaskAsked {
     pub frees: Option<Vec<String>>,
     /// The appointment it is tied to (`appointment`), by UID; Some(None) unties it.
     pub appointment: Option<Option<String>>,
+    /// The meal it is tied « Avant » (`meal`, a cooking: `mealtie`), by its key; Some("") unties it.
+    pub meal: Option<String>,
+    /// The day of that meal (`meal_on`): Some(None) for each day's meal.
+    pub meal_on: Option<Option<jiff::civil::Date>>,
     /// What people have (`supplies_held`), each replacing that person's word on that thing.
     pub held: Option<Vec<sioul_core::supplyneeds::Held>>,
 }
@@ -714,6 +718,18 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                     }
                 }
                 asked.frees = Some(frees);
+            }
+            // The meal it is tied « Avant » (a cooking, `mealtie`): checked here, written once the task is.
+            "meal" => {
+                let key = if value.is_null() { String::new() } else { value.as_str().map(str::trim).map(str::to_string).ok_or_else(|| format!("“meal” is a meal's key, as \"meal:2\" (health gives the meals), or \"\" to untie it; not {}.", one_line(&value.to_string())))? };
+                if !key.is_empty() && !sioul_core::mealtie::is_meal_key(&key) {
+                    return Err(format!("“meal” is a meal's key, as \"meal:2\" (its place among the usual meals, from 0) or a meal added for one day; not “{}”.", one_line(&key)));
+                }
+                asked.meal = Some(key);
+            }
+            "meal_on" => {
+                let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“meal_on” is a day, YYYY-MM-DD, or null for each day's meal; not {}.", one_line(&value.to_string())))?) };
+                asked.meal_on = Some(day);
             }
             // The appointment it prepares, as attach_to_event ties it; null or "" unties it.
             "appointment" => {
@@ -1550,4 +1566,21 @@ fn check_event(s: &Session, next: &mut EventEdit, patch: &Map<String, Value>) ->
         return Err(s.tr.text("event-until-before-start", None));
     }
     Ok(())
+}
+
+/// The tie to a meal a task's `fields` ask (`meal`, `meal_on`; `mealtie`),
+/// written into `text`, the task as it reads now: what is not asked stays as
+/// the task has it; a key "" unties it. A refusal is said in the person's words.
+pub(super) fn meal_tie_written(s: &Session, text: &str, asked: &TaskAsked, now: &jiff::Zoned) -> Result<String, String> {
+    if asked.meal.is_none() && asked.meal_on.is_none() {
+        return Ok(text.to_string());
+    }
+    let zone = now.time_zone().clone();
+    let task = sioul_core::tasks::task_of_text(text, &zone).ok_or("This task's file does not read.")?;
+    let key = asked.meal.clone().unwrap_or_else(|| task.meal.clone());
+    let on = asked.meal_on.unwrap_or(task.meal_on);
+    if key.is_empty() {
+        return sioul_core::mealtie::untied(text, &zone, now).map_err(|r| r.said(&s.tr));
+    }
+    sioul_core::mealtie::tied(text, &key, on, &zone, now).map_err(|r| r.said(&s.tr))
 }

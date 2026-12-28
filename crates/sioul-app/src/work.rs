@@ -1327,8 +1327,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         if let Ok(mut kept) = shared.template_uses.lock() {
             *kept = uses;
         }
-        // A turn that is skipped once its day is over goes to its next turn, silently (R3).
-        let _ = lapse_turns(&desk.loaded.tasks, now.date());
+        // A turn that is skipped once its day is over goes to its next turn, silently (R3); a cooking
+        // that skips, once its meal of today is over or off (`mealtie`, R9).
+        let meals_today = desk.settings.laid_on(now.date(), now.time_zone(), now.date(), &[]);
+        let meal_over = |t: &Task| sioul_core::mealtie::day_of(t, now.date()) == Some(now.date()) && sioul_core::mealtie::gone(&meals_today, &t.meal, now.timestamp().as_second());
+        let _ = lapse_turns(&desk.loaded.tasks, now.date(), &meal_over);
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -3289,6 +3292,34 @@ pub(crate) fn add_step(qt: &QtThread, shared: &Arc<Shared>, line: &str, parent: 
     answer(create(qt, shared, &edit, &bigger.list_id))
 }
 
+/// « Cuisiner… » from a meal's menu (docs/tasks.md, « A cooking and its
+/// meal »; `mealtie`, R9): the line typed made a task in the usual list, as
+/// a step's line is read (`capture`), then tied « Avant » the meal `key` of
+/// `day` (`mealtie::tied`), said on the status line. On a thread of its own,
+/// never the window's (`Sioul::cook_for`). What went wrong is said instead.
+pub(crate) fn cook_for(qt: &QtThread, shared: &Arc<Shared>, day: &str, key: &str, name: &str, line: &str) {
+    let made = || -> Result<String, String> {
+        let day: Date = day.trim().parse().map_err(|_| tr().text("meal-tie-no-meal", None))?;
+        if !sioul_core::mealtie::is_meal_key(key) {
+            return Err(tr().text("meal-tie-no-meal", None));
+        }
+        let projects: Vec<String> = loaded(shared).projects.iter().map(|c| c.id.clone()).collect();
+        let config = load_config();
+        let edit = capture::capture(line, sioul_core::zone::now().date(), &projects, &config.task_kinds(tr())).edit;
+        let target = target_list("")?;
+        let uid = create(qt, shared, &edit, &format!("{}/{}", target.account, target.id))?;
+        let path = target.dir.join(format!("{uid}.ics"));
+        let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+        let tied = sioul_core::mealtie::tied(&text, key, Some(day), &zone, &now).map_err(|r| r.said(tr()))?;
+        write(qt, shared, &path, &tied)?;
+        Ok(say("meal-cook-made", &[("name", crate::health::block_name("meal", key, name)), ("title", edit.title)]))
+    };
+    match made() {
+        Ok(line) | Err(line) => tell(qt, shared, line),
+    }
+}
+
 /// A Done pressed while the window was away (« Arrêter et terminer » on a
 /// phone's card, `taskwrites::keep_for_next_start`), sent now (review-2 S2):
 /// as a tick (`set_status_said`) when the task is as it was at the press;
@@ -4005,14 +4036,21 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 /// skipped » for the rules: a shower not taken on Monday is not owed on
 /// Tuesday. The same bytes from every device (stamped at the eve's midnight).
 /// A list only read is left. The files written, for the caller to read again.
-fn lapse_turns(tasks: &[Task], today: Date) -> Vec<PathBuf> {
+/// A cooking tied to a meal that skips goes with its meal (`mealtie`, R9):
+/// today's turn, once `meal_over` says its meal is over or off today, goes
+/// to its next turn from tomorrow, as at the day's end.
+fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -> Vec<PathBuf> {
     let zone = sioul_core::zone::current();
     let mut written = Vec::new();
     // A routine that skips, or a turn brought to a day that passed (« Refaire », review 24 R24-14).
-    for task in tasks.iter().filter(|t| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && !t.read_only && t.status.is_open() && t.comes_back() && tasks::turn_day(t).is_some_and(|d| d < today)) {
+    let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && tasks::turn_day(t).is_some_and(|d| d < today);
+    // A cooking whose meal of today is over: its turn is today's, gone with it.
+    let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && !t.meal.is_empty() && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
+    for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(t) || with_meal(t))) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
-        match tasks::lapsed(&text, &zone, today) {
+        let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
+        match tasks::lapsed(&text, &zone, from) {
             Ok(Some(next)) if next != text => match vdir::write_item(&path, &next) {
                 Ok(()) => written.push(path),
                 Err(e) => eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}"),
@@ -6712,7 +6750,7 @@ mod tests {
         let shave = write("lapse-shave", today, tasks::Tight::Skips);
         let locked = Task { read_only: true, ..write("lapse-locked", yesterday, tasks::Tight::Skips) };
         let record_before = std::fs::read_to_string(sioul_core::turns::folder().join(format!("{}.toml", today.year()))).unwrap_or_default();
-        let written = lapse_turns(&[shower.clone(), wash.clone(), shave.clone(), locked.clone()], today);
+        let written = lapse_turns(&[shower.clone(), wash.clone(), shave.clone(), locked.clone()], today, &|_| false);
         assert_eq!(written, [PathBuf::from(&shower.key)]);
         assert_eq!(tasks::turn_day(&tasks::read(Path::new(&shower.key), &list, &zone).unwrap()), Some(today));
         assert_eq!(std::fs::read_to_string(sioul_core::turns::folder().join(format!("{}.toml", today.year()))).unwrap_or_default(), record_before, "nothing kept in the record");
