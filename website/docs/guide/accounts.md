@@ -63,7 +63,7 @@ On its card, **Settings for this address**, folded until you open it:
 Always in view below it:
 
 - **Priority**: *More important*, *Normal* or *Less important*. See [the Porch](porch.md#some-addresses-first-others-last).
-- **Name and signature…**: your name, as recipients see it, and your signature, in Markdown.
+- **Name and signature…**: your name, as recipients see it, and your signature: its words (a name, a trade, a phone number; Markdown works there), then, under **Photo, logo and links**, a **Photo** and a **Logo** (**Choose…**, ✕ to take one out) and **Links**, each a label and an address, **+ Add a link** (the label is proposed from the address, "Instagram", and stays yours to change); **Pictures in replies too**, off; and a preview. A picture is copied into Sioul, written anew from its pixels (nothing of where a photo was taken), scaled (a photo 96 pixels at most, a logo 200 by 72), and travels with your settings; PNG, JPEG, WebP and GIF are taken, an SVG or a PDF is refused, with a sentence saying to export it as PNG. The links leave as words, each address written out in the plain version ([Writing](mail.md#writing)).
 - **Its colour**, once you have more than one address: one of eight for the square that marks its mail in [All addresses](mail.md#all-addresses), or **As its rank gives it**. Your other devices draw the same.
 
 Then **Server and folders**, folded: the server, the name under which your provider records its checks of senders (**Sender checks**, learned from your mail), and where its mail is kept on this device.
