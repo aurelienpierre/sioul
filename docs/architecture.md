@@ -105,6 +105,8 @@ A thread with no keeper (the command line, Java's threads on a phone, a test's) 
 
 **Undo** (the status line's, and a contact merge's or cleaning's): what is in memory is done on the window's thread at the press (the act taken off the list and shown again, a draft given back, what waited simply never done); whatever puts files back goes to one worker, `Shared::undo_writes`, one Undo after the other in the order pressed (`mail::undo`, `mail::put_back`, `duplicates::undo`). The status line says « Undone », or what went wrong instead, once it is done. Tests: `mail::tests::an_undo_that_puts_files_back_goes_to_its_worker`.
 
+**A page's lists** come through `ask(kind, args)` (`asked.rs`, `Asked.qml`): the page shows what it has at once and fills in on `answered`. Since 0.6.1 the wallet (`papers-view`), the letters (`letters-view`) and the Porch's cards (`share-withheld`, `github-invite`, `topics-card`, `spam-card`, a card's « nothing » said as `{text: ""}` since an empty answer means « not known yet ») go this way too (`backend::tests::the_pages_lists_and_the_porch_s_cards_are_asked_off_the_window_s_thread`).
+
 ## Known hurdles
 - **Gmail**: full IMAP through OAuth is a restricted scope. Sioul's own key needs Google's restricted-scope review before it can ask for it; an unverified app lets 100 people in at most. Meanwhile, app passwords work, and so does signing in with Google with a key of your own ([google.md](google.md), "Mail").
 - **Proton**: IMAP needs Bridge, a paid feature. On the free plan Proton is a portal.

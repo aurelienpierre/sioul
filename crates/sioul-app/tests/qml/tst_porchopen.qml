@@ -119,6 +119,12 @@ Item {
         }
         // Answers made off the window's thread (`ask`, `answered`): given at once here.
         signal answered(string key, string answer)
+        // As Rust's `ask_said`: the answer said again a moment later, even when unchanged.
+        function askSaid(kind, json) {
+            const answer = mock.ask(kind, json)
+            Qt.callLater(() => mock.answered(kind + " " + json, answer))
+            return answer
+        }
         function ask(kind, json) {
             if (kind === "calls-view")
                 return callsView()
@@ -126,6 +132,15 @@ Item {
                 return phoneMessages("view", "{}")
             if (kind === "notices-view")
                 return notices("view", "{}")
+            // The Porch's cards, asked off the window's thread (implementer 97).
+            if (kind === "github-invite")
+                return JSON.stringify({ text: githubInvite() })
+            if (kind === "topics-card")
+                return JSON.stringify({ text: typeof mock.topicsCard === "function" ? mock.topicsCard() : "" })
+            if (kind === "spam-card")
+                return JSON.stringify({ said: spamCard() })
+            if (kind === "share-withheld")
+                return shareWithheld()
             return ""
         }
         function phoneMessages(verb, json) {

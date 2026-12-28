@@ -12877,6 +12877,24 @@ impl qobject::Sioul {
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || Some(crate::offices::contact_hours(&key)).filter(|t| !t.is_empty()).unwrap_or_else(|| "null".into()))
             }
+            // The pages' own lists, read off the window's thread as each page opens (implementer 89's
+            // « Left »): the wallet (PapersPage.qml), the letters (LettersPage.qml), each leaving out
+            // what waits for its Undo's seconds (in memory); the Porch's cards (PorchPage.qml): the
+            // sharing's withheld stores, GitHub's invitation, the topics' first card, the spam card.
+            "papers-view" => {
+                let shared = self.shared();
+                Arc::new(move || crate::papers::view(&crate::mail::hidden_later(&shared)))
+            }
+            "letters-view" => {
+                let shared = self.shared();
+                Arc::new(move || crate::letters::view_hiding(&crate::mail::hidden_later(&shared)))
+            }
+            // A card's text in {text} ({said} for the spam card's JSON): "" says « no card », which
+            // an empty answer could not (Asked.qml takes "" as « not known yet »).
+            "share-withheld" => Arc::new(|| json(&crate::share::withheld(false))),
+            "github-invite" => Arc::new(|| serde_json::json!({ "text": crate::extensions::github_invite() }).to_string()),
+            "topics-card" => Arc::new(|| serde_json::json!({ "text": crate::topics::card() }).to_string()),
+            "spam-card" => Arc::new(|| serde_json::json!({ "said": crate::spam::card() }).to_string()),
             // The official calendars offered (Agenda ⚙ ▸ Subscribe to a calendar…, SubscribeForm.qml):
             // the configuration read off the window's thread (`subscriptions::officials`).
             "subscribe-officials" => Arc::new(crate::subscriptions::officials),
@@ -15195,5 +15213,41 @@ mod tests {
         // The other tests' folders as they were.
         let _ = std::fs::remove_file(crate::work::WorkState::path());
         assert!(read, "a flag saved reads true before start");
+    }
+
+    /// The pages' own lists and the Porch's cards are asked off the window's thread as each
+    /// page opens (implementer 89's « Left », implementer 97): each kind has its ask arm, and
+    /// the pages call no synchronous door for them; a card's answer is never "" (Asked.qml
+    /// takes "" as « not known yet »), so « no card » is `{text: ""}`.
+    #[test]
+    fn the_pages_lists_and_the_porch_s_cards_are_asked_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let asks = source.split("fn ask_as(&self").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        for (kind, reads) in [
+            ("\"papers-view\"", "crate::papers::view(&crate::mail::hidden_later(&shared))"),
+            ("\"letters-view\"", "crate::letters::view_hiding(&crate::mail::hidden_later(&shared))"),
+            ("\"share-withheld\"", "crate::share::withheld(false)"),
+            ("\"github-invite\"", "\"text\": crate::extensions::github_invite()"),
+            ("\"topics-card\"", "\"text\": crate::topics::card()"),
+            ("\"spam-card\"", "\"said\": crate::spam::card()"),
+        ] {
+            let arm = asks.split(&format!("{kind} =>")).nth(1).unwrap_or_else(|| panic!("{kind}: no arm"));
+            let arm = &arm[..arm.find("\n            \"").unwrap_or(arm.len())];
+            assert!(arm.contains(reads), "{kind}: {arm}");
+        }
+        let pages = [
+            ("PapersPage.qml", include_str!("../qml/PapersPage.qml"), vec!["sioul.papers()"]),
+            ("LettersPage.qml", include_str!("../qml/LettersPage.qml"), vec!["sioul.letters()"]),
+            ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), vec!["sioul.shareWithheld()", "sioul.githubInvite()", "sioul.topicsCard()", "sioul.spamCard()"]),
+        ];
+        for (name, qml, doors) in pages {
+            for door in doors {
+                // Only as a stand-in's fallback (`direct`, behind `typeof … === "function"`).
+                for (at, _) in qml.match_indices(door) {
+                    let line = qml[..at].rsplit('\n').next().unwrap_or_default();
+                    assert!(line.contains("typeof page.sioul."), "{name}: {door} called on the window's thread: {line}");
+                }
+            }
+        }
     }
 }

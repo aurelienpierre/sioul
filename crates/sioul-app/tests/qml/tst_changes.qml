@@ -128,6 +128,48 @@ Item {
         }
     }
 
+    // A Sioul that answers off the window's thread (`ask`, `answered`), its old door counted.
+    QtObject {
+        id: asker
+
+        signal moneyChanged
+        signal papersChanged
+        signal personsChanged
+        signal sharedIn(string stores)
+        signal thingWritten(string token, string answer)
+        signal answered(string key, string answer)
+        property var asks: []
+        property int doors: 0
+        function ask(kind, json) {
+            asker.asks = asker.asks.concat([kind + " " + json])
+            return ""
+        }
+        function papers() {
+            asker.doors += 1
+            return JSON.stringify({ store: true, problem: "", kinds: [], families: [], choices: [], chips: [] })
+        }
+        function datedAct(token, act, json) {
+        }
+        function text(key) { return key }
+        function textWith(key, name, value) { return key + ": " + value }
+        function textArgs(key, args) { return key }
+        function textCounted(key, n) { return key }
+        function zoneOffset(seconds) { return 0 }
+        function viewFlag(key) { return false }
+    }
+
+    Component {
+        id: papersAskedComponent
+
+        PapersPage {
+            width: root.width
+            height: root.height
+            sioul: asker
+            theme: testTheme
+            window: shell
+        }
+    }
+
     Component {
         id: papersComponent
 
@@ -205,6 +247,27 @@ Item {
             view.planRenewal("pa-1")
             compare(mock.dated.length, 2, "asked again once answered")
             compare(mock.doors, 0, "nothing on the window's thread")
+        }
+
+        // The wallet is read off the window's thread as the page opens (`ask("papers-view")`):
+        // nothing read on the window's thread, the page as it was until the answer, then what
+        // it says; asked again when the papers change; another question's answer not taken.
+        function test_the_wallet_is_read_off_the_window_s_thread() {
+            asker.asks = []
+            asker.doors = 0
+            const view = test.createTemporaryObject(papersAskedComponent, root)
+            test.waitForRendering(view)
+            verify(asker.asks.indexOf("papers-view ") >= 0, "asked as it opens: " + JSON.stringify(asker.asks))
+            compare(view.shown.store, false, "nothing shown before its answer")
+            asker.answered("letters-view ", JSON.stringify({ store: true, problem: "another page's", kinds: [], families: [], choices: [], chips: [] }))
+            compare(view.shown.store, false, "another question's answer")
+            asker.answered("papers-view ", JSON.stringify({ store: true, problem: "papers-no-date", kinds: [], families: [], choices: [], chips: [] }))
+            compare([view.shown.store, view.shown.problem], [true, "papers-no-date"], "filled in on its answer")
+            const before = asker.asks.length
+            asker.papersChanged()
+            verify(asker.asks.length > before, "asked again when the papers change")
+            compare(view.shown.problem, "papers-no-date", "what it has kept meanwhile")
+            compare(asker.doors, 0, "the old door never called")
         }
 
         function test_money_reaches_the_contracts_and_the_bank() {

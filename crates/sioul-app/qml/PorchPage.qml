@@ -262,12 +262,24 @@ Item {
     // "Put them back" pressed, its answer not come yet (off the window's thread: thousands take a while), and for which card.
     property string puttingBack: ""
 
+    // Read off the window's thread (`ask("share-withheld")`), said each time even when unchanged
+    // (what was said meanwhile is left out by its flag, in memory).
+    readonly property Asked withheldAsk: Asked {
+        sioul: page.sioul
+        kind: "share-withheld"
+        direct: () => typeof page.sioul.shareWithheld === "function" ? page.sioul.shareWithheld() || "[]" : "[]"
+        onArrived: text => {
+            if (!page.withheldRead)
+                page.withheld = (JSON.parse(text || "[]") || []).filter(w => !page.sioul.viewFlag(w.key))
+        }
+    }
     function readWithheld() {
-        page.withheld = JSON.parse(page.sioul.shareWithheld() || "[]").filter(w => !page.sioul.viewFlag(w.key))
+        page.withheldAsk.againSaid()
     }
     // Said: not again on the Porch for that bulk of files (a later one is said anew).
     function withheldSaid(key) {
         page.sioul.setViewFlag(key, true)
+        page.withheld = page.withheld.filter(w => w.key !== key)
         page.readWithheld()
     }
     Connections {
@@ -1058,9 +1070,19 @@ Item {
                     id: githubCard
 
                     property string text: ""
+                    // Asked off the window's thread (`ask("github-invite")`: {text}), said each time.
+                    readonly property Asked githubAsk: Asked {
+                        sioul: page.sioul
+                        kind: "github-invite"
+                        direct: () => JSON.stringify({ text: typeof page.sioul.githubInvite === "function" ? page.sioul.githubInvite() : "" })
+                        onArrived: answer => githubCard.text = page.sioul.viewFlag("github-invite-left") ? "" : (JSON.parse(answer).text || "")
+                    }
 
                     function look() {
-                        githubCard.text = page.sioul.viewFlag("github-invite-left") ? "" : page.sioul.githubInvite()
+                        if (page.sioul.viewFlag("github-invite-left"))
+                            githubCard.text = ""
+                        else
+                            githubCard.githubAsk.againSaid()
                     }
 
                     objectName: "githubInvite"
@@ -1121,7 +1143,15 @@ Item {
                 Panel {
                     id: topicsCard
 
-                    property string text: page.sioul.viewFlag("topics-day-one-left") ? "" : page.sioul.topicsCard()
+                    property string text: ""
+                    // Asked off the window's thread (`ask("topics-card")`: {text}) when the Porch is made.
+                    readonly property Asked topicsAsk: Asked {
+                        sioul: page.sioul
+                        kind: "topics-card"
+                        direct: () => JSON.stringify({ text: typeof page.sioul.topicsCard === "function" ? page.sioul.topicsCard() : "" })
+                        onArrived: answer => topicsCard.text = page.sioul.viewFlag("topics-day-one-left") ? "" : (JSON.parse(answer).text || "")
+                    }
+                    Component.onCompleted: if (!page.sioul.viewFlag("topics-day-one-left")) topicsCard.topicsAsk.againSaid()
 
                     objectName: "topicsDayOne"
                     visible: topicsCard.text !== ""
@@ -1158,10 +1188,19 @@ Item {
 
                     // `spam::card`: {text, guarded}, or null.
                     property var said: null
+                    // Asked off the window's thread (`ask("spam-card")`: {said}, `spam::card` in it), said each time.
+                    readonly property Asked learnAsk: Asked {
+                        sioul: page.sioul
+                        kind: "spam-card"
+                        direct: () => JSON.stringify({ said: typeof page.sioul.spamCard === "function" ? page.sioul.spamCard() : "" })
+                        onArrived: answer => {
+                            const text = JSON.parse(answer).said || ""
+                            learnCard.said = text === "" ? null : JSON.parse(text)
+                        }
+                    }
 
                     function look() {
-                        const text = page.sioul.spamCard()
-                        learnCard.said = text === "" ? null : JSON.parse(text)
+                        learnCard.learnAsk.againSaid()
                     }
 
                     objectName: "learnCard"

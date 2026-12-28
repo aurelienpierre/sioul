@@ -64,7 +64,23 @@ Item {
         }
 
         // Made up: no real sender, no real person.
+        // The page asks its letters off the window's thread (`ask("letters-view")`); held, the
+        // answer waits for `answered`. The old synchronous door counted.
+        property bool held: false
+        property int lettersAsks: 0
+        property int lettersDoor: 0
+        signal answered(string key, string answer)
+        function ask(kind, json) {
+            if (kind !== "letters-view")
+                return ""
+            mock.lettersAsks += 1
+            return mock.held ? "" : mock.lettersJson()
+        }
         function letters() {
+            mock.lettersDoor += 1
+            return mock.lettersJson()
+        }
+        function lettersJson() {
             return JSON.stringify({
                 inbox: "/stand-in/letters",
                 reader: "",
@@ -326,6 +342,28 @@ Item {
             tryVerify(() => page.section.shown.letters.length === 2)
             const over = past(page, [])
             compare(over.join("; "), "", "nothing past 412 points")
+        }
+
+        // The letters are read off the window's thread (`ask("letters-view")`): nothing read on
+        // it, the page as it was until the answer, then the letters; the old door never called.
+        function test_the_letters_are_read_off_the_window_s_thread() {
+            const component = Qt.createComponent("../../qml/LettersPage.qml")
+            mock.held = true
+            mock.lettersDoor = 0
+            const asks = mock.lettersAsks
+            const fresh = component.createObject(root, { width: 412, height: 891, sioul: mock, theme: testTheme, window: root })
+            verify(fresh !== null, component.errorString())
+            waitForRendering(fresh)
+            verify(mock.lettersAsks > asks, "asked as it opens")
+            compare([fresh.loaded, fresh.shown.letters.length], [false, 0], "nothing shown before its answer")
+            mock.answered("papers-view ", mock.lettersJson())
+            compare(fresh.loaded, false, "another question's answer")
+            mock.answered("letters-view ", mock.lettersJson())
+            verify(fresh.loaded && fresh.shown.letters.length > 0, "filled in on its answer")
+            compare(mock.lettersDoor, 0, "the old door never called")
+            mock.held = false
+            fresh.destroy()
+            wait(0)
         }
 
         // The waiting first, the filed after by year; a linked scan moved away said once, calmly.

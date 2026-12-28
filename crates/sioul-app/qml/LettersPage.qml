@@ -97,12 +97,26 @@ Item {
         }
     }
 
+    // The letters read off the window's thread (`ask("letters-view")`): the page shows what it
+    // has at once and fills in on the answer, its place kept.
+    readonly property Asked lettersAsk: Asked {
+        sioul: page.sioul
+        kind: "letters-view"
+        direct: () => typeof page.sioul.letters === "function" ? page.sioul.letters() : ""
+        onArrived: text => {
+            lettersPlace.keep(() => {
+                page.shown = JSON.parse(text)
+            })
+            page.loaded = true
+            if (page.wanted !== "")
+                Qt.callLater(page.reveal)
+        }
+    }
+
     function reload() {
-        lettersPlace.keep(() => {
-            page.shown = JSON.parse(page.sioul.letters())
-        })
-        page.loaded = true
-        if (page.wanted !== "")
+        page.lettersAsk.again()
+        // An answer already shown and unchanged comes no more: a letter asked for is shown now.
+        if (page.loaded && page.wanted !== "")
             Qt.callLater(page.reveal)
     }
 
@@ -180,6 +194,8 @@ Item {
 
     function reveal() {
         const id = page.wanted
+        if (id === "")
+            return
         // Under another line of the tree: its state chosen, every folder of it shown.
         const letter = page.everyLetter.find(l => l.id === id)
         if (letter && !page.keeps(letter))

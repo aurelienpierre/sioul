@@ -66,7 +66,7 @@ Item {
         property var callLines: []
         // The agenda's conflicts as rows (`notices::agenda_rows`), and the answers given.
         property var agendaRows: []
-        property var answered: []
+        property var conflictAnswers: []
         // What the window asked of the notices, in order: [verb, args].
         property var asked: []
         property var flags: ({})
@@ -133,7 +133,7 @@ Item {
         function readMessage(key) {
         }
         function answerConflict(key, answer) {
-            mock.answered = mock.answered.concat([[key, answer]])
+            mock.conflictAnswers = mock.conflictAnswers.concat([[key, answer]])
             return JSON.stringify({ problem: "", open: answer === "move" ? "/cal/home/a.ics" : "" })
         }
         function setOverlapAside(keys) {
@@ -144,6 +144,12 @@ Item {
         }
         // Answers made off the window's thread (`ask`, `answered`): given at once here.
         signal answered(string key, string answer)
+        // As Rust's `ask_said`: the answer said again a moment later, even when unchanged.
+        function askSaid(kind, json) {
+            const answer = mock.ask(kind, json)
+            Qt.callLater(() => mock.answered(kind + " " + json, answer))
+            return answer
+        }
         function ask(kind, json) {
             if (kind === "calls-view")
                 return callsView()
@@ -151,6 +157,15 @@ Item {
                 return phoneMessages("view", "{}")
             if (kind === "notices-view")
                 return notices("view", "{}")
+            // The Porch's cards, asked off the window's thread (implementer 97).
+            if (kind === "github-invite")
+                return JSON.stringify({ text: githubInvite() })
+            if (kind === "topics-card")
+                return JSON.stringify({ text: typeof mock.topicsCard === "function" ? mock.topicsCard() : "" })
+            if (kind === "spam-card")
+                return JSON.stringify({ said: spamCard() })
+            if (kind === "share-withheld")
+                return shareWithheld()
             if (kind === "persons-made") {
                 mock.madeAsks += 1
                 return mock.made
@@ -273,7 +288,7 @@ Item {
             mock.flags = {}
             mock.callLines = []
             mock.agendaRows = []
-            mock.answered = []
+            mock.conflictAnswers = []
             fakeWindow.openedThings = []
             mock.porch = root.porchWith([root.message(1, "The plan"), root.message(2, "Lunch")], [root.message(3, "A newsletter")])
             porch.gone = {}
@@ -633,7 +648,7 @@ Item {
             compare(row.mainText, "conflict-move-mine")
             compare(row.more[0].text, "conflict-keep-both")
             row.mainPressed()
-            compare(mock.answered, [[key, "move"]])
+            compare(mock.conflictAnswers, [[key, "move"]])
             compare(fakeWindow.openedThings.length, 1)
             compare(fakeWindow.openedThings[0].key, "/cal/home/a.ics")
             compare(fakeWindow.openedThings[0].start, 1794000000, "that time of it")

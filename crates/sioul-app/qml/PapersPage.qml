@@ -70,13 +70,22 @@ Item {
         page.reload()
     }
 
-    function reload() {
-        papersPlace.keep(() => {
-            page.shown = JSON.parse(page.sioul.papers())
+    // The wallet read off the window's thread (`ask("papers-view")`): the page shows what it
+    // has at once and fills in on the answer, its place kept.
+    readonly property Asked papersAsk: Asked {
+        sioul: page.sioul
+        kind: "papers-view"
+        direct: () => typeof page.sioul.papers === "function" ? page.sioul.papers() : ""
+        onArrived: text => papersPlace.keep(() => {
+            page.shown = JSON.parse(text)
             const known = (page.shown.chips || []).map(c => c.id)
             if (page.forIds.some(id => known.indexOf(id) < 0))
                 page.forIds = page.forIds.filter(id => known.indexOf(id) >= 0)
         })
+    }
+
+    function reload() {
+        page.papersAsk.again()
         if (page.wanted !== "") {
             const id = page.wanted
             page.wanted = ""
