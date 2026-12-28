@@ -1041,8 +1041,8 @@ msgstr "Côté technique"
 
 #. item
 #: docs/guide/accounts.md:279
-msgid "**Connections**: mail over TLS from the first byte (preferred, RFC 8314) or STARTTLS, with no unencrypted setting; a failed STARTTLS ends the connection instead of going on in clear. Certificates are checked against the system's (Mozilla's list when the system has none), with rustls. CalDAV and CardDAV over HTTPS only."
-msgstr "**Les connexions** : les courriels en TLS dès le premier octet (préféré, RFC 8314) ou en STARTTLS, sans réglage non chiffré ; un STARTTLS qui échoue met fin à la connexion au lieu de continuer en clair. Les certificats sont vérifiés d’après ceux du système (la liste de Mozilla quand le système n’en a pas), avec rustls. CalDAV et CardDAV en HTTPS seulement."
+msgid "**Connections**: mail over TLS from the first byte (preferred, RFC 8314) or STARTTLS, with no unencrypted setting; a failed STARTTLS ends the connection instead of going on in clear. Certificates are checked as the system checks them, for mail, calendars, contacts and the sharing alike, so an authority your company or your own server installed in the system is trusted by all of them: on Windows and macOS by the system's own verifier, elsewhere against the system's certificates (Mozilla's list when the system has none), with rustls. CalDAV and CardDAV over HTTPS only."
+msgstr "**Les connexions** : les courriels en TLS dès le premier octet (préféré, RFC 8314) ou en STARTTLS, sans réglage non chiffré ; un STARTTLS qui échoue met fin à la connexion au lieu de continuer en clair. Les certificats sont vérifiés comme le système les vérifie, pour les courriels, les agendas, les contacts et le partage à la fois, si bien qu’une autorité que votre entreprise ou votre propre serveur a installée dans le système est reconnue par tous : sous Windows et macOS par le vérificateur du système lui-même, ailleurs d’après les certificats du système (la liste de Mozilla quand le système n’en a pas), avec rustls. CalDAV et CardDAV en HTTPS seulement."
 
 #. item
 #: docs/guide/accounts.md:280

@@ -59,7 +59,7 @@ Code: `crates/sioul-sync/src/dav.rs`, a small client on `ureq` and `roxmltree`; 
 
 | Request or property | Standard | Needed for | Without it |
 |---|---|---|---|
-| HTTPS, Basic authentication | RFC 9110, RFC 7617 | every request | plain HTTP refused (test builds aside). **Not supported**: Digest (RFC 7616), Negotiate, client certificates. Baïkal's default is Digest: set its "WebDAV authentication type" to Basic |
+| HTTPS, Basic authentication | RFC 9110, RFC 7617 | every request | plain HTTP refused (test builds aside); the server's certificate checked as mail's is (the system's verifier on Windows and macOS, the system's certificates elsewhere, docs/servers.md), so an authority of your own installed in the system is trusted. **Not supported**: Digest (RFC 7616), Negotiate, client certificates. Baïkal's default is Digest: set its "WebDAV authentication type" to Basic |
 | A bearer token | RFC 6750 | Google only | — |
 | `current-user-principal` | RFC 5397 | finding the account | the address asked is taken as the principal |
 | `calendar-home-set`, `addressbook-home-set` | RFC 4791 §6.2.1, RFC 6352 §7.1.1 | finding the collections | not found: the server's address must be given |
@@ -219,6 +219,7 @@ Details: [database.md](database.md), "What the sync app must do".
 - **What the sync app must do**: carry new files, and files that grow, some day, in any order. No rename, no deletion, no lock. Files are written under a dot name, then renamed; the few rewritten change size at each writing (eDrive tells a change by its size alone). Conflicted copies, temporary files and other names are never read.
 - **Folders known to be carried** (Notes and Papers are refused there, two carriers would undo each other's changes): `~/Nextcloud`, `~/Dropbox`, `~/ownCloud`, `~/Sync`, `~/Syncthing`, `~/OneDrive`, `~/pCloudDrive`, `~/Seafile`; Nextcloud's own list (`nextcloud.cfg`), Syncthing's (`config.xml`), Dropbox's (`info.json`). **Not recognised**: Google Drive, Insync, rclone, MEGA.
 - **On a phone**: the folder read by its path with "All files access"; Murena's eDrive asked to look now (`CARRIERS`: its `FORCE_SCAN`); other sync apps at their own pace.
+- **The folder fetched from its server** (WebDAV, beside the sync app, and the plain files): HTTPS only, Basic authentication (an app password), the server's certificate checked as mail's is ([servers.md](servers.md), "What each connection trusts"), so a Nextcloud signed by an authority of your own, installed in the system, is reached.
 - **Tested** with a simulator of five ways of carrying (every change both ways, as Nextcloud's desktop client, Dropbox, Drive and OneDrive do; a size-only rule, as eDrive's; late and out of order; older copies put back beside conflicted copies; files on demand): `cargo test -p sioul-sync share`. On a phone: eDrive 1.9.2 on /e/OS 4.0 brought the sharing folder down at its next full scan ([android.md](android.md)).
 
 ## Sites

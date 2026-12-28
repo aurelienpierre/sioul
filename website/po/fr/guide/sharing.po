@@ -1291,8 +1291,8 @@ msgstr "**Les listes de Sioul, déplacées** : leurs enregistrements gardent l
 
 #. item
 #: docs/guide/sharing.md:311
-msgid "**From a Nextcloud server**: WebDAV over HTTPS only, never redirected, with that account's password taken from the keyring for each request; a folder there is read only when its `seal.toml` is this folder's, byte for byte."
-msgstr "**Depuis un serveur Nextcloud** : WebDAV en HTTPS seulement, jamais redirigé, avec le mot de passe de ce compte pris dans le trousseau pour chaque requête ; un dossier n’y est lu que si son `seal.toml` est celui de ce dossier, octet pour octet."
+msgid "**From a Nextcloud server**: WebDAV over HTTPS only, never redirected, its certificate checked as your system checks it (an authority of your own installed in the system counts), with that account's password taken from the keyring for each request; a folder there is read only when its `seal.toml` is this folder's, byte for byte."
+msgstr "**Depuis un serveur Nextcloud** : WebDAV en HTTPS seulement, jamais redirigé, son certificat vérifié comme votre système le vérifie (une autorité à vous installée dans le système compte), avec le mot de passe de ce compte pris dans le trousseau pour chaque requête ; un dossier n’y est lu que si son `seal.toml` est celui de ce dossier, octet pour octet."
 
 #. item
 #: docs/guide/sharing.md:312
