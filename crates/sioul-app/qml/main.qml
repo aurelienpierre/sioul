@@ -996,16 +996,6 @@ SioulWindow {
             sioul.status = sioul.text("note-doubtful")
     }
 
-    // A project's route that makes a task of each message: its form
-    // (RouteTask.qml; docs/notes-folder.md, "Routes that make tasks"), `route`
-    // as its row in the routes' editor has it. Nothing opens it since the
-    // project's mail card became rules (docs/rules.md, part 10) and a message's
-    // "Make a task of mail like this…" became "For future mail like this one…"
-    // (13 December 2026).
-    function routeTaskFor(project, route) {
-        routeTask.now().forRoute(project, route)
-    }
-
     // A face's rule in the one editor, part of it fixed (RuleEditor.qml's `editScoped`): a
     // project's mail card's "More conditions…" and "Make a task of each message…".
     function editRuleScoped(rule, scope) {
@@ -2050,23 +2040,6 @@ SioulWindow {
             ContactImport {
                 sioul: sioul
                 theme: theme
-            }
-        }
-    }
-
-    // A route that makes a task of each message (RouteTask.qml): made the
-    // first time it is asked for; saved, the open project shows its routes again.
-    Later {
-        id: routeTask
-
-        sourceComponent: Component {
-            RouteTask {
-                sioul: sioul
-                theme: theme
-                onKept: {
-                    if (window.projectsPage)
-                        window.projectsPage.reload()
-                }
             }
         }
     }

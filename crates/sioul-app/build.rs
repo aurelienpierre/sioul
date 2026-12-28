@@ -300,7 +300,6 @@ fn main() {
         "qml/NeedLines.qml",
         "qml/SuppliesUsed.qml",
         // A route that makes a task of each message: its form.
-        "qml/RouteTask.qml",
         // The Rules page (docs/rules.md): the page, its table, its editor, a value's control, a
         // declared thing's drop-down, the presets offered when adding.
         "qml/RulesPage.qml",
