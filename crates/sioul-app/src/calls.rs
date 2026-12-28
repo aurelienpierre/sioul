@@ -1294,15 +1294,21 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
     }
     let zone = sioul_core::zone::current();
     let oldest = SystemTime::now().checked_sub(Duration::from_secs(u64::try_from((rules::LISTED_DAYS + 1) * 86_400).unwrap_or(0))).unwrap_or(SystemTime::UNIX_EPOCH);
-    let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut letters = LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    // Other words: every letter read again.
-    let mut read_with = READ_WITH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if read_with.as_ref() != Some(&words) {
-        folders.clear();
-        letters.clear();
-        *read_with = Some(words.clone());
-    }
+    // The caches taken out under their locks, the folders listed and the letters read
+    // outside them, then put back (I/O audit #12): a second asker meanwhile (the Porch's
+    // view, a voicemail listened to) finds them empty and reads for itself, never waits.
+    let (mut folders, mut letters) = {
+        let mut read_with = READ_WITH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut letters = LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Other words: every letter read again.
+        if read_with.as_ref() != Some(&words) {
+            folders.clear();
+            letters.clear();
+            *read_with = Some(words.clone());
+        }
+        (std::mem::take(&mut *folders), std::mem::take(&mut *letters))
+    };
     let mut found = Vec::new();
     for source in config.mail_sources() {
         for folder in [source.folder.join("new"), source.folder.join("cur")] {
@@ -1342,6 +1348,12 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
     }
     if letters.len() > 4096 {
         forget_unlisted(&mut letters, folders.values().flat_map(|(_, _, listed, _)| listed));
+    }
+    // Put back, unless the words changed meanwhile (what was read here is then another words' reading).
+    let read_with = READ_WITH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if read_with.as_ref() == Some(&words) {
+        *FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = folders;
+        *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = letters;
     }
     found
 }
@@ -2086,5 +2098,20 @@ mod tests {
         assert!(!a_day_since(&mut last, start + 60_000) && !a_day_since(&mut last, start + 23 * 3_600_000), "not again the same day");
         assert!(a_day_since(&mut last, start + 86_400_001), "a day after the last");
         assert!(!a_day_since(&mut last, start + 86_400_001 + 60_000));
+    }
+
+    /// I/O audit #12: the voicemails' caches are taken out under their locks and put back
+    /// after the folders are listed and the letters read: no lock is held across a read, and
+    /// a reading made with other words is never put back.
+    #[test]
+    fn the_voicemails_caches_are_held_for_copies_only() {
+        let source = include_str!("calls.rs");
+        let body = source.split("fn voicemails(config: &Config").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (taken, listed, put) = (body.find("std::mem::take(&mut *folders)").unwrap(), body.find("crate::files::read_dir(&folder)").unwrap(), body.rfind("*FOLDERS.lock()").unwrap());
+        assert!(taken < listed && listed < put, "taken out, read, put back");
+        // The block that takes them out ends before the reading.
+        assert!(body[taken..listed].contains("\n    };\n"), "the guards dropped before the folders are listed");
+        assert!(!body.contains("let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);\n    let mut letters"), "no guard kept across the function");
+        assert!(body[listed..].contains("if read_with.as_ref() == Some(&words)"), "put back only for the same words");
     }
 }
