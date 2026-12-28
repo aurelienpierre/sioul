@@ -107,10 +107,11 @@ What Sioul adds for what you do, one page each, each stringing the places above 
 
 - [People with ADHD](for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see.
 - [Autistic people](for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape.
+- [When energy is limited](for-limited-energy.md): with ME/CFS, long COVID, long-lasting pain, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free.
 - [Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes.
 - [Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it.
 - [Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them.
 - [Co-working](for-coworking.md): your busy times shared with the space, never what fills them.
 - [Beauticians](for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail.
 - [Craftsmen and artists](for-makers.md): materials and packaging counted, each sale's shipping as a task, market days.
-- [Health professionals](for-health-professionals.md): your own admin, and what Sioul does not hold.
+- [Health professionals](for-health-professionals.md): your own admin, patients kept from AI agents, and one certified host for what leaves your devices.

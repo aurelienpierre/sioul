@@ -1,5 +1,5 @@
 ---
-description: Sioul for co-working - your busy times shared with the space, never what fills them; your co-workers' availability beside your day without ever becoming yours; the space's own calendar; do-not-disturb while you work; and a day lived with it. What Sioul will not do, and what is not there yet.
+description: Sioul for co-working - your busy times shared with the space, never what fills them; your co-workers' availability beside your day without ever becoming yours; a time found for a meeting; the space's own calendar; do-not-disturb while you work; and a day lived with it.
 ---
 
 # Sioul for co-working {#for-coworking}
@@ -14,8 +14,9 @@ Sioul gives others your busy times and nothing of what fills them, shows theirs 
 2. **Your availability for the space.** Agenda ⚙ ▸ **Your availability** ▸ **New availability…**: the agendas that count, a name for you alone ("For the space"), and, if you like, a word instead of "Busy" for an agenda ("Work"). Then **Share with…**: **A group** (a group of your Nextcloud), **Anyone with a link**, **A person**, or **A booking tool**. Sioul says in one sentence which way it will use and why, your server's own first, and **Share** makes it. A person or a group sees your exact busy times for the next two months; a link sees them rounded to the quarter hour, for the next two weeks. Your days off show as busy all day, never why. [Your availability](agenda.md#your-availability)
 3. **Your co-workers' availability.** Each gives you their link (from their own Sioul's availability, or their calendar's public busy times). Agenda ⚙ ▸ Your agendas ▸ **Subscribe to a calendar…**, its address, and **Whose it is**: someone else's, naming the co-worker, one of your people or just a name. **Count these as my busy time** stays off. [Calendars by their address](agenda.md#calendars-by-their-address)
 4. **The space's own calendar** (the meeting room, the space's events): subscribed by its address, or shared with you on the space's Nextcloud; **Whose it is**: shared with you, for what nobody owns alone. [Several agendas](agenda.md#several-agendas)
-5. **Quiet while you work.** In **Settings ▸ What reaches you**, do-not-disturb can come on by itself **While busy**: it then holds during your busy times, on every device, and each phone's table of calls reads the same column. [What turns it on](notifications.md#what-turns-it-on-by-itself), [Calls](calls.md#calls-per-phone)
-6. **The space's Nextcloud**, if you have an account there: its users see your busy times when they invite you; Agenda ⚙'s **Send my working hours to …**, off at first, lets them see when you work too. [Your availability](agenda.md#your-availability)
+5. **A time for a meeting.** With your co-workers' calendars here, **Free together**, in the Day and the Week, shows when you are all free, and **Find a time…**, in an event's hours, proposes up to three times free for everyone ticked. [Free together](agenda.md#free-together)
+6. **Quiet while you work.** In **Settings ▸ What reaches you**, do-not-disturb can come on by itself **While busy**: it then holds during your busy times, on every device, and each phone's table of calls reads the same column. [What turns it on](notifications.md#what-turns-it-on-by-itself), [Calls](calls.md#calls-per-phone)
+7. **The space's Nextcloud**, if you have an account there: its users see your busy times when they invite you; Agenda ⚙'s **Send my working hours to …**, off at first, lets them see when you work too. [Your availability](agenda.md#your-availability)
 
 ## Someone else's agenda stays theirs {#someone-elses-agenda}
 
@@ -32,14 +33,3 @@ Noa rents a desk in an invented co-working space of Exempleville, beside two ill
 - **10:35.** The invitation, in Noa's mail: nothing enters the calendar before an answer. **Accept**.
 - **14:00.** Noa marks "Mock-up for the library" **Busy while I work on it**, then **Start**. With **While busy** ticked, do-not-disturb holds on Noa's phone, and the space sees the block.
 - **18:00.** Nothing of the space reaches Noa in the evening, and the co-workers' events stay off Noa's phone's home screen card.
-
-## What Sioul will not do for you {#what-sioul-will-not-do}
-
-- Show anyone what fills your time: only "Busy", or your own word for an agenda; anything about health always says "Busy".
-- Show you what fills theirs, beyond what they share.
-- Book a room, or find a time for a whole group: a booking tool your server offers does that (**A booking tool**).
-- Share anything until you press **Share**; and an AI agent never shares your availability.
-
-## Not there yet {#not-there-yet}
-
-- **Tried for real**: availability, its shares and a subscribed link were tested against stand-ins of the servers only, never against a real Nextcloud or Google.

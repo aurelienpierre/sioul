@@ -317,8 +317,8 @@ msgstr "[Les personnes autistes](guide/for-autistic-people.md) : moins de déc
 
 #. item
 #: docs/index.md:102
-msgid "[When energy is limited](guide/for-limited-energy.md): with ME/CFS, long COVID, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free."
-msgstr "[Quand l’énergie est limitée](guide/for-limited-energy.md) : avec une EM/SFC, un COVID long, une dépression ou après un épuisement professionnel, un plan qui part léger, apprend ce qu’une journée tient et garde du temps libre."
+msgid "[When energy is limited](guide/for-limited-energy.md): with ME/CFS, long COVID, long-lasting pain, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free."
+msgstr "[Quand l’énergie est limitée](guide/for-limited-energy.md) : avec une EM/SFC, un COVID long, une douleur qui dure, une dépression ou après un épuisement professionnel, un plan qui part léger, apprend ce que tient une journée et garde du temps libre."
 
 #. item
 #: docs/index.md:103
@@ -352,8 +352,8 @@ msgstr "[Les artisans et artistes](guide/for-makers.md) : les matières et les
 
 #. item
 #: docs/index.md:109
-msgid "[Health professionals](guide/for-health-professionals.md): your own admin, and what Sioul does not hold."
-msgstr "[Les soignants](guide/for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."
+msgid "[Health professionals](guide/for-health-professionals.md): your own admin, patients kept from AI agents, and one certified host for what leaves your devices."
+msgstr "[Les soignants](guide/for-health-professionals.md) : votre propre administratif, les patients gardés des agents d’IA, et un seul hébergeur certifié pour ce qui quitte vos appareils."
 
 #. heading
 #: docs/index.md:111
