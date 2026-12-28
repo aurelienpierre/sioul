@@ -246,7 +246,11 @@ Item {
             return
         }
         const asked = { kind: "agenda", ids: row.ids || [row.notice.id], targets: [] }
-        page.actsOff.act("notices", { verb: "done", asked: asked }, () => page.sioul.notices("done", JSON.stringify(asked)), null)
+        // A Done not written brings the row back with why, offering no Undo (review 100 R100-3).
+        page.actsOff.act("notices", { verb: "done", asked: asked }, () => page.sioul.notices("done", JSON.stringify(asked)), answer => {
+            if (!answer.at)
+                page.noticesSaid(asked, answer)
+        })
         const next = Object.assign({}, page.gone)
         for (const id of asked.ids)
             next[id] = true

@@ -771,6 +771,13 @@ Item {
             wait(50)
             verify(rowOf("Dentist") === null, "gone once answered")
             compare(porch.conflictsAsked, ({}), "nothing left waiting")
+            // Review 100 R100-3: its Done not written: the row back, why said, no Undo.
+            porch.lastSaid = null
+            mock.actedOff(dones()[0].token, JSON.stringify({ said: "The notices could not be written.", at: 0 }))
+            wait(50)
+            verify(rowOf("Dentist") !== null, "a Done not written: the row back")
+            compare(mock.status, "The notices could not be written.")
+            compare(porch.lastSaid, null, "no Undo for it")
             mock.actOff = null
             mock.status = ""
         }
