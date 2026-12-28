@@ -178,6 +178,8 @@ const SETTINGS: &[Setting] = &[
     // their ids from settings format 4, once every device reads it (`CONFIG_RULES_4`, the tests of
     // format 4 below).
     row("rotation", How::Whole, "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n"),
+    // « Noter mes nuits et mes siestes » (H6): one entry, the switch every device follows.
+    row("sleep", How::Entry, "[sleep]\nnoted = false\n"),
 ];
 
 /// The format 2 rules of `config.toml`, as every device writes it now.
@@ -898,6 +900,31 @@ impl Group {
         let mut group = Group { base, folder, key, devices, now: NOW };
         for _ in 0..6 {
             group.round();
+            if group.devices.iter().all(|(c, _)| format_of(&c.memory) >= 2) {
+                return group;
+            }
+        }
+        panic!("{name}: never wrote format 2");
+    }
+
+    /// Devices as `new` makes them, each running from its first exchange the Sioul that reads
+    /// the settings in `reads[i]` at most (`exchange_reading`), every device's sealed entry
+    /// said before any exchange. A device not joined yet takes every open step in its first
+    /// exchange (review 60 R60-2): one that did not know an older device yet would step past
+    /// what that device reads (review 95 D-2), which no real sharing does, the older device's
+    /// entry being there long before.
+    fn new_reading(name: &str, reads: &[u32]) -> Group {
+        let base = scratch(name);
+        let folder = base.join("Sync").join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let devices: Vec<(Computer, bool)> = reads.iter().enumerate().map(|(i, read)| (Computer::new(&base, &format!("d{i}")), *read >= SETTINGS_FORMAT)).collect();
+        for (i, (c, _)) in devices.iter().enumerate() {
+            c.write("config/config.toml", &format!("# device {i}\n"));
+            says_formats(c, &folder, &key, ANSWERS_SHARED, if reads[i] > 2 { reads[i] } else { 0 });
+        }
+        let mut group = Group { base, folder, key, devices, now: NOW };
+        for _ in 0..6 {
+            group.round_reading(reads);
             if group.devices.iter().all(|(c, _)| format_of(&c.memory) >= 2) {
                 return group;
             }
@@ -2165,8 +2192,8 @@ fn an_element_of_a_list_its_own_format_sends_whole_is_never_written() {
     // Readers at 3 (a third device of 0.6.0 holds format 4 back: the direct path) and at 4
     // (the translation; review 95 R95-2).
     for reader in [3, SETTINGS_FORMAT] {
-        let mut g = Group::new(&format!("element-mislabelled-{reader}"), &[true, true, false]);
         let reads = [SETTINGS_FORMAT, SETTINGS_FORMAT, reader];
+        let mut g = Group::new_reading(&format!("element-mislabelled-{reader}"), &reads);
         g.reach(&reads, reader);
         put_rotation(g.c(0), "r1", "school", false);
         g.round_reading(&reads);
@@ -2557,7 +2584,6 @@ fn a_whole_list_restated_after_the_second_part_step_takes_nothing_back() {
         assert!(restated.contains_key(key), "the first device had the last word on {key}: {:?}", restated.keys());
     }
     assert!(!restated.contains_key(WHOLE_ROTATIONS), "the rotations never restated (F-5)");
-    let rotation_records = g.records().iter().filter(|change| change.k == WHOLE_ROTATIONS).count();
     // Since the step: one of each added on the second device.
     let garden = add_topic(g.c(1), "Garden");
     add_element(g.c(1), "agenda.availabilities", "id = \"a2\"\nname = \"Choir\"\n");
@@ -2577,7 +2603,9 @@ fn a_whole_list_restated_after_the_second_part_step_takes_nothing_back() {
         let said: Vec<u32> = records.iter().filter(|change| change.k == key).map(|change| change.f).collect();
         assert!(!said.is_empty() && said.iter().all(|f| *f == 2), "{key}: every whole record in format 2: {said:?}");
     }
-    assert_eq!(records.iter().filter(|change| change.k == WHOLE_ROTATIONS).count(), rotation_records, "no whole rotations' list after the step (F-5)");
+    // The rotations' whole list went out at format 2 before the step (that round may be pruned
+    // since, after the full round); restated after the step it would say 3 (`whole_format`).
+    assert!(!records.iter().any(|change| change.k == WHOLE_ROTATIONS && change.f >= 3), "no whole rotations' list restated after the step (F-5)");
 }
 
 /// Review 60 R60-2 (case 10): a new device joining once the others write format 4 takes every
@@ -2635,8 +2663,8 @@ fn a_device_joining_after_format_4_never_overwrites_a_rotation() {
 /// writes nothing of the settings.
 #[test]
 fn a_0_6_0_device_meeting_format_4_holds_the_settings_then_catches_up() {
-    let mut g = Group::new("format-4-held", &[true, true, false]);
     let reads = |tablet: u32| [SETTINGS_FORMAT, SETTINGS_FORMAT, tablet];
+    let mut g = Group::new_reading("format-4-held", &reads(3));
     g.reach(&reads(3), 3);
     put_rotation(g.c(0), "r1", "school", false);
     put_rotation(g.c(0), "r2", "music", false);
@@ -2723,8 +2751,9 @@ fn rotations_without_ids_or_sharing_one_id_all_reach_every_device_in_format_4() 
     let text = g.c(0).read("config/config.toml");
     g.c(0).write("config/config.toml", &format!("{text}\n[[rotation]]\nabout = \"made by hand\"\n"));
     put_rotation(g.c(1), "r1", "school, then the gym", false);
-    g.round();
-    g.round();
+    // Both run this Sioul now (`round` would run the second as 0.5.4, its flag from `Group::new`).
+    g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
+    g.round_reading(&[SETTINGS_FORMAT, SETTINGS_FORMAT]);
     for i in 0..2 {
         let mut expected = all(&["made by hand"]);
         expected.retain(|a| a != "school");
@@ -2855,8 +2884,8 @@ fn three_devices_of_formats_3_and_4_never_lose_a_rotation() {
 /// its step.) Should this change, this test says so.
 #[test]
 fn a_rotation_deleted_under_0_6_0_comes_back_from_a_settings_part_off_once_the_old_rounds_are_gone() {
-    let mut g = Group::new("format-4-off-pruned", &[true, true, true]);
     let as_0_6_0 = [3, 3, 3];
+    let mut g = Group::new_reading("format-4-off-pruned", &as_0_6_0);
     g.reach(&as_0_6_0, 3);
     for (id, about) in [("r1", "school"), ("r2", "music"), ("r3", "swimming")] {
         put_rotation(g.c(0), id, about, false);
