@@ -273,6 +273,10 @@ Item {
                 page.withheld = (JSON.parse(text || "[]") || []).filter(w => !page.sioul.viewFlag(w.key))
         }
     }
+    // « Take them out now », off the window's thread (ShareActs.qml).
+    readonly property ShareActs shareActs: ShareActs {
+        sioul: page.sioul
+    }
     function readWithheld() {
         page.withheldAsk.againSaid()
     }
@@ -1048,9 +1052,12 @@ Item {
                                     enabled: page.puttingBack === ""
                                     text: page.sioul.text("porch-withheld-take-out")
                                     onClicked: {
-                                        page.withheldProblem = page.sioul.shareTakeOutWithheld(withheldCard.modelData.store)
-                                        if (page.withheldProblem === "")
-                                            page.withheldSaid(withheldCard.modelData.key)
+                                        const store = withheldCard.modelData.store, key = withheldCard.modelData.key
+                                        page.shareActs.act("withheld-out", { store: store }, () => page.sioul.shareTakeOutWithheld(store), problem => {
+                                            page.withheldProblem = problem
+                                            if (problem === "")
+                                                page.withheldSaid(key)
+                                        })
                                     }
                                 }
                                 Button {

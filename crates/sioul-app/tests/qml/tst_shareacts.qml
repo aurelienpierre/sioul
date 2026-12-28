@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Settings ▸ Sharing's acts that wait for the exchange running, asked off the
+// window's thread (ShareActs.qml, I/O audit #10): each act asked once with its
+// arguments, its answer given to its own `then` alone, another token's answer
+// ignored, an answer heard once; a stand-in without `shareAct` asked through
+// its old door at once. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 412
+    height: 600
+
+    QtObject {
+        id: asynchronous
+
+        signal shareActed(string token, string problem)
+        property var asked: []
+        property int doors: 0
+        function shareAct(token, act, json) {
+            asynchronous.asked = asynchronous.asked.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        function setSharePart(part, on) {
+            asynchronous.doors += 1
+            return ""
+        }
+    }
+
+    QtObject {
+        id: synchronous
+
+        property var doors: []
+        function setSharePart(part, on) {
+            synchronous.doors = synchronous.doors.concat([part + " " + on])
+            return "share-part-refused"
+        }
+    }
+
+    ShareActs {
+        id: acts
+
+        sioul: asynchronous
+    }
+
+    ShareActs {
+        id: stood
+
+        sioul: synchronous
+    }
+
+    TestCase {
+        name: "ShareActs"
+        when: windowShown
+
+        function test_an_act_waits_for_its_own_answer_off_the_window_s_thread() {
+            asynchronous.asked = []
+            asynchronous.doors = 0
+            let heard = []
+            acts.act("part", { part: "notes", on: true }, () => asynchronous.setSharePart("notes", true), problem => heard = heard.concat(["notes:" + problem]))
+            acts.act("gone", { store: "files/notes/" }, () => "", problem => heard = heard.concat(["gone:" + problem]))
+            compare(asynchronous.asked.length, 2, "both asked, in their order")
+            compare([asynchronous.asked[0].act, asynchronous.asked[0].args.part, asynchronous.asked[0].args.on], ["part", "notes", true])
+            compare([asynchronous.asked[1].act, asynchronous.asked[1].args.store], ["gone", "files/notes/"])
+            compare(heard, [], "nothing before an answer")
+            asynchronous.shareActed("another token", "elsewhere")
+            compare(heard, [], "another asker's answer")
+            asynchronous.shareActed(asynchronous.asked[1].token, "")
+            asynchronous.shareActed(asynchronous.asked[0].token, "share-part-refused")
+            compare(heard, ["gone:", "notes:share-part-refused"], "each answer to its own act")
+            asynchronous.shareActed(asynchronous.asked[0].token, "again")
+            compare(heard.length, 2, "an answer heard once")
+            compare(asynchronous.doors, 0, "the old door never called")
+        }
+
+        function test_a_stand_in_without_it_is_asked_through_its_door() {
+            synchronous.doors = []
+            let heard = ""
+            stood.act("part", { part: "papers", on: false }, () => synchronous.setSharePart("papers", false), problem => heard = problem)
+            compare(synchronous.doors, ["papers false"])
+            compare(heard, "share-part-refused")
+        }
+    }
+}

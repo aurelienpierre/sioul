@@ -35,6 +35,15 @@ ColumnLayout {
     // The other devices' files fetched from the server too: {shown, line, on, given, found}.
     readonly property var backup: panel.status.backup || ({})
     property string problem: ""
+    // The acts below that wait for the exchange running, off the window's thread (ShareActs.qml).
+    readonly property ShareActs shareActs: ShareActs {
+        sioul: panel.sioul
+    }
+    // An act's answer: what went wrong, or nothing, then the panel read again.
+    function acted(problem) {
+        panel.problem = problem
+        panel.reload()
+    }
     // Notes or papers about to be switched on: what would travel, said first.
     property string asking: ""
     property string estimate: ""
@@ -276,8 +285,8 @@ ColumnLayout {
                     flat: true
                     text: panel.sioul.text("share-never-travel-again")
                     onClicked: {
-                        panel.problem = panel.sioul.setShareNever(JSON.stringify((panel.status.never || []).filter(folder => folder !== neverRow.modelData)))
-                        panel.reload()
+                        const folders = JSON.stringify((panel.status.never || []).filter(folder => folder !== neverRow.modelData))
+                        panel.shareActs.act("never", { folders: folders }, () => panel.sioul.setShareNever(folders), panel.acted)
                     }
                 }
             }
@@ -296,10 +305,12 @@ ColumnLayout {
                 enabled: neverField.text.trim() !== ""
                 text: panel.sioul.text("share-never-add")
                 onClicked: {
-                    panel.problem = panel.sioul.setShareNever(JSON.stringify((panel.status.never || []).concat([neverField.text.trim()])))
-                    if (panel.problem === "")
-                        neverField.text = ""
-                    panel.reload()
+                    const folders = JSON.stringify((panel.status.never || []).concat([neverField.text.trim()]))
+                    panel.shareActs.act("never", { folders: folders }, () => panel.sioul.setShareNever(folders), problem => {
+                        if (problem === "")
+                            neverField.text = ""
+                        panel.acted(problem)
+                    })
                 }
             }
         }
@@ -686,8 +697,7 @@ ColumnLayout {
             text: panel.sioul.text("share-stop-confirm")
             onClicked: {
                 panel.stopping = false
-                panel.problem = panel.sioul.stopSharing()
-                panel.reload()
+                panel.shareActs.act("stop", {}, () => panel.sioul.stopSharing(), panel.acted)
             }
         }
         Button {
@@ -1007,10 +1017,11 @@ ColumnLayout {
                         panel.asking = part.modelData.id
                         panel.estimate = ""
                         panel.sioul.shareEstimate(part.modelData.id)
+                        panel.reload()
                     } else {
-                        panel.problem = panel.sioul.setSharePart(part.modelData.id, checked)
+                        const id = part.modelData.id, on = checked
+                        panel.shareActs.act("part", { part: id, on: on }, () => panel.sioul.setSharePart(id, on), panel.acted)
                     }
-                    panel.reload()
                 }
             }
             ColumnLayout {
@@ -1055,10 +1066,7 @@ ColumnLayout {
                     visible: part.modelData.guessed === true
                     flat: true
                     text: panel.sioul.text("share-carried-wrong")
-                    onClicked: {
-                        panel.problem = panel.sioul.setNotesCarried(false)
-                        panel.reload()
-                    }
+                    onClicked: panel.shareActs.act("carried", { carried: false }, () => panel.sioul.setNotesCarried(false), panel.acted)
                 }
                 // Switching notes or papers on: how much would travel, then a word.
                 Label {
@@ -1089,23 +1097,21 @@ ColumnLayout {
                         highlighted: true
                         text: panel.sioul.text((panel.status.carried_ask || "") !== "" ? "share-carried-not" : "share-switch-on")
                         onClicked: {
-                            let problem = ""
+                            const id = part.modelData.id
+                            const switchOn = () => panel.shareActs.act("part", { part: id, on: true }, () => panel.sioul.setSharePart(id, true), panel.acted)
                             if ((panel.status.carried_ask || "") !== "")
-                                problem = panel.sioul.setNotesCarried(false)
-                            if (problem === "")
-                                problem = panel.sioul.setSharePart(part.modelData.id, true)
-                            panel.problem = problem
+                                panel.shareActs.act("carried", { carried: false }, () => panel.sioul.setNotesCarried(false), problem => problem === "" ? switchOn() : panel.acted(problem))
+                            else
+                                switchOn()
                             panel.asking = ""
-                            panel.reload()
                         }
                     }
                     Button {
                         visible: (panel.status.carried_ask || "") !== ""
                         text: panel.sioul.text("share-carried-yes")
                         onClicked: {
-                            panel.problem = panel.sioul.setNotesCarried(true)
+                            panel.shareActs.act("carried", { carried: true }, () => panel.sioul.setNotesCarried(true), panel.acted)
                             panel.asking = ""
-                            panel.reload()
                         }
                     }
                     Button {
@@ -1140,8 +1146,8 @@ ColumnLayout {
             Button {
                 text: panel.theme.plain(medicines.modelData.button)
                 onClicked: {
-                    panel.problem = panel.sioul.shareTakeOutMedicines(medicines.modelData.file)
-                    panel.reload()
+                    const file = medicines.modelData.file
+                    panel.shareActs.act("medicines", { file: file }, () => panel.sioul.shareTakeOutMedicines(file), panel.acted)
                 }
             }
         }
@@ -1195,8 +1201,8 @@ ColumnLayout {
             Button {
                 text: panel.sioul.text("share-vanished-confirm")
                 onClicked: {
-                    panel.problem = panel.sioul.shareConfirmGone(vanished.modelData.store)
-                    panel.reload()
+                    const store = vanished.modelData.store
+                    panel.shareActs.act("gone", { store: store }, () => panel.sioul.shareConfirmGone(store), panel.acted)
                 }
             }
         }
@@ -1256,8 +1262,8 @@ ColumnLayout {
                     enabled: panel.bringingBack === ""
                     text: panel.sioul.text("porch-withheld-take-out")
                     onClicked: {
-                        panel.problem = panel.sioul.shareTakeOutWithheld(held.modelData.store)
-                        panel.reload()
+                        const store = held.modelData.store
+                        panel.shareActs.act("withheld-out", { store: store }, () => panel.sioul.shareTakeOutWithheld(store), panel.acted)
                     }
                 }
             }

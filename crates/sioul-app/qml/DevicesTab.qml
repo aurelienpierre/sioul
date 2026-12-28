@@ -107,6 +107,10 @@ ColumnLayout {
     property bool kindOpen: false
     // "Remove its files" pressed for a device (its id): what goes and what stays, said first ({text, live}).
     property string removing: ""
+    // « Remove its files », off the window's thread (ShareActs.qml, RemovalAsked.qml).
+    readonly property ShareActs shareActs: ShareActs {
+        sioul: tab.sioul
+    }
     property var removal: ({ text: "", live: false })
 
     // This device's kind changed: saved as any setting (ParametersPage.qml).

@@ -2927,6 +2927,14 @@ pub mod qobject {
         #[qinvokable]
         fn share_take_out_withheld(self: Pin<&mut Sioul>, store: &QString) -> QString;
 
+        /// One of Settings ▸ Sharing's acts that waits for the exchange running, made off the
+        /// window's thread, one after the other (`share_act`; I/O audit #10): `act` "never"
+        /// {folders}, "stop", "part" {part, on}, "carried" {carried}, "gone" {store},
+        /// "medicines" {file}, "withheld-out" {store}, "device-files" {id}. Answered by
+        /// `share_acted(token, problem)`, "" when it went through.
+        #[qinvokable]
+        fn share_act(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
+
         /// What "Remove its files" would take out for another device, and
         /// what stays, in words, as JSON (`share::device_files`): `{ text, live }`.
         #[qinvokable]
@@ -4350,6 +4358,10 @@ pub mod qobject {
         #[qsignal]
         fn share_withheld_back(self: Pin<&mut Sioul>, problem: QString);
 
+        /// A sharing's act asked by `share_act` made: its token, what went wrong ("" for nothing).
+        #[qsignal]
+        fn share_acted(self: Pin<&mut Sioul>, token: QString, problem: QString);
+
         /// The days' file set aside (`share_set_aside_days`): what is said of it.
         #[qsignal]
         fn share_days_taken_back(self: Pin<&mut Sioul>, said: QString);
@@ -4830,6 +4842,9 @@ pub(crate) struct Shared {
     /// standing, the Porch's Done), one after the other in the order pressed, by their own
     /// thread, never the window's (`Sioul::mail_act`; I/O audit #8).
     pub(crate) mail_acts: crate::eventwrites::Queue,
+    /// Settings ▸ Sharing's acts that wait for the exchange running (`Sioul::share_act`), one
+    /// after the other, by their own thread, never the window's (I/O audit #10).
+    pub(crate) share_acts: crate::eventwrites::Queue,
     /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
     /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
     pub(crate) form_moved: Mutex<crate::things::Moved>,
@@ -6504,6 +6519,39 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
 /// problem: the same refusal, the same sentence) is the person's, and a
 /// phone shows it, even when the line itself does not change (StatusLine.qml
 /// `ownAnswer`; review 47, R47-1).
+/// One of Settings ▸ Sharing's acts (`Sioul::share_act`), on the sharing acts' worker: it
+/// waits for the exchange running (`share::quietly`, `after_exchange`), which held the
+/// window's thread for seconds before (I/O audit #10); then what its old door did after it
+/// (an exchange asked, the doses read again). What went wrong, "" for nothing.
+fn share_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, args: &serde_json::Value) -> String {
+    let text = |key: &str| args[key].as_str().unwrap_or_default().to_string();
+    let flag = |key: &str| args[key].as_bool().unwrap_or(false);
+    let problem = match act {
+        "never" => crate::share::set_never(&text("folders")),
+        "stop" => crate::share::stop(&shared.hours),
+        "part" => crate::share::set_part(&shared.hours, &text("part"), flag("on")),
+        "carried" => crate::share::set_notes_carried(&shared.hours, flag("carried")),
+        "gone" => crate::share::confirm_gone(&text("store")),
+        "medicines" => crate::share::take_out_medicines(&shared.hours, &text("file")),
+        "withheld-out" => crate::share::take_out_withheld(&text("store")),
+        "device-files" => crate::share::remove_device_files(&text("id")),
+        other => {
+            eprintln!("sioul: share: no act {other}");
+            return String::new();
+        }
+    };
+    match act {
+        // The doses read what counts now; the server's copies go at the next sending.
+        "device-files" => {
+            crate::health::show_health(qt, shared);
+            crate::share::exchange(qt, shared);
+        }
+        "never" | "part" | "gone" | "medicines" | "withheld-out" if problem.is_empty() => crate::share::exchange(qt, shared),
+        _ => {}
+    }
+    problem
+}
+
 /// A sender's standing changed (`senders::set_standing_of`, `set_person`), from the mail
 /// acts' worker: its line said, the Porch and the agenda made again; nothing for "".
 fn standing_said(qt: &QtThread, shared: &Arc<Shared>, line: String) {
@@ -13367,6 +13415,19 @@ impl qobject::Sioul {
         });
     }
 
+    fn share_act(self: Pin<&mut Self>, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let (token, act, args) = (token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.share_acts.clone();
+        queue.put(
+            "share-acts",
+            Box::new(move || {
+                let problem = share_act_made(&qt, &shared, &act, &serde_json::from_str(&args).unwrap_or_default());
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().share_acted(QString::from(&token), QString::from(&problem)));
+            }),
+        );
+    }
+
     fn share_take_out_withheld(self: Pin<&mut Self>, store: &QString) -> QString {
         let problem = crate::share::take_out_withheld(&store.to_string());
         if problem.is_empty() {
@@ -15315,5 +15376,46 @@ mod tests {
         assert!(busy < queued && queued < now, "an act still being made: the Undo after it: {undo}");
         let closing = body("    fn flush(self: Pin<&mut Self>)");
         assert!(closing.find("mail_acts.wait_idle(").unwrap() < closing.find("mail::flush(").unwrap(), "the acts made before what waits is done");
+    }
+
+    /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by
+    /// their own worker (`share_act`, `Shared::share_acts`), each answered by `share_acted`
+    /// with its token; the panels call them through ShareActs.qml, never their old doors but
+    /// for a stand-in without `shareAct`.
+    #[test]
+    fn the_sharing_s_waiting_acts_are_made_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split("\n}\n").next().unwrap().to_string();
+        let invokable = source.split("    fn share_act(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(invokable.contains("shared.share_acts.clone()") && invokable.find(".put(").unwrap() < invokable.find("share_act_made(").unwrap(), "{invokable}");
+        assert!(invokable.contains("share_acted(QString::from(&token)"), "answered by its token");
+        let made = body("fn share_act_made(");
+        for (act, door) in [
+            ("\"never\"", "crate::share::set_never("),
+            ("\"stop\"", "crate::share::stop("),
+            ("\"part\"", "crate::share::set_part("),
+            ("\"carried\"", "crate::share::set_notes_carried("),
+            ("\"gone\"", "crate::share::confirm_gone("),
+            ("\"medicines\"", "crate::share::take_out_medicines("),
+            ("\"withheld-out\"", "crate::share::take_out_withheld("),
+            ("\"device-files\"", "crate::share::remove_device_files("),
+        ] {
+            let line = made.lines().find(|l| l.trim_start().starts_with(&format!("{act} =>"))).unwrap_or_else(|| panic!("{act}"));
+            assert!(line.contains(door), "{act}: {line}");
+        }
+        for (name, qml, doors) in [
+            ("SharePanel.qml", include_str!("../qml/SharePanel.qml"), vec!["setShareNever(", "stopSharing(", "setSharePart(", "setNotesCarried(", "shareTakeOutMedicines(", "shareConfirmGone(", "shareTakeOutWithheld("]),
+            ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), vec!["shareTakeOutWithheld("]),
+            ("RemovalAsked.qml", include_str!("../qml/RemovalAsked.qml"), vec!["deviceRemoveFiles("]),
+        ] {
+            for door in doors {
+                for (at, _) in qml.match_indices(door) {
+                    let line = qml[..at].rsplit('\n').next().unwrap_or_default();
+                    assert!(line.contains("shareActs.act("), "{name}: {door} called on the window's thread: {line}");
+                }
+            }
+        }
+        let acts = include_str!("../qml/ShareActs.qml");
+        assert!(acts.contains("acts.sioul.shareAct(token, name") && acts.contains("function onShareActed(token, problem)"), "{acts}");
     }
 }

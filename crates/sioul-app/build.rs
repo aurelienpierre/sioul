@@ -279,6 +279,7 @@ fn main() {
         "qml/DevicesTab.qml",
         "qml/DeviceGrid.qml",
         "qml/RemovalAsked.qml",
+        "qml/ShareActs.qml",
         "qml/JoinPanel.qml",
         "qml/PapersPage.qml",
         // Supplies: the page, a supply's block on its side card, a task's lines of supplies, what a task done used.

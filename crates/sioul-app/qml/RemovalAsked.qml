@@ -37,9 +37,13 @@ ColumnLayout {
         Button {
             text: asked.host.sioul.text("share-device-remove-confirm")
             onClicked: {
-                asked.host.problem = asked.host.sioul.deviceRemoveFiles(asked.deviceId)
-                asked.host.removing = ""
-                asked.host.reload()
+                // Off the window's thread, by its host's sharing acts (ShareActs.qml).
+                const host = asked.host, id = asked.deviceId
+                host.shareActs.act("device-files", { id: id }, () => host.sioul.deviceRemoveFiles(id), problem => {
+                    host.problem = problem
+                    host.reload()
+                })
+                host.removing = ""
             }
         }
         Button {
