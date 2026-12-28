@@ -132,6 +132,10 @@ Item {
         }
         function readMessage(key) {
         }
+        // Acts made off the window's thread (`actOff`, answered by `actedOff`): null, the old
+        // doors at once; a test sets a function that holds them.
+        property var actOff: null
+        signal actedOff(string token, string answer)
         function answerConflict(key, answer) {
             mock.conflictAnswers = mock.conflictAnswers.concat([[key, answer]])
             return JSON.stringify({ problem: "", open: answer === "move" ? "/cal/home/a.ics" : "" })
@@ -657,6 +661,50 @@ Item {
             compare(done[0][1].ids, ["agenda:0123456789abcdef"])
             wait(50)
             verify(rowOf("Dentist") === null, "gone at once")
+        }
+
+        // Review 98 R98-5: while a conflict's answer is being made, Move mine and Keep both wait,
+        // and a second press makes nothing (one act, one Done, one event opened). A problem
+        // gives the buttons back, the row kept; the answer then settles it once.
+        function test_a_conflict_s_buttons_wait_for_their_answer() {
+            const key = "/cal/home/a.ics@1794000000|/cal/home/b.ics@1794001800"
+            const held = []
+            mock.actOff = (token, act, json) => held.push({ token: token, act: act, args: JSON.parse(json) })
+            mock.agendaRows = [{ ids: ["agenda:0123456789abcdef"], targets: [], notice: { id: "agenda:0123456789abcdef", kind: "agenda", who: "Dentist", what: "14:00 – 15:00 · At the same time as “Swimming”", when: "Thu 12 Nov", readable: false, state: { mark: "new", at: 0, device: "" } },
+                                 conflict: { key: key, answers: ["move", "keep"], first: { key: "/cal/home/a.ics", start: 1794000000, title: "Dentist" }, second: { key: "/cal/home/b.ics", start: 1794001800, title: "Swimming" } } }]
+            porch.agendaStamp += 1
+            wait(50)
+            const rowOf = who => all(porch, i => i.visible && i.notice !== undefined && i.notice !== null && i.notice.who === who && typeof i.dismissPressed === "function")[0] || null
+            const mainOf = row => all(row, i => i.visible && i.text === "conflict-move-mine" && i.clicked !== undefined)[0]
+            let row = rowOf("Dentist")
+            verify(!row.acting && mainOf(row).enabled && row.more[0].enabled !== false, "nothing asked: free")
+            row.mainPressed()
+            row.mainPressed()
+            row.chosen("keep")
+            compare(held.map(h => h.act + " " + h.args.answer), ["conflict move"], "asked once")
+            verify(row.acting && !mainOf(row).enabled, "Move mine waits")
+            compare(row.more[0].enabled, false, "Keep both waits")
+            compare(fakeWindow.openedThings.length, 0, "nothing opened before the answer")
+            // Refused: the row stays, its buttons free again, said.
+            mock.actedOff(held[0].token, JSON.stringify({ problem: "conflict-refused", open: "" }))
+            wait(50)
+            row = rowOf("Dentist")
+            verify(row !== null && !row.acting && mainOf(row).enabled, "a problem gives the buttons back")
+            compare(mock.status, "conflict-refused")
+            compare(mock.asked.filter(a => a[0] === "done").length, 0, "no Done for a refusal")
+            // Asked again, answered: one Done, one event opened, the row gone.
+            row.mainPressed()
+            row.mainPressed()
+            compare(held.length, 2, "asked once more")
+            mock.actedOff(held[1].token, JSON.stringify({ problem: "", open: "/cal/home/a.ics" }))
+            mock.actedOff(held[1].token, JSON.stringify({ problem: "", open: "/cal/home/a.ics" }))
+            compare(fakeWindow.openedThings.length, 1, "opened once")
+            tryCompare(mock.asked.filter(a => a[0] === "done"), "length", 1)
+            wait(50)
+            verify(rowOf("Dentist") === null, "gone once answered")
+            compare(porch.conflictsAsked, ({}), "nothing left waiting")
+            mock.actOff = null
+            mock.status = ""
         }
 
         // This device's training, said once (docs/spam-filter.md, "Every device trains its

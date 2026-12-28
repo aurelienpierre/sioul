@@ -69,6 +69,8 @@ StyleItemDelegate {
     // dates end at one place (a longer action widens its own row only).
     property real mainColumn: 120
     property string mainIcon: ""
+    // Its main action asked and not answered yet: its button waits.
+    property bool acting: false
     // The kind's other actions, in the row's menu: [{id, text, icon}].
     property var more: []
     // What comes first in the menu, before Mark read (a message's three states): [{id, text, icon,
@@ -250,6 +252,7 @@ StyleItemDelegate {
                 icon.name: row.mainIcon
                 icon.color: row.theme.text
                 Accessible.name: (row.notice.who || "") + ", " + text
+                enabled: !row.acting
                 onClicked: row.mainPressed()
             }
             // A computer's columns, each the same width on every row, whether its
@@ -271,6 +274,7 @@ StyleItemDelegate {
                     icon.name: row.mainIcon
                     icon.color: row.theme.text
                     Accessible.name: (row.notice.who || "") + ", " + text
+                    enabled: !row.acting
                     onClicked: row.mainPressed()
                 }
             }
@@ -354,6 +358,7 @@ StyleItemDelegate {
                 icon.name: row.mainIcon
                 icon.color: row.theme.text
                 Accessible.name: (row.notice.who || "") + ", " + text
+                enabled: !row.acting
                 onClicked: row.mainPressed()
             }
         }
@@ -420,6 +425,8 @@ StyleItemDelegate {
                     text: row.theme.plain(modelData.text)
                     icon.name: modelData.icon || ""
                     icon.color: row.theme.text
+                    // An act of its kind waiting for its answer: pressed once (`enabled: false`).
+                    enabled: modelData.enabled !== false
                     onTriggered: row.chosen(modelData.id)
                 }
                 onObjectAdded: (index, object) => menu.insertItem(2 + row.lead.length + index, object)

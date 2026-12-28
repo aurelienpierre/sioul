@@ -197,10 +197,26 @@ Item {
         sioul: page.sioul
     }
 
+    // Conflicts whose answer is being made, by their notice's id: their buttons wait, and a
+    // second press makes nothing (review 98 R98-5).
+    property var conflictsAsked: ({})
+    function conflictAsked(id, waits) {
+        const asked = Object.assign({}, page.conflictsAsked)
+        if (waits)
+            asked[id] = true
+        else
+            delete asked[id]
+        page.conflictsAsked = asked
+    }
+
     // A conflict answered (`pim::answer_conflict`): "keep" says it no more, both events kept;
     // "move" opens your own event to move it. Either settles its notice on every device (Done),
-    // gone once answered; what went wrong is said. Off the window's thread (`actOff`).
+    // gone once answered; what went wrong is said. Off the window's thread (`actOff`), once.
     function answerConflict(row, answer) {
+        const id = row.notice ? row.notice.id : ""
+        if (page.conflictsAsked[id] === true)
+            return
+        page.conflictAsked(id, true)
         const conflict = row.conflict || {}
         if (conflict.kind === "during") {
             // A long event's warning: the event whole, and the pairs it holds, which a Sioul before reads.
@@ -212,6 +228,7 @@ Item {
     }
 
     function conflictAnswered(row, conflict, answered) {
+        page.conflictAsked(row.notice ? row.notice.id : "", false)
         const problem = answered.problem || ""
         const open = answered.open || ""
         if (problem !== "") {
@@ -1649,8 +1666,10 @@ Item {
                             iconName: "view-calendar-day"
                             mainText: page.sioul.text(conflictRow.movable ? "conflict-move-mine" : "conflict-keep-both")
                             mainIcon: ""
+                            // Its answer being made: Move mine and Keep both wait (R98-5).
+                            acting: page.conflictsAsked[conflictRow.modelData.notice.id] === true
                             more: {
-                                const more = conflictRow.movable ? [{ id: "keep", text: page.sioul.text("conflict-keep-both"), icon: "" }] : []
+                                const more = conflictRow.movable ? [{ id: "keep", text: page.sioul.text("conflict-keep-both"), icon: "", enabled: !conflictRow.acting }] : []
                                 for (let i = 0; i < conflictRow.events.length; ++i) {
                                     const e = conflictRow.events[i] || {}
                                     more.push({ id: "open-" + i, text: page.theme.plain(page.sioul.textWith("overlap-open", "title", e.title || "")), icon: "" })
