@@ -343,6 +343,7 @@ sync-said-server-unconfirmed = { $account }: its settings now name another serve
 sync-said-bound-later = { $account }: a newer Sioul's record of which server each password was given for is on this device, and this version never writes over it, so nothing could be confirmed. Install the newer Sioul again on this device.
 send-server-moved = { $account }: { $from } showed a certificate for another name, so messages now leave through { $to }, the server this address's mail comes from, which took the sign-in.
 sync-said-open-first = { $account }: open the message first.
+sync-said-too-large = { $account }: this message is larger than its sending server takes ({ $detail } MB at most), so nothing was sent. Your draft is kept: take out an attachment, or put it in a shared folder and send its link.
 sync-nothing = Nothing to fetch yet: your accounts are added in Accounts, at the bottom left.
 watch-started = Watching { $accounts }. The codes and links you ask sites for come as notifications. Ctrl+C stops.
 watch-line = { $time } · { $line }

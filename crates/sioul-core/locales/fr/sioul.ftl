@@ -361,6 +361,7 @@ sync-said-server-unconfirmed = { $account } : ses réglages nomment maintenant
 sync-said-bound-later = { $account } : le relevé, écrit par un Sioul plus récent, des serveurs pour lesquels chaque mot de passe a été donné est sur cet appareil, et cette version ne l’écrase jamais : rien n’a pu être confirmé. Réinstallez le Sioul plus récent sur cet appareil.
 send-server-moved = { $account } : { $from } présentait un certificat pour un autre nom ; les courriels partent donc désormais par { $to }, le serveur d’où viennent les courriels de cette adresse, qui a accepté la connexion.
 sync-said-open-first = { $account } : ouvrez d’abord le courriel.
+sync-said-too-large = { $account } : ce courriel est plus lourd que ce que son serveur d’envoi accepte ({ $detail } Mo au plus) : rien n’est parti. Votre brouillon est gardé : retirez une pièce jointe, ou mettez-la dans un dossier partagé et envoyez-en le lien.
 sync-nothing = Rien à relever pour l’instant : les comptes s’ajoutent dans Comptes, en bas à gauche.
 watch-started = Surveillance de { $accounts }. Les codes et les liens que vous demandez aux sites arrivent en notification. Ctrl+C arrête.
 watch-line = { $time } · { $line }

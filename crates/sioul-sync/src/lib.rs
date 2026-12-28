@@ -361,6 +361,9 @@ pub mod said {
     pub const SEARCH_SLOW: &str = "sync-said-search-slow";
     /// A message seen on the server only, to be brought here before this act.
     pub const OPEN_FIRST: &str = "sync-said-open-first";
+    /// A message larger than its sending server takes (`SIZE`), refused
+    /// before anything is sent (the server's limit, in megabytes, follows).
+    pub const TOO_LARGE: &str = "sync-said-too-large";
 }
 
 /// What went wrong, in the categories the interface says in your language.

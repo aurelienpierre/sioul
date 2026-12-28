@@ -31,6 +31,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SMTP: Duration = Duration::from_secs(60);
 
+/// The name Sioul gives the sending server for itself: not this computer's
+/// name, which providers copy into the message's Received header for
+/// everyone to read, but an address literal, as RFC 5321 §4.1.4 allows a
+/// client without a name to give.
+const HELO: &str = "[127.0.0.1]";
+
 /// Sends a draft from its account: the sending server is found first when the
 /// account has none (`with_smtp`), and kept in the configuration at
 /// `config_path` once it took the message. A `NotFiled` error means it was
@@ -363,10 +369,7 @@ fn smtp_builder<'a>(account: &Account, host: &'a str, credentials: Option<(&'a s
     let builder = SmtpClientBuilder::new(host, account.smtp_port_or_default())
         .map_err(SyncError::Network)?
         .implicit_tls(account.smtp_security == Security::Tls)
-        // Not this computer's name, which providers copy into the message's
-        // Received header for everyone to read: an address literal, as RFC
-        // 5321 §4.1.4 allows a client without a name to give.
-        .helo_host("[127.0.0.1]")
+        .helo_host(HELO)
         .timeout(SMTP);
     let builder = match credentials {
         Some(credentials) => builder.credentials(credentials),
@@ -398,16 +401,26 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
     let login = account.login().ok_or(SyncError::NoServer)?.to_string();
     let oauth = OAuth::of(account);
     let sent = block_on(async {
+        // The largest message the server takes, as the connection signed in last said it.
+        let size: std::cell::Cell<Option<usize>> = std::cell::Cell::new(None);
         let mut client = match oauth {
-            None => signed_in(account, &host, &login, password).await?,
+            None => {
+                let (client, said) = signed_in(account, &host, &login, password).await?;
+                size.set(said);
+                client
+            }
             Some(oauth) => {
                 // Microsoft's token to Microsoft's sending server alone, before any is asked.
                 oauth.may_reach(&host, true)?;
-                let connect = || async { smtp_builder(account, &host, None)?.connect().await.map_err(|e| connect_error(e, &host)) };
+                let connect = || async {
+                    let (client, said) = connected(smtp_builder(account, &host, None)?, None).await.map_err(|e| connect_error(e, &host))?;
+                    size.set(said);
+                    Ok::<_, SyncError>(client)
+                };
                 smtp_sign_in_with_tokens(&login, connect, |fresh| oauth.token_async(&login, fresh), oauth).await?
             }
         };
-        let sent = send_each(&mut client, outgoing).await;
+        let sent = send_within(&mut client, outgoing, size.get()).await;
         let _ = client.quit().await;
         sent
     });
@@ -439,15 +452,15 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
 /// window): until the review of the branch `ratelimits` each try sent the
 /// refused password again, which servers count against every device behind
 /// the address.
-async fn signed_in(account: &Account, host: &str, login: &str, password: &str) -> Result<mail_send::SmtpClient<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>, SyncError> {
+async fn signed_in(account: &Account, host: &str, login: &str, password: &str) -> Result<(mail_send::SmtpClient<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>, Option<usize>), SyncError> {
     // The password only to a sending server it was given for (`bound`), before anything is sent.
     crate::bound::check_sending(account, host)?;
     let clock = crate::hostclock::of_server(host, account.smtp_port_or_default());
     crate::hostclock::may_ask(&clock, Some(login))?;
-    match smtp_builder(account, host, Some((login, password)))?.connect().await {
-        Ok(client) => {
+    match connected(smtp_builder(account, host, None)?, Some((login, password))).await {
+        Ok(signed) => {
             crate::hostclock::answered(&clock, Some(login));
-            Ok(client)
+            Ok(signed)
         }
         Err(mail_send::Error::AuthenticationFailed(r)) if r.code / 100 == 4 => Err(crate::hostclock::asked_to_wait(&clock, None)),
         Err(e) => {
@@ -458,6 +471,51 @@ async fn signed_in(account: &Account, host: &str, login: &str, password: &str) -
             Err(e)
         }
     }
+}
+
+/// The connection to the sending server, signed in with `credentials` when
+/// given (a password; an account signed in with OAuth signs in after,
+/// `sasl::smtp_xoauth2`), and the largest message the server says it takes
+/// (`SIZE`, RFC 1870; none when it names none): `connect` reads the server's
+/// EHLO answer and keeps none of it, so it is asked here, then the sign-in
+/// is made with it as `connect` makes it.
+async fn connected(builder: SmtpClientBuilder<&str>, credentials: Option<(&str, &str)>) -> Result<(mail_send::SmtpClient<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>, Option<usize>), mail_send::Error> {
+    let mut client = builder.say_ehlo(false).connect().await?;
+    let size = ehlo_and_sign_in(&mut client, credentials).await?;
+    Ok((client, size))
+}
+
+/// EHLO on a connection greeted (and secured), then the sign-in with
+/// `credentials` when given: the largest message the server takes, when it
+/// names one.
+async fn ehlo_and_sign_in<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(client: &mut mail_send::SmtpClient<T>, credentials: Option<(&str, &str)>) -> Result<Option<usize>, mail_send::Error> {
+    let capabilities = client.capabilities(HELO, false).await?;
+    if let Some((login, password)) = credentials {
+        client.authenticate(&mail_send::Credentials::new(login, password), &capabilities).await?;
+    }
+    Ok((capabilities.size > 0).then_some(capabilities.size))
+}
+
+/// The message larger than the server takes (`size`, its `SIZE`), it or
+/// one of its copies: refused before anything is sent, said with the
+/// server's limit in megabytes; the draft stays.
+fn too_large(outgoing: &Outgoing, size: Option<usize>) -> Option<SyncError> {
+    let limit = size?;
+    let largest = outgoing.apart.iter().map(|copy| copy.raw.len()).chain([outgoing.raw.len()]).max().unwrap_or(0);
+    (largest > limit).then(|| {
+        let megabytes = limit as f64 / 1_048_576.0;
+        let said = if megabytes >= 1.0 { format!("{}", megabytes.floor() as u64) } else { format!("{megabytes:.1}") };
+        SyncError::Said(crate::said::TOO_LARGE, said)
+    })
+}
+
+/// The message sent on a connection signed in, unless it is larger than
+/// its server takes (`too_large`): then nothing is sent.
+async fn send_within<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(client: &mut mail_send::SmtpClient<T>, outgoing: &Outgoing, size: Option<usize>) -> Result<(), SyncError> {
+    if let Some(refused) = too_large(outgoing, size) {
+        return Err(refused);
+    }
+    send_each(client, outgoing).await
 }
 
 /// The message to its recipients, then each copy of its own (an encrypted
@@ -1124,6 +1182,73 @@ mod tests {
                     assert!(matches!(&sent, Err(SyncError::PartlySent { detail, missed, filed: true }) if detail.contains("bob@example.net") && !detail.contains("dan@") && *missed == ["bob@example.net"]), "{sent:?}");
                     let went: Vec<(&str, bool)> = delivered.iter().map(|(to, body)| (to.as_str(), body.ends_with("main") || body.ends_with("dan"))).collect();
                     assert_eq!(went, vec![("jane@example.org", true), ("dan@example.com", true)]);
+                }
+            });
+        }
+    }
+
+    /// A message larger than its sending server takes (`SIZE`, RFC 1870) is
+    /// refused before anything is sent, said with the server's limit in
+    /// megabytes (the window keeps the draft on any refusal); one within it
+    /// goes; a server that names no size never stops one. The size is read
+    /// from the EHLO answer the sign-in is made with.
+    #[test]
+    fn a_message_over_the_server_s_size_is_refused_before_sending() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let small = Outgoing { raw: b"Subject: x\r\n\r\nsmall\r\n".to_vec(), from: "me@example.org".into(), recipients: vec!["jane@example.org".into()], apart: Vec::new() };
+        let large = Outgoing { raw: format!("Subject: x\r\n\r\n{}\r\n", "a".repeat(1_100_000)).into_bytes(), ..small.clone() };
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        for (advertised, outgoing, goes) in [("SIZE 1048576", &large, false), ("SIZE 1048576", &small, true), ("SIZE", &large, true)] {
+            runtime.block_on(async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let port = listener.local_addr().unwrap().port();
+                let ehlo = format!("250-stand-in\r\n250-AUTH PLAIN\r\n250 {advertised}");
+                let server = tokio::spawn(async move {
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let (read, mut write) = stream.into_split();
+                    let mut lines = BufReader::new(read).lines();
+                    write.write_all(b"220 stand-in ESMTP\r\n").await.unwrap();
+                    let mut heard: Vec<String> = Vec::new();
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let upper = line.to_ascii_uppercase();
+                        heard.push(upper.split(' ').next().unwrap_or_default().to_string());
+                        let answer = if upper.starts_with("EHLO") {
+                            ehlo.clone()
+                        } else if upper.starts_with("AUTH PLAIN") {
+                            "235 2.7.0 Authentication successful".into()
+                        } else if upper.starts_with("MAIL FROM") || upper.starts_with("RCPT TO:") || upper.starts_with("RSET") {
+                            "250 OK".into()
+                        } else if upper == "DATA" {
+                            write.write_all(b"354 go\r\n").await.unwrap();
+                            while let Ok(Some(l)) = lines.next_line().await {
+                                if l == "." {
+                                    break;
+                                }
+                            }
+                            "250 queued".into()
+                        } else if upper.starts_with("QUIT") {
+                            let _ = write.write_all(b"221 bye\r\n").await;
+                            break;
+                        } else {
+                            "500 what".into()
+                        };
+                        write.write_all(format!("{answer}\r\n").as_bytes()).await.unwrap();
+                    }
+                    heard
+                });
+                let mut client = mail_send::SmtpClientBuilder::new("127.0.0.1", port).unwrap().helo_host(HELO).say_ehlo(false).connect_plain().await.unwrap();
+                let size = ehlo_and_sign_in(&mut client, Some(("me@example.org", "a password"))).await.unwrap();
+                assert_eq!(size, (advertised != "SIZE").then_some(1_048_576), "{advertised}");
+                let sent = send_within(&mut client, outgoing, size).await;
+                let _ = client.quit().await;
+                let heard = server.await.unwrap();
+                assert!(heard.contains(&"AUTH".to_string()), "signed in: {heard:?}");
+                if goes {
+                    assert!(sent.is_ok(), "{sent:?}");
+                    assert!(heard.contains(&"DATA".to_string()), "{heard:?}");
+                } else {
+                    assert_eq!(sent, Err(SyncError::Said(crate::said::TOO_LARGE, "1".into())));
+                    assert!(!heard.contains(&"MAIL".to_string()), "nothing sent: {heard:?}");
                 }
             });
         }
