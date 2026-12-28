@@ -47,7 +47,7 @@ A full client must not bring back the inbox that screams. These rules come befor
 | Cc, Bcc, sender account | one step | folded in the writing window ("Cc, Bcc"); the account follows the message answered |
 | Attachments when writing | in view | "Attach", and dropping files on the window |
 | Drafts | in view | saved as you type; listed in Drafts |
-| Signature | settings | per account, in Markdown |
+| Signature | settings | per account, in Markdown; « From » changed in the window or by `update_draft` (its body unchanged) swaps it for the new account's, unless it was edited (`Draft::signature_swapped`, test `compose::tests::the_signature_follows_the_address_it_leaves_from`) |
 | Filters (rules): conditions on new mail, then what is done on its server | settings | Mail ▸ ⚙, **Filters**: one list for every address, each filter in a sentence ("Filters", below) |
 | Send later, read receipts, templates | later | |
 

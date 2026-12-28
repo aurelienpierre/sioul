@@ -414,7 +414,17 @@ Item {
                     // Said as what it chooses, then what it holds (Qt names a combo box by its text alone).
                     Accessible.name: compose.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: compose.sioul.text("compose-from"), value: from.displayText }))
                     Component.onCompleted: from.currentIndex = compose.draft ? from.indexOfValue(compose.draft.account) : 0
-                    onActivated: autosave.restart()
+                    // The address chosen last: its signature below the text gives way to the new one's.
+                    property string sentFrom: ""
+                    onActivated: {
+                        const before = from.sentFrom !== "" ? from.sentFrom : compose.draft.account
+                        const signature = account => (compose.draft.accounts.find(a => a.id === account) || { signature: "" }).signature
+                        const swapped = compose.sioul.signatureSwapped(body.text, signature(before), signature(from.currentValue))
+                        if (swapped !== body.text)
+                            body.text = swapped
+                        from.sentFrom = from.currentValue
+                        autosave.restart()
+                    }
                 }
 
                 Label {

@@ -290,6 +290,27 @@ impl Draft {
         }
     }
 
+    /// The text with the signature of the address it leaves from now: when
+    /// « From » changes, the signature `before` put below the text (after
+    /// the "-- " line, `add_signature`) gives way to `after`'s, or goes when
+    /// the new address has none; a text whose signature was changed or
+    /// typed after by hand is left as it is; a text that had none (the
+    /// address before had none) gets the new address's.
+    pub fn signature_swapped(body: &str, before: Option<&str>, after: Option<&str>) -> String {
+        let said = |signature: Option<&str>| signature.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let (before, after) = (said(before), said(after));
+        if before == after {
+            return body.to_string();
+        }
+        let mut draft = Draft { body: body.to_string(), ..Draft::new("") };
+        if let Some(before) = before {
+            let Some(rest) = body.trim_end().strip_suffix(&format!("{SIGNATURE_LINE}\n{before}")) else { return body.to_string() };
+            draft.body = rest.trim_end().to_string();
+        }
+        draft.add_signature(after.as_deref());
+        draft.body
+    }
+
     /// Whether anything was written: an untouched draft is not worth keeping.
     pub fn is_empty(&self, signature: Option<&str>) -> bool {
         let body = self.body.replace(signature.unwrap_or("\u{0}").trim(), "").replace(SIGNATURE_LINE.trim_end(), "");
@@ -1823,6 +1844,30 @@ mod tests {
         assert!(!draft.is_empty(Some("Me\nPhotographer")));
         let html = markdown_html(&draft.body);
         assert!(html.contains("<p>--<br />\nMe<br />\nPhotographer</p>"), "{html}");
+    }
+
+    /// « From » changed in the writing window: the signature below the text
+    /// follows the address the message now leaves from (mail-html design,
+    /// part 0, found 3); one changed by hand stays as it is.
+    #[test]
+    fn the_signature_follows_the_address_it_leaves_from() {
+        let mut draft = Draft::new("work");
+        draft.body = "Hello.".into();
+        draft.add_signature(Some("Jane\nArchitect"));
+        let home = Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some("Jane"));
+        assert_eq!(home, "Hello.\n\n-- \nJane");
+        assert_eq!(Draft::signature_swapped(&home, Some("Jane"), None), "Hello.");
+        assert_eq!(Draft::signature_swapped("Hello.", None, Some("Jane")), "Hello.\n\n-- \nJane");
+        // An empty draft keeps the shape a new draft has.
+        let mut empty = Draft::new("work");
+        empty.add_signature(Some("Jane\nArchitect"));
+        assert_eq!(Draft::signature_swapped(&empty.body, Some("Jane\nArchitect"), Some("Jane")), "\n\n-- \nJane");
+        // Changed by hand, or written after: left as it is.
+        let edited = "Hello.\n\n-- \nJane, architect since 2010";
+        assert_eq!(Draft::signature_swapped(edited, Some("Jane\nArchitect"), Some("Jane")), edited);
+        let after = format!("{}\n\nP.S. See you.", draft.body);
+        assert_eq!(Draft::signature_swapped(&after, Some("Jane\nArchitect"), Some("Jane")), after);
+        assert_eq!(Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some(" Jane\nArchitect ")), draft.body);
     }
 
     #[test]

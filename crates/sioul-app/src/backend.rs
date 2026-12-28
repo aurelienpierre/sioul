@@ -628,6 +628,12 @@ pub mod qobject {
         #[qinvokable]
         fn mail_preview(self: &Sioul, markdown: &QString) -> QString;
 
+        /// The writing window's text once « From » changes: the signature of
+        /// the address before gives way to the new one's
+        /// (`compose::Draft::signature_swapped`); a pure function of its words.
+        #[qinvokable]
+        fn signature_swapped(self: &Sioul, body: &QString, before: &QString, after: &QString) -> QString;
+
         /// The notes of a task or an event, their Markdown drawn safely
         /// (`description::description_html`): no HTML, no picture, links for
         /// the browser; with `tickable`, each box of their checklist a link
@@ -9207,6 +9213,11 @@ impl qobject::Sioul {
 
     fn mail_preview(&self, markdown: &QString) -> QString {
         QString::from(&sioul_core::compose::mail_html(&markdown.to_string()))
+    }
+
+    fn signature_swapped(&self, body: &QString, before: &QString, after: &QString) -> QString {
+        let (before, after) = (before.to_string(), after.to_string());
+        QString::from(&sioul_core::compose::Draft::signature_swapped(&body.to_string(), Some(before.as_str()), Some(after.as_str())))
     }
 
     fn description_html(&self, markdown: &QString, tickable: bool) -> QString {

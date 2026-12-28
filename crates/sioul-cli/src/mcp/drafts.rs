@@ -198,6 +198,11 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
             other => return Err(format!("“{}” of a draft is not written here.", one_line(other))),
         }
     }
+    // The address it goes from changed, its words not: the signature follows, as in the window.
+    if new.account != draft.account && !changed.contains_key("body") {
+        let signature = |id: &str| s.config.account(id).and_then(|a| a.signature.as_deref());
+        new.body = Draft::signature_swapped(&new.body, signature(&draft.account), signature(&new.account));
+    }
     Ok(new)
 }
 

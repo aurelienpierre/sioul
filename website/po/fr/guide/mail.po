@@ -592,8 +592,8 @@ msgstr "**Joindre**, ou déposer des fichiers sur la fenêtre. **Un papier**, à
 
 #. item
 #: docs/guide/mail.md:191
-msgid "**Your signature** is put below the text when the draft starts, after the usual \"-- \" line, so that you see what goes out. Your name and signature are set per address in Accounts (**Name and signature…**)."
-msgstr "**Votre signature** est placée sous le texte quand le brouillon commence, après la ligne habituelle « -- », pour que vous voyiez ce qui part. Votre nom et votre signature se règlent par adresse dans Comptes (**Nom et signature…**)."
+msgid "**Your signature** is put below the text when the draft starts, after the usual \"-- \" line, so that you see what goes out; choosing another address in **From** puts that address's signature in its place, unless you changed it. Your name and signature are set per address in Accounts (**Name and signature…**)."
+msgstr "**Votre signature** est placée sous le texte quand le brouillon commence, après la ligne habituelle « -- », pour que vous voyiez ce qui part ; choisir une autre adresse dans **De** met la signature de cette adresse à sa place, sauf si vous l’avez changée. Votre nom et votre signature se règlent par adresse dans Comptes (**Nom et signature…**)."
 
 #. item
 #: docs/guide/mail.md:192

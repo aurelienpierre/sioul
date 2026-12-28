@@ -3178,6 +3178,8 @@ pub(crate) fn compose(kind: &str, key: &str, account: &str) -> Result<String, St
 struct SenderView {
     id: String,
     label: String,
+    /// Its signature, for « From » changed in the window (`Draft::signature_swapped`).
+    signature: String,
 }
 
 #[derive(serde::Serialize)]
@@ -3260,7 +3262,7 @@ pub(crate) fn draft(id: &str) -> Option<String> {
             .accounts
             .iter()
             .filter(|a| a.syncs())
-            .map(|a| SenderView { id: a.id.clone(), label: a.address.clone().unwrap_or_else(|| a.id.clone()) })
+            .map(|a| SenderView { id: a.id.clone(), label: a.address.clone().unwrap_or_else(|| a.id.clone()), signature: a.signature.clone().unwrap_or_default() })
             .collect(),
         to: draft.to.join(", "),
         cc: draft.cc.join(", "),
