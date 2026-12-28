@@ -22,7 +22,9 @@ import java.security.Key;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -246,9 +248,12 @@ final class Kept
         }
     }
 
-    /** A whole file, opened; null when there is none or it does not open. */
+    /** A whole file, opened; null when there is none or it does not open. What waits to be written comes first ({@link #writeTextSoon}). */
     static byte[] read(File file)
     {
+        byte[] waiting = waiting(file);
+        if (waiting != null)
+            return waiting;
         return locked(file, null, () -> readNow(file));
     }
 
@@ -298,10 +303,104 @@ final class Kept
         return write(file, text.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** A file gone; whether it is (none there counts). */
+    /** A file gone; whether it is (none there counts). What waited to be written under its name is dropped, never written after. */
     static boolean delete(File file)
     {
+        dropWaiting(file);
         return locked(file, false, () -> !file.exists() || file.delete());
+    }
+
+    // ---------------------------------------------------------------- written soon
+
+    /**
+     * Whole files handed over to be written on a thread of their own, by
+     * their names at the folder's top: what a reader in this process gets
+     * until they are in place, so that none is missed for being written
+     * late; one removed meanwhile is never written. Guarded by itself, held
+     * for a copy alone, never across a read or a write.
+     */
+    private static final Map<String, byte[]> SOON = new HashMap<>();
+
+    /**
+     * A whole file at the folder's top (`name`, no folder in it) written
+     * soon, on a thread of its own ("sioul-kept"): nothing read, written nor
+     * waited for on the caller's thread (Android's main thread, as a tap
+     * opens Sioul), the folder found on that thread too. Readers in this
+     * process ({@link #read}, {@link #text}, Rust's "read") have it at once.
+     *
+     * @param context any of the app's
+     * @param name the file's name, at the folder's top
+     * @param text what it holds
+     * @return whether it was handed over: false for a name with a folder in it
+     */
+    static boolean writeTextSoon(final Context context, final String name, String text)
+    {
+        final byte[] bytes = handOver(name, text);
+        if (bytes == null)
+            return false;
+        new Thread(() -> written(new File(folder(context), name), bytes), "sioul-kept").start();
+        return true;
+    }
+
+    /**
+     * `text` handed over under `name`, in memory alone: what this process's
+     * readers have from now on, until {@link #written} puts it in place.
+     *
+     * @param name the file's name, at the folder's top
+     * @param text what it holds
+     * @return the bytes to write, or null for a name with a folder in it
+     */
+    static byte[] handOver(String name, String text)
+    {
+        if (name.isEmpty() || name.indexOf('/') >= 0)
+            return null;
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        synchronized (SOON) {
+            SOON.put(name, bytes);
+        }
+        return bytes;
+    }
+
+    /**
+     * A file handed over ({@link #writeTextSoon}) put in place, unless it was
+     * removed or handed over again meanwhile; whether that is so. Failed, it
+     * stays in memory for this process's readers.
+     */
+    static boolean written(final File file, final byte[] bytes)
+    {
+        return locked(file, false, () -> {
+            synchronized (SOON) {
+                if (SOON.get(file.getName()) != bytes)
+                    return true;
+            }
+            writeNow(file, bytes);
+            synchronized (SOON) {
+                SOON.remove(file.getName(), bytes);
+            }
+            return true;
+        });
+    }
+
+    /** What waits to be written under `file`'s name at the folder's top, a copy; null when nothing does. */
+    private static byte[] waiting(File file)
+    {
+        File folder = file.getParentFile();
+        if (folder == null || !folder.getName().equals(FOLDER))
+            return null;
+        synchronized (SOON) {
+            byte[] bytes = SOON.get(file.getName());
+            return bytes == null ? null : bytes.clone();
+        }
+    }
+
+    private static void dropWaiting(File file)
+    {
+        File folder = file.getParentFile();
+        if (folder == null || !folder.getName().equals(FOLDER))
+            return;
+        synchronized (SOON) {
+            SOON.remove(file.getName());
+        }
     }
 
     /** {size on the disk, last change (ms)}; null when there is none. */

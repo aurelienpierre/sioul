@@ -50,7 +50,12 @@
 #   each work in its order, off the caller's thread (HomeCard.inOrder); read
 #   from the sources, every broadcast of the cards handed to it, held open
 #   (goAsync) and let go within ten seconds, nothing else drawing or reading
-#   the card there.
+#   the card there; a tap or a press that opens Sioul (HomeCardOpener,
+#   ReminderOpener, PauseOpener): Kept's « soon » (read at once, written
+#   sealed later, never once removed or handed over again), the notices'
+#   taps and the pause's presses handed over as those kept are; from the
+#   sources, Sioul started first, the writing on a thread of its own, the
+#   takers taking what waits.
 # - AgendaCheck: the agenda's list (HomeCardRows.rows): from version 4 each
 #   day's dates asked at its head, their words as they hold then and their
 #   taps, a date gone with its day, when the list draws again; a card of

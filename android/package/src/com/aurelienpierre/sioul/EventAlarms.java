@@ -423,20 +423,74 @@ final class EventAlarms
     }
 
     /**
+     * Taps handed over by ReminderOpener and not written yet, {kind, key,
+     * at} each, in their order: the taker ({@link #takeOpened}) takes them
+     * with those written, so that the window never misses one written late.
+     * Guarded by itself, held for a copy alone.
+     */
+    private static final List<JSONObject> TAPPED = new ArrayList<>();
+
+    /**
      * A tapped notification's thing, kept until Sioul takes it
      * (ReminderOpener): "notice" and its address; an older notice's
      * "event", "porch"… Each tap kept apart, never in another's place
-     * (`tapped`).
+     * (`tapped`). Nothing read, written nor waited for on the caller's
+     * thread (Android's main thread, as Sioul comes up): handed over in
+     * memory, then written on a thread of its own (I/O audit J3).
      */
-    static synchronized void opened(Context context, String kind, String key)
+    static void opened(Context context, String kind, String key)
     {
+        JSONObject tap = new JSONObject();
+        put(tap, "kind", kind);
+        put(tap, "key", key == null ? "" : key);
+        put(tap, "at", System.currentTimeMillis());
+        synchronized (TAPPED) {
+            TAPPED.add(tap);
+        }
+        final Context app = context.getApplicationContext();
+        new Thread(() -> keepTapped(app), "sioul-tap").start();
+    }
+
+    /** The taps handed over, written with those kept (on their own thread); nothing when the taker took them first. */
+    private static synchronized void keepTapped(Context context)
+    {
+        List<JSONObject> handed = handedTaps();
+        if (handed.isEmpty())
+            return;
         JSONArray taps;
         try {
             taps = new JSONArray(kept(context).getString(TAPS, "[]"));
         } catch (JSONException e) {
             taps = new JSONArray();
         }
-        kept(context).edit().putString(TAPS, tapped(taps, kind, key, System.currentTimeMillis()).toString()).remove(OPENED).commit();
+        kept(context).edit().putString(TAPS, withHanded(taps, handed).toString()).remove(OPENED).commit();
+    }
+
+    /** The taps handed over and not written, taken (a copy; the list left empty). */
+    private static List<JSONObject> handedTaps()
+    {
+        synchronized (TAPPED) {
+            List<JSONObject> out = new ArrayList<>(TAPPED);
+            TAPPED.clear();
+            return out;
+        }
+    }
+
+    /**
+     * The taps kept with those handed over after them, each as
+     * {@link #tapped} keeps it, in their order. Pure
+     * (android/jvm-checks/MainThreadCheck.java).
+     *
+     * @param taps the taps kept: [{kind, key, at}]
+     * @param handed the taps handed over since: {kind, key, at} each
+     * @return the taps to keep
+     */
+    static JSONArray withHanded(JSONArray taps, List<JSONObject> handed)
+    {
+        JSONArray out = taps;
+        for (JSONObject tap : handed)
+            out = tapped(out, tap.optString("kind"), tap.optString("key"), tap.optLong("at"));
+        return out;
     }
 
     /**
@@ -450,12 +504,16 @@ final class EventAlarms
     {
         SharedPreferences kept = kept(context);
         String taps = kept.getString(TAPS, null);
-        if (taps == null && !kept.contains(OPENED))
+        boolean written = taps != null || kept.contains(OPENED);
+        // Those handed over and not written yet, taken too: their thread then finds none to write.
+        List<JSONObject> handed = handedTaps();
+        if (!written && handed.isEmpty())
             return null;
-        kept.edit().remove(TAPS).remove(OPENED).commit();
+        if (written)
+            kept.edit().remove(TAPS).remove(OPENED).commit();
         JSONArray fresh;
         try {
-            fresh = fresh(new JSONArray(taps == null ? "[]" : taps), System.currentTimeMillis());
+            fresh = fresh(withHanded(new JSONArray(taps == null ? "[]" : taps), handed), System.currentTimeMillis());
         } catch (JSONException e) {
             return null;
         }

@@ -14,8 +14,9 @@ import android.util.Log;
  * it opens, its thing by its address ("notice": an event, a message, a
  * code's message, the mailbox, a need, the end of the work day or of the
  * whole day, a site), kept for Sioul ({@link EventAlarms#takeOpened}, which Rust
- * reads as the window comes up or starts), the notice taken away, then Sioul
- * brought up as by its icon. A notice an older Sioul posted opens as it
+ * reads as the window comes up or starts, and has at once though it is
+ * written on a thread of its own), the notice taken away, Sioul brought up
+ * first as by its icon. A notice an older Sioul posted opens as it
  * said: an event, the Porch, the mailbox, a closing sheet, a block's
  * question, a message. A window of its own, never shown, as DoseOpener: no
  * intent naming a file stays with Sioul's window.
@@ -182,6 +183,10 @@ public final class ReminderOpener extends Activity
         Uri address = getIntent().getData();
         String kind = address != null && SCHEME.equals(address.getScheme()) ? address.getSchemeSpecificPart() : null;
         String key = getIntent().getStringExtra(KEY);
+        // Sioul first; the tap then handed over, written on a thread of its own (I/O audit J3).
+        Intent sioul = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (sioul != null)
+            startActivity(sioul.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
         if (state == null) {
             if (opens(kind, key)) {
                 EventAlarms.opened(this, kind, key);
@@ -190,9 +195,6 @@ public final class ReminderOpener extends Activity
             // A button leaves its notice there by itself; a tap took it away already: its group follows.
             Notices.dismiss(this, getIntent().getStringExtra(NOTE));
         }
-        Intent sioul = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        if (sioul != null)
-            startActivity(sioul.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
         finish();
     }
 }

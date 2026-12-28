@@ -24,6 +24,8 @@ import android.util.Log;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -616,21 +618,73 @@ final class PauseMode
 
     // ---------------------------------------------------------------- the tile and the shortcut
 
-    /** "Pause" pressed on the tile or the home screen's shortcut (PauseOpener). */
+    /**
+     * Presses handed over by PauseOpener and not written yet (their times,
+     * Unix ms): the taker ({@link #takePressed}) takes them with the one
+     * written. Guarded by itself, held for a copy alone.
+     */
+    private static final List<Long> PRESSES = new ArrayList<>();
+
+    /**
+     * "Pause" pressed on the tile or the home screen's shortcut
+     * (PauseOpener). Nothing read, written nor waited for on the caller's
+     * thread (Android's main thread, as Sioul comes up): handed over in
+     * memory, then written on a thread of its own (I/O audit J3).
+     */
     static void pressed(Context context)
     {
-        kept(context).edit().putLong(PRESSED, System.currentTimeMillis()).commit();
+        synchronized (PRESSES) {
+            PRESSES.add(System.currentTimeMillis());
+        }
+        final Context app = context.getApplicationContext();
+        new Thread(() -> keepPressed(app), "sioul-pause-press").start();
         Log.i(TAG, "Pause: pressed, kept for Sioul.");
     }
 
-    /** A press since last asked, and recent; once. */
-    private static boolean takePressed(Context context)
+    /** The latest press handed over (Unix ms, 0 none), taken: the list left empty. */
+    private static long handedPress()
+    {
+        synchronized (PRESSES) {
+            long at = latest(PRESSES);
+            PRESSES.clear();
+            return at;
+        }
+    }
+
+    /**
+     * The latest of `times` (Unix ms), 0 when none. Pure
+     * (android/jvm-checks/MainThreadCheck.java).
+     *
+     * @param times presses' times
+     * @return the latest, or 0
+     */
+    static long latest(List<Long> times)
+    {
+        long at = 0;
+        for (long one : times)
+            at = Math.max(at, one);
+        return at;
+    }
+
+    /** The press handed over, written (on its own thread); nothing when the taker took it first. */
+    private static synchronized void keepPressed(Context context)
+    {
+        long at = handedPress();
+        if (at == 0)
+            return;
+        kept(context).edit().putLong(PRESSED, at).commit();
+    }
+
+    /** A press since last asked, and recent; once: the one written, or one handed over and not written yet. */
+    private static synchronized boolean takePressed(Context context)
     {
         SharedPreferences kept = kept(context);
-        long at = kept.getLong(PRESSED, 0);
+        long written = kept.getLong(PRESSED, 0);
+        long at = Math.max(written, handedPress());
         if (at == 0)
             return false;
-        kept.edit().remove(PRESSED).commit();
+        if (written != 0)
+            kept.edit().remove(PRESSED).commit();
         long age = System.currentTimeMillis() - at;
         return age >= 0 && age < PRESS_KEPT_MS;
     }

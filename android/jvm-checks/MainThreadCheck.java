@@ -3,6 +3,7 @@
 
 package com.aurelienpierre.sioul;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -14,6 +15,9 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /**
  * Android's main thread in Sioul's own process, which delivers the screen's
  * touches to Qt, reads and writes no file for the home screen's cards (I/O
@@ -24,7 +28,14 @@ import java.util.concurrent.TimeUnit;
  * handed to it in its order, on a thread of its own, the caller back at
  * once; read from the sources, every broadcast of the cards goes to it with
  * the broadcast held open (goAsync) and let go within Android's ten seconds,
- * and nothing else draws or reads the card on Android's main thread.
+ * and nothing else draws or reads the card on Android's main thread. And a
+ * tap or a press that opens Sioul (J3: the home card's, a notice's, the
+ * pause's tile and shortcut), which wrote its file before Sioul started:
+ * Kept's « soon » (a tap handed over read at once, then written sealed,
+ * never written once removed or handed over again), the notices' taps and
+ * the pause's presses handed over as those kept are; read from the
+ * sources, each opener starts Sioul first, then hands its tap over, and the
+ * writing happens on a thread of its own, the takers taking what waits.
  */
 public final class MainThreadCheck
 {
@@ -136,6 +147,85 @@ public final class MainThreadCheck
         expect("the card is read elsewhere by the lists' factory alone, on its binder thread (" + readers + ")", readers == 0);
         String rows = code(read(folder.resolve("HomeCardRows.java")));
         expect("the lists' factory reads the card in onDataSetChanged", body(rows, "public void onDataSetChanged(").contains("HomeCard.read("));
+
+        // J3. Kept's « soon »: a tap handed over is read at once, written later, sealed; never written once removed.
+        File top = Files.createTempDirectory("sioul-main-thread-check").toFile();
+        File kept = new File(top, Kept.FOLDER);
+        kept.mkdirs();
+        File tapFile = new File(kept, HomeCard.OPENED);
+        try {
+            Kept.use(new KeptCheck.Soft());
+            String tap = "{\"open\":\"porch\",\"uid\":\"\",\"key\":\"\",\"at\":1766900000000}";
+            byte[] given = Kept.handOver(HomeCard.OPENED, tap);
+            expect("a tap handed over", given != null);
+            expect("read at once, before it is written", tap.equals(Kept.text(tapFile)) && !tapFile.exists());
+            expect("written, in place", Kept.written(tapFile, given) && tapFile.isFile());
+            expect("written sealed: nothing of it in clear", !KeptCheck.disk(tapFile).contains("porch"));
+            expect("read back from the disk", tap.equals(Kept.text(tapFile)));
+            tapFile.delete();
+            expect("no longer in memory once in place", Kept.text(tapFile) == null);
+
+            byte[] gone = Kept.handOver(HomeCard.OPENED, tap);
+            expect("taken and removed before it is written", tap.equals(Kept.text(tapFile)) && Kept.delete(tapFile));
+            expect("a tap removed meanwhile is never written", Kept.written(tapFile, gone) && !tapFile.exists() && Kept.text(tapFile) == null);
+
+            byte[] first = Kept.handOver(HomeCard.OPENED, "{\"open\":\"now\"}");
+            byte[] second = Kept.handOver(HomeCard.OPENED, "{\"open\":\"agenda\"}");
+            expect("the later tap read", "{\"open\":\"agenda\"}".equals(Kept.text(tapFile)));
+            expect("an older hand-over never written over a later one", Kept.written(tapFile, first) && !tapFile.exists());
+            expect("the later one written", Kept.written(tapFile, second) && "{\"open\":\"agenda\"}".equals(Kept.text(tapFile)));
+            Kept.delete(tapFile);
+            expect("a name with a folder in it is refused", Kept.handOver("calls/held.jsonl", "x") == null);
+            File elsewhere = new File(new File(kept, "calls"), HomeCard.OPENED);
+            Kept.handOver(HomeCard.OPENED, tap);
+            expect("only the folder's top reads what waits", Kept.text(elsewhere) == null);
+            Kept.delete(tapFile);
+        } finally {
+            Kept.use(null);
+            KeptCheck.remove(top);
+        }
+
+        // J3. The notices' taps and the pause's presses handed over: kept in their order, the latest press.
+        long now = 1_766_900_000_000L;
+        JSONArray taps = EventAlarms.tapped(new JSONArray(), "notice", "mid:a@example.org", now);
+        List<JSONObject> handedTaps = new ArrayList<>();
+        handedTaps.add(new JSONObject().put("kind", "notice").put("key", "sioul:event/yoga#1").put("at", now + 1_000));
+        handedTaps.add(new JSONObject().put("kind", "notice").put("key", "mid:a@example.org").put("at", now + 2_000));
+        JSONArray merged = EventAlarms.withHanded(taps, handedTaps);
+        expect("the taps handed over come after those kept, each thing once: " + merged, merged.length() == 2
+               && "sioul:event/yoga#1".equals(merged.getJSONObject(0).getString("key")) && "mid:a@example.org".equals(merged.getJSONObject(1).getString("key"))
+               && merged.getJSONObject(1).getLong("at") == now + 2_000);
+        expect("the taps handed over open as those kept", EventAlarms.fresh(merged, now + 3_000).length() == 2);
+        expect("nothing handed over: those kept", EventAlarms.withHanded(taps, new ArrayList<JSONObject>()).toString().equals(taps.toString()));
+        expect("the latest press", PauseMode.latest(List.of(now, now + 5_000, now + 1_000)) == now + 5_000 && PauseMode.latest(new ArrayList<Long>()) == 0);
+
+        // J3, from the sources: Sioul started first, then the tap or the press handed over, written on a thread.
+        String[][] openers = {
+            { "HomeCardOpener.java", "HomeCard.opened(" },
+            { "ReminderOpener.java", "EventAlarms.opened(" },
+            { "PauseOpener.java", "PauseMode.pressed(" },
+        };
+        for (String[] opener : openers) {
+            String create = body(code(read(folder.resolve(opener[0]))), "protected void onCreate(");
+            int started = create.indexOf("startActivity(");
+            int handing = create.indexOf(opener[1]);
+            expect(opener[0] + " starts Sioul before it keeps the tap", started > 0 && handing > started);
+            expect(opener[0] + " writes nothing itself", !create.contains(".commit()") && !create.contains("Kept."));
+        }
+        String opened = body(card, "static void opened(");
+        expect("HomeCard.opened hands the tap to Kept's « soon »", opened.contains("Kept.writeTextSoon(context, OPENED,") && !opened.contains("Kept.writeText(") && !opened.contains("Kept.folder("));
+        String keptCode = code(read(folder.resolve("Kept.java")));
+        String soon = body(keptCode, "static boolean writeTextSoon(");
+        expect("Kept.writeTextSoon finds the folder and writes on a thread of its own", soon.contains("new Thread(() -> written(new File(folder(context), name), bytes), \"sioul-kept\").start()") && count(soon, "folder(") == 1);
+        expect("Kept's reading takes what waits first, its removal drops it", body(keptCode, "static byte[] read(File file)").contains("waiting(file)") && body(keptCode, "static boolean delete(File file)").contains("dropWaiting(file)"));
+        String alarms = code(read(folder.resolve("EventAlarms.java")));
+        String tapped = body(alarms, "static void opened(");
+        expect("EventAlarms.opened holds no lock of the class and writes nothing on its caller's thread", !tapped.isEmpty() && !alarms.contains("static synchronized void opened(") && !tapped.contains("commit()") && !tapped.contains("apply()") && !tapped.contains("kept(context)") && tapped.contains("new Thread(() -> keepTapped(app)"));
+        expect("EventAlarms.takeOpened takes the taps handed over", body(alarms, "static synchronized String takeOpened(").contains("handedTaps()"));
+        String pause = code(read(folder.resolve("PauseMode.java")));
+        String press = body(pause, "static void pressed(");
+        expect("PauseMode.pressed writes nothing on its caller's thread", !press.isEmpty() && !press.contains("commit()") && !press.contains("apply()") && !press.contains("kept(context)") && press.contains("new Thread(() -> keepPressed(app)"));
+        expect("PauseMode.takePressed takes the press handed over", body(pause, "private static synchronized boolean takePressed(").contains("handedPress()"));
 
         System.out.println("MainThreadCheck: " + (checked - failed) + " of " + checked + " held");
         System.exit(failed > 0 ? 1 : 0);

@@ -296,7 +296,9 @@ public class HomeCard extends AppWidgetProvider
      * A tap kept for Rust (homecard.rs, `opened`), which takes it when the
      * window comes up: {"open": "porch" | "now" | "mail" | "agenda" | "event"
      * | "reminder", "uid" (a step's), "key" (a message's or an event's file, a
-     * reminder's address: "sioul:task/…"), "at"}.
+     * reminder's address: "sioul:task/…"), "at"}. Nothing read nor written
+     * on the caller's thread (Android's main thread): the tap is handed to
+     * Kept, which writes it on a thread of its own ({@link Kept#writeTextSoon}).
      */
     static void opened(Context context, Intent intent)
     {
@@ -331,7 +333,8 @@ public class HomeCard extends AppWidgetProvider
         } catch (JSONException e) {
             return;
         }
-        if (!Kept.writeText(new File(Kept.folder(context), OPENED), tap.toString()))
+        // Written on a thread of its own: Rust's reading in this process has it at once (Kept's « soon »).
+        if (!Kept.writeTextSoon(context, OPENED, tap.toString()))
             Log.w(DoseAlarms.TAG, "Home card: the tap could not be kept.");
     }
 
