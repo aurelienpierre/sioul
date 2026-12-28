@@ -2305,7 +2305,10 @@ fn meal_line(settings: &sioul_core::plan::Settings, task: &Task, today: Date, zo
 pub(crate) fn set_task_meal(qt: &QtThread, shared: &Arc<Shared>, uid: &str, key: &str, on: &str) {
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
     let on: Option<Date> = on.trim().parse().ok();
-    let written = change(qt, shared, uid, |text| if key.is_empty() { sioul_core::mealtie::untied(text, &zone, &now) } else { sioul_core::mealtie::tied(text, key, on, &zone, &now) }.map_err(|r| r.said(tr())));
+    let written = change(qt, shared, uid, |text| {
+        let tie = if key.is_empty() { sioul_core::mealtie::untied(text, &zone, &now) } else { sioul_core::mealtie::tied(text, key, on, &zone, &now) };
+        tie.map_err(|r| r.said(tr()))
+    });
     if let Err(e) = written {
         tell(qt, shared, e);
     }
