@@ -60,7 +60,7 @@ fn tests_in_sources() -> Vec<(String, String, String)> {
 /// test through its `OwnSetup`). A new such test that forgets it fails here.
 #[test]
 fn every_test_that_writes_persons_or_ties_holds_its_lock() {
-    const MARKS: [&str; 7] = ["LocalLinks::change(", "LocalLinks::add_all(", "persons::change(", "undo_remove(", "tie_role(", "tie_written(", "persons::remove("];
+    const MARKS: [&str; 6] = ["LocalLinks::change(", "LocalLinks::add_all(", "persons::change(", "tie_role(", "tie_written(", "persons::remove("];
     let unlocked: Vec<String> = tests_in_sources()
         .into_iter()
         .filter(|(file, _, body)| !file.ends_with("test_locks_tests.rs") && MARKS.iter().any(|m| body.contains(m)) && !body.contains("test_locks::people()") && !body.contains("OwnSetup::new("))
@@ -73,6 +73,6 @@ fn every_test_that_writes_persons_or_ties_holds_its_lock() {
 #[test]
 fn the_guard_reads_every_test() {
     let tests = tests_in_sources();
-    let found = |file: &str, name: &str| tests.iter().any(|(f, n, body)| f.ends_with(file) && n == name && body.contains("undo_remove("));
-    assert!(found("persons.rs", "a_person_removed_and_put_back"));
+    let found = |file: &str, name: &str| tests.iter().any(|(f, n, body)| f.ends_with(file) && n == name && body.contains("OwnSetup::new("));
+    assert!(found("persons.rs", "a_person_s_acts_are_made_off_the_window_s_thread"));
 }

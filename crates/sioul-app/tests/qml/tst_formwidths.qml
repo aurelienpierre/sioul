@@ -140,7 +140,6 @@ Item {
     Component { id: depositMade; InvoiceDepositDialog { sioul: mock; theme: testTheme } }
     Component { id: letterDatesMade; LetterDatesForm { sioul: mock; theme: testTheme } }
     // Review 96 R96-4: the file-level dialogs a stand-in can open.
-    Component { id: removePersonMade; RemovePersonDialog { sioul: mock; theme: testTheme } }
     Component { id: doneMade; DoneDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: needDayMade; NeedDayForm { sioul: mock; theme: testTheme } }
     Component { id: suppliesUsedMade; SuppliesUsed { sioul: mock; theme: testTheme } }
@@ -240,8 +239,6 @@ Item {
             { name: "invoice paid", made: paidMade, show: d => d.ask({ title: "Facture 2026-014", kind: "invoice", currency: "EUR", left_text: "240,00" }) },
             { name: "deposit", made: depositMade, show: d => d.ask("p") },
             { name: "letter's dates", made: letterDatesMade, show: d => d.edit("l", { deadline: "2027-01-15", appointment: "", time: "" }) },
-            // A removal that names someone: the act long, Cancel above it on a phone (review 96 R96-1).
-            { name: "person removed", made: removePersonMade, show: d => { d.shown = { id: "x", name: "Marie-Hélène Lefebvre-Dubois", papers: 2, letters: 1, sites: 0, links: 3 } } },
             { name: "done", made: doneMade, show: d => d.show({ put_away: "Le dossier de la banque", first: { text: long }, did: [long], rest: [], leave: [], starts_with: "", deadline: null }) },
             { name: "need's day", made: needDayMade, show: d => d.edit("add", { date: "2026-12-28", title: "Lundi 28 décembre", today: false }, null) },
             { name: "supplies used", made: suppliesUsedMade, show: d => d.ask("t") },

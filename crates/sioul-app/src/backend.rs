@@ -341,7 +341,7 @@ pub mod qobject {
         /// them, one person's at a time, or taken off them), "not-a-person" {id} ("This is not a
         /// person"), "same-as" {keep, other} ("Same as…": `other` joined into `keep`),
         /// "handover" {id, age} (a hand-over line shown, said for good at 16 and 18), and since
-        /// review 63 R63-10 "remove" {id, to_me}, "undo-remove" {undo}, "end" {id, ending},
+        /// review 63 R63-10 "end" {id, ending},
         /// "keeps" {id, folder}, "agenda-person" {place, field, person}, "make-person-of" {name},
         /// "letter-for" {letter, persons}. Told by `thing_written` with `token`: {kind "person",
         /// id, act, problem, …what the act gives}.
@@ -4213,8 +4213,6 @@ pub mod qobject {
         /// "contact-move" (what a contact's card moved into another book would lose or change:
         /// {key, book}, `contactcard::move_check`). "supply-card" (a supply's stock, lots, planned
         /// tasks and history for its side card's block: {id}, `supplies::card`).
-        /// "person-removal" (what points at a person, said before « Remove… »: {id};
-        /// "null" for you or someone gone: `persons::removal`).
         /// "contact-mail" ("Their list" for a contact's card, by its file: {key}; who they are,
         /// why, the choices, their addresses and numbers with lists of their own: `senders::person_json`).
         /// "contact-place" (where a contact lives: the first of {addresses} the map placed, as
@@ -13189,13 +13187,6 @@ impl qobject::Sioul {
                 let uid = asked["uid"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || crate::persons::of_card(&uid))
             }
-            // What points at a person before « Remove… », by {id}: the persons' store, the ties, the
-            // wallet, the letters, the budgets and the settings read here (review 63 R63-10).
-            "person-removal" => {
-                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
-                let id = asked["id"].as_str().unwrap_or_default().to_string();
-                Arc::new(move || crate::persons::removal(&id))
-            }
             // A contact card's « How they reach you », by {key}: the settings, the senders' lists
             // and the card read here, never on the window's thread (implementer 66's note).
             "contact-mail" => {
@@ -14990,12 +14981,8 @@ mod tests {
             assert!(asker.contains(&format!("kind: \"{kind}\"")), "{name}: {asker}");
         }
         assert!(!block.contains("sioul.personOf(") && !block.contains("sioul.placeOf("), "nothing read on the window's thread");
-        // What « Remove… » says first, the same way (review 63 R63-10).
-        assert!(!code.contains(&["fn person_removal(", "self: &Sioul"].concat()) && !code.contains(&["fn person_removal(", "&self"].concat()), "no synchronous invokable");
-        let arm = code.split("\"person-removal\" => {").nth(1).expect("person-removal is asked").split("\n            }\n").next().unwrap();
-        assert!(arm.contains("Arc::new(move || crate::persons::removal(&id))"), "{arm}");
-        let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
-        assert!(dialog.contains("kind: \"person-removal\"") && !dialog.contains("sioul.personRemoval("), "the dialog asks it");
+        // « Remove… » asks nothing first any more: the household's « Delete » is the card's own.
+        assert!(!code.contains("\"person-removal\" =>") && !dir.join("qml/RemovePersonDialog.qml").exists(), "no removal's question left");
     }
 
     /// A contact card's « Facturer » makes its draft on the forms' thread and opens it on the
@@ -15255,8 +15242,6 @@ mod tests {
         let persons = std::fs::read_to_string(dir.join("src/persons.rs")).unwrap();
         let now = persons.split("\nfn act_now(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let doors = [
-            ("fn remove_person(", "sioul.removePerson(", "\"remove\" =>"),
-            ("fn undo_remove_person(", "sioul.undoRemovePerson(", "\"undo-remove\" =>"),
             ("fn set_letter_for(", "sioul.setLetterFor(", "\"letter-for\" =>"),
             ("fn make_person_of(", "sioul.makePersonOf(", "\"make-person-of\" =>"),
             ("fn set_agenda_person(", "sioul.setAgendaPerson(", "\"agenda-person\" =>"),
@@ -15281,11 +15266,11 @@ mod tests {
                 }
             }
         }
-        let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
-        // Each removal heard by its own token, whatever the dialog shows by then (review 69 R69-4).
-        assert!(dialog.contains("dialog.sioul.personAct(token, \"remove\",") && dialog.contains("hasOwnProperty.call(dialog.pending, token)"));
+        // The household's « Delete » is the card's own (`things::remove`, record-only, with « Annuler »):
+        // no act of its own, no removal of its own nor its Undo (the owner's decision of 28 December 2026).
         let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
-        assert!(household.contains("household.sioul.personAct(household.undoing, \"undo-remove\",") && household.contains("token !== household.undoing"));
+        assert!(household.contains("household.sioul.removeThing(") && !household.contains("\"remove\"") && !household.contains("\"undo-remove\""));
+        assert!(!now.contains("\"remove\" =>") && !now.contains("\"undo-remove\" =>"), "the acts are gone");
         for (page, call, check) in [
             ("LettersSection.qml", "section.sioul.personAct(section.forAsked, \"letter-for\",", "token !== section.forAsked"),
             ("DatedCard.qml", "card.sioul.personAct(token, \"make-person-of\",", "hasOwnProperty.call(card.personPending, token)"),

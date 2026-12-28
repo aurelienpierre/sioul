@@ -163,16 +163,10 @@ Item {
             mock.acts = mock.acts.concat([{ token: token, act: act, args: args }])
             if (act === "handover")
                 mock.handed.push(args.id + "@" + args.age)
-            if (act === "remove")
-                mock.removed.push(args.id + ":" + args.to_me)
-            if (act === "undo-remove")
-                mock.undone.push(args.undo)
             if (mock.holdActs.indexOf(act) >= 0)
                 return
             const problem = mock.actProblem
-            // « Remove… »'s answer gives its line and its Undo's token beside (`persons::act_off`).
-            const more = act === "remove" && problem === "" ? { line: "person-removed-to-me", undo: "1790000000000" } : {}
-            const answer = JSON.stringify(Object.assign({ kind: "person", id: args.id || args.keep || "", act: act, problem: problem }, more))
+            const answer = JSON.stringify({ kind: "person", id: args.id || args.keep || "", act: act, problem: problem })
             // As backend.rs `person_act` tells it: the persons said changed only when the act wrote.
             Qt.callLater(() => {
                 if (problem === "")
@@ -248,9 +242,6 @@ Item {
                 Qt.callLater(() => mock.answered(kind + " " + json, mock.householdNow()))
                 return mock.householdNow()
             }
-            // What points at a person before « Remove… » (`persons::removal`).
-            if (kind === "person-removal")
-                return mock.removalOf(asked.id)
             if (kind === "person-card-choices") {
                 mock.choiceAsks = mock.choiceAsks.concat([asked.query])
                 return JSON.stringify(mock.cardChoices.filter(c => c.name.toLowerCase().indexOf(asked.query.toLowerCase()) >= 0))
@@ -297,32 +288,6 @@ Item {
         }
         function textWith(key, name, value) {
             return key + ": " + value
-        }
-        // "Remove…": what points at Léa, the removal and its Undo, recorded.
-        property var removed: []
-        property var undone: []
-        // How many papers Léa holds, as the next answer says it.
-        property int leaPapers: 2
-        function removalOf(id) {
-            if (id === "me")
-                return "null"
-            return JSON.stringify({ id: id, name: "Léa", papers: mock.leaPapers, letters: 1, budgets: 1, sites: 0, agendas: 1, cards: 1, links: 3, health: false })
-        }
-        // The old synchronous reader: counted, never to be called (review 63 R63-10).
-        property int removalReadOnTheWindowsThread: 0
-        function personRemoval(id) {
-            mock.removalReadOnTheWindowsThread += 1
-            return mock.removalOf(id)
-        }
-        // The old synchronous writers: counted, never to be called (review 63 R63-10).
-        property int writtenOnTheWindowsThread: 0
-        function removePerson(id, toMe) {
-            mock.writtenOnTheWindowsThread += 1
-            return JSON.stringify({ line: "person-removed-to-me", undo: "1790000000000" })
-        }
-        function undoRemovePerson(undo) {
-            mock.writtenOnTheWindowsThread += 1
-            return ""
         }
         function textCounted(key, n) {
             return key + ": " + n
@@ -379,13 +344,9 @@ Item {
             firstRecords = JSON.stringify(mock.records)
         }
 
-        // « Remove… » closed and the persons' records given back after each test, whatever it
-        // left: a test that fails with the dialog open or a record changed never fails the next
-        // ones too (reviews 67 R67-7 and 74 R74-N2).
+        // The persons' records given back after each test, whatever it left: a test that fails
+        // with a record changed never fails the next ones too (reviews 67 R67-7 and 74 R74-N2).
         function cleanup() {
-            const removing = findChild(household, "personRemoveDialog")
-            if (removing !== null && removing.opened)
-                removing.close()
             if (JSON.stringify(mock.records) !== firstRecords) {
                 mock.records = JSON.parse(firstRecords)
                 mock.personsChanged()
@@ -1139,155 +1100,25 @@ Item {
             compare(mock.changes.length, 0, "your drawing written to nobody")
         }
 
-        // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.
-        function test_a_person_removed_with_undo() {
-            mock.removed = []
-            mock.undone = []
-            mock.leaPapers = 2
-            mock.removalReadOnTheWindowsThread = 0
+        // « Delete » from a chip's menu is the card's own Delete (the owner's decision of 28
+        // December 2026): taken out by the forms' thread (`removeThing`: their record alone, once
+        // « Annuler »'s seconds in the status line are past; their papers, letters and agendas
+        // keep their ties), their page closed; no question first, no act of its own; you are
+        // never deleted.
+        function test_a_person_deleted_from_the_household_is_the_card_s_delete() {
+            mock.removedThings = []
+            const acts = mock.acts.length
+            const closed = []
+            const heard = id => closed.push(id)
+            household.notAPerson.connect(heard)
             household.askRemove("me")
-            compare(mock.removed.length, 0)
+            compare(mock.removedThings, [], "you are never deleted")
             household.askRemove("p-lea")
-            // The dialog is a popup of the household: its content found through the overlay.
-            const overlay = household.Overlay.overlay
-            tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
-            verify(find(overlay, "personRemovePoints").text.indexOf("person-remove-papers: 2") >= 0, find(overlay, "personRemovePoints").text)
-            // Asked off the window's thread (review 63 R63-10): a later answer for Léa takes its
-            // place; another person's answer opens nothing and changes nothing.
-            const dialog = find(overlay, "personRemovePoints")
-            mock.answered("person-removal " + JSON.stringify({ id: "p-kai" }), JSON.stringify({ id: "p-kai", name: "Kai", papers: 9, letters: 0, budgets: 0, sites: 0, agendas: 0, cards: 0, links: 0, health: false }))
-            verify(dialog.text.indexOf("person-remove-papers: 2") >= 0, "another person's answer: " + dialog.text)
-            mock.leaPapers = 3
-            mock.answered("person-removal " + JSON.stringify({ id: "p-lea" }), mock.removalOf("p-lea"))
-            tryVerify(() => dialog.text.indexOf("person-remove-papers: 3") >= 0, 2000, "a later answer for Léa: " + dialog.text)
-            compare(mock.removalReadOnTheWindowsThread, 0, "nothing read on the window's thread")
-            verify(find(overlay, "personRemoveToMe").checked)
-            // Removed by the forms' thread (review 63 R63-10): the button waits for its answer,
-            // another asker's answer does nothing, an error stays in the dialog.
-            mock.holdActs = ["remove"]
-            const remove = find(overlay, "personRemoveDo")
-            remove.clicked()
-            compare(mock.removed, ["p-lea:true"])
-            verify(!remove.enabled, "one removal per press")
-            const asked = mock.acts.filter(a => a.act === "remove")
-            compare(asked.length, 1)
-            mock.thingWritten("another", JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "elsewhere", undo: "1" }))
-            compare(household.removedLine, "", "another asker's answer")
-            mock.thingWritten(asked[0].token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "person-gone" }))
-            verify(remove.enabled && dialog.visible, "its error said in the dialog")
-            verify(labels(overlay, []).indexOf("person-gone") >= 0, "said: " + labels(overlay, []).join(" | "))
-            mock.holdActs = []
-            remove.clicked()
-            compare(mock.removed, ["p-lea:true", "p-lea:true"])
-            tryCompare(household, "removedLine", "person-removed-to-me")
-            verify(find(household, "householdUndo").visible)
-            find(household, "householdUndo").clicked()
-            compare(mock.undone, ["1790000000000"])
-            compare(household.removedUndo, "")
-            compare(mock.acts.filter(a => a.act === "undo-remove").length, 1, "asked of the forms' thread")
-            tryVerify(() => household.undoing === "", 2000, "its answer heard")
-            compare(household.removedLine, "", "put back: nothing to say")
-            compare(mock.writtenOnTheWindowsThread, 0, "nothing written on the window's thread")
-        }
-
-        // A removal's answer is heard whatever the dialog shows by then (review 69 R69-4):
-        // « Cancel » pressed while it runs, its error is said on the household's line; « Remove… »
-        // opened on someone else before it came, Léa's removal is said there with its Undo, and
-        // the dialog stays on the other person, whose own answer is said in it.
-        function test_a_removal_s_answer_is_said_whatever_the_dialog_shows() {
-            mock.removed = []
-            mock.holdActs = ["remove"]
-            household.removedLine = ""
-            household.removedUndo = ""
-            const overlay = household.Overlay.overlay
-            // The dialog's words: found while it is open (a closed popup leaves the overlay).
-            const found = () => find(overlay, "personRemovePoints")
-            const lastRemove = () => mock.acts.filter(a => a.act === "remove").pop()
-            household.askRemove("p-lea")
-            tryVerify(() => found() !== null && found().visible, 2000)
-            const words = found()
-            const points = () => words
-            const remove = find(overlay, "personRemoveDo")
-            const cancel = find(overlay, "personRemoveCancel")
-            verify(remove.enabled)
-            remove.clicked()
-            const first = lastRemove()
-            compare(first.args.id, "p-lea")
-            verify(!remove.enabled, "one removal per press")
-            cancel.clicked()
-            tryVerify(() => !points().visible, 2000, "closed while it runs")
-            mock.thingWritten(first.token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "person-gone" }))
-            compare(household.removedLine, "person-gone", "its error said once its dialog closed")
-            verify(!find(household, "householdUndo").visible, "no Undo for what was not done")
-            // Asked again, then « Remove… » opened on Kai before its answer came.
-            household.askRemove("p-lea")
-            tryVerify(() => points().visible, 2000)
-            verify(remove.enabled, "its earlier removal answered: the button is free")
-            remove.clicked()
-            const second = lastRemove()
-            verify(second.token !== first.token)
-            cancel.clicked()
-            tryVerify(() => !points().visible, 2000)
-            household.askRemove("p-kai")
-            tryVerify(() => points().visible, 2000)
-            verify(remove.enabled, "Kai has no removal asked")
-            mock.thingWritten(second.token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "person-removed-to-me", undo: "1790000000001" }))
-            compare(household.removedLine, "person-removed-to-me", "Léa's removal said")
-            compare(household.removedUndo, "1790000000001", "with its Undo")
-            verify(find(household, "householdUndo").visible)
-            verify(points().visible, "the dialog stays on Kai")
-            // Kai's own answer: its error in the open dialog, not on the line; then removed, closed.
-            remove.clicked()
-            compare(mock.removed.slice(-1), ["p-kai:true"])
-            const third = lastRemove()
-            mock.thingWritten(third.token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "person-gone" }))
-            verify(points().visible && remove.enabled, "said in its dialog")
-            verify(labels(overlay, []).indexOf("person-gone") >= 0, "said: " + labels(overlay, []).join(" | "))
-            compare(household.removedLine, "person-removed-to-me", "not on the line")
-            remove.clicked()
-            mock.thingWritten(lastRemove().token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "", line: "person-removed-to-nobody", undo: "1790000000002" }))
-            tryVerify(() => !points().visible, 2000, "removed: its dialog closes")
-            compare(household.removedLine, "person-removed-to-nobody")
-            compare(household.removedUndo, "1790000000002")
-            mock.holdActs = []
-            household.removedLine = ""
-            household.removedUndo = ""
-        }
-
-        // Review 72 R72-N4: a removal that fails once its dialog closed, while another's Undo
-        // shows, says its problem in the status line and leaves that Undo in place.
-        function test_a_removal_failed_keeps_another_s_undo() {
-            mock.removed = []
-            mock.holdActs = ["remove"]
-            mock.status = ""
-            household.removedLine = ""
-            household.removedUndo = ""
-            const overlay = household.Overlay.overlay
-            const lastRemove = () => mock.acts.filter(a => a.act === "remove").pop()
-            household.askRemove("p-lea")
-            tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
-            const points = find(overlay, "personRemovePoints")
-            const remove = find(overlay, "personRemoveDo")
-            const cancel = find(overlay, "personRemoveCancel")
-            remove.clicked()
-            mock.thingWritten(lastRemove().token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "person-removed-to-me", undo: "1790000000003" }))
-            tryVerify(() => !points.visible, 2000, "removed: its dialog closes")
-            compare(household.removedUndo, "1790000000003")
-            household.askRemove("p-kai")
-            tryVerify(() => points.visible, 2000)
-            remove.clicked()
-            const kai = lastRemove()
-            compare(kai.args.id, "p-kai")
-            cancel.clicked()
-            tryVerify(() => !points.visible, 2000)
-            mock.thingWritten(kai.token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "person-gone" }))
-            compare(mock.status, "person-gone", "said in the status line")
-            compare(household.removedLine, "person-removed-to-me", "the first removal still said")
-            compare(household.removedUndo, "1790000000003", "with its Undo")
-            verify(find(household, "householdUndo").visible)
-            mock.holdActs = []
-            household.removedLine = ""
-            household.removedUndo = ""
+            compare(mock.removedThings, ["person:p-lea"])
+            compare(closed, ["p-lea"], "their page closes")
+            compare(mock.acts.length, acts, "no act of its own")
+            compare(find(household.Overlay.overlay, "personRemovePoints"), null, "no question first")
+            household.notAPerson.disconnect(heard)
         }
     }
 }

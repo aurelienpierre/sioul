@@ -10403,42 +10403,7 @@ person-place-city = City
 person-place-name = Its name, if it has one: Office, a school's name
 person-place-state = State
 person-place-country = Country
-person-remove = Remove…
-person-remove-title = Remove { $name }
-person-remove-points = What points at { $name } now:
-person-remove-papers = { $n ->
-    [one] one paper
-   *[other] { $n } papers
-}
-person-remove-letters = { $n ->
-    [one] one letter
-   *[other] { $n } letters
-}
-person-remove-budgets = { $n ->
-    [one] one budget
-   *[other] { $n } budgets
-}
-person-remove-sites = { $n ->
-    [one] one site you open for them
-   *[other] { $n } sites you open for them
-}
-person-remove-agendas = { $n ->
-    [one] one agenda
-   *[other] { $n } agendas
-}
-person-remove-links = { $n ->
-    [one] one tie
-   *[other] { $n } ties
-}
-person-remove-nothing = Nothing points at { $name }.
-person-remove-to-me = Make their papers, letters, sites and ties yours
-person-remove-to-nobody = Leave them with no one: the papers keep the name as written
-person-remove-stays = Their budgets stay, for nobody, which makes them yours. Their agendas stay, under the name they have. Their contact cards stay in your address book. Their switches for AI agents go with them.
-person-remove-do = Remove { $name }
 person-removed = { $name } is no longer among your people.
-person-removed-to-me = { $name } is no longer among your people; what was theirs is yours now.
-person-undo = Undo
-person-undo-gone = There is nothing left to undo.
 person-undo-changed = Something changed since, here or on another device, so nothing was put back.
 person-me-stays = You stay: your own page can be changed, never removed.
 letter-for = For { $names }

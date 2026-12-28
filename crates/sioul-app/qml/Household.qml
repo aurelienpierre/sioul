@@ -24,20 +24,24 @@ ColumnLayout {
     // The person whose page is open, to mark their chip.
     property string chosen: ""
     property bool helpShown: false
-    // The last removal said, with its Undo for ten seconds: {line, undo}; "" none.
-    property string removedLine: ""
-    property string removedUndo: ""
 
     signal openPerson(string id)
     signal addPerson
     signal renamePerson(string id)
-    // "This is not a person" or "Remove…" said from a chip's menu: their page, if open, closes.
+    // "This is not a person" or "Delete" said from a chip's menu: their page, if open, closes.
     signal notAPerson(string id)
 
-    // "Remove…", from a chip's menu: what points at them said first (RemovePersonDialog.qml).
+    // "Delete", from a chip's menu: the card's own Delete (`removeThing`, by the forms' thread):
+    // their record alone, once « Annuler »'s seconds in the status line are past; their papers,
+    // letters, agendas and ties stay as they are, and what was kept from agents stays kept.
+    // Left out of « Proches » at once (the persons said changed). You are never deleted.
+    property int removals: 0
     function askRemove(id) {
-        if (id !== "" && id !== "me")
-            removeDialog.ask(id)
+        if (id === "" || id === "me")
+            return
+        household.removals += 1
+        household.sioul.removeThing("household-remove-" + household.removals + "-" + Date.now(), "person", id)
+        household.notAPerson(id)
     }
 
     // Sioul's window, with its own properties (not only a window's): where a long press opens a menu.
@@ -67,9 +71,6 @@ ColumnLayout {
 
         function onPersonsChanged() {
             household.reload()
-        }
-        function onThingWritten(token, answer) {
-            household.undoHeard(token, answer)
         }
     }
 
@@ -103,54 +104,6 @@ ColumnLayout {
         wrapMode: Text.Wrap
         font.pixelSize: 13
         color: household.theme.muted
-    }
-    // Someone removed: said, with Undo for ten seconds.
-    RowLayout {
-        objectName: "householdRemoved"
-        visible: household.removedLine !== ""
-        Layout.fillWidth: true
-        spacing: 6
-
-        Label {
-            Layout.fillWidth: true
-            text: household.removedLine
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: household.theme.text
-        }
-        Button {
-            objectName: "householdUndo"
-            visible: household.removedUndo !== ""
-            flat: true
-            text: household.sioul.text("person-undo")
-            // Put back by the forms' thread (`personAct("undo-remove")`, review 63 R63-10); what
-            // went wrong said on its answer, in place of the line.
-            onClicked: {
-                household.undoing = "household-undo " + household.removedUndo
-                household.sioul.personAct(household.undoing, "undo-remove", JSON.stringify({ undo: household.removedUndo }))
-                household.removedUndo = ""
-                household.removedLine = ""
-            }
-        }
-    }
-    property string undoing: ""
-    function undoHeard(token, text) {
-        if (token === "" || token !== household.undoing)
-            return
-        household.undoing = ""
-        household.removedLine = JSON.parse(text || "{}").problem || ""
-        removedFor.restart()
-        household.reload()
-    }
-    Timer {
-        id: removedFor
-
-        interval: 10000
-        onTriggered: {
-            household.removedLine = ""
-            household.removedUndo = ""
-        }
     }
     Flow {
         objectName: "householdChips"
@@ -241,7 +194,7 @@ ColumnLayout {
         MenuItem {
             objectName: "householdRemove"
             enabled: menu.target !== null && menu.target.id !== "me"
-            text: household.sioul.text("person-remove")
+            text: household.sioul.text("ui-delete")
             onTriggered: household.askRemove(menu.target.id)
         }
         MenuItem {
@@ -253,30 +206,6 @@ ColumnLayout {
                 household.sioul.personAct("", "not-a-person", JSON.stringify({ id: menu.target.id }))
                 household.notAPerson(menu.target.id)
             }
-        }
-    }
-
-    RemovePersonDialog {
-        id: removeDialog
-
-        sioul: household.sioul
-        theme: household.theme
-        onRemoved: (id, line, undo) => {
-            household.removedLine = line
-            household.removedUndo = undo
-            removedFor.restart()
-            household.reload()
-            household.notAPerson(id)
-        }
-        // Failed after its dialog closed or moved on: said on the line, as Undo's problem is;
-        // while another removal's Undo shows, in the status line, that Undo kept (review 72 R72-N4).
-        onFailed: (id, problem) => {
-            if (household.removedUndo !== "") {
-                household.sioul.status = problem
-                return
-            }
-            household.removedLine = problem
-            removedFor.restart()
         }
     }
 }

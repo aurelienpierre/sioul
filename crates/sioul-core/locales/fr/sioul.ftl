@@ -10467,42 +10467,7 @@ person-place-city = Ville
 person-place-name = Son nom, s’il en a un : Bureau, le nom d’une école
 person-place-state = État
 person-place-country = Pays
-person-remove = Retirer…
-person-remove-title = Retirer { $name }
-person-remove-points = Ce qui renvoie à { $name } aujourd’hui :
-person-remove-papers = { $n ->
-    [one] un papier
-   *[other] { $n } papiers
-}
-person-remove-letters = { $n ->
-    [one] une lettre
-   *[other] { $n } lettres
-}
-person-remove-budgets = { $n ->
-    [one] un budget
-   *[other] { $n } budgets
-}
-person-remove-sites = { $n ->
-    [one] un site que vous ouvrez pour cette personne
-   *[other] { $n } sites que vous ouvrez pour cette personne
-}
-person-remove-agendas = { $n ->
-    [one] un agenda
-   *[other] { $n } agendas
-}
-person-remove-links = { $n ->
-    [one] un lien
-   *[other] { $n } liens
-}
-person-remove-nothing = Rien ne renvoie à { $name }.
-person-remove-to-me = Faire vôtres ses papiers, lettres, sites et liens
-person-remove-to-nobody = Ne les donner à personne : les papiers gardent le nom tel qu’il est écrit
-person-remove-stays = Ses budgets restent, pour personne, donc pour vous. Ses agendas restent, sous le nom qu’ils ont. Ses contacts restent dans votre carnet d’adresses. Ses interrupteurs pour les agents d’IA partent avec cette personne.
-person-remove-do = Retirer { $name }
 person-removed = { $name } ne fait plus partie de vos proches.
-person-removed-to-me = { $name } ne fait plus partie de vos proches ; ce qui était à cette personne est à vous maintenant.
-person-undo = Annuler
-person-undo-gone = Il n’y a plus rien à annuler.
 person-undo-changed = Quelque chose a changé depuis, ici ou sur un autre appareil : rien n’a été remis.
 person-me-stays = Vous restez : votre propre page se change, elle ne se retire jamais.
 letter-for = Pour { $names }
