@@ -30,8 +30,10 @@ SafeDialog {
     required property var theme
     // The import's step (`contactsImport`): {step, line, kind, name, columns, fields, books, homes, broken, kept, export, more, count}.
     readonly property var state: dialog.sioul.contactsImport ? JSON.parse(dialog.sioul.contactsImport) : ({ step: "closed" })
-    // Import pressed, its run not answered yet (`contactsImportRan`): pressed once.
+    // Import pressed, its run not answered yet (`contactsImportRan`) and the dialog not closed:
+    // pressed once, even when the plan is counted again meanwhile (review 100 R100-4).
     property bool running: false
+    onClosed: dialog.running = false
     // What was read (the first step), kept while the plan is asked.
     property var read: ({ columns: [], fields: [], books: [], homes: [] })
     // Each column's field, as chosen.
@@ -101,7 +103,6 @@ SafeDialog {
         ignoreUnknownSignals: true
 
         function onContactsImportChanged() {
-            dialog.running = false
             dialog.follow()
         }
         // The run asked answered: started (the dialog closed meanwhile), or why not, said in

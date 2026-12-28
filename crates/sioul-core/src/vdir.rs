@@ -1449,7 +1449,16 @@ pub fn create_as(kind: Kind, account: &str, id: &str, name: &str, color: Option<
     // look meanwhile would settle as both (`settle_kinds`; 22 October 2026).
     let state = State { pending: account != LOCAL, components: components.iter().map(|c| c.to_string()).collect(), ..State::default() };
     state.save(&state_path(account, kind, &id))?;
-    let dir = prepare(kind, account, &id, name, color).map_err(|e| e.to_string())?;
+    // A folder that could not be made takes its state with it, and its folder if left empty:
+    // nothing left for the next sync to make on the server, its id free again (review 100 R100-4).
+    let dir = match prepare(kind, account, &id, name, color) {
+        Ok(dir) => dir,
+        Err(e) => {
+            let _ = crate::files::remove_file(state_path(account, kind, &id));
+            let _ = crate::files::remove_dir(kind.root().join(account).join(&id));
+            return Err(e.to_string());
+        }
+    };
     collection_said(kind);
     Ok(Collection { kind, account: account.to_string(), id, dir, name: name.to_string(), color: color.map(str::to_string), read_only: false, components: state.components })
 }
@@ -2222,6 +2231,27 @@ mod tests {
         std::fs::remove_file(&item).unwrap();
         assert_ne!(calendars_stamp(), made, "taken out: moved");
         let _ = std::fs::remove_dir_all(Kind::Calendars.root().join("stamped"));
+    }
+
+    /// Review 100 R100-4: a collection whose folder could not be made leaves no state behind
+    /// (the next sync would make an empty one on the server) and keeps no id: made again once
+    /// its place is free, it takes the same id, never a `-2`.
+    #[test]
+    fn a_collection_that_could_not_be_made_leaves_nothing_behind() {
+        crate::config::stand_ins_only();
+        let account = format!("unmade-{}", std::process::id());
+        let root = Kind::Contacts.root();
+        std::fs::create_dir_all(&root).unwrap();
+        // The account's place taken by a file: its folder cannot be made.
+        std::fs::write(root.join(&account), b"not a folder").unwrap();
+        let refused = create_as(Kind::Contacts, &account, "people", "People", None, &[]);
+        assert!(refused.is_err(), "{:?}", refused.map(|c| c.id));
+        assert!(!state_path(&account, Kind::Contacts, "people").present(), "no state left for the next sync");
+        std::fs::remove_file(root.join(&account)).unwrap();
+        let made = create_as(Kind::Contacts, &account, "people", "People", None, &[]).unwrap();
+        assert_eq!(made.id, "people", "its id free again");
+        let _ = std::fs::remove_dir_all(root.join(&account));
+        let _ = std::fs::remove_file(state_path(&account, Kind::Contacts, "people"));
     }
 
     /// A collection prepared again as it is (each sync prepares every one)

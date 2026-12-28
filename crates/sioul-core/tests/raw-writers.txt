@@ -875,6 +875,9 @@ sioul-core/src/subscribed.rs	stop	1	crate::files::remove_file(Fetched::path(id))
 #   set_account_off: an account's mark of being off (no item).
 sioul-core/src/vdir.rs	set_account_off	1	crate::files::write(dir.join(OFF), "Switched off in Sioul's Accounts: these collections wait here.\n")
 sioul-core/src/vdir.rs	set_account_off	1	crate::files::remove_file(dir.join(OFF))
+#   create_as: a collection whose folder could not be made takes its sync state and its empty folder with it (no item; review 100 R100-4).
+sioul-core/src/vdir.rs	create_as	1	crate::files::remove_file(state_path(account, kind, &id))
+sioul-core/src/vdir.rs	create_as	1	crate::files::remove_dir(kind.root().join(account).join(&id))
 #   moves_save: the moves' journal, no item.
 sioul-core/src/vdir.rs	moves_save	1	crate::files::remove_file(&path)
 sioul-core/src/vdir.rs	moves_save	1	crate::filelock::replace(&path, toml::to_string(moves).map_err(|e| e.to_string())?.as_bytes())

@@ -492,7 +492,7 @@ pub(crate) fn plan(qt: &QtThread, shared: &Arc<Shared>, text: &str) {
 
 /// The import planned, run as one batch: taken here, in memory (a second
 /// press finds nothing to run), then made on a thread of its own (a new book
-/// made first, on the server too, the columns kept under their name, the
+/// made here first (its server's at the next sync), the columns kept under their name, the
 /// batch started), never on the window's thread; `contacts_import_ran` says
 /// how it went, a problem said in the status line too. "" once asked, else
 /// why not.
@@ -544,13 +544,24 @@ fn run_planned(qt: &QtThread, shared: &Arc<Shared>, file: &str, planned: Planned
     {
         eprintln!("Sioul: the columns kept as {name}: {problem}");
     }
-    if let Ok(mut kept) = SHOWN.lock() {
-        *kept = None;
+    // Cleared and closed only while this file is still the one shown: an Escape during the run
+    // closed it and showed the next file handed, which stays (review 100 R100-4).
+    if cleared(file) {
+        shown(qt, serde_json::json!({ "step": "closed" }));
+        let _ = qt.queue(crate::outside::take);
     }
-    shown(qt, serde_json::json!({ "step": "closed" }));
-    let started = crate::contactbatch::start(qt, shared, "import", steps, None, Box::new(|_: &sioul_core::contactbatch::Outcome| String::new()));
-    let _ = qt.queue(crate::outside::take);
-    started
+    crate::contactbatch::start(qt, shared, "import", steps, None, Box::new(|_: &sioul_core::contactbatch::Outcome| String::new()))
+}
+
+/// The file shown cleared when it is still `file`: whether it was.
+fn cleared(file: &str) -> bool {
+    SHOWN.lock().is_ok_and(|mut kept| {
+        let same = kept.as_ref().is_some_and(|f| f.name == file);
+        if same {
+            *kept = None;
+        }
+        same
+    })
 }
 
 /// A plan taken for its run handed back to the file it was made for, while
@@ -577,7 +588,7 @@ mod tests {
     use super::*;
 
     /// Implementer 98's leftover: Import's run takes its plan in memory alone on the window's
-    /// thread; the book made (on the server too), the columns kept and the batch started are
+    /// thread; the book made (here; its server's at the next sync), the columns kept and the batch started are
     /// on a thread of their own, the answer said by `contacts_import_ran`, a problem in the
     /// status line too; a book that could not be made gives the plan back to its file.
     #[test]
@@ -595,14 +606,34 @@ mod tests {
         assert!(planned.contains("addressbooks::make(") && planned.contains("give_back(file, planned);"), "{planned}");
         let back = body("fn give_back(");
         assert!(back.contains("f.name == file && f.planned.is_none()"), "only to the file still shown, never over another plan");
+        // Review 100 R100-4: the file run cleared and its dialog closed only while it is still
+        // the one shown; Import waits for the run's whole length.
+        assert!(planned.contains("if cleared(file) {\n        shown(qt, serde_json::json!({ \"step\": \"closed\" }));") && !planned.contains("*kept = None"), "{planned}");
+        assert!(body("fn cleared(").contains("kept.as_ref().is_some_and(|f| f.name == file)"));
         let dialog = include_str!("../qml/ContactImport.qml");
         assert!(dialog.contains("function onContactsImportRan(problem)") && dialog.contains("&& !dialog.running"), "Import waits for its answer");
+        let changed = dialog.split("function onContactsImportChanged() {").nth(1).expect("its handler").split('}').next().unwrap();
+        assert!(!changed.contains("running") && dialog.contains("onClosed: dialog.running = false"), "a new count never frees Import during a run; the dialog closed does (R100-4)");
     }
 
     /// A file handed to a running Sioul (`sioul-app contacts.vcf`, or another
     /// Sioul's hand-over) waits for the window under a name of its own, its
     /// kind kept; what is larger than the limit is read one byte past it, and
     /// said too large, never cut into cards.
+    /// Review 100 R100-4: a run that ends clears the file shown only when it is still the one
+    /// it ran: the next file handed, shown meanwhile, stays.
+    #[test]
+    fn a_run_clears_only_the_file_it_ran() {
+        let file = |name: &str| Shown { name: name.to_string(), file: Kind::Vcf(Cards::default(), Encoding::Utf8), planned: None };
+        *SHOWN.lock().unwrap() = Some(file("next-handed.vcf"));
+        assert!(!cleared("run.vcf"), "another file shown meanwhile");
+        assert!(SHOWN.lock().unwrap().as_ref().is_some_and(|f| f.name == "next-handed.vcf"), "it stays");
+        *SHOWN.lock().unwrap() = Some(file("run.vcf"));
+        assert!(cleared("run.vcf"), "the file run");
+        assert!(SHOWN.lock().unwrap().is_none(), "cleared");
+        assert!(!cleared("run.vcf"), "nothing shown: nothing to clear");
+    }
+
     #[test]
     fn a_file_handed_waits_for_the_window() {
         sioul_core::config::stand_ins_only();

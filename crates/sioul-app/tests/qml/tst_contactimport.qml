@@ -77,6 +77,7 @@ Item {
         // Implementer 98's leftover (contactimport.rs `run`): the book made, the columns kept and
         // the batch started on a thread of their own; Import waits for the answer.
         function test_import_waits_for_its_answer_off_the_window_s_thread() {
+            mock.runs = 0
             mock.contactsImport = JSON.stringify({ step: "planned", name: "people.csv", line: "3 new cards", more: [], count: 3, matches: [], gaining: 0, complete: false, keep_listed: "", keep_listed_ticked: false })
             tryVerify(() => dialog.opened, 2000, "the plan shown")
             dialog.edited = false
@@ -87,6 +88,12 @@ Item {
             verify(!go.enabled, "waits for its answer")
             mouseClick(go)
             compare(mock.runs, 1, "a second press makes nothing")
+            // Counted again meanwhile (an option changed, then Count): still waiting (R100-4).
+            mock.contactsImport = JSON.stringify({ step: "planned", name: "people.csv", line: "4 new cards", more: [], count: 4, matches: [], gaining: 0, complete: true, keep_listed: "", keep_listed_ticked: false })
+            dialog.edited = false
+            verify(!go.enabled, "a new count does not free Import while the run goes on")
+            mouseClick(go)
+            compare(mock.runs, 1, "no second run")
             mock.contactsImportRan("import-book-refused")
             verify(go.enabled, "answered: pressable again")
             compare(mock.status, "", "a problem answered later is said by Rust, not twice here")
@@ -100,6 +107,21 @@ Item {
             mock.status = ""
             mock.contactsImport = JSON.stringify({ step: "closed" })
             tryVerify(() => !dialog.opened, 2000, "closed once the import is")
+        }
+
+        // Review 100 R100-4: the dialog closed during a run (Escape) frees Import for the next file.
+        function test_a_dialog_closed_during_a_run_frees_import() {
+            mock.runs = 0
+            mock.contactsImport = JSON.stringify({ step: "planned", name: "people.csv", line: "3 new cards", more: [], count: 3, matches: [], gaining: 0, complete: false, keep_listed: "", keep_listed_ticked: false })
+            tryVerify(() => dialog.opened, 2000)
+            dialog.edited = false
+            const go = named(dialog.footer, "importGo")
+            mouseClick(go)
+            verify(dialog.running)
+            dialog.close()
+            tryVerify(() => !dialog.opened, 2000)
+            verify(!dialog.running, "closed: free again")
+            mock.contactsImport = JSON.stringify({ step: "closed" })
         }
     }
 }
