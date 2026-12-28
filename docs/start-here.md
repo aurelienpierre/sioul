@@ -21,7 +21,7 @@ Sioul is one Cargo *workspace* (Cargo is Rust's build tool; a workspace is a set
 | `crates/sioul-core/` | A Rust library: the rules and the words. It reads the plain files (mail, tasks, notes, settings), decides what to show and writes it in your language. It also holds the part of the spam filter every device runs (`src/spam/`: the tokenizer, the messages' features, the table that scores them). It has no network code and no window. |
 | `crates/sioul-sync/` | A Rust library: what talks to the world. Finding servers, the system keyring, IMAP and SMTP, CalDAV and CardDAV, Google, Bitwarden, the extensions' engine, the antivirus, reading scans, notifications, sharing between your devices. |
 | `crates/sioul-cli/` | The `sioul` program, the command line, with `sioul mcp`, the server for AI agents ([mcp.md](mcp.md)). |
-| `crates/sioul-learn/` | A Rust library, for computers only: the spam filter's training on your own mail, which writes the table every device reads. Still being built. |
+| `crates/sioul-learn/` | A Rust library, on every device, phones included: the training of the spam filter and of the mail topics on your own mail, which writes the table the Porch reads ([spam-filter.md](spam-filter.md), "Every device trains its own"). |
 | `crates/sioul-app/` | The window. `src/`: its Rust side, the object QML talks to and the work it starts. `qml/`: the pages. `cpp/`: a little C++ (Qt WebEngine's set-up, the PDF writer, line spacing, the window's icon, the warm-up at the start, quitting cleanly on SIGTERM, the application the system tray needs, and Sioul's overrides of the Basic style). `icons/` and `fonts/`: bundled through Qt resource files. `build.rs`: the list of QML files. It is a library too, so that Android's program can run it. |
 | `crates/sioul-app/qml/android/` | The two pages Android replaces, `SitesPage.qml` and `PdfView.qml`: Qt WebEngine and Qt PDF do not exist there. |
 | `crates/sioul-app/qml-desktop/` | `Tray.qml`, the icon in the system tray, on computers only. |
@@ -44,7 +44,7 @@ How the crates depend on each other:
 - **`sioul-core`** uses no other crate of Sioul's.
 - **`sioul-sync`** uses `sioul-core`.
 - **`sioul-learn`** uses `sioul-core` and `sioul-sync`.
-- **`sioul-cli` and `sioul-app`**, the two programs, use the core and sync, and `sioul-learn` on computers only (Android's build never compiles it); the window also uses Qt, through CXX-Qt.
+- **`sioul-cli` and `sioul-app`**, the two programs, use the core, sync and `sioul-learn`, on every system, Android's build included; the window also uses Qt, through CXX-Qt.
 
 `cargo build` at the root builds the core, sync, the command line and `sioul-learn`; the window is built only when asked for (`cargo build -p sioul-app`), because it needs Qt's development files ([building.md](building.md)).
 
@@ -60,7 +60,7 @@ The Porch's **Done for now** button closes the Porch on what it showed. Followed
 
     ```qml
     Button {
-        visible: page.view.open && page.view.lanes.length > 0
+        visible: page.view.open && page.view.lanes.some(lane => page.newOnes(lane.items).length > 0)
         Layout.topMargin: page.theme.gap
         text: page.sioul.text("ui-done")
         onClicked: {
@@ -70,26 +70,26 @@ The Porch's **Done for now** button closes the Porch on what it showed. Followed
     }
     ```
 
-2. **The bridge** (`crates/sioul-app/src/backend.rs`): `done` is a Rust method that QML can call (an *invokable*, [cxx-qt.md](cxx-qt.md)). It runs on the window's thread. It loads the Porch's memory, marks the newest message shown for each account, saves it, and puts a sentence in the status line:
+2. **The bridge** (`crates/sioul-app/src/backend.rs`): `done` is a Rust method that QML can call (an *invokable*, [cxx-qt.md](cxx-qt.md)). It runs on the window's thread, so it only takes what the Porch shows now from memory and hands the rest to the mail acts' own worker (`mail_act`): no file is read or written on the window's thread. There the Porch's memory is loaded, the newest message shown for each account marked, the file saved, and a sentence put in the status line:
 
     ```rust
-    fn done(mut self: Pin<&mut Self>) {
+    fn done(self: Pin<&mut Self>) {
         let shared = self.shared();
+        // What the Porch shows now, closed as it is now (memory); the state's file on the acts' worker.
         let newest = shared.shown.lock().map(|s| s.clone()).unwrap_or_default();
-        let path = PorchState::default_path();
-        let mut state = PorchState::load(&path);
-        state.close(&newest);
-        let line = match state.save(&path) {
-            Ok(()) => tr().text(if newest.is_empty() { "done-nothing" } else { "done-closed" }, None),
-            Err(e) => e,
-        };
         shared.opened_anyway.store(false, Ordering::Relaxed);
-        self.as_mut().set_status(QString::from(&line));
-        show(&self.qt_thread(), &shared);
+        self.mail_act(move |qt, shared| {
+            let path = PorchState::default_path();
+            let mut state = PorchState::load(&path);
+            state.close(&newest);
+            let line = state_saved(&path, state.save(&path), tr().text(if newest.is_empty() { "done-nothing" } else { "done-closed" }, None));
+            set_status(qt, line);
+            show(qt, shared);
+        });
     }
     ```
 
-3. **The core** (`crates/sioul-core/src/state.rs`): `PorchState` is a plain Rust struct that serde turns into TOML. `save` writes `porch.toml` in Sioul's state folder (`sioul_core::config::state_dir`: `$XDG_STATE_HOME/sioul`, on Linux `~/.local/state/sioul` when that variable is not set): beside it first, then renamed over it, so that a crash never leaves half a file.
+3. **The core** (`crates/sioul-core/src/state.rs`): `PorchState` is a plain Rust struct that serde turns into TOML. `save` writes `porch.toml` in Sioul's state folder (`sioul_core::config::state_dir`: `$XDG_STATE_HOME/sioul`, on Linux `~/.local/state/sioul` when that variable is not set): beside it first, then renamed over it, so that a crash never leaves half a file, under the file's lock, which the sharing takes too, and only what changed since it was read, over what the file holds now (`filelock::save_state_merged_by`); a file that will never parse is moved aside, and `state_saved` says so once.
 4. **The sentence** (`crates/sioul-core/locales/en/sioul.ftl`): `tr().text("done-closed", None)` looks the message up in the language of the session, through Fluent ([fluent.md](fluent.md)): "Done. What comes next waits for the next window." in English, « C’est fait. Ce qui arrive maintenant attend la prochaine fenêtre. » in French. Setting the `status` property tells QML, and the status line shows it.
 5. **Back to the screen**: `show` computes the Porch again on another thread (`compute`, which calls `sioul_core::porch::gather` and `sioul_core::view::porch`), turns the result into JSON, and hands it back to the window's thread, which sets the `porch` property. `PorchPage.qml` hears that the property changed (`onPorchChanged`), reads it, parses it with `JSON.parse`, and every binding that reads it draws again: what was shown has left the lanes, and only what came after it stays.
 
@@ -127,8 +127,8 @@ Sioul has its own names for its parts. The design notes use them without explain
 | **a project** | Any matter you follow, for a client or your own: a record in your own Markdown notes, its routes (which mail belongs to it), its tasks and events (`sioul_core::projects`, `sioul-projects.toml`). Older notes and files call it **a case** (`sioul-cases.toml`, `[[case]]`, `sioul:case/`): the same thing, still read. | [notes-folder.md](notes-folder.md) |
 | **the notes folder** | Your folder of Markdown files, which holds the notes; until a device moves Sioul's own lists out of it, it also holds the projects, budgets and papers as plain files ([notes-folder.md](notes-folder.md#what-lives-where)). Older notes call it **the case store**, and the configuration's key is still `case_store`. | [notes-folder.md](notes-folder.md) |
 | **admin windows** | The older word for working hours and hours for your admin. "Free time" in older notes meant every other time, now **leisure**; **Free time** is now one of the two pauses. | [areas.md](areas.md) |
-| **areas** | What a thing is for: work, your own admin, leisure, as three switches (`sioul_core::areas::Area`). | [areas.md](areas.md) |
-| **the five times** | What now is for: work, admin, meals, sleep, leisure (`sioul_core::areas::Time`, decided by `sioul_core::quiet::mode`). | [areas.md](areas.md) |
+| **areas** | What a thing is for: work, your own admin, the home's chores (« Ménage », `household`), leisure, as four switches (`sioul_core::areas::Area`). | [areas.md](areas.md) |
+| **the times** | What now is for: work, admin, the home's chores in their own hours (« Ménage »), meals, sleep, leisure (`sioul_core::areas::Time`, decided by `sioul_core::quiet::mode`). | [areas.md](areas.md) |
 | **reach** | Who may reach you, on which channel (mail, calls, other apps' messages), at which time: safe, neutral, restricted, strangers, blocked, and a matrix per channel (`sioul_core::reach`). | [porch.md](porch.md), "Who may reach you, and when" |
 | **the pauses** | **Free time** (« Temps libre »), leisure whatever the hour, and **Pause** (« En pause »), which holds everything on every device (`sioul_core::pause`). | [pauses.md](pauses.md) |
 | **the air quality** | The European Air Quality Index, the pollens and desert dust at the weather's place, hour by hour: a level icon beside each row of the weather, and one line for effort outdoors when something is high (`sioul_core::air`). | [weather.md](weather.md) |
@@ -146,7 +146,7 @@ Sioul has its own names for its parts. The design notes use them without explain
 | **the host's clock** | One clock per server for every sync of a device: a server asking to wait (429, 503, `Retry-After`) is waited for, a refused password never sent again by itself (`sioul_sync::hostclock`). | [servers.md](servers.md) |
 | **the sharing** | Your devices exchanging what only Sioul keeps, through a folder your sync app carries, sealed with your passphrase (`sioul_sync::share`). | [database.md](database.md) |
 | **parts** | What the sharing carries, switched on part by part: settings, senders, health, time… | [database.md](database.md) |
-| **the sealed store** | The one door through which Sioul's files on a device are to be read and written, sealed with a key in the system's keyring: opaque names, a sealed list per folder, earlier versions, a check (`sioul_core::sealed`). No store has moved onto it yet. | [store.md](store.md) |
+| **the sealed store** | The one door through which Sioul's files on a device are to be read and written, sealed with a key in the system's keyring: opaque names, a sealed list per folder, earlier versions, a check (`sioul_core::sealed`). On computers since 27 November 2026, on phones and tablets when the person chooses it. | [store.md](store.md) |
 | **leases** | One device at a time for some work (reminding medicines, numbering invoices), claimed through the sharing folder (`sioul_sync::lease`). | [database.md](database.md) |
 | **links**, **ties** | Links between everything: mail, tasks, events, contacts, notes, drafts, budget lines (`sioul_core::links`). | [tasks.md](tasks.md) |
 | **movements** | Each sum of money in or out, once, with every source that tells of it: the preset and its contract, the mail or letter, the bank's line; planned, announced, not final yet, done or not seen (`sioul_core::movements`). | [accounting.md](accounting.md#movements) |
