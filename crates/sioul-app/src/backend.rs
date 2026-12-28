@@ -13107,7 +13107,7 @@ impl qobject::Sioul {
             }
             // A card's text in {text} ({said} for the spam card's JSON): "" says « no card », which
             // an empty answer could not (Asked.qml takes "" as « not known yet »).
-            "share-withheld" => Arc::new(|| json(&crate::share::withheld(false))),
+            "share-withheld" => Arc::new(|| crate::backend::json(&crate::share::withheld(false))),
             "github-invite" => Arc::new(|| serde_json::json!({ "text": crate::extensions::github_invite() }).to_string()),
             "topics-card" => Arc::new(|| serde_json::json!({ "text": crate::topics::card() }).to_string()),
             "spam-card" => Arc::new(|| serde_json::json!({ "said": crate::spam::card() }).to_string()),
