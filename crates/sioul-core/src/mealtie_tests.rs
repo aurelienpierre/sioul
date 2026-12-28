@@ -166,7 +166,7 @@ fn a_tie_by_place_is_re_keyed_once() {
     assert_eq!((task.meal.as_str(), task.meal_on), ("meal@1", Some("2026-10-05".parse().unwrap())));
     assert_eq!(rekeyed(&first, &usual, &paris()), None, "once");
     // Breakfast taken out afterwards: the soup stays before lunch.
-    let mut fewer = usual.with_ids();
+    let mut fewer = usual.clone().with_ids();
     fewer.meals.remove(0);
     assert_eq!(place_of(&fewer, &task.meal).as_deref(), Some("meal:0"));
     let gone = crate::tasks::add_lines(&bare, &[link_line("meal:7", None)], &at("2026-10-05T08:00")).unwrap();
