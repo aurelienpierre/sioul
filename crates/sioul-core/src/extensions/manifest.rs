@@ -603,7 +603,10 @@ mod tests {
             (r#""sso.example.org""#, r#""*.example.org""#),
             (r#""sso.example.org""#, r#""192.168.1.1""#),
             (r#""sso.example.org""#, r#""sso.example.org:8443""#),
-            ("example-app://sign-in-callback", "https://example.org/back"),
+            // An https return is a page of another host with a path of its own (28 December 2026):
+            // one of the manifest's own hosts, or plain http, is still refused.
+            ("example-app://sign-in-callback", "https://sso.example.org/back"),
+            ("example-app://sign-in-callback", "http://example.org/back"),
             ("example-app://sign-in-callback", "javascript://x"),
             (r#"file = "timetable-0.1.0.wasm""#, r#"file = "../timetable.wasm""#),
             (r#"file = "timetable-0.1.0.wasm""#, r#"file = "http://example.org/t.wasm""#),

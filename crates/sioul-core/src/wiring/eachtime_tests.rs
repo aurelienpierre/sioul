@@ -54,10 +54,13 @@ fn turns_in(list: &Collection, template: &str) -> std::collections::BTreeMap<Str
         .collect()
 }
 
-/// The rule « Put the bins out » by day on a calendar, out from 19:00 the day before.
-fn bins_rule(calendar: &Collection) -> Rule {
+/// The rule « Put the bins out » by day on a calendar, out from 19:00 the day
+/// before, its template named by `template` (its title, case aside). Each test
+/// names a template of its own: the lists are read across the stand-in
+/// folders, which the tests running at once share.
+fn bins_rule(calendar: &Collection, template: &str) -> Rule {
     let mut with = std::collections::BTreeMap::new();
-    with.insert("template".to_string(), Param::Text("put the BINS out".into()));
+    with.insert("template".to_string(), Param::Text(template.into()));
     with.insert("by-day".to_string(), Param::Flag(true));
     with.insert("from-days".to_string(), Param::Number(1));
     with.insert("from-time".to_string(), Param::Text("19:00".into()));
@@ -101,7 +104,7 @@ fn each_collection_of_a_day_calls_a_turn_of_its_own() {
     let template_text = crate::tasks::new_task(&template, "eachtime-bins-out", &TimeZone::UTC, &noon()).unwrap();
     let template_path = list.dir.join("eachtime-bins-out.ics");
     crate::vdir::write_item(&template_path, &template_text).unwrap();
-    let rule = bins_rule(&calendar);
+    let rule = bins_rule(&calendar, "put the BINS out");
     let items = items_of(&calendar);
     assert_eq!(items.len(), 2);
     let moment = objects::Moment { now: noon().timestamp().as_second(), today: noon().date(), zone: TimeZone::UTC };
@@ -152,14 +155,15 @@ fn a_day_made_whole_by_an_earlier_version_is_left_as_it_is() {
     let list = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime chores before", None, &["VTODO"]).unwrap();
     collection(&calendar, "eachtime-before-recycling", "Recycling", "20261201", 1, 4);
     collection(&calendar, "eachtime-before-trash", "Trash", "20261208", 2, 8);
-    let template = TaskEdit { title: "Put the bins out".into(), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
-    crate::vdir::write_item(&list.dir.join("eachtime-bins-out.ics"), &crate::tasks::new_task(&template, "eachtime-bins-out", &TimeZone::UTC, &noon()).unwrap()).unwrap();
-    let whole = super::eachtime::turn_uid("eachtime-bins-out", "day\n2026-12-22");
-    let made_before = TaskEdit { title: "Put the bins out".into(), notes: "- [ ] Recycling\n- [ ] Trash".into(), ..TaskEdit::default() };
+    // A template of its own, by UID and title: the other test's lists are read too while both run.
+    let template = TaskEdit { title: "Put the old bins out".into(), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
+    crate::vdir::write_item(&list.dir.join("eachtime-before-bins-out.ics"), &crate::tasks::new_task(&template, "eachtime-before-bins-out", &TimeZone::UTC, &noon()).unwrap()).unwrap();
+    let whole = super::eachtime::turn_uid("eachtime-before-bins-out", "day\n2026-12-22");
+    let made_before = TaskEdit { title: "Put the old bins out".into(), notes: "- [ ] Recycling\n- [ ] Trash".into(), ..TaskEdit::default() };
     crate::vdir::write_item(&list.dir.join(format!("{whole}.ics")), &crate::tasks::new_task(&made_before, &whole, &TimeZone::UTC, &noon()).unwrap()).unwrap();
     let items = items_of(&calendar);
     let mut memory = Memory::load(&dir.join("desk.json"));
-    let out = engine(&dir, "desk", bins_rule(&calendar)).on_items(&items, &kinds_of(&items), &mut memory, &Translator::new("en"));
+    let out = engine(&dir, "desk", bins_rule(&calendar, "put the OLD bins out")).on_items(&items, &kinds_of(&items), &mut memory, &Translator::new("en"));
     assert!(out.problems.is_empty(), "{:?}", out.problems);
     assert!(out.done.iter().all(|d| !d.act.wrote), "{:?}", out.done.iter().map(|d| (&d.act.act, d.act.wrote)).collect::<Vec<_>>());
     assert_eq!(std::fs::read_dir(&list.dir).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|x| x == "ics")).count(), 2, "the template and the day's one turn");

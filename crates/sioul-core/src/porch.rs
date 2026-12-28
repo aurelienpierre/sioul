@@ -3312,6 +3312,8 @@ mod tests {
             ("sioul-core/src/linemerge.rs", "a thing's CATEGORIES line merged value by value at a sync; never who reaches"),
             ("sioul-core/src/wiring/kept.rs", "a rule's tag, category or group added and taken back; never who reaches"),
             ("sioul-core/src/wiring/moments.rs", "a bookmark's categories, read and given by a rule; never who reaches"),
+            ("sioul-core/src/bank.rs", "a bank line's merchant category (MCC), kept beside the line; never a card's groups, never who reaches"),
+            ("sioul-core/src/extensions/money.rs", "the merchant category (MCC) of a line a bank's feed brings; never a card's groups, never who reaches"),
             ("sioul-learn/src/topics.rs", "topics learn words from groups to sort mail; they never decide who reaches"),
             ("sioul-learn/src/topics/model.rs", "the same, learnt"),
         ];
