@@ -34,7 +34,7 @@ A project is any matter you follow: work for a client, whose time is billed, or 
 - While it is **Waiting**, and only if none of its tasks says it: **Waiting for** (what it waits for) and **Look again on** (a day).
 - **Kept from AI agents**, on a new project's card alone: ticked, agents see nothing of it ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed in **Settings ▸ AI agents** alone.
 
-**Edit**, at the top of a project's page, opens its card beside the page. **Take out of the list**, at its foot, removes the project once you confirm. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it.
+**Edit**, at the top of a project's page, opens its card beside the page. **Delete**, on its card, removes the project, with **Undo**. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it.
 
 ## A project's page {#a-projects-page}
 

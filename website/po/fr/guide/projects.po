@@ -119,8 +119,8 @@ msgstr "**Gardé des agents d’IA**, sur la fiche d’un nouveau projet seuleme
 
 #. paragraph
 #: docs/guide/projects.md:37
-msgid "**Edit**, at the top of a project's page, opens its card beside the page. **Take out of the list**, at its foot, removes the project once you confirm. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it."
-msgstr "**Modifier**, en haut de la page d’un projet, ouvre sa fiche à côté de la page. **Retirer de la liste**, au bas de la page, enlève le projet une fois que vous avez confirmé. Ses tâches, notes, courriels et temps restent où ils sont ; ils ne sont plus rassemblés sous lui."
+msgid "**Edit**, at the top of a project's page, opens its card beside the page. **Delete**, on its card, removes the project, with **Undo**. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it."
+msgstr "**Modifier**, en haut de la page d’un projet, ouvre sa fiche à côté de la page. **Supprimer**, sur sa fiche, enlève le projet, avec **Annuler**. Ses tâches, notes, courriels et temps restent où ils sont ; ils ne sont plus rassemblés sous lui."
 
 #. heading
 #: docs/guide/projects.md:39
