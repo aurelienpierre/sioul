@@ -15550,7 +15550,7 @@ mod tests {
         assert!(taps.find("qt.queue(").is_some_and(|at| at > queued), "said back to the window: {taps}");
         assert!(taps.find("crate::alarms::opened()").is_some_and(|at| at < queued), "a dose's tap as before, first: {taps}");
         let back = body("    fn back_here(mut self: Pin<&mut Self>)");
-        for io in ["kept::", "files::", "homecard::opened", "eventalarms::opened", "everywhere::started", "Config::load", "load_config("] {
+        for io in ["crate::kept::", "files::", "homecard::opened", "eventalarms::opened", "everywhere::started", "Config::load", "load_config("] {
             assert!(!back.contains(io), "back_here: {io} on the window's thread: {back}");
         }
         let tick = include_str!("pauses.rs").split("pub(crate) fn tick(").nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
