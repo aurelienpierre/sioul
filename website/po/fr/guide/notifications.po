@@ -524,8 +524,8 @@ msgstr "**Votre chiffre d’affaires et ses seuils**, comme les dates sont dites
 
 #. item
 #: docs/guide/notifications.md:171
-msgid "**Meals, naps and the night**: two notices at most for each, each once; none during a meeting, none in sleep, a pause or Free time ([Health](health.md#meals-rest-and-sleep))."
-msgstr "**Les repas, les siestes et la nuit** : deux avis au plus pour chacun, chacun une fois ; aucun pendant une réunion, aucun pendant le sommeil, une pause ou le temps libre ([La santé](health.md#meals-rest-and-sleep))."
+msgid "**Meals, naps and the night**: two notices at most for each, each once; none during a meeting, none in sleep or a pause; in Free time they still come, since it rests your work, not your meals nor your sleep ([Health](health.md#meals-rest-and-sleep))."
+msgstr "**Les repas, les siestes et la nuit** : deux avis au plus pour chacun, chacun une fois ; aucun pendant une réunion, aucun pendant le sommeil ou une pause ; le temps libre, lui, les laisse venir, car il met au repos votre travail, pas vos repas ni votre sommeil ([La santé](health.md#meals-rest-and-sleep))."
 
 #. item
 #: docs/guide/notifications.md:172

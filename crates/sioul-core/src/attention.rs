@@ -595,7 +595,9 @@ pub fn usual(row: Row, column: Column) -> Level {
             Kind::Dates | Kind::Told => if rests { Later } else { Now },
             // Mail's kinds: as the dates, but held under do-not-disturb, as mail is (question 42).
             Kind::SecurityAlerts | Kind::Purchases => if rests || column == Dnd { Later } else { Now },
-            Kind::Needs => if rests { Never } else { Now },
+            // Free time rests work, not meals nor sleep: their notices come then (the owner's word of
+            // 28 December 2026); sleep and a pause hold them.
+            Kind::Needs => if matches!(column, Sleep | Pause) { Never } else { Now },
             Kind::Move => if hours { Now } else { Never },
             Kind::WorkOver => if column == Work || rests { Never } else { Now },
             Kind::Sites | Kind::AppAutomatons => if hours { Gathered } else { Later },
@@ -2394,7 +2396,8 @@ fn older_notify(row: &str, column: Column) -> &'static str {
         // What your rules tell you, a security alert and a purchase came after `[notify]`: seeded as the dates are.
         "dates" | "told" => if held { "later" } else { "now" },
         "security-alerts" | "purchases" => if held || column == Dnd { "later" } else { "now" },
-        "needs" => if held { "never" } else { "now" },
+        // As the usual matrix now says: Free time lets meals' and the night's notices come.
+        "needs" => if matches!(column, Sleep | Pause) { "never" } else { "now" },
         "move" => if hours { "now" } else { "never" },
         "work-over" => if column == Work || held { "never" } else { "now" },
         "mail" => match column {
@@ -3092,6 +3095,29 @@ mod tests {
         Row::read(id).unwrap_or_else(|| panic!("{id}"))
     }
 
+    /// Free time rests work, not meals nor sleep (the owner's word of 28
+    /// December 2026): a meal's notice and the night's come at once in Free
+    /// time, under do-not-disturb's layer too; sleep and a pause still hold
+    /// them, and work's own notices still wait in Free time. A cell the
+    /// person set stays theirs.
+    #[test]
+    fn free_time_lets_the_meals_and_the_night_s_notices_come() {
+        let a = Attention::usual();
+        let needs = || Event::own(Kind::Needs);
+        let free = Now::of(&mode(Time::Leisure, Reason::FreeTime));
+        assert!(free.is(Column::Free));
+        assert_eq!(a.level(Row::Own(Kind::Needs), &free), Level::Now);
+        assert!(a.decide(&needs(), &free).told, "in Free time");
+        assert!(a.decide(&needs(), &Now::of(&mode(Time::Leisure, Reason::FreeTime)).layers(false, true)).told, "in Free time under do-not-disturb");
+        assert!(!a.decide(&needs(), &Now::of(&mode(Time::Sleep, Reason::Sleep))).told, "asleep: held");
+        assert!(!a.decide(&needs(), &Now::of(&mode(Time::Sleep, Reason::Paused))).told, "in a pause: held");
+        assert!(!a.decide(&Event::own(Kind::Move), &free).told && !a.decide(&Event::own(Kind::WorkOver), &free).told, "work's notices wait");
+        let set: Config = toml::from_str("[attention]\nneeds = [\"work\", \"admin\", \"leisure\", \"meals\", \"sleep:never\", \"pause:never\", \"free:never\", \"slot\", \"dnd\"]\n").unwrap();
+        let theirs = Attention::of(&set);
+        assert_eq!(theirs.cell(Row::Own(Kind::Needs), Column::Free), Level::Never, "a cell the person set stays theirs");
+        assert!(!theirs.decide(&needs(), &free).told);
+    }
+
     /// The usual matrix, written out: a test that fails here changes what
     /// Sioul does by default. Marks for brevity, in the columns' order
     /// (work admin leisure meals sleep pause free | slot dnd).
@@ -3133,7 +3159,8 @@ mod tests {
             ("before", "●●●●◐●◐●●"),
             ("dates", "●●●●○○○●●"),
             ("told", "●●●●○○○●●"),
-            ("needs", "●●●●–––●●"),
+            // Free time lets a meal's and the night's notices come (the owner's word of 28 December 2026).
+            ("needs", "●●●●––●●●"),
             ("move", "●●●●–––––"),
             ("work-over", "–●●●–––●●"),
             ("time", "●●●●●●●●●"),
@@ -3438,7 +3465,7 @@ mod tests {
                 assert!(comes(Kind::Doses) && comes(Kind::Wake) && comes(Kind::Time), "{said}");
                 let quiet_ish = m.sleeps() || m.free() || m.paused();
                 assert_eq!(comes(Kind::Move), !quiet_ish && !slot && !dnd, "move {said}");
-                assert_eq!(comes(Kind::Needs), !quiet_ish, "needs {said}");
+                assert_eq!(comes(Kind::Needs), !(m.sleeps() || m.paused()), "needs {said}");
                 assert_eq!(comes(Kind::SitesLive), !quiet_ish && !slot && !dnd, "sites live {said}");
                 assert_eq!(comes(Kind::SiteCalls), !quiet_ish && !dnd, "site calls {said}");
             }

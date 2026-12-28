@@ -197,7 +197,7 @@ A mail app's notification on a phone takes the Mail rows (◑ held, since a phon
 | Reminders before an event | ● | ● | ● | ● | ◐ | ● | ◐ | ● | ● |
 | Dates, waits, payments, papers | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
 | What your rules tell you (`told`, 11 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
-| Meals, naps and the night | ● | ● | ● | ● | – | – | – | ● | ● |
+| Meals, naps and the night (Free time ● since 28 December 2026) | ● | ● | ● | ● | – | – | ● | ● | ● |
 | The pause to move | ● | ● | ● | ● | – | – | – | – | – |
 | Work hours are over | – | ● | ● | ● | – | – | – | ● | ● |
 | The time running | ● | ● | ● | ● | ● | ● | ● | ● | ● |
@@ -206,6 +206,8 @@ A mail app's notification on a phone takes the Mail rows (◑ held, since a phon
 | A call in a site (computer) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ○ |
 | Automatons (phone) | ◎ | ◎ | ◎ | ◎ | ○ | ○ | ○ | ○ | ○ |
 | Apps and sites set to At once (phone) | ● | ● | ● | ● | ○ | ○ | ○ | ○ | ○ |
+
+**Free time rests work, not meals nor sleep** (the owner's word of 28 December 2026): the notices of meals, naps and the night come in Free time as at the other awake times; sleep and a pause still hold them, and the pause to move and "Work hours are over" still wait. A row the person wrote keeps its cells (`attention::usual`, and the seed of the older `[notify]`, `older_notify`, agree).
 
 **Locks** (`attention::lock`, each with a sentence, `attention-lock-*`): the blocked never; a dose at once but in sleep and a pause, your choice there; a code at once at every time, sleep included (24 November 2026: no setting holds a code; until then sleep's cell was "On the Porch only", a choice); an event's alarms at once in a pause and under do-not-disturb, as both promise; the alarm at waking always. Health's night or nap notice at its own start comes whatever sleep's column says, but in a pause.
 

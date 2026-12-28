@@ -772,11 +772,14 @@ mod tests {
         let m = mode(&week(), &crate::vacations::DaysOff::default(), &free, &health(&now), &now);
         assert_eq!((m.reason.clone(), m.time, m.quiet), (Reason::FreeTime, Time::Leisure, true), "leisure in working hours");
         assert_eq!(m.until.as_ref().map(|z| z.strftime("%H:%M").to_string()), Some("22:00".into()), "until the night's start");
-        // As usual (`attention`): doses, codes, and events' alarms when their event falls in it; nothing else.
+        // As usual (`attention`): doses, codes, events' alarms when their event falls in it, and the
+        // notices of meals, naps and the night (Free time rests work, not meals nor sleep: the
+        // owner's word of 28 December 2026); nothing else.
         let (usual, n) = (Attention::usual(), Now::of(&m));
         let level = |kind: Kind| usual.level(Row::Own(kind), &n);
         assert!(level(Kind::Doses) == Level::Now && level(Kind::Codes) == Level::Now && level(Kind::Alarms) == Level::Event);
-        assert!(level(Kind::Move) != Level::Now);
+        assert_eq!(level(Kind::Needs), Level::Now);
+        assert!(level(Kind::Move) != Level::Now && level(Kind::WorkOver) != Level::Now);
         // As usual only the safe list: their calls and messages at once, their mail shown, not told; the others wait.
         assert_eq!((usual.person(Channel::Calls, Person::Safe, false, &n), usual.person(Channel::Mail, Person::Safe, false, &n)), (Level::Now, Level::Quiet));
         for person in [Person::Neutral, Person::Restricted, Person::Stranger] {
