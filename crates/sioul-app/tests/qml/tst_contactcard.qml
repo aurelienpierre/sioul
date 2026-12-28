@@ -672,8 +672,8 @@ Item {
                 mock.answered("contact-place " + JSON.stringify({ addresses: ["Elsewhere"] }), JSON.stringify({ address: "Elsewhere", lat: 1, lon: 2 }))
                 compare(block.pin, null, "another question's place")
                 // Its own answer read as the map's pin (read here, the map not drawn).
-                const pin = block.pinOf(JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5 }))
-                compare([pin.key, pin.name, pin.address, pin.lat, pin.lon], [root.jeanne.key, "Jeanne Exemple", root.jeanne.addresses[0].value, 45.5, 4.5])
+                const pin = block.pinOf(JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, tiles: "https://tiles.example.org/" }))
+                compare([pin.key, pin.name, pin.address, pin.lat, pin.lon, pin.tiles], [root.jeanne.key, "Jeanne Exemple", root.jeanne.addresses[0].value, 45.5, 4.5, "https://tiles.example.org/"], "the card's map draws from the tile server set")
                 compare(block.pinOf("null"), null)
                 // Addresses placed meanwhile: asked again.
                 mock.asked = []

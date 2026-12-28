@@ -529,7 +529,7 @@ ColumnLayout {
     // Where they live, when one of their addresses is placed: its answer, for these addresses alone.
     function pinOf(answer) {
         const p = JSON.parse(answer || "null")
-        return p ? { key: block.contactKey, name: block.name, address: p.address, lat: p.lat, lon: p.lon } : null
+        return p ? { key: block.contactKey, name: block.name, address: p.address, lat: p.lat, lon: p.lon, tiles: p.tiles || "" } : null
     }
     readonly property var pin: block.placeAsk.args !== "" && block.placeAsk.textKey === block.placeAsk.kind + " " + block.placeAsk.args ? block.pinOf(block.placeAsk.text) : null
     Loader {
@@ -539,9 +539,10 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 240
 
+        // Its tiles from the server set (Settings ▸ Contacts), as the Map tab's (`map::first_placed`).
         sourceComponent: ContactMap {
             theme: block.theme
-            tiles: "https://tile.openstreetmap.org/"
+            tiles: block.pin && block.pin.tiles !== "" ? block.pin.tiles : "https://tile.openstreetmap.org/"
             pins: block.pin ? [block.pin] : []
         }
     }

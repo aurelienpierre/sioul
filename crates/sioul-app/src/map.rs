@@ -64,19 +64,24 @@ pub(crate) fn view(shared: &Shared) -> String {
     json(&MapView { allowed, tiles: tiles(), pins, waiting, locating: shared.locating.load(Ordering::Relaxed), stopped })
 }
 
-/// Where a contact lives: the first of `addresses` placed, {"address", "lat", "lon"}, else
-/// "null"; the places' file read once. Asked off the window's thread (`ask("contact-place")`,
-/// ContactBlock.qml).
+/// Where a contact lives: the first of `addresses` placed, {"address", "lat", "lon", "tiles"}
+/// (`tiles`: the tile server set, which the card's map draws from as the Map tab does), else
+/// "null"; the places' file and the settings read once. Asked off the window's thread
+/// (`ask("contact-place")`, ContactBlock.qml).
 pub(crate) fn first_placed(addresses: &[String]) -> String {
     if addresses.iter().all(|a| a.trim().is_empty()) {
         return "null".to_string();
     }
-    first_placed_in(&Places::load(&Places::default_path()), addresses)
+    first_placed_in(&Places::load(&Places::default_path()), addresses, &tiles())
 }
 
-/// `first_placed` among `places`.
-fn first_placed_in(places: &Places, addresses: &[String]) -> String {
-    addresses.iter().filter(|a| !a.trim().is_empty()).find_map(|a| places.get(a).map(|p| serde_json::json!({ "address": a, "lat": p.lat, "lon": p.lon }))).map_or_else(|| "null".to_string(), |v| v.to_string())
+/// `first_placed` among `places`, its map drawn from `tiles`.
+fn first_placed_in(places: &Places, addresses: &[String], tiles: &str) -> String {
+    addresses
+        .iter()
+        .filter(|a| !a.trim().is_empty())
+        .find_map(|a| places.get(a).map(|p| serde_json::json!({ "address": a, "lat": p.lat, "lon": p.lon, "tiles": tiles })))
+        .map_or_else(|| "null".to_string(), |v| v.to_string())
 }
 
 /// Places the addresses not asked yet, when you allowed it: one a second, on a
@@ -138,16 +143,17 @@ mod tests {
     use super::*;
 
     /// A contact's place for its card (`ask("contact-place")`): the first of its addresses the
-    /// map placed, with that address; none placed, or none given, null (an answer, so that the
-    /// card's `Asked` takes it).
+    /// map placed, with that address and the tile server set; none placed, or none given, null
+    /// (an answer, so that the card's `Asked` takes it).
     #[test]
     fn a_contact_s_place_is_its_first_address_placed() {
         let mut places = Places::default();
         places.set("2 rue de l'Exemple\n99999 Exempleville", Some(Place { lat: 45.5, lon: 4.5 }));
         let addresses = ["".to_string(), "1 rue Inconnue".to_string(), "2 rue de l'Exemple\n99999 Exempleville".to_string()];
-        let found: serde_json::Value = serde_json::from_str(&first_placed_in(&places, &addresses)).unwrap();
+        let found: serde_json::Value = serde_json::from_str(&first_placed_in(&places, &addresses, "https://tiles.example.org/")).unwrap();
         assert_eq!((found["address"].as_str(), found["lat"].as_f64(), found["lon"].as_f64()), (Some(addresses[2].as_str()), Some(45.5), Some(4.5)));
-        assert_eq!(first_placed_in(&places, &addresses[..2]), "null");
+        assert_eq!(found["tiles"].as_str(), Some("https://tiles.example.org/"), "the card's map draws from the tile server set");
+        assert_eq!(first_placed_in(&places, &addresses[..2], "https://tiles.example.org/"), "null");
         assert_eq!(first_placed(&[]), "null", "nothing given: nothing read");
         assert_eq!(first_placed(&["  ".to_string()]), "null");
     }
