@@ -1,6 +1,6 @@
 # AI providers and agents
 
-Sioul works with AI in two ways today: the agents you connect yourself, through `sioul mcp` and the command line (below), and one reading of its own, the shield's, which asks Anthropic's API, with your key, for the tone of the mail that reaches a shielded address ([porch.md](porch.md)). The companion this page describes next, with remote models (Claude, from Anthropic, and ChatGPT, from OpenAI) through your own keys kept in the system keyring, is not built yet; local models may come later, heavier and less accurate today. **An agent never sends mail or texts, makes a payment or issues an invoice.** When you ask, it can change or delete an event, a task or a record of your own money; each change is said in the window with Undo ([mcp.md](mcp.md)).
+Sioul works with AI in two ways today: the agents you connect yourself, through `sioul mcp` and the command line (below), and one reading of its own, the shield's, which asks Anthropic's API, with your key, for the tone of the mail that reaches a shielded address ([porch.md](porch.md)). The companion this page describes next, with remote models (Claude, from Anthropic, and ChatGPT, from OpenAI) through your own keys kept in the system keyring, is not built yet; local models may come later, heavier and less accurate today. **An agent never sends mail or texts, makes a payment or issues an invoice.** When you ask, it can change what you opened to it, and delete an event, a task, a draft, a record of your own money, time noted, a routine, or a message into its trash; each change is said in the window with Undo ([mcp.md](mcp.md)).
 
 ## What the companion is to do (not built)
 - **"Open with the companion"**: explains a letter in plain language (what it is, what it asks, by when, what happens if nothing is done), line by line if needed.
@@ -15,7 +15,7 @@ Sioul works with AI in two ways today: the agents you connect yourself, through 
   - search;
   - propose a triage;
   - create tasks and links;
-  - change, move and delete events and tasks, and record, change or remove your money movements, when you ask it to (never a meeting with others, never a payment), each said in the window with Undo;
+  - change, move and delete events and tasks, record, change or remove your money movements, and change every field of the other things you opened to it, when you ask it to (never a meeting with others, never a payment), each said in the window with Undo;
   - write drafts;
   - read Sioul's own documentation, offline and by topic: the MCP tool `docs`, or `sioul docs` from a shell ([mcp.md](mcp.md), "The offline website documentation").
 - **The drafts an agent writes are ordinary `.md` files** ([design.md](design.md), "Notes and drafts"). Strategy notes written with an agent become emails without copying and pasting.
@@ -25,11 +25,11 @@ What an agent connected with `sioul mcp` reaches follows five rules (the owner's
 1. **Every field**: once you open a type of thing, an agent reads and writes every field of it, health and money included. An agent can be an accessibility layer for a person who cannot act by themselves.
 2. **All of the configuration**: an agent may set up Sioul for you. Once Sioul holds your accounts, a setting that belongs to a type of thing (your mail accounts, your invoices' settings, your agenda's) follows that type's row.
 3. **Said, and yours alone**: Settings ▸ AI agents says what agents reach; no agent can change it, so none changes its own access. A project's switch and a type's row both must open a thing: turn money off, and no project gives an agent your money.
-4. **Special permissions**: turning rules on, turning on an automatic reply, and unsubscribing you from mailing lists, each closed until you open it.
+4. **Special permissions**: turning rules on, turning on an automatic reply, unsubscribing you from mailing lists, setting a reminder that rings, and changing who sees your availability, each closed until you open it.
 5. **Kept until opened**: on a new profile nothing reaches agents until you open it. A profile from before 15 December 2026 keeps what its agents reached.
 
 ## Limits that do not move
-- **No mail or texts sent, no payments made, no invoices issued**, by any agent or model, but what you opened as a special permission (an automatic reply, an unsubscription). You send yourself. At your request, an agent can change or delete an event, a task or one of your financial records; the window says so and lets you undo it. It cannot delete mail or write a meeting with others.
+- **No mail or texts sent, no payments made, no invoices issued**, by any agent or model, but what you opened as a special permission (an automatic reply, an unsubscription). You send yourself. At your request, an agent can change or delete an event, a task or one of your financial records, and move a message into its trash; the window says so and lets you undo it. It deletes nothing for good from the trash unless you open that, and never writes a meeting with others.
 - **Per-project consent**: you open a project to AI; the others stay closed. Built for the agents connected with `sioul mcp` (below); the companion will keep to it too.
 - **Least data**: a request carries the message and the project's summary, not the notes folder.
 - **Masking**: one-time codes and passwords, and account, card and social security numbers with sign-in links, are masked for agents unless you open them, each with its own switch in Settings ▸ AI agents ([mcp.md](mcp.md), "What reaches agents"); every other AI keeps the whole mask.
