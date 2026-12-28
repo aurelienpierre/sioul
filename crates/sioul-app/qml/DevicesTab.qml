@@ -108,9 +108,9 @@ ColumnLayout {
     // "Remove its files" pressed for a device (its id): what goes and what stays, said first ({text, live}).
     property string removing: ""
     // « Remove its files », off the window's thread (ShareActs.qml, RemovalAsked.qml).
+    // Its problem said in the status line, always in sight (review 100 R100-1).
     readonly property ShareActs shareActs: ShareActs {
         sioul: tab.sioul
-        shown: tab.visible
     }
     property var removal: ({ text: "", live: false })
 

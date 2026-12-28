@@ -91,26 +91,28 @@ Item {
             compare(asynchronous.doors, 0, "the old door never called")
         }
 
-        // Review 97 R97-13: a host on screen hears its answer (`shareHeard`, before its own
-        // line says it), so the status line says nothing; a host hidden does not, so the
-        // status line says it; another asker's answer is never heard here.
+        // Review 97 R97-13 and review 100 R100-1: a host that says a refusal under its own
+        // control while on screen (`hears`: the Porch's withheld card) hears its answer
+        // (`shareHeard`, before its own line says it), so the status line says nothing; a host
+        // that does not (`hears` false, every other one) leaves it to the status line; another
+        // asker's answer is never heard here.
         function test_a_refusal_is_said_once_where_it_is_seen() {
             asynchronous.asked = []
             asynchronous.heard = []
             let said = []
-            acts.shown = true
+            compare(acts.hears, false, "by default, the status line")
+            acts.hears = true
             acts.act("part", { part: "notes", on: true }, () => "", problem => said = said.concat([[problem, asynchronous.heard.length]]))
             asynchronous.shareActed("another token", "elsewhere")
             compare(asynchronous.heard, [], "another asker's answer: not heard here")
             asynchronous.shareActed(asynchronous.asked[0].token, "share-part-refused")
             compare(asynchronous.heard, [asynchronous.asked[0].token], "on screen: heard, the status line says nothing")
             compare(said, [["share-part-refused", 1]], "heard before its own line says it")
-            acts.shown = false
+            acts.hears = false
             acts.act("stop", {}, () => "", problem => said = said.concat([[problem, asynchronous.heard.length]]))
             asynchronous.shareActed(asynchronous.asked[1].token, "share-stop-refused")
-            compare(asynchronous.heard.length, 1, "hidden: not heard, the status line says it")
-            compare(said[1], ["share-stop-refused", 1], "its line keeps it for when it is opened again")
-            acts.shown = true
+            compare(asynchronous.heard.length, 1, "not heard: the status line says it")
+            compare(said[1], ["share-stop-refused", 1], "its then told all the same")
         }
 
         function test_a_stand_in_without_it_is_asked_through_its_door() {

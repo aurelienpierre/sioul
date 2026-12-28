@@ -59,6 +59,14 @@ Item {
         // null, the panel asks the old doors at once; a test sets a function that holds them.
         property var shareAct: null
         signal shareActed(string token, string problem)
+        // The answers the panel heard (`shareHeard`): none since R100-1, the status line says them.
+        property var heardTokens: []
+        function shareHeard(token) {
+            mock.heardTokens = mock.heardTokens.concat([token])
+        }
+        // The status line, as a stand-in's old door's refusal says it.
+        property string status: ""
+        property string neverRefusal: ""
         property var asked: []
         // Made up: no real device, no real server.
         readonly property var words: ({
@@ -163,6 +171,8 @@ Item {
             return mock.sends.length > 0 && mock.sends[mock.sends.length - 1] === false
         }
         function setShareNever(json) {
+            if (mock.neverRefusal !== "")
+                return mock.neverRefusal
             mock.neverSet = JSON.parse(json)
             mock.never = mock.neverSet
             return ""
@@ -406,6 +416,42 @@ Item {
             compare(panel.partsHeld, ({}))
             panel.problem = ""
             mock.shareAct = null
+        }
+
+        // Review 100 R100-1: a sharing act's refusal is said in the status line, always in sight,
+        // never in the panel's top line (often scrolled away from the control, wiped by the next
+        // answer): the panel never marks it heard. A stand-in's old door says it the same way.
+        function test_a_sharing_refusal_is_said_in_the_status_line() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.heardTokens = []
+            panel.problem = ""
+            mock.never = []
+            panel.reload()
+            wait(50)
+            const field = walk(panel, i => i.objectName === "shareNeverField", [])[0]
+            const add = walk(panel, i => i.objectName === "shareNeverAdd", [])[0]
+            field.text = "Private"
+            add.clicked()
+            field.text = "Other"
+            add.clicked()
+            compare(held.length, 2)
+            mock.shareActed(held[0].token, "share-never-no-folder")
+            mock.shareActed(held[1].token, "")
+            compare(mock.heardTokens, [], "never heard here: Rust says it in the status line")
+            compare(panel.problem, "", "not in the panel's top line")
+            // A stand-in without `shareAct`: its old door's refusal, in the status line.
+            mock.shareAct = null
+            mock.status = ""
+            mock.neverRefusal = "share-never-no-folder"
+            field.text = "Elsewhere"
+            add.clicked()
+            compare(mock.status, "share-never-no-folder")
+            compare(panel.problem, "")
+            compare(field.text, "Elsewhere", "refused: the folder typed kept")
+            mock.neverRefusal = ""
+            mock.status = ""
+            field.text = ""
         }
 
         // The notes folder is the Notes page's: one line says which it is (or that there

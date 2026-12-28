@@ -39,10 +39,8 @@ ColumnLayout {
             onClicked: {
                 // Off the window's thread, by its host's sharing acts (ShareActs.qml).
                 const host = asked.host, id = asked.deviceId
-                host.shareActs.act("device-files", { id: id }, () => host.sioul.deviceRemoveFiles(id), problem => {
-                    host.problem = problem
-                    host.reload()
-                })
+                // Its problem said in the status line (R100-1); the host read again.
+                host.shareActs.act("device-files", { id: id }, () => host.sioul.deviceRemoveFiles(id), problem => host.reload())
                 host.removing = ""
             }
         }

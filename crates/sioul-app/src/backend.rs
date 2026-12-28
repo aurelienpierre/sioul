@@ -2954,9 +2954,10 @@ pub mod qobject {
         #[qinvokable]
         fn share_act(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
 
-        /// The answer of the sharing act `token` heard by a panel open, which says it in its
-        /// own line: the status line says nothing of it (review 97 R97-13). Called while
-        /// `share_acted` is being heard, never after.
+        /// The answer of the sharing act `token` heard by a host on screen that says it right
+        /// under the control that asked (the Porch's withheld card): the status line says
+        /// nothing of it (R97-13, review 100 R100-1). Called while `share_acted` is being
+        /// heard, never after.
         #[qinvokable]
         fn share_heard(self: &Sioul, token: &QString);
 
@@ -4912,9 +4913,9 @@ pub(crate) struct Shared {
     /// Settings ▸ Sharing's acts that wait for the exchange running (`Sioul::share_act`), one
     /// after the other, by their own thread, never the window's (I/O audit #10).
     pub(crate) share_acts: crate::eventwrites::Queue,
-    /// The sharing acts' answers a panel open heard and says in its own line (`Sioul::share_heard`,
-    /// called during `share_acted`): taken out as the signal returns, so the status line says
-    /// only those nobody heard (review 97 R97-13).
+    /// The sharing acts' answers a host heard and says right under the control that asked (the
+    /// Porch's withheld card: `Sioul::share_heard`, called during `share_acted`): taken out as the
+    /// signal returns, so the status line says every other one (R97-13, review 100 R100-1).
     pub(crate) share_heard: Mutex<BTreeSet<String>>,
     /// The taps of Sioul's notices and of the home screen's card taken as the window comes back
     /// or starts (`Sioul::take_taps`), one taking after the other, by their own thread, never
@@ -13661,9 +13662,9 @@ impl qobject::Sioul {
                 let problem = share_act_made(&qt, &shared, &act, &serde_json::from_str(&args).unwrap_or_default());
                 let _ = qt.queue(move |mut sioul| {
                     sioul.as_mut().share_acted(QString::from(&token), QString::from(&problem));
-                    // Said once (review 97 R97-13): a panel open says it in its own line, heard
-                    // during the signal (`share_heard`); a panel closed or gone loses nothing, it
-                    // is said in the status line (R97-3).
+                    // Said in the status line, always in sight (R97-3, review 100 R100-1), but when
+                    // a host said it right under the control that asked, heard during the signal
+                    // (`share_heard`: the Porch's withheld card on screen, R97-13).
                     if !answer_heard(&shared, &token) && !problem.is_empty() {
                         sioul.as_mut().set_status_background(QString::default());
                         sioul.as_mut().set_status(QString::from(&problem));
@@ -15795,10 +15796,21 @@ mod tests {
         let acts = include_str!("../qml/ShareActs.qml");
         assert!(acts.contains("acts.sioul.shareAct(token, name") && acts.contains("function onShareActed(token, problem)"), "{acts}");
         let answered = acts.split("function onShareActed(token, problem)").nth(1).unwrap();
-        assert!(answered.find("acts.sioul.shareHeard(token)").unwrap() < answered.find("then(problem)").unwrap() && answered.contains("if (acts.shown && "), "heard by a host shown, before its line says it (R97-13)");
-        for (name, qml, host) in [("SharePanel.qml", include_str!("../qml/SharePanel.qml"), "shown: panel.visible"), ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), "shown: page.visible"), ("DevicesTab.qml", include_str!("../qml/DevicesTab.qml"), "shown: tab.visible")] {
-            assert!(qml.contains(host), "{name}: its acts know whether it is on screen");
+        assert!(answered.find("acts.sioul.shareHeard(token)").unwrap() < answered.find("then(problem)").unwrap() && answered.contains("if (acts.hears && ") && acts.contains("property bool hears: false"), "heard only by a host that says it under its control, before it does (R97-13, R100-1)");
+        // Review 100 R100-1: Settings' panels never hear (their one line is often out of sight,
+        // wiped by the next answer) nor write a sharing act's refusal there: the status line says it.
+        let porch = include_str!("../qml/PorchPage.qml");
+        assert!(porch.contains("hears: page.visible"), "the withheld card hears while the Porch shows");
+        let leave = porch.split("objectName: \"withheldLeave\"").nth(1).expect("the card's Leave").split("onClicked").next().unwrap();
+        assert!(leave.contains("enabled: !page.shareActs.busy(\"withheld-out\", withheldCard.modelData.store)"), "Leave waits for the card's answer: {leave}");
+        let panel = include_str!("../qml/SharePanel.qml");
+        let acted = panel.split("    function acted(problem) {").nth(1).expect("acted").split("\n    }\n").next().unwrap();
+        assert!(!acted.contains("panel.problem"), "a sharing act's refusal is not written into the panel's top line: {acted}");
+        for (name, qml) in [("SharePanel.qml", panel), ("DevicesTab.qml", include_str!("../qml/DevicesTab.qml"))] {
+            assert!(!qml.lines().any(|l| l.trim_start().starts_with("hears:") || l.trim_start().starts_with("shown:")), "{name}: its acts never heard");
         }
+        let removal = include_str!("../qml/RemovalAsked.qml");
+        assert!(removal.contains("deviceRemoveFiles(id), problem => host.reload())") && !removal.contains("host.problem = problem"), "{removal}");
     }
 
     /// Review 97 R97-13: a sharing act's refusal is said once. A panel on screen heard it

@@ -36,13 +36,14 @@ ColumnLayout {
     readonly property var backup: panel.status.backup || ({})
     property string problem: ""
     // The acts below that wait for the exchange running, off the window's thread (ShareActs.qml).
+    // Their problems are said in the status line, always in sight: the panel's one line is
+    // often scrolled away from the control that asked, and the next answer would wipe it
+    // (review 100 R100-1).
     readonly property ShareActs shareActs: ShareActs {
         sioul: panel.sioul
-        shown: panel.visible
     }
-    // An act's answer: what went wrong, or nothing, then the panel read again.
+    // An act's answer (what went wrong, said in the status line, or nothing): the panel read again.
     function acted(problem) {
-        panel.problem = problem
         panel.reload()
     }
     // Parts switched and answered with no problem, by id: {on, reads}. The switch keeps the

@@ -312,9 +312,10 @@ Item {
         }
     }
     // « Take them out now », off the window's thread (ShareActs.qml).
+    // Its card says a refusal right under « Take them out now », while the Porch shows (R100-1).
     readonly property ShareActs shareActs: ShareActs {
         sioul: page.sioul
-        shown: page.visible
+        hears: page.visible
     }
     function readWithheld() {
         page.withheldAsk.againSaid()
@@ -1101,7 +1102,10 @@ Item {
                                     }
                                 }
                                 Button {
+                                    objectName: "withheldLeave"
                                     flat: true
+                                    // Not while « Take them out now » waits: its answer is said on this card (R100-1).
+                                    enabled: !page.shareActs.busy("withheld-out", withheldCard.modelData.store)
                                     text: page.sioul.text("porch-hours-leave")
                                     onClicked: page.withheldSaid(withheldCard.modelData.key)
                                 }

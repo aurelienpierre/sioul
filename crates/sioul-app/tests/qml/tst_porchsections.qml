@@ -128,6 +128,18 @@ Item {
         function shareWithheld() {
             return "[]"
         }
+        // The sharing's acts asked off the window's thread (`shareAct`, answered by `shareActed`):
+        // null, the old door at once; a test sets a function that holds them. The answers the
+        // Porch heard (`shareHeard`): Rust says those nowhere else.
+        property var shareAct: null
+        signal shareActed(string token, string problem)
+        property var heardTokens: []
+        function shareHeard(token) {
+            mock.heardTokens = mock.heardTokens.concat([token])
+        }
+        function shareTakeOutWithheld(store) {
+            return ""
+        }
         function refreshHealth() {
         }
         function readMessage(key) {
@@ -751,6 +763,32 @@ Item {
             compare(porch.conflictsAsked, ({}), "nothing left waiting")
             mock.actOff = null
             mock.status = ""
+        }
+
+        // Review 100 R100-1: the withheld card's « Take them out now » is said under its own
+        // button, heard (the status line says nothing); « Leave » waits with it, so the card
+        // never goes before its answer.
+        function test_a_withheld_card_s_refusal_is_said_under_its_button() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.heardTokens = []
+            porch.withheldProblem = ""
+            porch.withheld = [{ store: "files/notes/", key: "porch-withheld-said:files/notes/:1790000000000", text: "23 files went from your notes here at once.", leaves: "They leave your other devices by themselves in 14 days.", size: "" }]
+            wait(50)
+            const take = all(porch, i => i.visible && i.text === "porch-withheld-take-out" && i.clicked !== undefined)[0]
+            const leave = named(porch, "withheldLeave")[0]
+            verify(take.enabled && leave.enabled, "nothing asked: free")
+            take.clicked()
+            compare(held.map(h => h.name + " " + h.args.store), ["withheld-out files/notes/"])
+            verify(!take.enabled && !leave.enabled, "both wait for its answer")
+            mock.shareActed(held[0].token, "share-withheld-refused")
+            compare(mock.heardTokens, [held[0].token], "heard: the status line leaves it to the card")
+            compare(porch.withheldProblem, "share-withheld-refused", "said under its button")
+            verify(take.enabled && leave.enabled, "answered: free again")
+            verify(porch.withheld.length === 1, "the card stays")
+            porch.withheld = []
+            porch.withheldProblem = ""
+            mock.shareAct = null
         }
 
         // This device's training, said once (docs/spam-filter.md, "Every device trains its
