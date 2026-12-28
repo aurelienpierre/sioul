@@ -64,6 +64,14 @@ pub(crate) fn page(id: &str) {
     }
 }
 
+/// An error that does not stop Sioul, by its words (no message, address or name: the
+/// recorder clears them anyway): kept in the report a clean close keeps, never named.
+pub(crate) fn error(words: &str) {
+    if let Some(recorder) = RECORDER.get() {
+        recorder.error(words);
+    }
+}
+
 /// Sioul closes as it should: nothing to name at the next start.
 pub(crate) fn finish() {
     if let Some(recorder) = RECORDER.get() {

@@ -33,7 +33,7 @@ A name written between nothing cannot be told from other words. So two kinds of 
    Then it keeps the five newest reports, and begins this Sioul's journal.
 2. **While Sioul runs**, the journal is written again whole at each change (a few kilobytes): the step and the error at once; the page and Qt's messages (at most every 100 ms) by the journal's own thread (`crash-log`), never by the thread that says them, the window's most often (every I/O on a thread of its own). A stop within a few milliseconds of a page shown may name the page before. Rust's panics come through a hook (`crashlog::hook_panics`, then the hook that was there), Qt's messages through a handler (`cpp/crashlog.cpp`, then the handler that was there: Qt's own, or the Windows log file's).
 3. **At a crash**, a signal's or an exception's handler (`crashlog::arm`) only appends one line, written beforehand, at the journal's end, through its descriptor or handle (`pwrite`, `WriteFile` at an offset): nothing that allocates or locks. Then the action that was there before takes over: the system's crash report, Android's tombstone, Rust's word on a stack overflow, Windows Error Reporting.
-4. **At a clean close**, the journal goes; when Sioul met an error and went on (a worker thread's panic), its report is kept too, never named.
+4. **At a clean close**, the journal goes; when Sioul met an error and went on (a worker thread's panic, the sharing's last exchange cut at its thirty seconds: `crash::error`), its report is kept too, never named.
 
 Five reports at most, 64 KB each; the journal holds twenty Qt lines, eighty error lines and sixty places in the code at most.
 

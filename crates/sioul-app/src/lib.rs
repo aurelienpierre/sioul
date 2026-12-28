@@ -960,8 +960,17 @@ pub fn run() -> i32 {
     // exchange held by a slow server no longer keeps Sioul from quitting, and what did not go out
     // goes at the next start.
     let hours_closing = hours.clone();
-    if !done_within("closing", CLOSING_MOST, move || share::closing(&hours_closing)) {
-        eprintln!("sioul: closing: the sharing's last exchange still running after {} s; what is left goes at the next start", CLOSING_MOST.as_secs());
+    match done_within("closing", CLOSING_MOST, move || share::closing(&hours_closing)) {
+        Ended::Done => {}
+        // Its panic is in the crash log already (the panic hook), kept with this close's report:
+        // said as what it was, never as « still running » (review 98 R98-6).
+        Ended::Panicked => eprintln!("sioul: closing: the sharing's last exchange stopped on an error; what is left goes at the next start"),
+        Ended::Running => {
+            eprintln!("sioul: closing: the sharing's last exchange still running after {} s; what is left goes at the next start", CLOSING_MOST.as_secs());
+            // Kept in this close's report (R98-6), which `crash::finish` keeps and never names: the
+            // close itself ends as it should, and the next start's exchange takes up what was cut.
+            crash::error("closing: the sharing's last exchange cut at its bound; what is left goes at the next start");
+        }
     }
     if sioul_core::sealed::counting() {
         say_store_asks();
@@ -970,7 +979,10 @@ pub fn run() -> i32 {
     backend::forget_opened_attachments();
     // The next Sioul started opens by itself rather than knocking here.
     outside::stop_listening();
-    // Closed as it should: nothing to name at the next start.
+    // Closed as it should: nothing to name at the next start. After a cut exchange too (R98-6):
+    // the window, the store and the listening are closed, only a network exchange was left, and
+    // the next start's own exchange takes it up; naming « Sioul stopped » on the Porch for it
+    // would be a false alarm. Its line stays in the report kept (`crash::error` above).
     crash::finish();
     code
 }
@@ -979,15 +991,31 @@ pub fn run() -> i32 {
 /// exchange running let finish, then one of its own, with a slow server.
 const CLOSING_MOST: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// `work` run on a thread of its own named `name`, waited for `most` at most: whether it ended
-/// within it. Past it, its thread is left running (the process may end with it).
-fn done_within(name: &str, most: std::time::Duration, work: impl FnOnce() + Send + 'static) -> bool {
+/// How a work waited for a bounded time ended (`done_within`).
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    /// Within its bound.
+    Done,
+    /// On a panic, within its bound: its thread gone without a word (the crash log holds it).
+    Panicked,
+    /// Still running at its bound: its thread left running.
+    Running,
+}
+
+/// `work` run on a thread of its own named `name`, waited for `most` at most: how it ended.
+/// Past it, its thread is left running (the process may end with it). A panic drops the
+/// sender unsent, which the wait hears at once: never taken for a work still running.
+fn done_within(name: &str, most: std::time::Duration, work: impl FnOnce() + Send + 'static) -> Ended {
     let (told, heard) = std::sync::mpsc::channel();
     crate::spawn_named(name, move || {
         work();
         let _ = told.send(());
     });
-    heard.recv_timeout(most).is_ok()
+    match heard.recv_timeout(most) {
+        Ok(()) => Ended::Done,
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ended::Panicked,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ended::Running,
+    }
 }
 
 /// The profile's store's asks of the disk by caller since the last line
@@ -1363,12 +1391,30 @@ mod closing_tests {
             std::thread::sleep(std::time::Duration::from_millis(400));
             let _ = told.send(std::thread::current().name().map(str::to_string));
         });
-        assert!(!slow && began.elapsed() < std::time::Duration::from_millis(300), "a slow one left behind at its bound");
+        assert!(slow == super::Ended::Running && began.elapsed() < std::time::Duration::from_millis(300), "a slow one left behind at its bound");
         assert_eq!(heard.recv().unwrap().as_deref(), Some("closing-test"), "on a thread of its own, let finish");
-        assert!(super::done_within("closing-test", std::time::Duration::from_secs(5), || {}), "a quick one waited for");
+        assert_eq!(super::done_within("closing-test", std::time::Duration::from_secs(5), || {}), super::Ended::Done, "a quick one waited for");
         let lib = include_str!("lib.rs");
         let run = lib.split("crash::step(\"closing\");").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(run.contains("done_within(\"closing\", CLOSING_MOST, move || share::closing(&hours_closing))") && !run.contains("\n    share::closing(&hours);"), "{run}");
+    }
+
+    /// Review 98 R98-6: a panic in the closing exchange is heard at once and said as such,
+    /// never as a work « still running » after the whole bound; a cut is kept in the close's
+    /// report before `crash::finish`, which still runs (the close itself ends as it should).
+    #[test]
+    fn a_panic_at_the_last_exchange_is_said_as_such_and_a_cut_is_kept_in_the_report() {
+        let began = std::time::Instant::now();
+        let ended = super::done_within("closing-test-panic", std::time::Duration::from_secs(20), || panic!("a stand-in exchange that fails"));
+        assert_eq!(ended, super::Ended::Panicked, "said as a panic");
+        assert!(began.elapsed() < std::time::Duration::from_secs(10), "heard at once, not at the bound");
+        let lib = include_str!("lib.rs");
+        let run = lib.split("crash::step(\"closing\");").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let panicked = run.split("Ended::Panicked =>").nth(1).expect("a panic's arm").split('\n').next().unwrap();
+        assert!(panicked.contains("stopped on an error") && !panicked.contains("still running"), "{panicked}");
+        let cut = run.split("Ended::Running =>").nth(1).expect("a cut's arm");
+        let (kept, finished) = (cut.find("crash::error(\"closing: the sharing's last exchange cut").expect("kept in the report"), cut.find("crash::finish();").expect("the close ends as it should"));
+        assert!(kept < finished, "kept before the report is closed");
     }
 }
 
