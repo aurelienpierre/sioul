@@ -60,6 +60,14 @@ Item {
     // The account it is made on.
     property string makingOn: ""
     property var setup: ({ accounts: [], persons: {} })
+    // The agendas' setup the new calendar's form offers (its accounts, whose it may be), read off
+    // the window's thread (`ask("agendas-setup")`), said each time (a person made meanwhile).
+    readonly property Asked setupAsk: Asked {
+        sioul: tab.sioul
+        kind: "agendas-setup"
+        direct: () => typeof tab.sioul.agendasSetup === "function" ? tab.sioul.agendasSetup() || "{}" : "{}"
+        onArrived: text => tab.setup = JSON.parse(text || "{}")
+    }
     // A new address book or task list asked for a set ("book:<extension>/<set>" or
     // "list:<extension>/<set>"), and the account it goes on: made only under the name
     // typed, never one Sioul chooses (the hard rule of 3 December 2026).
@@ -81,7 +89,7 @@ Item {
     // which asks whose it is; once made, it is the one chosen.
     function choose(id, agenda, choice) {
         if (choice.indexOf("new:") === 0) {
-            tab.setup = JSON.parse(tab.sioul.agendasSetup() || "{}")
+            tab.setupAsk.againSaid()
             tab.makingOn = choice.slice(4)
             tab.making = id + "/" + agenda.id
             return
@@ -713,7 +721,7 @@ Item {
         // A person made from the form ("New person…"): the persons each role may name read again.
         function onPersonsChanged() {
             if (tab.making !== "")
-                tab.setup = JSON.parse(tab.sioul.agendasSetup() || "{}")
+                tab.setupAsk.againSaid()
         }
     }
 

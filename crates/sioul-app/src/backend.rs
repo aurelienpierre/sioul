@@ -15441,6 +15441,7 @@ mod tests {
         for (name, qml, door) in [
             ("MailPage.qml", include_str!("../qml/MailPage.qml"), "sioul.topics()"),
             ("EventMenu.qml", include_str!("../qml/EventMenu.qml"), "sioul.eventCard("),
+            ("ExtensionsTab.qml", include_str!("../qml/ExtensionsTab.qml"), "sioul.agendasSetup()"),
         ] {
             for (at, _) in qml.match_indices(door) {
                 let line = qml[..at].rsplit('\n').next().unwrap_or_default();
