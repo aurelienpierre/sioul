@@ -247,13 +247,17 @@ fn the_module_keeps_what_the_engine_skips() {
 }
 
 /// R91-2 (decided 27 December 2026): the timer's preset is said in its rule's history alone,
-/// never in the status line, where its Undo would read as undoing the Start; every other
-/// preset and every rule of yours is said as before.
+/// never in the status line, where its Undo would read as undoing the Start; the cooking's
+/// (B.17, decided 28 December 2026 as B.16) too; every other preset and every rule of yours
+/// is said as before.
 #[test]
 fn the_timer_s_preset_is_said_in_its_history_alone() {
-    use crate::wiring::declare::said_quietly;
+    use crate::wiring::declare::{said_quietly, COOKING_DONE, QUIET_PRESETS};
     assert!(said_quietly(&format!("preset:{TIMER_MARKS_STARTED}")));
+    assert!(said_quietly(&format!("preset:{COOKING_DONE}")), "a cooking ended as its meal begins: quiet, as B.16");
+    assert_eq!(QUIET_PRESETS, [TIMER_MARKS_STARTED, COOKING_DONE], "these two alone");
     assert!(!said_quietly("preset:bigger-task-closes") && !said_quietly("preset:background-asks-told"));
     assert!(!said_quietly(TIMER_MARKS_STARTED), "a rule of yours named like it is yours, said as before");
+    assert!(!said_quietly(COOKING_DONE), "a rule of yours named like the cooking's, said as before");
     assert!(!said_quietly("rule-1"));
 }

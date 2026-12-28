@@ -2862,8 +2862,10 @@ pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 /// in the rule's history with its Undo, as every act (R91-2, decided
 /// 27 December 2026): a Start moving its task among those started (B.16)
 /// said nothing before phase 24, and an Undo beside it would read as undoing
-/// the Start while the timer runs on.
-pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED];
+/// the Start while the timer runs on. A cooking ended as its meal begins
+/// (B.17, decided 28 December 2026 as B.16 was, the no-overhead rule) is
+/// quiet too: « Je mange » is the act, the cooking's end follows it.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE];
 
 /// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
 /// is said in the rule's history alone (`QUIET_PRESETS`).
