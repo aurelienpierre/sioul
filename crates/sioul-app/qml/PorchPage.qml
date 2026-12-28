@@ -246,16 +246,18 @@ Item {
             return
         }
         const asked = { kind: "agenda", ids: row.ids || [row.notice.id], targets: [] }
-        // A Done not written brings the row back with why, offering no Undo (review 100 R100-3).
-        page.actsOff.act("notices", { verb: "done", asked: asked }, () => page.sioul.notices("done", JSON.stringify(asked)), answer => {
-            if (!answer.at)
-                page.noticesSaid(asked, answer)
-        })
+        // Gone first, then asked, as `say` does: an answer made at once (a stand-in) brings the
+        // row back after, never before (review 100 R100-9).
         const next = Object.assign({}, page.gone)
         for (const id of asked.ids)
             next[id] = true
         porchPlace.keep(() => {
             page.gone = next
+        })
+        // A Done not written brings the row back with why, offering no Undo (review 100 R100-3).
+        page.actsOff.act("notices", { verb: "done", asked: asked }, () => page.sioul.notices("done", JSON.stringify(asked)), answer => {
+            if (!answer.at)
+                page.noticesSaid(asked, answer)
         })
         if (open !== "") {
             const events = [conflict.first, conflict.second].filter(e => e && e.key === open)
@@ -271,6 +273,10 @@ Item {
         page.actsOff.act("notices", { verb: "undo", asked: undone }, () => page.sioul.notices("undo", JSON.stringify(undone)), answer => {
             if (answer.said)
                 page.sioul.status = answer.said
+            // The conflicts' rows shown may say it dismissed (a minute's read after the word):
+            // read again, said even unchanged, so the row comes back now (review 100 R100-7).
+            if (undone.kind === "agenda" && agendaSection.asking !== "")
+                agendaSection.rowsAsk.againSaid()
         })
         const next = Object.assign({}, page.gone)
         for (const id of last.asked.ids)
@@ -1084,7 +1090,9 @@ Item {
                                 spacing: 8
 
                                 Button {
-                                    enabled: page.puttingBack === ""
+                                    objectName: "withheldPutBack"
+                                    // « Take them out now » waiting: its answer is said on this card (review 100 R100-8).
+                                    enabled: page.puttingBack === "" && !page.shareActs.busy("withheld-out", withheldCard.modelData.store)
                                     text: page.sioul.text(page.puttingBack === withheldCard.modelData.key ? "porch-withheld-putting-back" : "porch-withheld-put-back")
                                     onClicked: {
                                         page.withheldProblem = ""

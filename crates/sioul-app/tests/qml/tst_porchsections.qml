@@ -72,6 +72,8 @@ Item {
         property var agendaLater: []
         // What the window asked of the notices, in order: [verb, args].
         property var asked: []
+        // A Done that the store does not write (review 100 R100-9).
+        property bool doneFails: false
         property var flags: ({})
         // This device's training on the Porch (`spam::card`), and the card put away: [turn_on].
         property string invite: ""
@@ -228,6 +230,8 @@ Item {
             mock.asked = mock.asked.concat([[verb, args]])
             if (verb === "undo")
                 return JSON.stringify({ said: "", at: 0 })
+            if (verb === "done" && mock.doneFails)
+                return JSON.stringify({ said: "The notices could not be written.", at: 0 })
             return JSON.stringify({ said: verb === "read" ? "Marked read on each of your devices." : "Dismissed on each of your devices.", at: 1793000000000 + mock.asked.length, mark: verb === "read" ? "read" : "dismissed" })
         }
     }
@@ -319,6 +323,7 @@ Item {
             mock.agendaSlow = false
             mock.agendaLater = []
             mock.asked = []
+            mock.doneFails = false
             mock.flags = {}
             mock.callLines = []
             mock.agendaRows = []
@@ -809,6 +814,64 @@ Item {
             wait(50)
         }
 
+        // Review 100 R100-7: a conflict dismissed, the minute's read saying it dismissed, then
+        // Undo: the conflicts are read again at once (said even when unchanged), so the row
+        // comes back now, not at the next minute's read.
+        function test_undo_of_a_conflict_s_word_brings_its_row_back_at_once() {
+            const key = "/cal/home/a.ics@1794000000|/cal/home/b.ics@1794001800"
+            const rowFor = mark => ({ ids: ["agenda:0123456789abcdef"], targets: [], notice: { id: "agenda:0123456789abcdef", kind: "agenda", who: "Dentist", what: "14:00 – 15:00 · At the same time as “Swimming”", when: "Thu 12 Nov", readable: false, state: { mark: mark, at: 0, device: "" } },
+                                      conflict: { key: key, answers: ["move", "keep"], first: { key: "/cal/home/a.ics", start: 1794000000, title: "Dentist" }, second: { key: "/cal/home/b.ics", start: 1794001800, title: "Swimming" } } })
+            const rowOf = who => all(porch, i => i.visible && i.notice !== undefined && i.notice !== null && i.notice.who === who && typeof i.dismissPressed === "function")[0] || null
+            mock.agendaRows = [rowFor("new")]
+            porch.agendaStamp += 1
+            wait(50)
+            const row = rowOf("Dentist")
+            verify(row !== null, "the conflict shown")
+            row.dismissPressed()
+            wait(50)
+            verify(rowOf("Dentist") === null, "dismissed: gone at once")
+            verify(porch.lastSaid !== null, "Undo offered")
+            compare(porch.lastSaid.asked.kind, "agenda")
+            // The minute's read comes before Undo: the conflict said dismissed.
+            mock.agendaRows = [rowFor("dismissed")]
+            porch.agendaStamp += 1
+            wait(50)
+            verify(rowOf("Dentist") === null, "read dismissed")
+            // Undo takes the word back: the store reads the conflict new again.
+            mock.agendaRows = [rowFor("new")]
+            porch.undo()
+            compare(mock.asked.filter(a => a[0] === "undo").length, 1, "the word taken back")
+            wait(50)
+            verify(rowOf("Dentist") !== null, "the row back at once")
+            mock.agendaRows = []
+            porch.agendaStamp += 1
+            wait(50)
+        }
+
+        // Review 100 R100-9: a conflict's Done answered at once (a stand-in without `actOff`)
+        // and not written brings its row back: the row is gone before the Done is asked.
+        function test_a_conflict_s_done_not_written_at_once_brings_its_row_back() {
+            const key = "/cal/home/a.ics@1794000000|/cal/home/b.ics@1794001800"
+            mock.agendaRows = [{ ids: ["agenda:0123456789abcdef"], targets: [], notice: { id: "agenda:0123456789abcdef", kind: "agenda", who: "Dentist", what: "14:00 – 15:00 · At the same time as “Swimming”", when: "Thu 12 Nov", readable: false, state: { mark: "new", at: 0, device: "" } },
+                                 conflict: { key: key, answers: ["move", "keep"], first: { key: "/cal/home/a.ics", start: 1794000000, title: "Dentist" }, second: { key: "/cal/home/b.ics", start: 1794001800, title: "Swimming" } } }]
+            porch.agendaStamp += 1
+            wait(50)
+            const rowOf = who => all(porch, i => i.visible && i.notice !== undefined && i.notice !== null && i.notice.who === who && typeof i.dismissPressed === "function")[0] || null
+            verify(rowOf("Dentist") !== null, "the conflict shown")
+            mock.doneFails = true
+            rowOf("Dentist").mainPressed()
+            compare(mock.asked.filter(a => a[0] === "done").length, 1, "its Done asked")
+            wait(50)
+            verify(rowOf("Dentist") !== null, "a Done not written: the row back")
+            compare(mock.status, "The notices could not be written.")
+            compare(porch.lastSaid, null, "no Undo for it")
+            mock.doneFails = false
+            mock.status = ""
+            mock.agendaRows = []
+            porch.agendaStamp += 1
+            wait(50)
+        }
+
         // Review 100 R100-1: the withheld card's « Take them out now » is said under its own
         // button, heard (the status line says nothing); « Leave » waits with it, so the card
         // never goes before its answer.
@@ -821,14 +884,17 @@ Item {
             wait(50)
             const take = all(porch, i => i.visible && i.text === "porch-withheld-take-out" && i.clicked !== undefined)[0]
             const leave = named(porch, "withheldLeave")[0]
-            verify(take.enabled && leave.enabled, "nothing asked: free")
+            const putBack = named(porch, "withheldPutBack")[0]
+            verify(take.enabled && leave.enabled && putBack.enabled, "nothing asked: free")
             take.clicked()
             compare(held.map(h => h.name + " " + h.args.store), ["withheld-out files/notes/"])
             verify(!take.enabled && !leave.enabled, "both wait for its answer")
+            // Review 100 R100-8: « Put them back » waits too, so the card never goes before the answer.
+            verify(!putBack.enabled, "Put them back waits for its answer")
             mock.shareActed(held[0].token, "share-withheld-refused")
             compare(mock.heardTokens, [held[0].token], "heard: the status line leaves it to the card")
             compare(porch.withheldProblem, "share-withheld-refused", "said under its button")
-            verify(take.enabled && leave.enabled, "answered: free again")
+            verify(take.enabled && leave.enabled && putBack.enabled, "answered: free again")
             verify(porch.withheld.length === 1, "the card stays")
             porch.withheld = []
             porch.withheldProblem = ""

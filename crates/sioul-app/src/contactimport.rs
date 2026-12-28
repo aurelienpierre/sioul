@@ -616,10 +616,6 @@ mod tests {
         assert!(!changed.contains("running") && dialog.contains("onClosed: dialog.running = false"), "a new count never frees Import during a run; the dialog closed does (R100-4)");
     }
 
-    /// A file handed to a running Sioul (`sioul-app contacts.vcf`, or another
-    /// Sioul's hand-over) waits for the window under a name of its own, its
-    /// kind kept; what is larger than the limit is read one byte past it, and
-    /// said too large, never cut into cards.
     /// Review 100 R100-4: a run that ends clears the file shown only when it is still the one
     /// it ran: the next file handed, shown meanwhile, stays.
     #[test]
@@ -634,6 +630,10 @@ mod tests {
         assert!(!cleared("run.vcf"), "nothing shown: nothing to clear");
     }
 
+    /// A file handed to a running Sioul (`sioul-app contacts.vcf`, or another
+    /// Sioul's hand-over) waits for the window under a name of its own, its
+    /// kind kept; what is larger than the limit is read one byte past it, and
+    /// said too large, never cut into cards.
     #[test]
     fn a_file_handed_waits_for_the_window() {
         sioul_core::config::stand_ins_only();
