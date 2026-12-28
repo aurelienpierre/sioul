@@ -1570,8 +1570,10 @@ fn check_event(s: &Session, next: &mut EventEdit, patch: &Map<String, Value>) ->
 
 /// The tie to a meal a task's `fields` ask (`meal`, `meal_on`; `mealtie`),
 /// written into `text`, the task as it reads now: what is not asked stays as
-/// the task has it; a key "" unties it. A refusal is said in the person's words.
-pub(super) fn meal_tie_written(s: &Session, text: &str, asked: &TaskAsked, now: &jiff::Zoned) -> Result<String, String> {
+/// the task has it; a key "" unties it. A refusal is said in the person's
+/// words. `tasks` holds its bigger tasks: a step an appointment up its chain
+/// places is refused (`mealtie::placed_by_appointment`, review 99b R99b-2).
+pub(super) fn meal_tie_written(s: &Session, text: &str, asked: &TaskAsked, tasks: &[sioul_core::tasks::Task], now: &jiff::Zoned) -> Result<String, String> {
     if asked.meal.is_none() && asked.meal_on.is_none() {
         return Ok(text.to_string());
     }
@@ -1592,6 +1594,9 @@ pub(super) fn meal_tie_written(s: &Session, text: &str, asked: &TaskAsked, now: 
     let key = if key.starts_with("meal:") && asked.meal.is_some() { sioul_core::mealtie::key_of_place(&needs, &key).ok_or_else(|| s.tr.text("meal-tie-no-meal", None))? } else { key };
     if sioul_core::mealtie::place_of(&needs, &key).is_none() || (key.starts_with("meal@") && needs.meal_key_of(key.trim_start_matches("meal@")).is_none()) {
         return Err(s.tr.text("meal-tie-no-meal", None));
+    }
+    if sioul_core::mealtie::placed_by_appointment(&task, tasks) {
+        return Err(s.tr.text("meal-tie-has-appointment", None));
     }
     sioul_core::mealtie::tied(text, &key, on, &zone, now).map_err(|r| r.said(&s.tr))
 }

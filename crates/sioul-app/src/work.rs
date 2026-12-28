@@ -2253,7 +2253,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let place_shown = place_shown(task, &loaded);
     let place_said = desk.plan.items.get(uid).map(|planned| place_said(planned, tr())).unwrap_or_default();
     let gathered = gathered_of(task, &loaded);
-    let meal = meal_line(&desk.settings, task, today, &zone, sioul_core::zone::now().timestamp().as_second());
+    let meal = meal_line(&desk.settings, task, &loaded.tasks, today, &zone, sioul_core::zone::now().timestamp().as_second());
     crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal })
 }
 
@@ -2263,9 +2263,11 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
 /// end and tomorrow's, and each day's usual meals for a routine; null for a
 /// task done, tied to an appointment or in a list only read, and for one
 /// with no tie when no meal is kept.
-fn meal_line(settings: &sioul_core::plan::Settings, task: &Task, today: Date, zone: &jiff::tz::TimeZone, now: i64) -> serde_json::Value {
+fn meal_line(settings: &sioul_core::plan::Settings, task: &Task, tasks: &[Task], today: Date, zone: &jiff::tz::TimeZone, now: i64) -> serde_json::Value {
     let needs = &settings.needs;
-    if task.read_only || !task.status.is_open() || sioul_core::pairs::appointment_of(task).is_some() || (task.meal.is_empty() && !needs.meals_on) {
+    // A step « après » or given a window, or one an appointment up its chain places, keeps its
+    // line: no « Avant » a meal is offered over it (review 99b R99b-2).
+    if task.read_only || !task.status.is_open() || !sioul_core::mealtie::may_tie(task, tasks) || (task.meal.is_empty() && !needs.meals_on) {
         return serde_json::Value::Null;
     }
     let name_of = |place: &str| {
@@ -2305,7 +2307,14 @@ fn meal_line(settings: &sioul_core::plan::Settings, task: &Task, today: Date, zo
 pub(crate) fn set_task_meal(qt: &QtThread, shared: &Arc<Shared>, uid: &str, key: &str, on: &str) {
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
     let on: Option<Date> = on.trim().parse().ok();
+    // A step its bigger task's appointment places is tied to no meal too (review 99b R99b-2):
+    // its chain is known here, not in its file.
+    let loaded = loaded(shared);
+    let placed = loaded.tasks.iter().find(|t| t.uid == uid).is_some_and(|task| sioul_core::mealtie::placed_by_appointment(task, &loaded.tasks));
     let written = change(qt, shared, uid, |text| {
+        if !key.is_empty() && placed {
+            return Err(tr().text("meal-tie-has-appointment", None));
+        }
         let tie = if key.is_empty() { sioul_core::mealtie::untied(text, &zone, &now) } else { sioul_core::mealtie::tied(text, key, on, &zone, &now) };
         tie.map_err(|r| r.said(tr()))
     });
@@ -6502,19 +6511,34 @@ mod tests {
         let mut settings = sioul_core::plan::Settings::flat([600; 7]);
         settings.needs = sioul_core::needs::Needs { meals_on: true, ..sioul_core::needs::Needs::default() };
         let soup = Task { uid: "soup".into(), title: "Soup".into(), ..Task::default() };
-        let line = meal_line(&settings, &soup, now.date(), &zone, now.timestamp().as_second());
+        let line = meal_line(&settings, &soup, &[], now.date(), &zone, now.timestamp().as_second());
         let offered = |line: &serde_json::Value| -> Vec<(String, serde_json::Value)> { line["choices"].as_array().unwrap().iter().map(|c| (c["key"].as_str().unwrap().to_string(), c["on"].clone())).collect() };
         // Today: dinner alone (breakfast and lunch over at 13:30); tomorrow: the three.
         let today = vec![("meal@2".to_string(), serde_json::json!("2026-10-05")), ("meal@0".to_string(), serde_json::json!("2026-10-06")), ("meal@1".to_string(), serde_json::json!("2026-10-06")), ("meal@2".to_string(), serde_json::json!("2026-10-06"))];
         assert_eq!(offered(&line), today);
         assert_eq!(line["said"], "");
         let routine = Task { repeat: "daily".into(), meal: "meal@2".into(), ..soup.clone() };
-        let line = meal_line(&settings, &routine, now.date(), &zone, now.timestamp().as_second());
+        let line = meal_line(&settings, &routine, &[], now.date(), &zone, now.timestamp().as_second());
         let each: Vec<(String, serde_json::Value)> = ["meal@0", "meal@1", "meal@2"].iter().map(|k| (k.to_string(), serde_json::Value::Null)).collect();
         assert_eq!(offered(&line), [today, each].concat());
         assert_eq!(line["said"], serde_json::json!(say("meal-tie-each-day", &[("meal", crate::health::usual_name("meal", 2))])));
-        let prepared = Task { links: vec![sioul_core::tasks::Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: sioul_core::pairs::APPOINTMENT.into() }], ..soup };
-        assert!(meal_line(&settings, &prepared, now.date(), &zone, now.timestamp().as_second()).is_null(), "tied to an appointment: no meal");
+        let prepared = Task { links: vec![sioul_core::tasks::Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: sioul_core::pairs::APPOINTMENT.into() }], ..soup.clone() };
+        assert!(meal_line(&settings, &prepared, &[], now.date(), &zone, now.timestamp().as_second()).is_null(), "tied to an appointment: no meal");
+        // Review 99b R99b-2: a step « après » or given a window, and a step its bigger task's
+        // appointment places, keep their line: no « Avant » offered over it.
+        let shown = |task: &Task, tasks: &[Task]| !meal_line(&settings, task, tasks, now.date(), &zone, now.timestamp().as_second()).is_null();
+        let step_of = |parent: &str| Task { uid: "pay".into(), relations: vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..Default::default() }], ..soup.clone() };
+        assert!(!shown(&Task { after: true, ..step_of("") }, &[]), "a step « après »");
+        assert!(!shown(&Task { tie_from: "-P1D@1900".into(), ..step_of("") }, &[]), "a step given a window");
+        assert!(!shown(&Task { tie_by: "END".into(), ..step_of("") }, &[]), "an appointment's BY=END without a meal");
+        let dentist = Task { uid: "dentist".into(), ..prepared.clone() };
+        assert!(!shown(&step_of("dentist"), std::slice::from_ref(&dentist)), "a step of a task tied to an appointment");
+        let middle = Task { uid: "middle".into(), relations: vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: "dentist".into(), ..Default::default() }], ..soup.clone() };
+        assert!(!shown(&step_of("middle"), &[middle.clone(), dentist.clone()]), "the nearest tie two steps up");
+        // A step of a plain task is offered; a cooking keeps its own line (« Retirer »), even under an appointment.
+        let plain_parent = Task { uid: "plain".into(), ..soup.clone() };
+        assert!(shown(&step_of("plain"), std::slice::from_ref(&plain_parent)));
+        assert!(shown(&Task { meal: "meal@2".into(), meal_on: Some(now.date()), tie_by: "END".into(), ..step_of("dentist") }, std::slice::from_ref(&dentist)), "its own tie is the nearest");
     }
 
     /// A phone has no Bookmarks page: Add… never offers a bookmark there, nor does « Nouveau… »

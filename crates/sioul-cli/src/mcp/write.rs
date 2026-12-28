@@ -614,7 +614,7 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("A new task is tied to no appointment: tie it (attach_to_event), then give its window with update_task.".into());
     }
     // The meal it is tied « Avant » (`fields.meal`, `fields.meal_on`), as « Cuisiner… » ties it (`mealtie`).
-    text = super::fields::meal_tie_written(s, &text, &asked, &now)?;
+    text = super::fields::meal_tie_written(s, &text, &asked, &loaded.tasks, &now)?;
     // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
     if let Some(said) = asked.meaning_on {
         let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));

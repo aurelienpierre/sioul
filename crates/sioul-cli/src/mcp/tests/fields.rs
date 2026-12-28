@@ -435,6 +435,15 @@ fn a_task_s_meal_is_read_and_written_through_mcp() {
     let prepared = call(&mut server, "add_task", json!({ "title": "Zz meal, prepared" }))["structuredContent"]["uid"].as_str().unwrap().to_string();
     assert_eq!(call(&mut server, "attach_to_event", json!({ "task": prepared, "event": event["structuredContent"]["uri"] }))["isError"], false);
     assert_eq!(call(&mut server, "update_task", json!({ "task": prepared, "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }))["isError"], true);
+    // A step of it is placed by that appointment: refused too, made or changed, its file
+    // unchanged byte for byte (review 99b R99b-2).
+    let step = call(&mut server, "add_task", json!({ "title": "Zz meal, pay", "parent": prepared }));
+    assert_eq!(step["isError"], false, "{step}");
+    let step = step["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let before = std::fs::read(task_file(&step)).unwrap();
+    assert_eq!(call(&mut server, "update_task", json!({ "task": step, "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }))["isError"], true);
+    assert_eq!(std::fs::read(task_file(&step)).unwrap(), before, "the step's file as it was");
+    assert_eq!(call(&mut server, "add_task", json!({ "title": "Zz meal, pay again", "parent": prepared, "fields": { "meal": "meal:2", "meal_on": "2099-11-24" } }))["isError"], true);
     // Untied with "": the link and the anchor go.
     let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal": "" } }));
     assert_eq!(off["isError"], false, "{off}");
@@ -444,7 +453,7 @@ fn a_task_s_meal_is_read_and_written_through_mcp() {
     assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "meal_on": "2099-11-24" } }))["isError"], true);
     let text = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&uid)).unwrap()).join("\n");
     assert!(!text.contains("sioul:need/") && !text.contains("X-SIOUL-ANCHOR"), "{text}");
-    for gone in [task_file(&uid), task_file(&cook), task_file(&prepared), health] {
+    for gone in [task_file(&uid), task_file(&cook), task_file(&prepared), task_file(&step), health] {
         let _ = std::fs::remove_file(gone);
     }
 }

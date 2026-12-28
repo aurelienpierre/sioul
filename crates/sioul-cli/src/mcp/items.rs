@@ -1913,7 +1913,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
     }
     // The meal it is tied « Avant » (`fields.meal`, `fields.meal_on`), as « Cuisiner… » ties it (`mealtie`).
-    text = super::fields::meal_tie_written(s, &text, &asked, &now)?;
+    text = super::fields::meal_tie_written(s, &text, &asked, &desk.loaded.tasks, &now)?;
     // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
     if let Some(said) = asked.meaning_on {
         let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));

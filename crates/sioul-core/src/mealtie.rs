@@ -135,17 +135,72 @@ impl Refused {
     }
 }
 
+/// Whether the task's own anchor line (`X-SIOUL-ANCHOR`) is one a tie to a
+/// meal may replace: none, or exactly the meal's own (`BY_END`) on a task
+/// tied to a meal already. A step set « Après le rendez-vous », one given a
+/// window (`FROM=`, `BY=`), and a `BY=END` the task holds without a meal
+/// (an appointment's window) are the person's, never replaced (review 99b
+/// R99b-2).
+pub fn anchor_free(text: &str, task: &Task) -> bool {
+    let anchors: Vec<String> = crate::anchors::own_lines(text).into_iter().filter(|l| lines::name(l) == crate::anchors::ANCHOR).collect();
+    anchors.is_empty() || (!task.meal.is_empty() && anchors.iter().all(|l| is_meal_anchor(l)))
+}
+
+/// Whether the card may offer « Avant » a meal on `task` (R99b-2): not tied
+/// to an appointment, its own anchor one a tie may replace (`anchor_free`,
+/// as the task reads it), and not placed by an appointment up its chain
+/// (`placed_by_appointment`). `tasks` holds its bigger tasks.
+pub fn may_tie(task: &Task, tasks: &[Task]) -> bool {
+    let anchor_free = !task.after && task.tie_from.is_empty() && (task.tie_by.is_empty() || (task.tie_by == "END" && !task.meal.is_empty()));
+    crate::pairs::appointment_of(task).is_none() && anchor_free && !placed_by_appointment(task, tasks)
+}
+
+/// Whether `line` is the anchor a tie to a meal writes (`BY_END`), exactly.
+fn is_meal_anchor(line: &str) -> bool {
+    line.trim().eq_ignore_ascii_case(BY_END)
+}
+
+/// Whether the nearest tie up `task`'s chain (itself, then its bigger task,
+/// and so on, as the plan reads it: R99-7) is an appointment: a step of a
+/// task tied to an appointment is placed by it, and is never tied to a meal
+/// too (review 99b R99b-2). A tie to a meal found first, its own included,
+/// is the nearest: false. `tasks` holds its bigger tasks; a chain that
+/// loops stops.
+pub fn placed_by_appointment(task: &Task, tasks: &[Task]) -> bool {
+    let mut at = task;
+    let mut seen = std::collections::BTreeSet::new();
+    loop {
+        if !at.meal.is_empty() {
+            return false;
+        }
+        if crate::pairs::appointment_of(at).is_some() {
+            return true;
+        }
+        let Some(parent) = at.parent() else { return false };
+        if !seen.insert(parent.to_string()) {
+            return false;
+        }
+        match tasks.iter().find(|t| t.uid == parent) {
+            Some(bigger) => at = bigger,
+            None => return false,
+        }
+    }
+}
+
 /// The task tied to the meal `key`, on `on` (None: each day's meal, for a
 /// routine with a rhythm): its link and its anchor written, a tie to another
 /// meal replaced. Refused for a task tied to an appointment (one thing
-/// before it), a key that names no meal, each day's meal for a task that
-/// does not come back, and a list only read. The same tie again changes nothing.
+/// before it), one whose own anchor line is not the meal's (`anchor_free`:
+/// a step « après », a window), a key that names no meal, each day's meal
+/// for a task that does not come back, and a list only read. A step of a
+/// task tied to an appointment is refused by the callers, who know its
+/// chain (`placed_by_appointment`). The same tie again changes nothing.
 pub fn tied(text: &str, key: &str, on: Option<Date>, zone: &jiff::tz::TimeZone, now: &Zoned) -> Result<String, Refused> {
     let task = crate::tasks::task_of_text(text, zone).ok_or(Refused("meal-tie-no-task"))?;
     if !is_meal_key(key) || (crate::needs::is_added(key) && on.is_none()) {
         return Err(Refused("meal-tie-no-meal"));
     }
-    if crate::pairs::appointment_of(&task).is_some() {
+    if crate::pairs::appointment_of(&task).is_some() || !anchor_free(text, &task) {
         return Err(Refused("meal-tie-has-appointment"));
     }
     if on.is_none() && !task.comes_back() {
@@ -154,20 +209,21 @@ pub fn tied(text: &str, key: &str, on: Option<Date>, zone: &jiff::tz::TimeZone, 
     if task.meal == key && task.meal_on == on {
         return Ok(text.to_string());
     }
-    let anchor = |l: &str| lines::name(l) == crate::anchors::ANCHOR;
-    crate::tasks::replace_lines(text, |l| tie_line(l) || anchor(l), tie_lines(key, on), now).map_err(|_| Refused("meal-tie-no-task"))
+    // Only the meal's own anchor goes (`anchor_free` refused any other).
+    crate::tasks::replace_lines(text, |l| tie_line(l) || is_meal_anchor(l), tie_lines(key, on), now).map_err(|_| Refused("meal-tie-no-task"))
 }
 
-/// The task untied from its meal: its link and its anchor out. Nothing to
+/// The task untied from its meal: its link and the meal's own anchor line
+/// (`BY_END`) out, any other anchor line kept as it is (R99b-2). Nothing to
 /// take out, nothing written.
 pub fn untied(text: &str, zone: &jiff::tz::TimeZone, now: &Zoned) -> Result<String, Refused> {
     let task = crate::tasks::task_of_text(text, zone).ok_or(Refused("meal-tie-no-task"))?;
     if task.meal.is_empty() {
         return Ok(text.to_string());
     }
-    // The anchor is the meal's alone: a task tied to a meal is tied to no appointment (`tied`).
-    let anchor = |l: &str| lines::name(l) == crate::anchors::ANCHOR && crate::pairs::appointment_of(&task).is_none();
-    crate::tasks::replace_lines(text, |l| tie_line(l) || anchor(l), Vec::new(), now).map_err(|_| Refused("meal-tie-no-task"))
+    // The meal's anchor alone: a task tied to an appointment keeps its window, `BY=END` included.
+    let own_appointment = crate::pairs::appointment_of(&task).is_some();
+    crate::tasks::replace_lines(text, |l| tie_line(l) || (!own_appointment && is_meal_anchor(l)), Vec::new(), now).map_err(|_| Refused("meal-tie-no-task"))
 }
 
 /// A tie written by place (`meal:2`, before meals had a name of their own)

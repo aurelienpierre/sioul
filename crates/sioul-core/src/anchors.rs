@@ -179,7 +179,7 @@ pub struct Anchor {
 }
 
 /// The lines of the file's first VEVENT or VTODO, its alarms aside.
-fn own_lines(text: &str) -> Vec<String> {
+pub(crate) fn own_lines(text: &str) -> Vec<String> {
     let source = crate::lines::unfold(text);
     let mut out = Vec::new();
     let mut depth = 0usize;

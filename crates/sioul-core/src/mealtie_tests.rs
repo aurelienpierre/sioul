@@ -117,6 +117,64 @@ fn a_tie_is_refused_where_it_means_nothing() {
     assert_eq!(tied(&prepared, "meal@2", Some(now.date()), &paris(), &now), Err(Refused("meal-tie-has-appointment")));
 }
 
+/// Review 99b R99b-2: a step set « Après le rendez-vous », or given a
+/// window, keeps its anchor line: a tie to a meal is refused and its text
+/// left as it was, byte for byte; an appointment's `BY=END` on a task with
+/// no meal is its window, refused too; a step its bigger task's appointment
+/// places (the nearest tie up its chain) is refused by its chain, a step of
+/// a cooking and a cooking under an appointment are not; untied, a cooking
+/// loses its link and the meal's anchor alone, any other anchor kept.
+#[test]
+fn a_step_placed_by_its_appointment_is_never_tied_to_a_meal() {
+    let now = at("2026-10-05T08:00");
+    let day = now.date();
+    let bare = written(&TaskEdit { title: "Payer".into(), ..TaskEdit::default() }, "pay");
+    let after = crate::anchors::step_side(&bare, true, &now).unwrap();
+    assert!(read(&after).after, "{after}");
+    let kept = after.clone();
+    assert_eq!(tied(&after, "meal@2", Some(day), &paris(), &now), Err(Refused("meal-tie-has-appointment")));
+    assert_eq!(after.as_bytes(), kept.as_bytes(), "its file byte for byte as it was");
+    assert!(!may_tie(&read(&after), &[]));
+    let window = crate::tiewindow::Window::of_words("-P1D@1900", "START").unwrap();
+    let windowed = crate::tasks::add_lines(&bare, &[crate::tiewindow::anchor_line(false, &window).unwrap()], &now).unwrap();
+    assert_eq!(tied(&windowed, "meal@2", Some(day), &paris(), &now), Err(Refused("meal-tie-has-appointment")));
+    assert!(!may_tie(&read(&windowed), &[]));
+    let by_end = crate::tasks::add_lines(&bare, &[BY_END.to_string()], &now).unwrap();
+    assert_eq!(tied(&by_end, "meal@2", Some(day), &paris(), &now), Err(Refused("meal-tie-has-appointment")), "an appointment's window, not a meal's");
+    assert!(!may_tie(&read(&by_end), &[]));
+    // The chain: « Payer », a step of « Dentiste », tied to the appointment; two steps down too.
+    let link = format!("X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL=\"{}\";VALUE=URI:sioul:event/dentist", crate::pairs::APPOINTMENT);
+    let dentist = read(&crate::tasks::add_lines(&written(&TaskEdit { title: "Dentiste".into(), ..TaskEdit::default() }, "dentist"), &[link], &now).unwrap());
+    let step = |uid: &str, parent: &str| read(&written(&TaskEdit { title: uid.into(), parent: parent.into(), ..TaskEdit::default() }, uid));
+    let pay = step("pay", "dentist");
+    assert_eq!(pay.parent(), Some("dentist"));
+    assert!(placed_by_appointment(&pay, std::slice::from_ref(&dentist)) && !may_tie(&pay, std::slice::from_ref(&dentist)));
+    let receipt = step("receipt", "pay");
+    assert!(placed_by_appointment(&receipt, &[pay.clone(), dentist.clone()]), "the nearest tie two steps up");
+    assert!(!placed_by_appointment(&pay, &[]), "its bigger task not here: nothing known");
+    // A step of a cooking reads its meal; a cooking keeps its own tie, the nearest.
+    let soup = cooking("soup", 20, "meal@2", Some("2026-10-05"));
+    let chop = step("chop", "soup");
+    assert!(!placed_by_appointment(&chop, std::slice::from_ref(&soup)) && may_tie(&chop, std::slice::from_ref(&soup)));
+    let tied_step = Task { meal: "meal@2".into(), ..pay.clone() };
+    assert!(!placed_by_appointment(&tied_step, std::slice::from_ref(&dentist)));
+    // A loop in the chain stops.
+    let a = step("a", "b");
+    let b = step("b", "a");
+    assert!(!placed_by_appointment(&a, &[a.clone(), b]));
+    // Untied: the link and the meal's anchor alone go.
+    let cook = tied(&bare, "meal@2", Some(day), &paris(), &now).unwrap();
+    let stamps = |text: &str| -> Vec<String> { crate::lines::unfold(text).into_iter().filter(|l| !["DTSTAMP", "LAST-MODIFIED", "SEQUENCE"].contains(&crate::lines::name(l).as_str())).collect() };
+    let lost: Vec<String> = stamps(&cook).into_iter().filter(|l| !stamps(&untied(&cook, &paris(), &now).unwrap()).contains(l)).collect();
+    assert_eq!(lost.len(), 2, "{lost:?}");
+    assert!(lost.iter().any(|l| tie_line(l)) && lost.iter().any(|l| l == BY_END), "{lost:?}");
+    // A cooking an older build left with another anchor keeps it when untied.
+    let other = crate::tasks::replace_lines(&cook, |l| l == BY_END, vec!["X-SIOUL-ANCHOR:AFTER".into()], &now).unwrap();
+    let free = untied(&other, &paris(), &now).unwrap();
+    assert!(plain(&free).contains("X-SIOUL-ANCHOR:AFTER") && !plain(&free).contains("sioul:need/"), "{free}");
+    assert_eq!(tied(&other, "meal@1", Some(day), &paris(), &now), Err(Refused("meal-tie-has-appointment")), "nor replaced by another tie");
+}
+
 /// R99-1: a meal keeps its own name when another is taken out or added: the
 /// usual meals' ids are their places until saved (the same on every
 /// device), a meal added gets a name of its own, never a place; the page's
