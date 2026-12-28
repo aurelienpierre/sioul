@@ -342,7 +342,7 @@ const fn by_own_ids(list: &'static str) -> Keyed {
 /// that becomes a device's own is never taken out elsewhere: its entries
 /// leave this device's memory unsaid, and an older device's changes to it
 /// are passed over (`local_now`).
-const CONFIG_LOCAL: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "rows", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account", "calls"];
+const CONFIG_LOCAL: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "rows", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "extensions.private_lists", "plain.carry", "plain.account", "calls"];
 static CONFIG_RULES: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false, apart: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&CONFIG_RULES_2) };
 /// Format 2: pinned sites, routines and task kinds one each, by their ids;
 /// days off one each; the words you added to a list and those you took

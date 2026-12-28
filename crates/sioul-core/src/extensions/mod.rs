@@ -8,6 +8,8 @@
 //! - [`manifest`]: the list of what is offered, read and checked;
 //! - [`origin`]: where that list may come from, the list trusted by its
 //!   origin (the extensions' repository, or an address the person trusts);
+//! - [`lists`]: private lists beside the repository's, each trusted on its
+//!   device, ids unique across lists;
 //! - [`reply`]: an extension's replies read, an agenda written again from
 //!   what was parsed, through an allow-list;
 //! - [`door`]: an agenda written into a calendar of the person's own, through
@@ -27,6 +29,7 @@
 
 pub mod cards;
 pub mod door;
+pub mod lists;
 pub mod manifest;
 pub mod money;
 pub mod origin;

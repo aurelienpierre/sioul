@@ -34,10 +34,56 @@ pub struct State {
     /// set, by its signature).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// The private lists the person trusts on this device, beside the
+    /// repository's (`[extensions] private_lists`, docs/extensions.md,
+    /// "Private lists"), each with a serial of its own; in the order they
+    /// were trusted. A Sioul before them passes the key over, and drops it
+    /// at its next write: on that device the lists are to trust again.
+    #[serde(default, rename = "list", skip_serializing_if = "Vec::is_empty")]
+    pub lists: Vec<PrivateList>,
     /// Each read apart (`readable_entries`): one this Sioul cannot read is
     /// passed over alone, never the whole record.
     #[serde(default, rename = "extension", deserialize_with = "readable_entries")]
     pub extensions: Vec<Installed>,
+}
+
+/// A private list this device trusts (docs/extensions.md, "Private lists"):
+/// its address, and what was accepted from it, apart from the repository's
+/// list and from any other: its own serial, which `LOWEST_SERIAL` never
+/// binds (a list of one shop starts at 1), and the SHA-256 of its manifest.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivateList {
+    /// Its address, as the person pasted it and trusted it here.
+    pub address: String,
+    /// The highest serial of its manifests accepted here: a lower one is refused.
+    #[serde(default)]
+    pub serial: u64,
+    /// The SHA-256 of its manifest accepted under `serial`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub manifest: String,
+    /// When it was trusted here (seconds since 1970).
+    #[serde(default)]
+    pub trusted: i64,
+    /// When it was last asked, and when it last answered with a list that
+    /// was taken (seconds since 1970; 0 never): a list that stops answering
+    /// is said after `SILENT_DAYS`, its extensions running on.
+    #[serde(default)]
+    pub checked: i64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub answered: i64,
+}
+
+/// How long a private list may stay silent before its line says so: a host
+/// may be down for a day or two, which says nothing about the list.
+pub const SILENT_DAYS: i64 = 14;
+
+impl PrivateList {
+    /// Since when it has not answered, when that is `SILENT_DAYS` or more at
+    /// `now`: the last answer, or when it was trusted when it never answered.
+    pub fn silent_since(&self, now: i64) -> Option<i64> {
+        let since = if self.answered > 0 { self.answered } else { self.trusted };
+        (since > 0 && self.checked > since && now - since >= SILENT_DAYS * 86_400).then_some(since)
+    }
 }
 
 /// The record's extensions, each entry read apart: one this Sioul cannot read
@@ -253,11 +299,23 @@ pub struct Installed {
     /// The accounts it brought (`MOST_KEPT` at most), as last seen here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub money: Vec<BroughtMoney>,
+    /// The private list it was enabled from, by its address
+    /// (`State::lists`); empty: the repository's list (or the one address set
+    /// in its place, `source`). Its updates and its withdrawal come from that
+    /// list alone. A Sioul before private lists passes the key over: there it
+    /// reads as the repository's, which does not list it, so it stops.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub list: String,
 }
 
 impl Installed {
     pub fn new(offer: Offer) -> Self {
-        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0, money: Vec::new() }
+        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0, money: Vec::new(), list: String::new() }
+    }
+
+    /// One enabled from the private list at `list` ("" the repository's).
+    pub fn from_list(offer: Offer, list: &str) -> Self {
+        Self { list: list.trim().to_string(), ..Self::new(offer) }
     }
 
     /// Its last problem noted, with its detail as the card shows it
@@ -309,6 +367,49 @@ impl State {
         }
         self.serial = serial;
         self.manifest = sha256.to_string();
+        Ok(())
+    }
+
+    /// Whether the person trusts the private list at `address` on this device.
+    pub fn trusts(&self, address: &str) -> bool {
+        self.private(address).is_some()
+    }
+
+    /// The private list at `address`, when this device trusts it.
+    pub fn private(&self, address: &str) -> Option<&PrivateList> {
+        let address = address.trim();
+        self.lists.iter().find(|l| l.address == address)
+    }
+
+    /// The private list at `address` trusted on this device from `now` on,
+    /// once (trusting it again changes nothing).
+    pub fn trust(&mut self, address: &str, now: i64) {
+        let address = address.trim();
+        if !address.is_empty() && !self.trusts(address) {
+            self.lists.push(PrivateList { address: address.to_string(), trusted: now, ..PrivateList::default() });
+        }
+    }
+
+    /// A manifest of the list `list` taken: the repository's (`""`) as
+    /// `accept` says; a private list's against its own serial alone, never
+    /// `LOWEST_SERIAL` (which binds the repository's list) nor another
+    /// list's: refused below the last accepted from it, or when another
+    /// manifest comes under that serial; and refused when the list is not
+    /// trusted here.
+    pub fn accept_from(&mut self, list: &str, serial: u64, sha256: &str) -> Result<(), String> {
+        let list = list.trim();
+        if list.is_empty() {
+            return self.accept(serial, sha256);
+        }
+        let Some(record) = self.lists.iter_mut().find(|l| l.address == list) else { return Err("the list's origin: an address this device has not been told to trust".into()) };
+        if serial < record.serial {
+            return Err(format!("an older manifest (serial {serial}, {} at least)", record.serial));
+        }
+        if serial == record.serial && !record.manifest.is_empty() && record.manifest != sha256 {
+            return Err(format!("another manifest under serial {serial}"));
+        }
+        record.serial = serial;
+        record.manifest = sha256.to_string();
         Ok(())
     }
 }
@@ -719,6 +820,59 @@ mod tests {
         forget_memo(id).unwrap();
         forget_memo(id).unwrap();
         assert_eq!(memo(id), None);
+    }
+
+    /// A private list's serial is its own: a list at serial 1 is taken
+    /// whatever `LOWEST_SERIAL` is, never compared with the repository's or
+    /// another list's, an older one or another under the same serial
+    /// refused; a list not trusted here is refused; the record keeps the
+    /// lists and each extension's list, and one without them (an older
+    /// Sioul's) reads as the repository's alone.
+    #[test]
+    fn a_private_list_keeps_a_serial_of_its_own() {
+        let shop = "https://shop.example.org/sioul/0123456789abcdef0123456789abcdef/manifest.toml";
+        let studio = "https://studio.example.org/list.toml";
+        let mut state = State::default();
+        assert!(state.accept_from(shop, 1, "a").is_err(), "not trusted here: refused");
+        state.trust(shop, 1_795_000_000);
+        state.trust(&format!(" {shop} "), 1_795_000_100);
+        assert_eq!(state.lists.len(), 1, "trusted once");
+        assert_eq!(state.lists[0].trusted, 1_795_000_000);
+        assert!(super::super::LOWEST_SERIAL > 1, "the floor binds the repository's list: this test means something");
+        assert!(state.accept_from(shop, 1, "a").is_ok(), "serial 1 taken, whatever the floor");
+        assert!(state.accept_from(shop, 1, "a").is_ok(), "the same one again");
+        assert!(state.accept_from(shop, 1, "b").is_err(), "another under the same serial");
+        assert!(state.accept_from(shop, 2, "c").is_ok());
+        assert!(state.accept_from(shop, 1, "a").is_err(), "an older one");
+        state.trust(studio, 1_795_000_200);
+        assert!(state.accept_from(studio, 1, "d").is_ok(), "another list's serial is its own");
+        assert_eq!(state.serial, 0, "the repository's serial untouched");
+        assert!(state.accept_from("", super::super::LOWEST_SERIAL - 1, "e").is_err(), "the repository's list keeps its floor");
+        // Each extension remembers its list; the record round-trips.
+        let offer = crate::extensions::manifest::parse(crate::extensions::manifest::SAMPLE).unwrap().offers.remove(0);
+        state.extensions.push(Installed::from_list(offer.clone(), &format!("{shop} ")));
+        let text = toml::to_string(&state).unwrap();
+        let back: State = toml::from_str(&text).unwrap();
+        assert_eq!(back, state);
+        assert_eq!(back.get("timetable").unwrap().list, shop);
+        assert_eq!(back.private(shop).unwrap().serial, 2);
+        // A record of an older Sioul: no lists, every extension the repository's.
+        let older: State = toml::from_str(&toml::to_string(&State { extensions: vec![Installed::new(offer)], ..State::default() }).unwrap()).unwrap();
+        assert!(older.lists.is_empty() && older.extensions[0].list.is_empty());
+    }
+
+    /// A private list that stops answering is said after `SILENT_DAYS`, from
+    /// its last answer (or from when it was trusted), never before it was asked again.
+    #[test]
+    fn a_silent_list_is_said_after_two_weeks() {
+        let day = 86_400;
+        let list = PrivateList { address: "https://shop.example.org/l.toml".into(), trusted: 0, answered: 100 * day, checked: 101 * day, ..PrivateList::default() };
+        assert_eq!(list.silent_since(110 * day), None, "ten days");
+        assert_eq!(list.silent_since(114 * day), Some(100 * day));
+        let answered_now = PrivateList { checked: 100 * day, ..list.clone() };
+        assert_eq!(answered_now.silent_since(200 * day), None, "not asked since its answer");
+        let never = PrivateList { address: "x".into(), trusted: 10 * day, checked: 30 * day, ..PrivateList::default() };
+        assert_eq!(never.silent_since(30 * day), Some(10 * day), "never answered since it was trusted");
     }
 
     /// What an extension's invoices left on this device is kept, and read

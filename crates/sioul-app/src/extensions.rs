@@ -56,7 +56,7 @@ use cxx_qt_lib::QString;
 use serde_json::{Value, json};
 use sioul_core::extensions::manifest::{CredField, FieldWords, Grants, Manifest, Offer};
 use sioul_core::extensions::tasks as listed_tasks;
-use sioul_core::extensions::{cards, door, origin};
+use sioul_core::extensions::{cards, door, lists, origin};
 use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, InvoiceItem, InvoiceSet, ProblemKind, RefreshReply, SignInReply};
 use sioul_core::extensions::state::{self, Brought, BroughtInvoices, BroughtMoney, BroughtSet, BroughtTasks, Installed, State};
 use sioul_sync::extensions::{self as store, Asked, Call, Real, SignInPage, engine::Outcome};
@@ -80,6 +80,25 @@ struct Listed {
 }
 
 static LISTED: Mutex<Option<Listed>> = Mutex::new(None);
+/// The private lists last read here, by their addresses (`State::lists`,
+/// docs/extensions.md, "Private lists"): each read from its own origin,
+/// its offers that stand alone kept (`lists::standing`).
+static PRIVATE: Mutex<BTreeMap<String, Listed>> = Mutex::new(BTreeMap::new());
+/// A private list's address pasted on the page and read before it is
+/// trusted, for the person to see where it comes from and what it offers.
+static PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
+
+/// A pasted list, as read before it is trusted (`preview_list`).
+#[derive(Debug, Clone, Default)]
+struct Preview {
+    address: String,
+    /// Being read now.
+    reading: bool,
+    /// The names of what it offers, in Sioul's language.
+    names: Vec<String>,
+    /// Why it cannot be trusted, a message's key; none when it read.
+    problem: Option<&'static str>,
+}
 /// The extensions running now, by id: never two calls of one at once.
 static RUNNING: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 /// The extensions refreshed since this process started ("when Sioul starts").
@@ -1260,15 +1279,34 @@ fn page_json() -> String {
     let listed = listed.as_ref().and_then(|l| l.as_ref());
     let mut offers: Vec<Value> = Vec::new();
     let mut seen = BTreeSet::new();
+    // Each card says where it comes from once a private list is trusted here (its version line).
+    let said_from = !state.lists.is_empty();
+    let from = |mut offer: Value, list: &str| {
+        if said_from {
+            let line = format!("{} {}", offer["versionLine"].as_str().unwrap_or(""), from_words(list));
+            offer["versionLine"] = Value::String(line);
+        }
+        offer["from"] = Value::String(list.to_string());
+        offer
+    };
     if let Some(manifest) = listed.and_then(|l| l.manifest.as_ref()) {
-        for offer in &manifest.offers {
+        // An entry whose id is installed here from a private list waits: that one shows.
+        for offer in manifest.offers.iter().filter(|o| lists::waits_for(&state, &o.id).is_none()) {
             seen.insert(offer.id.clone());
-            offers.push(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving), running.contains(&offer.id), &calendars, &books, &lists, &cards));
+            offers.push(from(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving), running.contains(&offer.id), &calendars, &books, &lists, &cards), ""));
+        }
+    }
+    // Then each private list's offers that stand, in the order the lists were trusted.
+    let private: Vec<(String, Vec<Offer>)> = PRIVATE.lock().map(|p| state.lists.iter().filter_map(|l| Some((l.address.clone(), p.get(&l.address)?.manifest.as_ref()?.offers.clone()))).collect()).unwrap_or_default();
+    for (list, listed_offers) in &private {
+        for offer in listed_offers.iter().filter(|o| !seen.contains(&o.id)) {
+            seen.insert(offer.id.clone());
+            offers.push(from(offer_json(offer, state.get(&offer.id).filter(|i| !i.leaving && i.list == *list), running.contains(&offer.id), &calendars, &books, &lists, &cards), list));
         }
     }
     // Those removed here are gone from the page, even while their sign-in is still to forget.
     for installed in state.extensions.iter().filter(|i| !seen.contains(&i.offer.id) && !i.leaving) {
-        offers.push(offer_json(&installed.offer, Some(installed), running.contains(&installed.offer.id), &calendars, &books, &lists, &cards));
+        offers.push(from(offer_json(&installed.offer, Some(installed), running.contains(&installed.offer.id), &calendars, &books, &lists, &cards), &installed.list));
     }
     let address = listed.map(|l| l.address.clone()).unwrap_or_else(|| load_config().extensions.manifest_address().to_string());
     // An address other than the repository's, set on this device and not yet trusted here: asked once.
@@ -1276,7 +1314,8 @@ fn page_json() -> String {
     let untrusted = !origin::is_repository(&set) && set != state.source.trim();
     // The updates offered here, for "Update all" (two at least), and what those that ask for more ask.
     let manifest = listed.and_then(|l| l.manifest.as_ref());
-    let updates: Vec<(Offer, bool)> = state.extensions.iter().filter(|i| !i.leaving).filter_map(|i| update_of(i, manifest.and_then(|m| m.offers.iter().find(|o| o.id == i.offer.id)))).collect();
+    let private_offer = |i: &Installed| private.iter().find(|(list, _)| *list == i.list).and_then(|(_, offers)| offers.iter().find(|o| o.id == i.offer.id));
+    let updates: Vec<(Offer, bool)> = state.extensions.iter().filter(|i| !i.leaving).filter_map(|i| update_of(i, if i.list.is_empty() { manifest.and_then(|m| m.offers.iter().find(|o| o.id == i.offer.id)) } else { private_offer(i) })).collect();
     let asks: Vec<String> = offers.iter().filter(|o| o["waiting"].as_str().is_some_and(|w| !w.is_empty())).map(|o| format!("{}: {}", o["name"].as_str().unwrap_or(""), o["waiting"].as_str().unwrap_or(""))).collect();
     json!({
         "reading": READING.lock().map(|r| *r).unwrap_or(false),
@@ -1293,6 +1332,7 @@ fn page_json() -> String {
         "books": books.choices,
         "lists": lists.choices,
         "cards": cards.choices,
+        "private": private_json(&state),
     })
     .to_string()
 }
@@ -1875,6 +1915,8 @@ fn listed_now(qt: Option<&QtThread>, said: bool) {
             // A list that did not read leaves the last one shown, with why.
             *listed = Some(Listed { address, manifest: manifest.or(kept), problem });
         }
+        // Then each private list trusted here, apart (its own origin, its own serial).
+        read_private_lists();
         if let Ok(mut reading) = READING.lock() {
             *reading = false;
         }
@@ -1882,6 +1924,197 @@ fn listed_now(qt: Option<&QtThread>, said: bool) {
             show(qt);
         }
     }
+}
+
+/// Each private list set on this device and trusted here read from its own
+/// origin, in the order they were trusted (docs/extensions.md, "Private
+/// lists"): its offers whose ids another list holds, or whose files are on
+/// another host, left out (`lists::standing`, said in the terminal), the
+/// rest taken as the repository's list is (`apply_from`). A list that does
+/// not read leaves its last offers shown, and its extensions running.
+fn read_private_lists() {
+    let set = load_config().extensions.private_lists;
+    let path = state::path();
+    let trusted: Vec<String> = state::load(&path).lists.iter().map(|l| l.address.clone()).filter(|a| set.contains(a)).collect();
+    if let Ok(mut private) = PRIVATE.lock() {
+        private.retain(|address, _| trusted.contains(address));
+    }
+    let mut earlier: Vec<(String, String)> = Vec::new();
+    for address in trusted {
+        let _ = state::change(&path, |s| {
+            if let Some(l) = s.lists.iter_mut().find(|l| l.address == address) {
+                l.checked = now();
+            }
+        });
+        let host = lists::host_of(&address);
+        let read = store::read_manifest(&address, &address).and_then(|manifest| {
+            let current = state::load(&path);
+            let (stand, left_out) = lists::standing(&address, &manifest.offers, &claimed_ids(&current), &earlier, &current);
+            for (id, why) in &left_out {
+                eprintln!("sioul: extensions: the private list of {host}: left out: {id}: {why}");
+            }
+            let kept = Manifest { offers: stand.into_iter().cloned().collect(), ..manifest.clone() };
+            apply_from(&kept, &address, &address).map(|_| kept)
+        });
+        let (manifest, problem) = match read {
+            Ok(manifest) => {
+                earlier.extend(manifest.offers.iter().map(|o| (o.id.clone(), address.clone())));
+                (Some(manifest), None)
+            }
+            Err(problem) => {
+                eprintln!("sioul: extensions: the private list of {host}: {problem}");
+                (None, Some(problem))
+            }
+        };
+        if let Ok(mut private) = PRIVATE.lock() {
+            let kept = private.remove(&address).and_then(|l| l.manifest);
+            if let Some(kept) = &kept
+                && manifest.is_none()
+            {
+                earlier.extend(kept.offers.iter().map(|o| (o.id.clone(), address.clone())));
+            }
+            private.insert(address.clone(), Listed { address: address.clone(), manifest: manifest.or(kept), problem });
+        }
+    }
+}
+
+/// "Read the list" under a pasted address: the list read from there for
+/// this look alone (nothing taken, nothing kept but what the page shows),
+/// off the window's thread; the page then says where it comes from, what it
+/// offers and what trusting it means. An address that cannot be a private
+/// list is said at once, nothing fetched.
+pub(crate) fn preview_list(qt: &QtThread, address: &str) {
+    let address = address.trim().to_string();
+    let refused = lists::refused(&address).map(|why| match why {
+        "repository" => "extensions-private-refused-repository",
+        "empty" => "extensions-private-refused-empty",
+        _ => "extensions-private-refused-https",
+    });
+    if let Ok(mut preview) = PREVIEW.lock() {
+        *preview = Some(Preview { address: address.clone(), reading: refused.is_none(), names: Vec::new(), problem: refused });
+    }
+    show(qt);
+    if refused.is_some() {
+        return;
+    }
+    let qt = qt.clone();
+    crate::spawn_named("extensions", move || {
+        let fr = french();
+        let read = store::read_manifest(&address, &address);
+        if let Err(problem) = &read {
+            eprintln!("sioul: extensions: a pasted list: {problem}");
+        }
+        if let Ok(mut preview) = PREVIEW.lock()
+            && preview.as_ref().is_some_and(|p| p.address == address)
+        {
+            *preview = Some(match read {
+                Ok(manifest) => Preview { address: address.clone(), reading: false, names: manifest.offers.iter().map(|o| o.name.said(fr).to_string()).collect(), problem: None },
+                Err(_) => Preview { address: address.clone(), reading: false, names: Vec::new(), problem: Some("extensions-private-unread") },
+            });
+        }
+        show(&qt);
+    });
+}
+
+/// "Cancel" under a pasted list: nothing kept of it.
+pub(crate) fn cancel_preview(qt: &QtThread) {
+    if let Ok(mut preview) = PREVIEW.lock() {
+        *preview = None;
+    }
+    show(qt);
+}
+
+/// "Trust this list": the private list at `shown` (the one the page showed,
+/// read, or set on this device and not yet trusted here) trusted on this
+/// device from now on and set in its settings (`[extensions]
+/// private_lists`, this device's own), then every list read at once.
+pub(crate) fn trust_list(qt: &QtThread, shown: &str) {
+    let shown = shown.trim().to_string();
+    let previewed = PREVIEW.lock().ok().and_then(|p| p.clone()).is_some_and(|p| p.address == shown && p.problem.is_none() && !p.reading);
+    let set = load_config().extensions.private_lists.contains(&shown);
+    if (!previewed && !set) || lists::refused(&shown).is_some() {
+        show(qt);
+        return;
+    }
+    let trusted = state::change(&state::path(), |state| state.trust(&shown, now())).and_then(|_| sioul_core::config::add_extension_list(&crate::backend::config_path(), &shown));
+    if let Err(problem) = trusted {
+        eprintln!("sioul: extensions: a private list could not be noted as trusted: {problem}");
+        crate::backend::set_status(qt, say("extensions-trust-not-kept", &[]));
+        show(qt);
+        return;
+    }
+    if let Ok(mut preview) = PREVIEW.lock() {
+        *preview = None;
+    }
+    crate::backend::set_status(qt, say("extensions-private-trusted", &[("host", lists::host_of(&shown))]));
+    read_list(Some(qt.clone()), false);
+}
+
+/// "Forget this list": its extensions removed from this device as Remove
+/// does with their lessons kept (their contacts and appointments stay), the
+/// list no longer trusted here nor set in this device's settings.
+pub(crate) fn forget_list(qt: &QtThread, address: &str) {
+    let address = address.trim().to_string();
+    let ids: Vec<String> = state::load(&state::path()).extensions.iter().filter(|i| i.list == address && !i.leaving).map(|i| i.offer.id.clone()).collect();
+    for id in &ids {
+        remove(qt, id, true);
+    }
+    let forgotten = state::change(&state::path(), |state| state.lists.retain(|l| l.address != address)).and_then(|_| sioul_core::config::forget_extension_list(&crate::backend::config_path(), &address));
+    if let Err(problem) = forgotten {
+        eprintln!("sioul: extensions: a private list could not be forgotten: {problem}");
+    }
+    if let Ok(mut private) = PRIVATE.lock() {
+        private.remove(&address);
+    }
+    crate::backend::set_status(qt, say("extensions-private-forgotten", &[("host", lists::host_of(&address))]));
+    show(qt);
+}
+
+/// The private lists as the page shows them: each trusted here with one
+/// line (when it was read and what it offers, why it did not read, or that
+/// it has been silent for two weeks); each set on this device and not yet
+/// trusted, with the question; and a pasted one being looked at.
+fn private_json(state: &State) -> Value {
+    let set = load_config().extensions.private_lists;
+    let private = PRIVATE.lock().map(|p| p.iter().map(|(a, l)| (a.clone(), (l.manifest.as_ref().map(|m| m.offers.len()), l.problem.is_some()))).collect::<BTreeMap<_, _>>()).unwrap_or_default();
+    let at = now();
+    let trusted: Vec<Value> = state
+        .lists
+        .iter()
+        .filter(|l| set.contains(&l.address))
+        .map(|l| {
+            let host = lists::host_of(&l.address);
+            let (offers, failed) = private.get(&l.address).cloned().unwrap_or((None, false));
+            let (line, warn) = if let Some(since) = l.silent_since(at) {
+                (say("extensions-private-silent", &[("host", host.clone()), ("when", when(since))]), true)
+            } else if failed {
+                (say("extensions-private-problem", &[("host", host.clone())]), true)
+            } else if l.answered == 0 {
+                (say("extensions-private-never", &[("host", host.clone())]), false)
+            } else {
+                (say("extensions-private-read-on", &[("host", host.clone()), ("when", when(l.answered)), ("count", offers.unwrap_or(0).to_string())]), false)
+            };
+            json!({ "address": l.address, "host": host, "line": line, "warn": warn })
+        })
+        .collect();
+    let asked: Vec<Value> = set.iter().filter(|a| !state.trusts(a) && lists::refused(a).is_none()).map(|a| json!({ "address": a, "line": say("extensions-private-trust-ask", &[("address", a.clone())]) })).collect();
+    let preview = PREVIEW.lock().ok().and_then(|p| p.clone());
+    let preview = preview.map(|p| {
+        let host = lists::host_of(&p.address);
+        let line = match (p.reading, p.problem) {
+            (true, _) => say("extensions-reading", &[]),
+            (false, Some(problem)) => say(problem, &[]),
+            (false, None) => format!("{} {}", say("extensions-private-offers", &[("host", host.clone()), ("count", p.names.len().to_string()), ("names", p.names.join(", "))]), say("extensions-private-means", &[("host", host)])),
+        };
+        json!({ "address": p.address, "line": line, "reading": p.reading, "trustable": !p.reading && p.problem.is_none(), "warn": p.problem.is_some() })
+    });
+    json!({ "trusted": trusted, "asked": asked, "preview": preview.unwrap_or(Value::Null) })
+}
+
+/// Where an extension comes from, as its card's version line ends when this
+/// device trusts a private list: Sioul's public list, or a private list's host.
+fn from_words(list: &str) -> String {
+    if list.is_empty() { say("extension-from-public", &[]) } else { say("extension-from-private", &[("host", lists::host_of(list))]) }
 }
 
 /// What a manifest read from its origin changes in this device's record.
@@ -1931,8 +2164,14 @@ fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
 /// the manifest no longer offers is dropped; and nothing is fetched for an
 /// extension disabled here (M4): it takes its update when enabled again.
 fn plan(state: &State, manifest: &Manifest) -> Plan {
+    plan_of(state, manifest, "")
+}
+
+/// `plan` for the extensions enabled from the list `list` alone ("" the
+/// repository's): another list's are neither withdrawn nor updated by it.
+fn plan_of(state: &State, manifest: &Manifest, list: &str) -> Plan {
     let mut plan = Plan::default();
-    for installed in state.extensions.iter().filter(|i| !i.leaving) {
+    for installed in state.extensions.iter().filter(|i| !i.leaving && i.list == list) {
         let id = &installed.offer.id;
         let Some(offer) = manifest.offers.iter().find(|o| o.id == *id) else {
             if installed.enabled || installed.problem.as_deref() != Some("withdrawn") || installed.waiting.is_some() {
@@ -1984,13 +2223,24 @@ struct Applied {
 /// more, else set waiting for the person's yes. Files are downloaded outside
 /// the state's lock.
 fn apply(manifest: &Manifest, address: &str) -> Result<Applied, String> {
+    apply_from(manifest, address, "")
+}
+
+/// `apply` for the list `list` ("" the repository's, else a private list's
+/// address): its own serial (`State::accept_from`), and only the extensions
+/// enabled from it.
+fn apply_from(manifest: &Manifest, address: &str, list: &str) -> Result<Applied, String> {
     let path = state::path();
     state::change(&path, |state| {
-        state.accept(manifest.serial, &manifest.sha256)?;
-        state.checked = now();
+        state.accept_from(list, manifest.serial, &manifest.sha256)?;
+        let at = now();
+        match state.lists.iter_mut().find(|l| !list.is_empty() && l.address == list) {
+            Some(private) => private.answered = at,
+            None => state.checked = at,
+        }
         Ok::<(), String>(())
     })??;
-    let plan = plan(&state::load(&path), manifest);
+    let plan = plan_of(&state::load(&path), manifest, list);
     let mut taken = Vec::new();
     for offer in &plan.taken {
         let installed = state::load(&path).get(&offer.id).map(|i| i.offer.clone());
@@ -2056,11 +2306,50 @@ fn apply(manifest: &Manifest, address: &str) -> Result<Applied, String> {
     Ok(Applied { taken: updated, waiting: plan.waiting.len() })
 }
 
-/// The offer of `id` in the manifest last read.
+/// The offer of `id` in the lists last read, with the address its file is
+/// fetched from beside.
 fn offered(id: &str) -> Option<(Offer, String)> {
-    let listed = LISTED.lock().ok()?;
-    let listed = listed.as_ref()?;
-    Some((listed.manifest.as_ref()?.offers.iter().find(|o| o.id == id)?.clone(), listed.address.clone()))
+    offered_in(id).map(|(offer, address, _)| (offer, address))
+}
+
+/// The offer of `id` in the lists last read: the repository's, unless that
+/// id is installed here from a private list (then it waits: `lists::waits_for`);
+/// else the private list whose offers hold it (ids are unique across lists).
+/// With the address its file is fetched from beside, and its list's address
+/// ("" the repository's).
+fn offered_in(id: &str) -> Option<(Offer, String, String)> {
+    let state = state::load(&state::path());
+    if lists::waits_for(&state, id).is_none() {
+        let main = LISTED.lock().ok().and_then(|l| {
+            let l = l.as_ref()?;
+            Some((l.manifest.as_ref()?.offers.iter().find(|o| o.id == id)?.clone(), l.address.clone()))
+        });
+        if let Some((offer, address)) = main {
+            return Some((offer, address, String::new()));
+        }
+    }
+    let private = PRIVATE.lock().ok()?;
+    state.lists.iter().find_map(|list| {
+        let offer = private.get(&list.address)?.manifest.as_ref()?.offers.iter().find(|o| o.id == id)?.clone();
+        Some((offer, list.address.clone(), list.address.clone()))
+    })
+}
+
+/// The offer of `id` in the list it was enabled from (`Installed::list`), as
+/// last read here: the repository's, or that private list's.
+fn listed_in(list: &str, id: &str) -> Option<Offer> {
+    let manifest_offer = |listed: &Listed| listed.manifest.as_ref().and_then(|m| m.offers.iter().find(|o| o.id == id).cloned());
+    if list.is_empty() {
+        return LISTED.lock().ok().and_then(|l| l.as_ref().and_then(manifest_offer));
+    }
+    PRIVATE.lock().ok().and_then(|p| p.get(list).and_then(manifest_offer))
+}
+
+/// The ids the repository's list last read offers, less those installed here
+/// from a private list (their entry waits): what a private list may not offer.
+fn claimed_ids(state: &State) -> BTreeSet<String> {
+    let ids: BTreeSet<String> = LISTED.lock().ok().and_then(|l| l.as_ref().and_then(|l| l.manifest.as_ref()).map(|m| m.offers.iter().map(|o| o.id.clone()).collect())).unwrap_or_default();
+    ids.into_iter().filter(|id| lists::waits_for(state, id).is_none()).collect()
 }
 
 // ---------------------------------------------------------------- the person's acts
@@ -2091,14 +2380,15 @@ pub(crate) fn enable(qt: &QtThread, id: &str) {
                 recorded
             }
             _ if withdrawn => Err(say("extension-not-listed", &[])),
-            _ => match offered(&id) {
+            _ => match offered_in(&id) {
                 None => Err(say("extension-not-listed", &[])),
-                Some((offer, _)) if !offer.usable() => Err(say("extension-needs-newer-sioul", &[])),
-                Some((offer, address)) => store::install(&address, &offer).and_then(|_| {
+                Some((offer, ..)) if !offer.usable() => Err(say("extension-needs-newer-sioul", &[])),
+                Some((offer, address, list)) => store::install(&address, &offer).and_then(|_| {
                     let (recorded, token) = enabled_after_move(moving(), begin_move, || {
                         state::change(&state::path(), |s| {
                             s.extensions.retain(|i| i.offer.id != offer.id);
-                            s.extensions.push(Installed::new(offer.clone()));
+                            // Its list noted: its updates and its withdrawal come from there alone.
+                            s.extensions.push(Installed::from_list(offer.clone(), &list));
                         })
                     });
                     handed = token;
@@ -2644,10 +2934,10 @@ fn update_of(installed: &Installed, listed: Option<&Offer>) -> Option<(Offer, bo
     (listed.usable() && newer && !listed.grants().asks_more_than(&installed.offer.grants())).then(|| (listed.clone(), false))
 }
 
-/// `update_of` against the manifest last read (`LISTED`, taken here: never
-/// while it is held).
+/// `update_of` against the list it was enabled from, as last read
+/// (`LISTED` or `PRIVATE`, taken here: never while it is held).
 fn update_here(installed: &Installed) -> Option<(Offer, bool)> {
-    let listed = offered(&installed.offer.id).map(|(offer, _)| offer);
+    let listed = listed_in(&installed.list, &installed.offer.id);
     update_of(installed, listed.as_ref())
 }
 
@@ -2680,7 +2970,8 @@ fn take_update(id: &str, waiting: bool) -> Option<Result<String, String>> {
     if waits != waiting {
         return None;
     }
-    let address = load_config().extensions.manifest_address().to_string();
+    // Its file fetched beside the list it was enabled from.
+    let address = if installed.list.is_empty() { load_config().extensions.manifest_address().to_string() } else { installed.list.clone() };
     match store::install(&address, &offer) {
         Ok(_) => {
             // Taken only over the version the update started from: a list read meanwhile
@@ -4074,6 +4365,31 @@ mod tests {
         gone.extensions[1].problem = Some("withdrawn".into());
         assert!(plan(&gone, &after).withdrawn.is_empty());
         assert_eq!(plan(&gone, &before).listed_again, vec!["b".to_string()]);
+    }
+
+    /// Private lists: a list withdraws and updates only the extensions
+    /// enabled from it. The repository's list, which does not hold an
+    /// extension of a private list, never stops it; the private list that no
+    /// longer holds it does; an update comes from its own list alone.
+    #[test]
+    fn a_list_withdraws_and_updates_its_own_extensions_alone() {
+        let shop = "https://shop.example.org/sioul/0123456789abcdef0123456789abcdef/manifest.toml";
+        let public = manifest_of(&[("a", "1", &["api.example.org"], None)]);
+        let private = manifest_of(&[("gifts", "2", &["shop.example.org"], None)]);
+        let mut state = State { extensions: vec![Installed::new(public.offers[0].clone()), Installed::from_list(private.offers[0].clone(), shop)], ..State::default() };
+        state.trust(shop, 1_795_000_000);
+        let planned = plan(&state, &public);
+        assert!(planned.withdrawn.is_empty(), "the repository's list never withdraws a private list's extension: {planned:?}");
+        let planned = plan_of(&state, &manifest_of(&[]), shop);
+        assert_eq!(planned.withdrawn, vec!["gifts".to_string()], "its own list withdraws it");
+        let planned = plan_of(&state, &private, shop);
+        assert!(planned.withdrawn.is_empty(), "the public extension is not this list's: {planned:?}");
+        let mut newer = manifest_of(&[("gifts", "3", &["shop.example.org"], None)]);
+        newer.offers[0].version = "2".into();
+        assert_eq!(plan_of(&state, &newer, shop).taken.len(), 1, "its update comes from its list");
+        assert!(plan(&state, &newer).taken.is_empty(), "never from another list, whatever id it holds");
+        // The update offered on its card is its own list's.
+        assert_eq!(update_of(&state.extensions[1], Some(&newer.offers[0])).map(|(o, _)| o.version), Some("2".to_string()));
     }
 
     /// M3, M4: never an older version; a waiting update the manifest no

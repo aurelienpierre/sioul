@@ -725,6 +725,11 @@ enum Act {
     /// A card of the chosen book found to be them, someone's who reaches the
     /// person in a special way: bound, its mark alone written (an index of `Found::candidates`).
     MarkAlone(usize),
+    /// The card of one of the person's former ids (`Person::also`, a record
+    /// the service merged into theirs): it follows them, their mark written
+    /// beside the old; `true` when it is someone's who reaches the person in
+    /// a special way (the mark alone, as `MarkAlone`).
+    Moved(PathBuf, bool),
     /// A new card, its file, its text and what this device notes of it.
     Make(PathBuf, String, Note),
     /// The file their new card would take holds another card.
@@ -773,6 +778,7 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
     let sharing = Sharing::of(&set.people, region);
     let mut noted = load_noted(extension);
     let mut taken = BTreeSet::new();
+    let mut moved: BTreeSet<PathBuf> = BTreeSet::new();
     let mut acts: Vec<(String, String, Act)> = Vec::with_capacity(set.people.len());
     for person in &set.people {
         let mark = super::person_mark(extension, &set.id, &person.id);
@@ -793,6 +799,10 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
             } else {
                 Act::Update(there.path.clone())
             }
+        } else if let Some(there) = person.also.iter().map(|old| super::person_mark(extension, &set.id, old)).filter_map(|old| found.held.get(&old)).find(|h| !moved.contains(&h.path)) {
+            // A record the service merged into this person's: its card follows them, never a second one.
+            moved.insert(there.path.clone());
+            if !there.writable { Act::Left } else { Act::Moved(there.path.clone(), there.special && !there.made) }
         } else if let Some(at) = pick(&found, &taken, person, region, &sharing) {
             taken.insert(at);
             if found.candidates[at].special { Act::MarkAlone(at) } else { Act::Bind(at) }
@@ -818,7 +828,7 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
         let card = match &act {
             Act::Unchanged | Act::Left | Act::Recognised => found.held.get(&mark).map(|h| h.path.clone()),
             Act::MarkAlone(at) | Act::Bind(at) => Some(found.candidates[*at].path.clone()),
-            Act::Make(path, ..) | Act::Update(path) => Some(path.clone()),
+            Act::Make(path, ..) | Act::Update(path) | Act::Moved(path, _) => Some(path.clone()),
             Act::Clash | Act::LetGo => None,
         };
         done.cards.extend(card.map(|c| (mark.clone(), c)));
@@ -872,6 +882,23 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
                     }
                 }
                 continue;
+            }
+            // The new mark written beside the old one, then the card completed as an update
+            // (it was held already: not counted as bound again).
+            Act::Moved(path, alone) => {
+                let marked = crate::files::read_to_string(&path).ok().and_then(|text| with_mark_alone(&text, &mark)).ok_or_else(|| "a card that does not read".to_string()).and_then(|text| vdir::write_item(&path, &text));
+                match marked {
+                    Ok(()) if alone => {
+                        done.recognised += 1;
+                        continue;
+                    }
+                    Ok(()) => (path, false),
+                    Err(why) => {
+                        eprintln!("sioul: extensions: {extension}: a merged person's card not moved: {why}");
+                        done.refused += 1;
+                        continue;
+                    }
+                }
             }
             Act::Update(path) => (path, false),
             Act::Bind(at) => (found.candidates[at].path.clone(), true),
@@ -1130,6 +1157,32 @@ mod tests {
     /// The file of the card the door made for a person.
     fn made_at(book: &vdir::Collection, extension: &str, id: &str) -> PathBuf {
         book.dir.join(card_file(&person_mark(extension, "clients", id)))
+    }
+
+    /// A record the service merged into another (`also`): the card made for
+    /// the former id follows the person it was merged into, their mark
+    /// written beside the old, and no second card is made; the next refresh
+    /// finds it by the new mark and writes nothing.
+    #[test]
+    fn a_merged_person_s_card_follows_them_and_no_second_one_is_made() {
+        const EXT: &str = "cards-merged";
+        forget(EXT);
+        let book = book("Cards merged");
+        let before = set(json!([{ "id": "13", "name": "Marie Exemple", "emails": ["marie@example.org"] }]));
+        assert_eq!(take(EXT, &before, &book, fr(), &plain()).unwrap().made, 1);
+        let old = made_at(&book, EXT, "13");
+        // The site merged record 13 into record 40: only 40 is handed back, 13 among its former ids.
+        let after = set(json!([{ "id": "40", "name": "Marie Exemple", "emails": ["marie@example.org"], "phones": ["+33 6 12 34 56 78"], "also": ["13"] }]));
+        let done = take(EXT, &after, &book, fr(), &plain()).unwrap();
+        assert_eq!((done.made, done.refused), (0, 0), "no second card: {done:?}");
+        assert_eq!(cards(&book.dir).len(), 1);
+        let text = text_at(&old);
+        assert!(text.contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "40"))), "the new mark beside the old:\n{text}");
+        assert!(text.contains("+33 6 12 34 56 78"), "completed as an update:\n{text}");
+        assert_eq!(done.cards.iter().find(|(m, _)| *m == person_mark(EXT, "clients", "40")).map(|(_, p)| p.clone()), Some(old.clone()));
+        let again = take(EXT, &after, &book, fr(), &plain()).unwrap();
+        assert_eq!((again.made, again.updated, again.unchanged), (0, 0, 1), "found by its new mark");
+        forget(EXT);
     }
 
     /// A new card carries every field, written by Sioul (the extension's own

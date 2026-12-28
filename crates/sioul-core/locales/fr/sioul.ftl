@@ -4737,7 +4737,7 @@ settings-about-extensions = Des programmes à part de Sioul qui apportent un age
 settings-about-ai = Ce que les agents d’IA peuvent lire et changer : chaque type de chose, chaque projet, personne et client, et les protections.
 settings-about-features = Les parties de Sioul que vous utilisez : chacune affichée, ou cachée et silencieuse, ses données gardées.
 # Paramètres ▸ Extensions (docs/extensions.md) : des programmes à part de Sioul, isolés, qui apportent un agenda.
-extensions-intro = Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur la plateforme d’un établissement. Chacune tourne à part, avec seulement ce que sa liste lui donne, et écrit dans un de vos calendriers ou carnets d’adresses, que vous choisissez, ce qu’elle écrit marqué comme le sien. Sa liste ne vient que du dépôt des extensions de Sioul, par une connexion dont le certificat est vérifié, et chaque fichier doit lui correspondre : Sioul refuse tout le reste.
+extensions-intro = Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur la plateforme d’un établissement. Chacune tourne à part, avec seulement ce que sa liste lui donne, et écrit dans un de vos calendriers ou carnets d’adresses, que vous choisissez, ce qu’elle écrit marqué comme le sien. Sa liste vient du dépôt des extensions de Sioul, ou d’une liste privée que vous avez approuvée sur cet appareil, par une connexion dont le certificat est vérifié, et chaque fichier doit lui correspondre : Sioul refuse tout le reste.
 extensions-reading = Lecture de la liste des extensions…
 extensions-none = Aucune extension n’est proposée pour l’instant.
 extensions-where = La liste est lue depuis { $address }, à l’ouverture de cette page et une fois par jour tant qu’une extension est activée.
@@ -4748,6 +4748,37 @@ extensions-list-origin = La liste des extensions n’a pas été lue : son adr
 extensions-trust-ask = Cet appareil est réglé pour lire la liste des extensions à { $address }, et non dans le dépôt de Sioul. Rien n’en est pris tant que vous ne lui faites pas confiance : qui contrôle cette adresse décide des extensions proposées ici, et de leurs fichiers.
 extensions-trust = Faire confiance à cette adresse
 extensions-trust-not-kept = L’adresse n’a pas pu être notée comme sûre sur cet appareil. Rien n’y a été lu.
+# Listes privées (docs/extensions.md, « Private lists ») : des listes d’extensions à côté de la liste publique de Sioul, chacune approuvée sur cet appareil.
+extensions-private-title = Listes privées
+extensions-private-add = Ajouter une liste privée…
+extensions-private-intro = Une liste privée propose des extensions qui ne sont pas dans la liste publique de Sioul. Collez l’adresse que vous a donnée la personne qui la publie.
+extensions-private-address = Adresse de la liste
+extensions-private-read = Lire la liste
+extensions-private-offers = { $count ->
+        [0] Cette liste vient de { $host }. Elle ne propose encore aucune extension.
+        [one] Cette liste vient de { $host }. Elle propose une extension : { $names }.
+       *[other] Cette liste vient de { $host }. Elle propose { $count } extensions : { $names }.
+    }
+extensions-private-means = Ne lui faites confiance que si vous savez qui la publie : rien ne la signe, et qui tient { $host } décide de ce qu’elle propose. Chacune de ses extensions tourne pourtant à part, ne parle qu’aux sites qu’elle nomme et attend votre accord avant d’en demander plus.
+extensions-private-trust = Faire confiance à cette liste
+extensions-private-trusted = La liste privée de { $host } est approuvée sur cet appareil.
+extensions-private-trust-ask = Cet appareil est réglé pour lire une liste privée d’extensions à { $address }. Rien n’en est pris tant que vous ne lui faites pas confiance.
+extensions-private-read-on = { $count ->
+        [one] { $host } : lue { $when }, une extension.
+       *[other] { $host } : lue { $when }, { $count } extensions.
+    }
+extensions-private-never = { $host } : pas encore lue.
+extensions-private-problem = La liste privée de { $host } n’a pas pu être lue. Ses extensions continuent de fonctionner.
+extensions-private-silent = La liste privée de { $host } ne répond plus depuis { $when }. Ses extensions continuent de fonctionner.
+extensions-private-forget = Oublier cette liste
+extensions-private-forget-ask = Les extensions de cette liste seront retirées de cet appareil. Vos contacts et vos rendez-vous restent.
+extensions-private-forgotten = La liste privée de { $host } est oubliée sur cet appareil.
+extensions-private-refused-repository = C’est la liste publique de Sioul : elle est déjà lue.
+extensions-private-refused-empty = Collez d’abord l’adresse de la liste.
+extensions-private-refused-https = Une liste privée ne se lit qu’à une adresse https simple.
+extensions-private-unread = Cette liste n’a pas pu être lue. Vérifiez son adresse.
+extension-from-public = Elle vient de la liste publique de Sioul.
+extension-from-private = Elle vient de la liste privée de { $host }.
 extension-brings-agenda = Elle apporte un agenda : ses évènements vont dans un de vos calendriers, que vous choisissez et pouvez partager.
 extension-sites = { $count ->
         [one] Elle parle à un site : { $sites }.

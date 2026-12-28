@@ -141,6 +141,7 @@ const SETTINGS: &[Setting] = &[
     row("mcp", How::Entry, "[mcp]\nspam = true\n"),
     row("extensions", How::Entry, "[extensions.calendars]\n\"planity/x\" = \"cloud/planity\"\n"),
     own("extensions.manifest", "[extensions]\nmanifest = \"/desk/manifest.toml\"\n", "[extensions]\nmanifest = \"/phone/manifest.toml\"\n"),
+    own("extensions.private_lists", "[extensions]\nprivate_lists = [\"https://a.example.org/l.toml\"]\n", "[extensions]\nprivate_lists = [\"https://b.example.org/l.toml\"]\n"),
     row("clients", How::Entry, "[clients]\nprotect = true\n"),
     // The optional features (docs/features.md): a key each, an offer each with its day.
     row("features", How::Entry, "[features]\nbudgets = false\n"),

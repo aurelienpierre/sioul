@@ -1678,6 +1678,17 @@ pub struct ExtensionSettings {
     /// This device's own (`CONFIG_LOCAL`).
     #[serde(default)]
     pub manifest: Option<String>,
+    /// The private lists this device reads beside the repository's
+    /// (`[extensions] private_lists = ["https://…"]`, docs/extensions.md, "Private
+    /// lists"): each the address of a list of extensions that the
+    /// repository's list does not hold, pasted by the person on Settings ▸
+    /// Extensions. Read only once the person said on this device that they
+    /// trust it (`extensions::state::State::lists`), from its own host alone,
+    /// each with a serial of its own. This device's own (`CONFIG_LOCAL`): each
+    /// device is given the address and trusts it apart. Read leniently: an
+    /// entry that is no text is passed over, never the configuration refused.
+    #[serde(default, deserialize_with = "extension_private_lists")]
+    pub private_lists: Vec<String>,
     /// The calendar each agenda an extension brings goes into
     /// (`[extensions.calendars]`, `"<extension>/<agenda>" = "<account>/<id>"`):
     /// a calendar of the person's own, chosen in Settings ▸ Extensions; an
@@ -1761,6 +1772,57 @@ pub fn set_extension_writes(path: &Path, id: &str, on: bool) -> Result<(), Strin
         } else {
             map.remove(id);
         }
+    })
+}
+
+/// `[extensions] private_lists`, its texts alone, trimmed, each once, in their order.
+fn extension_private_lists<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    let found: toml::Value = serde::Deserialize::deserialize(d)?;
+    let mut lists: Vec<String> = Vec::new();
+    for address in found.as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(str::trim).filter(|a| !a.is_empty()) {
+        if !lists.iter().any(|l| l == address) {
+            lists.push(address.to_string());
+        }
+    }
+    Ok(lists)
+}
+
+/// A private list's address added to this device's `[extensions] private_lists`
+/// (Settings ▸ Extensions, once the person trusted it), at the end, once.
+/// Under the file's lock.
+pub fn add_extension_list(path: &Path, address: &str) -> Result<(), String> {
+    edit_private_lists(path, |lists| {
+        let address = address.trim();
+        if !address.is_empty() && !lists.iter().any(|l| l.as_str().map(str::trim) == Some(address)) {
+            lists.push(address);
+        }
+    })
+}
+
+/// A private list's address taken out of this device's `[extensions] private_lists`
+/// ("Forget this list"). Under the file's lock.
+pub fn forget_extension_list(path: &Path, address: &str) -> Result<(), String> {
+    edit_private_lists(path, |lists| lists.retain(|l| l.as_str().map(str::trim) != Some(address.trim())))
+}
+
+/// `[extensions] private_lists` changed in place, under the file's lock; an empty one taken out.
+fn edit_private_lists(path: &Path, change: impl FnOnce(&mut Array)) -> Result<(), String> {
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        if !doc.contains_key("extensions") {
+            let mut table = Table::new();
+            table.set_implicit(true);
+            doc["extensions"] = Item::Table(table);
+        }
+        let extensions = doc["extensions"].as_table_mut().ok_or_else(|| format!("{}: extensions is not a table", path.display()))?;
+        let mut lists = extensions.get("private_lists").and_then(Item::as_array).cloned().unwrap_or_default();
+        change(&mut lists);
+        if lists.is_empty() {
+            extensions.remove("private_lists");
+        } else {
+            extensions.insert("private_lists", value(lists));
+        }
+        write_document(path, &doc)
     })
 }
 
@@ -5208,6 +5270,31 @@ reach = \"write\"
         assert_eq!(read().lists.len(), 1, "the other extension's list stays");
         forget_extension(&path, "other").unwrap();
         assert!(read().lists.is_empty());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A private list's address (`[extensions] private_lists`) is added once,
+    /// trimmed, beside the task lists' table of the same section, and
+    /// forgotten; a value that is no text is passed over.
+    #[test]
+    fn a_private_list_s_address_is_added_once_and_forgotten() {
+        let path = std::env::temp_dir().join(format!("sioul-extension-private-lists-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let read = || toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap_or_default()).unwrap().extensions;
+        set_extension_list(&path, "github", "assigned", "local/github").unwrap();
+        add_extension_list(&path, " https://shop.example.org/sioul/abc/manifest.toml ").unwrap();
+        add_extension_list(&path, "https://shop.example.org/sioul/abc/manifest.toml").unwrap();
+        add_extension_list(&path, "https://other.example.org/list.toml").unwrap();
+        let settings = read();
+        assert_eq!(settings.private_lists, vec!["https://shop.example.org/sioul/abc/manifest.toml".to_string(), "https://other.example.org/list.toml".to_string()], "once each, trimmed, in order");
+        assert_eq!(settings.lists.len(), 1, "the task lists' table stays");
+        forget_extension_list(&path, "https://shop.example.org/sioul/abc/manifest.toml").unwrap();
+        assert_eq!(read().private_lists, vec!["https://other.example.org/list.toml".to_string()]);
+        forget_extension_list(&path, "https://other.example.org/list.toml").unwrap();
+        assert!(read().private_lists.is_empty());
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("private_lists"), "an empty one taken out");
+        let lenient: Config = toml::from_str("[extensions]\nprivate_lists = [3, \" https://a.example.org/l.toml \", \"https://a.example.org/l.toml\"]\n").unwrap();
+        assert_eq!(lenient.extensions.private_lists, vec!["https://a.example.org/l.toml".to_string()]);
         let _ = std::fs::remove_file(&path);
     }
 

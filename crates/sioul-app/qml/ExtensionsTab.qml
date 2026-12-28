@@ -18,7 +18,9 @@
 // wants more.
 // At its foot, the list in use (its number, when it was read, its signature
 // checked), where it is read from, and Read the list again; Update all when
-// several updates wait, one question first when some ask for more.
+// several updates wait, one question first when some ask for more. Under it,
+// the private lists trusted on this device, each with Forget this list, and
+// Add a private list… (an address pasted, read for a look, then trusted).
 // Opening it reads the list (`extensionsPage`); the view comes back as
 // `sioul.extensions` (extensions.rs). A sign-in that needs a choice first (a
 // platform) asks it here (`extensionChoices`).
@@ -56,6 +58,12 @@ Item {
     // takes its place away, before it goes.
     readonly property var blank: ({ id: "", name: "", about: "", version: "", brings: "", sites: "", signIn: "", line: "", detail: "", unusable: "", problem: "", waiting: "",
             usable: false, installed: false, enabled: false, signedIn: false, needsSignIn: false, running: false, warn: false, agendas: [], sets: [], taskSets: [] })
+
+    // The private lists' part of the view (`extensions::private_json`): those trusted here, those set
+    // and not yet trusted, and a pasted one being looked at; the address being pasted, the list being forgotten.
+    readonly property var privateLists: tab.view.private || ({ trusted: [], asked: [], preview: null })
+    property bool pasting: false
+    property string forgetting: ""
 
     property string making: ""
     // The account it is made on.
@@ -795,6 +803,179 @@ Item {
             enabled: !tab.view.reading
             text: tab.sioul.text("extensions-read-list")
             onClicked: tab.sioul.extensionsReadList()
+        }
+
+        // Private lists (docs/extensions.md, "Private lists"): lists of extensions that Sioul's
+        // public list does not hold, each trusted on this device, read beside it.
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 14
+            text: tab.sioul.text("extensions-private-title")
+            textFormat: Text.PlainText
+            font.bold: true
+            color: tab.theme.text
+        }
+        Repeater {
+            model: (tab.privateLists.trusted || []).length
+
+            delegate: ColumnLayout {
+                id: privateList
+
+                required property int index
+                readonly property var modelData: (tab.privateLists.trusted || [])[privateList.index] || ({ address: "", line: "", warn: false })
+
+                objectName: "extensionsPrivate:" + privateList.modelData.address
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: privateList.modelData.line
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: privateList.modelData.warn ? tab.theme.warm : tab.theme.muted
+                }
+                // Forget: asked once in place, its extensions removed from this device.
+                Label {
+                    Layout.fillWidth: true
+                    visible: tab.forgetting === privateList.modelData.address
+                    text: tab.sioul.text("extensions-private-forget-ask")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: tab.theme.text
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Button {
+                        objectName: "extensionsPrivateForget:" + privateList.modelData.address
+                        visible: tab.forgetting !== privateList.modelData.address
+                        text: tab.sioul.text("extensions-private-forget")
+                        onClicked: tab.forgetting = privateList.modelData.address
+                    }
+                    Button {
+                        objectName: "extensionsPrivateForgetYes:" + privateList.modelData.address
+                        visible: tab.forgetting === privateList.modelData.address
+                        text: tab.sioul.text("extensions-private-forget")
+                        onClicked: {
+                            tab.forgetting = ""
+                            tab.sioul.extensionsListForget(privateList.modelData.address)
+                        }
+                    }
+                    Button {
+                        visible: tab.forgetting === privateList.modelData.address
+                        flat: true
+                        text: tab.sioul.text("ui-cancel")
+                        onClicked: tab.forgetting = ""
+                    }
+                }
+            }
+        }
+        // A list set on this device (in its settings) and not trusted here yet: asked once.
+        Repeater {
+            model: (tab.privateLists.asked || []).length
+
+            delegate: ColumnLayout {
+                id: askedList
+
+                required property int index
+                readonly property var modelData: (tab.privateLists.asked || [])[askedList.index] || ({ address: "", line: "" })
+
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: askedList.modelData.line
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: tab.theme.text
+                }
+                Button {
+                    objectName: "extensionsPrivateTrustSet:" + askedList.modelData.address
+                    enabled: !tab.view.reading
+                    text: tab.sioul.text("extensions-private-trust")
+                    onClicked: tab.sioul.extensionsListTrust(askedList.modelData.address)
+                }
+            }
+        }
+        Button {
+            objectName: "extensionsPrivateAdd"
+            visible: !tab.pasting && !tab.privateLists.preview
+            text: tab.sioul.text("extensions-private-add")
+            onClicked: tab.pasting = true
+        }
+        // The address pasted, then read for a look: where it comes from, what it offers, what trusting it means.
+        ColumnLayout {
+            objectName: "extensionsPrivatePaste"
+            visible: tab.pasting || !!tab.privateLists.preview
+            Layout.fillWidth: true
+            Layout.maximumWidth: 560
+            spacing: 6
+
+            Label {
+                Layout.fillWidth: true
+                visible: !tab.privateLists.preview
+                text: tab.sioul.text("extensions-private-intro")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: tab.theme.muted
+            }
+            TextField {
+                id: listAddress
+
+                objectName: "extensionsPrivateAddress"
+                Layout.fillWidth: true
+                // Kept under a list that did not read, to correct its address.
+                visible: !tab.privateLists.preview || !tab.privateLists.preview.trustable
+                placeholderText: tab.sioul.text("extensions-private-address")
+                Accessible.name: placeholderText
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                onAccepted: if (text.trim() !== "") tab.sioul.extensionsListPreview(text.trim())
+            }
+            Label {
+                objectName: "extensionsPrivatePreview"
+                Layout.fillWidth: true
+                visible: !!tab.privateLists.preview
+                text: tab.privateLists.preview ? tab.privateLists.preview.line : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: tab.privateLists.preview && tab.privateLists.preview.warn ? tab.theme.warm : tab.theme.text
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Button {
+                    objectName: "extensionsPrivateRead"
+                    visible: !tab.privateLists.preview || !tab.privateLists.preview.trustable
+                    enabled: listAddress.text.trim() !== "" && !(tab.privateLists.preview && tab.privateLists.preview.reading)
+                    text: tab.sioul.text("extensions-private-read")
+                    onClicked: tab.sioul.extensionsListPreview(listAddress.text.trim())
+                }
+                Button {
+                    objectName: "extensionsPrivateTrust"
+                    visible: !!tab.privateLists.preview && tab.privateLists.preview.trustable
+                    highlighted: true
+                    text: tab.sioul.text("extensions-private-trust")
+                    onClicked: {
+                        tab.pasting = false
+                        listAddress.text = ""
+                        tab.sioul.extensionsListTrust(tab.privateLists.preview.address)
+                    }
+                }
+                Button {
+                    objectName: "extensionsPrivateCancel"
+                    flat: true
+                    text: tab.sioul.text("ui-cancel")
+                    onClicked: {
+                        tab.pasting = false
+                        listAddress.text = ""
+                        tab.sioul.extensionsListCancel()
+                    }
+                }
+            }
         }
 
     }
