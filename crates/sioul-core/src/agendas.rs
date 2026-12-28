@@ -858,8 +858,9 @@ pub fn read_config() -> Arc<Config> {
     let meta = crate::files::metadata(&path).ok();
     let (size, time) = (meta.as_ref().map_or(0, crate::files::Metadata::len), meta.as_ref().and_then(|m| m.modified().ok()));
     let settled = time.is_some_and(|t| t.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2)));
-    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((p, s, t, _, config)) = kept.as_ref()
+    // Looked up and compared under the lock, read and parsed outside it (I/O audit #12): this
+    // runs at each calendar file and each write, on every thread that reads the calendars.
+    if let Some((p, s, t, _, config)) = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
         && *p == path
         && *s == size
         && *t == time
@@ -868,13 +869,16 @@ pub fn read_config() -> Arc<Config> {
         return Arc::clone(config);
     }
     let bytes = crate::files::read(&path).unwrap_or_default();
-    if let Some((p, _, _, b, config)) = kept.as_ref()
-        && *p == path
-        && *b == bytes
     {
-        let config = Arc::clone(config);
-        *kept = Some((path, size, time, bytes, Arc::clone(&config)));
-        return config;
+        let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((p, _, _, b, config)) = kept.as_ref()
+            && *p == path
+            && *b == bytes
+        {
+            let config = Arc::clone(config);
+            *kept = Some((path, size, time, bytes, Arc::clone(&config)));
+            return config;
+        }
     }
     let config = Arc::new(
         std::str::from_utf8(&bytes)
@@ -887,7 +891,7 @@ pub fn read_config() -> Arc<Config> {
             })
             .unwrap_or_default(),
     );
-    *kept = Some((path, size, time, bytes, Arc::clone(&config)));
+    *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((path, size, time, bytes, Arc::clone(&config)));
     config
 }
 
@@ -2590,5 +2594,21 @@ mod tests {
         let read: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert!(!read.agenda.calendars.contains_key("a/cal"), "taken out, its table with it");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// I/O audit #12: the configuration as the calendars read it (`read_config`) is looked
+    /// up and compared under the lock, read and parsed outside it.
+    #[test]
+    fn the_calendars_configuration_cache_holds_its_lock_for_copies_only() {
+        let source = include_str!("agendas.rs");
+        let body = source.split("pub fn read_config() -> Arc<Config>").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let held: Vec<&str> = body.match_indices("KEPT.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+        assert_eq!(held.len(), 3, "a look, a comparison, a configuration kept");
+        for statement in &held {
+            assert!(!statement.contains("files::read(") && !statement.contains("toml::from_str"), "{statement}");
+        }
+        // The comparison's guard ends before the parse.
+        let (compared, parsed) = (body.find("let mut kept = KEPT.lock()").unwrap(), body.find("toml::from_str::<Config>").unwrap());
+        assert!(body[compared..parsed].contains("\n    }\n"), "its block closes first");
     }
 }
