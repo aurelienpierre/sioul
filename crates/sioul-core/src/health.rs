@@ -89,6 +89,11 @@ pub struct Prescription {
     /// and its prescriptions, sent whole, would untie it everywhere.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub paper: String,
+    /// What a later version writes in a prescription (a pharmacy, say), kept
+    /// as it is and written back by this version's writes (data-loss brief
+    /// 8a), as `papers::Paper`'s.
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 /// A medicine to take, and when.
@@ -362,11 +367,14 @@ pub struct Movement {
     pub enabled: bool,
     #[serde(default = "forty_five")]
     pub minutes: u32,
+    /// What a later version writes in `[movement]`, kept and written back (data-loss brief 8a).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 impl Default for Movement {
     fn default() -> Movement {
-        Movement { enabled: true, minutes: 45 }
+        Movement { enabled: true, minutes: 45, other: crate::later::Later::default() }
     }
 }
 
@@ -388,6 +396,9 @@ pub struct ChatLimit {
     pub minutes: u32,
     #[serde(default)]
     pub locked_minutes: u32,
+    /// What a later version writes in `[chats]` (its days, say), kept and written back (data-loss brief 8a).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 /// The chats' limit a day, in minutes, while none was chosen: what the window shows then.
@@ -2443,7 +2454,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("health.toml");
-        let later = "errands_list = \"local/errands\"\nwatch_folder = \"~/Garmin\"\nlater_top = \"kept\"\n\n[[medicine]]\nid = \"iron\"\nname = \"Iron\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[needs]\nmeals_on = true\nnaps_on = true\n\n[[needs.meals]]\nat = \"12:30\"\nminutes = 30\nlater_meal = 3\n\n[[needs.naps]]\nat = \"14:00\"\nminutes = 20\nlater_nap = { sound = \"birds\" }\n\n[later_table]\nwhat = 1\n";
+        let later = "errands_list = \"local/errands\"\nwatch_folder = \"~/Garmin\"\nlater_top = \"kept\"\n\n[[prescription]]\nid = \"dr\"\ntitle = \"Thyroid\"\nlater_pharmacy = \"the one on the corner\"\n\n[[medicine]]\nid = \"iron\"\nname = \"Iron\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[movement]\nenabled = true\nminutes = 45\nlater_move = \"stretch\"\n\n[chats]\nenabled = true\nminutes = 30\nlater_days = [\"sat\", \"sun\"]\n\n[needs]\nmeals_on = true\nnaps_on = true\n\n[[needs.meals]]\nat = \"12:30\"\nminutes = 30\nlater_meal = 3\n\n[[needs.naps]]\nat = \"14:00\"\nminutes = 20\nlater_nap = { sound = \"birds\" }\n\n[later_table]\nwhat = 1\n";
         std::fs::write(&path, later).unwrap();
         let mut health = Health::load(&path);
         assert!(!dir.join("health.toml.unreadable").exists(), "read as a file that reads");
@@ -2455,7 +2466,10 @@ mod tests {
         health.needs.naps[0].minutes = 25;
         health.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
-        for kept in ["later_top", "later_meal", "birds", "later_table"] {
+        // A prescription's, the pause's and the chats' too (data-loss brief 8a).
+        assert_eq!(health.prescriptions[0].other.0.get("later_pharmacy").and_then(|v| v.as_str()), Some("the one on the corner"));
+        assert!(health.movement.other.0.contains_key("later_move") && health.chats.other.0.contains_key("later_days"));
+        for kept in ["later_top", "later_meal", "birds", "later_table", "later_pharmacy", "the one on the corner", "later_move", "later_days"] {
             assert!(written.contains(kept), "{kept}: {written}");
         }
         assert!(!written.contains("watch"), "{written}");
@@ -2532,7 +2546,7 @@ mod tests {
 
     #[test]
     fn chats_covered_after_their_time() {
-        let limit = ChatLimit { enabled: true, minutes: 2, locked_minutes: 30 };
+        let limit = ChatLimit { enabled: true, minutes: 2, locked_minutes: 30, ..ChatLimit::default() };
         let mut state = HealthState::default();
         let now = at("2026-10-03T20:00[Europe/Paris]");
         assert!(!state.chat_minute(&limit, &now));
@@ -2545,7 +2559,7 @@ mod tests {
     /// 0), the limit is the one shown: 60 minutes a day, covered for 30.
     #[test]
     fn a_limit_turned_on_without_its_numbers_is_the_one_shown() {
-        let limit = ChatLimit { enabled: true, minutes: 0, locked_minutes: 0 };
+        let limit = ChatLimit { enabled: true, minutes: 0, locked_minutes: 0, ..ChatLimit::default() };
         assert_eq!((limit.after(), limit.cover()), (CHAT_MINUTES, CHAT_LOCKED_MINUTES));
         let mut state = HealthState::default();
         let now = at("2026-10-03T20:00[Europe/Paris]");
@@ -2555,7 +2569,7 @@ mod tests {
         assert!(state.chat_minute(&limit, &now), "the sixtieth minute reaches the limit shown");
         assert!(state.chats_covered(&at("2026-10-03T20:29[Europe/Paris]")));
         assert!(!state.chats_covered(&at("2026-10-03T20:31[Europe/Paris]")), "back after the thirty minutes shown");
-        let off = ChatLimit { enabled: false, minutes: 0, locked_minutes: 0 };
+        let off = ChatLimit { enabled: false, minutes: 0, locked_minutes: 0, ..ChatLimit::default() };
         let mut state = HealthState::default();
         for _ in 0..200 {
             assert!(!state.chat_minute(&off, &now), "a limit turned off covers nothing");

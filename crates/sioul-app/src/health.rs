@@ -1685,6 +1685,8 @@ fn apply_prescription(health: &mut Health, id: &str, edit: PrescriptionEdit, wor
             Some(paper) => paper.trim().to_string(),
             None => health.prescriptions.iter().find(|p| p.id == id).map(|p| p.paper.clone()).unwrap_or_default(),
         },
+        // What a later version wrote in it, kept as it was (data-loss brief 8a).
+        other: health.prescriptions.iter().find(|p| p.id == id).map(|p| p.other.clone()).unwrap_or_default(),
     };
     match health.prescriptions.iter_mut().find(|p| p.id == id) {
         Some(slot) => *slot = prescription,
