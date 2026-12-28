@@ -52,6 +52,8 @@ ColumnLayout {
     readonly property bool narrow: filters.width < 460
     // The filters are rules now: the page leads to them.
     readonly property bool folded: filters.shown.folded === true
+    // Filters put back by the Undo of their move into rules: kept filters until « Make them rules ».
+    readonly property bool kept: !filters.folded && filters.shown.filters.some(f => f.stays === true)
 
     // The list read again; a filter a search just made (`open`), opened in the editor.
     function read() {
@@ -208,6 +210,12 @@ ColumnLayout {
         filters.write(list, true)
     }
 
+    // « Make them rules »: the marks the fold's Undo put taken off; the next fetch makes them
+    // rules, said with its Undo, once every device that shares your rules runs this version.
+    function letFold() {
+        filters.write(filters.copy(filters.shown.filters).map(f => Object.assign(f, { stays: false })), true)
+    }
+
     function toggle(index, on) {
         const list = filters.copy(filters.shown.filters)
         list[index].enabled = on
@@ -329,12 +337,32 @@ ColumnLayout {
     // Filters left: they become rules once every device runs this version.
     Label {
         objectName: "filtersFoldWaiting"
-        visible: !filters.folded && filters.shown.filters.length > 0
+        visible: !filters.folded && !filters.kept && filters.shown.filters.length > 0
         Layout.fillWidth: true
         text: filters.sioul.text("mail-filters-fold-waiting")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: filters.theme.muted
+    }
+    // Put back by the Undo of their move into rules: kept, until made rules again.
+    RowLayout {
+        objectName: "filtersKept"
+        visible: filters.kept
+        Layout.fillWidth: true
+        spacing: 8
+
+        Label {
+            Layout.fillWidth: true
+            text: filters.sioul.text("mail-filters-kept")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: filters.theme.muted
+        }
+        Button {
+            objectName: "filtersMakeRules"
+            text: filters.sioul.text("mail-filters-make-rules")
+            onClicked: filters.letFold()
+        }
     }
 
     // Narrowed to one address, when there are several.

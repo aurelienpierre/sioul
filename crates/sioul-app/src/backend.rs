@@ -7497,6 +7497,11 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
                     let (trashed, account) = (filtered.trashed.clone(), account.clone());
                     crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::filters::untrash(&account, &trashed));
                 }
+                // Mail's filters made rules: Undo puts them back as filters, kept so until « Make them rules ».
+                crate::filters::Told::UndoFilters(line) => {
+                    let Some(fold) = filtered.filter_fold.clone() else { continue };
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::filters::unfold(&fold));
+                }
                 // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
                 crate::filters::Told::UndoFold(line) => {
                     let Some(fold) = filtered.budget_fold.clone() else { continue };

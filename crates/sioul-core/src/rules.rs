@@ -944,6 +944,12 @@ pub struct Filter {
     /// Once it matched, the filters after it are not asked.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stop: bool,
+    /// Kept a filter by your word: put back by the Undo of its move into
+    /// rules (`wiring::migrate::unfold_at`), never folded again by itself
+    /// until you make it a rule (`migrate::let_filters_fold`). An older Sioul
+    /// ignores the key: it may fold it again, which is the state the fold made.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
 }
 
 fn on() -> bool {
@@ -956,7 +962,7 @@ fn is_on(enabled: &bool) -> bool {
 
 impl Default for Filter {
     fn default() -> Filter {
-        Filter { name: String::new(), enabled: true, accounts: Vec::new(), join: Join::All, conditions: Vec::new(), actions: Vec::new(), stop: false }
+        Filter { name: String::new(), enabled: true, accounts: Vec::new(), join: Join::All, conditions: Vec::new(), actions: Vec::new(), stop: false, stays: false }
     }
 }
 

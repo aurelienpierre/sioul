@@ -304,7 +304,7 @@ pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
     use crate::wiring::readers::{field_of_filter, then_of_filter};
     use crate::wiring::store::{Condition, Join, Param, When};
     let mut out = Vec::new();
-    for (at, filter) in filters.iter().enumerate().filter(|(_, f)| !f.unknown()) {
+    for (at, filter) in filters.iter().enumerate().filter(|(_, f)| !f.unknown() && !f.stays) {
         let conditions: Vec<Condition> = filter
             .conditions
             .iter()
@@ -521,34 +521,58 @@ pub fn fold_here(config: &crate::config::Config, config_path: &std::path::Path, 
 /// `fold_here` on the rules' list at `rules_path`. The rules are written
 /// first, the filters emptied after: stopped between the two, the next
 /// fold finds every rule there (the same ids), adds none, and empties the
-/// filters.
+/// filters. A filter a newer Sioul wrote, or one your word keeps a filter
+/// (`Filter::stays`, the fold's Undo), stays as it is.
 pub fn fold_at(config: &crate::config::Config, config_path: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<Folded>, String> {
     let filters = config.mail.filters.clone();
-    if !open || filters.iter().all(|f| f.unknown()) {
+    if !open || filters.iter().all(|f| f.unknown() || f.stays) {
         return Ok(None);
     }
     let added = Rules::change(rules_path, |rules| fold(rules, &filters, now)).and_then(|r| r)?;
-    let kept: Vec<crate::rules::Filter> = filters.iter().filter(|f| f.unknown()).cloned().collect();
+    let kept: Vec<crate::rules::Filter> = filters.iter().filter(|f| f.unknown() || f.stays).cloned().collect();
     crate::config::set_filters(config_path, &kept)?;
     Ok(Some(Folded { added, filters }))
 }
 
-/// A fold taken back: the filters written again as they were, the rules it
-/// added removed while they are as it wrote them (one changed since stays).
+/// A fold taken back (the Undo of its line, as the budgets' mail rules'
+/// fold's): whole or not at all, only while every rule it added is as it
+/// wrote it or gone (one changed since: `undo-too-late`, nothing changes);
+/// the rules removed, then the filters written again as they were, each it
+/// folded marked to stay a filter (`Filter::stays`), so that no fetch folds
+/// them again by itself.
 pub fn unfold_here(config_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
     unfold_at(config_path, &crate::wiring::store::path(), folded)
 }
 
 /// `unfold_here` on the rules' list at `rules_path`.
 pub fn unfold_at(config_path: &std::path::Path, rules_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
+    let mut late = false;
     Rules::change(rules_path, |rules| {
+        late = folded.added.iter().any(|rule| rules.get(&rule.id).is_some_and(|now| !same(now, rule)));
+        if late {
+            return;
+        }
         for rule in &folded.added {
-            if rules.get(&rule.id).is_some_and(|now| same(now, rule)) {
-                rules.remove(&rule.id);
-            }
+            rules.remove(&rule.id);
         }
     })?;
-    crate::config::set_filters(config_path, &folded.filters)
+    if late {
+        return Err("undo-too-late".into());
+    }
+    let back: Vec<crate::rules::Filter> = folded.filters.iter().map(|f| crate::rules::Filter { stays: f.stays || !f.unknown(), ..f.clone() }).collect();
+    crate::config::set_filters(config_path, &back)
+}
+
+/// The filters your word kept (`Filter::stays`) let go: made rules by the
+/// next fold (`fold_here`, at a fetch once every device that shares your
+/// rules runs phase 7). Whether any was kept.
+pub fn let_filters_fold(config: &crate::config::Config, config_path: &std::path::Path) -> Result<bool, String> {
+    if !config.mail.filters.iter().any(|f| f.stays) {
+        return Ok(false);
+    }
+    let free: Vec<crate::rules::Filter> = config.mail.filters.iter().map(|f| crate::rules::Filter { stays: false, ..f.clone() }).collect();
+    crate::config::set_filters(config_path, &free)?;
+    Ok(true)
 }
 
 #[cfg(test)]

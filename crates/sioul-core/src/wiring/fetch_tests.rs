@@ -513,7 +513,26 @@ fn a_whole_fold_is_undone_whole() {
     assert_eq!(folded.added.len(), 9);
     crate::wiring::migrate::unfold_at(&config_path, &rules_path, &folded).unwrap();
     assert!(crate::wiring::store::Rules::load(&rules_path).unwrap().rules.is_empty());
-    let back = toml::from_str::<Config>(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
-    assert_eq!(back.mail.filters, filters());
+    let read = || toml::from_str::<Config>(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+    let back = read();
+    let kept: Vec<crate::rules::Filter> = filters().into_iter().map(|f| crate::rules::Filter { stays: true, ..f }).collect();
+    assert_eq!(back.mail.filters, kept, "as they were, each kept a filter by the Undo");
+    // Kept: no fetch folds them again by itself; let go, the next fold makes them rules again.
+    assert!(crate::wiring::migrate::fold_at(&back, &config_path, &rules_path, true, 0).unwrap().is_none());
+    assert!(crate::wiring::migrate::let_filters_fold(&back, &config_path).unwrap());
+    assert!(!crate::wiring::migrate::let_filters_fold(&read(), &config_path).unwrap(), "nothing kept any more");
+    let again = crate::wiring::migrate::fold_at(&read(), &config_path, &rules_path, true, 0).unwrap().expect("folded again");
+    assert_eq!(again.added.len(), 9);
+    // A rule changed since: the Undo is too late, and nothing changes.
+    let first = again.added[0].id.clone();
+    crate::wiring::store::Rules::change(&rules_path, |rules| {
+        if let Some(rule) = rules.rules.iter_mut().find(|r| r.id == first) {
+            rule.on = !rule.on;
+        }
+    })
+    .unwrap();
+    assert_eq!(crate::wiring::migrate::unfold_at(&config_path, &rules_path, &again), Err("undo-too-late".to_string()));
+    assert_eq!(crate::wiring::store::Rules::load(&rules_path).unwrap().rules.len(), 9, "no rule taken out");
+    assert!(read().mail.filters.is_empty(), "no filter put back");
     let _ = std::fs::remove_dir_all(&dir);
 }

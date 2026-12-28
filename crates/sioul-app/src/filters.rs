@@ -53,6 +53,9 @@ struct Edited {
     actions: Vec<EditedAct>,
     #[serde(default)]
     stop: bool,
+    /// Kept a filter by the Undo of its move into rules (`Filter::stays`).
+    #[serde(default)]
+    stays: bool,
     #[serde(default, skip_deserializing)]
     said: String,
     #[serde(default, skip_deserializing)]
@@ -102,6 +105,7 @@ impl Edited {
             conditions: filter.conditions.iter().map(|c| EditedCondition { field: c.field.id().into(), test: c.test.id().into(), value: c.value.clone(), until: c.until.clone() }).collect(),
             actions: filter.actions.iter().map(|a| EditedAct { id: a.id().into(), name: a.name().to_string() }).collect(),
             stop: filter.stop,
+            stays: filter.stays,
             said: filter.said(tr()),
             problem: filter.problem().map(|id| tr().text(id, None)).unwrap_or_default(),
             only,
@@ -126,6 +130,7 @@ impl Edited {
                 .collect(),
             actions: self.actions.iter().map(|a| Act::of(&a.id, &a.name)).collect(),
             stop: self.stop,
+            stays: self.stays,
         }
     }
 }
@@ -521,6 +526,10 @@ pub(crate) struct Filtered {
     pub(crate) budget_fold: Option<sioul_core::wiring::migrate::FoldedMail>,
     /// What that fold says, on a line of its own ("" with no fold).
     pub(crate) budget_said: String,
+    /// Mail's filters made rules at this fetch (`fold_when_ready`), for the Undo of its own line.
+    pub(crate) filter_fold: Option<sioul_core::wiring::migrate::Folded>,
+    /// What that fold says ("" with no fold).
+    pub(crate) filter_said: String,
 }
 
 /// One line of the status line after a fetch's filters and rules (`told`).
@@ -532,6 +541,8 @@ pub(crate) enum Told {
     UndoTrash(String),
     /// The budgets' mail rules made rules: its Undo puts them back in the budgets' file.
     UndoFold(String),
+    /// Mail's filters made rules: its Undo puts them back as filters, kept so.
+    UndoFilters(String),
 }
 
 /// What a fetch's filters and rules say, each act with its own line and its
@@ -548,6 +559,9 @@ pub(crate) fn told(filtered: &Filtered) -> Vec<Told> {
     } else if !filtered.said.is_empty() {
         out.push(Told::Say(filtered.said.clone()));
     }
+    if filtered.filter_fold.is_some() {
+        out.push(Told::UndoFilters(filtered.filter_said.clone()));
+    }
     if filtered.budget_fold.is_some() {
         out.push(Told::UndoFold(filtered.budget_said.clone()));
     }
@@ -556,18 +570,33 @@ pub(crate) fn told(filtered: &Filtered) -> Vec<Told> {
 
 /// Mail's filters folded into the rules' list, once every device that
 /// shares your rules runs the rules' phase 7 (`share::filters_as_rules`; no
-/// sharing, at once): in one change, then `[[mail.filter]]` emptied. Said
-/// once, the time it is done; none else.
-pub(crate) fn fold_when_ready(config: &Config) -> Option<String> {
-    if config.mail.filters.iter().all(Filter::unknown) || !crate::share::filters_as_rules() {
+/// sharing, at once): in one change, then `[[mail.filter]]` emptied, but the
+/// filters your word keeps (`Filter::stays`). Said once, the time it is
+/// done, with what its Undo needs; none else.
+pub(crate) fn fold_when_ready(config: &Config) -> Option<(String, sioul_core::wiring::migrate::Folded)> {
+    if config.mail.filters.iter().all(|f| f.unknown() || f.stays) || !crate::share::filters_as_rules() {
         return None;
     }
     match sioul_core::wiring::migrate::fold_here(config, &config_path(), true, jiff::Timestamp::now().as_second()) {
-        Ok(Some(_)) => Some(tr().text("mail-filters-folded", None)),
+        Ok(Some(folded)) => Some((tr().text("mail-filters-folded", None), folded)),
         Ok(None) => None,
         Err(e) => {
             eprintln!("sioul: filters into rules: {e}");
             None
+        }
+    }
+}
+
+/// The Undo of the filters' fold (its own line): the rules it made taken
+/// out and the filters put back, kept filters, whole or not at all
+/// (`migrate::unfold_here`). What went wrong, in words; "" when it was done.
+pub(crate) fn unfold(folded: &sioul_core::wiring::migrate::Folded) -> String {
+    match sioul_core::wiring::migrate::unfold_here(&config_path(), folded) {
+        Ok(()) => String::new(),
+        Err(e) if e.starts_with("undo-") => tr().text(&e, None),
+        Err(e) => {
+            eprintln!("sioul: filters back from the rules: {e}");
+            e
         }
     }
 }
@@ -579,8 +608,12 @@ pub(crate) fn fold_when_ready(config: &Config) -> Option<String> {
 /// having held it back for them (`untold`).
 pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Filtered {
     let mut config = load_config();
-    let folded = fold_when_ready(&config);
-    if folded.is_some() {
+    // Mail's filters made rules: said on a line of its own, with its own Undo (`told`).
+    let (filter_said, filter_fold) = match fold_when_ready(&config) {
+        Some((said, folded)) => (said, Some(folded)),
+        None => (String::new(), None),
+    };
+    if filter_fold.is_some() {
         config = load_config();
     }
     // The budgets' mail rules, folded the same way once every device runs phase 10: a fold
@@ -590,16 +623,16 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         Some(fold) => (Some(fold), budgets.said.unwrap_or_default(), None),
         None => (None, String::new(), budgets.said),
     };
-    let said = [folded, other].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let said = other.unwrap_or_default();
     // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
     if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(&config, account, keyed)) {
-        return Filtered { said, budget_fold, budget_said, ..Filtered::default() };
+        return Filtered { said, budget_fold, budget_said, filter_fold, filter_said, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
         // Nothing could be done: what a filter would have taken quietly is told.
         let unread: Vec<PathBuf> = new.iter().filter(|f| !sioul_core::maildir::flags_of(f).contains('S')).cloned().collect();
         let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
-        return Filtered { tell, said, budget_fold, budget_said, ..Filtered::default() };
+        return Filtered { tell, said, budget_fold, budget_said, filter_fold, filter_said, ..Filtered::default() };
     };
     let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing(&config, account));
     if !done.failed.is_empty() {
@@ -629,7 +662,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed, budget_fold, budget_said }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed, budget_fold, budget_said, filter_fold, filter_said }
 }
 
 /// Whether `account`'s filters are due for another pass at its watcher's
@@ -717,6 +750,24 @@ mod tests {
         assert_eq!(told(&trash), [Told::UndoTrash("1 message put in the trash.".into())]);
         assert_eq!(told(&Filtered { said: "Filters ran.".into(), ..Filtered::default() }), [Told::Say("Filters ran.".into())]);
         assert!(told(&Filtered::default()).is_empty());
+        // Mail's filters made rules: a line of its own with its own Undo, before the budgets' (15cp a).
+        let filters = Filtered { filter_fold: Some(sioul_core::wiring::migrate::Folded::default()), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), said: "Filters ran.".into(), ..Filtered::default() };
+        assert_eq!(told(&filters), [Told::Say("Filters ran.".into()), Told::UndoFilters("Your mail filters are rules now.".into()), Told::UndoFold("Your budgets' mail rules are rules now.".into())]);
+    }
+
+    /// A filter the fold's Undo kept stays kept through the editor: read
+    /// and written back by the Filters page, it keeps its mark (15cp a).
+    #[test]
+    fn a_kept_filter_stays_kept_through_the_editor() {
+        let config = Config::default();
+        let kept = Filter { name: "Bank".into(), conditions: vec![Condition { field: Field::From, test: Test::Contains, value: "bank.example".into(), until: String::new() }], actions: vec![Act::Read], stays: true, ..Filter::default() };
+        let edited = Edited::of(&kept, &config);
+        let json = serde_json::to_string(&edited).unwrap();
+        assert!(json.contains("\"stays\":true"), "{json}");
+        let back: Edited = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.filter(), kept);
+        let made: Edited = serde_json::from_str("{\"name\":\"New\"}").unwrap();
+        assert!(!made.filter().stays, "a new filter is no kept one");
     }
 
     /// Once the filters are rules, "Make it a filter…" drafts a rule from the
