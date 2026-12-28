@@ -510,6 +510,10 @@ Some things must be done before a time, however the day goes: before leaving hom
 - A list on Google Tasks keeps no such mark, so the switch is greyed there.
 - An AI agent you connect reads and writes it as `non_negotiable`.
 
+### Someone depends on it {#someone-depends-on-it}
+
+A task with a day and an hour can carry **Someone depends on it**, on its card: the needs of a child, a parent's medicine to collect before the pharmacy closes, a neighbour's cat to feed. It is the one exception to Sioul's calm, which counts nothing late: what is not ticked of its list (the task itself, without a list) is said in three steps, the evening before, the morning of and shortly before, through do-not-disturb, Free time and leisure; in your sleep only when the task's hour falls in it, and in a pause the first two wait for its end ([What reaches you](notifications.md#sioul-s-own)). Each step names every thing not ticked, never a count, no red. A handover's task carries it from the start ([Sioul for parents](for-parents.md#what-to-bring)); Sioul never puts it on anything by itself.
+
 ### A task that comes back {#a-task-that-comes-back}
 
 Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.

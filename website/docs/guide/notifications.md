@@ -162,6 +162,7 @@ Each notification comes once, never repeated. What each kind does, unless you ch
 - **A security alert by mail**, a sign-in to one of your accounts or a refused payment, and **a purchase or a payment by mail**, an order, a bill, a payment made or received, a refund: each has its own row, in waking times as dates are but held under do-not-disturb as mail is, whoever sends it but a blocked sender, and only when Sioul proved the sender. Sent like a newsletter, they are still told and get their dot in Mail, since they may need you soon. The same message from a sender nothing proves is told as that sender's mail.
 - **Doses**: one notification per dose, within half an hour of its time, with **Taken**, at any time, sleep included, unless you hold them in sleep or a pause ([below](#doses)). See [Health](health.md#reminders).
 - **The alarm at waking**, on Android: always ([Health](health.md#meals-rest-and-sleep)).
+- **A dependant's needs**: what is not ticked of a task marked **Someone depends on it**, in three steps before its hour, at once through do-not-disturb, Free time and leisure; in sleep only when its hour falls there, unless you say at once; in a pause, later unless you say at once ([Someone depends on it](tasks.md#someone-depends-on-it)).
 - **An event's alarms**, at their time: at once, and in the night or in Free time when the event itself falls then. On a computer, and on a phone where Sioul rings them. Where your phone's calendar app rings them, Sioul's modes let them through only where this row says **At once** (a pause, as usual): where it says later, or when the event falls then, Android keeps them silent in the shade, and they never ring after. Under do-not-disturb outside work time they stay silent too: Android cannot tell a work agenda's alarm, which waits then, from another.
 - **Reminders before an event**: a quarter of an hour before an event that takes your time and its time to get ready and get there, unless you change it ([Agenda](agenda.md#reminders)); none by itself for an event that leaves you free, nor for another person's agenda; an outing, with a ride before it or a list still to tick, is reminded once in its place: "Leave in 15 minutes for Doctor (14:00)". Each device tells its own. The evening before an event, nothing: the Porch and the agenda show tomorrow.
 - **Dates asked, waits over, payments, papers and contracts to renew**: once each, on a computer, in waking times ([Settings](settings.md#reminders)).
@@ -179,6 +180,7 @@ Each notification comes once, never repeated. What each kind does, unless you ch
 - **The codes you asked for**: at once, at every hour, by mail or by text; no setting holds them. You just asked, and a code lasts minutes.
 - **An event's alarms**: at once during a pause and do-not-disturb, as both promise.
 - **The alarm at waking**: always.
+- **A dependant's needs**: at once but in sleep and a pause, where you choose. "After the handover it is too late."
 
 ### To know, or to do {#to-know-or-to-do}
 
