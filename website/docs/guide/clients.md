@@ -70,7 +70,7 @@ Noa, a web designer in the invented town of Exempleville, and the client Fernhil
 - **09:15.** **Now**: "Review: calmer footer", why it comes now, about 20 minutes. **Start**: the timer counts it for the task and its project.
 - **11:00**, a call with the library. Afterwards, **Note time** on the project, from when to when.
 - **16:30.** The Time page: what is left to bill on the library's project, in hours and in money. **Make the invoice** opens a draft, one line per task at the project's rate; Sioul says what the law asks before **Issue**; issued, it takes the next number; **Write the mail** prepares the message with its PDF, for you to send.
-- **17:00**, work ends. **Work done for today**: the project and the Time page wait for tomorrow's work hours.
+- **17:00**, work ends. **Work done**: the project and the Time page wait for tomorrow's work hours.
 - **Twelve days later**, you take in your bank's export: the transfer is written on the invoice by itself, with Undo.
 
 ## What Sioul will not do for you {#what-sioul-will-not-do}

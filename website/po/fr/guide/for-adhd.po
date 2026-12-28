@@ -305,8 +305,8 @@ msgstr "Ce qui n’a pas sa place ici : déplacer les tâches de la semaine pr
 
 #. paragraph
 #: docs/guide/for-adhd.md:81
-msgid "**At the end of the day**, **Work done for today**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: \"After breakfast, open the form\". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)"
-msgstr "**À la fin de la journée**, **Travail fini pour aujourd’hui**, au pied de Maintenant, ouvre une courte fiche : comment la journée a semblé, si le mélange était trop plein, à peu près juste ou trop vide, et une note si vous voulez. Puis elle demande la première étape quand le travail reprend, avec vos propres mots : « Après le petit-déjeuner, ouvrir le formulaire ». Le jour de travail suivant s’ouvre sur elle. Chaque réponse est facultative, rien ne compare ce qui était prévu à ce qui a été fait, et le plan apprend du mélange ce qu’une journée tient pour vous. [La fin de la journée](tasks.md#the-end-of-the-day), [Ce qu’une journée tient](tasks.md#what-a-day-holds)"
+msgid "**At the end of the day**, **Work done**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: \"After breakfast, open the form\". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)"
+msgstr "**À la fin de la journée**, **Travail fini**, au pied de Maintenant, ouvre une courte fiche : comment la journée a semblé, si le mélange était trop plein, à peu près juste ou trop vide, et une note si vous voulez. Puis elle demande la première étape quand le travail reprend, avec vos propres mots : « Après le petit-déjeuner, ouvrir le formulaire ». Le jour de travail suivant s’ouvre sur elle. Chaque réponse est facultative, rien ne compare ce qui était prévu à ce qui a été fait, et le plan apprend du mélange ce qu’une journée tient pour vous. [La fin de la journée](tasks.md#the-end-of-the-day), [Ce qu’une journée tient](tasks.md#what-a-day-holds)"
 
 #. heading
 #: docs/guide/for-adhd.md:83
@@ -420,8 +420,8 @@ msgstr "**17:58.** « Encore deux minutes : le moment de trouver où s’arr
 
 #. item
 #: docs/guide/for-adhd.md:112
-msgid "**18:00.** **Work done for today**: the mix was about right; first step when work comes back, \"Reply to the client's mail\". Nothing says what was not done."
-msgstr "**18:00.** **Travail fini pour aujourd’hui** : le mélange était à peu près juste ; première étape quand le travail reprend, « Répondre au courriel du client ». Rien ne dit ce qui n’a pas été fait."
+msgid "**18:00.** **Work done**: the mix was about right; first step when work comes back, \"Reply to the client's mail\". Nothing says what was not done."
+msgstr "**18:00.** **Travail fini** : le mélange était à peu près juste ; première étape quand le travail reprend, « Répondre au courriel du client ». Rien ne dit ce qui n’a pas été fait."
 
 #. item
 #: docs/guide/for-adhd.md:113

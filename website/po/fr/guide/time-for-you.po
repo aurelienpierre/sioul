@@ -115,8 +115,8 @@ msgstr "**Travailler encore une heure** (et une demi-heure, deux, quatre, jusqu�
 
 #. item
 #: docs/guide/time-for-you.md:35
-msgid "**Work now** is the one press that goes over it, until it ends: during one it reads \"Work now, over this time for you\". **Back to the usual hours** ends it."
-msgstr "**Travailler maintenant** est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Travailler maintenant, sur ce temps pour vous ». **Revenir aux heures habituelles** y met fin."
+msgid "**Work now** is the one press that goes over it, until it ends: during one it reads \"Work now, over this time for you\". **Back to the plan**, on its lit line in the card **Now**, ends it."
+msgstr "**Travailler maintenant** est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Travailler maintenant, sur ce temps pour vous ». **Reprendre le plan**, sur sa ligne allumée dans la carte **Maintenant**, y met fin."
 
 #. item
 #: docs/guide/time-for-you.md:36

@@ -968,8 +968,8 @@ msgstr "Le rythme auquel le courrier est relevé (pour toutes les adresses, en h
 
 #. paragraph
 #: docs/guide/mail.md:314
-msgid "**Mail every minute**, in the card What reaches you now (the button at the end of the status line), fetches every folder of every address each minute, and opens the Porch as **Show all mail now** does, for a code or a password you are waiting for, until the hours you ticked it in end (an hour, ticked at night) ([Real time](porch.md#real-time))."
-msgstr "**Le courrier chaque minute**, dans la carte Ce qui vous joint maintenant (le bouton au bout de la ligne d’état), relève chaque dossier de chaque adresse toutes les minutes, et ouvre le Porche comme le fait **Montrer tous les courriels maintenant**, pour un code ou un mot de passe que vous attendez, jusqu’à la fin des heures où vous l’avez coché (une heure, coché la nuit) ([Temps réel](porch.md#real-time))."
+msgid "**Fetch mail every minute**, in the menu of **Refresh everything** at the foot of the places, fetches every folder of every address each minute, for a code or a password you are waiting for, until the hours you ticked it in end (an hour, ticked at night), and does nothing else ([Real time](porch.md#real-time))."
+msgstr "**Relever les courriels chaque minute**, dans le menu de **Tout actualiser** au pied des lieux, relève chaque dossier de chaque adresse toutes les minutes, pour un code ou un mot de passe que vous attendez, jusqu’à la fin des heures où vous l’avez coché (une heure, coché la nuit), et ne fait rien d’autre ([Temps réel](porch.md#real-time))."
 
 #. heading
 #: docs/guide/mail.md:316

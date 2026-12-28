@@ -36,4 +36,4 @@ Sacha, who maintains an invented free library and works for one client, in the i
 - **09:40.** Merged on GitHub. At the next round, thirty minutes later at most, the task is done here; its mail stays tied to it.
 - **10:00.** "Release 2.3" is a bigger task with steps; its note "Release 2.3 checklist" opens from its card, and its boxes tick as Sacha goes.
 - **14:00.** An issue closed on GitHub as not planned: dropped here, with nothing to answer.
-- **17:00.** **Work done for today**: the GitHub list waits for tomorrow's working hours.
+- **17:00.** **Work done**: the GitHub list waits for tomorrow's working hours.

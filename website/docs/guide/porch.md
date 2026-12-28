@@ -237,9 +237,9 @@ More in [what the research says](../dev/research.md), findings 1, 2, 4, 34, 39, 
 
 ### Real time {#real-time}
 
-**Mail every minute**, once the Porch's Real time box, is in the card **Now**, behind the status line's door ([What reaches you](notifications.md#the-button-and-its-card)): every folder of every address each minute, and the Porch open, for a code or a password you are waiting for. It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; turn it off sooner to go back to the usual pace.
+**Fetch mail every minute**, a line to tick in the menu of **Refresh everything**, at the foot of the places, fetches every folder of every address each minute, for a code or a password you are waiting for, and does nothing else: the Porch keeps its hours. The status line says until when ("Mail fetched every minute until 15:55."). It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; untick it sooner to go back to the usual pace. **Let everything through**, in the card **Now**, fetches every minute too ([What reaches you](notifications.md#the-button-and-its-card)).
 
-**Show all mail here, now**, a small button at the Porch's top, beside its ⚙, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable).
+**Show all mail here, now**, a small button at the Porch's top, beside its ⚙, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Let everything through](notifications.md#let-everything-through).
 
 ### A public address, protected {#a-public-address-protected}
 

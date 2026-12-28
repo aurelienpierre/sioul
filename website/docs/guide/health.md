@@ -141,9 +141,9 @@ Nothing about what you eat or how you sleep is asked or recorded: no counts, no 
 
 ### I'm eating now {#im-eating-now}
 
-When you eat at another time than planned, say **I'm eating** in the card **Now**, behind the status line's door (the row says which meal and until when; ⇕ beside it chooses another; on a computer, **I'm eating now** is also in the menu of Sioul's icon in the tray). The meal nearest in time starts now, for its usual length, whatever the clock says: after its time, once it is over, or after you said **Not today** or removed it. It takes that meal's place that day: a late lunch moves that day's lunch, and never adds a second one. Then:
+When you eat at another time than planned, say **I'm eating** in the card **Now**, behind the status line's door (the line says which meal and until when; ⇕ beside it chooses another; on a computer, **I'm eating now** is also in the menu of Sioul's icon in the tray). The meal nearest in time starts now, for its usual length, whatever the clock says: after its time, once it is over, or after you said **Not today** or removed it. It takes that meal's place that day: a late lunch moves that day's lunch, and never adds a second one. Then:
 
-- now is the meal: what reaches you follows the meal's row ([What reaches you](notifications.md#sioul-s-own)), even over **Free time** or **I'm working** said before it, which come back after it: a meal fits inside what you said ([What comes first](pauses.md#what-comes-first)); while it lasts, the card offers **I've finished** and the other meal instead, and not **I'm working**;
+- now is the meal: what reaches you follows the meal's row ([What reaches you](notifications.md#sioul-s-own)), even over **Free time** or **I'm working** said before it, which come back after it: a meal fits inside what you said ([What comes first](pauses.md#what-comes-first)); while it lasts, the line ends with **I've finished**, its ⇕ offers the other meal instead, and **I'm working** is not offered;
 - the plan lays the rest of the day's steps after it;
 - no notice comes for that meal any more;
 - your other devices know it too, when you share with them.
@@ -152,7 +152,7 @@ While it goes on, the button reads **I've finished**: press it to end the meal e
 
 ### Going to bed, getting up, a nap {#going-to-bed-getting-up}
 
-The night and naps are said the same way. In the card **Now**, **I'm going to bed** is offered from two hours before the night begins; **I'm getting up** while the night or a nap goes on, and for four hours after the night's end; **I'm having a nap** by day, when a nap is set. At a meal's or a nap's time, the card's first row offers **I'm eating** or **I'm having a nap**, **Later** and **Not today**; while what you said goes on, **Undo** takes it back. Each is said with **Undo** in the status line.
+The night and naps are said the same way. In the card **Now**, **I'm sleeping** is always offered beside **I'm eating**: a nap by day, the night in the evening, the other in its ⇕ ("nap, until 14:30", "night, until 7:00"), at any hour, a nap taken out of the day included. Lit, while the night or a nap goes on, it ends with **I'm getting up**, and its ⇕ has **Undo** for one said by mistake. At a meal's or a nap's time, its ⇕ offers **Later** and **Not today**. Each is said with **Undo** in the status line.
 
 Nothing said, nothing changes: the night and the meals keep the times you set. Once said, the night is the one you live: sleep and its silence begin when you go to bed and end when you get up. Gone to bed late and said nothing in the morning, the night ends at the usual length after your bedtime, never later than an alarm that rings that morning nor than your first appointment. The alarm itself never moves by what you say; after **I'm getting up**, it does not ring that morning.
 

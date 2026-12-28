@@ -78,7 +78,7 @@ A few minutes, not a second planning time. Play "Today's course", or go through 
 
 What does not belong here: moving next week's tasks, making new projects, reading every task. If the week changed a lot, write one line for the next planning time ("Housing: the landlord's visit moved everything") and keep to today.
 
-**At the end of the day**, **Work done for today**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: "After breakfast, open the form". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)
+**At the end of the day**, **Work done**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: "After breakfast, open the form". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)
 
 ## Doing: one step at a time {#one-next-step}
 
@@ -109,7 +109,7 @@ Yanis, invented, works from home in the invented town of Exempleville. Work hour
 - **14:10.** An idea about the car insurance: one line in **New ▾ ▸ A task**, then back to work.
 - **17:00**, admin hour. **Now**: "Open the drawer and find last year's notice", about five minutes. **Start ▸ Just two minutes**; the disc drains; Yanis keeps going. **Done**: "This frees: Sign in to the tax site."
 - **17:58.** "Two minutes left: time to find a stopping point." **Next time, start by…**: "the amounts on page 2".
-- **18:00.** **Work done for today**: the mix was about right; first step when work comes back, "Reply to the client's mail". Nothing says what was not done.
+- **18:00.** **Work done**: the mix was about right; first step when work comes back, "Reply to the client's mail". Nothing says what was not done.
 - **Thursday, 17:00.** Now opens on the amounts on page 2, with Tuesday's line above it.
 - **Next Monday, 09:00.** The car insurance line from Tuesday is sorted then, with the rest.
 

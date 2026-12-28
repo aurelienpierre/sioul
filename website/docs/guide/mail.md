@@ -311,7 +311,7 @@ The ⚙ at the top of the Mail page:
 
 How often mail is fetched (for every address, at the top of Your accounts, and for each on its card) and each address's own settings (what it is for, how far back, its protection) are in [Accounts](accounts.md#your-accounts); how messages read (font, size, line spacing), in [Settings ▸ Display](settings.md#display).
 
-**Mail every minute**, in the card What reaches you now (the button at the end of the status line), fetches every folder of every address each minute, and opens the Porch as **Show all mail now** does, for a code or a password you are waiting for, until the hours you ticked it in end (an hour, ticked at night) ([Real time](porch.md#real-time)).
+**Fetch mail every minute**, in the menu of **Refresh everything** at the foot of the places, fetches every folder of every address each minute, for a code or a password you are waiting for, until the hours you ticked it in end (an hour, ticked at night), and does nothing else ([Real time](porch.md#real-time)).
 
 #### Your own spam filter {#your-own-spam-filter}
 
