@@ -1127,7 +1127,9 @@ mod terminal_tests {
         assert_eq!(project_line(&project(None, false)), "garden · Garden");
         assert_eq!(project_line(&project(Some("waiting"), false)), "garden · Garden [waiting]");
         assert_eq!(project_line(&project(Some("closed"), true)), "garden · Garden [archived]");
-        assert_eq!(project_line(&project(Some("someday"), false)), "garden · Garden [closed]");
+        assert_eq!(project_line(&project(Some("closed"), false)), "garden · Garden [closed]");
+        // A state this Sioul does not know reads as open (the owner's word of 28 December 2026).
+        assert_eq!(project_line(&project(Some("someday"), false)), "garden · Garden");
     }
 
     #[test]
