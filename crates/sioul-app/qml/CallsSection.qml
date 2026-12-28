@@ -61,11 +61,47 @@ ColumnLayout {
             section.shown = { lines: view.lines || [], phone: view.phone === true, links: view.links || { tel: false, sms: false } }
     }
 
-    function act(verb, args) {
-        const answer = JSON.parse(section.sioul.callsAction(verb, JSON.stringify(args || {})) || "null")
+    // A row's act, made off the window's thread (`callsAct`: a voicemail's inboxes read, a number
+    // blocked in the settings, Java asked), its answer ({said, url}) said and given to `then` when it
+    // comes (`callsActed`); a stand-in without it, through the old door at once.
+    property int acts: 0
+    property var acting: ({})
+
+    function act(verb, args, then) {
+        const json = JSON.stringify(args || {})
+        if (typeof section.sioul.callsAct !== "function") {
+            section.acted(section.sioul.callsAction(verb, json), then)
+            return
+        }
+        section.acts += 1
+        const token = "calls-" + section.acts
+        const acting = Object.assign({}, section.acting)
+        acting[token] = then || null
+        section.acting = acting
+        section.sioul.callsAct(token, verb, json)
+    }
+
+    function acted(text, then) {
+        const answer = JSON.parse(text || "null")
         if (answer && answer.said)
             section.sioul.status = answer.said
-        return answer
+        if (then)
+            then(answer)
+    }
+
+    Connections {
+        target: section.sioul
+        ignoreUnknownSignals: true
+
+        function onCallsActed(token, answer) {
+            if (!(token in section.acting))
+                return
+            const then = section.acting[token]
+            const acting = Object.assign({}, section.acting)
+            delete acting[token]
+            section.acting = acting
+            section.acted(answer, then)
+        }
     }
 
     // A row's main action, written first: a text before a call (docs/research.md,
@@ -127,11 +163,12 @@ ColumnLayout {
             section.window.copy(line.number)
             section.sioul.status = section.sioul.text("calls-copied")
         } else if (id === "listen") {
-            const answer = section.act("listen", { path: line.message.path, sound: line.message.sound })
-            if (answer && answer.url) {
-                section.playingUrl = answer.url
-                section.playing = key
-            }
+            section.act("listen", { path: line.message.path, sound: line.message.sound }, answer => {
+                if (answer && answer.url) {
+                    section.playingUrl = answer.url
+                    section.playing = key
+                }
+            })
         } else if (id === "contact") {
             // Android's own form on a phone; Sioul's in Contacts on a computer.
             if (section.onPhone)
@@ -263,8 +300,8 @@ ColumnLayout {
         sioul: section.sioul
         theme: section.theme
         onConfirmed: {
-            section.act("block", { number: blockAsk.number })
-            section.reload()
+            // The list read again once the number is blocked.
+            section.act("block", { number: blockAsk.number }, () => section.reload())
         }
     }
 }

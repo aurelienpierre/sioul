@@ -3679,6 +3679,12 @@ pub mod qobject {
         #[qinvokable]
         fn calls_action(self: Pin<&mut Sioul>, verb: &QString, json: &QString) -> QString;
 
+        /// The same action made on a thread of its own, never the window's (a voicemail's
+        /// inboxes read and its sound written out, a number blocked in the settings, Java
+        /// asked): answered by `calls_acted(token, answer)`, `calls_action`'s JSON.
+        #[qinvokable]
+        fn calls_act(self: Pin<&mut Sioul>, token: &QString, verb: &QString, json: &QString);
+
         /// Settings ▸ Calls, on a phone, as JSON (`calls::setup`).
         #[qinvokable]
         fn calls_setup(self: &Sioul) -> QString;
@@ -4378,6 +4384,10 @@ pub mod qobject {
         /// A note asked by `make_note` made: its token, its path ("" when it was not made).
         #[qsignal]
         fn note_made(self: Pin<&mut Sioul>, token: QString, path: QString);
+
+        /// A calls' action asked by `calls_act` made: its token, its answer ({said, url, shared}).
+        #[qsignal]
+        fn calls_acted(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// The days' file set aside (`share_set_aside_days`): what is said of it.
         #[qsignal]
@@ -6582,6 +6592,21 @@ fn standing_said(qt: &QtThread, shared: &Arc<Shared>, line: String) {
     set_status(qt, line);
     show(qt, shared);
     pim::show_pim(qt, shared);
+}
+
+/// A calls' action (`calls::act`), made where it is asked (`calls_action`) or on its own thread
+/// (`calls_act`); a number blocked: the table at once and your other devices told (the lists
+/// travel), on a thread of their own.
+fn calls_act_made(qt: &QtThread, shared: &Arc<Shared>, verb: &str, json: &str) -> String {
+    let answer = crate::calls::act(verb, json);
+    if answer.contains("\"shared\":true") {
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("backend", move || {
+            crate::calls::refresh(&shared.hours, true);
+            crate::share::exchange(&qt, &shared);
+        });
+    }
+    answer
 }
 
 pub(crate) fn set_status(qt: &QtThread, line: String) {
@@ -12171,17 +12196,16 @@ impl qobject::Sioul {
     }
 
     fn calls_action(self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {
-        let answer = crate::calls::act(&verb.to_string(), &json.to_string());
-        // A number blocked: the table at once, your other devices told (the lists travel).
-        if answer.contains("\"shared\":true") {
-            let (qt, shared) = (self.qt_thread(), self.shared());
-            let hours_kept = self.shared().hours.clone();
-            crate::spawn_named("backend", move || {
-                crate::calls::refresh(&hours_kept, true);
-                crate::share::exchange(&qt, &shared);
-            });
-        }
-        QString::from(&answer)
+        QString::from(&calls_act_made(&self.qt_thread(), &self.shared(), &verb.to_string(), &json.to_string()))
+    }
+
+    fn calls_act(self: Pin<&mut Self>, token: &QString, verb: &QString, json: &QString) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let (token, verb, json) = (token.to_string(), verb.to_string(), json.to_string());
+        crate::spawn_named("calls-act", move || {
+            let answer = calls_act_made(&qt, &shared, &verb, &json);
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().calls_acted(QString::from(&token), QString::from(&answer)));
+        });
     }
 
     fn calls_setup(&self) -> QString {
@@ -15489,6 +15513,24 @@ mod tests {
             assert!(asked.find(old).is_some_and(|at| at > new_door && asked[..at].contains("typeof page.sioul.makeNote === \"function\"")), "{old} only for a stand-in without makeNote: {asked}");
         }
         assert!(page.contains("function onNoteMade(token, path)"), "the answer heard");
+    }
+
+    /// Implementer 97's leftover: the Porch's calls' acts (a voicemail's inboxes read and its sound
+    /// written out, a number blocked, Java asked) are made on a thread of their own (`calls_act`),
+    /// answered by `calls_acted`; CallsSection.qml's old door only for a stand-in without it.
+    #[test]
+    fn the_calls_acts_are_made_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let act = source.split("    fn calls_act(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let spawned = act.find("spawn_named(").expect("a thread of its own");
+        assert!(act.find("calls_act_made(").is_some_and(|at| at > spawned) && act.find("calls_acted(").is_some_and(|at| at > act.find("qt.queue(").unwrap()), "{act}");
+        let made = source.split("\nfn calls_act_made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(made.contains("crate::calls::act(verb, json)") && made.find("crate::calls::refresh(").is_some_and(|at| at > made.find("spawn_named(").unwrap()), "{made}");
+        let section = include_str!("../qml/CallsSection.qml");
+        let asked = section.split("function act(verb, args, then)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let old = asked.find("section.sioul.callsAction(").expect("the stand-in's door");
+        assert!(asked[..old].contains("typeof section.sioul.callsAct !== \"function\"") && asked.contains("section.sioul.callsAct(token"), "{asked}");
+        assert!(section.matches("section.sioul.callsAction(").count() == 1, "no other synchronous act");
     }
 
     /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by
