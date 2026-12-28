@@ -50,8 +50,8 @@ msgstr "**Un projet par dépôt**, ou par client : sur la page du projet, **Le
 
 #. item
 #: docs/guide/for-developers.md:16
-msgid "**Look, or plan.** In Agenda ⚙ ▸ **Your agendas**, the GitHub list's **Details…** has **Its tasks in your plan**: on, its tasks take time in your plan like any other; unticked, they stay on the Tasks page to look at, and take no time in **Now**, the Day or the Week. [Several agendas](agenda.md#several-agendas)"
-msgstr "**Regarder, ou planifier.** Dans Agenda ⚙ ▸ **Vos agendas**, les **Détails…** de la liste GitHub ont **Ses tâches dans votre plan** : activé, ses tâches prennent du temps dans votre plan comme les autres ; décoché, elles restent sur la page Tâches pour être regardées, et ne prennent aucun temps dans **Maintenant**, la Journée ou la Semaine. [Plusieurs agendas](agenda.md#several-agendas)"
+msgid "**Look, or plan.** In Tasks ⚙ ▸ **Task lists**, the GitHub list's row has **In your plan**: on, its tasks take time in your plan like any other; off, they stay on the Tasks page to look at, and take no time in **Now**, the Day or the Week. [The Tasks settings](tasks.md#the-tasks-settings)"
+msgstr "**Regarder, ou planifier.** Dans Tâches ⚙ ▸ **Listes de tâches**, la ligne de la liste GitHub a **Dans votre plan** : activé, ses tâches prennent du temps dans votre plan comme les autres ; désactivé, elles restent sur la page Tâches pour être regardées, et ne prennent aucun temps dans **Maintenant**, la Journée ou la Semaine. [Les réglages des tâches](tasks.md#the-tasks-settings)"
 
 #. heading
 #: docs/guide/for-developers.md:18
