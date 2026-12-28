@@ -417,6 +417,11 @@ pub struct Movement {
     /// the bank's net is kept and the fees are not known yet, never made up.
     #[serde(default)]
     pub fees_unknown: bool,
+    /// Where its bank line came from, when not from an export taken in by
+    /// hand (`bank::LineMark`): "mail", a processor's own message; "feed", an
+    /// extension that brings money. Empty otherwise.
+    #[serde(default)]
+    pub origin: String,
     /// The day it was paid at its processor, which a declaration counts
     /// (BOFiP, BOI-BNC-BASE-20-10-10 §80); none: its day.
     #[serde(default)]
@@ -1296,6 +1301,7 @@ fn bare(id: String, sum: Sum, day: Date, label: String, place: Place, sources: V
         gross_currency: None,
         fees: Vec::new(),
         fees_unknown: false,
+        origin: String::new(),
         paid_on: None,
         note: String::new(),
         made: None,
@@ -1792,7 +1798,8 @@ pub fn derive_with_gone(input: &Input, from: Date, to: Date, today: Date) -> (Ve
     // 9. Not seen: its window passed inside what its account's exports cover,
     // with no line. With no account declared, every export tells, as the watch reads them.
     let mut of_account: HashMap<Option<String>, Vec<&bank::Movement>> = HashMap::new();
-    for b in &input.bank.movements {
+    // A processor's message tells of its one payment, never of the days around it (`Bank::covers`).
+    for b in input.bank.movements.iter().filter(|b| input.bank.covers(b)) {
         let card = accounts::account_of(ledger, &b.account).map(|a| a.id.clone());
         if card.is_some() || ledger.bank_accounts.is_empty() {
             of_account.entry(card).or_default().push(b);

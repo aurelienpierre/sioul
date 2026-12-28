@@ -157,7 +157,7 @@ transfer = [
     "your transfer has been taken into account",
 ]
 # Money that came in.
-received = ["you received a payment", "payment received", "new donation", "payout"]
+received = ["you received a payment", "payment received", "new donation", "payout", "you received money", "donation received"]
 # A merchant's order confirmation.
 order = ["order confirmed", "order confirmation", "thank you for your order", "thank you for your purchase"]
 # A bill to pay.
@@ -165,7 +165,7 @@ bill = ["your invoice", "new invoice", "invoice", "your bill"]
 # The label above who was paid, in a receipt.
 to = ["payment to", "paid to", "merchant", "seller"]
 # The label above who paid, in a receipt.
-from = ["payment from", "sent by"]
+from = ["payment from", "sent by", "buyer", "donor"]
 # Words before the party's name, after an amount ("de Jean").
 leads = ["from", "to"]
 # A subject naming an order…
@@ -182,6 +182,8 @@ fee = ["fee", "fees", "transaction fee", "processing fee", "service fee", "commi
 net = ["net amount", "net", "you'll receive", "you will receive", "amount deposited"]
 # Words in an attachment's name that make it look like an invoice (moneyindex.rs).
 attachments = ["invoice", "receipt", "bill", "statement", "credit note"]
+# The label of a processor's transaction number: the id its export gives the same payment (payments.rs).
+transaction = ["transaction id", "transaction number"]
 
 # Bank and payment-processor exports (bank.rs).
 [bank]

@@ -120,7 +120,8 @@ fn cents(m: Option<&Amount>) -> String {
 
 /// What the index keeps of a message about money: its kind, amount and
 /// currency, fee and net, who, the label and the budget and preset its rule
-/// gives, its references, the day due, its instalments.
+/// gives, its references, the day due, its instalments, its processor's
+/// transaction number.
 fn columns(l: &MailLine) -> Vec<String> {
     let p = &l.payment;
     vec![
@@ -136,6 +137,7 @@ fn columns(l: &MailLine) -> Vec<String> {
         l.refs.join(&SEP.to_string()),
         l.due.map(|d| d.to_string()).unwrap_or_default(),
         l.instalments.map(|n| n.to_string()).unwrap_or_default(),
+        l.transaction.clone().unwrap_or_default(),
     ]
 }
 
@@ -175,6 +177,9 @@ pub fn mail_line(columns: &[String], card: &crate::card::Card, doubtful: bool) -
         refs: if columns[9].is_empty() { Vec::new() } else { columns[9].split(SEP).map(str::to_string).collect() },
         due: columns[10].parse().ok(),
         instalments: columns[11].parse().ok(),
+        // Kept since 28 December 2026: an older index's message has none until read again.
+        transaction: columns.get(12).filter(|t| !t.is_empty()).cloned(),
+        proven: false,
     })
 }
 
@@ -303,6 +308,9 @@ pub struct MailRow {
     pub budgets: Vec<String>,
     /// From a sender not verified: never joined without your word.
     pub doubtful: bool,
+    /// A payment service's transaction number, when its message states one:
+    /// the id of the line it counts as (`movements::acts::count_processor_mails`).
+    pub transaction: Option<String>,
 }
 
 /// A page of the history.
@@ -424,6 +432,7 @@ fn row(config: &crate::config::Config, books: &Books, store: &Store, ignored_key
         budgets: movement.map(|m| m.place.budgets().iter().map(|b| b.to_string()).collect()).unwrap_or_else(|| line.budget.clone().into_iter().collect()),
         became,
         doubtful: line.doubtful,
+        transaction: line.transaction.clone(),
     }
 }
 

@@ -12116,6 +12116,7 @@ rules-action-event-make = make an event
 rules-action-event-move = move it
 rules-action-event-pause = pause its series
 rules-action-movement-join = join it to the movement it tells of
+rules-action-movement-count = count it as its processor account's line
 rules-action-movement-plan = plan a money movement
 rules-action-supply-take-out = take the supplies out of the stock
 rules-action-call-decline = decline it
@@ -12888,6 +12889,10 @@ rule-do-movement-join = { $same ->
         [yes] join it to the payment it is
        *[no] join it to the payment it tells of
     }
+rule-do-movement-count = { $same ->
+        [yes] count it as its processor account's line
+       *[no] count the payment it tells of as its processor account's line
+    }
 rule-do-movement-plan-plain = { $same ->
         [yes] count it in its budget
        *[no] count the payment it tells of in its budget
@@ -13020,6 +13025,7 @@ rule-preset-spam-leaves-list = When you say a message is spam and its list offer
 rule-preset-invitation-replies-read = When you open a message that answers an invitation, its answer is written into the event.
 rule-preset-money-mail-planned = When a message tells of a payment, a bill, an order or a refund, Sioul proposes it as a line of your budgets.
 rule-preset-money-mail-joined = When a message tells of a payment already counted in your budgets, it is joined to it without a question.
+rule-preset-processor-mail-counted = When a payment service's own message, proven by its signature, tells of money you received with its transaction number, it counts by itself as a line of that service's account in your budgets. Its export, later, completes the same line.
 rule-preset-supplies-used = When a task is done, the supplies it planned to use are taken out of your stock.
 rule-preset-resupply-task = When a supply runs low, a task to buy more is made, once.
 rule-preset-external-invoice-client = When an invoice from another service arrives or changes, it is tied to the client its customer's card proves, never by a name alone.

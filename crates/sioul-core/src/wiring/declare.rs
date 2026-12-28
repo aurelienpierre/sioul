@@ -1364,6 +1364,8 @@ const MOVEMENT: TypeDecl = TypeDecl {
     actions: &[
         // Mail about a payment joins it at each view (`movements::acts::join_mails`): a derivation, never an act (preset F.2, F.3).
         ActionDecl { id: "join", writes: Writes::Movement, ..LATER },
+        // A processor's proven message counts by itself as its account's line at each view (`movements::acts::count_processor_mails`, preset F.11).
+        ActionDecl { id: "count", writes: Writes::Movement, ..LATER },
         ActionDecl {
             id: "plan",
             params: &[
@@ -2579,6 +2581,12 @@ struct PresetDecl {
 const CODES: &[&str] = &["code", "password", "password-reset", "sign-in-link", "confirmation"];
 const MONEY: &[&str] = &["payment-received", "payment-made", "order", "bill", "refund"];
 
+/// Money received through a processor, told by its own proven message,
+/// counts by itself as a line of the processor's account
+/// (`movements::acts::count_processor_mails`; docs/accounting.md, "A
+/// processor's message counts by itself"): on until you turn it off.
+pub const PROCESSOR_MAIL_COUNTED: &str = "processor-mail-counted";
+
 const fn preset(id: &'static str, entry: &'static str, when: (&'static str, &'static str), then: (&'static str, &'static str), phase: u8) -> PresetDecl {
     PresetDecl { id, entry, when, conditions: &[], then, with: &[], setting: None, params: &[], phase }
 }
@@ -2603,6 +2611,7 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("kind", "is", &["invitation"])], ..preset("invitation-replies-read", "D.5", ("message", "arrives"), ("event", "apply-reply"), 3) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], with: &[("amount", "from:amount")], ..preset("money-mail-planned", "F.1", ("message", "arrives"), ("movement", "plan"), 5) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset("money-mail-joined", "F.2", ("message", "arrives"), ("movement", "join"), 5) },
+    PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset(PROCESSOR_MAIL_COUNTED, "F.11", ("message", "arrives"), ("movement", "count"), 5) },
     // Away: an automatic reply to what is not a newsletter while your days off are under way. Off until you turn it on.
     PresetDecl { conditions: &[("moment", "is", &["days-off"]), ("kind", "is-not", &["newsletter"])], ..preset("away-reply", "A.20", ("message", "arrives"), ("message", "auto-reply"), 7) },
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
@@ -2730,6 +2739,7 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "invitation-replies-read",
     "money-mail-planned",
     "money-mail-joined",
+    PROCESSOR_MAIL_COUNTED,
     "repeating-task-next-turn",
     "wait-over-told",
     "time-blocks-follow",

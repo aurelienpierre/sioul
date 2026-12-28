@@ -12583,6 +12583,7 @@ rules-action-event-make = créer un rendez-vous
 rules-action-event-move = le déplacer
 rules-action-event-pause = suspendre sa série
 rules-action-movement-join = le joindre au mouvement dont il parle
+rules-action-movement-count = le compter comme une ligne du compte de son service de paiement
 rules-action-movement-plan = prévoir un mouvement d’argent
 rules-action-supply-take-out = sortir les articles du stock
 rules-action-call-decline = le refuser
@@ -13355,6 +13356,10 @@ rule-do-movement-join = { $same ->
         [yes] le joindre au paiement qu’il est
        *[no] le joindre au paiement dont il parle
     }
+rule-do-movement-count = { $same ->
+        [yes] le compter comme une ligne du compte de son service de paiement
+       *[no] compter le paiement dont il parle comme une ligne du compte de son service de paiement
+    }
 rule-do-movement-plan-plain = { $same ->
         [yes] le compter dans son budget
        *[no] compter le paiement dont il parle dans son budget
@@ -13487,6 +13492,7 @@ rule-preset-spam-leaves-list = Quand vous dites qu’un courriel est indésirabl
 rule-preset-invitation-replies-read = Quand vous ouvrez un courriel qui répond à une invitation, sa réponse est reportée dans l’événement.
 rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’une facture, d’une commande ou d’un remboursement, Sioul le propose comme une ligne de vos budgets.
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
+rule-preset-processor-mail-counted = Quand le courriel d’un service de paiement, prouvé par sa signature, annonce de l’argent reçu avec son numéro de transaction, il compte de lui-même comme une ligne du compte de ce service dans vos budgets. Son export complète plus tard la même ligne.
 rule-preset-supplies-used = Quand une tâche est faite, les articles qu’elle prévoyait sont retirés de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
 rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.

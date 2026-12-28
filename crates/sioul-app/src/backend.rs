@@ -6385,8 +6385,15 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
     let budgets = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()).map_or_else(String::new, |root| {
         // The money read once (`movements::books`, made again only when a file changed).
         let words = sioul_core::words::Words::of(&world.config);
-        let books = sioul_core::movements::books(&root, &words, now.date());
+        let mut books = sioul_core::movements::books(&root, &words, now.date());
         let mut mail = world.mail_lines(&books.counted);
+        // Money received through a processor, told by its own proven message, counts by itself as
+        // its account's line (preset F.11, on until turned off in Rules): the books read again then.
+        if sioul_core::wiring::call::preset_on(&world.config, sioul_core::wiring::declare::PROCESSOR_MAIL_COUNTED)
+            && sioul_core::movements::acts::count_processor_mails(&root, &words, &mail, now.date(), &crate::notices::here_id()).is_ok_and(|n| n > 0)
+        {
+            books = sioul_core::movements::books(&root, &words, now.date());
+        }
         // Mail about money that tells of a movement already counted joins it, without a question.
         let _ = sioul_core::movements::acts::join_mails(&root, &words, &mut mail, now.date());
         // Budgets shown by area, as the hours say or as you ticked (Mail's filter,

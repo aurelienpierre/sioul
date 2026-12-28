@@ -36,6 +36,8 @@ fn a_subjects_shape_is_without_its_numbers() {
         refs: Vec::new(),
         due: None,
         instalments: None,
+        transaction: None,
+        proven: false,
     };
     assert_eq!(super::ignored(&ignored, &line("mid:a@example.org", "Vous avez reçu 12,00 €")), Some(Ignored::Itself));
     assert_eq!(super::ignored(&ignored, &line("mid:b@example.org", "Vous avez reçu 40,00 €")), Some(Ignored::Shape), "mail like this from that sender");
