@@ -816,7 +816,8 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         folded: false,
         fold_line: String::new(),
         set_aside,
-        links: task.links.len() + task.contacts.len(),
+        // A cooking's tie to its meal is said on its own line, never counted among its links (review 99).
+        links: task.links.iter().filter(|l| !crate::mealtie::is_meal_link(l)).count() + task.contacts.len(),
         level: task.demands.level().map_or("", crate::demands::Level::id),
         // A cooking tied to a meal says where it is laid, as a pin does: « Avant le repas : aujourd'hui, 19:00 – 19:30 » (`Plan::cooking`).
         pinned: cx.plan.pins.get(&task.uid).map(|pin| cx.say("task-pinned", &[("when", pinned_when(cx, pin))])).or_else(|| cx.plan.cooking.get(&task.uid).map(|pin| cx.say("meal-cook-pinned", &[("when", pinned_when(cx, pin))]))).unwrap_or_default(),

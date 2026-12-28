@@ -490,6 +490,13 @@ pub fn tasks_here() -> Vec<Item> {
         (crate::needs::Needs::default(), Vec::new())
     };
     mark_meals(&mut items, &tasks, &needs, &kept, today);
+    // Under way too: the task whose timer runs now, whether or not the preset that marks it started
+    // is on (review 99 R99-13): « Je mange » ends a cooking whose timer runs.
+    if let Some(running) = crate::timelog::running_in(&crate::timelog::folder()) {
+        for item in items.iter_mut().filter(|i| i.kind == "task" && crate::links::id_of(&i.address) == running.task) {
+            item.fields.insert(STARTED, vec!["yes".to_string()]);
+        }
+    }
     // What waits of the routines that add up: the settings' estimate and the sessions read only when one is open.
     if tasks.iter().any(|t| t.tight == crate::tasks::Tight::Adds && t.status.is_open()) {
         let estimate = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
