@@ -15917,5 +15917,6 @@ rule-if-task-started = { $test ->
        *[exists] under way
     }
 rule-preset-name-cooking-done-when-meal-starts = When the meal begins, its cooking is done
+rule-preset-name-reading-lightens-day = Your watch lightens the day
 rule-preset-cooking-done-when-meal-starts = When you say « I'm eating » for a meal, here, on the phone or through an agent, a cooking tied to that meal and under way is done. One never started is left as it is: Sioul never guesses that you cooked.
 rule-act-cooked = { $Subject } is done: its meal began.

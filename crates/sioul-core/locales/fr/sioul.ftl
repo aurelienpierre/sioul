@@ -16385,5 +16385,6 @@ rule-if-task-started = { $test ->
        *[exists] en cours
     }
 rule-preset-name-cooking-done-when-meal-starts = Quand le repas commence, sa cuisine est faite
+rule-preset-name-reading-lightens-day = Votre montre allège la journée
 rule-preset-cooking-done-when-meal-starts = Quand vous dites « Je mange » pour un repas, ici, sur le téléphone ou par un agent, une cuisine liée à ce repas et en cours est faite. Une cuisine jamais commencée reste telle quelle : Sioul ne devine jamais que vous avez cuisiné.
 rule-act-cooked = { $Subject } est fait : son repas a commencé.
