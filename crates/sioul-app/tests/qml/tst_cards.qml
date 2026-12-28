@@ -118,6 +118,8 @@ Item {
                 return JSON.stringify({ lat: Number(geo.split(";")[0]), lon: Number(geo.split(";")[1]), from: "event" })
             return mock.kept[location] ? JSON.stringify(Object.assign({ from: "kept" }, mock.kept[location])) : "{}"
         }
+        // A task tied « Avant » a meal from its card (`set_task_meal`).
+        function setTaskMeal(uid, key, on) { mock.calls.push({ what: "setTaskMeal", uid: uid, key: key, on: on }) }
         function locatePlace(location) { mock.calls.push({ what: "locatePlace", location: location }); return "" }
         function geoHandler() { return false }
         function firstTime(which) {
@@ -471,6 +473,13 @@ Item {
                 detail.edit.gathers = true
                 detail.edit.supplies_needed = [{ name: "Sacs-poubelle", quantity: null }]
                 detail.gathered = { things: [{ uri: "sioul:event/dinner", title: "Dîner chez Sam", missing: 1 }], rows: [{ name: "Beurre doux", key: "Beurre doux\tg", needed: "250\u00a0g", missing: "manque 150\u00a0g", done: false, held: "Camille 100\u00a0g" }, { name: "Œufs", needed: "6", missing: "", done: true, held: "Noé 6" }], to_buy: 1, there: 1 }
+                return JSON.stringify(detail)
+            }
+            if (uid === "t50" || uid === "t51") {
+                // A cooking tied to dinner (t50), and one tied to nothing yet (t51): the card's « Avant » line.
+                const detail = mock.taskDetail(uid, uid === "t50" ? "Gratin" : "Soupe")
+                const choices = [{ key: "meal@2", on: "2099-01-05", label: "Dinner, today" }, { key: "meal@1", on: "2099-01-06", label: "Lunch, tomorrow" }]
+                detail.meal = uid === "t50" ? { key: "meal@2", on: "2099-01-05", said: "Dinner, today", choices: choices } : { key: "", on: null, said: "", choices: choices }
                 return JSON.stringify(detail)
             }
             if (uid === "t13") {
@@ -3110,6 +3119,44 @@ Item {
         // `sioul mcp`, a sync) while its card is open is read again when its items' word names it,
         // whatever the Tasks page's JSON says (a filter hiding every task leaves `tasks` unchanged);
         // another task's word, or another kind's, leaves it; `[]` (too many to name) reads it.
+        // A cooking's « Avant » line (model §7.3.1, review 99 R99-12): its tie in words, a press
+        // choosing another of today's or tomorrow's meals, « Retirer »; a task tied to nothing
+        // offers it in « + Detail », and shows no line until chosen.
+        function test_a_cooking_s_line_ties_and_unties_its_meal() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t50" })
+            wait(50)
+            const panel = host.taskPanel
+            const link = findChild(panel, "taskMealLink")
+            verify(link !== null && link.visible, "the line of a task tied to a meal")
+            compare(link.text, "meal-tie-line:Dinner, today")
+            const menu = findChild(panel, "taskMealMenu")
+            link.activated()
+            tryCompare(menu, "opened", true)
+            const chosen = []
+            for (let i = 0; i < menu.count; i++) {
+                const item = menu.itemAt(i)
+                if (item && item.objectName === "taskMealChoice")
+                    chosen.push(item)
+            }
+            compare(chosen.length, 2)
+            verify(chosen[0].checked && !chosen[1].checked, "the tie it has, ticked")
+            chosen[1].triggered()
+            compare(mock.calls.filter(c => c.what === "setTaskMeal"), [{ what: "setTaskMeal", uid: "t50", key: "meal@1", on: "2099-01-06" }])
+            menu.close()
+            mock.calls = []
+            findChild(panel, "taskMealRemove").triggered()
+            compare(mock.calls.filter(c => c.what === "setTaskMeal"), [{ what: "setTaskMeal", uid: "t50", key: "", on: "" }])
+            // Tied to nothing: no line until « + Detail » chooses it.
+            host.show({ kind: "step", owner: "t51" })
+            wait(50)
+            verify(!findChild(panel, "taskMealLink").visible, "no line for a task tied to nothing")
+            verify(panel.offers("meal"), "offered in + Detail")
+            panel.addDetail("meal")
+            tryCompare(findChild(panel, "taskMealLink"), "visible", true)
+            compare(findChild(panel, "taskMealLink").text, "task-detail-meal…")
+        }
+
         function test_an_open_task_reads_again_when_its_item_is_named() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t2" })
