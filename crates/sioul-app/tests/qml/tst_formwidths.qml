@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Every form a person fills to make or change a thing stays inside its own
-// dialog: on a phone (412 × 891) and on a computer (1280 × 900), in French
+// Every form a person fills to make or change a thing, and the dialogs that
+// remain on the one frame (card-unity step 15), stay inside their own dialog: on a phone (412 × 891) and on a computer (1280 × 900), in French
 // and in English, with its optional rows shown. A check box, a switch or a
 // label that does not wrap keeps its own width in a layout, and the layout is
 // then at least that wide: « Nouveau projet » ended about 100 points past its
@@ -92,6 +92,7 @@ Item {
         function taskChoices(project) { return "[]" }
         function zoneOffset() { return 60 }
         function routines() { return "[]" }
+        function readAmount(text, currency) { return JSON.stringify({ ok: false, value: 0, words: "" }) }
     }
 
     // The window's few properties a form reads.
@@ -108,6 +109,17 @@ Item {
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: prescriptionMade; PrescriptionDialog { sioul: mock; theme: testTheme } }
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
+    // The dialogs that remain, on the one frame (card-unity step 15): a question, a folder's name,
+    // which times, categories, a project closed, an invoice's credit, payment and deposit, a letter's dates.
+    Component { id: confirmMade; ConfirmDialog { sioul: mock; theme: testTheme } }
+    Component { id: treeMade; TreeDialog { sioul: mock; theme: testTheme } }
+    Component { id: whichMade; WhichTimes { sioul: mock; theme: testTheme } }
+    Component { id: tagsMade; TagsDialog { sioul: mock; theme: testTheme } }
+    Component { id: projectCloseMade; ProjectCloseDialog { sioul: mock; theme: testTheme } }
+    Component { id: creditMade; InvoiceCreditDialog { sioul: mock; theme: testTheme } }
+    Component { id: paidMade; InvoicePaidDialog { sioul: mock; theme: testTheme } }
+    Component { id: depositMade; InvoiceDepositDialog { sioul: mock; theme: testTheme } }
+    Component { id: letterDatesMade; LetterDatesForm { sioul: mock; theme: testTheme } }
 
     TestCase {
         name: "FormWidths"
@@ -185,7 +197,16 @@ Item {
             { name: "reserve", made: reserveMade, show: d => d.edit(null) },
             { name: "medicine", made: medicineMade, show: d => d.edit(null, []) },
             { name: "prescription", made: prescriptionMade, show: d => d.edit(null) },
-            { name: "routines", made: routinesMade, show: d => d.show() }
+            { name: "routines", made: routinesMade, show: d => d.show() },
+            { name: "question", made: confirmMade, show: d => d.ask("Supprimer ce dossier et tout ce qu'il contient ?", long, "Supprimer pour de bon") },
+            { name: "folder", made: treeMade, show: d => d.ask("make", "", "") },
+            { name: "which times", made: whichMade, show: d => d.ask("Une réunion qui revient chaque semaine", long) },
+            { name: "categories", made: tagsMade, show: d => d.edit("Catégories d'une chose au long titre", "task", ["un", "deux"], () => "") },
+            { name: "project closed", made: projectCloseMade, show: d => d.ask({ id: "p", title: "Un projet au long titre pour un client", state: "open", open_tasks: 3 }, "archived") },
+            { name: "credit note", made: creditMade, show: d => d.ask({ title: "Facture 2026-014", lines: [{ description: long, time: "3 h", amount: "240,00 €" }] }) },
+            { name: "invoice paid", made: paidMade, show: d => d.ask({ title: "Facture 2026-014", kind: "invoice", currency: "EUR", left_text: "240,00" }) },
+            { name: "deposit", made: depositMade, show: d => d.ask("p") },
+            { name: "letter's dates", made: letterDatesMade, show: d => d.edit("l", { deadline: "2027-01-15", appointment: "", time: "" }) }
         ]
 
         function run(lang, width, height) {
