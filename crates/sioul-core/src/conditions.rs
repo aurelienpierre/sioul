@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! A task's conditions beside its place (chores-model/conditions.md §1–2,
-//! tasks-model §3.8): « De jour » (in daylight) and « Par temps sec » (in
+//! A task's conditions beside its place (docs/tasks.md, "When: in daylight,
+//! in dry weather"): « De jour » (in daylight) and « Par temps sec » (in
 //! dry weather), with « sec encore N h après » (still dry so long after it,
 //! for windows or laundry that must dry). They hold together (AND) with the
 //! task's place.

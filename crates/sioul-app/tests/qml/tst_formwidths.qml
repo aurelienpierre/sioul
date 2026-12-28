@@ -6,8 +6,8 @@
 // and in English, with its optional rows shown. A check box, a switch or a
 // label that does not wrap keeps its own width in a layout, and the layout is
 // then at least that wide: « Nouveau projet » ended about 100 points past its
-// right edge in French, the page behind showing through between its fields
-// (side-cards/design.md §1.3). The words are the catalogs' own
+// right edge in French, the page behind showing through between its fields.
+// The words are the catalogs' own
 // (crates/sioul-core/locales/<lang>/sioul.ftl, read as the files they are),
 // on a stand-in for Sioul that answers each call with little data. Run by
 // tools/qml-test.sh.

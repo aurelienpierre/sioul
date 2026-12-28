@@ -9,8 +9,8 @@
 // (`editAsked`); written, they are the text as written, in the reading font,
 // with "Add a list to tick" and "Back to reading" under it. The field is
 // made only while the notes are written: a card read keeps its objects few.
-// The Markdown editor's bar (one field for every Markdown text,
-// next/markdown-editor.md) goes here.
+// The Markdown editor's bar (one field for every Markdown text, not built
+// yet) goes here.
 //
 // While they are written the text is the block's own: a reading of the item
 // meanwhile (another device, an agent, a tick) follows into it only while
@@ -267,7 +267,7 @@ ColumnLayout {
                 spacing: 4
 
                 // The text as typed, kept as typed: plain text, never Qt's Markdown, which
-                // would rewrite characters nobody touched (next/markdown-editor.md).
+                // would rewrite characters nobody touched.
                 TextArea {
                     id: field
 

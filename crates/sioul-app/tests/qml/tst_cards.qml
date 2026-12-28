@@ -2401,7 +2401,7 @@ Item {
             compare(panel.gapUnit, 2)
         }
 
-        // Self-care or chore, short or long, the tight day (TODO 15g, tasks-model/model.md §9.1):
+        // Self-care or chore, short or long, the tight day (TODO 15g, docs/tasks.md):
         // the care pill sits in row 1, faint while unsaid; a task done once says it as its own
         // field, one that comes back for today's turn; with two lengths the length pill says
         // which holds today and its menu chooses; the date's editor says what a tight day does
@@ -4361,7 +4361,7 @@ Item {
             }
         }
 
-        // The light cards' budget (15 December 2026; design: chores-time/design.md), on a
+        // The light cards' budget (15 December 2026), on a
         // phone of 412 by 891 points: what each card costs in room and in steps.
         function phoneHost() {
             shell.compact = true

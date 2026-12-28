@@ -257,7 +257,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         // The person's places instead of a card's address: the home or the work of whoever does it.
         "place": { "mine": ["home", "work"] },
-        // Its conditions (chores-model/conditions.md): in daylight, in dry weather, dry four hours after.
+        // Its conditions (docs/tasks.md, "When: in daylight, in dry weather"): in daylight, in dry weather, dry four hours after.
         "daylight": true,
         "dry": true,
         "dry_after": 240,

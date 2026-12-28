@@ -140,7 +140,7 @@ impl WorkState {
 /// Windows). Before anything is known, the window's thread reads nothing
 /// either: it is given an empty reading, and the first reading is the jobs'
 /// that the start asks (`start_jobs`), whose plan the pages then show
-/// (io-threads/audit.md #1: a card or a list opened in the first seconds read
+/// (before: a card or a list opened in the first seconds read
 /// every task, event, contact and note there, 0.3 to 5 s, and waited for the
 /// local index's lock while the Tasks job held it).
 pub(crate) fn loaded(shared: &Shared) -> Arc<Loaded> {
@@ -2169,7 +2169,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
         (Some(shown), _) => Arc::clone(&shown.desk),
         (None, Some(_)) => return String::new(),
         // No plan yet: made here, off the window's thread alone; on it, "" as for a task the plan
-        // does not know yet, and the card reads it with the first plan (io-threads/audit.md #1).
+        // does not know yet, and the card reads it with the first plan.
         (None, None) if sioul_core::sealed::on_window_thread() => return String::new(),
         (None, None) => Arc::new(Desk::new(loaded(shared), shared)),
     };
@@ -3606,8 +3606,8 @@ pub(crate) fn set_felt(qt: &QtThread, shared: &Arc<Shared>, uid: &str, felt: &st
     change(qt, shared, uid, |text| tasks::set_felt(text, &felt, now.date(), &now)).err().unwrap_or_default()
 }
 
-/// Today's turn as the card's pills tell it (TODO 15g; tasks-model/model.md
-/// §2.4), written off the window's thread (`taskwrites::Order::Turn`):
+/// Today's turn as the card's pills tell it (TODO 15g; docs/tasks.md, "A
+/// task that comes back"), written off the window's thread (`taskwrites::Order::Turn`):
 /// self-care or chore ("meaning": "care", "chore", "" unsaid), the task's
 /// own for a task done once, today's turn's for one that comes back
 /// (`tasks::set_meaning_on`); the short or the long version ("length":
@@ -7507,7 +7507,7 @@ mod tests {
 
     /// On the window's thread, `loaded` reads nothing: before anything is
     /// known it gives an empty reading at once, and a task's card "" (the
-    /// first seconds of a start, io-threads/audit.md #1); with the cache just
+    /// first seconds of a start); with the cache just
     /// emptied, the last read (the Windows hang of 8 December 2026). Off the
     /// window's thread, the cache is read as before.
     #[test]

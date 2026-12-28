@@ -92,7 +92,7 @@ pub const BACKGROUND: u8 = 15;
 pub const PUBLIC_HOURS: u8 = 16;
 
 /// The mark of what is not planned at all: what the audit of 10 December
-/// 2026 left to the modules (automations/audit-presets.md). It was 9 until
+/// 2026 left to the modules. It was 9 until
 /// phase 9 came; any number above every phase says the same.
 pub const NOT_PLANNED: u8 = 99;
 
@@ -471,7 +471,7 @@ const fn event(id: &'static str, phase: u8) -> EventDecl {
 
 /// An action declared for a later phase: no callback yet, nothing to put back.
 /// `NOT_PLANNED` is "not planned": what the audit of 10 December 2026 left to
-/// the modules (automations/audit-presets.md) needs none of these.
+/// the modules needs none of these.
 const LATER: ActionDecl = ActionDecl { id: "", group: "self", params: &[], writes: Writes::Notice, undo: true, once: "rules-once-record", refuses: &[], phase: NOT_PLANNED, run: None, back: None, records: &[] };
 
 /// How an act "on every device at once" is made (phase 8, the word of 9
@@ -2742,7 +2742,7 @@ pub const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
 /// Presets whose own module runs them, which a rule of yours would now do a
 /// second time (what you keep needs no condition since phase 3): never
 /// offered beside their module. Each stays there for the reason the audit
-/// of 10 December 2026 gives (automations/audit-presets.md): a derivation
+/// of 10 December 2026 gives: a derivation
 /// (a reading, a join, a view, a structure kept consistent), what reaches
 /// you (design §7), the spam filter (design §7), a notice the engine's tell
 /// cannot carry, or a redesign under way (a child's events).
