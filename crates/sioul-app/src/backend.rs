@@ -4822,6 +4822,10 @@ pub(crate) struct Shared {
     /// Undo), written by their own thread in the order asked, the window told when each is
     /// written (`thing_written`, `thing_made`); never on its thread.
     pub(crate) form_writes: crate::eventwrites::Queue,
+    /// Every Undo's putting back (`mail::undo`: a change in effect, a note out of the
+    /// trash, the day's state, mail left where it is), one after the other in the order
+    /// pressed, by its own thread, never the window's (the owner's rule of 15 December 2026).
+    pub(crate) undo_writes: crate::eventwrites::Queue,
     /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
     /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
     pub(crate) form_moved: Mutex<crate::things::Moved>,
@@ -8875,6 +8879,8 @@ impl qobject::Sioul {
         // The event card's changes and the forms' saves on their way (`eventwrites`).
         self.shared().event_writes.wait_idle(std::time::Duration::from_secs(3));
         self.shared().form_writes.wait_idle(std::time::Duration::from_secs(3));
+        // An Undo pressed a moment ago, its putting back on its way (`mail::undo`).
+        self.shared().undo_writes.wait_idle(std::time::Duration::from_secs(3));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());

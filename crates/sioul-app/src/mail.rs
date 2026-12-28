@@ -2499,26 +2499,15 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
 }
 
 /// What an `offer_back` closure returns when its putting back reads or writes
-/// files: `work` done on a thread of its own named `name`, never on the
-/// window's thread, which `undo` runs the closure on (the rule of 15 December;
-/// review 92 R92-16). The window says « Undone » at once, as for any Undo;
-/// what went wrong, if anything, is said after that line, never before it:
-/// the thread waits for a closure queued here, which the window runs only
-/// after the line `undo` queues next. A window gone answers at once.
-pub(crate) fn back_on_its_thread(qt: &QtThread, shared: &Arc<Shared>, name: &str, work: impl FnOnce(&QtThread, &Arc<Shared>) -> String + Send + 'static) -> String {
-    let (go, turn) = std::sync::mpsc::channel::<()>();
-    let _ = qt.queue(move |_| {
-        let _ = go.send(());
-    });
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named(name, move || {
-        let problem = work(&qt, &shared);
-        if !problem.is_empty() {
-            let _ = turn.recv();
-            tell(&qt, &shared, problem);
-        }
-    });
-    String::new()
+/// files: `work`'s problem, "" for none. Every Undo's putting back runs on the
+/// Undo's own worker (`undo`, `Shared::undo_writes`), never on the window's
+/// thread (the rule of 15 December; review 92 R92-16 first gave each such
+/// closure a thread of its own, when `undo` ran them on the window's thread);
+/// `work` runs here, in the order of the Undos pressed, and its problem is
+/// the line `undo` says, never « Undone ». `_name` names the work for whoever
+/// reads the code.
+pub(crate) fn back_on_its_thread(qt: &QtThread, shared: &Arc<Shared>, _name: &str, work: impl FnOnce(&QtThread, &Arc<Shared>) -> String + Send + 'static) -> String {
+    work(qt, shared)
 }
 
 /// `offer_back` for a change in effect already (`back` puts it back) that leaves `later` to do
@@ -3036,7 +3025,13 @@ fn unsubscribe_now(list: &unsubscribe::List, sender: &str, account: &str, way: &
 }
 
 /// Cancels the newest act still waiting; a send or a discard gives back its
-/// draft, whose window opens again.
+/// draft, whose window opens again. On the window's thread only what is in
+/// memory: the act taken off the list (shown again at once), a draft given
+/// back, what waited simply never done. Whatever puts files back (`puts_back`)
+/// goes to the Undo's own worker (`Shared::undo_writes`), one Undo after the
+/// other in the order pressed, never on the window's thread (the owner's rule
+/// of 15 December 2026); the status line says « Undone », or what went wrong,
+/// once it is done.
 pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
     let pending = shared.pending.lock().ok()?.iter().rev().find(|p| !p.taken.load(Ordering::Relaxed)).cloned()?;
     if pending.taken.swap(true, Ordering::Relaxed) {
@@ -3045,28 +3040,18 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
     }
     forget(qt, shared, &pending);
     show(qt, shared);
+    if puts_back(&pending.work) {
+        let (worker_qt, worker_shared) = (qt.clone(), Arc::clone(shared));
+        shared.undo_writes.put(
+            "undo",
+            Box::new(move || {
+                let line = put_back(&worker_qt, &worker_shared, &pending.work);
+                tell(&worker_qt, &worker_shared, line);
+            }),
+        );
+        return None;
+    }
     let (line, draft) = match &pending.work {
-        Work::Untrash { trashed, path } => {
-            let root = load_config().notes_root_path();
-            let back = root.ok_or_else(|| tr().text("error-no-store", None)).and_then(|root| sioul_core::notes::untrash(&root, trashed, path));
-            crate::work::show_work(qt, shared);
-            (back.err().unwrap_or_else(|| tr().text("undo-done", None)), None)
-        }
-        Work::Rest { previous, after } => {
-            // What the act changed put back as it was, over the file as it is now
-            // (`Overrides::put_back`: `save_merged` then writes what differs from this read).
-            let path = sioul_core::quiet::Overrides::default_path();
-            // Not saved (its lock refused, the file there not read), its sentence says so, never "Undone".
-            let saved = sioul_core::quiet::Overrides::load(&path).put_back(previous, after).save(&path);
-            crate::nowkept::ask(qt, shared);
-            show(qt, shared);
-            crate::work::show_work(qt, shared);
-            (crate::backend::state_saved(&path, saved, tr().text("undo-done", None)), None)
-        }
-        Work::Back { back } => {
-            let problem = back(qt, shared);
-            (if problem.is_empty() { tr().text("undo-done", None) } else { problem }, None)
-        }
         Work::Send { draft } | Work::SendSigned { draft, .. } => (tr().text("undo-send-undone", None), Some(draft.clone())),
         Work::Discard { draft } => (tr().text("undo-done", None), Some(draft.clone())),
         // A task or an event deleted, an occurrence left out: back in the plan and the agenda at once.
@@ -3078,8 +3063,51 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
             crate::pim::show_pim(qt, shared);
             (tr().text("undo-done", None), None)
         }
+        // What waited for its time is simply never done.
+        _ => (tr().text("undo-done", None), None),
+    };
+    tell(qt, shared, line);
+    draft
+}
+
+/// Whether undoing `work` reads or writes files (a note out of the trash, the
+/// day's state, a change in effect put back, mail brought back left where it
+/// is): `undo` hands it to the Undo's worker.
+fn puts_back(work: &Work) -> bool {
+    match work {
+        Work::Untrash { .. } | Work::Rest { .. } | Work::Back { .. } => true,
+        Work::Many(works) => works.iter().any(|w| matches!(w, Work::Back { .. } | Work::Act { action: Action::BroughtBack, .. })) || touches_pim(work),
+        _ => false,
+    }
+}
+
+/// What `undo` does for a `work` that puts files back, on the Undo's worker:
+/// the line to say, « Undone » or what went wrong.
+fn put_back(qt: &QtThread, shared: &Arc<Shared>, work: &Work) -> String {
+    match work {
+        Work::Untrash { trashed, path } => {
+            let root = load_config().notes_root_path();
+            let back = root.ok_or_else(|| tr().text("error-no-store", None)).and_then(|root| sioul_core::notes::untrash(&root, trashed, path));
+            crate::work::show_work(qt, shared);
+            back.err().unwrap_or_else(|| tr().text("undo-done", None))
+        }
+        Work::Rest { previous, after } => {
+            // What the act changed put back as it was, over the file as it is now
+            // (`Overrides::put_back`: `save_merged` then writes what differs from this read).
+            let path = sioul_core::quiet::Overrides::default_path();
+            // Not saved (its lock refused, the file there not read), its sentence says so, never "Undone".
+            let saved = sioul_core::quiet::Overrides::load(&path).put_back(previous, after).save(&path);
+            crate::nowkept::ask(qt, shared);
+            show(qt, shared);
+            crate::work::show_work(qt, shared);
+            crate::backend::state_saved(&path, saved, tr().text("undo-done", None))
+        }
+        Work::Back { back } => {
+            let problem = back(qt, shared);
+            if problem.is_empty() { tr().text("undo-done", None) } else { problem }
+        }
         // A task and its time blocks: what was changed at once put back, what waited kept.
-        Work::Many(works) if works.iter().any(|w| matches!(w, Work::Back { .. })) || touches_pim(&pending.work) => {
+        Work::Many(works) if works.iter().any(|w| matches!(w, Work::Back { .. })) || touches_pim(work) => {
             // Each put back, the first problem said.
             let problems: Vec<String> = works.iter().filter_map(|w| if let Work::Back { back } = w { Some(back(qt, shared)) } else { None }).collect();
             let problem = problems.into_iter().find(|p| !p.is_empty());
@@ -3088,20 +3116,17 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
             }
             crate::work::show_work(qt, shared);
             crate::pim::show_pim(qt, shared);
-            (problem.unwrap_or_else(|| tr().text("undo-done", None)), None)
+            problem.unwrap_or_else(|| tr().text("undo-done", None))
         }
         // Proven mail the row was bringing back, by itself or with your Not spam: left where your
         // provider put it, for good, on every device (none brings it back again).
         Work::Many(works) if works.iter().any(|w| matches!(w, Work::Act { action: Action::BroughtBack, .. })) => {
-            let problem = leave_brought_back(&pending.work);
+            let problem = leave_brought_back(work);
             show(qt, shared);
-            (problem.unwrap_or_else(|| tr().text("undo-done", None)), None)
+            problem.unwrap_or_else(|| tr().text("undo-done", None))
         }
-        // What waited for its time is simply never done.
-        Work::Act { .. } | Work::Across { .. } | Work::Batch { .. } | Work::AcrossRemote { .. } | Work::Many(_) | Work::Unsubscribe { .. } | Work::LeaveLists { .. } | Work::Filters { .. } | Work::Later { .. } => (tr().text("undo-done", None), None),
-    };
-    tell(qt, shared, line);
-    draft
+        _ => tr().text("undo-done", None),
+    }
 }
 
 /// The window closes: what waits is done now rather than lost. But for the
@@ -3511,7 +3536,9 @@ mod tests {
         let code = include_str!("mail.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
         let undo = code.split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(!undo.contains("act("), "Undo never does what waited: {undo}");
-        assert!(undo.find("forget(qt, shared, &pending)").unwrap() < undo.find("back(qt, shared)").unwrap(), "Undo forgets before it puts back: shown again at once");
+        assert!(undo.find("forget(qt, shared, &pending)").unwrap() < undo.find("undo_writes.put(").unwrap(), "Undo forgets before it puts back: shown again at once");
+        let put_back = code.split("\nfn put_back(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(put_back.contains("back(qt, shared)") && !put_back.contains("act("), "the putting back on the Undo's worker: {put_back}");
         let done = code.split("\nfn done(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let (performed, forgotten, told) = (done.find("perform_moving(").unwrap(), done.find("forget(qt, shared, pending)").unwrap(), done.find("tell_gone(qt, &pending.work)").unwrap());
         assert!(performed < forgotten && forgotten < told, "left out until done, then its list read again: {done}");
@@ -4794,5 +4821,51 @@ mod tests {
             assert!(!read_here_only(&unsaid, &on_desk) && !read_here_only(&work, &on_desk), "{time:?}: the desk is for it");
             assert!(!read_here_only(&unsaid, &at(time, &Lines::default())), "{time:?}: nothing said, as before");
         }
+    }
+
+    /// Every Undo that puts files back goes to the Undo's own worker
+    /// (`Shared::undo_writes`), one after the other; what only forgets a
+    /// waiting act or gives a draft back stays in memory on the window's
+    /// thread (the owner's rule of 15 December 2026).
+    #[test]
+    fn an_undo_that_puts_files_back_goes_to_its_worker() {
+        let back = || Work::Back { back: Box::new(|_: &QtThread, _: &Arc<Shared>| String::new()) };
+        assert!(puts_back(&back()));
+        assert!(puts_back(&Work::Untrash { trashed: "t".into(), path: "p".into() }));
+        assert!(puts_back(&Work::Rest { previous: Default::default(), after: Default::default() }));
+        assert!(puts_back(&Work::Many(vec![Work::LeaveLists { keys: Vec::new() }, back()])));
+        assert!(puts_back(&Work::Many(vec![Work::Remove { account: "a".into(), file: PathBuf::from("x.ics") }])), "a task and its blocks: the plan read again there");
+        assert!(!puts_back(&Work::Discard { draft: "d".into() }));
+        assert!(!puts_back(&Work::Send { draft: "d".into() }));
+        assert!(!puts_back(&Work::Remove { account: "a".into(), file: PathBuf::from("x.ics") }));
+        assert!(!puts_back(&Work::LeaveLists { keys: Vec::new() }));
+        assert!(!puts_back(&Work::Many(vec![Work::LeaveLists { keys: Vec::new() }])));
+        // The window's part of `undo`: memory only, the putting back queued.
+        let code = include_str!("mail.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let undo = code.split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for io in ["load_config(", "Overrides::load(", "untrash(", "leave_brought_back(", "back(qt, shared)", "back_on_its_thread("] {
+            assert!(!undo.contains(io), "{io} on the window's thread");
+        }
+        assert!(undo.find("if puts_back(&pending.work)").unwrap() < undo.find("shared.undo_writes.put(").unwrap());
+        let put_back = code.split("\nfn put_back(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for io in ["untrash(", "Overrides::load(", "back(qt, shared)", "leave_brought_back("] {
+            assert!(put_back.contains(io), "{io} on the Undo's worker");
+        }
+        // A contact's merge or cleaning undone goes to the same worker.
+        let dup = include_str!("duplicates.rs").split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(dup.find("undo_writes.put(").unwrap() < dup.find("put_back(").unwrap(), "{dup}");
+        // The worker: two Undos queued run in the order pressed, on a thread that is not this one.
+        let shared = Arc::new(Shared::default());
+        let (seen, ran) = std::sync::mpsc::channel();
+        for n in 0..2 {
+            let seen = seen.clone();
+            shared.undo_writes.put("undo", Box::new(move || {
+                let _ = seen.send((n, std::thread::current().id()));
+            }));
+        }
+        assert!(shared.undo_writes.wait_idle(Duration::from_secs(30)));
+        let order: Vec<(i32, std::thread::ThreadId)> = ran.try_iter().collect();
+        assert_eq!(order.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [0, 1]);
+        assert!(order.iter().all(|(_, by)| *by != std::thread::current().id()));
     }
 }

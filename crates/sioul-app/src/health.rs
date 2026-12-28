@@ -9756,10 +9756,10 @@ mod tests {
         assert!(said.contains("Holiday") && !said.contains("Kim's day off"), "{said}");
     }
 
-    /// The Undos of the night's card and of a statement read and write files on a thread of
-    /// their own, never on the window's thread, which `mail::undo` runs them on (review 92
-    /// R92-16): the drag's waits for the record's write there, then puts the day back, then
-    /// the record; a problem is said after « Undone », never before it.
+    /// The Undos of the night's card and of a statement read and write files off the window's
+    /// thread (review 92 R92-16), on the Undo's own worker since implementer 97 (`mail::undo`):
+    /// the drag's waits for the record's write there, then puts the day back, then the record;
+    /// a problem is the line said, never « Undone ».
     #[test]
     fn the_needs_undos_wait_and_write_off_the_window_s_thread() {
         let source = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
@@ -9775,9 +9775,12 @@ mod tests {
             let (thread, write) = (undo.find("back_on_its_thread(").expect(name), undo.find("days_undo(").expect(name));
             assert!(thread < write, "{name}: the day put back on the Undo's own thread");
         }
+        // Every Undo's putting back runs on the Undo's own worker (`mail::undo`), in the order
+        // pressed; the helper runs its work there and its problem is the line said, never « Undone ».
         let helper = include_str!("mail.rs").split("pub(crate) fn back_on_its_thread(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let (queued, spawned, waited) = (helper.find("qt.queue(").unwrap(), helper.find("spawn_named(").unwrap(), helper.find("turn.recv()").unwrap());
-        assert!(queued < spawned && spawned < waited, "the turn queued before the thread starts; a problem waits for it");
+        assert!(helper.contains("work(qt, shared)") && !helper.contains("spawn_named("), "{helper}");
+        let undo = include_str!("mail.rs").split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(undo.contains("shared.undo_writes.put(") && !undo.contains("back(qt, shared)"), "{undo}");
         let act_undo = include_str!("sleepnoted.rs").split("pub(crate) fn act(").nth(1).unwrap().split("offer_back(").nth(1).unwrap();
         assert!(act_undo.find("back_on_its_thread(").unwrap() < act_undo.find("said_back(").unwrap(), "a line's Undo writes the record on its own thread");
         // Each put-back of the record compares (review 94 R94-4): only `put_back_if`, never an unconditional one.

@@ -103,6 +103,8 @@ A thread with no keeper (the command line, Java's threads on a phone, a test's) 
 
 **The store's counts** (`sealed::Counts`, `SIOUL_STORE_COUNTS`, [store.md](store.md#bench)) go the same way: the variable is read once where the window (`run`) or the command line (`main`) starts, and the counts are given to its thread and carried by `thread_names::spawn_named`, `try_spawn_named` and `spawn_scoped` with the keeper; a thread that does not carry them (Java's on a phone) counts nothing. That module's test refuses a thread started any other way outside the tests.
 
+**Undo** (the status line's, and a contact merge's or cleaning's): what is in memory is done on the window's thread at the press (the act taken off the list and shown again, a draft given back, what waited simply never done); whatever puts files back goes to one worker, `Shared::undo_writes`, one Undo after the other in the order pressed (`mail::undo`, `mail::put_back`, `duplicates::undo`). The status line says « Undone », or what went wrong instead, once it is done. Tests: `mail::tests::an_undo_that_puts_files_back_goes_to_its_worker`.
+
 ## Known hurdles
 - **Gmail**: full IMAP through OAuth is a restricted scope. Sioul's own key needs Google's restricted-scope review before it can ask for it; an unverified app lets 100 people in at most. Meanwhile, app passwords work, and so does signing in with Google with a key of your own ([google.md](google.md), "Mail").
 - **Proton**: IMAP needs Bridge, a paid feature. On the free plan Proton is a portal.

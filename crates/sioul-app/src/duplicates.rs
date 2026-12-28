@@ -285,15 +285,23 @@ pub(crate) fn not_same(qt: &QtThread, shared: &Arc<Shared>, first: &str, second:
     String::new()
 }
 
-/// Puts the cards back as they were before what was done (`id`); returns what went wrong, else "".
+/// Puts the cards back as they were before what was done (`id`), on the
+/// Undo's own worker (`Shared::undo_writes`, after any Undo pressed before),
+/// never on the window's thread: returns "" at once; « Undone », or what went
+/// wrong, is said in the status line once done, and the page read again.
 pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
-    match put_back(qt, shared, id) {
-        Ok(line) => {
-            tell(qt, shared, if line.is_empty() { tr().text("undo-done", None) } else { line });
-            String::new()
-        }
-        Err(e) => e,
-    }
+    let (worker_qt, worker_shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
+    shared.undo_writes.put(
+        "undo",
+        Box::new(move || {
+            let line = match put_back(&worker_qt, &worker_shared, &id) {
+                Ok(line) if line.is_empty() => tr().text("undo-done", None),
+                Ok(line) | Err(line) => line,
+            };
+            tell(&worker_qt, &worker_shared, line);
+        }),
+    );
+    String::new()
 }
 
 /// The cards put back as they were before `id`, their accounts and the
