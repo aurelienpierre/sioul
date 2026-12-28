@@ -73,7 +73,7 @@ pub fn arrived(here: &Here, files: &[PathBuf], first: bool) -> Arrived {
     let stamp = now.timestamp().as_second();
     let ties_path = LocalLinks::default_path();
     let ties = LocalLinks::load(&ties_path);
-    let store = config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
+    let store = config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties).with_people(config));
     let senders = Senders::load(config);
     let rules = Rules::load(&store::path());
     let record = Acts::read(&acts::folder());

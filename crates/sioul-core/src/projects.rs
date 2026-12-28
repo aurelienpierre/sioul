@@ -1017,6 +1017,13 @@ impl Route {
         Some(matched)
     }
 
+    /// Whether it names this sender (lower case), by its address or its
+    /// domain, whatever its other words: one the project deals with.
+    pub fn names_sender(&self, address: &str) -> bool {
+        let domain = address.rsplit_once('@').map_or("", |(_, d)| d);
+        self.from_addresses.iter().any(|a| a.trim().eq_ignore_ascii_case(address)) || self.from_domains.iter().any(|d| !domain.is_empty() && domain_matches(domain, d))
+    }
+
     /// Whether a message with this sender and subject is taken, as far as
     /// they tell: a route that needs words in the text or an attachment never
     /// matches here (such mail is tied to its project when it arrives).
@@ -1077,8 +1084,83 @@ pub struct ProjectStore {
     pub notes: PathBuf,
     pub projects: Vec<Project>,
     /// Messages tied to a project, by Message-ID (bare): by hand, or when they
-    /// arrived. A reply in their conversation goes to the same project.
+    /// arrived. A reply in their conversation goes to the same project, from
+    /// that conversation's own people only (`route`).
     pub ties: std::collections::BTreeMap<String, String>,
+    /// Who wrote or received a tied message, asked when a message cites it
+    /// (`with_people`); none known: a conversation brings in mail only from
+    /// a sender the project's routes name.
+    pub people: People,
+}
+
+/// Who took part in a message, by its bare Message-ID: the addresses of its
+/// From, To and Cc, lower case (`people_in`); nothing when it is not found.
+/// Each asked once in the store's life.
+#[derive(Clone, Default)]
+pub struct People(Option<std::sync::Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>>);
+
+impl std::fmt::Debug for People {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() { "People(asked)" } else { "People(none)" })
+    }
+}
+
+impl People {
+    /// Asked of `lookup`, each Message-ID once.
+    pub fn of(lookup: impl Fn(&str) -> Vec<String> + Send + Sync + 'static) -> People {
+        let asked: std::sync::Mutex<std::collections::HashMap<String, Vec<String>>> = std::sync::Mutex::default();
+        People(Some(std::sync::Arc::new(move |id: &str| {
+            if let Some(known) = asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(id) {
+                return known.clone();
+            }
+            // Read outside the lock: another ask never waits for this one's files.
+            let found = lookup(id);
+            asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.to_string(), found.clone());
+            found
+        })))
+    }
+
+    /// From the mail folders `roots`: their index made at the first ask, the
+    /// message's header block read for its From, To and Cc.
+    pub fn of_mail(roots: Vec<crate::mailindex::Root>) -> People {
+        let index: std::sync::OnceLock<crate::mailindex::MailIndex> = std::sync::OnceLock::new();
+        People::of(move |id| {
+            let index = index.get_or_init(|| crate::mailindex::MailIndex::build_ranked(&roots));
+            index.paths(id).iter().find_map(|path| crate::mailcache::headers_of(path)).map(|raw| people_in(&raw)).unwrap_or_default()
+        })
+    }
+
+    /// Who took part in the message `id`; nothing when none is asked or it is not found.
+    pub fn get(&self, id: &str) -> Vec<String> {
+        self.0.as_ref().map(|lookup| lookup(id)).unwrap_or_default()
+    }
+}
+
+/// The addresses of a header block's From, To and Cc, lower case.
+pub fn people_in(raw: &[u8]) -> Vec<String> {
+    let Some(headers) = mail_parser::MessageParser::default().parse_headers(raw) else { return Vec::new() };
+    let mut out: Vec<String> = [headers.from(), headers.to(), headers.cc()].into_iter().flatten().flat_map(|a| a.iter()).filter_map(|a| a.address()).map(|a| a.trim().to_ascii_lowercase()).filter(|a| a.contains('@')).collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Who took part in a message read already: its From, To and Cc, lower case.
+pub fn people_of_card(card: &Card) -> Vec<String> {
+    let mut block = String::new();
+    for name in ["From", "To", "Cc"] {
+        for value in card.headers.all(name) {
+            block.push_str(&format!("{name}: {value}\r\n"));
+        }
+    }
+    block.push_str("\r\n");
+    let mut out = people_in(block.as_bytes());
+    if let Some(from) = card.from_address.as_deref().map(|a| a.trim().to_ascii_lowercase()).filter(|a| a.contains('@'))
+        && !out.contains(&from)
+    {
+        out.push(from);
+    }
+    out
 }
 
 /// A project a message was routed to, and what matched.
@@ -1105,7 +1187,7 @@ impl ProjectStore {
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
         let projects = read_projects(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut store = ProjectStore { root: root.to_path_buf(), notes: root.to_path_buf(), projects, ties: Default::default() };
+        let mut store = ProjectStore { root: root.to_path_buf(), notes: root.to_path_buf(), projects, ties: Default::default(), people: Default::default() };
         store.retire_converted(&crate::wiring::store::Rules::load(&crate::wiring::store::path()).unwrap_or_default());
         Ok(store)
     }
@@ -1163,9 +1245,20 @@ impl ProjectStore {
         self
     }
 
+    /// With who took part in the tied messages, read from this device's
+    /// mail when a message cites one (`People::of_mail`): nothing is read
+    /// before.
+    pub fn with_people(mut self, config: &crate::config::Config) -> ProjectStore {
+        self.people = People::of_mail(crate::mailindex::MailIndex::roots_of(config));
+        self
+    }
+
     /// Every project a message belongs to, in the file's order: the first is
-    /// its home. Without a route, a message tied to a project, or answering
-    /// or citing one that is, belongs to it.
+    /// its home. Without a route, a message tied to a project belongs to it;
+    /// one answering or citing a tied message belongs to its project only
+    /// when its sender belongs to that conversation (`in_conversation`). The
+    /// caller gives a card without its sender's address when nothing proves
+    /// the sender: then no conversation brings it in.
     ///
     /// A closed or archived project takes no new mail: its routes and its
     /// conversations bring nothing in (`Project::is_current`); what it took
@@ -1183,14 +1276,30 @@ impl ProjectStore {
         if !routed.is_empty() || self.ties.is_empty() {
             return routed;
         }
+        let thread = |project| Routing { project, matched: vec![RouteMatch { field: RouteField::Thread, value: String::new() }] };
+        let tied = |id: &str| self.ties.get(id).and_then(|project| self.get(project)).filter(|project| project.is_current());
+        // Tied itself (by hand, or when it came): its project's, whoever sent it.
+        let own = card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty());
+        if let Some(project) = own.as_deref().and_then(tied) {
+            return vec![thread(project)];
+        }
         crate::threads::ids_of(card)
             .iter()
-            .find_map(|id| self.ties.get(id))
-            .and_then(|id| self.get(id))
-            .filter(|project| project.is_current())
-            .map(|project| Routing { project, matched: vec![RouteMatch { field: RouteField::Thread, value: String::new() }] })
+            .filter(|id| own.as_deref() != Some(id.as_str()))
+            .find_map(|id| tied(id).filter(|project| self.in_conversation(card, project, id)))
+            .map(thread)
             .into_iter()
             .collect()
+    }
+
+    /// Whether the sender of `card` belongs to the conversation of the tied
+    /// message `id` of `project`: an address, proven (the caller gives none
+    /// for a sender nothing proves), that the project's routes name, or that
+    /// wrote or received that message (`people`: your own addresses among
+    /// them). Anyone else citing it keeps the lane it would have had.
+    pub fn in_conversation(&self, card: &Card, project: &Project, id: &str) -> bool {
+        let Some(from) = card.from_address.as_deref().map(|a| a.trim().to_ascii_lowercase()).filter(|a| a.contains('@')) else { return false };
+        project.routes.iter().any(|r| r.names_sender(&from)) || self.people.get(id).contains(&from)
     }
 
     /// Files the projects' file names that are not there (moved or renamed).
@@ -2089,8 +2198,9 @@ mod tests {
         store.projects[1].status = Some("closed".into());
         store.projects[1].archived = true;
         assert!(store.route(&card).is_empty(), "archived: nothing either");
-        // A reply in a conversation tied to it: nothing either.
+        // A reply in a conversation tied to it, from one who received its message: nothing either.
         store.ties.insert("q1@finances.example".into(), "taxes".into());
+        store.people = People::of(|id| if id == "q1@finances.example" { vec!["jane@else.example".into()] } else { Vec::new() });
         let answer = Card::from_bytes(b"From: Jane <jane@else.example>\r\nSubject: Re: avis\r\nIn-Reply-To: <q1@finances.example>\r\n\r\nAny question?\r\n").unwrap();
         assert!(store.route(&answer).is_empty());
         store.projects[0].status = Some("waiting".into());
@@ -2487,7 +2597,7 @@ mod tests {
             "#,
         )
         .unwrap();
-        ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default() }
+        ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default(), people: Default::default() }
     }
 
     #[test]
@@ -2504,7 +2614,7 @@ mod tests {
     #[test]
     fn attachments_and_conversations() {
         let projects = read_projects("[[case]]\nid = \"lumen\"\ntitle = \"Studio Lumen\"\n[[case.route]]\nattachment_contains = [\"devis\"]\n").unwrap();
-        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default() };
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default(), people: Default::default() };
         let quote = "From: Jane <jane@lumen.example.net>\r\nSubject: Our offer\r\nMessage-ID: <q1@lumen.example.net>\r\nMIME-Version: 1.0\r\n\
             Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHere it is.\r\n--b\r\n\
             Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"Devis_Lumen_2026.pdf\"\r\n\r\nJVBERi0=\r\n--b--\r\n";
@@ -2515,7 +2625,48 @@ mod tests {
         let answer = Card::from_bytes(b"From: Jane <jane@lumen.example.net>\r\nSubject: Re: Our offer\r\nIn-Reply-To: <q1@lumen.example.net>\r\n\r\nAny question?\r\n").unwrap();
         assert!(store.route(&answer).is_empty());
         store.ties.insert("q1@lumen.example.net".into(), "lumen".into());
+        store.people = People::of(|id| if id == "q1@lumen.example.net" { vec!["jane@lumen.example.net".into(), "you@home.example".into()] } else { Vec::new() });
         assert_eq!(store.route(&answer).first().map(|r| (r.project.id.as_str(), r.matched[0].field)), Some(("lumen", RouteField::Thread)));
+    }
+
+    /// A conversation brings a message into its project only from its own
+    /// people: one who wrote or received the message it cites (your own
+    /// address among them), or a sender the project's routes name. Anyone
+    /// else citing it, a predictable id or not, stays out; so does a sender
+    /// nothing proves (given without its address); a message tied itself is
+    /// its project's whoever sent it.
+    #[test]
+    fn a_conversation_brings_in_only_its_own_people() {
+        let projects = read_projects("[[project]]\nid = \"lumen\"\ntitle = \"Studio Lumen\"\n[[project.route]]\nfrom_addresses = [\"bob@partner.example\"]\nsubject_contains = [\"devis\"]\n").unwrap();
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default(), people: Default::default() };
+        store.ties.insert("q1@lumen.example.net".into(), "lumen".into());
+        store.ties.insert("o/r/issues/7@github.example".into(), "lumen".into());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = std::sync::Arc::clone(&asked);
+        store.people = People::of(move |id| {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            match id {
+                "q1@lumen.example.net" => vec!["jane@lumen.example.net".into(), "you@home.example".into()],
+                "o/r/issues/7@github.example" => vec!["notifications@github.example".into(), "you@home.example".into()],
+                _ => Vec::new(),
+            }
+        });
+        let citing = |from: &str, cites: &str| Card::from_bytes(format!("From: {from}\r\nSubject: Re: hello\r\nMessage-ID: <{}@x.example>\r\nReferences: <{cites}>\r\n\r\nHi.\r\n", from.replace(['<', '>', ' ', '@'], "")).as_bytes()).unwrap();
+        let project = |card: &Card| store.route(card).first().map(|r| (r.project.id.clone(), r.matched[0].field));
+        let thread = Some(("lumen".to_string(), RouteField::Thread));
+        assert_eq!(project(&citing("Jane <jane@lumen.example.net>", "q1@lumen.example.net")), thread, "the cited message is from this sender");
+        assert_eq!(project(&citing("You <you@home.example>", "q1@lumen.example.net")), thread, "you received it");
+        assert_eq!(project(&citing("Bob <bob@partner.example>", "q1@lumen.example.net")), thread, "the routes name him");
+        assert_eq!(project(&citing("Mallory <mallory@else.example>", "q1@lumen.example.net")), None, "a stranger citing it");
+        assert_eq!(project(&citing("Mallory <mallory@else.example>", "o/r/issues/7@github.example")), None, "a predictable id, cited by anyone");
+        assert_eq!(project(&citing("GitHub <notifications@github.example>", "o/r/issues/7@github.example")), thread);
+        let unproven = Card { from_address: None, ..citing("Jane <jane@lumen.example.net>", "q1@lumen.example.net") };
+        assert_eq!(project(&unproven), None, "nothing proves its sender");
+        let own = Card::from_bytes(b"From: Mallory <mallory@else.example>\r\nSubject: Hello\r\nMessage-ID: <m9@else.example>\r\n\r\nHi.\r\n").unwrap();
+        store.ties.insert("m9@else.example".into(), "lumen".into());
+        assert_eq!(store.route(&own).first().map(|r| r.project.id.as_str()), Some("lumen"), "tied itself");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2, "each cited message's people asked once");
+        assert_eq!(people_in(b"From: A <A@One.example>\r\nTo: b@two.example, C <c@three.example>\r\nCc: d@four.example\r\n\r\n"), ["a@one.example", "b@two.example", "c@three.example", "d@four.example"]);
     }
 
     #[test]

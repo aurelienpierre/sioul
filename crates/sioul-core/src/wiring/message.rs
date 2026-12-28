@@ -16,7 +16,8 @@
 //!   time: as mail filters read them (`rules::Condition`);
 //! - its topic, its projects (routes, ties, its conversation), and what
 //!   Sioul recognises in it (`kinds_of`: a code, a sign-in link, an
-//!   invitation, a newsletter, a payment, an order…).
+//!   invitation, a newsletter, a payment, an order…), and whether you
+//!   deal with its sender (`dealt_with`).
 
 use crate::card::Card;
 use crate::porch::{Lane, Senders, Triaged};
@@ -49,6 +50,9 @@ pub struct Seen<'a> {
     /// What now is for when it is read (`fetch::moments_now`): "days-off",
     /// "work"…; filled by whoever reads a rule that asks (`moment`).
     pub moments: Vec<&'static str>,
+    /// Its sender is one you deal with (`dealt_with`); filled by whoever
+    /// reads a rule that asks (`dealt-with`), false until then.
+    pub dealt: bool,
 }
 
 impl Seen<'_> {
@@ -81,7 +85,19 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
     };
     let money = kinds.iter().any(|k| matches!(*k, "payment-received" | "payment-made" | "order" | "bill" | "refund"));
     let amount = money.then(|| crate::payments::detect(words, &judged.card)).flatten().and_then(|p| p.amount).map(|a| format!("{:.2}", a.money.cents() as f64 / 100.0));
-    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount, moments: Vec::new() }
+    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount, moments: Vec::new(), dealt: false }
+}
+
+/// Whether the sender of a message the Porch judged is one you deal with
+/// (the field `dealt-with`): verified for its From (`Trust::Verified`), and
+/// its domain one you dealt with (`spam::vouched::Dealings`: you wrote
+/// there, a card of yours, one of your sites, a contract, mail of theirs you
+/// kept or said Not spam to; at a domain millions share, the address
+/// itself), or its address one you let in through the screener
+/// (`Senders::known`). Nothing its sender writes makes it one: neither a
+/// list's headers nor an automatic sender's address nor a kind's words.
+pub fn dealt_with(judged: &Triaged, senders: &Senders, dealings: &crate::spam::vouched::Dealings) -> bool {
+    judged.trust == crate::trust::Trust::Verified && (crate::spam::vouched::vouched(&judged.card, judged.trust, dealings) || senders.known.knows(&judged.card))
 }
 
 /// Its projects, its home first: the Porch's lane, then every project a
@@ -272,6 +288,8 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
         ("moment", _) => among(&|v| seen.moments.contains(&v)),
         ("for-task", "exists") => !seen.tasks.is_empty(),
         ("for-task", "missing") => seen.tasks.is_empty(),
+        ("dealt-with", "exists") => seen.dealt,
+        ("dealt-with", "missing") => !seen.dealt,
         ("amount", test) => {
             let (Some(amount), Some(limit)) = (seen.amount.as_deref().and_then(|a| a.parse::<f64>().ok()), values.first().and_then(|v| v.replace(',', ".").parse::<f64>().ok())) else { return false };
             if test == "above" { amount > limit } else { amount < limit }

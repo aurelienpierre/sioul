@@ -13222,6 +13222,11 @@ rule-if-message-for-task = { $test ->
         [missing] not written from a task
        *[exists] written from a task
     }
+rules-field-message-dealt-with = whether you deal with its sender
+rule-if-message-dealt-with = { $test ->
+        [missing] from a sender you do not deal with
+       *[exists] from a sender you deal with
+    }
 rules-problem-newer = Made by a newer Sioul: change it there.
 porch-joined-notice = Filed with the code before it.
 porch-joined-code = A sign-in notice came after this code.

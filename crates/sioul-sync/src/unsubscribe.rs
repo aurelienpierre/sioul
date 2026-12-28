@@ -204,7 +204,7 @@ impl<'a> Judge<'a> {
         Judge {
             config,
             sources,
-            store: config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|store| store.with_ties(&ties())),
+            store: config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|store| store.with_ties(&ties()).with_people(config)),
             known: porch::KnownSenders::load(&config.known_senders_path()),
             senders: porch::Senders::load(config),
         }

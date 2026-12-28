@@ -242,9 +242,11 @@ pub type Admissions = BTreeMap<String, Option<Admission>>;
 /// yourself), then the rest of their conversations (`threads`). With `gate`,
 /// each as the Porch takes it: never what it sets aside, nor by its sender's
 /// address or domain when nothing authenticates it; what you tied by hand,
-/// as you tied it; conversations followed through the messages let in only.
-/// Without, every message as it stands. Each message's id, and whether its
-/// sender is proven (always, without a gate).
+/// as you tied it; conversations followed through the messages of their own
+/// people only (`ProjectStore::in_conversation`): a proven sender among those
+/// who wrote or received a message taken, your own addresses, a sender the
+/// routes name. Without, every message as it stands. Each message's id, and
+/// whether its sender is proven (always, without a gate).
 pub fn mail_of(mail: &MailIndex, threads: &Threads<'_>, project: &Project, tied: &std::collections::BTreeSet<String>, by_hand: &std::collections::BTreeSet<String>, gate: Option<&Gate>, admissions: &mut Admissions) -> Vec<(String, bool)> {
     let mut admit = |id: &str, path: &std::path::Path| match gate {
         Some(gate) => admissions.entry(id.to_string()).or_insert_with(|| gate.admission_of_file(path)).clone(),
@@ -267,7 +269,28 @@ pub fn mail_of(mail: &MailIndex, threads: &Threads<'_>, project: &Project, tied:
             seeds.insert(id.clone());
         }
     }
-    let shown = threads.through(&seeds, |id, message| by_hand.contains(&links::mail_uri(id)) || admit(id, &message.path).is_some_and(|a| !a.refused() && a != crate::porch::Admission::Disowned));
+    // Who belongs to these conversations: read from the messages taken (their headers), when one is reached.
+    let mut people: Option<std::collections::BTreeSet<String>> = None;
+    let mut belongs = |gate: &Gate, address: &str| {
+        let people = people.get_or_insert_with(|| {
+            let mut out: std::collections::BTreeSet<String> = gate.own_addresses().iter().map(|a| a.trim().to_ascii_lowercase()).collect();
+            for id in &seeds {
+                let Some(message) = mail.get(id) else { continue };
+                out.insert(message.address.clone());
+                out.extend(crate::mailcache::headers_of(&message.path).map(|raw| crate::projects::people_in(&raw)).unwrap_or_default());
+            }
+            out
+        });
+        let address = address.trim().to_ascii_lowercase();
+        !address.is_empty() && (people.contains(&address) || project.routes.iter().any(|r| r.names_sender(&address)))
+    };
+    let shown = threads.through(&seeds, |id, message| {
+        by_hand.contains(&links::mail_uri(id))
+            || match gate {
+                Some(gate) => admit(id, &message.path) == Some(Admission::Admitted) && belongs(gate, &message.address),
+                None => true,
+            }
+    });
     shown
         .into_iter()
         .map(|id| {
@@ -650,7 +673,7 @@ mod tests {
         }
         let index = MailIndex::build(std::slice::from_ref(&root));
         let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: root.clone(), trusted_ids: vec![PROVIDER.into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
-        let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: projects.to_vec(), ties: Default::default() };
+        let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: projects.to_vec(), ties: Default::default(), people: Default::default() };
         let gate = Gate::new(vec![source], Some(store), SenderList::default(), senders, now);
         (root, index, gate)
     }

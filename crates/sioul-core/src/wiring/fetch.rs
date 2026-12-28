@@ -140,12 +140,14 @@ pub struct Here<'a> {
     /// What now is for (`moments_now`), read when a rule asks.
     pub moments: OnceCell<Vec<&'static str>>,
     topics: RefCell<Option<crate::topics::rules::Lookup>>,
+    /// Whom you deal with (`message::dealt_with`), gathered when a rule asks.
+    pub dealings: OnceCell<std::sync::Arc<crate::spam::vouched::Dealings>>,
 }
 
 impl<'a> Here<'a> {
     pub fn new(config: &'a Config, filters: &'a [Filter], rules: Vec<Rule>, acts: Acts, senders: &'a Senders, store: Option<&'a ProjectStore>, now: Zoned) -> Here<'a> {
         let own = crate::porch::own_addresses(&config.mail_sources());
-        Here { config, filters, rules, acts, senders, store, words: Words::of(config), own, now, moments: OnceCell::new(), topics: RefCell::new(None) }
+        Here { config, filters, rules, acts, senders, store, words: Words::of(config), own, now, moments: OnceCell::new(), topics: RefCell::new(None), dealings: OnceCell::new() }
     }
 
     /// Whether anything acts on the server here: a filter on, or a rule.
@@ -192,10 +194,14 @@ pub fn plan(here: &Here, judged: &Triaged, replied: &mut BTreeSet<String>) -> Pl
     let Some(object) = object_of(&judged.card) else { return plan };
     let needs_topic = here.rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "topic"));
     let needs_moment = here.rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "moment"));
+    let needs_dealings = here.rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "dealt-with"));
     let topic = if needs_topic { here.topic_of(&judged.card) } else { None };
     let mut seen = message::seen(judged, here.senders, here.store, &here.words, topic);
     if needs_moment {
         seen.moments = here.moments();
+    }
+    if needs_dealings {
+        seen.dealt = message::dealt_with(judged, here.senders, here.dealings.get_or_init(crate::spam::vouched::current));
     }
     for rule in &here.rules {
         if !message::holds(&rule.when, &seen) {

@@ -812,6 +812,11 @@ pub struct Engine<'a> {
     /// first time a task is not found as `<UID>.ics` (`task_path`); a UID it lacks, or whose
     /// file is gone, reads the lists again (review of bindings-1, L1).
     pub task_index: std::cell::RefCell<Option<std::collections::BTreeMap<String, (Collection, PathBuf)>>>,
+    /// Whom you deal with (`spam::vouched::Dealings`), for a rule that asks
+    /// whether you deal with a message's sender (`dealt-with`): given
+    /// (tests), else gathered as the spam filter gathers them, the first
+    /// time a rule asks (`dealings`).
+    pub dealings: std::cell::OnceCell<std::sync::Arc<crate::spam::vouched::Dealings>>,
 }
 
 impl Engine<'static> {
@@ -827,7 +832,7 @@ impl Engine<'static> {
         });
         let ties = LocalLinks::load(&LocalLinks::default_path());
         let places = config.places();
-        let store = places.as_ref().and_then(|p| ProjectStore::open(p).ok()).map(|s| s.with_ties(&ties));
+        let store = places.as_ref().and_then(|p| ProjectStore::open(p).ok()).map(|s| s.with_ties(&ties).with_people(config));
         Engine::of(config, device, now, rules, store, Senders::load(config), problems)
     }
 }
@@ -886,12 +891,18 @@ impl<'a> Engine<'a> {
             clients: None,
             local_pull: crate::moves::Pull::default(),
             task_index: std::cell::RefCell::new(None),
+            dealings: std::cell::OnceCell::new(),
             config: config.clone(),
             rules,
             store,
             senders,
             problems,
         }
+    }
+
+    /// Whom you deal with: as given, else gathered once for this engine.
+    fn dealings(&self) -> &crate::spam::vouched::Dealings {
+        self.dealings.get_or_init(crate::spam::vouched::current)
     }
 
     /// Messages' files as the Porch judges them (with your spam filter's verdict).
@@ -1056,6 +1067,8 @@ impl<'a> Engine<'a> {
         let your_domains = report_domains(&self.config, &self.own);
         // What now is for (your days off, work…), read once for the pass when a rule asks.
         let moments = if rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "moment")) { crate::wiring::fetch::moments_now(&self.config, &self.now) } else { Vec::new() };
+        // Whom you deal with, gathered only when a rule asks.
+        let needs_dealings = rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "dealt-with"));
         let rules: Vec<(&Rule, String)> = rules.iter().map(|r| (*r, same(r))).collect();
         let now = self.now.timestamp().as_second();
         for t in judged {
@@ -1081,6 +1094,7 @@ impl<'a> Engine<'a> {
             let topic = if needs_topic { (self.topic_of)(&t.card) } else { None };
             let mut seen = message::seen(t, &self.senders, self.store.as_ref(), &self.words, topic);
             seen.moments = moments.clone();
+            seen.dealt = needs_dealings && message::dealt_with(t, &self.senders, self.dealings());
             seen.tasks = pass.work.ties.links.iter().filter(|e| e.how == SENT_FOR && e.from == address && links::kind_of(&e.to) == links::Kind::Task).map(|e| e.to.clone()).collect();
             self.dispatch(&signal, &Subject::Message(seen), &hooked, mode, &mut pass, tr);
         }

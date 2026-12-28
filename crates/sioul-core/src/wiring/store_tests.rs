@@ -161,7 +161,7 @@ fn a_rule_that_cannot_run_is_kept_off() {
     let rules = Rules::load(&path).unwrap();
     assert_eq!(rules.models[0].prefix, "Pay:");
     let project = crate::projects::Project { id: "flat".into(), title: "Flat".into(), models: vec![crate::projects::Model { id: "visit".into(), name: "Visit".into(), ..crate::projects::Model::default() }], ..crate::projects::Project::default() };
-    let store = crate::projects::ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default() };
+    let store = crate::projects::ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default(), people: Default::default() };
     let all = models(&rules, Some(&store));
     assert_eq!(all.iter().map(|m| (m.id.as_str(), m.editable)).collect::<Vec<_>>(), [("pay-a-bill", true), ("flat/visit", false)]);
     let _ = std::fs::remove_dir_all(&dir);

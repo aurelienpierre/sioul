@@ -81,7 +81,7 @@ fn engine(dir: &Path, device: &str, rules: Vec<Rule>) -> Engine<'static> {
     for id in crate::wiring::declare::BY_ENGINE {
         config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
     }
-    let store = ProjectStore { root: dir.to_path_buf(), notes: dir.to_path_buf(), projects: vec![Project { id: "home".into(), title: "Home".into(), ..Project::default() }], ties: Default::default() };
+    let store = ProjectStore { root: dir.to_path_buf(), notes: dir.to_path_buf(), projects: vec![Project { id: "home".into(), title: "Home".into(), ..Project::default() }], ties: Default::default(), people: Default::default() };
     let mut engine = Engine::of(&config, device, &noon(), all, Some(store), crate::porch::Senders::default(), Vec::new());
     let acts = dir.join(format!("{device}-acts"));
     engine.acts = Acts::read(&acts);

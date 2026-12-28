@@ -13687,6 +13687,11 @@ rule-if-message-for-task = { $test ->
         [missing] qui n’a pas été écrit depuis une tâche
        *[exists] écrit depuis une tâche
     }
+rules-field-message-dealt-with = si vous traitez avec son expéditeur
+rule-if-message-dealt-with = { $test ->
+        [missing] d’un expéditeur avec qui vous ne traitez pas
+       *[exists] d’un expéditeur avec qui vous traitez
+    }
 rules-problem-newer = Faite par un Sioul plus récent : changez-la là-bas.
 porch-joined-notice = Rangée avec le code d’avant.
 porch-joined-code = Une alerte de connexion est venue après ce code.

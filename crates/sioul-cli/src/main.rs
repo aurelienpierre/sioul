@@ -593,7 +593,7 @@ pub(crate) fn load_store(config: &Config) -> Option<ProjectStore> {
     let places = config.places()?;
     // With the mail tied to projects, so their conversations follow.
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
-    ProjectStore::open(&places).map_err(|e| eprintln!("{}", plain_lines(&e))).ok().map(|s| s.with_ties(&ties))
+    ProjectStore::open(&places).map_err(|e| eprintln!("{}", plain_lines(&e))).ok().map(|s| s.with_ties(&ties).with_people(config))
 }
 
 fn porch_command(s: &Session, maildirs: &[PathBuf], open: bool, all: bool) -> Result<(), String> {

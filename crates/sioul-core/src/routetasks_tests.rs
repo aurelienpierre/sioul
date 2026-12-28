@@ -116,7 +116,7 @@ impl Shop {
         let list = Collection { kind: Kind::Calendars, account: "local".into(), id: "work".into(), dir: dir.join("work"), name: "Work".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
         let model = Model { id: "send".into(), name: "Send a gift card".into(), list: "local/work".into(), prefix: String::new(), business_days: Some(3), estimate: Some(15), supplies: vec![Use::of("stamps", Qty::whole(1)), Use::of("cards", Qty::whole(1))] };
         let project = Project { id: "gift-cards".into(), title: "Gift cards".into(), routes: vec![Route { id: "r1".into(), makes: "send".into(), ..route }], models: vec![model], ..Project::default() };
-        let store = ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default() };
+        let store = ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default(), people: Default::default() };
         let senders = Senders { blocked: SenderList::parse("pest@example.org"), ..Senders::default() };
         let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: mail.clone(), trusted_ids: vec!["mx.provider.example".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin().into(), spam: None };
         let gate = Gate::new(vec![source], Some(store.clone()), SenderList::default(), senders, 1_795_000_000);

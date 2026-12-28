@@ -118,7 +118,7 @@ impl Device {
         list.rules = rules.to_vec();
         list.models = vec![Model { id: "send".into(), name: "Send a gift card".into(), prefix: "Send:".into(), business_days: Some(3), estimate: Some(15), ..Model::default() }];
         let projects = vec![Project { id: "gift-cards".into(), title: "Gift cards".into(), ai: true, ..Project::default() }, Project { id: "secret".into(), title: "Secret".into(), ai: false, routes: self.routes.clone(), ..Project::default() }];
-        let store = ProjectStore { root: self.dir.clone(), notes: self.dir.clone(), projects, ties: Default::default() };
+        let store = ProjectStore { root: self.dir.clone(), notes: self.dir.clone(), projects, ties: Default::default(), people: Default::default() };
         let config = Config { topics: vec![crate::topics::Topic { id: "shop".into(), name: "Shop".into(), ..crate::topics::Topic::default() }], ..Config::default() };
         let senders = Senders { known: SenderList::parse("*@shop.example.org"), ..Senders::default() };
         let mut engine = Engine::of(&config, self.name, &noon(), list, Some(store), senders, Vec::new());
@@ -139,6 +139,8 @@ impl Device {
         }
         engine.moved = crate::wiring::engine::Moved::at(0);
         engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
+        // Nobody dealt with but the senders let in: never this process's own gathering.
+        engine.dealings = std::cell::OnceCell::from(std::sync::Arc::new(crate::spam::vouched::Dealings::default()));
         let list = self.list.clone();
         engine.lists = Box::new(move |_: &Model| Some(list.clone()));
         let list = self.list.clone();
@@ -987,6 +989,48 @@ fn the_suggested_presets_run_on_a_blank_profile() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A refused payment makes its task and its mark only from a sender you
+/// deal with (hardening, 29 December 2026): a bulk message saying so,
+/// proven as its own unknown domain and filed with the newsletters, makes
+/// neither; the same from the domain of one of your sites, verified, makes
+/// both; from a sender let in through the screener, the task.
+#[test]
+fn a_refused_payment_makes_a_task_only_from_a_sender_you_deal_with() {
+    crate::config::stand_ins_only();
+    let base = scratch("refused-dealt");
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    let bulk = |n: u32| format!("Authentication-Results: mx.provider.example; {STRANGER}\r\nFrom: Billing <billing@other.example>\r\nTo: you@you.example.org\r\nMessage-ID: <sale-{n}@other.example>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nPrecedence: bulk\r\nList-Unsubscribe: <mailto:leave@other.example>\r\nSubject: Votre paiement a été rejeté\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMettez à jour votre carte.\r\n");
+    let engine_with = |dealings: crate::spam::vouched::Dealings| {
+        let mut engine = desk.engine(&[], Scanned::Clean);
+        engine.senders = Senders::default();
+        engine.config.presets.insert("payment-refused-asks".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+        engine.dealings = std::cell::OnceCell::from(std::sync::Arc::new(dealings));
+        engine
+    };
+    let refused = |out: &Outcome| out.done.iter().filter(|d| d.act.rule.starts_with("preset:payment-refused")).map(|d| d.act.rule.clone()).collect::<Vec<String>>();
+    // Nobody you deal with: filed with the newsletters, recognised, and nothing made.
+    let engine = engine_with(crate::spam::vouched::Dealings::default());
+    let judged = engine.judge(&[raw_in(&desk, "", 31, "10:00", &bulk(31))]);
+    assert_eq!(judged[0].lane, crate::porch::Lane::Filed, "{:?}", judged[0].reasons);
+    assert!(super::message::kinds_of(&judged[0], &engine.words).contains(&"payment-refused"));
+    let out = engine.on_arrival(&judged, false, &tr);
+    assert!(refused(&out).is_empty(), "{out:?}");
+    assert!(desk.tasks().is_empty());
+    // The domain of one of your sites, verified: the task and the mark.
+    let mut site = crate::spam::vouched::Dealings::default();
+    site.with("other.example", crate::spam::vouched::Dealing::Site);
+    let engine = engine_with(site);
+    let judged = engine.judge(&[raw_in(&desk, "", 32, "10:01", &bulk(32))]);
+    let out = engine.on_arrival(&judged, false, &tr);
+    let made = refused(&out);
+    assert!(made.contains(&"preset:payment-refused-task".to_string()) && made.contains(&"preset:payment-refused-asks".to_string()), "{out:?}");
+    // A sender let in through the screener (the shop, in these tests' engine): the task.
+    let shop = desk.store(33, "Shop <shop@shop.example.org>", GENUINE, "Direct debit rejected for your order", "2026-11-22", &[]);
+    assert!(desk.arrive(&[], &[shop], false).done.iter().any(|d| d.act.rule == "preset:payment-refused-task"));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A refused payment as billers send it (shaped on real mail, invented
 /// names): bulk headers and an unsubscribe link, the words a few words
 /// apart and agreed ("a été rejeté", "a malheureusement été rejetée");
@@ -1190,7 +1234,7 @@ fn each_account_its_index_and_a_route_reads_its_first_lines() {
     let card = crate::maildir::read_one(&path).unwrap();
     let route = crate::projects::Route { id: "r9".into(), text_contains: vec!["lease".into()], ..Default::default() };
     let before = route.explain(&card).is_some();
-    let store = crate::projects::ProjectStore { root: base.clone(), notes: base.clone(), projects: vec![crate::projects::Project { id: "home".into(), title: "Home".into(), routes: vec![route], ..Default::default() }], ties: Default::default() };
+    let store = crate::projects::ProjectStore { root: base.clone(), notes: base.clone(), projects: vec![crate::projects::Project { id: "home".into(), title: "Home".into(), routes: vec![route], ..Default::default() }], ties: Default::default(), people: Default::default() };
     let rule = &super::readers::of_projects(&store)[0].rule;
     let judged = engine.judge(&[path]);
     let seen = super::message::seen(&judged[0], &engine.senders, None, &engine.words, None);

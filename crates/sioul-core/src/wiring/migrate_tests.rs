@@ -15,7 +15,7 @@ use crate::wiring::store::{Condition, Join, Then, When, FILE};
 fn store() -> ProjectStore {
     let route = Route { id: "r1".into(), from_domains: vec!["impots.example".into()], makes: "pay".into(), ..Route::default() };
     let project = Project { id: "taxes".into(), title: "Taxes".into(), routes: vec![route], models: vec![Model { id: "pay".into(), name: "Pay a bill".into(), prefix: "Pay:".into(), ..Model::default() }], ..Project::default() };
-    ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project], ties: Default::default() }
+    ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project], ties: Default::default(), people: Default::default() }
 }
 
 fn read_all() -> Vec<readers::ReadRule> {

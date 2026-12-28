@@ -24,7 +24,7 @@ fn a_project_s_routes_and_model_read_as_rules() {
     let route = Route { id: "r1".into(), from_domains: vec!["shop.example.org".into()], subject_contains: vec!["New sale".into()], makes: "send".into(), ..Route::default() };
     let other = Route { text_contains: vec!["devis".into()], attachment_contains: vec!["facture".into()], ..Route::default() };
     let project = Project { id: "gift-cards".into(), title: "Gift cards".into(), routes: vec![route, other], models: vec![Model { id: "send".into(), name: "Send a gift card".into(), ..Model::default() }], ..Project::default() };
-    let store = ProjectStore { root: "/nowhere".into(), notes: "/nowhere".into(), projects: vec![project], ties: Default::default() };
+    let store = ProjectStore { root: "/nowhere".into(), notes: "/nowhere".into(), projects: vec![project], ties: Default::default(), people: Default::default() };
     let read = of_projects(&store);
     assert_eq!(read.iter().map(|r| (r.rule.id.as_str(), r.source.kind, r.source.edited)).collect::<Vec<_>>(), [
         ("read:project/gift-cards/route/r1", "project-route", "project"),

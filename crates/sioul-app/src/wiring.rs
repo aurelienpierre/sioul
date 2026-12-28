@@ -2234,7 +2234,7 @@ mod tests {
         let route = Route { id: "r1".into(), from_domains: vec!["notary.example".into()], ..Route::default() };
         let project = Project { id: "taxes".into(), title: "Taxes".into(), routes: vec![route], ..Project::default() };
         let other = Project { id: "shop".into(), title: "Shop".into(), routes: vec![Route { id: "r2".into(), from_domains: vec!["shop.example".into()], ..Route::default() }], ..Project::default() };
-        let store = ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project, other], ties: Default::default() };
+        let store = ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project, other], ties: Default::default(), people: Default::default() };
         let read = readers::of_projects(&store);
         let mapping = |id: &str, field: &str, test: &str, value: &str| Rule {
             id: id.into(),

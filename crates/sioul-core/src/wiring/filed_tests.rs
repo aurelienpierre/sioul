@@ -95,7 +95,7 @@ fn engine_with(dir: &Path, device: &str, acts: &str, rules: Vec<Rule>, on: &[&st
     for id in crate::wiring::declare::BY_ENGINE {
         config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(on.contains(id)), ..Default::default() });
     }
-    let store = ProjectStore { root: dir.to_path_buf(), notes: dir.to_path_buf(), projects: vec![Project { id: "taxes".into(), title: "Taxes".into(), ..Project::default() }, Project { id: "home".into(), title: "Home".into(), ..Project::default() }], ties: Default::default() };
+    let store = ProjectStore { root: dir.to_path_buf(), notes: dir.to_path_buf(), projects: vec![Project { id: "taxes".into(), title: "Taxes".into(), ..Project::default() }, Project { id: "home".into(), title: "Home".into(), ..Project::default() }], ties: Default::default(), people: Default::default() };
     let mut engine = Engine::of(&config, device, &noon(), all, Some(store), crate::porch::Senders::default(), Vec::new());
     engine.acts = Acts::read(&dir.join(acts));
     engine.place = Place { device: device.into(), acts: dir.join(acts), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };

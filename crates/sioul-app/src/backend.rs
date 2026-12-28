@@ -5913,7 +5913,7 @@ impl World {
         let config = load_config();
         World {
             // With the mail tied to projects, so their conversations follow.
-            store: config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path()))),
+            store: config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).with_people(&config)),
             known: KnownSenders::load(&config.known_senders_path()),
             senders: porch::Senders::load(&config),
             config,

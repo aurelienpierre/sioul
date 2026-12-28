@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(list.twins().into_iter().collect::<Vec<_>>(), [("computer".to_string(), "phone".to_string())], "the earliest acts");
         let route = sioul_core::projects::Route { id: "c1".into(), from_domains: vec!["impots.example".into()], ..sioul_core::projects::Route::default() };
         let project = sioul_core::projects::Project { id: "taxes".into(), routes: vec![route], ..sioul_core::projects::Project::default() };
-        let store = sioul_core::projects::ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project], ties: Default::default() };
+        let store = sioul_core::projects::ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project], ties: Default::default(), people: Default::default() };
         assert_eq!(removable_twins(&list, Some(&store)), [("phone".to_string(), "computer".to_string())]);
         assert_eq!(removable_twins(&list, None), [("computer".to_string(), "phone".to_string())], "no projects: the one that acts is kept");
     }

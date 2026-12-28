@@ -170,7 +170,7 @@ fn jobs_with(config: &Config, account: &Account, files: &[PathBuf], server_rules
         return Vec::new();
     }
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
-    let store = config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
+    let store = config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties).with_people(config));
     let known = sioul_core::porch::KnownSenders::load(&config.known_senders_path());
     let senders = sioul_core::porch::Senders::load(config);
     let now = jiff::Timestamp::now().as_second();

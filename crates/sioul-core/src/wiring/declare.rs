@@ -550,6 +550,9 @@ const MESSAGE: TypeDecl = TypeDecl {
         field("reply-to", TEXT_TESTS, true),
         FieldDecl { id: "circle", tests: CHOICE_TESTS, choices: CIRCLES, open: false, proof: true, phase: 1 },
         field("card", &[test("is", Value::Contact), test("exists", Value::None), test("missing", Value::None)], true),
+        // A sender you deal with, verified (`message::dealt_with`): what a preset that makes something
+        // of yours from a message asks, rather than words its sender may write (hardening, 29 December 2026).
+        field("dealt-with", &[test("exists", Value::None), test("missing", Value::None)], true),
         field("to", TEXT_TESTS, false),
         field("cc", TEXT_TESTS, false),
         field("account", &[test("is", Value::Account), test("is-not", Value::Account)], false),
@@ -2709,7 +2712,7 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("card", "exists", &[]), ("way", "is", &["in", "out"])], ..preset("missed-call-task", "E.2", ("call", "is-missed"), ("task", "call-back"), 1) },
     PresetDecl { conditions: &[("card", "exists", &[])], ..preset("call-closes-task", "E.2", ("call", "is-answered"), ("task", "mark-done"), 1) },
     // Phase 2, run by the engine and on unless you turn them off (design, decision 7, and what it gives).
-    PresetDecl { conditions: &[("kind", "is", &["payment-refused"]), ("card", "missing", &[])], with: &[("model", PAYMENT_REFUSED_MODEL), ("title", "from:subject")], ..preset("payment-refused-task", "F.8", ("message", "arrives"), ("task", "make"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["payment-refused"]), ("dealt-with", "exists", &[])], with: &[("model", PAYMENT_REFUSED_MODEL), ("title", "from:subject")], ..preset("payment-refused-task", "F.8", ("message", "arrives"), ("task", "make"), 2) },
     PresetDecl { conditions: &[("for-task", "exists", &[])], ..preset("send-closes-task", "B.10", ("message", "is-sent"), ("task", "mark-done"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["sign-in-notice"])], ..preset("sign-in-joins-code", "A.18", ("message", "arrives"), ("message", "join-code"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["site-waits"])], ..preset("site-notice-folds", "I.6", ("message", "arrives"), ("message", "tie-to-site"), 2) },
@@ -2717,7 +2720,7 @@ const PRESETS: &[PresetDecl] = &[
     // What a message asks of you, one mark on its row (the mail rows' design, 16 December 2026, question 8).
     PresetDecl { conditions: &[("kind", "is", &["invitation"])], ..preset("invitation-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["bill"])], ..preset("bill-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
-    PresetDecl { conditions: &[("kind", "is", &["payment-refused"])], ..preset("payment-refused-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["payment-refused"]), ("dealt-with", "exists", &[])], ..preset("payment-refused-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
     PresetDecl { conditions: &[("kind", "is", CODES)], ..preset("code-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
     preset("bank-line-joined", "F.3", ("movement", "appears"), ("movement", "join"), 5),
     preset("budget-presets-counted", "F.4", ("movement", "day-comes"), ("movement", "plan"), 5),
@@ -3005,7 +3008,7 @@ pub fn example(file: &std::path::Path, config: &crate::config::Config) -> Option
     use super::store::{Condition, Rule, Then, When};
     let now = crate::zone::now().timestamp().as_second();
     let ties = crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path());
-    let store = config.places().and_then(|places| crate::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
+    let store = config.places().and_then(|places| crate::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties).with_people(config));
     let senders = crate::porch::Senders::load(config);
     let judged = crate::porch::judge(&[file.to_path_buf()], &config.mail_sources(), store.as_ref(), &crate::porch::SenderList::default(), &senders, now).into_iter().next()?;
     if super::engine::held(&judged) {

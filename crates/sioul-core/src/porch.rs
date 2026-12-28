@@ -1679,7 +1679,8 @@ pub enum Admission {
     /// Nothing authenticates it (`trust::authenticated`): nothing proves it
     /// comes from the address it shows, so a route on its sender's address or
     /// domain does not take it; one on its subject, its text or an attachment,
-    /// its conversation, a tie, still do.
+    /// or a tie of its own, still do; its conversation does not (only its
+    /// proven people bring mail in, `ProjectStore::in_conversation`).
     Unproven,
     /// Its domain disowns it, a known identity's or not (a check failed when
     /// it arrived: « Non confirmé », the owner's decisions of 16 December
@@ -2647,17 +2648,28 @@ fn moved_item(card: Card, ctx: &Context, class: crate::spam::Class) -> Triaged {
 }
 
 /// A message in the conversation of one of a project's goes to that project, unless
-/// it was set aside, is a code or is hostile: those lanes come first.
+/// it was set aside, is a code or is hostile: those lanes come first. Only from that
+/// conversation's own people: a proven sender who wrote or received one of the
+/// project's messages there (`projects::people_of_card`); anyone else citing it
+/// keeps its lane, the screener or the review queue included.
 fn follow_conversations(items: &mut [Triaged]) {
     let groups = crate::threads::group(&items.iter().map(|t| &t.card).collect::<Vec<_>>());
-    let mut project_of: std::collections::HashMap<usize, String> = std::collections::HashMap::new();
+    let mut project_of: std::collections::HashMap<usize, (String, std::collections::BTreeSet<String>)> = std::collections::HashMap::new();
     for (item, group) in items.iter().zip(&groups) {
         if let Lane::Project(id) = &item.lane {
-            project_of.entry(*group).or_insert_with(|| id.clone());
+            let (project, people) = project_of.entry(*group).or_insert_with(|| (id.clone(), std::collections::BTreeSet::new()));
+            if project == id {
+                people.extend(crate::projects::people_of_card(&item.card));
+            }
         }
     }
     for (item, group) in items.iter_mut().zip(&groups) {
-        let Some(id) = project_of.get(group) else { continue };
+        let Some((id, people)) = project_of.get(group) else { continue };
+        let unproven = item.trust == Trust::Forged || item.reasons.contains(&Reason::NotAuthenticated);
+        let from = item.card.from_address.as_deref().map(|a| a.trim().to_ascii_lowercase()).unwrap_or_default();
+        if unproven || !people.contains(&from) {
+            continue;
+        }
         // Flagged by your filter, yes; moved into a Junk folder, it stays there until you say.
         let flagged = item.lane == Lane::Review && !item.reasons.contains(&Reason::MovedToJunk);
         if flagged || matches!(item.lane, Lane::People | Lane::Screener | Lane::Filed | Lane::Low | Lane::Public(_)) {
@@ -2873,7 +2885,7 @@ impl Gate {
     /// tied to them (`links.toml`), the senders you let in, the four lists.
     pub fn load(config: &crate::config::Config, now: i64) -> Gate {
         let ties = crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path());
-        let store = config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
+        let store = config.places().and_then(|places| ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties).with_people(config));
         Gate::new(config.mail_sources(), store, SenderList::load(&config.known_senders_path()), Senders::load(config), now)
     }
 
@@ -2899,6 +2911,11 @@ impl Gate {
             spam: None,
         };
         Some(admission(card, &ctx))
+    }
+
+    /// Your own addresses, as the accounts give them.
+    pub fn own_addresses(&self) -> &[String] {
+        &self.own_addresses
     }
 
     /// Whether a project may take the message stored in this file; none
@@ -3911,7 +3928,7 @@ mod tests {
         let trusted = ["mx.example.net".to_string()];
         let own = ["me@example.net".to_string()];
         let mine = Project { id: "mine".into(), title: "Mine".into(), routes: vec![Route { subject_contains: vec!["invoice".into()], ..Route::default() }], ..Project::default() };
-        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![mine], ties: Default::default() };
+        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![mine], ties: Default::default(), people: Default::default() };
         let ctx = Context { projects: Some(&store), known: &none, senders: &senders, trusted_ids: &trusted, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &own, spam: None };
         let pass = "Authentication-Results: mx.example.net; dmarc=pass header.from=example.net\r\n";
         let in_project = triage(card(pass, "The invoice"), &ctx);
@@ -3948,7 +3965,7 @@ mod tests {
         let senders = Senders { safe: SenderList::parse("jane@example.org"), neutral: SenderList::parse("@partner.example"), ..Senders::default() };
         let none = SenderList::default();
         let taxes = Project { id: "taxes".into(), title: "Taxes".into(), routes: vec![Route { from_domains: vec!["finances.example".into()], ..Route::default() }], ..Project::default() };
-        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![taxes], ties: Default::default() };
+        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![taxes], ties: Default::default(), people: Default::default() };
         let ctx = Context { projects: Some(&store), known: &none, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
         let stranger = triage(flagged("Prize <win@lottery.test>", "You won", "Claim it."), &ctx);
         assert_eq!((stranger.lane.clone(), stranger.reasons.last()), (Lane::SetAside, Some(&Reason::Spam { source: "SpamAssassin", score: None })));
@@ -3965,6 +3982,47 @@ mod tests {
         let mut said = flagged("Prize <win@lottery.test>", "You won", "Claim it.");
         said.path = Some(PathBuf::from(format!("/mail/home/cur/1759400000.U7-1.sioul{}2,S{}", maildir::INFO, maildir::NOT_JUNK)));
         assert_eq!(triage(said, &ctx).lane, Lane::Screener);
+    }
+
+    /// A message citing a project's conversation enters that project only
+    /// from the conversation's own people (hardening): a stranger proven as
+    /// itself stays in the screener and, flagged by the provider, is set
+    /// aside (no shelter); one who received the cited message enters, its
+    /// provider's flag aside; one nothing proves does not. In one making, a
+    /// stranger's flagged message citing a project's message stays in the
+    /// review queue, while your own answer follows the project.
+    #[test]
+    fn a_conversation_brings_in_only_its_own_people() {
+        use crate::projects::{People, Project, ProjectStore};
+        let mail = |n: u32, from: &str, extra: &str| {
+            let raw = format!("{extra}Received: from mail.sender.example (mail.sender.example [203.0.112.9]) by mx.provider.example with ESMTPS\r\nFrom: {from}\r\nSubject: Re: the quote\r\nMessage-ID: <c{n}@x.example>\r\nReferences: <q1@lumen.example.net>\r\n\r\nHi.\r\n");
+            Card::from_bytes(raw.as_bytes()).unwrap()
+        };
+        let lumen = Project { id: "lumen".into(), title: "Studio Lumen".into(), ..Project::default() };
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![lumen], ties: Default::default(), people: Default::default() };
+        store.ties.insert("q1@lumen.example.net".into(), "lumen".into());
+        store.people = People::of(|id| if id == "q1@lumen.example.net" { vec!["jane@lumen.example.net".into(), "you@home.example".into()] } else { Vec::new() });
+        let (none, senders, trusted) = (SenderList::default(), Senders::default(), vec!["mx.provider.example".to_string()]);
+        let ctx = Context { projects: Some(&store), known: &none, senders: &senders, trusted_ids: &trusted, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+        let stranger = triage(mail(1, "Mallory <mallory@else.example>", ""), &ctx);
+        assert_eq!(stranger.lane, Lane::Screener, "{:?}", stranger.reasons);
+        let flagged = triage(mail(2, "Mallory <mallory@else.example>", "X-Spam-Flag: YES\r\n"), &ctx);
+        assert_eq!(flagged.lane, Lane::SetAside, "no shelter: {:?}", flagged.reasons);
+        let jane = triage(mail(3, "Jane <jane@lumen.example.net>", "X-Spam-Flag: YES\r\n"), &ctx);
+        assert_eq!(jane.lane, Lane::Project("lumen".into()), "{:?}", jane.reasons);
+        let failed = "Authentication-Results: mx.provider.example; spf=fail smtp.mailfrom=lumen.example.net; dkim=fail header.d=lumen.example.net\r\n";
+        let unproven = triage(mail(4, "Jane <jane@lumen.example.net>", failed), &ctx);
+        assert_ne!(unproven.lane, Lane::Project("lumen".into()), "{:?}", unproven.reasons);
+        // In one making: the project's message, a stranger's flagged answer, yours, one nothing proves.
+        let item = |raw: &str, lane: Lane, trust: Trust, reasons: Vec<Reason>| Triaged { card: Card::from_bytes(raw.as_bytes()).unwrap(), lane, trust, code: None, reasons, priority: Priority::Average, checks: None, assessment: None };
+        let mut items = vec![
+            item("From: Jane <jane@lumen.example.net>\r\nTo: You <you@home.example>\r\nMessage-ID: <q1@lumen.example.net>\r\nSubject: Quote\r\n\r\nx\r\n", Lane::Project("lumen".into()), Trust::Verified, Vec::new()),
+            item("From: Mallory <mallory@else.example>\r\nMessage-ID: <m1@else.example>\r\nReferences: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::Review, Trust::Verified, Vec::new()),
+            item("From: You <you@home.example>\r\nMessage-ID: <y1@home.example>\r\nIn-Reply-To: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::People, Trust::Verified, Vec::new()),
+            item("From: Jane <jane@lumen.example.net>\r\nMessage-ID: <j2@lumen.example.net>\r\nIn-Reply-To: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::Screener, Trust::Unverified, vec![Reason::NotAuthenticated]),
+        ];
+        follow_conversations(&mut items);
+        assert_eq!(items.iter().map(|t| t.lane.clone()).collect::<Vec<_>>(), vec![Lane::Project("lumen".into()), Lane::Review, Lane::Project("lumen".into()), Lane::Screener]);
     }
 
     /// Sioul's own filter, with a table made by hand (the lottery's words
@@ -4199,7 +4257,7 @@ mod tests {
         let senders = Senders::default();
         let state = PorchState::default();
         let garden = crate::projects::Project { id: "garden".into(), title: "Garden".into(), ..Default::default() };
-        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![garden], ties: Default::default() };
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![garden], ties: Default::default(), people: Default::default() };
         let made = |known: &SenderList, store: &ProjectStore| {
             TRIAGES.with(|n| n.set(0));
             let mut items: Vec<(String, Lane, Vec<Reason>)> = gather(std::slice::from_ref(&src), Some(store), known, &senders, &state, now).into_iter().map(|t| (t.card.subject.clone(), t.lane, t.reasons)).collect();
@@ -4652,7 +4710,7 @@ mod tests {
         let state = PorchState::default();
         let now = jiff::Timestamp::now().as_second();
         let bench = crate::projects::Project { id: "bench".into(), title: "Bench".into(), ..Default::default() };
-        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![bench], ties: Default::default() };
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![bench], ties: Default::default(), people: Default::default() };
         let (mut known, mut senders) = (SenderList::default(), Senders::default());
         let run = |what: &str, store: &ProjectStore, known: &SenderList, senders: &Senders| {
             let (cpu, wall) = (cpu_ns(), std::time::Instant::now());
@@ -4736,7 +4794,7 @@ mod tests {
         let ids = ["mx.provider.example".to_string()];
         let by_sender = Project { id: "jane".into(), title: "With Jane".into(), routes: vec![Route { from_addresses: vec!["jane@example.org".into()], ..Route::default() }], ..Project::default() };
         let by_subject = Project { id: "trip".into(), title: "The trip".into(), routes: vec![Route { subject_contains: vec!["the trip".into()], ..Route::default() }], ..Project::default() };
-        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![by_sender, by_subject], ties: Default::default() };
+        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![by_sender, by_subject], ties: Default::default(), people: Default::default() };
         let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &ids, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
         let mail = |from: &str, results: &str, above: &str, subject: &str| {
             let raw = format!("{above}Authentication-Results: mx.provider.example; {results}\r\nFrom: {from}\r\nSubject: {subject}\r\n\r\n{subject}?\r\n");
@@ -4805,7 +4863,7 @@ mod tests {
         std::fs::create_dir_all(root.join("cur")).unwrap();
         let ids = ["mx.provider.example".to_string()];
         let lumen = Project { id: "lumen".into(), title: "Studio Lumen".into(), routes: vec![Route { from_domains: vec!["lumen.example.net".into()], ..Route::default() }], ..Project::default() };
-        let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: vec![lumen], ties: Default::default() };
+        let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: vec![lumen], ties: Default::default(), people: Default::default() };
         let senders = Senders { blocked: SenderList::parse("pest@lumen.example.net"), ..Senders::default() };
         let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: root.clone(), trusted_ids: ids.to_vec(), priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
         let gate = Gate::new(vec![source], Some(store), SenderList::default(), senders, 1_791_000_000);

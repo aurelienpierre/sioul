@@ -77,7 +77,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
     }
     let files: Vec<PathBuf> = again.iter().filter(|f| !new.contains(f)).cloned().chain(new.iter().cloned()).collect();
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
-    let store = config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
+    let store = config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties).with_people(&config));
     let known = porch::KnownSenders::load(&config.known_senders_path());
     let senders = porch::Senders::load(&config);
     let judged = porch::judge(&files, &config.mail_sources(), store.as_ref(), &known, &senders, now);
