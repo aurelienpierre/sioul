@@ -50,8 +50,8 @@ msgstr "**Non pris en charge** : pas construit."
 
 #. paragraph
 #: docs/guide/compatibility.md:16
-msgid "Nothing here goes beyond what is built. The standards behind each line, and where each test is recorded: [the design note](../dev/compatibility.md). Which of these parts are in the version you can download (0.4.0), and which only in the version being developed: [What is built, and how far it was tried](status.md)."
-msgstr "Rien ici ne va au-delà de ce qui est construit. Les normes derrière chaque ligne, et où chaque essai est consigné : [la note de conception](../dev/compatibility.md) (en anglais). Lesquelles de ces parties sont dans la version que vous pouvez télécharger (la 0.4.0), et lesquelles seulement dans la version en développement : [Ce qui est construit, et jusqu’où c’est essayé](status.md)."
+msgid "Nothing here goes beyond what is built. The standards behind each line, and where each test is recorded: [the design note](../dev/compatibility.md). Which of these parts are in the version you can download, and which only in the version being developed: [What is built, and how far it was tried](status.md)."
+msgstr "Rien ici ne va au-delà de ce qui est construit. Les normes derrière chaque ligne, et où chaque essai est consigné : [la note de conception](../dev/compatibility.md) (en anglais). Lesquelles de ces parties sont dans la version que vous pouvez télécharger, et lesquelles seulement dans la version en développement : [Ce qui est construit, et jusqu’où c’est essayé](status.md)."
 
 #. heading
 #: docs/guide/compatibility.md:18

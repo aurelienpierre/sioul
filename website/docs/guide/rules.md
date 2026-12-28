@@ -4,9 +4,6 @@ description: Rules in Sioul - automation across the things Sioul keeps, each in 
 
 # Rules
 
-!!! note "In 0.4.0"
-    This page describes Sioul as it is being developed (the code on `main`). The rules it describes are in 0.4.0, the version you can download since 10 December 2026; in 0.1.0, each place kept its own settings (a project's routes, Mail's filters, a topic's senders). What is built, and how far each part was tried: [What is built](status.md).
-
 ## Why rules matter {#why-rules-matter}
 
 Sioul keeps the things of your admin, messages, tasks, appointments, calls, contacts, projects, papers, each in its own open standard, and the links between them: the call that needs an answer, the task that answers it, the project a letter belongs to, the person who wrote. Those links are what binds your mail, your agendas, your contacts and your files to one another ([Not an ecosystem](why.md#not-an-ecosystem)); from any thing, **See them all** on its card opens its network graph, "Ties of …": what it is tied to and what those are tied to, up to four steps, both ways, drawn on a computer and as an outline on a phone ([Ties](ties.md)). Rules are the automation on top of them: you say once what Sioul does by itself when something happens, and from then on it acts, across the boundaries between those standards (a call on your phone makes a task in your CalDAV list, a message read over IMAP goes to its project), on each of your devices, saying each thing it did, with **Undo** wherever it can be taken back ([Protected by default](#what-is-protected)).
