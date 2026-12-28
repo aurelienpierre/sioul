@@ -285,6 +285,36 @@ mod tests {
         }
     }
 
+    /// The seven agents that asked `https` addresses without HTTPS only
+    /// (inventory of 28 December 2026) are HTTPS only now, at a redirect too:
+    /// the weather's, Tasks' and Calendar's, the scout's refuse `http://`
+    /// before any connection; the places', Google's sign-in's and the
+    /// shield's take plain HTTP from the tests' stand-ins alone, as
+    /// Microsoft's sign-in and the maps already did, so here they cannot be
+    /// asked to refuse it. The five that followed ureq's ten redirects follow
+    /// their own: the weather's and the places' one, Google's sign-in's,
+    /// Tasks' and Calendar's none.
+    #[test]
+    fn every_agent_asks_https_only_and_its_own_redirects() {
+        let tests = cfg!(test);
+        let agents = [
+            ("weather", crate::weather::agent(), true, 1),
+            ("places", crate::suggest::agent(), !tests, 1),
+            ("Google's sign-in", crate::google::agent(), !tests, 0),
+            ("Google Tasks", crate::google_tasks::agent(), true, 0),
+            ("Google Calendar", crate::calendars::agent(), true, 0),
+            ("scout", crate::scout::agent(), true, 0),
+            ("shield", crate::shield_ai::agent(), !tests, 0),
+        ];
+        for (name, agent, https_only, redirects) in &agents {
+            assert_eq!((agent.config().https_only(), agent.config().max_redirects()), (*https_only, *redirects), "{name}");
+            if *https_only {
+                let refused = agent.get("http://127.0.0.1:9/").call();
+                assert!(matches!(refused, Err(ureq::Error::RequireHttpsOnly(_))), "{name}: {refused:?}");
+            }
+        }
+    }
+
     /// Real handshakes against a stand-in server whose authority the
     /// system trusts in a process of its own (`SSL_CERT_FILE`): Linux and the
     /// BSDs, where the system's certificates are read; Windows and macOS ask
@@ -422,6 +452,49 @@ mod tests {
             assert_eq!(answer.status(), 200);
             assert_eq!(answer.body_mut().read_to_string().unwrap(), "trusted");
             assert_eq!(heard.recv_timeout(Duration::from_secs(10)).unwrap(), "/asked");
+        }
+
+        /// A stand-in's redirects: `/hop/<n>` sends to `/hop/<n + 1>`, any
+        /// other path to plain HTTP on the same server.
+        fn hops(path: &str, port: u16) -> String {
+            let to = match path.strip_prefix("/hop/").and_then(|n| n.parse::<u32>().ok()) {
+                Some(n) => format!("/hop/{}", n + 1),
+                None => format!("http://127.0.0.1:{port}/clear"),
+            };
+            format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        }
+
+        /// The five agents that followed ureq's ten redirects follow at most
+        /// their own (the weather's and the places' one, Google's sign-in's,
+        /// Tasks' and Calendar's none) against a server that redirects
+        /// without end, and the weather's never follows one to plain HTTP.
+        #[test]
+        fn each_agent_follows_at_most_its_redirects() {
+            passes_trusting_the_stand_in("follows_at_most_its_redirects_where_trusted");
+        }
+
+        #[test]
+        #[ignore = "run by each_agent_follows_at_most_its_redirects, in a process whose store is the stand-in authority"]
+        fn follows_at_most_its_redirects_where_trusted() {
+            trusting();
+            let (port, heard) = https_stand_in(hops);
+            let five = [("weather", crate::weather::agent(), 1), ("places", crate::suggest::agent(), 1), ("Google's sign-in", crate::google::agent(), 0), ("Google Tasks", crate::google_tasks::agent(), 0), ("Google Calendar", crate::calendars::agent(), 0)];
+            for (name, agent, most) in &five {
+                let answer = agent.get(&format!("https://127.0.0.1:{port}/hop/0")).call();
+                let asked: Vec<String> = (0..=*most).filter_map(|_| heard.recv_timeout(Duration::from_secs(10)).ok()).collect();
+                let wanted: Vec<String> = (0..=*most).map(|n| format!("/hop/{n}")).collect();
+                assert_eq!(asked, wanted, "{name}: {answer:?}");
+                assert!(heard.recv_timeout(Duration::from_millis(200)).is_err(), "{name}: nothing more asked");
+                if *most == 0 {
+                    assert_eq!(answer.map(|a| a.status().as_u16()).ok(), Some(302), "{name}: the redirect itself is its answer");
+                } else {
+                    assert!(matches!(answer, Err(ureq::Error::TooManyRedirects)), "{name}: {answer:?}");
+                }
+            }
+            // HTTPS only at a redirect too: refused before any connection, nothing asked in clear.
+            let answer = crate::weather::agent().get(&format!("https://127.0.0.1:{port}/plain")).call();
+            assert!(matches!(answer, Err(ureq::Error::RequireHttpsOnly(_))), "{answer:?}");
+            assert_eq!(heard.recv_timeout(Duration::from_secs(10)).unwrap(), "/plain");
         }
     }
 }

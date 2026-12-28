@@ -78,10 +78,17 @@ pub struct GoogleApi {
     base: String,
 }
 
+/// The agent of Google Calendar's API: HTTPS only, no redirect followed
+/// (an agenda's name and the addresses it is shared with never go to an
+/// address an answer names; until 28 December 2026, ureq's ten redirects,
+/// plain HTTP included), a minute.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("calendars"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).https_only(true).max_redirects(0))
+}
+
 impl GoogleApi {
     pub fn new(address: &str) -> Result<GoogleApi, SyncError> {
-        let agent = crate::http::agent(Said::new("calendars"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false));
-        Ok(GoogleApi { address: address.to_string(), agent, token: Mutex::new(crate::google::access_token(address, false)?), base: base() })
+        Ok(GoogleApi { address: address.to_string(), agent: agent(), token: Mutex::new(crate::google::access_token(address, false)?), base: base() })
     }
 
     /// At a stand-in, with a token of its own (tests).

@@ -56,12 +56,19 @@ pub fn read_new(config: &Config) -> Result<Read, SyncError> {
     read_with(config, ENDPOINT, &key)
 }
 
+/// The agent of the shield's questions: HTTPS only (plain HTTP to the
+/// tests' stand-ins alone; until 28 December 2026 its address alone was),
+/// no redirect followed: the key is a header of its own, which would go
+/// along to any other address. A minute.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("shield-ai"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).https_only(!cfg!(test)).max_redirects(0))
+}
+
 /// `read_new`, its questions sent to `endpoint` with `key`.
 fn read_with(config: &Config, endpoint: &str, key: &str) -> Result<Read, SyncError> {
     // Never a work or school Microsoft account's mail (`Account::ai_reads`).
     let accounts: Vec<_> = config.accounts.iter().filter(|a| a.ai_reads()).collect();
-    // No redirect followed: the key is a header of its own, which would go along to any other address.
-    let agent = crate::http::agent(Said::new("shield-ai"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).max_redirects(0));
+    let agent = agent();
     let mut done = Read::default();
     // The codes the window finds, as your configuration makes them: hidden from the AI too.
     let words = sioul_core::words::Words::of(config);

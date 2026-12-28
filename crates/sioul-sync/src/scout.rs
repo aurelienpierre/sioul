@@ -31,8 +31,11 @@ pub struct Nextcloud {
     pub apps: Vec<String>,
 }
 
-fn agent() -> ureq::Agent {
-    crate::http::agent(Said::new("discovery"), Policy::new().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).max_redirects(0))
+/// HTTPS only (until 28 December 2026 its addresses alone were), no
+/// redirect followed: the login a Nextcloud's capabilities are asked with
+/// never goes elsewhere. 15 s.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("discovery"), Policy::new().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).https_only(true).max_redirects(0))
 }
 
 /// Whether `https://<host>/.well-known/caldav` answers as a DAV server would:

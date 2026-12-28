@@ -64,10 +64,16 @@ struct Api<'a> {
     base: String,
 }
 
+/// The agent of Google Tasks' API: HTTPS only, no redirect followed (a
+/// task's text never goes to an address an answer names; until 28 December
+/// 2026, ureq's ten redirects, plain HTTP included), a minute.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("tasks-google"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).https_only(true).max_redirects(0))
+}
+
 impl<'a> Api<'a> {
     fn new(address: &'a str) -> Result<Api<'a>, SyncError> {
-        let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false));
-        Ok(Api { address, agent, token: Mutex::new(crate::google::access_token(address, false)?), base: api() })
+        Ok(Api { address, agent: agent(), token: Mutex::new(crate::google::access_token(address, false)?), base: api() })
     }
 
     /// One call: its status and its JSON (null when none).

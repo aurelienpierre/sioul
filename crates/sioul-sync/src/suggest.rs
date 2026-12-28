@@ -71,12 +71,20 @@ pub fn suggest(service: Service, typed: &str, language: &str) -> Result<Vec<Sugg
     suggest_at(service.endpoint(), service, typed, language)
 }
 
+/// The agent of the places suggested while typing: HTTPS only, at a
+/// redirect too (plain HTTP to the tests' stand-ins alone, as the maps'),
+/// and one redirect at most (until 28 December 2026, ureq's ten, plain HTTP
+/// included); 8 s.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false).https_only(!cfg!(test)).max_redirects(1))
+}
+
 pub(crate) fn suggest_at(endpoint: &str, service: Service, typed: &str, language: &str) -> Result<Vec<Suggestion>, SyncError> {
     let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
     if typed.chars().count() < 3 {
         return Ok(Vec::new());
     }
-    let agent = crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false));
+    let agent = agent();
     let limit = MOST.to_string();
     let request = agent.get(endpoint).query("q", &typed).query("limit", &limit).header("User-Agent", AGENT);
     let request = match service {

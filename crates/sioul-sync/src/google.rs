@@ -232,9 +232,17 @@ fn wait_for_code(sign_in: &SignIn, deadline: Duration, stop: &AtomicBool) -> Res
     })
 }
 
+/// The agent of Google's tokens (`post`): HTTPS only, no redirect followed,
+/// as Microsoft's (`microsoft::post`): a code, a refresh token or the
+/// client's secret never goes to an address an answer names (until 28
+/// December 2026, ureq's ten redirects, plain HTTP included); plain HTTP to
+/// the tests' stand-ins alone. 30 s.
+pub(crate) fn agent() -> ureq::Agent {
+    crate::http::agent(Said::new("sign-in"), Policy::new().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).https_only(!cfg!(test)).max_redirects(0))
+}
+
 fn post(url: &str, form: &[(&str, &str)]) -> Result<serde_json::Value, SyncError> {
-    let agent = crate::http::agent(Said::new("sign-in"), Policy::new().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false));
-    let mut response = agent.post(url).header("Content-Type", "application/x-www-form-urlencoded").send(query(form)).map_err(|e| SyncError::Network(e.to_string()))?;
+    let mut response = agent().post(url).header("Content-Type", "application/x-www-form-urlencoded").send(query(form)).map_err(|e| SyncError::Network(e.to_string()))?;
     let status = response.status().as_u16();
     let body: serde_json::Value = serde_json::from_str(&response.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();
     if status == 200 {
