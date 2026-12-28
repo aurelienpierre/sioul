@@ -179,6 +179,13 @@ pub struct Person {
     /// `MOST_IDS` at most: they fill a client's billing identity where it is
     /// empty, never over what the person set. Interface stays version 1 (additive).
     pub ids: Vec<PersonId>,
+    /// The service's former ids of this person (`"also": ["13"]`), records it
+    /// merged into this one, `MOST_ALSO` at most; an id another person of the
+    /// set holds is passed over. A card bound to one of them follows this
+    /// person (`cards`: the new mark written beside the old) rather than a
+    /// second card being made. Interface stays version 1 (additive: a Sioul
+    /// before it passes the key over).
+    pub also: Vec<String>,
 }
 
 /// A postal address of a person (`Person::addresses`), each text cleaned on one line.
@@ -487,6 +494,8 @@ pub const MOST_ALSO: usize = 4;
 pub const MOST_ADDRESSES: usize = 4;
 pub const MOST_ADDRESS_LINES: usize = 4;
 pub const MOST_IDS: usize = 8;
+/// The most former ids a person carries (`Person::also`).
+pub const MOST_ALSO: usize = 16;
 /// The most invoices a reply hands, lines an invoice holds, payment days an
 /// invoice says, and ids a set lists or says gone.
 pub const MOST_INVOICES: usize = 2_000;
@@ -956,7 +965,13 @@ fn contact_sets(value: Option<&Value>) -> Result<Vec<ContactSet>, Nonsense> {
                 profiles: person_profiles(person.get("profiles"))?,
                 addresses: person_addresses(person.get("addresses"))?,
                 ids: person_ids(person.get("ids"))?,
+                also: item_texts(person.get("also"), MOST_ALSO, "former ids")?,
             });
+        }
+        // A former id that another person of the set holds now is no former id: passed over.
+        for person in &mut read {
+            let own = person.id.clone();
+            person.also.retain(|old| *old != own && !ids.contains(old));
         }
         // The extension's word, read leniently as `busy`: anything but `true` reads false.
         let clients = set.get("clients").and_then(Value::as_bool).unwrap_or(false);
@@ -1687,6 +1702,22 @@ mod tests {
     /// A set of contacts read: every field, each text cleaned (no control
     /// character nor mark that turns a line around, one line but the note),
     /// what was not given empty, an empty number passed over.
+    /// A person's former ids (`also`) are read, each once; one that another
+    /// person of the set holds now, or the person's own, is passed over;
+    /// more than `MOST_ALSO` is nonsense.
+    #[test]
+    fn a_person_s_former_ids_are_read() {
+        let reply = contacts(serde_json::json!([
+            { "id": "40", "name": "Marie Exemple", "also": ["13", "13", "41", "40", ""] },
+            { "id": "41", "name": "Jean Exemple" }
+        ]));
+        let read = refresh_reply(&reply.to_string()).unwrap();
+        assert_eq!(read.contacts[0].people[0].also, vec!["13".to_string()]);
+        assert!(read.contacts[0].people[1].also.is_empty());
+        let many: Vec<String> = (0..=MOST_ALSO).map(|n| n.to_string()).collect();
+        assert!(refresh_reply(&contacts(serde_json::json!([{ "id": "x", "name": "X", "also": many }])).to_string()).is_err());
+    }
+
     #[test]
     fn contacts_are_read_and_cleaned() {
         let reply = contacts(serde_json::json!([
@@ -1712,6 +1743,7 @@ mod tests {
                 profiles: Vec::new(),
                 addresses: Vec::new(),
                 ids: Vec::new(),
+                also: Vec::new(),
             }
         );
         assert_eq!(set.people[1], Person { id: "c-2".into(), name: "Jean Exemple".into(), ..Person::default() });
