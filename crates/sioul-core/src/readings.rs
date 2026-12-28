@@ -551,7 +551,7 @@ mod tests {
         use crate::today::Today;
         let config = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap();
         assert_eq!(preset_of(&config("")), (true, true), "on, setting, as shipped");
-        assert_eq!(preset_of(&config("[presets.reading-lightens-day]\non = false\n")).0, false);
+        assert!(!preset_of(&config("[presets.reading-lightens-day]\non = false\n")).0);
         assert_eq!(preset_of(&config("[presets.reading-lightens-day.params]\nsay_only = \"true\"\n")), (true, false));
         let dir = dir("weigh");
         record_in(&dir, &reading("2026-12-28", 40)).unwrap();
