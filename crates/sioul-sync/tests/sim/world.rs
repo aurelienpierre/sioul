@@ -192,7 +192,7 @@ impl World {
         }
         let said = Said { id: d.id.clone(), name: d.name.clone(), form: d.form().into(), state: state.into(), next_by: d.next_by(), doses: d.doses, reminds: true, active: None };
         let wall_ms = (t + d.offset) * 1000;
-        let written = beats::write(&d.share(), &d.folder(), &KEY, &said, Some(&d.records), Place::Folder, wall_ms).unwrap();
+        let written = beats::write(&d.share(), &d.folder(), &KEY, &said, Some(&d.records), Place::Folder, false, wall_ms).unwrap();
         let text = std::fs::read_to_string(beats::file_of(&d.folder(), &d.id)).unwrap();
         self.written.insert((d.id.clone(), written.seq), t);
         self.beats_at.entry(i).or_default().push(t);

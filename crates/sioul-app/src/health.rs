@@ -1153,6 +1153,8 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
                 }
             }
         }
+        // What this device says of the answers it holds, read once for the day (`beatlane::giving_now`).
+        let giving = if date == today { crate::beatlane::giving_now() } else { None };
         for (key, due, name, dose) in doses {
             // Today, as your devices answered it: taken (the earliest answer),
             // or answers that differ, both said; else the doubt when another
@@ -1161,6 +1163,11 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
             let (taken, marked) = match &answered {
                 Answered::Taken(given) => (clock(given.at, &zone), true),
                 _ => (String::new(), false),
+            };
+            // Taken here and not acknowledged by the server yet, or handed to the sync app: said on its line (§4.5).
+            let giving_note = match &answered {
+                Answered::Taken(given) if given.device == this_device() => giving.as_ref().map(|g| g.words(&key, Some(given.noted))).unwrap_or_default(),
+                _ => String::new(),
             };
             let (doubt, doubt_off) = match &answered {
                 Answered::Differ(given) => (differ_sentence(given, &this_device(), tr()), Vec::new()),
@@ -1181,7 +1188,7 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
                 to: String::new(),
                 at: clock(due, &zone),
                 detail: String::new(),
-                note: String::new(),
+                note: giving_note,
                 changed: false,
                 added: false,
                 quiet: false,
@@ -1450,6 +1457,13 @@ fn missed_of(hours: &crate::hours::Hours, reads: &Reads) -> String {
     let mut doses = porch_doses(&health, state, &reads.records, &reads.told, &this_device(), &reads.knowledge, &now, crate::hours::doses_silent(hours), heard, tr());
     doses.due = with_lately(doses.due, &health, state, &now);
     doses.closed = with_lately(doses.closed, &health, state, &now);
+    // Started or woken without reaching the server: said on every due dose (the sync redesign §4.5).
+    let cannot = crate::beatlane::giving_now().map(|g| g.words("", None)).unwrap_or_default();
+    if !cannot.is_empty() {
+        for row in &mut doses.due {
+            row.doubt = if row.doubt.is_empty() { cannot.clone() } else { format!("{cannot} {}", row.doubt) };
+        }
+    }
     // The health file not read here: each dose as last known, to check first (review of 36002ea, can-wait 3).
     if last_known {
         let said = tr().text("dose-last-known", None);
@@ -2928,6 +2942,8 @@ fn change(hours: &crate::hours::Hours, change: impl Fn(&mut HealthState)) -> Str
     };
     if changed.load(std::sync::atomic::Ordering::Relaxed) {
         crate::devices::recorded();
+        // Only an answer leaves at once: this device's beat, written now (the sync redesign §3.4).
+        crate::beatlane::recorded();
     }
     problem
 }
@@ -3116,6 +3132,8 @@ pub(crate) struct Knowledge {
     /// (Health's, the Porch's, the card's) logs each (surface, reason, device) once,
     /// however many doses say it (review 97 R97-5).
     logged: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    /// The beats as heard now, for the new rule run in shadow beside today's (`beatlane::shadow`).
+    shadow: Option<crate::beatlane::Shadow>,
 }
 
 /// One look at a time at the others' claims.
@@ -3185,7 +3203,7 @@ fn know() -> Knowledge {
     for id in unread {
         peers.push(Peer { id, name: tr().text("share-other-device", None), heard: now, ..Peer::default() });
     }
-    Knowledge { record_lost, peers, ..Knowledge::default() }
+    Knowledge { record_lost, peers, shadow: crate::beatlane::shadow_now(), ..Knowledge::default() }
 }
 
 /// Every replacement said (`devices::Entry::replaces`): by the entries read
@@ -3638,6 +3656,7 @@ fn doubt_unread_with(knowledge: &Knowledge, due: i64, waking: i64, now: i64, mis
         Some((since, heard)) => sioul_core::health::doubts_unread_at(due, waking, now, knowledge.record_lost, &knowledge.peers, *since, heard),
         None => sioul_core::health::doubts_at(due, waking, now, knowledge.record_lost, &knowledge.peers),
     };
+    crate::beatlane::shadow("reminder", knowledge.shadow.as_ref(), &doubts, &knowledge.peers, knowledge.record_lost, due, waking, now, &knowledge.logged);
     log_doubts("reminder", &doubts, knowledge, now);
     // The devices' reasons, each said once: one `first` says already is not said again (L1).
     let parts: Vec<String> = why_parts(&doubts, tr()).into_iter().filter(|part| first.is_none_or(|first| !first.contains(part.as_str()))).collect();
@@ -3801,6 +3820,7 @@ fn log_doubts(surface: &str, doubts: &[Doubt], knowledge: &Knowledge, now: i64) 
 /// being off would lift neither.
 fn doubt_now_with(knowledge: &Knowledge, due: i64, now: i64, words: &Translator) -> (String, Vec<OffButton>) {
     let doubts = sioul_core::health::doubts_now(due, now, knowledge.record_lost, &knowledge.peers);
+    crate::beatlane::shadow("view", knowledge.shadow.as_ref(), &doubts, &knowledge.peers, knowledge.record_lost, due, due, now, &knowledge.logged);
     if doubts.is_empty() {
         return (String::new(), Vec::new());
     }

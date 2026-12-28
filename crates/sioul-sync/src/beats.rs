@@ -39,6 +39,12 @@ use std::time::Duration;
 
 /// The beats' folder in the sharing folder, and on the server.
 pub const DIR: &str = "beats";
+/// The beat's name in a device's entry (`devices::Entry::reads`): 1, it writes
+/// beats; 2, it knows from them; 3, it reminds by them (design §6.1).
+pub const READS: &str = "beat";
+/// What this build says there: it writes beats. Its knowing from them runs in
+/// shadow, and says 2 only once it decides what is shown.
+pub const WRITES: u32 = 1;
 /// This device's beat lock and what it keeps between beats (`Kept`), in `<state>/share/`.
 const KEPT: &str = "beat.toml";
 /// This device's sealed beat, where Sioul sends it to the server itself.
@@ -64,12 +70,18 @@ fn bound(id: &str) -> String {
 /// What this device keeps between its beats, never shared (`share/beat.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Kept {
-    /// The last beat's `seq`.
+    /// The last beat's `seq`, and when it was written (Unix seconds, this device's clock).
     #[serde(default)]
     pub seq: i64,
+    #[serde(default)]
+    pub at: i64,
     /// The `seq` of the newest bytes the server acknowledged (2xx, or found there newer).
     #[serde(default)]
     pub sent_seq: i64,
+    /// The first beat since this device's last start, wake or boot: until the
+    /// server acknowledged it, its dose lines say it cannot reach the others.
+    #[serde(default)]
+    pub since_seq: i64,
     /// When the server last acknowledged one (Unix seconds).
     #[serde(default)]
     pub sent_at: i64,
@@ -136,7 +148,8 @@ pub struct Written {
 /// written whole beside its place, then renamed over it. No answer while it
 /// does not share its doses. `records` none: the doses' record does not read
 /// here; the answers last stamped are said again, and nothing is taken out.
-pub fn write(share: &Path, folder: &Path, key: &[u8; 32], said: &Said, records: Option<&DoseRecords>, place: Place, now_ms: i64) -> Result<Written, String> {
+/// `fresh`: the first beat since a start, a wake or a boot (`Kept::since_seq`).
+pub fn write(share: &Path, folder: &Path, key: &[u8; 32], said: &Said, records: Option<&DoseRecords>, place: Place, fresh: bool, now_ms: i64) -> Result<Written, String> {
     sioul_core::filelock::with_lock(&share.join(KEPT), || {
         let mut kept = kept(share);
         let target = match place {
@@ -172,6 +185,10 @@ pub fn write(share: &Path, folder: &Path, key: &[u8; 32], said: &Said, records: 
         }
         kept.first_seq.retain(|k, _| beat.answer.iter().any(|m| answer_mark(&m.key, m.noted) == *k));
         kept.seq = seq;
+        kept.at = now;
+        if fresh {
+            kept.since_seq = seq;
+        }
         save_kept(share, &kept)?;
         Ok(Written { seq, answers: beat.answer.len(), removed: beat.removed.len() })
     })
@@ -703,14 +720,14 @@ mod tests {
     fn a_beat_is_sealed_padded_and_read_back() {
         let dir = scratch("seal");
         let (share, folder) = (dir.join("share"), dir.join("folder"));
-        let empty = write(&share, &folder, &KEY, &said(true), Some(&DoseRecords::default()), Place::Folder, T * 1000).unwrap();
+        let empty = write(&share, &folder, &KEY, &said(true), Some(&DoseRecords::default()), Place::Folder, false, T * 1000).unwrap();
         let path = file_of(&folder, ID);
         let size_empty = std::fs::metadata(&path).unwrap().len();
         let read = read_folder(&folder, &KEY);
         assert_eq!(read.len(), 1);
         assert_eq!((read[0].seq, read[0].state.as_str(), read[0].rest.contains_key("fill")), (empty.seq, beat::ON, false));
         // Its size says nothing of the answers: within the climbing pad's band, whatever it carries.
-        let full = write(&share, &folder, &KEY, &said(true), Some(&records_with(ID, T)), Place::Folder, T * 1000 + 5).unwrap();
+        let full = write(&share, &folder, &KEY, &said(true), Some(&records_with(ID, T)), Place::Folder, false, T * 1000 + 5).unwrap();
         let size_full = std::fs::metadata(&path).unwrap().len();
         assert_eq!(full.answers, 1);
         assert_ne!(size_full, size_empty, "its size changes at every write, for a sync app that looks at sizes alone");
@@ -718,7 +735,7 @@ mod tests {
         // Another key reads nothing; a beat never names another device.
         assert!(read_folder(&folder, &[8; 32]).is_empty());
         // Health off: no answer, whatever the record holds.
-        let off = write(&share, &folder, &KEY, &said(false), Some(&records_with(ID, T)), Place::Folder, T * 1000 + 10).unwrap();
+        let off = write(&share, &folder, &KEY, &said(false), Some(&records_with(ID, T)), Place::Folder, false, T * 1000 + 10).unwrap();
         assert_eq!(off.answers, 0);
         assert!(read_folder(&folder, &KEY)[0].answer.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -728,7 +745,7 @@ mod tests {
     fn a_beat_for_the_server_never_goes_into_the_synced_folder() {
         let dir = scratch("place");
         let (share, folder) = (dir.join("share"), dir.join("folder"));
-        write(&share, &folder, &KEY, &said(true), None, Place::Server, T * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), None, Place::Server, false, T * 1000).unwrap();
         assert!(!file_of(&folder, ID).exists(), "one carrier: Sioul sends it");
         assert!(share.join(OUT).exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -741,7 +758,7 @@ mod tests {
         let threads: Vec<_> = (0..2)
             .map(|_| {
                 let (share, folder) = (share.clone(), folder.clone());
-                std::thread::spawn(move || (0..10).map(|_| write(&share, &folder, &KEY, &said(true), None, Place::Folder, T * 1000).unwrap().seq).collect::<Vec<_>>())
+                std::thread::spawn(move || (0..10).map(|_| write(&share, &folder, &KEY, &said(true), None, Place::Folder, false, T * 1000).unwrap().seq).collect::<Vec<_>>())
             })
             .collect();
         let mut all: Vec<i64> = threads.into_iter().flat_map(|t| t.join().unwrap()).collect();
@@ -750,7 +767,7 @@ mod tests {
         assert_eq!(all.len(), 20, "one hold of the lock per beat");
         // A downgrade lost the private file: the folder's copy keeps the seq ahead.
         std::fs::remove_file(share.join(KEPT)).unwrap();
-        let after = write(&share, &folder, &KEY, &said(true), None, Place::Folder, T * 1000).unwrap();
+        let after = write(&share, &folder, &KEY, &said(true), None, Place::Folder, false, T * 1000).unwrap();
         assert!(after.seq > *all.last().unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -762,17 +779,17 @@ mod tests {
         let phone = "0b0b0b0b-0000-4000-8000-000000000002";
         let mut records = records_with(ID, T + 60);
         records.answer(DOSE, phone, Answer { state: TAKEN.into(), at: T + 30, noted: T + 40, ..Answer::default() });
-        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, (T + 70) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, false, (T + 70) * 1000).unwrap();
         let first = read_folder(&folder, &KEY).remove(0);
         assert_eq!(first.answer.len(), 1, "its own answers only");
         let stamp = first.answer[0].stamp;
         assert!(stamp > 0);
         // The same answer, beat again: the same stamp.
-        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, (T + 80) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, false, (T + 80) * 1000).unwrap();
         assert_eq!(read_folder(&folder, &KEY)[0].answer[0].stamp, stamp);
         // Taken back here: both answers named as removed, its own by its stamp.
         records.take_back(DOSE);
-        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, (T + 90) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, false, (T + 90) * 1000).unwrap();
         let back = read_folder(&folder, &KEY).remove(0);
         assert!(back.answer.is_empty());
         assert_eq!(back.removed.len(), 2);
@@ -780,12 +797,12 @@ mod tests {
         assert!(back.removed.iter().any(|r| r.device == phone && r.noted == T + 40));
         // Marked again, then the record lost (set aside, a new one): nothing taken out.
         records.answer(DOSE, ID, Answer { state: TAKEN.into(), at: T + 95, noted: T + 95, ..Answer::default() });
-        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, (T + 96) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), Some(&records), Place::Folder, false, (T + 96) * 1000).unwrap();
         assert_eq!(read_folder(&folder, &KEY)[0].answer.len(), 1);
-        write(&share, &folder, &KEY, &said(true), Some(&DoseRecords::default()), Place::Folder, (T + 100) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), Some(&DoseRecords::default()), Place::Folder, false, (T + 100) * 1000).unwrap();
         assert_eq!(read_folder(&folder, &KEY)[0].removed.len(), 2, "no new removal");
         // The record not reading at all: its answers said again, nothing taken out.
-        write(&share, &folder, &KEY, &said(true), None, Place::Folder, (T + 110) * 1000).unwrap();
+        write(&share, &folder, &KEY, &said(true), None, Place::Folder, false, (T + 110) * 1000).unwrap();
         assert_eq!(read_folder(&folder, &KEY)[0].removed.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -817,14 +834,14 @@ mod tests {
         let fake = crate::remote::fake::Fake::start(&files);
         let base = fake.folder_url("Documents/Sioul");
         let server = Server::new(&fake.login(), limits()).unwrap();
-        let first = write(&share, &folder, &KEY, &said(true), None, Place::Server, T * 1000).unwrap();
+        let first = write(&share, &folder, &KEY, &said(true), None, Place::Server, false, T * 1000).unwrap();
         let sent = send_with(&server, &share, &KEY, &base, ID, T);
         assert!(sent.acknowledged, "{sent:?}");
         assert_eq!(kept(&share).sent_seq, first.seq);
         assert!(files.join(format!("Documents/Sioul/beats/{ID}.beat")).exists(), "its folder made inside the sharing's");
         // Another program put an older copy there: 412, read, sent over it.
         let older = std::fs::read(share.join(OUT)).unwrap();
-        let second = write(&share, &folder, &KEY, &said(true), None, Place::Server, T * 1000 + 1).unwrap();
+        let second = write(&share, &folder, &KEY, &said(true), None, Place::Server, false, T * 1000 + 1).unwrap();
         std::fs::write(files.join(format!("Documents/Sioul/beats/{ID}.beat")), &older).unwrap();
         let again = send_with(&server, &share, &KEY, &base, ID, T + 1);
         assert!(again.acknowledged, "{again:?}");
