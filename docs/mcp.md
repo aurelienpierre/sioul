@@ -144,6 +144,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `after_appointment` | read only | The pairing's. |
 | `appointment_from` | read and written | From when it can be done, relative to its appointment: `START`, `END`, or a day from the appointment's own and an hour (`-P1D@1900` the day before at 19:00); `""` unsaid. On its anchor line (`X-SIOUL-ANCHOR;FROM=…`); its start (DTSTART) is written from it and follows the appointment's time (`pairs::set_window`). Refused for a task tied to nothing, and on a new task. |
 | `appointment_by` | read and written | By when it is done, as `appointment_from` (`P0D@1000` the same day at 10:00); `""` unsaid, by the appointment's start. Its date asked (DUE) is written from it. A window that closes before it opens is refused. |
+| `meal` | read and written | The meal it is tied « Avant » (a cooking): `"meal:2"` (its place among the usual meals, from 0, as `health` gives them) or a meal added for one day (`"added-…"`); `""` for none. Its link to `sioul:need/<key>` and `X-SIOUL-ANCHOR;BY=END:BEFORE` (`mealtie::tied`); laid in that meal's getting-ready time. `""` unties it. Refused on a task tied to an appointment, and for a key that names no meal. |
+| `meal_on` | read and written | The day of that meal (`X-SIOUL-ON` on its link), `YYYY-MM-DD`; `null` for each day's meal, which only a routine takes (a rhythm, or « quand je veux »). |
 | `template` | read only | The template it is a turn of (`X-SIOUL-TEMPLATE`), written once by the rule « Avant chaque fois » ([rules.md](rules.md)). |
 | `set_aside` | read only | The pairing's. |
 | `brought_back` | read only | The pairing's. |
