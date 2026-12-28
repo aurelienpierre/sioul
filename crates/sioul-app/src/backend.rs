@@ -2914,6 +2914,13 @@ pub mod qobject {
         #[qinvokable]
         fn share_put_back_withheld(self: Pin<&mut Sioul>, store: &QString);
 
+        /// « Take them from your other devices »: the days' file that does not
+        /// read here set aside and written again from every device's records
+        /// (`share::set_aside_days`), off the window's thread, then an exchange:
+        /// `share_days_taken_back` says how it went.
+        #[qinvokable]
+        fn share_set_aside_days(self: Pin<&mut Sioul>);
+
         /// "Take them out now": the notes or papers held after going many at
         /// once from a folder of the records taken out everywhere, those
         /// alone, then an exchange; returns what went wrong, else "".
@@ -4342,6 +4349,10 @@ pub mod qobject {
         /// Notes or papers held put back (`share_put_back_withheld`): what went wrong, else "".
         #[qsignal]
         fn share_withheld_back(self: Pin<&mut Sioul>, problem: QString);
+
+        /// The days' file set aside (`share_set_aside_days`): what is said of it.
+        #[qsignal]
+        fn share_days_taken_back(self: Pin<&mut Sioul>, said: QString);
 
         /// What switching Notes or Papers on would send (`share_estimate`), as JSON {"part", "text"}.
         #[qsignal]
@@ -13253,6 +13264,19 @@ impl qobject::Sioul {
 
     fn share_withheld(&self) -> QString {
         QString::from(&json(&crate::share::withheld(false)))
+    }
+
+    fn share_set_aside_days(self: Pin<&mut Self>) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        // On a thread of its own: it waits a few seconds at most for the exchange running (`share::SET_ASIDE_WAIT`).
+        crate::spawn_named("backend", move || {
+            let said = match crate::share::set_aside_days(&sioul_core::needs::Days::default_path()) {
+                Ok(_) => tr().text("share-days-taken-back", None),
+                Err(e) => e,
+            };
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().share_days_taken_back(QString::from(&said)));
+            crate::share::exchange(&qt, &shared);
+        });
     }
 
     fn share_put_back_withheld(self: Pin<&mut Self>, store: &QString) {

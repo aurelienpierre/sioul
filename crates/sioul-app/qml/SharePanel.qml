@@ -118,6 +118,10 @@ ColumnLayout {
             panel.problem = problem
             panel.reload()
         }
+        function onShareDaysTakenBack(said) {
+            panel.problem = said
+            panel.reload()
+        }
         function onShareEstimated(estimate) {
             const counted = JSON.parse(estimate || "{}")
             if (counted.part === panel.asking)
@@ -1139,6 +1143,33 @@ ColumnLayout {
                     panel.problem = panel.sioul.shareTakeOutMedicines(medicines.modelData.file)
                     panel.reload()
                 }
+            }
+        }
+    }
+    // The days' file that does not read here: said, and taken back from the other devices on a
+    // word, on a thread of its own (`shareSetAsideDays`, its answer by `shareDaysTakenBack`).
+    Repeater {
+        model: panel.status.days || []
+
+        delegate: ColumnLayout {
+            id: days
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: days.modelData.text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: panel.theme.warm
+            }
+            Button {
+                objectName: "shareDaysTakeBack"
+                text: panel.theme.plain(days.modelData.button)
+                onClicked: panel.sioul.shareSetAsideDays()
             }
         }
     }

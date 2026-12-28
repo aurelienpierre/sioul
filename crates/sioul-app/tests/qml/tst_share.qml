@@ -47,6 +47,9 @@ Item {
         property bool held: false
         // What waits to leave the server, said (`leaving`).
         property bool leaving: false
+        // The days' file that does not read here (`days`), and the presses of its button.
+        property bool daysBroken: false
+        property int setAsides: 0
         // The folders of the notes that never travel (`setShareNever`), and the last list set.
         property var never: []
         property var neverSet: []
@@ -91,10 +94,14 @@ Item {
 
         signal shareListed(string versions)
         signal shareWithheldBack(string problem)
+        signal shareDaysTakenBack(string said)
         signal sharePutBackDone(string problem)
         signal shareEstimated(string estimate)
         signal shareStarted(string problem)
 
+        function shareSetAsideDays() {
+            mock.setAsides += 1
+        }
         property int takenOut: 0
         function takeOutOldFiles() {
             mock.takenOut += 1
@@ -130,6 +137,7 @@ Item {
                 problems: [],
                 parts: [],
                 never: mock.never,
+                days: mock.daysBroken ? [{ file: "data/health-days.toml", text: "Your meals, naps and nights of each day do not read here: your other devices keep them.", button: "Take them from your other devices" }] : [],
                 vanished: mock.never.length > 0 ? [{ store: "files/notes/archive/", text: "2 files of archive, which never travels, were sealed into the sharing before." }] : [],
                 withheld: mock.held ? [{ store: "files/notes/", text: "23 files went from your notes here at once on Friday 2 October, most of them from ~/Notes/Archives.", leaves: "They leave your other devices by themselves 14 days after they went, by Friday 16 October at the latest, unless they come back here first. Nothing has to be done.", key: "porch-withheld-said:files/notes/:1790000000000", size: mock.leaving ? "Their contents in the folder: 2.3 MB." : "" }] : [],
                 leaving: mock.leaving ? [
@@ -247,6 +255,8 @@ Item {
             mock.sent = false
             mock.held = false
             mock.leaving = false
+            mock.daysBroken = false
+            mock.setAsides = 0
             mock.asked = []
             mock.never = []
             mock.neverSet = []
@@ -379,6 +389,28 @@ Item {
             compare(live.length, 0, "the devices that count have their own tab")
             compare(walk(panel, i => i.objectName === "shareToDevices", []).length, 0, "no line that only leads to the devices' tab")
             save("share-held-and-removal")
+        }
+
+        // The days' file that does not read here (format-4 design §6.2 item 6): said on the
+        // sharing's problem line with one rounded action, « Take them from your other devices »,
+        // which starts the set-aside once on a thread of its own; its answer comes back by
+        // signal into the panel's problem line. Nothing else is added.
+        function test_the_days_file_line_offers_to_take_them_back() {
+            mock.language = "en"
+            const before = walk(panel, i => i.visible && i.clicked !== undefined, []).length
+            mock.daysBroken = true
+            panel.reload()
+            wait(50)
+            verify(shown("Your meals, naps and nights of each day do not read here: your other devices keep them.") !== null, "said in its own words")
+            const take = walk(panel, i => i.objectName === "shareDaysTakeBack" && i.visible, [])
+            compare(take.length, 1, "one button")
+            verify(take[0].chooses !== true, "an action, rounded by the theme's style")
+            compare(walk(panel, i => i.visible && i.clicked !== undefined, []).length, before + 1, "nothing else added")
+            take[0].clicked()
+            compare(mock.setAsides, 1, "started once")
+            mock.shareDaysTakenBack("Taken from your other devices at the next exchange.")
+            tryCompare(panel, "problem", "Taken from your other devices at the next exchange.")
+            save("share-days-take-back")
         }
 
         // What waits to leave the server, and why, with sizes and never a

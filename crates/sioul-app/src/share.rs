@@ -547,6 +547,8 @@ struct Status {
     vanished: Vec<Vanished>,
     /// The health file's medicines held as gone though Sioul took none out, here or on another device: said, taken out when asked.
     medicines: Vec<MedicinesHeld>,
+    /// The days' file that does not read here: said, with « Take them from your other devices » (`taken_back_of`).
+    days: Vec<DaysTakeBack>,
     /// Notes and papers gone many at once here, held until they leave by themselves (`withheld`).
     withheld: Vec<WithheldShown>,
     /// The devices that no longer count here and still have files in the folder: "Remove its files".
@@ -620,6 +622,7 @@ pub(crate) fn status(folder: &str) -> String {
     let mut problems = Vec::new();
     let mut vanished = Vec::new();
     let mut medicines = Vec::new();
+    let mut days = Vec::new();
     // Notes gone many at once and held: said with when they leave (`withheld`),
     // not as a folder held until you say so, which a folder emptied or not
     // readable whole still is (`share-vanished`).
@@ -665,8 +668,9 @@ pub(crate) fn status(folder: &str) -> String {
         }
         if let Some((at, said)) = LAST.lock().ok().and_then(|l| l.clone()) {
             lines.push(say("share-last", &[("when", when(at))]));
-            problems.extend(said.iter().filter(|p| !kept_a_day(p) && !p.starts_with("share-vanished:") && !p.starts_with("share-never-held:") && !p.starts_with("share-busy") && !p.starts_with("share-newer:") && !p.starts_with("share-medicines-emptied")).map(|p| problem_text(p)));
+            problems.extend(said.iter().filter(|p| !kept_a_day(p) && !p.starts_with("share-vanished:") && !p.starts_with("share-never-held:") && !p.starts_with("share-busy") && !p.starts_with("share-newer:") && !p.starts_with("share-medicines-emptied") && !p.starts_with("share-days-unreadable")).map(|p| problem_text(p)));
             medicines.extend(said.iter().filter_map(|p| medicines_of(p)));
+            days.extend(said.iter().filter_map(|p| taken_back_of(p)).take(1));
             vanished.extend(said.iter().filter(|p| !p.strip_prefix("share-vanished:").and_then(|rest| rest.rsplit_once(':')).is_some_and(|(folder, _)| held_stores.iter().any(|store| store == folder))).filter_map(|p| vanished_of(p)));
         }
         // The format of what travels (docs/database.md, "The format of what
@@ -745,7 +749,7 @@ pub(crate) fn status(folder: &str) -> String {
     let add_device = if on && !cfg!(target_os = "android") { crate::join::add_device(server_place(mirror.as_ref(), &path)) } else { Vec::new() };
     let gone_devices = if on { gone_rows(&path) } else { Vec::new() };
     let leaving = if on { leaving_rows(&path) } else { Vec::new() };
-    json(&Status { on, folder: chosen, sealed: share::sealed(&path), projects: here.shares("projects", &config), never: config.share_never.clone(), lines, problems, parts, vanished, medicines, withheld, gone_devices, leaving, backup, servers: server_accounts(&config), mirrored: mirror.is_some(), build, can_again, again, carried_ask, replace, add_device })
+    json(&Status { on, folder: chosen, sealed: share::sealed(&path), projects: here.shares("projects", &config), never: config.share_never.clone(), lines, problems, parts, vanished, medicines, days, withheld, gone_devices, leaving, backup, servers: server_accounts(&config), mirrored: mirror.is_some(), build, can_again, again, carried_ask, replace, add_device })
 }
 
 /// Settings ▸ Devices, as JSON: whether sharing is on here, and every
@@ -1046,6 +1050,23 @@ fn medicines_of(code: &str) -> Option<MedicinesHeld> {
         _ => return None,
     };
     Some(MedicinesHeld { file: file.to_string(), text: problem_text(&format!("{code}:{file}")), button: tr().text(button, None) })
+}
+
+/// The days' file that does not read here (`share`'s "share-days-unreadable"),
+/// said with the one act that mends it: set aside and taken back from the
+/// other devices (`set_aside_days`, format-4 design §6.2 item 6).
+#[derive(Serialize)]
+struct DaysTakeBack {
+    /// The file, by its name in the records ("data/health-days.toml").
+    file: String,
+    text: String,
+    /// « Take them from your other devices ».
+    button: String,
+}
+
+fn taken_back_of(code: &str) -> Option<DaysTakeBack> {
+    let (code, file) = code.split_once(':')?;
+    (code == "share-days-unreadable" && file == share::DAYS).then(|| DaysTakeBack { file: file.to_string(), text: problem_text(&format!("{code}:{file}")), button: tr().text("share-days-take-back", None) })
 }
 
 /// Whether the sharing holds this device's health file's medicines from
@@ -4596,6 +4617,24 @@ fn say_of_device(hours: &crate::hours::Hours, id: &str, field: &str, value: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Format-4 design §6.2 item 6: the days' file that does not read is said with its button,
+    /// in the words of the running language, and left out of the plain problem lines; no other
+    /// file has the button.
+    #[test]
+    fn the_days_file_that_does_not_read_is_said_with_its_button() {
+        let line = taken_back_of("share-days-unreadable:data/health-days.toml").expect("the days' file");
+        assert_eq!((line.file.as_str(), line.text.clone(), line.button.clone()), ("data/health-days.toml", tr().text("share-days-unreadable", None), tr().text("share-days-take-back", None)));
+        assert!(!line.text.contains("health-days.toml"), "never its place on the disk");
+        for other in ["share-unreadable:/somewhere/links.toml", "share-days-unreadable:data/own-time.toml", "share-medicines-emptied:data/health.toml"] {
+            assert!(taken_back_of(other).is_none(), "{other}");
+        }
+        assert_eq!(problem_text("share-days-refused:data/health-days.toml"), tr().text("share-days-refused", None));
+        let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(source.contains("!p.starts_with(\"share-days-unreadable\")"), "left out of the plain problem lines");
+        let backend = include_str!("backend.rs").split("    fn share_set_aside_days(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(backend.find("spawn_named(").unwrap() < backend.find("set_aside_days(").unwrap(), "never on the window's thread");
+    }
 
     /// TODO 15l (15 December 2026): an exchange running elsewhere in the
     /// process is waited for `most` at most when given: none then, in about
