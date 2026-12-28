@@ -1185,6 +1185,29 @@ mod tests {
         forget(EXT);
     }
 
+    /// A merged record's card in a book that can only be read (the merge of
+    /// the clients across books with the former ids, 28 December 2026): it
+    /// is left byte for byte, never moved nor written, and no second card is
+    /// made for the person it was merged into.
+    #[test]
+    fn a_merged_person_s_card_in_a_book_only_read_is_left() {
+        const EXT: &str = "cards-merged-read";
+        forget(EXT);
+        let closed = book("Cards merged read");
+        let before = set(json!([{ "id": "13", "name": "Marie Exemple", "emails": ["marie.merged.read@example.org"] }]));
+        assert_eq!(take(EXT, &before, &closed, fr(), &plain()).unwrap().made, 1);
+        let old = made_at(&closed, EXT, "13");
+        let bytes = std::fs::read(&old).unwrap();
+        vdir::State { read_only: true, ..vdir::State::default() }.save(&closed.state_path()).unwrap();
+        let chosen = book("Cards merged read chosen");
+        let after = set(json!([{ "id": "40", "name": "Marie Exemple", "emails": ["marie.merged.read@example.org"], "phones": ["+33 6 12 34 56 78"], "also": ["13"] }]));
+        let done = take(EXT, &after, &chosen, fr(), &plain()).unwrap();
+        assert_eq!((done.made, done.left, done.refused), (0, 1, 0), "left where it is: {done:?}");
+        assert_eq!(std::fs::read(&old).unwrap(), bytes, "never written");
+        assert!(cards(&chosen.dir).is_empty(), "no second card");
+        forget(EXT);
+    }
+
     /// A new card carries every field, written by Sioul (the extension's own
     /// id nowhere), reads back as Sioul reads a contact; the same reply again
     /// writes nothing, this device's notes neither; a person given one name
