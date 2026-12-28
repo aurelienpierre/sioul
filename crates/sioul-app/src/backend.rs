@@ -13207,7 +13207,9 @@ impl qobject::Sioul {
             "contact-place" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let addresses: Vec<String> = asked["addresses"].as_array().map(|all| all.iter().filter_map(|a| a.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                Arc::new(move || crate::map::first_placed(&addresses))
+                // The card's own point, when it has one: its address placed with nothing sent.
+                let geo = asked["geo"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::map::first_placed(&geo, &addresses))
             }
             // An office's hours on its card, by {key} (OpeningHours.qml): the card, the holidays and
             // the map's state read here, at its open, each change of the contacts and each minute,
@@ -14978,7 +14980,7 @@ mod tests {
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let code = backend.split("\nmod tests {").next().unwrap();
         assert!(!code.contains(&["fn person_of(self", ": &Sioul"].concat()) && !code.contains(&["fn person_of(&self", ", key: &QString)"].concat()), "no synchronous invokable");
-        for (kind, reader) in [("contact-mail", "crate::senders::person_json(&key)"), ("contact-place", "crate::map::first_placed(&addresses)")] {
+        for (kind, reader) in [("contact-mail", "crate::senders::person_json(&key)"), ("contact-place", "crate::map::first_placed(&geo, &addresses)")] {
             let arm = code.split(&format!("\"{kind}\" => {{")).nth(1).unwrap_or_else(|| panic!("{kind} is asked")).split("\n            }\n").next().unwrap();
             assert!(arm.contains(&format!("Arc::new(move || {reader})")), "{kind}: {arm}");
         }

@@ -151,12 +151,14 @@ ColumnLayout {
     }
     readonly property var mail: block.contactKey !== "" && block.mailAsk.text !== "" && block.mailAsk.textKey === block.mailAsk.kind + " " + block.mailAsk.args ? (JSON.parse(block.mailAsk.text) || ({})) : ({})
 
-    // Where they live (`map::first_placed`): the first of their addresses the map placed.
+    // Where they live (`map::first_placed`): their card's own point for its first address, with
+    // nothing sent, else the first of their addresses the map placed.
     readonly property var addressValues: (block.record.addresses || []).map(a => a.value || "").filter(v => v.trim() !== "")
+    readonly property string ownPoint: String(block.record.geo || "")
     readonly property Asked placeAsk: Asked {
         sioul: block.sioul
         kind: "contact-place"
-        args: block.addressValues.length > 0 ? JSON.stringify({ addresses: block.addressValues }) : ""
+        args: block.addressValues.length > 0 ? JSON.stringify(Object.assign({ addresses: block.addressValues }, block.ownPoint !== "" ? { geo: block.ownPoint } : {})) : ""
         onArgsChanged: Qt.callLater(block.askPlace)
     }
     function askPlace() {

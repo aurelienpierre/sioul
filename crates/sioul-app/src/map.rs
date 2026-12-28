@@ -64,15 +64,24 @@ pub(crate) fn view(shared: &Shared) -> String {
     json(&MapView { allowed, tiles: tiles(), pins, waiting, locating: shared.locating.load(Ordering::Relaxed), stopped })
 }
 
-/// Where a contact lives: the first of `addresses` placed, {"address", "lat", "lon", "tiles"}
-/// (`tiles`: the tile server set, which the card's map draws from as the Map tab does), else
-/// "null"; the places' file and the settings read once. Asked off the window's thread
-/// (`ask("contact-place")`, ContactBlock.qml).
-pub(crate) fn first_placed(addresses: &[String]) -> String {
+/// Where a contact lives: its card's own point (`geo`, its `GEO`: "48.85;2.35") for its first
+/// address, at once and with nothing sent, else the first of `addresses` placed, {"address",
+/// "lat", "lon", "tiles"} (`tiles`: the tile server set, which the card's map draws from as the
+/// Map tab does), else "null"; the places' file and the settings read once. Asked off the
+/// window's thread (`ask("contact-place")`, ContactBlock.qml).
+pub(crate) fn first_placed(geo: &str, addresses: &[String]) -> String {
     if addresses.iter().all(|a| a.trim().is_empty()) {
         return "null".to_string();
     }
-    first_placed_in(&Places::load(&Places::default_path()), addresses, &tiles())
+    let tiles = tiles();
+    own_point(geo, addresses, &tiles).unwrap_or_else(|| first_placed_in(&Places::load(&Places::default_path()), addresses, &tiles))
+}
+
+/// A card's own point for its first address (`first_placed`); none without one that reads.
+fn own_point(geo: &str, addresses: &[String], tiles: &str) -> Option<String> {
+    let (lat, lon) = sioul_core::contacts::geo_of_value(geo)?;
+    let address = addresses.iter().find(|a| !a.trim().is_empty())?;
+    Some(serde_json::json!({ "address": address, "lat": lat, "lon": lon, "tiles": tiles }).to_string())
 }
 
 /// `first_placed` among `places`, its map drawn from `tiles`.
@@ -154,7 +163,22 @@ mod tests {
         assert_eq!((found["address"].as_str(), found["lat"].as_f64(), found["lon"].as_f64()), (Some(addresses[2].as_str()), Some(45.5), Some(4.5)));
         assert_eq!(found["tiles"].as_str(), Some("https://tiles.example.org/"), "the card's map draws from the tile server set");
         assert_eq!(first_placed_in(&places, &addresses[..2], "https://tiles.example.org/"), "null");
-        assert_eq!(first_placed(&[]), "null", "nothing given: nothing read");
-        assert_eq!(first_placed(&["  ".to_string()]), "null");
+        assert_eq!(first_placed("", &[]), "null", "nothing given: nothing read");
+        assert_eq!(first_placed("48.7589105;6.1337091", &["  ".to_string()]), "null");
+    }
+
+    /// A card's own point (`GEO`) places its first address at once, with nothing sent and no
+    /// place of this device's list read; a point that does not read is no point.
+    #[test]
+    fn a_card_s_own_point_places_its_address_at_once() {
+        let addresses = ["".to_string(), "Rue de l'Exemple, 99999 Exempleville".to_string()];
+        let found: serde_json::Value = serde_json::from_str(&own_point("48.7589105;6.1337091", &addresses, "https://tiles.example.org/").unwrap()).unwrap();
+        assert_eq!((found["address"].as_str(), found["lat"].as_f64(), found["lon"].as_f64()), (Some(addresses[1].as_str()), Some(48.7589105), Some(6.1337091)));
+        assert_eq!(found["tiles"].as_str(), Some("https://tiles.example.org/"));
+        assert!(own_point("geo:48.7589105,6.1337091", &addresses, "").is_some(), "vCard 4.0's form");
+        for none in ["", "north", "91;2", "48.7"] {
+            assert!(own_point(none, &addresses, "").is_none(), "{none:?}");
+        }
+        assert!(own_point("48.7589105;6.1337091", &["".to_string()], "").is_none(), "no address to place");
     }
 }

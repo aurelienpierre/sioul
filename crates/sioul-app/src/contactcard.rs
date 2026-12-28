@@ -56,7 +56,7 @@ pub(crate) fn uri_of(key: &str) -> String {
 }
 
 /// The card's record: its fields (`contacts::card_fields`), its book by place, and for its own
-/// block (ContactBlock.qml) its UID, its picture, its hours; on a card of a book you only read,
+/// block (ContactBlock.qml) its UID, its picture, its hours, its point (`geo`); on a card of a book you only read,
 /// every field kept as it is (`fixed`), why (`says`), and Delete greyed (`stays`).
 pub(crate) fn read(key: &str) -> Result<Value, String> {
     let (path, book, text) = opened(key)?;
@@ -70,6 +70,8 @@ pub(crate) fn read(key: &str) -> Result<Value, String> {
     record["photo_web"] = json!(contact.photo_web);
     record["hours"] = serde_json::to_value(&contact.hours).unwrap_or(Value::Null);
     record["office"] = json!(contact.card == "org");
+    // Its own point (`GEO`, "48.85;2.35"), which places its address with nothing sent (`map::first_placed`).
+    record["geo"] = json!(contact.geo);
     record["read_only"] = json!(only_read);
     if only_read {
         record["fixed"] = json!(FIELDS);
