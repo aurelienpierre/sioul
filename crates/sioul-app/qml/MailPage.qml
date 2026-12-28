@@ -2044,22 +2044,34 @@ Item {
                 width: Math.min(440, (parent ? forgetDialogForm.roomWidth : 440) - 2 * page.theme.gap)
                 title: forgetDialogForm.folder ? page.theme.plain(forgetDialogForm.folder.title) : ""
 
-                contentItem: Label {
-                    text: page.sioul.text("folder-forget-ask")
-                    wrapMode: Text.Wrap
-                    color: page.theme.text
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: forgetDialogForm.title
+                    closes: false
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("folder-forget")
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                contentItem: ScrollView {
+                    id: forgetDialogFormScroll
+
+                    contentWidth: availableWidth
+                    clip: true
+
+                    Label {
+                        width: forgetDialogFormScroll.availableWidth
+                        text: page.sioul.text("folder-forget-ask")
+                        wrapMode: Text.Wrap
+                        color: page.theme.text
                     }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        highlighted: true
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("folder-forget")
+                    cautious: true
+                    onAccepted: forgetDialogForm.accept()
+                    onRejected: forgetDialogForm.reject()
                 }
 
                 onAccepted: page.say(page.sioul.keepFolder(forgetDialogForm.account, forgetDialogForm.folder.name, false))
@@ -2091,23 +2103,35 @@ Item {
                 objectName: "mailFolderDeleteAsk"
                 title: deleteDialogForm.folder ? page.theme.plain(deleteDialogForm.folder.title) : ""
 
-                contentItem: Label {
-                    // On Gmail a folder is a label: it goes alone, its messages stay in All Mail.
-                    text: page.sioul.text(page.accounts.some(a => a.id === deleteDialogForm.account && a.labels === true) ? "folder-delete-ask-labels" : "folder-delete-ask")
-                    wrapMode: Text.Wrap
-                    color: page.theme.text
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: deleteDialogForm.title
+                    closes: false
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("folder-delete")
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                contentItem: ScrollView {
+                    id: deleteDialogFormScroll
+
+                    contentWidth: availableWidth
+                    clip: true
+
+                    Label {
+                        width: deleteDialogFormScroll.availableWidth
+                        // On Gmail a folder is a label: it goes alone, its messages stay in All Mail.
+                        text: page.sioul.text(page.accounts.some(a => a.id === deleteDialogForm.account && a.labels === true) ? "folder-delete-ask-labels" : "folder-delete-ask")
+                        wrapMode: Text.Wrap
+                        color: page.theme.text
                     }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        highlighted: true
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("folder-delete")
+                    cautious: true
+                    onAccepted: deleteDialogForm.accept()
+                    onRejected: deleteDialogForm.reject()
                 }
 
                 onAccepted: page.sioul.deleteFolder(deleteDialogForm.account, deleteDialogForm.folder.name)

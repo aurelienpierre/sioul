@@ -55,53 +55,63 @@ SafeDialog {
     modal: true
     title: dialog.invoice ? dialog.theme.plain(dialog.sioul.textWith("invoices-credit-title", "title", dialog.invoice.title)) : ""
 
-    ColumnLayout {
-        width: parent ? parent.width : 440
-        spacing: 6
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("invoices-credit-about")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
-        }
-        Repeater {
-            model: dialog.invoice ? dialog.invoice.lines : []
+    contentItem: ScrollView {
+        id: scroll
 
-            delegate: CheckBox {
-                id: line
+        contentWidth: availableWidth
+        clip: true
 
-                required property var modelData
-                required property int index
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 6
 
-                objectName: "invoiceCreditLine"
+            Label {
                 Layout.fillWidth: true
-                text: dialog.theme.plain([line.modelData.description, line.modelData.time, line.modelData.amount].filter(t => t !== "").join("  ·  "))
-                checked: dialog.ticked.indexOf(line.index) >= 0
-                onToggled: dialog.ticked = line.checked ? dialog.ticked.concat([line.index]).sort((a, b) => a - b) : dialog.ticked.filter(i => i !== line.index)
+                text: dialog.sioul.text("invoices-credit-about")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
             }
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            Repeater {
+                model: dialog.invoice ? dialog.invoice.lines : []
+
+                delegate: CheckBox {
+                    id: line
+
+                    required property var modelData
+                    required property int index
+
+                    objectName: "invoiceCreditLine"
+                    Layout.fillWidth: true
+                    text: dialog.theme.plain([line.modelData.description, line.modelData.time, line.modelData.amount].filter(t => t !== "").join("  ·  "))
+                    checked: dialog.ticked.indexOf(line.index) >= 0
+                    onToggled: dialog.ticked = line.checked ? dialog.ticked.concat([line.index]).sort((a, b) => a - b) : dialog.ticked.filter(i => i !== line.index)
+                }
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "invoiceCreditSave"
-            text: dialog.sioul.text("invoices-credit-make")
-            highlighted: true
-            onClicked: dialog.save()
-        }
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            onClicked: dialog.close()
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "invoiceCreditSave"
+        mainText: dialog.sioul.text("invoices-credit-make")
+        onAccepted: dialog.save()
+        onRejected: dialog.close()
     }
 }

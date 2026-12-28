@@ -88,192 +88,192 @@ SafeDialog {
     width: Math.min(520, (parent ? dialog.roomWidth : 520) - 2 * dialog.theme.gap)
     title: dialog.accountId === "" ? dialog.sioul.text("bank-account-new") : dialog.sioul.text("bank-account-edit")
 
-    contentItem: GridLayout {
-        columns: 2
-        columnSpacing: 10
-        rowSpacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        Label {
-            text: dialog.sioul.text("bank-account-title")
-            color: dialog.theme.muted
-        }
-        TextField {
-            id: title
+    contentItem: ScrollView {
+        id: scroll
 
-            Layout.fillWidth: true
-            placeholderText: dialog.sioul.text("bank-account-title-hint")
-            onAccepted: dialog.save()
-        }
-        Label {
-            text: dialog.sioul.text("bank-account-kind")
-            color: dialog.theme.muted
-        }
-        PlainComboBox {
-            id: kind
+        contentWidth: availableWidth
+        clip: true
 
-            Layout.fillWidth: true
-            model: dialog.kinds.map(k => dialog.sioul.text("bank-kind-" + k))
-        }
-        // The budgets it fills, in order.
-        Label {
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 8
-            text: dialog.sioul.text("bank-account-fills")
-            color: dialog.theme.muted
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        GridLayout {
+            width: scroll.availableWidth
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 8
 
-            Repeater {
-                model: dialog.fills.map(id => dialog.budgets.find(b => b.id === id)).filter(b => b !== undefined).concat(dialog.budgets.filter(b => dialog.fills.indexOf(b.id) < 0))
+            Label {
+                text: dialog.sioul.text("bank-account-title")
+                color: dialog.theme.muted
+            }
+            TextField {
+                id: title
 
-                delegate: RowLayout {
-                    id: budgetRow
+                Layout.fillWidth: true
+                placeholderText: dialog.sioul.text("bank-account-title-hint")
+                onAccepted: dialog.save()
+            }
+            Label {
+                text: dialog.sioul.text("bank-account-kind")
+                color: dialog.theme.muted
+            }
+            PlainComboBox {
+                id: kind
 
-                    required property var modelData
-                    required property int index
-                    readonly property bool on: dialog.fills.indexOf(budgetRow.modelData.id) >= 0
+                Layout.fillWidth: true
+                model: dialog.kinds.map(k => dialog.sioul.text("bank-kind-" + k))
+            }
+            // The budgets it fills, in order.
+            Label {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 8
+                text: dialog.sioul.text("bank-account-fills")
+                color: dialog.theme.muted
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
 
-                    spacing: 4
+                Repeater {
+                    model: dialog.fills.map(id => dialog.budgets.find(b => b.id === id)).filter(b => b !== undefined).concat(dialog.budgets.filter(b => dialog.fills.indexOf(b.id) < 0))
 
-                    CheckBox {
-                        Layout.fillWidth: true
-                        text: dialog.theme.plain(budgetRow.modelData.title) + (budgetRow.on && dialog.fills[0] === budgetRow.modelData.id ? "  · " + dialog.sioul.text("bank-account-first") : "")
-                        checked: budgetRow.on
-                        onToggled: dialog.fills = dialog.toggled(dialog.fills, budgetRow.modelData.id, checked)
+                    delegate: RowLayout {
+                        id: budgetRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool on: dialog.fills.indexOf(budgetRow.modelData.id) >= 0
+
+                        spacing: 4
+
+                        CheckBox {
+                            Layout.fillWidth: true
+                            text: dialog.theme.plain(budgetRow.modelData.title) + (budgetRow.on && dialog.fills[0] === budgetRow.modelData.id ? "  · " + dialog.sioul.text("bank-account-first") : "")
+                            checked: budgetRow.on
+                            onToggled: dialog.fills = dialog.toggled(dialog.fills, budgetRow.modelData.id, checked)
+                        }
+                        ToolButton {
+                            visible: budgetRow.on && dialog.fills.indexOf(budgetRow.modelData.id) > 0
+                            text: "↑"
+                            Accessible.name: dialog.sioul.text("bank-account-earlier")
+                            ToolTip.visible: hovered
+                            ToolTip.text: dialog.sioul.text("bank-account-earlier")
+                            onClicked: dialog.fills = dialog.earlier(dialog.fills, budgetRow.modelData.id)
+                        }
                     }
-                    ToolButton {
-                        visible: budgetRow.on && dialog.fills.indexOf(budgetRow.modelData.id) > 0
-                        text: "↑"
-                        Accessible.name: dialog.sioul.text("bank-account-earlier")
-                        ToolTip.visible: hovered
-                        ToolTip.text: dialog.sioul.text("bank-account-earlier")
-                        onClicked: dialog.fills = dialog.earlier(dialog.fills, budgetRow.modelData.id)
-                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: dialog.sioul.text("bank-account-fills-help")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: dialog.theme.muted
                 }
             }
             Label {
-                Layout.fillWidth: true
-                text: dialog.sioul.text("bank-account-fills-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
+                text: dialog.sioul.text("bank-account-floor")
                 color: dialog.theme.muted
             }
-        }
-        Label {
-            text: dialog.sioul.text("bank-account-floor")
-            color: dialog.theme.muted
-        }
-        TextField {
-            id: floor
+            TextField {
+                id: floor
 
-            Layout.fillWidth: true
-            placeholderText: "0"
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-        }
-        // The reserves that top it up, in order.
-        Label {
-            visible: dialog.reserves.length > 0
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 8
-            text: dialog.sioul.text("bank-account-topped-by")
-            color: dialog.theme.muted
-        }
-        ColumnLayout {
-            visible: dialog.reserves.length > 0
-            Layout.fillWidth: true
-            spacing: 0
+                Layout.fillWidth: true
+                placeholderText: "0"
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+            }
+            // The reserves that top it up, in order.
+            Label {
+                visible: dialog.reserves.length > 0
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 8
+                text: dialog.sioul.text("bank-account-topped-by")
+                color: dialog.theme.muted
+            }
+            ColumnLayout {
+                visible: dialog.reserves.length > 0
+                Layout.fillWidth: true
+                spacing: 0
 
-            Repeater {
-                model: dialog.toppedUpBy.map(id => dialog.reserves.find(r => r.id === id)).filter(r => r !== undefined).concat(dialog.reserves.filter(r => dialog.toppedUpBy.indexOf(r.id) < 0))
+                Repeater {
+                    model: dialog.toppedUpBy.map(id => dialog.reserves.find(r => r.id === id)).filter(r => r !== undefined).concat(dialog.reserves.filter(r => dialog.toppedUpBy.indexOf(r.id) < 0))
 
-                delegate: RowLayout {
-                    id: reserveRow
+                    delegate: RowLayout {
+                        id: reserveRow
 
-                    required property var modelData
-                    readonly property bool on: dialog.toppedUpBy.indexOf(reserveRow.modelData.id) >= 0
+                        required property var modelData
+                        readonly property bool on: dialog.toppedUpBy.indexOf(reserveRow.modelData.id) >= 0
 
-                    spacing: 4
+                        spacing: 4
 
-                    CheckBox {
-                        Layout.fillWidth: true
-                        text: dialog.theme.plain(reserveRow.modelData.title) + (reserveRow.modelData.delay_days > 0 ? "  · " + dialog.sioul.textArgs("reserve-delay-short", JSON.stringify({ days: Number(reserveRow.modelData.delay_days) })) : "  · " + dialog.sioul.text("reserve-at-once"))
-                        checked: reserveRow.on
-                        onToggled: dialog.toppedUpBy = dialog.toggled(dialog.toppedUpBy, reserveRow.modelData.id, checked)
-                    }
-                    ToolButton {
-                        visible: reserveRow.on && dialog.toppedUpBy.indexOf(reserveRow.modelData.id) > 0
-                        text: "↑"
-                        Accessible.name: dialog.sioul.text("bank-account-earlier")
-                        ToolTip.visible: hovered
-                        ToolTip.text: dialog.sioul.text("bank-account-earlier")
-                        onClicked: dialog.toppedUpBy = dialog.earlier(dialog.toppedUpBy, reserveRow.modelData.id)
+                        CheckBox {
+                            Layout.fillWidth: true
+                            text: dialog.theme.plain(reserveRow.modelData.title) + (reserveRow.modelData.delay_days > 0 ? "  · " + dialog.sioul.textArgs("reserve-delay-short", JSON.stringify({ days: Number(reserveRow.modelData.delay_days) })) : "  · " + dialog.sioul.text("reserve-at-once"))
+                            checked: reserveRow.on
+                            onToggled: dialog.toppedUpBy = dialog.toggled(dialog.toppedUpBy, reserveRow.modelData.id, checked)
+                        }
+                        ToolButton {
+                            visible: reserveRow.on && dialog.toppedUpBy.indexOf(reserveRow.modelData.id) > 0
+                            text: "↑"
+                            Accessible.name: dialog.sioul.text("bank-account-earlier")
+                            ToolTip.visible: hovered
+                            ToolTip.text: dialog.sioul.text("bank-account-earlier")
+                            onClicked: dialog.toppedUpBy = dialog.earlier(dialog.toppedUpBy, reserveRow.modelData.id)
+                        }
                     }
                 }
             }
-        }
-        // Taking it out: said once, then done.
-        Label {
-            visible: dialog.removing
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: dialog.sioul.text("bank-account-remove-ask")
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            // Taking it out: said once, then done.
+            Label {
+                visible: dialog.removing
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: dialog.sioul.text("bank-account-remove-ask")
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    // The buttons inside an Item: a DialogButtonBox as the footer itself closes
-    // the dialog on "Save" even when saving fails, and what went wrong is never read.
-    footer: Item {
-        implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
+    // The one foot (DialogFoot.qml): "Save" never closes the dialog by itself,
+    // so that what went wrong when saving fails is read.
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.sioul.text("ui-save")
+        onAccepted: dialog.save()
+        onRejected: dialog.close()
 
-        DialogButtonBox {
-            id: buttons
-
-            anchors.fill: parent
-
-            Button {
-                text: dialog.sioul.text("ui-save")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: dialog.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-            Button {
-                visible: dialog.accountId !== ""
-                flat: true
-                text: dialog.removing ? dialog.sioul.text("bank-account-remove-yes") : dialog.sioul.text("bank-account-remove")
-                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-                onClicked: {
-                    if (!dialog.removing) {
-                        dialog.removing = true
-                        return
-                    }
-                    const problem = dialog.sioul.removeBankAccount(dialog.accountId)
-                    if (problem !== "") {
-                        dialog.problem = problem
-                        return
-                    }
-                    dialog.close()
-                    dialog.done()
+        Button {
+            visible: dialog.accountId !== ""
+            flat: true
+            text: dialog.removing ? dialog.sioul.text("bank-account-remove-yes") : dialog.sioul.text("bank-account-remove")
+            onClicked: {
+                if (!dialog.removing) {
+                    dialog.removing = true
+                    return
                 }
+                const problem = dialog.sioul.removeBankAccount(dialog.accountId)
+                if (problem !== "") {
+                    dialog.problem = problem
+                    return
+                }
+                dialog.close()
+                dialog.done()
             }
-            onAccepted: dialog.save()
-            onRejected: dialog.close()
         }
     }
 }

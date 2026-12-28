@@ -816,118 +816,129 @@ Item {
                 width: Math.min(460, (parent ? sheet.roomWidth : 460) - 2 * tab.theme.gap)
                 title: tab.sioul.text("movements-filters")
 
-                contentItem: GridLayout {
-                    columns: 2
-                    columnSpacing: 10
-                    rowSpacing: 8
+                header: DialogHead {
+                    sioul: tab.sioul
+                    theme: tab.theme
+                    title: sheet.title
+                    closes: false
+                }
 
-                    // The account is the head's filter alone (Comptes, checkboxes): one place for it.
-                    Label {
-                        text: tab.sioul.text("movements-filter-budget")
-                        color: tab.theme.muted
-                    }
-                    PlainComboBox {
-                        id: budget
+                contentItem: ScrollView {
+                    id: sheetScroll
 
-                        Layout.fillWidth: true
-                        model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.budgets.map(b => tab.theme.plain(b.title)))
-                    }
-                    Label {
-                        text: tab.sioul.text("movements-filter-way")
-                        color: tab.theme.muted
-                    }
-                    PlainComboBox {
-                        id: way
+                    contentWidth: availableWidth
+                    clip: true
 
-                        Layout.fillWidth: true
-                        model: [tab.sioul.text("movements-filter-any"), tab.sioul.text("movements-filter-in"), tab.sioul.text("movements-filter-out")]
-                    }
-                    CheckBox {
-                        id: fromOn
+                    GridLayout {
+                        width: sheetScroll.availableWidth
+                        columns: 2
+                        columnSpacing: 10
+                        rowSpacing: 8
 
-                        text: tab.sioul.text("movements-filter-from-day")
-                    }
-                    DateField {
-                        id: from
-
-                        enabled: fromOn.checked
-                        theme: tab.theme
-                        sioul: tab.sioul
-                        locale: Qt.locale(tab.sioul.text("qt-locale"))
-                        pickLabel: tab.sioul.text("event-pick-day")
-                    }
-                    CheckBox {
-                        id: toOn
-
-                        text: tab.sioul.text("movements-filter-to-day")
-                    }
-                    DateField {
-                        id: to
-
-                        enabled: toOn.checked
-                        theme: tab.theme
-                        sioul: tab.sioul
-                        locale: Qt.locale(tab.sioul.text("qt-locale"))
-                        pickLabel: tab.sioul.text("event-pick-day")
-                    }
-                    Label {
-                        text: tab.sioul.text("movements-filter-amount")
-                        color: tab.theme.muted
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        TextField {
-                            id: least
+                        // The account is the head's filter alone (Comptes, checkboxes): one place for it.
+                        Label {
+                            text: tab.sioul.text("movements-filter-budget")
+                            color: tab.theme.muted
+                        }
+                        PlainComboBox {
+                            id: budget
 
                             Layout.fillWidth: true
-                            placeholderText: tab.sioul.text("movements-filter-at-least")
-                            horizontalAlignment: Text.AlignRight
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.budgets.map(b => tab.theme.plain(b.title)))
                         }
-                        TextField {
-                            id: most
+                        Label {
+                            text: tab.sioul.text("movements-filter-way")
+                            color: tab.theme.muted
+                        }
+                        PlainComboBox {
+                            id: way
 
                             Layout.fillWidth: true
-                            placeholderText: tab.sioul.text("movements-filter-at-most")
-                            horizontalAlignment: Text.AlignRight
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            model: [tab.sioul.text("movements-filter-any"), tab.sioul.text("movements-filter-in"), tab.sioul.text("movements-filter-out")]
                         }
-                    }
-                    Label {
-                        Layout.alignment: Qt.AlignTop
-                        text: tab.sioul.text("movements-filter-told")
-                        color: tab.theme.muted
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 4
+                        CheckBox {
+                            id: fromOn
 
-                        Repeater {
-                            model: sheet.tellers
+                            text: tab.sioul.text("movements-filter-from-day")
+                        }
+                        DateField {
+                            id: from
 
-                            delegate: CheckBox {
-                                required property string modelData
+                            enabled: fromOn.checked
+                            theme: tab.theme
+                            sioul: tab.sioul
+                            locale: Qt.locale(tab.sioul.text("qt-locale"))
+                            pickLabel: tab.sioul.text("event-pick-day")
+                        }
+                        CheckBox {
+                            id: toOn
 
-                                text: tab.sioul.text("movements-told-" + modelData)
-                                checked: sheet.told.indexOf(modelData) >= 0
-                                onToggled: sheet.told = checked ? sheet.told.concat([modelData]) : sheet.told.filter(t => t !== modelData)
+                            text: tab.sioul.text("movements-filter-to-day")
+                        }
+                        DateField {
+                            id: to
+
+                            enabled: toOn.checked
+                            theme: tab.theme
+                            sioul: tab.sioul
+                            locale: Qt.locale(tab.sioul.text("qt-locale"))
+                            pickLabel: tab.sioul.text("event-pick-day")
+                        }
+                        Label {
+                            text: tab.sioul.text("movements-filter-amount")
+                            color: tab.theme.muted
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            TextField {
+                                id: least
+
+                                Layout.fillWidth: true
+                                placeholderText: tab.sioul.text("movements-filter-at-least")
+                                horizontalAlignment: Text.AlignRight
+                                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            }
+                            TextField {
+                                id: most
+
+                                Layout.fillWidth: true
+                                placeholderText: tab.sioul.text("movements-filter-at-most")
+                                horizontalAlignment: Text.AlignRight
+                                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            }
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignTop
+                            text: tab.sioul.text("movements-filter-told")
+                            color: tab.theme.muted
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            Repeater {
+                                model: sheet.tellers
+
+                                delegate: CheckBox {
+                                    required property string modelData
+
+                                    text: tab.sioul.text("movements-told-" + modelData)
+                                    checked: sheet.told.indexOf(modelData) >= 0
+                                    onToggled: sheet.told = checked ? sheet.told.concat([modelData]) : sheet.told.filter(t => t !== modelData)
+                                }
                             }
                         }
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: tab.sioul.text("movements-filters-apply")
-                        highlighted: true
-                        onClicked: sheet.apply()
-                    }
-                    Button {
-                        text: tab.sioul.text("ui-cancel")
-                        onClicked: sheet.close()
-                    }
+                footer: DialogFoot {
+                    sioul: tab.sioul
+                    theme: tab.theme
+                    mainText: tab.sioul.text("movements-filters-apply")
+                    onAccepted: sheet.apply()
+                    onRejected: sheet.close()
                 }
             }
         }

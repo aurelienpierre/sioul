@@ -75,83 +75,93 @@ SafeDialog {
     modal: true
     title: dialog.invoice ? dialog.theme.plain(dialog.sioul.textWith(dialog.invoice.kind === "credit-note" ? "invoices-paid-back-title" : "invoices-paid-title", "title", dialog.invoice.title)) : ""
 
-    ColumnLayout {
-        width: parent ? parent.width : 380
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        Label {
-            text: dialog.sioul.text("invoices-pay-day")
-            color: dialog.theme.text
-        }
-        DateField {
-            id: day
+    contentItem: ScrollView {
+        id: scroll
 
-            Layout.preferredWidth: 220
-            Layout.preferredHeight: 40
-            theme: dialog.theme
-            sioul: dialog.sioul
-        }
-        Label {
-            text: dialog.sioul.text("invoices-pay-means")
-            color: dialog.theme.text
-        }
-        PlainComboBox {
-            id: meansChoice
+        contentWidth: availableWidth
+        clip: true
 
-            Layout.fillWidth: true
-            model: dialog.means.map(m => dialog.sioul.text("books-means-" + m))
-        }
-        Label {
-            text: dialog.sioul.text("invoices-pay-amount")
-            color: dialog.theme.text
-        }
-        TextField {
-            id: amount
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 8
 
-            objectName: "invoicePaidAmount"
-            Layout.fillWidth: true
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            onTextEdited: dialog.read()
-            onAccepted: dialog.save()
-        }
-        Label {
-            objectName: "invoicePaidReading"
-            visible: dialog.reading.words !== ""
-            Layout.fillWidth: true
-            text: dialog.reading.words
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            color: dialog.reading.ok ? dialog.theme.muted : dialog.theme.warm
-        }
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("invoices-pay-partly")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            color: dialog.theme.muted
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            Label {
+                text: dialog.sioul.text("invoices-pay-day")
+                color: dialog.theme.text
+            }
+            DateField {
+                id: day
+
+                Layout.preferredWidth: 220
+                Layout.preferredHeight: 40
+                theme: dialog.theme
+                sioul: dialog.sioul
+            }
+            Label {
+                text: dialog.sioul.text("invoices-pay-means")
+                color: dialog.theme.text
+            }
+            PlainComboBox {
+                id: meansChoice
+
+                Layout.fillWidth: true
+                model: dialog.means.map(m => dialog.sioul.text("books-means-" + m))
+            }
+            Label {
+                text: dialog.sioul.text("invoices-pay-amount")
+                color: dialog.theme.text
+            }
+            TextField {
+                id: amount
+
+                objectName: "invoicePaidAmount"
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                onTextEdited: dialog.read()
+                onAccepted: dialog.save()
+            }
+            Label {
+                objectName: "invoicePaidReading"
+                visible: dialog.reading.words !== ""
+                Layout.fillWidth: true
+                text: dialog.reading.words
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: dialog.reading.ok ? dialog.theme.muted : dialog.theme.warm
+            }
+            Label {
+                Layout.fillWidth: true
+                text: dialog.sioul.text("invoices-pay-partly")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: dialog.theme.muted
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "invoicePaidSave"
-            text: dialog.sioul.text(dialog.invoice && dialog.invoice.kind === "credit-note" ? "invoices-paid-back-save" : "invoices-paid-save")
-            highlighted: true
-            onClicked: dialog.save()
-        }
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            onClicked: dialog.close()
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "invoicePaidSave"
+        mainText: dialog.sioul.text(dialog.invoice && dialog.invoice.kind === "credit-note" ? "invoices-paid-back-save" : "invoices-paid-save")
+        onAccepted: dialog.save()
+        onRejected: dialog.close()
     }
 }

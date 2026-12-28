@@ -2013,40 +2013,55 @@ CardFrame {
                 width: Math.min(520, Math.min(reader.window.width, blockDialogForm.roomWidth) - 2 * reader.theme.gap)
                 title: reader.sioul.text("ui-block-title")
 
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 10
+                header: DialogHead {
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    title: blockDialogForm.title
+                    closes: false
+                }
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: reader.sioul.text("ui-block-text")
-                        wrapMode: Text.Wrap
-                        color: reader.theme.text
-                    }
-                    Button {
-                        Layout.fillWidth: true
-                        text: reader.reading && reader.reading.block_address ? reader.theme.plain(reader.sioul.textWith("ui-block-address", "address", reader.reading.block_address)) : ""
-                        onClicked: {
-                            reader.sioul.blockFrom(reader.reading.block_address, reader.key)
-                            blockDialogForm.close()
-                            reader.closeRequested()
+                contentItem: ScrollView {
+                    id: blockDialogFormScroll
+
+                    contentWidth: availableWidth
+                    clip: true
+
+                    ColumnLayout {
+                        width: blockDialogFormScroll.availableWidth
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: reader.sioul.text("ui-block-text")
+                            wrapMode: Text.Wrap
+                            color: reader.theme.text
+                        }
+                        Button {
+                            Layout.fillWidth: true
+                            text: reader.reading && reader.reading.block_address ? reader.theme.plain(reader.sioul.textWith("ui-block-address", "address", reader.reading.block_address)) : ""
+                            onClicked: {
+                                reader.sioul.blockFrom(reader.reading.block_address, reader.key)
+                                blockDialogForm.close()
+                                reader.closeRequested()
+                            }
+                        }
+                        Button {
+                            Layout.fillWidth: true
+                            visible: reader.reading !== null && !!reader.reading.block_domain
+                            text: reader.reading && reader.reading.block_domain ? reader.theme.plain(reader.sioul.textWith("ui-block-domain", "domain", reader.reading.block_domain)) : ""
+                            onClicked: {
+                                reader.sioul.blockFrom(reader.reading.block_domain, reader.key)
+                                blockDialogForm.close()
+                                reader.closeRequested()
+                            }
                         }
                     }
-                    Button {
-                        Layout.fillWidth: true
-                        visible: reader.reading !== null && !!reader.reading.block_domain
-                        text: reader.reading && reader.reading.block_domain ? reader.theme.plain(reader.sioul.textWith("ui-block-domain", "domain", reader.reading.block_domain)) : ""
-                        onClicked: {
-                            reader.sioul.blockFrom(reader.reading.block_domain, reader.key)
-                            blockDialogForm.close()
-                            reader.closeRequested()
-                        }
-                    }
-                    Button {
-                        Layout.alignment: Qt.AlignRight
-                        text: reader.sioul.text("ui-cancel")
-                        onClicked: blockDialogForm.close()
-                    }
+                }
+
+                footer: DialogFoot {
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    onRejected: blockDialogForm.close()
                 }
             }
         }
@@ -2087,12 +2102,11 @@ CardFrame {
                 height: Math.min(reader.window.height * 0.8, sourceDialogForm.roomHeight - 2 * sourceDialogForm.safeGap)
                 title: reader.sioul.text("ui-show-source")
 
-                // Sioul's own button, in your language: Qt's standard ones are not translated.
-                footer: DialogButtonBox {
-                    Button {
-                        text: reader.sioul.text("ui-close")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+                header: DialogHead {
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    title: sourceDialogForm.title
+                    closes: false
                 }
 
                 ScrollView {
@@ -2107,6 +2121,13 @@ CardFrame {
                         font.pixelSize: 12
                         color: reader.theme.text
                     }
+                }
+
+                footer: DialogFoot {
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    cancelText: reader.sioul.text("ui-close")
+                    onRejected: sourceDialogForm.reject()
                 }
             }
         }

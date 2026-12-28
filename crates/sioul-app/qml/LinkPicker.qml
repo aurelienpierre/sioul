@@ -142,6 +142,13 @@ SafeDialog {
     // The title may be a message's subject: plain text, a "<" opens no tag.
     title: picker.source ? picker.theme.plain(picker.sioul.textWith("link-title", "title", picker.source.title || "")) : ""
 
+    header: DialogHead {
+        sioul: picker.sioul
+        theme: picker.theme
+        title: picker.title
+        closes: false
+    }
+
     Timer {
         id: searching
 
@@ -282,11 +289,10 @@ SafeDialog {
     }
 
     // Sioul's own button, in your language: Qt's standard ones are not translated.
-    footer: DialogButtonBox {
-        Button {
-            text: picker.sioul.text("ui-close")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: picker.close()
+    footer: DialogFoot {
+        sioul: picker.sioul
+        theme: picker.theme
+        cancelText: picker.sioul.text("ui-close")
+        onRejected: picker.reject()
     }
 }

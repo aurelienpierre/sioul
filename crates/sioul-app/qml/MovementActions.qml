@@ -228,68 +228,79 @@ Item {
                 width: Math.min(420, (parent ? placeForm.roomWidth : 420) - 2 * actions.theme.gap)
                 title: placeForm.row ? actions.theme.plain(placeForm.row.who + "  ·  " + placeForm.row.amount) : ""
 
-                contentItem: GridLayout {
-                    columns: 2
-                    columnSpacing: 10
-                    rowSpacing: 8
+                header: DialogHead {
+                    sioul: actions.sioul
+                    theme: actions.theme
+                    title: placeForm.title
+                    closes: false
+                }
 
-                    Label {
-                        visible: placeForm.splitting
-                        text: actions.sioul.text("movement-split")
-                        color: actions.theme.muted
-                    }
-                    RowLayout {
-                        visible: placeForm.splitting
-                        Layout.fillWidth: true
-                        spacing: 8
+                contentItem: ScrollView {
+                    id: placeFormScroll
 
+                    contentWidth: availableWidth
+                    clip: true
+
+                    GridLayout {
+                        width: placeFormScroll.availableWidth
+                        columns: 2
+                        columnSpacing: 10
+                        rowSpacing: 8
+
+                        Label {
+                            visible: placeForm.splitting
+                            text: actions.sioul.text("movement-split")
+                            color: actions.theme.muted
+                        }
+                        RowLayout {
+                            visible: placeForm.splitting
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            PlainComboBox {
+                                id: part
+
+                                Layout.fillWidth: true
+                                model: actions.budgets.map(b => actions.theme.plain(b.title))
+                                displayText: currentIndex < 0 ? "…" : currentText
+                            }
+                            TextField {
+                                id: partAmount
+
+                                Layout.preferredWidth: 90
+                                horizontalAlignment: Text.AlignRight
+                                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                font.features: { "tnum": 1 }
+                            }
+                        }
+                        Label {
+                            text: actions.sioul.text("bank-movement-where")
+                            color: actions.theme.muted
+                        }
                         PlainComboBox {
-                            id: part
+                            id: rest
 
                             Layout.fillWidth: true
                             model: actions.budgets.map(b => actions.theme.plain(b.title))
-                            displayText: currentIndex < 0 ? "…" : currentText
                         }
-                        TextField {
-                            id: partAmount
-
-                            Layout.preferredWidth: 90
-                            horizontalAlignment: Text.AlignRight
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
-                            font.features: { "tnum": 1 }
+                        Label {
+                            visible: placeForm.problem !== ""
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            text: placeForm.problem
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: actions.theme.warm
                         }
-                    }
-                    Label {
-                        text: actions.sioul.text("bank-movement-where")
-                        color: actions.theme.muted
-                    }
-                    PlainComboBox {
-                        id: rest
-
-                        Layout.fillWidth: true
-                        model: actions.budgets.map(b => actions.theme.plain(b.title))
-                    }
-                    Label {
-                        visible: placeForm.problem !== ""
-                        Layout.columnSpan: 2
-                        Layout.fillWidth: true
-                        text: placeForm.problem
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: actions.theme.warm
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: actions.sioul.text("ui-save")
-                        highlighted: true
-                        onClicked: placeForm.save()
-                    }
-                    Button {
-                        text: actions.sioul.text("ui-cancel")
-                        onClicked: placeForm.close()
-                    }
+                footer: DialogFoot {
+                    sioul: actions.sioul
+                    theme: actions.theme
+                    mainText: actions.sioul.text("ui-save")
+                    onAccepted: placeForm.save()
+                    onRejected: placeForm.close()
                 }
             }
         }
@@ -322,56 +333,67 @@ Item {
                 width: Math.min(440, (parent ? sameForm.roomWidth : 440) - 2 * actions.theme.gap)
                 title: actions.sioul.text("movement-same-ask")
 
-                contentItem: ColumnLayout {
-                    spacing: 4
+                header: DialogHead {
+                    sioul: actions.sioul
+                    theme: actions.theme
+                    title: sameForm.title
+                    closes: false
+                }
 
-                    Repeater {
-                        model: sameForm.candidates
+                contentItem: ScrollView {
+                    id: sameFormScroll
 
-                        delegate: RadioButton {
-                            required property var modelData
-                            required property int index
+                    contentWidth: availableWidth
+                    clip: true
 
-                            Layout.fillWidth: true
-                            checked: sameForm.chosen === index
-                            text: actions.theme.plain(modelData.date + "  ·  " + modelData.label + "  ·  " + modelData.amount)
-                            onClicked: sameForm.chosen = index
+                    ColumnLayout {
+                        width: sameFormScroll.availableWidth
+                        spacing: 4
+
+                        Repeater {
+                            model: sameForm.candidates
+
+                            delegate: RadioButton {
+                                required property var modelData
+                                required property int index
+
+                                Layout.fillWidth: true
+                                checked: sameForm.chosen === index
+                                text: actions.theme.plain(modelData.date + "  ·  " + modelData.label + "  ·  " + modelData.amount)
+                                onClicked: sameForm.chosen = index
+                            }
                         }
-                    }
-                    Label {
-                        visible: sameForm.candidates.length === 0
-                        text: actions.sioul.text("coming-none")
-                        color: actions.theme.muted
-                    }
-                    Label {
-                        visible: sameForm.problem !== ""
-                        Layout.fillWidth: true
-                        text: sameForm.problem
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: actions.theme.warm
+                        Label {
+                            visible: sameForm.candidates.length === 0
+                            text: actions.sioul.text("coming-none")
+                            color: actions.theme.muted
+                        }
+                        Label {
+                            visible: sameForm.problem !== ""
+                            Layout.fillWidth: true
+                            text: sameForm.problem
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: actions.theme.warm
+                        }
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        enabled: sameForm.chosen >= 0
-                        text: actions.sioul.text("movement-same")
-                        highlighted: true
-                        onClicked: {
-                            const problem = actions.sioul.sameMovement(sameForm.row.key, sameForm.candidates[sameForm.chosen].key)
-                            if (problem !== "") {
-                                sameForm.problem = problem
-                                return
-                            }
-                            sameForm.close()
-                            actions.said("", null)
+                footer: DialogFoot {
+                    sioul: actions.sioul
+                    theme: actions.theme
+                    mainEnabled: sameForm.chosen >= 0
+                    mainText: actions.sioul.text("movement-same")
+                    onAccepted: {
+                        const problem = actions.sioul.sameMovement(sameForm.row.key, sameForm.candidates[sameForm.chosen].key)
+                        if (problem !== "") {
+                            sameForm.problem = problem
+                            return
                         }
+                        sameForm.close()
+                        actions.said("", null)
                     }
-                    Button {
-                        text: actions.sioul.text("ui-cancel")
-                        onClicked: sameForm.close()
-                    }
+                    onRejected: sameForm.close()
                 }
             }
         }

@@ -61,83 +61,91 @@ SafeDialog {
     modal: true
     width: Math.min(480, (parent ? exporting.roomWidth : 480) - 2 * exporting.theme.gap)
     title: exporting.sioul.text("time-export")
-    // Qt's standard "Cancel" is not translated here: Sioul's own.
-    footer: DialogButtonBox {
-        Button {
-            text: exporting.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+
+    header: DialogHead {
+        sioul: exporting.sioul
+        theme: exporting.theme
+        title: exporting.title
+        closes: false
     }
 
-    contentItem: GridLayout {
-        columns: 2
-        columnSpacing: 10
-        rowSpacing: 8
+    contentItem: ScrollView {
+        id: scroll
 
-        Label {
-            text: exporting.sioul.text("time-export-project")
-            color: exporting.theme.muted
-        }
-        PlainComboBox {
-            id: projectChoice
+        contentWidth: availableWidth
+        clip: true
 
-            Layout.fillWidth: true
-            model: exporting.projects.map(p => exporting.theme.plain(p.title))
-        }
-        Label {
-            text: exporting.sioul.text("time-export-range")
-            color: exporting.theme.muted
-        }
-        PlainComboBox {
-            id: rangeChoice
+        GridLayout {
+            width: scroll.availableWidth
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 8
 
-            Layout.fillWidth: true
-            model: exporting.ranges.map(r => exporting.sioul.text("time-range-" + r))
-        }
-        Label {
-            visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
-            text: exporting.sioul.text("time-export-from")
-            color: exporting.theme.muted
-        }
-        DateField {
-            id: fromDay
+            Label {
+                text: exporting.sioul.text("time-export-project")
+                color: exporting.theme.muted
+            }
+            PlainComboBox {
+                id: projectChoice
 
-            visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
-            theme: exporting.theme
-            sioul: exporting.sioul
-            locale: exporting.window.sioulLocale
-            pickLabel: exporting.sioul.text("event-pick-day")
-        }
-        Label {
-            visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
-            text: exporting.sioul.text("time-export-to")
-            color: exporting.theme.muted
-        }
-        DateField {
-            id: toDay
+                Layout.fillWidth: true
+                model: exporting.projects.map(p => exporting.theme.plain(p.title))
+            }
+            Label {
+                text: exporting.sioul.text("time-export-range")
+                color: exporting.theme.muted
+            }
+            PlainComboBox {
+                id: rangeChoice
 
-            visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
-            theme: exporting.theme
-            sioul: exporting.sioul
-            locale: exporting.window.sioulLocale
-            pickLabel: exporting.sioul.text("event-pick-day")
-        }
-        Label {
-            visible: exporting.problem !== ""
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            text: exporting.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: exporting.theme.warm
-        }
-        Button {
-            Layout.columnSpan: 2
-            Layout.alignment: Qt.AlignRight
-            enabled: projectChoice.currentIndex >= 0 && exporting.projects.length > 0
-            highlighted: true
-            text: exporting.sioul.text("time-export-save")
-            onClicked: saving.open()
+                Layout.fillWidth: true
+                model: exporting.ranges.map(r => exporting.sioul.text("time-range-" + r))
+            }
+            Label {
+                visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
+                text: exporting.sioul.text("time-export-from")
+                color: exporting.theme.muted
+            }
+            DateField {
+                id: fromDay
+
+                visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
+                theme: exporting.theme
+                sioul: exporting.sioul
+                locale: exporting.window.sioulLocale
+                pickLabel: exporting.sioul.text("event-pick-day")
+            }
+            Label {
+                visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
+                text: exporting.sioul.text("time-export-to")
+                color: exporting.theme.muted
+            }
+            DateField {
+                id: toDay
+
+                visible: rangeChoice.currentIndex === exporting.ranges.indexOf("custom")
+                theme: exporting.theme
+                sioul: exporting.sioul
+                locale: exporting.window.sioulLocale
+                pickLabel: exporting.sioul.text("event-pick-day")
+            }
+            Label {
+                visible: exporting.problem !== ""
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: exporting.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: exporting.theme.warm
+            }
+            Button {
+                Layout.columnSpan: 2
+                Layout.alignment: Qt.AlignRight
+                enabled: projectChoice.currentIndex >= 0 && exporting.projects.length > 0
+                highlighted: true
+                text: exporting.sioul.text("time-export-save")
+                onClicked: saving.open()
+            }
         }
     }
 
@@ -154,5 +162,11 @@ SafeDialog {
             if (exporting.problem === "")
                 exporting.close()
         }
+    }
+
+    footer: DialogFoot {
+        sioul: exporting.sioul
+        theme: exporting.theme
+        onRejected: exporting.reject()
     }
 }

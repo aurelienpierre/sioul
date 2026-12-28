@@ -90,69 +90,84 @@ ColumnLayout {
             width: Math.min(460, (parent ? sheet.roomWidth : 460) - 2 * leave.theme.gap)
             padding: leave.theme.gap
 
-            contentItem: ColumnLayout {
-                spacing: 8
+            header: DialogHead {
+                sioul: leave.sioul
+                theme: leave.theme
+                title: sheet.title
+                closes: false
+            }
 
-                Label {
-                    Layout.fillWidth: true
-                    text: leave.about
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    lineHeight: 1.25
-                    color: leave.theme.muted
-                }
-                ScrollView {
-                    id: names
+            contentItem: ScrollView {
+                id: sheetScroll
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: Math.min(rows.implicitHeight, sheet.roomHeight * 0.5)
-                    contentWidth: availableWidth
-                    clip: true
+                contentWidth: availableWidth
+                clip: true
 
-                    ColumnLayout {
-                        id: rows
+                ColumnLayout {
+                    width: sheetScroll.availableWidth
+                    spacing: 8
 
-                        width: names.availableWidth
-                        spacing: 6
+                    Label {
+                        Layout.fillWidth: true
+                        text: leave.about
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        lineHeight: 1.25
+                        color: leave.theme.muted
+                    }
+                    ScrollView {
+                        id: names
 
-                        Repeater {
-                            model: leave.found.lists
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: Math.min(rows.implicitHeight, sheet.roomHeight * 0.5)
+                        contentWidth: availableWidth
+                        clip: true
 
-                            delegate: ColumnLayout {
-                                id: named
+                        ColumnLayout {
+                            id: rows
 
-                                required property var modelData
+                            width: names.availableWidth
+                            spacing: 6
 
-                                Layout.fillWidth: true
-                                spacing: 1
+                            Repeater {
+                                model: leave.found.lists
 
-                                Label {
+                                delegate: ColumnLayout {
+                                    id: named
+
+                                    required property var modelData
+
                                     Layout.fillWidth: true
-                                    // Names and domains come from the messages.
-                                    text: named.modelData.name
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    color: leave.theme.text
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: named.modelData.domain
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideMiddle
-                                    font.pixelSize: 13
-                                    color: leave.theme.muted
-                                }
-                                Label {
-                                    visible: named.modelData.why !== ""
-                                    Layout.fillWidth: true
-                                    text: named.modelData.why
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 13
-                                    lineHeight: 1.2
-                                    color: leave.theme.muted
+                                    spacing: 1
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        // Names and domains come from the messages.
+                                        text: named.modelData.name
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: leave.theme.text
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: named.modelData.domain
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideMiddle
+                                        font.pixelSize: 13
+                                        color: leave.theme.muted
+                                    }
+                                    Label {
+                                        visible: named.modelData.why !== ""
+                                        Layout.fillWidth: true
+                                        text: named.modelData.why
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        font.pixelSize: 13
+                                        lineHeight: 1.2
+                                        color: leave.theme.muted
+                                    }
                                 }
                             }
                         }
@@ -160,18 +175,12 @@ ColumnLayout {
                 }
             }
 
-            footer: DialogButtonBox {
-                Button {
-                    implicitHeight: leave.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
-                    text: leave.theme.plain(leave.found.button)
-                    highlighted: true
-                    DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                }
-                Button {
-                    implicitHeight: leave.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
-                    text: leave.sioul.text("ui-cancel")
-                    DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                }
+            footer: DialogFoot {
+                sioul: leave.sioul
+                theme: leave.theme
+                mainText: leave.found.button
+                onAccepted: sheet.accept()
+                onRejected: sheet.reject()
             }
 
             onAccepted: leave.sioul.leaveSpamRun(JSON.stringify(leave.found.lists.map(list => list.key)))

@@ -1781,17 +1781,20 @@ Item {
                 width: Math.min(440, Math.min(page.width, newNoteForm.roomWidth) - 2 * page.theme.gap)
                 title: page.sioul.text("note-new")
                 onAboutToShow: noteTitle.clear()
-                // Sioul's own buttons: Qt's standard ones ("OK", "Cancel") are not translated here.
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("note-make")
-                        highlighted: true
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: newNoteForm.title
+                    closes: false
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("note-make")
+                    onAccepted: newNoteForm.accept()
+                    onRejected: newNoteForm.reject()
                 }
                 onAccepted: {
                     // In the folder chosen; else where new notes go (the page's ⚙).
@@ -1803,12 +1806,19 @@ Item {
                     }
                 }
 
-                TextField {
-                    id: noteTitle
+                contentItem: ScrollView {
+                    id: newNoteFormScroll
 
-                    width: parent.width
-                    placeholderText: page.sioul.text("note-title")
-                    onAccepted: newNoteForm.accept()
+                    contentWidth: availableWidth
+                    clip: true
+
+                    TextField {
+                        id: noteTitle
+
+                        width: newNoteFormScroll.availableWidth
+                        placeholderText: page.sioul.text("note-title")
+                        onAccepted: newNoteForm.accept()
+                    }
                 }
             }
         }
@@ -1992,16 +2002,20 @@ Item {
                 modal: true
                 width: Math.min(440, Math.min(page.width, renameNoteForm.roomWidth) - 2 * page.theme.gap)
                 title: page.sioul.text("note-rename")
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("ui-rename")
-                        highlighted: true
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: renameNoteForm.title
+                    closes: false
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("ui-rename")
+                    onAccepted: renameNoteForm.accept()
+                    onRejected: renameNoteForm.reject()
                 }
                 onAccepted: {
                     const answer = JSON.parse(page.sioul.renameNote(renameNoteForm.path, newName.text))
@@ -2011,11 +2025,18 @@ Item {
                         page.pending = answer.path
                 }
 
-                TextField {
-                    id: newName
+                contentItem: ScrollView {
+                    id: renameNoteFormScroll
 
-                    width: parent.width
-                    onAccepted: renameNoteForm.accept()
+                    contentWidth: availableWidth
+                    clip: true
+
+                    TextField {
+                        id: newName
+
+                        width: renameNoteFormScroll.availableWidth
+                        onAccepted: renameNoteForm.accept()
+                    }
                 }
             }
         }

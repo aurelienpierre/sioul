@@ -64,6 +64,13 @@ SafeDialog {
     height: Math.min(620, (parent ? dialog.roomHeight : 620) - 2 * dialog.theme.gap)
     title: dialog.account === null ? "" : dialog.theme.plain(dialog.sioul.textWith("bank-rules-title", "account", dialog.account.title))
 
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
     contentItem: ColumnLayout {
         spacing: 8
 
@@ -197,11 +204,10 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.sioul.text("ui-close")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: dialog.close()
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        cancelText: dialog.sioul.text("ui-close")
+        onRejected: dialog.reject()
     }
 }

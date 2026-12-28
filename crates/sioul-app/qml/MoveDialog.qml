@@ -37,6 +37,13 @@ SafeDialog {
     title: dialog.sioul.text("ui-move-title")
     onAboutToShow: dialog.accounts = dialog.sioul.mailAccounts ? JSON.parse(dialog.sioul.mailAccounts) : []
 
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 
@@ -107,11 +114,9 @@ SafeDialog {
     }
 
     // Sioul's own button, in your language: Qt's standard ones are not translated.
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: dialog.close()
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        onRejected: dialog.reject()
     }
 }

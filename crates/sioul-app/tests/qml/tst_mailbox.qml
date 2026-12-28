@@ -1416,7 +1416,7 @@ Item {
             page.folderAct("delete", "work/INBOX.Bills")
             const deleting = page.folderDeleteAsk.now()
             tryVerify(() => deleting.opened)
-            compare(deleting.contentItem.text, "folder-delete-ask")
+            compare(deleting.contentItem.contentChildren[0].text, "folder-delete-ask")
             compare(mock.folderActs, [])
             deleting.accept()
             compare(mock.folderActs, ["delete work INBOX.Bills"])
@@ -1424,7 +1424,7 @@ Item {
             tryVerify(() => !deleting.opened)
             deleting.ask("home", { name: "Travaux", title: "Travaux" })
             tryVerify(() => deleting.opened)
-            compare(deleting.contentItem.text, "folder-delete-ask-labels")
+            compare(deleting.contentItem.contentChildren[0].text, "folder-delete-ask-labels")
             deleting.reject()
             compare(mock.folderActs, ["delete work INBOX.Bills"], "Cancel: nothing")
             // Messages dropped on a folder go there.

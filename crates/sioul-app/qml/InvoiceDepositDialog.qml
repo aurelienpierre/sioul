@@ -115,88 +115,98 @@ SafeDialog {
     modal: true
     title: dialog.sioul.text("invoices-deposit-title")
 
-    ColumnLayout {
-        width: parent ? parent.width : 380
-        spacing: 6
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        RadioButton {
-            visible: dialog.of !== ""
-            text: dialog.sioul.text("invoices-deposit-share")
-            checked: dialog.byShare
-            onToggled: dialog.byShare = checked
-        }
-        TextField {
-            id: share
+    contentItem: ScrollView {
+        id: scroll
 
-            objectName: "invoiceDepositShare"
-            visible: dialog.byShare
-            Layout.fillWidth: true
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            placeholderText: "30 %"
-            onTextEdited: dialog.read()
-        }
-        RadioButton {
-            visible: dialog.of !== ""
-            text: dialog.sioul.text("invoices-deposit-amount")
-            checked: !dialog.byShare
-            onToggled: dialog.byShare = !checked
-        }
-        TextField {
-            id: amount
+        contentWidth: availableWidth
+        clip: true
 
-            objectName: "invoiceDepositAmount"
-            visible: !dialog.byShare
-            Layout.fillWidth: true
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            placeholderText: dialog.sioul.text("invoices-deposit-amount-hint")
-            onTextEdited: dialog.read()
-        }
-        Label {
-            objectName: "invoiceDepositReading"
-            visible: dialog.reading.words !== ""
-            Layout.fillWidth: true
-            text: dialog.reading.words
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            color: dialog.reading.ok ? dialog.theme.muted : dialog.theme.warm
-        }
-        TextField {
-            id: description
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 6
 
-            Layout.fillWidth: true
-            placeholderText: dialog.sioul.text("invoices-deposit-what")
-        }
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("invoices-deposit-about")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            color: dialog.theme.muted
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+            RadioButton {
+                visible: dialog.of !== ""
+                text: dialog.sioul.text("invoices-deposit-share")
+                checked: dialog.byShare
+                onToggled: dialog.byShare = checked
+            }
+            TextField {
+                id: share
+
+                objectName: "invoiceDepositShare"
+                visible: dialog.byShare
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                placeholderText: "30 %"
+                onTextEdited: dialog.read()
+            }
+            RadioButton {
+                visible: dialog.of !== ""
+                text: dialog.sioul.text("invoices-deposit-amount")
+                checked: !dialog.byShare
+                onToggled: dialog.byShare = !checked
+            }
+            TextField {
+                id: amount
+
+                objectName: "invoiceDepositAmount"
+                visible: !dialog.byShare
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                placeholderText: dialog.sioul.text("invoices-deposit-amount-hint")
+                onTextEdited: dialog.read()
+            }
+            Label {
+                objectName: "invoiceDepositReading"
+                visible: dialog.reading.words !== ""
+                Layout.fillWidth: true
+                text: dialog.reading.words
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: dialog.reading.ok ? dialog.theme.muted : dialog.theme.warm
+            }
+            TextField {
+                id: description
+
+                Layout.fillWidth: true
+                placeholderText: dialog.sioul.text("invoices-deposit-what")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: dialog.sioul.text("invoices-deposit-about")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: dialog.theme.muted
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "invoiceDepositSave"
-            enabled: dialog.pending.length === 0
-            text: dialog.sioul.text("invoices-deposit-make")
-            highlighted: true
-            onClicked: dialog.save()
-        }
-        Button {
-            objectName: "invoiceDepositCancel"
-            text: dialog.sioul.text("ui-cancel")
-            onClicked: dialog.close()
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "invoiceDepositSave"
+        cancelName: "invoiceDepositCancel"
+        mainEnabled: dialog.pending.length === 0
+        mainText: dialog.sioul.text("invoices-deposit-make")
+        onAccepted: dialog.save()
+        onRejected: dialog.close()
     }
 }
