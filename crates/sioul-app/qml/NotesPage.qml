@@ -489,6 +489,9 @@ Item {
     // A new note on its card, where a note shows (no popup, as every data object: card-unity
     // step 10): its title a field with the caret in it, « Lier à… » holding ties, made at Enter.
     function startNew() {
+        // A note being made already: made first when it has a title, as every way of leaving it (R97-9).
+        if (page.making)
+            page.leaveMaking()
         if (page.dirty)
             page.save()
         page.path = ""
@@ -513,6 +516,16 @@ Item {
 
     // The card being made left (✕, Back, another note): made when a title was typed, not opened.
     function leaveMaking() {
+        // Its make asked already (Enter), its answer awaited: the card goes, the note is not opened.
+        if (page.makingAsked !== "") {
+            const asked = Object.assign({}, page.noteAsked)
+            if (asked[page.makingAsked])
+                asked[page.makingAsked] = Object.assign({}, asked[page.makingAsked], { openIt: false })
+            page.noteAsked = asked
+            page.makingAsked = ""
+            page.stopMaking()
+            return
+        }
         const typed = noteFrame.titleEditing ? noteFrame.titleTyping : page.typedTitle
         page.typedTitle = typed.trim()
         if (page.typedTitle !== "")
@@ -526,22 +539,32 @@ Item {
     // window's thread (`makeNote`), answered by `noteMade` with its token: opened then, never
     // before; a stand-in without it, through the old doors at once.
     property int noteAsks: 0
+    // By token: what each make asked, {openIt, title, held}: kept to give the card back when it fails.
     property var noteAsked: ({})
+    // A make asked by Enter, the card kept open until its answer (""): pressed once.
+    property string makingAsked: ""
 
     function makeNote(openIt) {
         const title = page.typedTitle.trim()
-        if (!page.making || title === "")
+        if (!page.making || title === "" || page.makingAsked !== "")
             return
         const at = notesTree.selected
-        const ties = page.heldTies.map(t => t.uri)
+        const held = page.heldTies.slice()
+        const ties = held.map(t => t.uri)
         const inFolder = !(at === "" || at.startsWith("/"))
-        page.stopMaking()
+        const asking = { openIt: openIt === true, title: title, held: held }
+        // Left (✕, Back, another note): the card goes at once. At Enter it stays until the note
+        // is made, so that a make that fails keeps its title and its ties (review 97 R97-9).
+        if (!asking.openIt)
+            page.stopMaking()
         if (typeof page.sioul.makeNote === "function") {
             page.noteAsks += 1
             const token = "note-" + page.noteAsks
             const asked = Object.assign({}, page.noteAsked)
-            asked[token] = openIt === true
+            asked[token] = asking
             page.noteAsked = asked
+            if (asking.openIt)
+                page.makingAsked = token
             page.sioul.makeNote(token, inFolder ? at : "", title, JSON.stringify(ties))
             return
         }
@@ -549,13 +572,28 @@ Item {
         if (made !== "" && inFolder)
             for (const uri of ties)
                 page.sioul.linkThings(page.sioul.uriOf("note", made), uri)
-        page.noteIsMade(made, openIt === true)
+        page.noteIsMade(made, asking)
     }
 
-    // A note made: opened to be written in when it was asked so.
-    function noteIsMade(path, openIt) {
-        if (path === "" || !openIt)
+    // A note made: opened to be written in when it was asked so. Not made (Rust says why): the
+    // card asked at Enter is still there with its title and ties; one left is given back, with
+    // them, when nothing else shows in its place.
+    function noteIsMade(path, asking) {
+        if (path === "") {
+            if (!asking.openIt && !page.noteShown) {
+                page.making = true
+                page.typedTitle = asking.title
+                page.heldTies = asking.held
+                Qt.callLater(() => {
+                    if (page.making)
+                        noteFrame.writeTitle()
+                })
+            }
             return
+        }
+        if (!asking.openIt)
+            return
+        page.stopMaking()
         page.open(path)
         page.editing = true
     }
@@ -567,11 +605,13 @@ Item {
         function onNoteMade(token, path) {
             if (!(token in page.noteAsked))
                 return
-            const openIt = page.noteAsked[token]
+            const asking = page.noteAsked[token]
             const asked = Object.assign({}, page.noteAsked)
             delete asked[token]
             page.noteAsked = asked
-            page.noteIsMade(path, openIt)
+            if (page.makingAsked === token)
+                page.makingAsked = ""
+            page.noteIsMade(path, asking)
         }
     }
 

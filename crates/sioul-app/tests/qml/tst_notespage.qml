@@ -134,11 +134,12 @@ Item {
             mock.made = mock.made.concat([{ title: title, links: JSON.parse(links), folder: folder }])
             mock.noteTokens = mock.noteTokens.concat([token])
         }
-        function answerNotes() {
+        // Each make asked answered: made at `path`, or not made ("", Rust saying why).
+        function answerNotes(path) {
             const tokens = mock.noteTokens
             mock.noteTokens = []
             for (const token of tokens)
-                mock.noteMade(token, "Projects/Fernhill Library.md")
+                mock.noteMade(token, path === undefined ? "Projects/Fernhill Library.md" : path)
         }
         function createNote(title, links) {
             mock.oldDoors += 1
@@ -646,7 +647,9 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.made.length, 1, "made once, at Enter")
             compare([mock.made[0].title, mock.made[0].links, mock.made[0].folder], ["Opening hours", ["sioul:task/t1"], ""], "its title and its held ties, where new notes go")
-            verify(!page.making && !page.editing && page.path !== "Projects/Fernhill Library.md", "made off the window's thread: nothing opened before the answer")
+            verify(page.making && page.makingAsked !== "" && !page.editing && page.path !== "Projects/Fernhill Library.md", "made off the window's thread: the card waits, nothing opened before the answer")
+            keyClick(Qt.Key_Return)
+            compare(mock.made.length, 1, "Enter again while it is made: once")
             mock.noteMade("note-999", "Projects/Another.md")
             verify(!page.editing && page.path !== "Projects/Another.md", "another note's answer not taken")
             mock.answerNotes()
@@ -663,6 +666,43 @@ Item {
             verify(!page.making && page.note === null, "closed, not opened once made")
             compare(mock.oldDoors, 0, "the old doors, on the window's thread, never called")
             mock.made = []
+        }
+
+        // Review 97 R97-9: New ▸ A note while one is being made makes that one first when it has a
+        // title; a make that fails keeps the card, its title and its ties (at Enter), or gives them
+        // back when nothing else shows (a card left).
+        function test_a_note_being_made_is_never_lost() {
+            fakeWindow.compact = false
+            room.width = 1600
+            page.open("")
+            mock.made = []
+            mock.noteTokens = []
+            const field = () => named(named(page, "noteFrame"), "cardTitleField")
+            page.startNew()
+            tryVerify(() => field() !== null && field().visible && field().activeFocus, 2000)
+            field().text = "First thoughts"
+            page.startNew()
+            compare(mock.made.map(m => m.title), ["First thoughts"], "the one being made made first")
+            tryVerify(() => field() !== null && field().visible && field().activeFocus, 2000)
+            compare(page.typedTitle, "", "the new card blank")
+            mock.answerNotes()
+            // At Enter, not made: the card stays with its title and its tie.
+            page.holdTie({ uri: "sioul:task/t2", title: "Ask the archive", kind: "task" })
+            field().text = "Archive visit"
+            keyClick(Qt.Key_Return)
+            mock.answerNotes("")
+            verify(page.making && page.makingAsked === "" && page.typedTitle === "Archive visit" && page.heldTies.length === 1, "kept for another try")
+            // Left, not made: given back, title and tie, nothing else showing.
+            page.back()
+            verify(!page.making, "left")
+            mock.answerNotes("")
+            verify(page.making && page.typedTitle === "Archive visit" && page.heldTies.length === 1, "given back")
+            tryVerify(() => field() !== null && field().visible, 2000, "its title a field again")
+            field().text = ""
+            page.back()
+            verify(!page.making)
+            mock.made = []
+            mock.noteTokens = []
         }
 
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {
