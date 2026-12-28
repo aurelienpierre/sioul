@@ -413,9 +413,13 @@ class Window:
             if self.pid is None:
                 raise R.Refused(f"the window did not start in its sandbox ({self.name}): its log is {self.log_path}; its last lines say why.")
             while True:
+                # Whether it ended is asked before the log is read, so that its last lines are read.
+                ended = launcher.poll() is not None
                 now = time.monotonic() - self.started
                 pending += reader.read()
                 *complete, pending = pending.split("\n")
+                if ended and pending:
+                    complete.append(pending)
                 for text in complete:
                     parsed = R.parse_line(text)
                     if parsed is not None:
@@ -423,7 +427,7 @@ class Window:
                         self.lines.append(parsed)
                         if on_line:
                             on_line(self, parsed)
-                if launcher.poll() is not None:
+                if ended:
                     break
                 if now - last >= every:
                     last = now
@@ -456,16 +460,23 @@ class Window:
 # --- The runs -----------------------------------------------------------------
 
 def first_frame(window: Window) -> dict:
-    """The start's figures from its lines: the first frame, the views shown, the window's thread."""
-    out = {}
+    """The start's figures from its lines: the first frame, the window's
+    thread at the start, each view of the first page as it was first shown
+    (from the last view this device kept, or fresh) and as it was shown
+    fresh, and each job's first run (`sioul-perf: job …`)."""
+    out = {"jobs": {}}
     for line in window.lines:
-        if line["kind"] == "first-frame" and "first_frame" not in out:
-            out["first_frame"] = line["ms"]
-        elif line["kind"] == "start" and "start" not in out:
-            out["start"] = line["ms"]
-        elif line["kind"] == "shown":
-            key = f"{line['view']} {line['what']}"
-            out.setdefault(key, line["ms"])
+        kind = line["kind"]
+        if kind == "first-frame":
+            out.setdefault("first_frame", line["ms"])
+        elif kind == "start":
+            out.setdefault("start", line["ms"])
+        elif kind == "shown":
+            out.setdefault(f"{line['view']} {line['what']}", line["ms"])
+            if not line["kept"]:
+                out.setdefault(f"{line['view']} {line['what']} fresh", line["ms"])
+        elif kind == "job":
+            out["jobs"].setdefault(line["name"], line["ms"])
     return out
 
 
@@ -529,12 +540,9 @@ def run_speed(window: Window) -> dict:
     def on_tick(w: Window, sample: dict):
         while due and sample["t"] >= due[0][0]:
             _, label = due.pop(0)
-            reading = proc_reading(w.pid)
-            if reading is not None:
-                reading["kinds"] = by_kind(w.pid)
-                reading.update(run=w.name, t=sample["t"], moment=f"after: {label}")
-                readings[label] = reading
-                w.samples.append(reading)
+            reading = dict(sample, kinds=by_kind(w.pid), moment=f"after: {label}")
+            readings[label] = reading
+            w.samples.append(reading)
 
     window.run(0.2, on_line, on_tick)
     acts = {}
@@ -573,12 +581,9 @@ def run_memory(window: Window) -> dict:
     def on_tick(w: Window, sample: dict):
         while due and sample["t"] >= due[0][0]:
             _, moment = due.pop(0)
-            reading = proc_reading(w.pid)
-            if reading is not None:
-                reading["kinds"] = by_kind(w.pid)
-                reading.update(run=w.name, t=sample["t"], moment=moment)
-                moments[moment] = reading
-                w.samples.append(reading)
+            reading = dict(sample, kinds=by_kind(w.pid), moment=moment)
+            moments[moment] = reading
+            w.samples.append(reading)
 
     window.run(1.0, on_line, on_tick)
     made = {}
@@ -621,6 +626,16 @@ def act_metric(label: str) -> tuple[str, str] | None:
     return f"act.{slug}_ms", f"{label[0].upper() + label[1:]}, to its first frame"
 
 
+# The start's figures (`first_frame`), by metric: its words, its key.
+START_FIGURES = [
+    ("first_frame_ms", "The first frame", "first_frame"),
+    ("porch_drawn_ms", "The Porch drawn, from the last view or fresh", "the Porch drawn"),
+    ("porch_fresh_ms", "The Porch drawn fresh", "the Porch drawn fresh"),
+    ("tasks_fresh_ms", "The tasks' lists filled fresh", "the tasks' lists filled fresh"),
+    ("window_thread_ms", "The window's thread held by the start", "start"),
+]
+
+
 def view_words(words: str, what: str) -> str:
     """An act's words for a memory metric: "Tasks, first opening: PSS a second after"."""
     return words.replace(", to its first frame", "") + f": {what} a second after"
@@ -630,14 +645,14 @@ def metrics(r: R.Results, found: dict) -> None:
     idle, speeds, mem, rest = found.get("idle"), found.get("speed", []), found.get("memory"), found.get("rest")
     starts = found.get("starts", [])
     first, later = (starts[0], starts[1:]) if starts else (None, [])
-    if first:
-        r.metric("start.first.first_frame_ms", first.get("first_frame"), "ms", "The first frame, the first start on a new profile")
-        r.metric("start.first.porch_drawn_ms", first.get("the Porch drawn") , "ms", "The Porch drawn, the first start")
-        r.metric("start.first.window_thread_ms", first.get("start"), "ms", "The window's thread held at the first start")
-    r.median_metric("start.later.first_frame_ms", [s.get("first_frame") for s in later], "ms", "The first frame, a later start")
-    r.median_metric("start.later.porch_drawn_ms", [s.get("the Porch drawn") for s in later], "ms", "The Porch drawn, a later start")
-    r.median_metric("start.later.tasks_filled_ms", [s.get("the tasks' lists filled") for s in later], "ms", "The tasks' lists filled, a later start")
-    r.median_metric("start.later.window_thread_ms", [s.get("start") for s in later], "ms", "The window's thread held at a later start")
+    for name, words, key in START_FIGURES:
+        if first:
+            r.metric(f"start.first.{name}", first.get(key), "ms", f"{words}, the first start on a new profile")
+        r.median_metric(f"start.later.{name}", [s.get(key) for s in later], "ms", f"{words}, a later start")
+    for job in sorted({job for s in starts for job in s.get("jobs", {})}):
+        if first and job in first.get("jobs", {}):
+            r.metric(f"start.first.job_{job}_ms", first["jobs"][job], "ms", f"The job {job}'s first run, the first start")
+        r.median_metric(f"start.later.job_{job}_ms", [s.get("jobs", {}).get(job) for s in later], "ms", f"The job {job}'s first run, a later start")
     labels = []
     for speed in speeds:
         labels += [label for label in speed["acts"] if label not in labels]
@@ -691,10 +706,12 @@ def summary(r: R.Results, found: dict) -> str:
            f"- **Profile**: {f['profile']['size']}: {c['messages']:,} messages ({f['profile']['mail_shape']}), {c['tasks']:,} tasks, {c['events']:,} events, {c['contacts']:,} contacts, {c['notes']:,} notes, invented; made for {f['profile']['moment']}.",
            "- **How**: in a sandbox without network, offscreen, drawn in software (no graphics card): times include drawing on the processor.", ""]
     out.append("## Starting\n")
-    out.append(R.table(["", "First start, new profile", "Later starts"], [
-        ["The first frame", value("start.first.first_frame_ms"), value("start.later.first_frame_ms") + spread("start.later.first_frame_ms")],
-        ["The Porch drawn", value("start.first.porch_drawn_ms"), value("start.later.porch_drawn_ms") + spread("start.later.porch_drawn_ms")],
-        ["The window's thread held", value("start.first.window_thread_ms"), value("start.later.window_thread_ms")]]))
+    out.append(R.table(["", "First start, new profile", "Later starts"],
+                       [[words, value(f"start.first.{name}"), value(f"start.later.{name}") + spread(f"start.later.{name}")] for name, words, _ in START_FIGURES]))
+    jobs = sorted({name.split(".")[2] for name in m if name.startswith(("start.first.job_", "start.later.job_"))})
+    if jobs:
+        out.append("Each job's first run after the start (`sioul-perf: job …`): " + ", ".join(
+            f"{job[4:-3]} {value('start.first.' + job) or '–'} first, {value('start.later.' + job) or '–'} later" for job in jobs) + ".\n")
     if found.get("speed"):
         out.append("## Each view (to its first frame)\n")
         rows = []
@@ -838,23 +855,12 @@ def main() -> int:
                               "mail_shape": "light messages" if args.light_mail else "full messages", "moment": now, "zone": zone, "as_now": args.as_now,
                               "language": args.language, "counts": profile_counts(profile)}
         found: dict = {}
-        for name in runs:
-            repeats = args.repeat if name == "speed" else 1
-            for i in range(repeats):
-                label = name if repeats == 1 else f"{name}-{i + 1}"
-                R.say(TOOL, f"starting the window: {label} (at most {LIMITS[name] // 60} minutes)")
-                window = Window(label, name, app, profile, out, zone, args.language, binds)
-                outcome = {"idle": run_idle, "speed": run_speed, "memory": run_memory, "rest": run_rest}[name](window)
-                if name == "speed":
-                    found.setdefault("speed", []).append(outcome)
-                else:
-                    found[name] = outcome
-                found.setdefault("starts", []).append(outcome["start"])
-                r.samples += [{k: v for k, v in s.items() if k != "per_thread"} for s in window.samples]
-                r.lines += window.lines
-                if window.note:
-                    r.note(f"{label}: {window.note}.")
-                R.say(TOOL, f"{label}: done in {window.samples[-1]['t'] if window.samples else 0:.0f} s, {len(window.lines)} timing lines read")
+        stopped = None
+        try:
+            measure(runs, args, app, profile, out, zone, binds, r, found)
+        except (R.Refused, KeyboardInterrupt) as why:
+            stopped = why
+            r.note("Stopped before its end: " + (str(why) if isinstance(why, R.Refused) else "by the keyboard") + ". The figures below are those of the runs done.")
         if runs[0] != "idle":
             r.note(f"No idle run first: the first start on the new profile is the {runs[0]} run's.")
         metrics(r, found)
@@ -862,7 +868,9 @@ def main() -> int:
         r.write(out, text)
         print(text)
         R.say(TOOL, f"results in {out}")
-        return 0
+        if isinstance(stopped, KeyboardInterrupt):
+            return 130
+        return 1 if stopped else 0
     except R.Refused as refused:
         R.say(TOOL, str(refused))
         return 1
@@ -872,6 +880,30 @@ def main() -> int:
     except KeyboardInterrupt:
         R.say(TOOL, "stopped by the keyboard; the window, if any, was stopped with it.")
         return 130
+
+
+def measure(runs, args, app, profile, out, zone, binds, r, found) -> None:
+    """Each run in turn, its findings kept in `found` as they come, and its
+    samples and lines in `r` even when it stops before its end."""
+    for name in runs:
+        repeats = args.repeat if name == "speed" else 1
+        for i in range(repeats):
+            label = name if repeats == 1 else f"{name}-{i + 1}"
+            R.say(TOOL, f"starting the window: {label} (at most {LIMITS[name] // 60} minutes)")
+            window = Window(label, name, app, profile, out, zone, args.language, binds)
+            try:
+                outcome = {"idle": run_idle, "speed": run_speed, "memory": run_memory, "rest": run_rest}[name](window)
+            finally:
+                r.samples += [{k: v for k, v in sample.items() if k != "per_thread"} for sample in window.samples]
+                r.lines += window.lines
+            if name == "speed":
+                found.setdefault("speed", []).append(outcome)
+            else:
+                found[name] = outcome
+            found.setdefault("starts", []).append(outcome["start"])
+            if window.note:
+                r.note(f"{label}: {window.note}.")
+            R.say(TOOL, f"{label}: done in {window.samples[-1]['t'] if window.samples else 0:.0f} s, {len(window.lines)} timing lines read")
 
 
 # --- Self-test ----------------------------------------------------------------
