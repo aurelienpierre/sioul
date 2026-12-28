@@ -1908,14 +1908,16 @@ pub fn turn_done(root: &Path, device: &str, task: &Task, stamp: i64, now: i64, s
 }
 
 /// A repeating task's turn done at `stamp`, what it used said again:
-/// `uses`, and every supply it used before at 0.
+/// `uses`, and every supply it used before at 0, each line still filed under
+/// `stamp` (a line written at its own stamp is read back without `on`, which
+/// the file leaves out when it equals `at`).
 pub fn turn_used(root: &Path, device: &str, task: &str, stamp: i64, uses: &[Use], now: i64) -> Result<(), String> {
     let moves = read_moves(root, device);
     let latest = latest(&moves.lines);
     let mut lines: Vec<Move> = merged(uses.to_vec()).into_iter().map(|u| Move { id: used_id(task, &u.id, stamp), at: now, on: Some(stamp), supply: u.id, kind: Kind::Used, quantity: u.quantity, task: task.to_string(), for_row: String::new(), item: String::new(), device: String::new() }).collect();
     for line in latest.values().filter(|m| m.task == task && m.kind == Kind::Used && m.when() == stamp) {
         if !lines.iter().any(|l| l.id == line.id) {
-            lines.push(Move { at: now, quantity: Qty::ZERO, device: String::new(), ..line.clone() });
+            lines.push(Move { at: now, on: Some(stamp), quantity: Qty::ZERO, device: String::new(), ..line.clone() });
         }
     }
     record(root, device, &lines, &[])

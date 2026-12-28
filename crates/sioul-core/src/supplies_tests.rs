@@ -234,6 +234,25 @@ fn a_turn_of_a_repeating_task_is_written_when_done() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A turn said again at 0 (a batch's Undo: `turn_used` with no use) stays
+/// filed under the turn's stamp, even when its line was written at that very
+/// moment and so read back without `on`: the stock is as it was, and the
+/// turn is still said (review 101 R101-6; CI of 28 December 2026).
+#[test]
+fn a_turn_said_again_at_zero_keeps_its_stamp() {
+    let root = folder("turn-zero");
+    three(&root);
+    record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
+    let weekly = Task { repeat: "weekly".into(), ..open("weekly", &[("stamps", "2")]) };
+    turn_done(&root, "desk", &weekly, 1000, 1000, &Stocks::default()).unwrap();
+    assert_eq!(stock(&root, "desk", "stamps").text(), "10");
+    turn_used(&root, "desk", "weekly", 1000, &[], 1100).unwrap();
+    let used: Vec<(i64, bool)> = latest(&read_moves(&root, "desk").lines).into_values().filter(|m| m.task == "weekly" && m.kind == Kind::Used).map(|m| (m.when(), m.quantity.is_zero())).collect();
+    assert_eq!(used, vec![(1000, true)], "at 0, under the turn's stamp");
+    assert_eq!(stock(&root, "desk", "stamps").text(), "12");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Chores-routines R1: a routine « quand je veux » done uses its supplies per
 /// turn, as a repeat does: its turn written at once (`after_status`, the
 /// routine back at rest), never given back by `settle`. Before, its empty
