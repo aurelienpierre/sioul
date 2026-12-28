@@ -4046,7 +4046,7 @@ fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -
     let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && tasks::turn_day(t).is_some_and(|d| d < today);
     // A cooking whose meal of today is over: its turn is today's, gone with it.
     let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && !t.meal.is_empty() && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
-    for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(t) || with_meal(t))) {
+    for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(*t) || with_meal(*t))) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
