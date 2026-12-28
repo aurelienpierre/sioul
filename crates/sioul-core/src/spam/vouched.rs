@@ -269,16 +269,32 @@ fn sent_to(lines: &[(PathBuf, crate::mailcache::Line)]) -> Vec<String> {
     let mut newest: Vec<&(PathBuf, crate::mailcache::Line)> = lines.iter().collect();
     newest.sort_by_key(|(_, line)| std::cmp::Reverse(line.arrived));
     newest.truncate(SENT_READ);
-    let mut read = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let read = read.get_or_insert_with(HashMap::new);
+    // The ones known taken under the lock, the others' headers read outside it, then kept
+    // (I/O audit #12): another reader never waits for these files.
+    let known: HashMap<PathBuf, Vec<String>> = {
+        let kept = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        newest.iter().filter_map(|(path, _)| kept.as_ref().and_then(|k| k.get(path)).map(|domains| (path.clone(), domains.clone()))).collect()
+    };
+    let mut fresh: Vec<(PathBuf, Vec<String>)> = Vec::new();
     let mut out = Vec::new();
     for (path, _) in newest {
-        let domains = read.entry(path.clone()).or_insert_with(|| {
-            let Some(raw) = crate::mailcache::headers_of(path) else { return Vec::new() };
-            let Some(headers) = mail_parser::MessageParser::default().parse_headers(&raw[..]) else { return Vec::new() };
-            [headers.to(), headers.cc(), headers.bcc()].into_iter().flatten().flat_map(|a| a.iter()).filter_map(|a| a.address()).filter_map(address_of).collect()
-        });
-        out.extend(domains.iter().cloned());
+        let domains = match known.get(path) {
+            Some(domains) => domains.clone(),
+            None => {
+                let read = (|| {
+                    let raw = crate::mailcache::headers_of(path)?;
+                    let headers = mail_parser::MessageParser::default().parse_headers(&raw[..])?;
+                    Some([headers.to(), headers.cc(), headers.bcc()].into_iter().flatten().flat_map(|a| a.iter()).filter_map(|a| a.address()).filter_map(address_of).collect::<Vec<String>>())
+                })()
+                .unwrap_or_default();
+                fresh.push((path.clone(), read.clone()));
+                read
+            }
+        };
+        out.extend(domains);
+    }
+    if !fresh.is_empty() {
+        READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).extend(fresh);
     }
     out
 }
@@ -327,20 +343,32 @@ static CURRENT: Mutex<Gathered> = Mutex::new(None);
 /// (`config::default_path`, the one Sioul reads), again two minutes later at
 /// the soonest, or at once after `forget`; none when it cannot be read.
 pub fn current() -> Arc<Dealings> {
-    let mut kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((at, dealings)) = kept.as_ref()
+    // Looked up under the lock, gathered outside it (I/O audit #12): the configuration's
+    // read and the gathering never hold another reader. Two threads past the two minutes
+    // at once may both gather; the later one's is kept. A gathering begun before a
+    // `forget` is used once and never kept (it may predate the word that asked it).
+    let asked = FORGOTTEN.load(std::sync::atomic::Ordering::SeqCst);
+    if let Some((at, dealings)) = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
         && at.elapsed() < FRESH
     {
         return Arc::clone(dealings);
     }
     let dealings = Arc::new(Config::load(&crate::config::default_path()).map(|c| Dealings::gather(&c)).unwrap_or_default());
-    *kept = Some((std::time::Instant::now(), Arc::clone(&dealings)));
+    let mut kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if FORGOTTEN.load(std::sync::atomic::Ordering::SeqCst) == asked {
+        *kept = Some((std::time::Instant::now(), Arc::clone(&dealings)));
+    }
     dealings
 }
 
+/// How many times the dealings were forgotten (`forget`), counted under `CURRENT`'s lock.
+static FORGOTTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The dealings gathered again at the next ask: after your word on a message (Spam, Not spam).
 pub fn forget() {
-    *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    let mut kept = CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    FORGOTTEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    *kept = None;
 }
 
 /// `vouched`, with this process's dealings (`current`).
@@ -489,5 +517,26 @@ mod tests {
         if let Some(dir) = crate::mailcache::account_dir(&id) {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    /// I/O audit #12: the sent mail's recipients and the dealings are looked up in their
+    /// caches under the lock and read outside it; a gathering begun before `forget` is
+    /// never kept.
+    #[test]
+    fn the_dealings_caches_hold_their_lock_for_copies_only() {
+        let source = include_str!("vouched.rs");
+        for (name, locks) in [("fn sent_to(", "READ.lock()"), ("pub fn current()", "CURRENT.lock()")] {
+            let body = source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap();
+            assert!(!body.contains(&format!("let mut read = {locks}")), "{name}");
+            for (at, _) in body.match_indices(locks) {
+                let statement = body[at..].split(';').next().unwrap();
+                for io in ["headers_of(", "Config::load(", "gather("] {
+                    assert!(!statement.contains(io), "{name}: {io} under the lock: {statement}");
+                }
+            }
+        }
+        let current = source.split("pub fn current()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (gathered, kept) = (current.find("Dealings::gather(").unwrap(), current.find("let mut kept = CURRENT.lock()").unwrap());
+        assert!(gathered < kept && current[kept..].contains("FORGOTTEN.load("), "kept only when nothing was forgotten meanwhile");
     }
 }
