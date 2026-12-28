@@ -935,7 +935,7 @@ fn need_item_at(date: &str, key: &str, held: &dyn Fn() -> Vec<(i64, i64)>, now: 
     let now = now.clone();
     let health = Health::read(&Health::default_path()).unwrap_or_default();
     let days = Days::load(&Days::default_path());
-    let knowledge = Knowledge { record_lost: None, peers: Vec::new() };
+    let knowledge = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
     let view = day_view(&health, &HealthState::default(), &DoseRecords::default(), &knowledge, &days, &Around { events: &[], held, tonight: false }, date, &now);
     let Some(item) = view.items.iter().find(|i| i.key == key && i.kind != "dose") else { return "{}".into() };
     // A meal or a nap of today not begun yet: "Had it" offered (the agenda's timeline, 5 November 2026).
@@ -1293,7 +1293,7 @@ fn dose_day_at(date: &str, known: Option<&(Health, bool)>, now: &Zoned) -> Strin
     if date == now.date() {
         return "{}".into();
     }
-    let alone = Knowledge { record_lost: None, peers: Vec::new() };
+    let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
     json(&dose_cards_with(known, &HealthState::default(), &DoseRecords::default(), &alone, date, now))
 }
 
@@ -3108,9 +3108,14 @@ fn peers_path() -> std::path::PathBuf {
 
 /// What is known here of the doses marked elsewhere: this computer's record,
 /// and each other device sharing with it (`sioul_core::health::doubts`).
+#[derive(Default)]
 pub(crate) struct Knowledge {
     record_lost: Option<i64>,
     peers: Vec<Peer>,
+    /// The doubt lines this reading logged already (`log_doubts`): one build of a list
+    /// (Health's, the Porch's, the card's) logs each (surface, reason, device) once,
+    /// however many doses say it (review 97 R97-5).
+    logged: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 /// One look at a time at the others' claims.
@@ -3140,7 +3145,7 @@ fn know() -> Knowledge {
     let record_lost = record_doubt();
     let Some(others) = crate::share::others_on_health() else {
         PULLED.store(false, std::sync::atomic::Ordering::Relaxed);
-        return Knowledge { record_lost, peers: Vec::new() };
+        return Knowledge { record_lost, peers: Vec::new(), ..Knowledge::default() };
     };
     PULLED.store(others.news == Some(true), std::sync::atomic::Ordering::Relaxed);
     let _held = KNOWING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -3180,7 +3185,7 @@ fn know() -> Knowledge {
     for id in unread {
         peers.push(Peer { id, name: tr().text("share-other-device", None), heard: now, ..Peer::default() });
     }
-    Knowledge { record_lost, peers }
+    Knowledge { record_lost, peers, ..Knowledge::default() }
 }
 
 /// Every replacement said (`devices::Entry::replaces`): by the entries read
@@ -3778,8 +3783,13 @@ fn log_doubts(surface: &str, doubts: &[Doubt], knowledge: &Knowledge, now: i64) 
     if doubts.is_empty() || (now - Timestamp::now().as_second()).abs() > 180 {
         return;
     }
+    let mut logged = knowledge.logged.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for line in sioul_core::health::doubt_lines(doubts, &knowledge.peers, now) {
-        eprintln!("sioul-doubt: {surface} {line}");
+        // Said once a reading, however many doses say it; the measure counts distinct
+        // (surface, reason, device) a minute, since each view's build reads anew (R97-5).
+        if logged.insert(format!("{surface} {line}")) {
+            eprintln!("sioul-doubt: {surface} {line}");
+        }
     }
 }
 
@@ -6326,7 +6336,7 @@ mod tests {
     /// review's re-review, R1). On this thread alone (`share::SET_UP`, `KEYRING_LATE`).
     #[test]
     fn the_doses_are_never_alone_while_the_keyring_does_not_answer() {
-        let nobody = Knowledge { record_lost: None, peers: Vec::new() };
+        let nobody = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         crate::share::SET_UP.with(|s| s.set(true));
         crate::share::KEYRING_LATE.with(|l| l.set(true));
         let (late, note) = (doses_alone(true), shared_note(&nobody));
@@ -7538,7 +7548,7 @@ mod tests {
         let health = Health::load(&path);
         let english = Translator::new("en");
         let at = |text: &str| text.parse::<Zoned>().unwrap();
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let state = HealthState::default();
         // The Porch at 20:01: the evening's take, 2 tablets.
         let evening = at("2026-10-08T20:01[Europe/Paris]");
@@ -7647,7 +7657,7 @@ mod tests {
         let english = Translator::new("en");
         let at = |text: &str| text.parse::<Zoned>().unwrap();
         let key = |id: &str, when: &str| format!("{id}@{}", at(when).timestamp().as_second());
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let shown = |state: &HealthState, knowledge: &Knowledge, now: &Zoned, silent: bool, heard: bool| serde_json::to_value(porch_doses(&health, state, &DoseRecords::default(), &DoseReminders::default(), "desk-id", knowledge, now, silent, heard, &english)).unwrap();
         let mut state = HealthState::default();
         // 07:30, reminded by its notification while Sioul ran, never answered.
@@ -7672,7 +7682,7 @@ mod tests {
         assert!(asleep["due"].as_array().unwrap().is_empty() && asleep["closed"].as_array().unwrap().is_empty());
         // The laptop heard in full at 07:35, not since: it may have marked them. Check first, never "not taken".
         let heard = at("2026-10-06T07:35[Europe/Paris]").timestamp().as_second();
-        let unsure = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }] };
+        let unsure = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }], ..Knowledge::default() };
         let doubted = shown(&state, &unsure, &noon, false, true);
         for row in doubted["due"].as_array().unwrap().iter().chain(doubted["closed"].as_array().unwrap()) {
             let doubt = row["doubt"].as_str().unwrap();
@@ -7710,7 +7720,7 @@ mod tests {
         let at = |text: &str| text.parse::<Zoned>().unwrap();
         let key = |id: &str, when: &str| format!("{id}@{}", at(when).timestamp().as_second());
         let (a, b) = (key("demo-a", "2026-10-06T08:00[Europe/Paris]"), key("demo-b", "2026-10-06T07:00[Europe/Paris]"));
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let noon = at("2026-10-06T12:00[Europe/Paris]");
         // The minute at 08:00: Demo A's notification failed. Not reminded: noted apart.
         let mut state = HealthState::default();
@@ -7732,7 +7742,7 @@ mod tests {
         assert!(rows[1].question.starts_with("Prévus pendant que Sioul tournait, mais leur rappel n’a pas pu s’afficher"), "{}", rows[1].question);
         // Another device not heard since: the doubt said under both, never "not taken".
         let heard = at("2026-10-06T06:30[Europe/Paris]").timestamp().as_second();
-        let unsure = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }] };
+        let unsure = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }], ..Knowledge::default() };
         for row in missed_rows(&health, &state, &DoseReminders::default(), &unsure, &noon, &english) {
             assert!(row.doubt.starts_with("Sioul can't tell whether it was taken") && !row.doubt.to_lowercase().contains("not taken"), "{}", row.doubt);
         }
@@ -7923,7 +7933,7 @@ mod tests {
         assert_eq!(plan(None, false, true, since, since + QUIET_AFTER + 60, true), Plan::Late(None), "then the doubt first, its late notice going all the same (L1)");
         // The tries' words: the doubt first, why it is late first (L6: a notice on the screen since its time, answered late, "was not confirmed in time").
         let dose = sioul_core::health::Dose { key: format!("levo@{since}"), medicine: "levo".into(), name: "Levothyroxine".into(), dose: "75 µg".into(), at: Timestamp::from_second(since).unwrap().to_zoned(TimeZone::system()) };
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let (title, retry) = late_said(&dose, &alone, since + 120, since, Some(Late::Retry));
         assert_eq!(title, say("dose-check-title", &[("dose", "Levothyroxine · 75 µg".to_string())]));
         assert!(retry.contains(&say("dose-doubt-late", &[("when", moment_said(since))])), "{retry}");
@@ -7973,7 +7983,7 @@ mod tests {
             heard: due - 3_600,
             ..Peer::default()
         };
-        let desk_knows = Knowledge { record_lost: None, peers: vec![phone.clone()] };
+        let desk_knows = Knowledge { record_lost: None, peers: vec![phone.clone()], ..Knowledge::default() };
         let nothing = DoseReminders::default();
         let opened = due - 30; // 07:59:30
         let mut acks = std::collections::BTreeMap::new();
@@ -8015,7 +8025,7 @@ mod tests {
         assert!(!first_here(false, false, due - 3_600, Some(due - 3_600), due, lead));
         // R3: a phone in the folder, counted or not (silent a while): quiet all the same, and its word asked (C1b).
         let silent_phone = Peer { seen: due - 30 * 86_400, said: Some(Said { exported: due - 30 * 86_400, ..phone.said.clone().unwrap() }), ..phone.clone() };
-        assert!(phone_alarms(&Knowledge { record_lost: None, peers: vec![silent_phone.clone()] }) && must_acknowledge(&Knowledge { record_lost: None, peers: vec![silent_phone] }).len() == 1);
+        assert!(phone_alarms(&Knowledge { record_lost: None, peers: vec![silent_phone.clone()], ..Knowledge::default() }) && must_acknowledge(&Knowledge { record_lost: None, peers: vec![silent_phone], ..Knowledge::default() }).len() == 1);
         // R5: the doses kept elsewhere a moment: nothing promised; back within the grace, tried again, the doubt first.
         assert_eq!(plan(Some(Tried { unshown: due + 5, ..Tried::default() }), true, true, due, due + 180, true), Plan::Late(Some(sioul_sync::notify::Late::Retry)));
         // R9: alone in the folder (no other device at all), started at 08:00:02: the first, plainly.
@@ -8052,25 +8062,25 @@ mod tests {
         // C1a: the laptop said off on the phone while asleep: the phone drops its word (it no longer counts it);
         // the laptop, woken, asks the word of the phone all the same: not the first.
         let off_there = phone(due - 3_600, false, false);
-        let knows = Knowledge { record_lost: None, peers: vec![off_there.clone()] };
+        let knows = Knowledge { record_lost: None, peers: vec![off_there.clone()], ..Knowledge::default() };
         assert!(!all_acknowledged(&knows, opened, &std::collections::BTreeMap::new(), due), "no word: not the first");
         // C1b, C1c: the phone silent eight days here, or said off here: its word asked all the same.
         for phone in [phone(due - 8 * 86_400, false, false), phone(due - 3_600, true, false)] {
             let fresh = due - phone.seen <= WORD_FRESH;
-            let knows = Knowledge { record_lost: None, peers: vec![phone] };
+            let knows = Knowledge { record_lost: None, peers: vec![phone], ..Knowledge::default() };
             assert_eq!(must_acknowledge(&knows).len(), 1);
             assert!(!all_acknowledged(&knows, opened, &std::collections::BTreeMap::new(), due));
             assert_eq!(all_acknowledged(&knows, opened, &acks(opened), due), fresh, "its word on this very opening, while it is heard here (N2)");
         }
         // Forgotten here, or stopped sharing: no word owed.
-        assert!(must_acknowledge(&Knowledge { record_lost: None, peers: vec![phone(due - 3_600, false, true)] }).is_empty());
+        assert!(must_acknowledge(&Knowledge { record_lost: None, peers: vec![phone(due - 3_600, false, true)], ..Knowledge::default() }).is_empty());
         let left = Peer { said: Some(Said { left: true, ..phone(due - 3_600, false, false).said.unwrap() }), ..phone(due - 3_600, false, false) };
-        assert!(must_acknowledge(&Knowledge { record_lost: None, peers: vec![left] }).is_empty());
+        assert!(must_acknowledge(&Knowledge { record_lost: None, peers: vec![left], ..Knowledge::default() }).is_empty());
         // An older or unknown device (no entry): its word never comes: never the first.
         let older = Peer { id: "old-id".into(), name: "FP5".into(), heard: due - 600, ..Peer::default() };
-        assert!(!all_acknowledged(&Knowledge { record_lost: None, peers: vec![older.clone()] }, opened, &acks(opened), due));
+        assert!(!all_acknowledged(&Knowledge { record_lost: None, peers: vec![older.clone()], ..Knowledge::default() }, opened, &acks(opened), due));
         // M1: a word naming another opening, later or impossible, says nothing.
-        let knows = Knowledge { record_lost: None, peers: vec![phone(due - 3_600, false, false)] };
+        let knows = Knowledge { record_lost: None, peers: vec![phone(due - 3_600, false, false)], ..Knowledge::default() };
         assert!(!all_acknowledged(&knows, opened, &acks(opened + 3_000), due));
         assert!(!all_acknowledged(&knows, opened, &acks(i64::MAX), due));
         // C1c: a laptop asleep (no tick for a while) opens anew at waking: the old word is for another opening.
@@ -8127,9 +8137,9 @@ mod tests {
         };
         let word = [("phone-id".to_string(), opened)].into_iter().collect::<std::collections::BTreeMap<String, i64>>();
         // Heard an hour ago: its word counts.
-        assert!(all_acknowledged(&Knowledge { record_lost: None, peers: vec![phone(due - 3_600)] }, opened, &word, due));
+        assert!(all_acknowledged(&Knowledge { record_lost: None, peers: vec![phone(due - 3_600)], ..Knowledge::default() }, opened, &word, due));
         // N1: last heard at 05:50, the desk offline since 06:00: not the first at 08:00, quiet then the doubt.
-        let n1 = Knowledge { record_lost: None, peers: vec![phone(due - 7_800)] };
+        let n1 = Knowledge { record_lost: None, peers: vec![phone(due - 7_800)], ..Knowledge::default() };
         assert!(!all_acknowledged(&n1, opened, &word, due));
         let acked = acked_after(Some((opened, opened + 180)), all_acknowledged(&n1, opened, &word, due), opened, due);
         assert_eq!(acked, None, "the old time forgotten with the word");
@@ -8137,7 +8147,7 @@ mod tests {
         assert!(!first);
         assert_eq!(plan(None, true, first, due, due + 5, true), Plan::Quiet(due + QUIET_AFTER));
         // N2: eight days of silence both ways: the same.
-        assert!(!all_acknowledged(&Knowledge { record_lost: None, peers: vec![phone(due - 8 * 86_400)] }, opened, &word, due));
+        assert!(!all_acknowledged(&Knowledge { record_lost: None, peers: vec![phone(due - 8 * 86_400)], ..Knowledge::default() }, opened, &word, due));
         // N3: the desk opened at 07:30, read on the phone at 07:32; at 08:00:05 the phone is served last night's entry.
         let mut kept = Peers::default();
         let desk_entry = |started: i64, closed: i64, working: bool| sioul_sync::devices::Entry { id: "desk-id".into(), name: "desk".into(), kind: sioul_sync::devices::COMPUTER.into(), started, closed, working, exported: started + 60, doses: true, ..sioul_sync::devices::Entry::default() };
@@ -8227,7 +8237,7 @@ mod tests {
         for h in 1..=6 {
             learn(&mut kept, &[], &[copy(if h % 2 == 1 { t0 - 600 } else { t0 + 3_000 }, true)], &none, t0 + 3_060 + h * 3_600);
         }
-        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
         let acks = [("phone-id".to_string(), opening)].into_iter().collect();
         let at = t0 + 3_060 + 6 * 3_600 + 60;
         assert!(!all_acknowledged(&knows, opening, &acks, at), "an older copy put back is no news of the phone");
@@ -8242,7 +8252,7 @@ mod tests {
         learn(&mut kept, &[], &[], &none, t0 + 3_600 * 8 + 120);
         assert!(acknowledgements("desk-id", &newest_of(&kept)).is_empty(), "a word no longer read says nothing");
         // A clock set back here: a `seen` in the future is no news of the phone.
-        let fresh = Knowledge { record_lost: None, peers: vec![Peer { seen: at + 3_600, ..knows.peers[0].clone() }] };
+        let fresh = Knowledge { record_lost: None, peers: vec![Peer { seen: at + 3_600, ..knows.peers[0].clone() }], ..Knowledge::default() };
         assert!(!all_acknowledged(&fresh, opening, &acks, at));
         // F1: the desk's entry from a clock a year ahead: no news, nothing kept; set right, counted again.
         let desk = |started: i64| sioul_sync::devices::Entry { id: "desk-id".into(), name: "desk".into(), kind: sioul_sync::devices::COMPUTER.into(), started, closed: started + 600, exported: started + 590, imported: started + 590, doses: true, ..sioul_sync::devices::Entry::default() };
@@ -8305,7 +8315,7 @@ mod tests {
         let seen = &kept.peers["phone-id"];
         assert!(seen.peer.set_aside && seen.entry.as_ref().is_some_and(|e| e.acked.get("desk-id") == Some(&opening)), "the 06:30 copy kept, its word in it");
         assert!(word_here(&kept).is_empty(), "a phone whose copy read now is set aside gives no word");
-        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
         let at = due - 30;
         assert!(!all_acknowledged(&knows, opening, &word_here(&kept), at));
         let acked = acked_after(Some((opening, opening + 180)), all_acknowledged(&knows, opening, &word_here(&kept), at), opening, at);
@@ -8404,7 +8414,7 @@ mod tests {
             acked: acked.map(|opening| [("desk-id".to_string(), opening)].into_iter().collect()).unwrap_or_default(),
             ..Entry::default()
         };
-        let knows = |kept: &Peers| Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+        let knows = |kept: &Peers| Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
         let learned = |kept: &mut Peers, entries: &[Entry], now: i64| {
             learn(kept, &[], entries, &none, now);
             let replaced = replacements(kept, entries, &Entry::default());
@@ -8519,7 +8529,7 @@ mod tests {
         assert_eq!(why_in(&doubts, &english), words);
         assert!(!why_in(&doubts, &french).contains("plus ancien"));
         // The alarm's notice: the reason said once.
-        let knows = Knowledge { record_lost: None, peers: vec![peer.clone()] };
+        let knows = Knowledge { record_lost: None, peers: vec![peer.clone()], ..Knowledge::default() };
         let first = elsewhere_said(&e, due, tr());
         assert_eq!(doubt_unread_with(&knows, due, due, due + 600, None, Some(&first)), say("dose-doubt", &[("why", first.clone())]));
         // The phone's word stays on last night's opening: the desk, opened anew, is never the first.
@@ -8567,7 +8577,7 @@ mod tests {
             }
         }
         assert_eq!(word_until, due - 3_540, "the word stood until 07:01, gone from 07:11");
-        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+        let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
         let at = due - 30;
         let acks = acknowledgements("desk-id", &newest_of(&kept));
         let acked = acked_after(Some((opening, opening + 180)), all_acknowledged(&knows, opening, &acks, at), opening, at);
@@ -8604,10 +8614,10 @@ mod tests {
             let mut acked = None;
             for real in (due - 3_480..due).step_by(600) {
                 learn(&mut kept, &[], &[sioul_sync::devices::chosen(folder.clone(), copy(real, Some(opening)))], &none, real + 60);
-                let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+                let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
                 acked = acked_after(acked, all_acknowledged(&knows, opening, &acknowledgements("desk-id", &newest_of(&kept)), real + 60), opening, real + 60);
             }
-            let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect() };
+            let knows = Knowledge { record_lost: None, peers: kept.peers.values().map(|s| s.peer.clone()).collect(), ..Knowledge::default() };
             (acked, first_here(false, true, opening, acked.map(|(_, at)| at), due, word_lead(&knows)))
         };
         let (acked, first) = run(&copy(due - 5_400, Some(before)));
@@ -8641,7 +8651,7 @@ mod tests {
             wake: Some(30),
             ..Peer::default()
         };
-        let knowledge = Knowledge { record_lost: None, peers: vec![phone] };
+        let knowledge = Knowledge { record_lost: None, peers: vec![phone], ..Knowledge::default() };
         assert!(doubt_of(&knowledge, due, due, woke + 30).is_empty(), "counted from the dose's time, the phone would be known by its alarm long rung");
         assert!(!doubt_of(&knowledge, due, since, woke + 30).is_empty(), "counted from waking: the phone may have been picked up to mark it");
         assert!(doubt_of(&knowledge, due, since, woke + 30 + sioul_core::health::SKEW).is_empty(), "known once the news of an opening had the time to come");
@@ -8664,7 +8674,7 @@ mod tests {
         let at = |text: &str| text.parse::<Zoned>().unwrap();
         let key = |id: &str, when: &str| format!("{id}@{}", at(when).timestamp().as_second());
         let (a, b) = (key("demo-a", "2026-10-06T08:00[Europe/Paris]"), key("demo-b", "2026-10-06T07:00[Europe/Paris]"));
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let noon = at("2026-10-06T12:00[Europe/Paris]");
         let mut state = HealthState::default();
         let sent = at("2026-10-06T08:00:02[Europe/Paris]").timestamp().as_second();
@@ -8747,7 +8757,7 @@ mod tests {
         let at = |text: &str| text.parse::<Zoned>().unwrap();
         let s = |text: &str| at(text).timestamp().as_second();
         let now = at("2026-10-06T13:00[Europe/Paris]");
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let mut state = HealthState::default();
         let doses = doses_for_card(&health, &state, &DoseRecords::default(), true, &alone, &now);
         // 12:30 due and not marked; 20:00 to come; tomorrow's not given.
@@ -8760,14 +8770,14 @@ mod tests {
         assert_eq!(doses_for_card(&health, &state, &DoseRecords::default(), true, &alone, &now).len(), 1);
         // The laptop heard in full at 12:58: known until five minutes after, then not.
         let heard = s("2026-10-06T12:58[Europe/Paris]");
-        let laptop = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }] };
+        let laptop = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: heard, closed: false, delay: Some(30), broken: None, heard, ..Peer::default() }], ..Knowledge::default() };
         let fresh = doses_for_card(&health, &HealthState::default(), &DoseRecords::default(), true, &laptop, &now);
         assert_eq!(fresh[0].known_until, heard + 5 * 60 + 1);
         // 20:00, still to come: what the laptop marks by then is not here now; not known from its time on.
         assert_eq!(fresh[1].known_until, 0);
         // Heard before the dose was due: not known at all.
         let noon = s("2026-10-06T12:00[Europe/Paris]");
-        let old = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: noon, closed: false, delay: Some(30), broken: None, heard: noon, ..Peer::default() }] };
+        let old = Knowledge { record_lost: None, peers: vec![Peer { name: "laptop".into(), known_until: noon, closed: false, delay: Some(30), broken: None, heard: noon, ..Peer::default() }], ..Knowledge::default() };
         assert_eq!(doses_for_card(&health, &HealthState::default(), &DoseRecords::default(), true, &old, &now)[0].known_until, 0);
         // A record that does not read: every dose not known, none left out.
         let unread = doses_for_card(&health, &HealthState::default(), &DoseRecords::default(), false, &alone, &now);
@@ -8811,7 +8821,7 @@ mod tests {
         let now = "2026-10-06T13:00[Europe/Paris]".parse::<Zoned>().unwrap();
         let said = sioul_core::health::Said { started: s("2026-10-06T08:00[Europe/Paris]"), closed: s("2026-10-06T12:00[Europe/Paris]"), working: false, exported: s("2026-10-06T12:00[Europe/Paris]"), doses: true, ..Default::default() };
         let desk = Peer { id: "desk-id".into(), name: "desk".into(), said: Some(said), complete: true, seen: s("2026-10-06T12:01[Europe/Paris]"), heard: s("2026-10-06T12:00[Europe/Paris]"), wake: Some(120), ..Peer::default() };
-        let knowledge = Knowledge { record_lost: None, peers: vec![desk] };
+        let knowledge = Knowledge { record_lost: None, peers: vec![desk], ..Knowledge::default() };
         let doses = doses_for_card(&health, &HealthState::default(), &DoseRecords::default(), true, &knowledge, &now);
         let (eight, midnight) = (s("2026-10-06T20:00[Europe/Paris]"), s("2026-10-07T00:00[Europe/Paris]"));
         let pieces: Vec<(&str, i64, i64, i64)> = doses.iter().map(|d| (d.time.as_str(), d.at, d.until, d.known_until)).collect();
@@ -9022,7 +9032,7 @@ mod tests {
         state.taken.insert(eight.clone(), s("2026-10-06T08:02[Europe/Paris]"));
         state.not_taken.insert(eight.clone(), s("2026-10-06T08:10[Europe/Paris]"));
         let shown = |knowledge: &Knowledge| serde_json::to_value(porch_doses(&health, &state, &records, &DoseReminders::default(), "desk-id", knowledge, &noon, false, true, &english)).unwrap();
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let view = shown(&alone);
         let due = view["due"].as_array().unwrap();
         assert_eq!(due.len(), 2, "{view}");
@@ -9032,7 +9042,7 @@ mod tests {
         assert_eq!((due[1]["doubt"].as_str(), due[1]["choose"].as_bool()), (Some(""), Some(false)));
         // The phone in use, its last export at 11:45, before the 12:00 dose: named, and "This device is off" offered.
         let phone = Peer { id: "phone-id".into(), name: "FP3".into(), said: Some(Said { started: s("2026-10-06T07:00[Europe/Paris]"), working: true, exported: s("2026-10-06T11:45[Europe/Paris]"), doses: true, phone: true, ..Said::default() }), complete: true, seen: s("2026-10-06T11:45:30[Europe/Paris]"), heard: s("2026-10-06T11:45[Europe/Paris]"), ..Peer::default() };
-        let view = shown(&Knowledge { record_lost: None, peers: vec![phone.clone()] });
+        let view = shown(&Knowledge { record_lost: None, peers: vec![phone.clone()], ..Knowledge::default() });
         let row = &view["due"][1];
         let doubt = row["doubt"].as_str().unwrap();
         assert!(doubt.starts_with("Sioul can't tell whether it was taken: the phone was in use and last shared ") && doubt.ends_with(". Check before taking it."), "{doubt}");
@@ -9040,11 +9050,11 @@ mod tests {
         assert_eq!(row["doubt_off"], serde_json::json!([{ "id": "phone-id", "label": "This device is off" }]));
         // Closed cleanly at 11:50, after its last export, read in full: known; nothing to say off.
         let closed = Peer { said: Some(Said { started: s("2026-10-06T07:00[Europe/Paris]"), closed: s("2026-10-06T11:50[Europe/Paris]"), exported: s("2026-10-06T11:49[Europe/Paris]"), doses: true, phone: true, ..Said::default() }), ..phone.clone() };
-        let view = shown(&Knowledge { record_lost: None, peers: vec![closed] });
+        let view = shown(&Knowledge { record_lost: None, peers: vec![closed], ..Knowledge::default() });
         assert_eq!((view["due"][1]["doubt"].as_str(), view["due"][1]["doubt_off"].as_array().map(Vec::len)), (Some(""), Some(0)));
         // You said it is off: not counted, the dose shown due, never answered for you.
         let off = Peer { off: true, ..phone };
-        let view = shown(&Knowledge { record_lost: None, peers: vec![off] });
+        let view = shown(&Knowledge { record_lost: None, peers: vec![off], ..Knowledge::default() });
         assert_eq!((view["due"][1]["doubt"].as_str(), view["due"].as_array().map(Vec::len)), (Some(""), Some(2)));
         // The same answers in the records only, their marks not here yet: the 08:00 dose once, to choose.
         let view = serde_json::to_value(porch_doses(&health, &HealthState::default(), &records, &DoseReminders::default(), "desk-id", &alone, &noon, false, true, &english)).unwrap();
@@ -9409,7 +9419,7 @@ mod tests {
         let today = jiff::civil::date(2026, 10, 5);
         let at = |h: i8, m: i8, s: i8| today.at(h, m, s, 0).to_zoned(zone.clone()).unwrap();
         let health: Health = toml::from_str("[[medicine]]\nid = \"lumiel\"\nname = \"Lumiel\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
-        let reads = |state: HealthState, lost: Option<i64>| Reads { known: Some((health.clone(), false)), state, records: DoseRecords::default(), knowledge: Knowledge { record_lost: lost, peers: Vec::new() }, told: DoseReminders::default() };
+        let reads = |state: HealthState, lost: Option<i64>| Reads { known: Some((health.clone(), false)), state, records: DoseRecords::default(), knowledge: Knowledge { record_lost: lost, peers: Vec::new(), ..Knowledge::default() }, told: DoseReminders::default() };
         // Read at 07:59:50, for the 08:00 dose.
         let read = at(7, 59, 50);
         let rows = doses_today(&reads(HealthState::default(), None), &read);
@@ -9473,7 +9483,7 @@ mod tests {
         let at = |h: i8, m: i8| today.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
         let health: Health = toml::from_str("[[medicine]]\nid = \"thyro\"\nname = \"Thyrolan\"\ngeneric = \"levothyroxine\"\nstrength = \"75 µg\"\ndose = \"1 tablet\"\nuntil = \"2026-10-26\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\", \"20:00\"]\n\n[[medicine]]\nid = \"iron\"\nname = \"Iron\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
         let known = (health.clone(), false);
-        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let now = at(9, 0);
         let morning = health.doses(&at(0, 0), &at(23, 59)).into_iter().find(|d| d.name == "Thyrolan" && d.at.hour() == 8).unwrap().key;
         let mut state = HealthState::default();
@@ -9638,7 +9648,7 @@ mod tests {
         sioul_core::config::stand_ins_only();
         let needs = Needs { meals_on: true, naps_on: true, sleep_on: true, ..Needs::default() };
         let health = Health { needs, ..Health::default() };
-        let knowledge = Knowledge { record_lost: None, peers: Vec::new() };
+        let knowledge = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let mut days = Days::default();
         days.change(jiff::civil::date(2026, 10, 6), "sleep", |b| b.up = "12:15".into());
         let now: Zoned = "2026-10-07T12:20[Europe/Paris]".parse().unwrap();
@@ -9654,7 +9664,7 @@ mod tests {
         let mut needs = Needs { sleep_on: true, ..Needs::default() };
         (needs.sleep.bed, needs.sleep.wake, needs.sleep.alarm) = ("00:00".into(), "07:30".into(), [true, true, true, true, true, false, false]);
         let health = Health { needs: needs.clone(), ..Health::default() };
-        let knowledge = Knowledge { record_lost: None, peers: Vec::new() };
+        let knowledge = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let (wednesday, thursday) = (jiff::civil::date(2026, 10, 7), jiff::civil::date(2026, 10, 8));
         let view = |date: Date, tonight: bool, now: &Zoned| day_view(&health, &HealthState::default(), &DoseRecords::default(), &knowledge, &Days::default(), &Around { events: &[], held: &Vec::new, tonight }, date, now);
         let night = |view: &DayView| view.items.iter().filter(|i| i.kind == "sleep").map(|i| (i.date.clone(), i.from.clone(), i.to.clone(), i.past, i.alarm.clone())).collect::<Vec<_>>();
@@ -9720,7 +9730,7 @@ mod tests {
         let mut needs = Needs { sleep_on: true, naps_on: true, meals_on: true, ..Needs::default() };
         needs.sleep.alarm = [true, true, true, true, true, false, false];
         let health = Health { needs, ..Health::default() };
-        let knowledge = Knowledge { record_lost: None, peers: Vec::new() };
+        let knowledge = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let friday = jiff::civil::date(2026, 10, 9);
         let now: Zoned = "2026-10-09T09:00[Europe/Paris]".parse().unwrap();
         let rows = |days: &Days| {
@@ -9884,7 +9894,14 @@ mod tests {
         assert!(log.contains("sioul_core::health::doubt_lines(") && log.contains("eprintln!(\"sioul-doubt: {surface} {line}\")"), "{log}");
         assert!(log.contains("Timestamp::now()"), "only what is said now");
         // A made-up time, far from now: nothing is logged, nothing panics.
-        let knows = Knowledge { record_lost: Some(5), peers: Vec::new() };
+        let knows = Knowledge { record_lost: Some(5), peers: Vec::new(), ..Knowledge::default() };
         log_doubts("view", &[Doubt::Record { since: 5 }], &knows, 10);
+        assert!(knows.logged.lock().unwrap().is_empty(), "nothing logged for a made-up time");
+        // Now: one line for two doses saying the same doubt in one reading, another surface's apart.
+        let now = Timestamp::now().as_second();
+        log_doubts("view", &[Doubt::Record { since: now - 60 }], &knows, now);
+        log_doubts("view", &[Doubt::Record { since: now - 60 }], &knows, now);
+        log_doubts("reminder", &[Doubt::Record { since: now - 60 }], &knows, now);
+        assert_eq!(knows.logged.lock().unwrap().len(), 2, "once a surface and a reading");
     }
 }
