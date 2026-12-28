@@ -7162,7 +7162,9 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
         // put back over a newer memory restates `#topic` as 3): never passed through
         // as the same entry, which would write it whole over every change since;
         // translated as the whole list it is, from the last format that sends it
-        // whole, its floor applying (review 60 R60-1, R60-7).
+        // whole, its floor applying (review 60 R60-1, R60-7). Every caller relabels
+        // first (the records, what waited, `pending`, the own records): this guard
+        // is the last defence, for a caller that forgets (review 95 R95-2).
         let f = match mislabelled(stores, key, f, value.as_deref()) {
             Some(Some(whole)) => whole,
             Some(None) => continue,
@@ -7469,11 +7471,17 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         // restated in the format before after the switch (`Memory::restated_wholes`).
         // Only at the step from format 2 (the topics, availabilities and times for
         // you): restating exists for a store joining later that must learn what a
-        // list a Sioul noting no lists (0.5.4) took out. Every Sioul that reads
-        // format 3 notes its lists, the rotations a whole list took out go out as
-        // take-outs of their own (`taken_out`), and the only reader of a restated
-        // whole rotations' list would be a 0.6.0 holding the settings, which would
-        // write it over its file and over the change it holds (review F4, F-5).
+        // list a Sioul noting no lists (0.5.4) took out. Not the rotations at the
+        // step from 3: the only reader of a restated whole rotations' list would be
+        // a 0.6.0 holding the settings, which would write it over its file and over
+        // the change it holds (review F4, F-5). A Sioul of 0.6.1 at format 3 notes
+        // the rotations' lists (`note_whole_lists`), and what they took out goes out
+        // as take-outs of their own at the step (`taken_out`); 0.6.0 does not note
+        // them (its chain ends at 3). So a rotation deleted while every device ran
+        // 0.6.0 is known after the step only from old whole-list records: once
+        // those are gone, a stale copy (a settings part off since, a forgotten
+        // device with the last word) can bring it back. A known limit (review 95
+        // R95-1, docs/database.md « Known limits »).
         for (name, path, _, before, after) in files.iter().filter(|_| from == 2) {
             let Ok(text) = crate::files::read_to_string(path) else { continue };
             let Ok(then) = toml_entries(&text, before) else { continue };
@@ -8827,10 +8835,13 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Nor one for a store that left (`RETIRED`), which an older device may still send.
     // Nor one for a setting this device keeps as its own, which an older device may still send (`local_now`).
     let off = |key: &str| retired(key) || (locate(stores, file_of(key)).is_none() && known_part(file_of(key)).is_some()) || local_now(stores, key);
-    // A change that failed to write and named a whole list this device's rules
-    // divide (a device updated from a build that wrote a mislabelled one
-    // there): translated below, never written whole (review 60 R60-1).
-    let (pending_whole, pending): (Vec<_>, Vec<_>) = std::mem::take(&mut memory.pending).into_iter().partition(|(key, _)| stale_whole(stores, key));
+    // A change that failed to write and that its format here cannot name (a
+    // device updated from a build that let it through): a whole list this
+    // device's rules divide, translated below, never written whole (review 60
+    // R60-1); an element of a list they send whole, passed over, never failing
+    // the file's write at every exchange (review 95 R95-4). A value at a keyed
+    // place that is no list (a hand edit) is left to be written as before.
+    let (pending_whole, pending): (Vec<_>, Vec<_>) = std::mem::take(&mut memory.pending).into_iter().partition(|(key, (value, _, _))| mislabelled(originals, key, named_key(&memory, key), value.as_deref()).is_some());
     let mut winners: BTreeMap<String, (Option<String>, u64, String)> = pending
         .into_iter()
         .filter(|(key, (_, c, w))| !off(key) && newer(*c, w, memory.entries.get(key).map(|k| (k.c, k.w.as_str()))))
