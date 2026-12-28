@@ -94,14 +94,16 @@ From `Stopped::keep`: `map_err` turns the system's error into Sioul's, and `?` r
 ```rust
 let fail = |e: std::io::Error| format!("{}: {e}", path.display());
 if let Some(parent) = path.parent() {
-    std::fs::create_dir_all(parent).map_err(fail)?;
+    crate::files::create_dir_all(parent).map_err(fail)?;
 }
 ```
+
+(`crate::files` is the sealed store's door, which every file call of Sioul's goes through instead of `std::fs`: [store.md](store.md), "Paths".)
 
 The same with an `Option`, in `crates/sioul-app/src/lib.rs`, where any step that finds nothing ends the function with `None`:
 
 ```rust
-let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+let stat = crate::files::read_to_string("/proc/self/stat").ok()?;
 // The fields after the program's name, which ends at the last ")": the
 // 22nd, when the process started, in hundredths of a second since boot.
 let started: f64 = stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()?;

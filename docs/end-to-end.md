@@ -43,19 +43,20 @@ pub struct Stopped {
         let stopped = Stopped { text: text.trim().to_string(), at, task: task.to_string() };
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(fail)?;
+            crate::files::create_dir_all(parent).map_err(fail)?;
         }
         if stopped.text.is_empty() {
-            return match std::fs::remove_file(path) {
+            return match crate::files::remove_file(path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(e)),
                 _ => Ok(()),
             };
         }
-        crate::filelock::with_lock(path, || std::fs::write(path, toml::to_string(&stopped).map_err(|e| e.to_string())?).map_err(fail))
+        // Written beside, then renamed: the sharing never reads it empty (it reads without the lock).
+        crate::filelock::with_lock(path, || crate::filelock::replace(path, toml::to_string(&stopped).map_err(|e| e.to_string())?.as_bytes()).map_err(fail))
     }
     ```
 
-    The write is locked (`filelock::with_lock`) because the window is not the only writer: the sharing writes the same file when another device changed it.
+    Every file call goes through `sioul_core::files`, the sealed store's door, never `std::fs` ([store.md](store.md), "Paths"; `tools/check-store-door.py` fails on a call around it). The write is locked (`filelock::with_lock`) because the window is not the only writer: the sharing writes the same file when another device changed it; and it is written beside, then renamed (`filelock::replace`), because the sharing reads it without the lock.
 
 - **Paths are arguments**, never read from inside: the tests give a temporary folder, the window gives `default_path()`.
 
