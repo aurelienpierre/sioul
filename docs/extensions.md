@@ -51,7 +51,7 @@ From the module `sioul`. A module imports all of them whatever it calls (its sha
 | `hide` | `{"values": ["…"]}` | `{"hidden": 1}` |
 | `random` | `{"bytes": 32}` (1 to 64; 32 when absent) | `{"random": "<URL-safe base64, no padding>"}` |
 | `web` | `{"method": "GET", "url": "https://…", "headers": [["Accept", "application/json"]], "body": "…", "binary": false}` | `{"status": 200, "headers": [["content-type", "…"]], "body": "…"}`, and `"body_base64": "…"` when the ask says `"binary": true` |
-| `secret` | `{"get": true}`, `{"keep": "…"}` or `{"forget": true}` | `{"secret": "…"}` or `{"secret": null}`, `{"kept": true}`, `{"forgotten": true}` |
+| `secret` | `{"get": true}`, `{"keep": "…"}` or `{"forget": true}`; `{"keep_key": "<PEM>"}` or `{"sign": "…"}` (its signing key, below) | `{"secret": "…"}` or `{"secret": null}`, `{"kept": true}`, `{"forgotten": true}`; `{"signature": "…"}` or `{"signature": null}` |
 | `sign_in` | `{"open": "https://…", "watch": "scheme://prefix"}` | `{"returned": "scheme://prefix?…"}` or `{"cancelled": true}` |
 
 ### The time and the log
@@ -78,6 +78,14 @@ From the module `sioul`. A module imports all of them whatever it calls (its sha
 ### Its own secret
 
 One entry in the system keyring (the Secret Service, Windows' Credential Manager, Apple's Keychain, Android's KeyStore), named `extension <id>`: only the extension of that id reads it, since Sioul names the entry from the manifest, never from the extension. 2400 bytes at most, kept as bytes (its UTF-8 as it is), which every system's entry holds, Windows' included. A longer secret is refused whole, never cut, and a line of Sioul's in the log says so. It is never written in a file or a log. Removing the extension forgets it: Remove first marks the extension as leaving in this device's record, so that a call under way, in this process or the phone's other one, ends at its next ask or slice of computation without keeping anything (`keep` is refused once the mark is read, and the mark is read at least once a second); it closes the extension's sign-in page, waits for the call's lock (45 seconds at most), then forgets the entry, takes out the extension's file and its log, and the record goes. While the keyring refuses (a keyring locked), the record stays, marked and out of the page, and the entry is tried again at the window's first minute and every six hours after, never more often: a locked keyring may ask for its password.
+
+### Its signing key
+
+Added 28 December 2026 (version 1, additive: a Sioul before it answers `{"refused": "form"}`). Some services sign each request with the person's own application's key (a bank's API through a licensed account-information provider: a JSON Web Token signed RS256). The key never stays with the extension (`sioul_sync::extensions::signing`):
+
+- `{"keep_key": "<PEM>"}`, during any call of an extension that keeps a sign-in (as `keep`): an RSA private key in PEM, PKCS#8 (`BEGIN PRIVATE KEY`) or PKCS#1 (`BEGIN RSA PRIVATE KEY`), of 2048 to 4096 bits, as the person pasted it into Sioul's form (a `token` field). Sioul reads it, keeps its PKCS#8 bytes in a keyring entry of its own, `extension <id> key`, beside the secret, and answers `{"kept": true}`; a key that does not read, or of another size, is refused `form`, one too large for a keyring entry `size`. The PEM is hidden from the log at once.
+- `{"sign": "<text>"}`: the text signed with that key, RSASSA-PKCS1-v1_5 with SHA-256, each signature checked with the public key before it is given, in URL-safe base64 without padding (`{"signature": "…"}`): a JSON Web Token's `<header>.<claims>`, 8 KiB at most. With no key kept on this device, `{"signature": null}`. The signature is hidden from the log, as a token is.
+- The key is never read back: no ask gives it. `forget`, a sign-in's end and Remove forget it with the secret.
 
 ### A sign-in
 

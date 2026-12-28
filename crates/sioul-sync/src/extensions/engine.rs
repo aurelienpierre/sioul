@@ -258,6 +258,18 @@ pub trait Services {
     fn secret(&mut self) -> Result<Option<String>, &'static str>;
     fn keep_secret(&mut self, secret: &str) -> Result<(), &'static str>;
     fn forget_secret(&mut self) -> Result<(), &'static str>;
+    /// The extension's signing key, its PKCS#8 bytes, as kept in its own
+    /// keyring entry (`signing`; `sioul_core::extensions::key_name`); none
+    /// kept here. A stand-in that keeps none refuses.
+    fn key(&mut self) -> Result<Option<Vec<u8>>, &'static str> {
+        Err("not-now")
+    }
+    fn keep_key(&mut self, _der: &[u8]) -> Result<(), &'static str> {
+        Err("not-now")
+    }
+    fn forget_key(&mut self) -> Result<(), &'static str> {
+        Ok(())
+    }
     /// The sign-in page shown (`host` named above it), `wait` at most: the
     /// address it returned to, which begins with `watch`; none when the person closed it.
     fn sign_in(&mut self, open: &str, watch: &str, host: &str, wait: Duration) -> Result<Option<String>, &'static str>;
@@ -723,12 +735,61 @@ fn secret_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
         };
     }
     if ask["forget"] == true {
-        return match visit.services.forget_secret() {
+        return match visit.services.forget_secret().and_then(|()| visit.services.forget_key()) {
             Ok(()) => {
                 visit.said("keyring: its entry forgotten".into());
                 json!({ "forgotten": true })
             }
             Err(why) => failed(visit, "forgetting its entry", why),
+        };
+    }
+    // The person's own application's signing key (28 December 2026, `signing`): read once from
+    // the sign-in's form, kept as its PKCS#8 bytes in an entry of its own, never handed back;
+    // the extension asks Sioul to sign with it (RS256). Only while it may keep a secret (above).
+    if let Some(pem) = ask["keep_key"].as_str() {
+        visit.hide_json(pem);
+        let der = match super::signing::key_der(pem) {
+            Ok(der) => der,
+            Err(why) => {
+                visit.said(format!("refused a signing key: {why}"));
+                return refused("form");
+            }
+        };
+        if der.len() > sioul_core::extensions::SECRET_BYTES {
+            visit.said(format!("refused a signing key of {} bytes: a keyring entry holds {} on every system", der.len(), sioul_core::extensions::SECRET_BYTES));
+            return refused("size");
+        }
+        return match visit.services.keep_key(&der) {
+            Ok(()) => {
+                visit.said(format!("keyring: its signing key kept ({} bytes)", der.len()));
+                json!({ "kept": true })
+            }
+            Err(why) => failed(visit, "keeping its signing key", why),
+        };
+    }
+    if let Some(input) = ask["sign"].as_str() {
+        if input.len() > super::signing::MOST_SIGNED {
+            return refused("size");
+        }
+        let der = match visit.services.key() {
+            Ok(Some(der)) => der,
+            Ok(None) => {
+                visit.said("keyring: no signing key kept for it on this device".into());
+                return json!({ "signature": null });
+            }
+            Err(why) => return failed(visit, "reading its signing key", why),
+        };
+        return match super::signing::sign(&der, input.as_bytes()) {
+            Ok(signature) => {
+                // A signed token is as good as a password while it lasts: never in the log.
+                visit.hide_json(&signature);
+                visit.said("a request signed with its signing key (RS256)".into());
+                json!({ "signature": signature })
+            }
+            Err(why) => {
+                visit.said(format!("its signing key did not sign: {why}"));
+                refused("form")
+            }
         };
     }
     refused("form")

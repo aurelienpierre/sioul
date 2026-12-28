@@ -68,6 +68,13 @@ pub fn secret_name(id: &str) -> String {
     format!("extension {id}")
 }
 
+/// The keyring entry of an extension's signing key (the person's own
+/// application's RSA key, `sioul_sync::extensions::signing`): named from its
+/// id, as its secret is, and never handed back to the extension.
+pub fn key_name(id: &str) -> String {
+    format!("extension {id} key")
+}
+
 /// The domain of the UIDs Sioul gives the events an extension brings (`event_uid`).
 pub const UID_DOMAIN: &str = "extensions.sioul";
 

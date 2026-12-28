@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 struct Stand {
     asked: Vec<WebRequest>,
     secret: Option<String>,
+    /// The signing key's own entry (`signing`), its PKCS#8 bytes.
+    key: Option<Vec<u8>>,
     returned: Option<String>,
     pages: Vec<String>,
     removed_after: Option<usize>,
@@ -58,6 +60,17 @@ impl Services for Stand {
     }
     fn forget_secret(&mut self) -> Result<(), &'static str> {
         self.secret = None;
+        Ok(())
+    }
+    fn key(&mut self) -> Result<Option<Vec<u8>>, &'static str> {
+        Ok(self.key.clone())
+    }
+    fn keep_key(&mut self, der: &[u8]) -> Result<(), &'static str> {
+        self.key = Some(der.to_vec());
+        Ok(())
+    }
+    fn forget_key(&mut self) -> Result<(), &'static str> {
+        self.key = None;
         Ok(())
     }
     fn sign_in(&mut self, open: &str, _: &str, host: &str, _: Duration) -> Result<Option<String>, &'static str> {
@@ -379,6 +392,53 @@ fn a_sign_in_may_return_to_an_https_page_of_another_host() {
         assert!(outcome.reply.unwrap().starts_with(r#"{"refused""#), "{watch}");
         assert!(stand.pages.is_empty(), "{watch}");
     }
+}
+
+/// The person's own application's signing key (`signing`): handed once
+/// through `secret`'s `keep_key`, kept apart from the secret as PKCS#8 bytes,
+/// never handed back; `sign` gives an RS256 signature that the log never
+/// shows, nor the key; with no key kept, none; `forget` forgets it too; an
+/// extension that keeps no sign-in may not keep one.
+#[test]
+fn a_signing_key_is_kept_apart_and_signs_what_it_is_asked() {
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token] };
+    let pem = super::signing::stand_in_pem();
+    let keep = serde_json::json!({ "keep_key": pem }).to_string();
+    let sign = r#"{"sign":"eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0"}"#;
+    let body = "(drop (call $secret (i32.const $at_0) (i32.const $len_0)))
+    (local.set $n (call $secret (i32.const $at_1) (i32.const $len_1)))
+    (call $answer (i32.const 49152))
+    (call $reply (i32.const 49152) (local.get $n))
+    i32.const 0";
+    let file = module(&["secret", "answer", "reply"], &[keep.as_str(), sign], body);
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    let reply: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
+    let signature = reply["signature"].as_str().unwrap().to_string();
+    assert_eq!(signature.len(), 342, "256 bytes in URL-safe base64 without padding");
+    let der = stand.key.clone().unwrap();
+    assert_eq!(super::signing::sign(&der, b"eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0").unwrap(), signature);
+    assert!(stand.secret.is_none(), "the key is never the secret");
+    let log = outcome.log.join("\n");
+    assert!(log.contains("signing key kept") && log.contains("signed with its signing key"), "{log}");
+    assert!(!log.contains(&signature) && !log.contains("PRIVATE KEY"), "{log}");
+    // With no key kept: no signature, nothing refused.
+    let file = module(&["secret", "answer", "reply"], &[sign], &echo("secret"));
+    let (outcome, _) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &Limits::default(), false);
+    assert_eq!(outcome.reply.unwrap(), r#"{"signature":null}"#);
+    // Forgotten with the secret.
+    let file = module(&["secret", "answer", "reply"], &[r#"{"forget":true}"#], &echo("secret"));
+    let (_, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand { key: Some(der), ..Stand::default() }, &Limits::default(), false);
+    assert!(stand.key.is_none());
+    // Not a key: refused, nothing kept.
+    let file = module(&["secret", "answer", "reply"], &[r#"{"keep_key":"not a key"}"#], &echo("secret"));
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"form"}"#);
+    assert!(stand.key.is_none());
+    // An extension that keeps no sign-in keeps no key either.
+    let file = module(&["secret", "answer", "reply"], &[keep.as_str()], &echo("secret"));
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::SignIn { choice: None, credentials: &[] }, false), Stand::default(), &Limits::default(), true);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"not-now"}"#);
+    assert!(stand.key.is_none());
 }
 
 /// A credentials sign-in: Sioul's form collected the fields and they travel
