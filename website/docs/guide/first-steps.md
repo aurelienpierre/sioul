@@ -48,6 +48,7 @@ Everything works from the keyboard, and each key means one thing everywhere. No 
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
 | ++ctrl+z++ | Undo: a field's own typing while a field has the keyboard, else the status line's last act |
 | ++f5++ | Refresh everything |
+| ++f7++ | The [assistant](assistant.md), once a key is given on this device |
 | ++f8++ | The card **Now**, the keyboard on its first line; pressed again, it closes |
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |

@@ -214,8 +214,8 @@ msgstr "Puis **Serveur et dossiers**, replié : le serveur, le nom sous lequel
 
 #. paragraph
 #: docs/guide/accounts.md:71
-msgid "Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it."
-msgstr "Sous les fiches, dès qu’une adresse laisse l’IA la lire d’abord, **Clé de l’API d’Anthropic** prend la clé du service d’Anthropic, utilisée seulement par ces adresses : collez-la et choisissez **Garder**. Elle est gardée dans le trousseau de votre système, jamais dans un fichier ; **Oublier la clé** la retire."
+msgid "**AI providers**, below the cards: a row for Anthropic and one for OpenAI, each a key to paste, kept in this device's keyring, never in a file, with **From Bitwarden…** under it and **Forget the key**; saving one asks the provider's list of models once, then says \"Key accepted\", or why not. The [assistant](assistant.md) uses them, and an address that lets the AI read it first uses Anthropic's. A key stays on its device: give it on each one."
+msgstr "**Fournisseurs d’IA**, sous les cartes : une ligne pour Anthropic et une pour OpenAI, chacune une clé à coller, gardée dans le trousseau de cet appareil, jamais dans un fichier, avec **Depuis Bitwarden…** dessous et **Oublier la clé** ; en enregistrer une demande une fois au fournisseur sa liste de modèles, puis dit « Clé acceptée », ou pourquoi non. L’[assistant](assistant.md) s’en sert, et une adresse qui laisse l’IA la lire d’abord se sert de celle d’Anthropic. Une clé reste sur son appareil : donnez-la sur chacun."
 
 #. heading
 #: docs/guide/accounts.md:73
@@ -1078,6 +1078,9 @@ msgstr "**GnuPG** : son service de cartes à puce garde la clé pour lui aprè
 #: docs/guide/accounts.md:286
 msgid "**Bitwarden from this page**: the vault opens as from the Sites page. On a computer, the window holds the sites' web profile and Bitwarden's own page that asks a security key, unseen, made the first time one is needed, for the dialogs of both pages; on Android, which has no web engine for it, the master password and a second step other than a key. How the vault is read: [Sites, for technical readers](sites.md#for-technical-readers)."
 msgstr "**Bitwarden depuis cette page** : le coffre s’ouvre comme depuis la page Sites. Sur un ordinateur, la fenêtre tient le profil web des sites et la page de Bitwarden elle-même qui demande une clé de sécurité, invisible, faits la première fois qu’il en faut un, pour les boîtes de dialogue des deux pages ; sur Android, qui n’a pas de moteur web pour cela, le mot de passe principal et une deuxième étape autre qu’une clé. Comment le coffre est lu : [Sites, côté technique](sites.md#for-technical-readers)."
+
+#~ msgid "Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it."
+#~ msgstr "Sous les fiches, dès qu’une adresse laisse l’IA la lire d’abord, **Clé de l’API d’Anthropic** prend la clé du service d’Anthropic, utilisée seulement par ces adresses : collez-la et choisissez **Garder**. Elle est gardée dans le trousseau de votre système, jamais dans un fichier ; **Oublier la clé** la retire."
 
 #~ msgid "**Name and signature…**: your name, as recipients see it, and your signature, in Markdown."
 #~ msgstr "**Nom et signature…** : votre nom, tel que les destinataires le voient, et votre signature, en Markdown."

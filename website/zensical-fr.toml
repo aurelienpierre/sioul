@@ -88,6 +88,7 @@ nav = [
       { "Les liens : la chaîne de chaque chose" = "guide/ties.md" },
       { "Partager entre vos appareils" = "guide/sharing.md" },
       { "Avec un agent d’IA" = "guide/ai-agent.md" },
+      { "L’assistant : Claude, ChatGPT ou un modèle local" = "guide/assistant.md" },
     ] },
     # Ce sur quoi Sioul est bâti, à part de la façon de s'en servir.
     { "Référence" = [

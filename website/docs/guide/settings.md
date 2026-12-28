@@ -259,7 +259,7 @@ What an AI agent you connect with `sioul mcp` may read and change, on one page. 
 - **Special permissions**, each off until you turn it on: **Turn rules on** (an agent may turn a rule on when you ask), **Turn automatic replies on** (with the one before, a rule that answers mail by itself), **Unsubscribe from lists** (the window does it as its **Unsubscribe** button does, with **Undo**), **Share your availabilities** (an agent may change the agendas one of your availabilities reads, how far ahead it shows, its words, how its blocks are rounded, whether it closes at its horizon, whether your time for you counts as busy, whom it is shared with, and its copies in other calendars; without it, an agent reads them and changes none of that).
 - **What never changes**: whatever the page says, an agent sends no mail but what you opened as a special permission, and never writes, moves nor deletes a meeting with others, since its server would tell every guest.
 
-See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
+See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees). The [assistant](assistant.md) inside Sioul is one of these agents.
 
 ## Keys {#keys}
 

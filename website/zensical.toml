@@ -84,6 +84,7 @@ nav = [
       { "Ties: the chain from any thing" = "guide/ties.md" },
       { "Sharing between your devices" = "guide/sharing.md" },
       { "Using an AI agent" = "guide/ai-agent.md" },
+      { "The assistant: Claude, ChatGPT or a local model" = "guide/assistant.md" },
     ] },
     # What Sioul is built to, apart from how to use it: what is built and
     # tried, what it works with, its security and its formats, the technical

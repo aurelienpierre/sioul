@@ -875,8 +875,8 @@ msgstr "**Ce qui ne change jamais** : quoi que dise la page, un agent n’envo
 
 #. paragraph
 #: docs/guide/settings.md:262
-msgid "See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees)."
-msgstr "Voir [Avec un agent d’IA](ai-agent.md#choosing-what-an-agent-sees)."
+msgid "See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees). The [assistant](assistant.md) inside Sioul is one of these agents."
+msgstr "Voir [Avec un agent d’IA](ai-agent.md#choosing-what-an-agent-sees). L’[assistant](assistant.md) de Sioul est l’un de ces agents."
 
 #. heading
 #: docs/guide/settings.md:264

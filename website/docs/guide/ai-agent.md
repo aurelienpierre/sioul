@@ -230,6 +230,8 @@ An agent without MCP reads Sioul's documentation with `sioul docs`, offline, a p
 
 ## The other AI in Sioul {#the-other-ai-in-sioul}
 
+**The assistant** is an agent inside Sioul's own window: Claude, ChatGPT or a model on your own computer, acting through these same tools and limits, its codes and passwords always masked ([The assistant](assistant.md)).
+
 One more feature uses an AI, and only for an address you protect against harassment, when you allow it: **Let the AI read it first** sends Anthropic's Claude, with your own key, each message in that address's inbox, to say its tone and topic. It receives each message's subject and the first 4,000 characters of its text, masked as an agent gets them: codes, sign-in links, account, card and social security numbers are hidden, and a message that gives a password is withheld whole. The shield needs a message's tone, not its numbers. Once you turn it on, the messages already in that inbox are sent as well, from anyone. It has its own switch, on that address, and belongs to no project: opening or closing projects to agents does not change it. See [the Porch](porch.md#a-public-address-protected).
 
 ## Why it works this way {#why-it-works-this-way}
@@ -242,8 +244,7 @@ More in [what the research says](../dev/research.md), findings 12 and 57.
 
 ## Not there yet {#not-there-yet}
 
-- ChatGPT, and agents that run elsewhere than on this device.
-- A companion inside Sioul that explains a letter in plain words, line by line, and keeps you company during an admin session.
+- Agents that run elsewhere than on this device.
 
 ## For technical readers {#for-technical-readers}
 
