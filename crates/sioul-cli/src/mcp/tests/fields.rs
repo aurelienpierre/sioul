@@ -402,7 +402,7 @@ fn a_task_s_meal_is_read_and_written_through_mcp() {
     let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
     let first = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     assert_eq!((first["meal"].as_str(), first["meal_on"].as_str()), (Some("meal:2"), Some("2099-11-24")), "{first:?}");
-    let text = std::fs::read_to_string(task_file(&uid)).unwrap();
+    let text = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&uid)).unwrap()).join("\n");
     assert!(text.contains("X-SIOUL-ON=20991124;VALUE=URI:sioul:need/meal:2") && text.contains("X-SIOUL-ANCHOR;BY=END:BEFORE"), "{text}");
     // The whole record given back changes nothing.
     let same = call(&mut server, "update_task", json!({ "task": uid, "fields": first }));
@@ -431,7 +431,7 @@ fn a_task_s_meal_is_read_and_written_through_mcp() {
     assert_eq!(off["isError"], false, "{off}");
     let third = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     assert_eq!((third["meal"].as_str(), third["meal_on"].is_null()), (Some(""), true), "{third:?}");
-    let text = std::fs::read_to_string(task_file(&uid)).unwrap();
+    let text = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&uid)).unwrap()).join("\n");
     assert!(!text.contains("sioul:need/") && !text.contains("X-SIOUL-ANCHOR"), "{text}");
     for gone in [task_file(&uid), task_file(&cook), task_file(&prepared)] {
         let _ = std::fs::remove_file(gone);

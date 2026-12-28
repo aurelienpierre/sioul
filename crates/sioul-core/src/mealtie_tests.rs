@@ -64,7 +64,8 @@ fn a_tie_to_a_meal_is_written_and_read_back() {
     let plain = written(&TaskEdit { title: "Gratin".into(), ..TaskEdit::default() }, "gratin");
     let day: Date = "2026-10-05".parse().unwrap();
     let text = tied(&plain, "meal:2", Some(day), &paris(), &now).unwrap();
-    assert!(text.contains("X-SIOUL-ON=20261005;VALUE=URI:sioul:need/meal:2"), "{text}");
+    let unfolded = crate::lines::unfold(&text).join("\n");
+    assert!(unfolded.contains("X-SIOUL-ON=20261005;VALUE=URI:sioul:need/meal:2"), "{text}");
     assert!(text.contains(BY_END), "{text}");
     let task = read(&text);
     assert_eq!((task.meal.as_str(), task.meal_on, task.tie_by.as_str()), ("meal:2", Some(day), "END"));
@@ -75,7 +76,8 @@ fn a_tie_to_a_meal_is_written_and_read_back() {
     let free = untied(&text, &paris(), &now).unwrap();
     let free_task = read(&free);
     assert!(free_task.meal.is_empty() && free_task.meal_on.is_none() && free_task.tie_by.is_empty(), "{free}");
-    assert!(!free.contains("sioul:need/") && !free.contains("X-SIOUL-ANCHOR"), "{free}");
+    let free_lines = crate::lines::unfold(&free).join("\n");
+    assert!(!free_lines.contains("sioul:need/") && !free_lines.contains("X-SIOUL-ANCHOR"), "{free}");
     assert_eq!(untied(&free, &paris(), &now).unwrap(), free, "nothing to untie, nothing written");
 }
 
