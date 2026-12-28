@@ -172,14 +172,15 @@ pub fn switched_off_events(zone: &TimeZone) -> Vec<EventRef> {
         .collect();
     listing.sort();
     let key: Key = (listing, zone.iana_name().map(str::to_string));
-    let mut cache = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((known, events)) = cache.as_ref()
+    // Looked at under the lock, read outside it (I/O audit #12): another reader never waits
+    // for these files' reading.
+    if let Some((known, events)) = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
         && *known == key
     {
         return events.clone();
     }
     let events: Vec<EventRef> = key.0.iter().filter_map(|(p, _, _)| crate::files::read_to_string(p).ok().and_then(|t| agenda::event_ref(&t, &p.display().to_string(), zone))).collect();
-    *cache = Some((key, events.clone()));
+    *READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((key, events.clone()));
     events
 }
 
@@ -200,14 +201,14 @@ pub fn switched_off_tasks(zone: &TimeZone) -> Vec<Task> {
         .collect();
     listing.sort();
     let key: Key = (listing, zone.iana_name().map(str::to_string));
-    let mut cache = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((known, found)) = cache.as_ref()
+    // As `switched_off_events`: looked at under the lock, read outside it.
+    if let Some((known, found)) = READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
         && *known == key
     {
         return found.clone();
     }
     let found: Vec<Task> = key.0.iter().filter_map(|(p, _, _)| crate::files::read_to_string(p).ok().filter(|t| t.contains("BEGIN:VTODO")).and_then(|t| tasks::task_of_text(&t, zone)).map(|t| Task { key: p.display().to_string(), read_only: true, ..t })).collect();
-    *cache = Some((key, found.clone()));
+    *READ.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((key, found.clone()));
     found
 }
 
@@ -3611,5 +3612,21 @@ mod tests {
         note_swept(&noted, &["local/b".into()]).unwrap();
         assert_eq!(swept_lists(&noted).into_iter().collect::<Vec<_>>(), ["local/b", "local/zz"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// I/O audit #12: the switched-off accounts' events and tasks are looked up in their
+    /// caches under the lock and read outside it: no statement that holds a lock reads a file.
+    #[test]
+    fn the_switched_off_caches_hold_their_lock_for_copies_only() {
+        let source = include_str!("pairs.rs");
+        for name in ["pub fn switched_off_events(", "pub fn switched_off_tasks("] {
+            let body = source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap();
+            assert!(!body.contains("let mut cache = READ.lock()"), "{name}: no guard kept across the reads");
+            let statements: Vec<&str> = body.match_indices("READ.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+            assert_eq!(statements.len(), 2, "{name}: a look, a reading kept");
+            for statement in statements {
+                assert!(!statement.contains("read_to_string(") && !statement.contains("read_dir("), "{name}: a read under the lock: {statement}");
+            }
+        }
     }
 }
