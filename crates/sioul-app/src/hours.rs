@@ -49,9 +49,6 @@ struct Kept {
     /// here as this is the one handle a phone's process holds and hands to
     /// each call (its background step's included).
     rounds: crate::subscriptions::Rounds,
-    /// This process's beat lane (the sync redesign; `beatlane`): carried here
-    /// as the one handle every process holds, never a static.
-    beats: crate::beatlane::Lane,
 }
 
 impl Hours {
@@ -59,11 +56,6 @@ impl Hours {
     /// at a time, the window's opening read once, the calendars held back.
     pub(crate) fn rounds(&self) -> &crate::subscriptions::Rounds {
         &self.0.rounds
-    }
-
-    /// This process's beat lane.
-    pub(crate) fn beats(&self) -> &crate::beatlane::Lane {
-        &self.0.beats
     }
 
     /// Whether two handles are the same one (the same caches).

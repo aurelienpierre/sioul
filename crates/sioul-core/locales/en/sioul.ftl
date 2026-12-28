@@ -6969,11 +6969,6 @@ dose-time-wrong = A time, as 09:30.
 dose-day-to-come = This dose is for a day to come: marked now, its reminder would not come. Mark it on its day.
 dose-not-known = This dose is not one Sioul knows here: nothing was marked.
 dose-last-known = Your medicines could not be read here: this dose is as last known, check before taking it.
-# The sync redesign (§4.5): what the device holding an answer says on its line, and what a device started without its server says on every dose.
-dose-not-sent = Marked here, not sent yet: your other devices do not see it.
-dose-handed-to = Marked here and handed to your sync app.
-dose-cannot-reach-computer = This computer cannot reach your other devices: what you mark here stays here until then.
-dose-cannot-reach-phone = This phone cannot reach your other devices: what you mark here stays here until then.
 dose-reading = Reading what your devices said…
 dose-reading-old = Sioul is reading what your devices know. Check before taking it.
 dose-next-unmoved = Marked taken. Your medicines could not be read here: if its next doses follow the time it is taken, they could not be moved.

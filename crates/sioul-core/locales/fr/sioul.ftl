@@ -6998,11 +6998,6 @@ dose-time-wrong = Une heure, comme 09:30.
 dose-day-to-come = Ce médicament est pour un jour à venir : marqué maintenant, son rappel ne viendrait pas. Marquez-le le jour venu.
 dose-not-known = Ce médicament n’est pas un que Sioul connaît ici : rien n’a été marqué.
 dose-last-known = Vos médicaments n’ont pas pu être lus ici : celui-ci est le dernier connu, vérifiez avant de le prendre.
-# The sync redesign (§4.5): what the device holding an answer says on its line, and what a device started without its server says on every dose.
-dose-not-sent = Noté ici, pas encore envoyé : vos autres appareils ne le voient pas encore.
-dose-handed-to = Noté ici et remis à votre application de synchronisation.
-dose-cannot-reach-computer = Cet ordinateur ne joint pas vos autres appareils : ce que vous notez ici y reste jusque-là.
-dose-cannot-reach-phone = Ce téléphone ne joint pas vos autres appareils : ce que vous notez ici y reste jusque-là.
 dose-reading = Lecture de ce que vos appareils ont dit…
 dose-reading-old = Sioul lit ce que vos appareils savent. Vérifiez avant de la prendre.
 dose-next-unmoved = Marqué pris. Vos médicaments n’ont pas pu être lus ici : si les prochaines fois suivent l’heure où il est pris, elles n’ont pas pu être déplacées.

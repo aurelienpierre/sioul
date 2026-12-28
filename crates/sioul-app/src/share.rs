@@ -2419,10 +2419,6 @@ pub(crate) fn closing(hours: &crate::hours::Hours) {
     }
     // The last step of the session, after its final export: down (docs/database.md, "Devices").
     crate::devices::window_closed(hours, ended);
-    // Its beat says `closed` when no other process of Sioul runs here (`beatlane::closing`).
-    if ended() {
-        crate::beatlane::closing();
-    }
     // Sioul keeping the folder itself: that last word goes up, off the window's
     // thread; a computer quitting waits a few seconds for it, a phone none
     // (its background step sends it).
@@ -3835,24 +3831,6 @@ pub(crate) fn set_send(on: bool) -> String {
 }
 
 // ---------------------------------------------------------------- kept in step by Sioul itself
-
-/// Whether this device's beat goes by Sioul itself to the server (the sync
-/// redesign's one carrier per device, §3.3): the folder found there and
-/// confirmed, and Sioul keeping it itself or sending its own files beside the
-/// sync app. Else the sync app alone carries it, through the folder. Stable
-/// whatever the keyring answers now: never two carriers for one file.
-pub(crate) fn beat_by_server(folder: &Path) -> bool {
-    let state = sioul_sync::remote::State::load(&memory_path());
-    !state.url.is_empty() && state.confirmed_for(folder) && (state.mode == sioul_sync::remote::MIRROR || state.sending())
-}
-
-/// The login and the folder's address on the server that this device's beat
-/// goes to (`beat_by_server`); none when the keyring gives no password now.
-pub(crate) fn beat_login() -> Option<(sioul_sync::remote::Login, String)> {
-    let state = sioul_sync::remote::State::load(&memory_path());
-    let login = server_login(&state, &load_config()).ok().flatten().filter(|l| l.password.is_some())?;
-    Some((login, state.url))
-}
 
 /// Sioul keeping the folder in step with the server itself here (`remote::MIRROR`): its state.
 /// Whether Sioul keeps the sharing's folder itself (no sync app).

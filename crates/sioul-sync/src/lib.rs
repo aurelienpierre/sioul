@@ -91,7 +91,6 @@
 //! - [`blobs`]: notes and papers in the shared folder, sealed, one file at a time.
 //! - [`history`]: what a shared file held before another device's change, kept on this device.
 //! - [`devices`]: each device says how it is: when it started, closed, last read and wrote.
-//! - [`beats`]: each device's beat: written on its rhythm and at once on a dose's answer, sealed, sent by one carrier, read back with its age.
 //! - [`peers`]: what this device saw of the others, kept here: read for the table of your devices.
 //! - [`device_table`]: every device of yours in one table, for the window and the command line.
 //! - [`lease`]: one computer at a time for a part of the work: reminding doses, numbering invoices.
@@ -116,7 +115,6 @@ pub(crate) use sioul_core::sealed::files;
 #[cfg(target_os = "android")]
 pub mod android;
 pub mod antivirus;
-pub mod beats;
 pub mod bitwarden;
 pub mod blobs;
 pub mod bound;

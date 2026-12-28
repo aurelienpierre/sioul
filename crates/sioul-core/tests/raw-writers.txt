@@ -1019,15 +1019,6 @@ sioul-sync/src/dav.rs	google_changes	1	crate::files::remove_file(&path)
 #   pull: the server's word: an item gone there goes here (yours set aside first, when changed).
 sioul-sync/src/dav.rs	pull	1	crate::files::remove_file(&path)
 
-# sioul-sync/src/beats.rs: each device's beat (the sync redesign): its file in the sharing folder, or kept to send; its private state, stamps, clock, what it heard and its running processes (state): no item.
-sioul-sync/src/beats.rs	save_kept	1	crate::share::write_atomically(&share.join(KEPT)
-sioul-sync/src/beats.rs	write	1	crate::share::write_atomically(&target, &bytes)
-sioul-sync/src/beats.rs	stamp	1	crate::share::write_atomically(&path, format!("# This device's one clock
-sioul-sync/src/beats.rs	save_stamps	1	crate::share::write_atomically(path, format!("# Each dose answer's stamp
-sioul-sync/src/beats.rs	note_read	1	crate::share::write_atomically(&path, text.as_bytes())
-sioul-sync/src/beats.rs	enter	1	crate::share::write_atomically(&share.join(PIDS)
-sioul-sync/src/beats.rs	leave	1	crate::files::remove_file(share.join(PIDS)
-
 # sioul-sync/src/devices.rs: the devices' entries in the sharing folder: no item.
 sioul-sync/src/devices.rs	publish	1	crate::share::write_atomically(&path, sealed(pad)?.as_bytes())
 sioul-sync/src/devices.rs	change_at	1	crate::share::write_atomically(path, format!("# This device, as it tells your other devices (docs/database.md, \"Devices\").\n{text}").as_bytes())

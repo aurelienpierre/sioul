@@ -1201,8 +1201,6 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
                 }
             }
         }
-        // What this device says of the answers it holds, read once for the day (`beatlane::giving_now`).
-        let giving = if date == today { crate::beatlane::giving_now() } else { None };
         for (key, due, name, dose) in doses {
             // Today, as your devices answered it: taken (the earliest answer),
             // or answers that differ, both said; else the doubt when another
@@ -1211,11 +1209,6 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
             let (taken, marked) = match &answered {
                 Answered::Taken(given) => (clock(given.at, &zone), true),
                 _ => (String::new(), false),
-            };
-            // Taken here and not acknowledged by the server yet, or handed to the sync app: said on its line (§4.5).
-            let giving_note = match &answered {
-                Answered::Taken(given) if given.device == this_device() => giving.as_ref().map(|g| g.words(&key, Some(given.noted))).unwrap_or_default(),
-                _ => String::new(),
             };
             let (doubt, doubt_off) = match &answered {
                 Answered::Differ(given) => (differ_sentence(given, &this_device(), tr()), Vec::new()),
@@ -1236,7 +1229,7 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
                 to: String::new(),
                 at: clock(due, &zone),
                 detail: String::new(),
-                note: giving_note,
+                note: String::new(),
                 changed: false,
                 added: false,
                 quiet: false,
@@ -1505,13 +1498,6 @@ fn missed_of(hours: &crate::hours::Hours, reads: &Reads) -> String {
     let mut doses = porch_doses(&health, state, &reads.records, &reads.told, &this_device(), &reads.knowledge, &now, crate::hours::doses_silent(hours), heard, tr());
     doses.due = with_lately(doses.due, &health, state, &now);
     doses.closed = with_lately(doses.closed, &health, state, &now);
-    // Started or woken without reaching the server: said on every due dose (the sync redesign §4.5).
-    let cannot = crate::beatlane::giving_now().map(|g| g.words("", None)).unwrap_or_default();
-    if !cannot.is_empty() {
-        for row in &mut doses.due {
-            row.doubt = if row.doubt.is_empty() { cannot.clone() } else { format!("{cannot} {}", row.doubt) };
-        }
-    }
     // The health file not read here: each dose as last known, to check first (review of 36002ea, can-wait 3).
     if last_known {
         let said = tr().text("dose-last-known", None);
@@ -2992,8 +2978,6 @@ fn change(hours: &crate::hours::Hours, change: impl Fn(&mut HealthState)) -> Str
     };
     if changed.load(std::sync::atomic::Ordering::Relaxed) {
         crate::devices::recorded();
-        // Only an answer leaves at once: this device's beat, written now (the sync redesign §3.4).
-        crate::beatlane::recorded();
     }
     problem
 }
@@ -3073,7 +3057,7 @@ fn record_answer(key: &str, state: &str, at: i64, settle: bool) -> String {
     if me.is_empty() {
         return String::new();
     }
-    let answer = Answer { rest: Default::default(), state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
+    let answer = Answer { state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
     change_records(|records| if settle { records.choose(key, &me, answer.clone()) } else { records.answer(key, &me, answer.clone()) })
 }
 
@@ -3182,8 +3166,6 @@ pub(crate) struct Knowledge {
     /// (Health's, the Porch's, the card's) logs each (surface, reason, device) once,
     /// however many doses say it (review 97 R97-5).
     logged: std::sync::Mutex<std::collections::BTreeSet<String>>,
-    /// The beats as heard now, for the new rule run in shadow beside today's (`beatlane::shadow`).
-    shadow: Option<crate::beatlane::Shadow>,
 }
 
 /// One look at a time at the others' claims.
@@ -3253,7 +3235,7 @@ fn know() -> Knowledge {
     for id in unread {
         peers.push(Peer { id, name: tr().text("share-other-device", None), heard: now, ..Peer::default() });
     }
-    Knowledge { record_lost, peers, shadow: crate::beatlane::shadow_now(), ..Knowledge::default() }
+    Knowledge { record_lost, peers, ..Knowledge::default() }
 }
 
 /// Every replacement said (`devices::Entry::replaces`): by the entries read
@@ -3706,7 +3688,6 @@ fn doubt_unread_with(knowledge: &Knowledge, due: i64, waking: i64, now: i64, mis
         Some((since, heard)) => sioul_core::health::doubts_unread_at(due, waking, now, knowledge.record_lost, &knowledge.peers, *since, heard),
         None => sioul_core::health::doubts_at(due, waking, now, knowledge.record_lost, &knowledge.peers),
     };
-    crate::beatlane::shadow("reminder", knowledge.shadow.as_ref(), &doubts, &knowledge.peers, knowledge.record_lost, due, waking, now, &knowledge.logged);
     log_doubts("reminder", &doubts, knowledge, now);
     // The devices' reasons, each said once: one `first` says already is not said again (L1).
     let parts: Vec<String> = why_parts(&doubts, tr()).into_iter().filter(|part| first.is_none_or(|first| !first.contains(part.as_str()))).collect();
@@ -3870,7 +3851,6 @@ fn log_doubts(surface: &str, doubts: &[Doubt], knowledge: &Knowledge, now: i64) 
 /// being off would lift neither.
 fn doubt_now_with(knowledge: &Knowledge, due: i64, now: i64, words: &Translator) -> (String, Vec<OffButton>) {
     let doubts = sioul_core::health::doubts_now(due, now, knowledge.record_lost, &knowledge.peers);
-    crate::beatlane::shadow("view", knowledge.shadow.as_ref(), &doubts, &knowledge.peers, knowledge.record_lost, due, due, now, &knowledge.logged);
     if doubts.is_empty() {
         return (String::new(), Vec::new());
     }
@@ -6625,7 +6605,7 @@ mod tests {
         assert_eq!(this_device(), "phone-1");
         // The desk's Taken at 08:01, come here: its mark and its answer.
         let key = format!("lumiel@{}", now - 240);
-        let desk = Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into() };
+        let desk = Answer { state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into() };
         HealthState::update(&state_path, now, |state| {
             state.taken.insert(key.clone(), now - 180);
         })
@@ -7901,7 +7881,7 @@ mod tests {
         phone.reminded.insert(key.clone(), 1_791_360_600);
         assert!(!late_reminder_wanted(&phone, &none, &key), "the phone's alarm reminded it meanwhile: its turn kept");
         let mut records = DoseRecords::default();
-        records.answer(&key, "phone", Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into() });
+        records.answer(&key, "phone", Answer { state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into() });
         assert!(!late_reminder_wanted(&state, &records, &key), "answered on the phone, its mark not here yet");
         // Shown late: a reminder then, its first try's record kept; nothing over an earlier word.
         let mut first = HealthState::default();
@@ -8840,7 +8820,7 @@ mod tests {
         assert!(!dose_open(&health, Some((&taken, &none)), &at("2026-10-06T22:10[Europe/Paris]")));
         let mut records = DoseRecords::default();
         let marked = s("2026-10-06T22:07[Europe/Paris]");
-        records.answer(&key, "desk", Answer { rest: Default::default(), state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into() });
+        records.answer(&key, "desk", Answer { state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into() });
         assert!(!dose_open(&health, Some((&state, &records)), &at("2026-10-06T22:10[Europe/Paris]")), "marked at the desk");
         assert!(!dose_open(&Health::default(), read, &at("2026-10-06T22:10[Europe/Paris]")), "no medicine");
         // A record that does not read: open from the dose's time to its day's end, marked or not; never outside.
@@ -8910,7 +8890,7 @@ mod tests {
         // Answered in the records only, their marks not here yet: the answer counts, and a dose
         // answered differently there is on the card once, never known.
         let key = format!("mag@{}", s("2026-10-06T12:30[Europe/Paris]"));
-        let given = |state: &str, at: &str, name: &str| Answer { rest: Default::default(), state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into() };
+        let given = |state: &str, at: &str, name: &str| Answer { state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into() };
         let mut records = DoseRecords::default();
         records.answer(&key, "phone-id", given(sioul_core::doses::TAKEN, "2026-10-06T12:35[Europe/Paris]", "phone"));
         let doses = doses_for_card(&health, &HealthState::default(), &records, true, &alone, &now);
@@ -9142,8 +9122,8 @@ mod tests {
         let noon = "2026-10-06T12:00:40[Europe/Paris]".parse::<Zoned>().unwrap();
         // Taken on the phone at 08:02 (its sync slow); said not taken here at 08:10.
         let mut records = DoseRecords::default();
-        records.answer(&eight, "phone-id", Answer { rest: Default::default(), state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into() });
-        records.answer(&eight, "desk-id", Answer { rest: Default::default(), state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into() });
+        records.answer(&eight, "phone-id", Answer { state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into() });
+        records.answer(&eight, "desk-id", Answer { state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into() });
         let mut state = HealthState::default();
         state.taken.insert(eight.clone(), s("2026-10-06T08:02[Europe/Paris]"));
         state.not_taken.insert(eight.clone(), s("2026-10-06T08:10[Europe/Paris]"));
