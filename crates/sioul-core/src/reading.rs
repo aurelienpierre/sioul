@@ -100,6 +100,8 @@ pub struct Pictures {
     written: usize,
     written_bytes: usize,
     written_pixels: u64,
+    /// A forward's (`read_to_forward`): the pictures written as parts of the new message, not as `data:`.
+    embedding: Option<Embedding>,
 }
 
 /// The largest picture a message's HTML shows, carried or brought.
@@ -155,11 +157,75 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
         Some(fetched) => Pictures::of(&message, fetched),
         None => Pictures::none(),
     };
+    Some(laid_out(&message, &mut pictures))
+}
+
+/// A message to forward, laid out (`compose::quote`): the pictures it carries
+/// (`cid:`, `data:image/…`) written in its HTML as parts of the new message,
+/// each under a Content-ID of its own (`Embedded`), within the reader's
+/// bounds; none of the network, never fetched.
+pub fn read_to_forward(raw: &[u8]) -> Option<(Reading, Vec<Embedded>)> {
+    let message = MessageParser::default().parse(raw)?;
+    let mut pictures = Pictures::of(&message, HashMap::new());
+    let random: [u8; 4] = crate::ids::random_bytes();
+    pictures.embedding = Some(Embedding { stamp: format!("{:08x}", u32::from_le_bytes(random)), ids: HashMap::new(), parts: Vec::new() });
+    let reading = laid_out(&message, &mut pictures);
+    Some((reading, pictures.embedding.take().map(|e| e.parts).unwrap_or_default()))
+}
+
+/// A picture of a forwarded message, written again as a part of the new one (`read_to_forward`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Embedded {
+    /// Its Content-ID in the new message, without `<>`, named by its HTML as `cid:`.
+    pub id: String,
+    /// "image/png".
+    pub kind: &'static str,
+    pub bytes: Vec<u8>,
+}
+
+/// The pictures written again so far (`Pictures::embedding`): one Content-ID
+/// per source, whatever the times the text names it.
+#[derive(Debug, Default)]
+struct Embedding {
+    stamp: String,
+    ids: HashMap<String, String>,
+    parts: Vec<Embedded>,
+}
+
+/// The Content-IDs a message's HTML names (`cid:…`), as `picture` reads
+/// them: without `<>`, in lower case.
+fn named_in_text(message: &mail_parser::Message<'_>) -> HashSet<String> {
+    let Some(PartType::Html(html)) = message.html_part(0).map(|part| &part.body) else { return HashSet::new() };
+    let lower = html.to_ascii_lowercase();
+    lower
+        .match_indices("cid:")
+        .map(|(at, _)| {
+            let rest = &lower[at + "cid:".len()..];
+            let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '>' | ')' | '<')).unwrap_or(rest.len());
+            rest[..end].to_string()
+        })
+        .filter(|id| !id.is_empty())
+        .collect()
+}
+
+/// Whether a part is a picture its message's HTML shows (`named_in_text`),
+/// as `Pictures::of` takes one: then it is not listed again among the
+/// attachments, nor sent loose by a forward, which writes it again in its text.
+fn shown_in_text(part: &mail_parser::MessagePart<'_>, named: &HashSet<String>) -> bool {
+    let Some(id) = part.content_id().map(|id| id.trim().trim_start_matches('<').trim_end_matches('>').to_ascii_lowercase()) else { return false };
+    let bytes = part.contents();
+    !id.is_empty() && named.contains(&id) && bytes.len() <= LARGEST_PICTURE && crate::notes::picture_type(bytes).is_some()
+}
+
+/// A message laid out for reading, its HTML's pictures as `pictures` allows.
+fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Reading {
     let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
     // An invitation's calendar beside its text, and the same attached by name (Sioul's, Thunderbird's,
     // Google's): listed once, by that name (`part_name`).
     let named_calendar = message.attachments().any(|part| is_calendar(part) && part.attachment_name().is_some_and(|n| !n.trim().is_empty()));
-    Some(Reading {
+    // A picture the text shows is in its place there, not listed again (its index kept for the others).
+    let named = named_in_text(message);
+    Reading {
         from: people(message.from()),
         to: people(message.to()),
         cc: people(message.cc()),
@@ -168,6 +234,7 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
             .attachments()
             .enumerate()
             .filter(|(_, part)| !(named_calendar && is_calendar(part) && part.attachment_name().is_none_or(|n| n.trim().is_empty())))
+            .filter(|(_, part)| !shown_in_text(part, &named))
             .map(|(i, part)| Attachment {
                 index: i as u32,
                 name: part_name(part, i),
@@ -177,10 +244,10 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
             .collect(),
         parts: parts(&text),
         html: message.html_part(0).and_then(|part| match &part.body {
-            PartType::Html(html) => Some(safe_html_with(html, &mut pictures)),
+            PartType::Html(html) => Some(safe_html_with(html, pictures)),
             _ => None,
         }),
-    })
+    }
 }
 
 /// The start of what a message says, for its row's tooltip (MailPage.qml): its
@@ -462,6 +529,23 @@ fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
     let pixels = u64::from(natural_width) * u64::from(natural_height);
     if natural_width > LARGEST_SIDE || natural_height > LARGEST_SIDE || pictures.written_pixels + pixels > MOST_PIXELS {
         return None;
+    }
+    // A forward: one part of the new message per source, named by its text as `cid:`.
+    if let Some(embedding) = pictures.embedding.as_mut() {
+        let id = match embedding.ids.get(src) {
+            Some(id) => id.clone(),
+            None => {
+                let id = format!("{}.{}@forwarded", embedding.stamp, embedding.parts.len() + 1);
+                embedding.parts.push(Embedded { id: id.clone(), kind, bytes: bytes.to_vec() });
+                embedding.ids.insert(src.to_string(), id.clone());
+                id
+            }
+        };
+        pictures.written += 1;
+        pictures.written_bytes += bytes.len();
+        pictures.written_pixels += pixels;
+        let size = |n: Option<u32>, name: &str| n.filter(|n| *n > 0).map(|n| format!(" {name}=\"{n}\"")).unwrap_or_default();
+        return Some(format!("<img src=\"cid:{id}\"{}{}>", size(width, "width"), size(height, "height")));
     }
     pictures.written += 1;
     pictures.written_bytes += bytes.len();
@@ -1299,6 +1383,34 @@ mod tests {
             assert!(!clean_html(&format!("<a href=\"{relative}\">x</a>"), &mut Pictures::none()).contains("href"), "{relative}");
         }
         assert_eq!(clean_html("<table title=\"t\" lang=\"fr\"><tr><td>x</td></tr></table>", &mut Pictures::none()), "<div><div><div>x</div></div></div>");
+    }
+
+    /// A picture the text shows (`cid:`) is in its place there and not listed
+    /// again among the attachments (mail-html design, part 0, found 5); one
+    /// the text does not name stays listed, and each keeps its index.
+    #[test]
+    fn a_picture_the_text_shows_is_not_listed_again() {
+        use mail_builder::mime::MimePart;
+        let picture = png(40, 20);
+        let raw = mail_builder::MessageBuilder::new()
+            .from(("Jane", "jane@example.org"))
+            .to("me@example.net")
+            .subject("The logo")
+            .body(MimePart::new(
+                "multipart/mixed",
+                vec![
+                    MimePart::new("multipart/related", vec![MimePart::new("text/html", "<p>Our logo: <img src=\"cid:Logo@example.org\"></p>"), MimePart::new("image/png", picture.clone()).inline().cid("logo@example.org")]),
+                    MimePart::new("image/png", picture.clone()).attachment("other.png").cid("unused@example.org"),
+                    MimePart::new("application/pdf", b"%PDF-1.4 lease".to_vec()).attachment("lease.pdf"),
+                ],
+            ))
+            .write_to_vec()
+            .unwrap();
+        let reading = read_bytes_with(&raw, Some(HashMap::new())).unwrap();
+        let names: Vec<&str> = reading.attachments.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["other.png", "lease.pdf"]);
+        assert_eq!(attachment_from(&raw, reading.attachments[0].index).unwrap().0, "other.png");
+        assert!(reading.html.unwrap().main.contains("<img src=\"data:image/png;base64,"), "the picture shows in the text");
     }
 
     /// A PNG's first bytes, enough for its type and size.

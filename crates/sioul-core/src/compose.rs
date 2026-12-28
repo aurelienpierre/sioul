@@ -1351,7 +1351,16 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
         true => MimePart::new(ContentType::new(kind).attribute("charset", "utf-8"), quoted_printable(&body)).transfer_encoding("quoted-printable"),
         false => MimePart::new(kind, body),
     };
-    let mut parts = vec![text_part("text/plain", text), text_part("text/html", html)];
+    // A forward's pictures beside its HTML, which names them (RFC 2387: the HTML first, the root).
+    let html_part = match quote.as_ref().map(|q| q.pictures.as_slice()).filter(|pictures| !pictures.is_empty()) {
+        None => text_part("text/html", html),
+        Some(pictures) => {
+            let mut related = vec![text_part("text/html", html)];
+            related.extend(pictures.iter().map(|picture| MimePart::new(picture.kind, picture.bytes.clone()).inline().cid(picture.id.clone())));
+            MimePart::new(ContentType::new("multipart/related").attribute("type", "text/html"), related)
+        }
+    };
+    let mut parts = vec![text_part("text/plain", text), html_part];
     // An invitation, as calendars read it (RFC 6047 §2.4): its part beside the text, its
     // method said, the same as the METHOD it holds; and a copy of it attached as invite.ics,
     // as the large calendars send theirs (`invitation_parts`).
@@ -1628,11 +1637,18 @@ pub fn mime_of(name: &str) -> &'static str {
 struct Quote {
     text: String,
     html: String,
+    /// A forward's: the original's own pictures, parts of the new message that its HTML names (`cid:`).
+    pictures: Vec<reading::Embedded>,
 }
 
 fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
     let message = MessageParser::default().parse(raw)?;
-    let reading = reading::read_bytes(raw)?;
+    // A forward writes the original's own pictures again in its text, as parts of the new message
+    // (never sent loose beside it); a reply leaves them out, its correspondent has them.
+    let (reading, pictures) = match kind {
+        DraftKind::Forward => reading::read_to_forward(raw)?,
+        _ => (reading::read_bytes(raw)?, Vec::new()),
+    };
     let sender = message.from().and_then(|a| a.first()).map_or_else(String::new, |p| entry(p.name(), p.address().unwrap_or("")));
     let date = message.date().map_or_else(String::new, |d| d.to_rfc822());
     let body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
@@ -1662,6 +1678,7 @@ fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
         return Some(Quote {
             text: format!("{title}\n{text_fields}\n{body_text}"),
             html: format!("<p>{}<br>{html_fields}</p>\n{body_html}", escape(&title)),
+            pictures,
         });
     }
     let attribution = tr.text("compose-attribution", Some(&args));
@@ -1672,6 +1689,7 @@ fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
             "<p>{}</p>\n<blockquote type=\"cite\" style=\"margin:0 0 0 .8ex;border-left:2px solid #999;padding-left:1ex\">{body_html}</blockquote>",
             escape(&attribution)
         ),
+        pictures,
     })
 }
 
@@ -2083,6 +2101,54 @@ mod tests {
         let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
         let sent = MessageParser::default().parse(&out.raw).unwrap().body_html(0).unwrap().to_string();
         assert!(sent.contains(">https://example.org/forms/lease?id=42</a>"), "{sent}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A picture a message's text shows is a part of the forward, in its place
+    /// in the forwarded text and named by it (`cid:`), never sent loose beside
+    /// it; the original's attachments still go (mail-html design, part 0, found 5).
+    #[test]
+    fn a_forward_carries_the_pictures_of_the_text_in_its_text() {
+        use mail_builder::mime::MimePart;
+        use mail_parser::MimeHeaders;
+        let dir = std::env::temp_dir().join(format!("sioul-forward-pictures-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        png.extend(40u32.to_be_bytes());
+        png.extend(20u32.to_be_bytes());
+        png.extend([8, 6, 0, 0, 0]);
+        let raw = MessageBuilder::new()
+            .from(("Jane", "jane@example.org"))
+            .to("me@example.net")
+            .subject("The logo")
+            .message_id("logo-message@example.org")
+            .body(MimePart::new(
+                "multipart/mixed",
+                vec![
+                    MimePart::new("multipart/related", vec![MimePart::new("text/html", "<p>Our logo: <img src=\"cid:logo@example.org\"></p>"), MimePart::new("image/png", png.clone()).inline().cid("logo@example.org")]),
+                    MimePart::new("image/png", png.clone()).attachment("other.png").cid("unused@example.org"),
+                    MimePart::new("application/pdf", b"%PDF-1.4 lease".to_vec()).attachment("lease.pdf"),
+                ],
+            ))
+            .write_to_vec()
+            .unwrap();
+        let path = dir.join("logo.eml");
+        std::fs::write(&path, &raw).unwrap();
+        let mut draft = answer(&path, DraftKind::Forward, "me", &["me@example.net".to_string()]).unwrap();
+        draft.to = vec!["sam@example.org".into()];
+        draft.body = "Here it is.".into();
+        let names: Vec<String> = draft.forwarded().into_iter().map(|(_, name)| name).collect();
+        assert_eq!(names, ["other.png", "lease.pdf"], "the picture of the text is not among what a forward attaches");
+        let out = build(&draft, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000).unwrap();
+        let parsed = MessageParser::default().parse(&out.raw).unwrap();
+        let html = parsed.body_html(0).unwrap().to_string();
+        let id = html.split("cid:").nth(1).and_then(|rest| rest.split('"').next()).expect("the picture named in the text").to_string();
+        let embedded = parsed.parts.iter().find(|p| p.content_id().map(|c| c.trim_matches(['<', '>'])) == Some(id.as_str())).expect("the picture, a part of the forward");
+        assert_eq!(embedded.contents(), png.as_slice());
+        assert!(!html.contains("data:") && html.contains("Our logo:"), "{html}");
+        let attached: Vec<String> = parsed.attachments().filter_map(|p| p.attachment_name().map(str::to_string)).collect();
+        assert!(attached.contains(&"lease.pdf".to_string()) && attached.contains(&"other.png".to_string()), "{attached:?}");
+        assert_eq!(parsed.parts.iter().filter(|p| p.contents() == png.as_slice()).count(), 2, "the picture in the text and the attachment, nothing loose");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

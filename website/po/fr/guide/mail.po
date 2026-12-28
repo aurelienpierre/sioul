@@ -597,8 +597,8 @@ msgstr "**Votre signature** est placée sous le texte quand le brouillon commenc
 
 #. item
 #: docs/guide/mail.md:192
-msgid "**Answering**, the window says \"Below your text: Camille's message of …, quoted\". The quote is added when the message leaves."
-msgstr "**En répondant**, la fenêtre dit « Sous votre texte : le courriel de Camille du …, cité ». La citation est ajoutée quand le courriel part."
+msgid "**Answering**, the window says \"Below your text: Camille's message of …, quoted\". The quote is added when the message leaves. A forward keeps the pictures shown in the message's text in their place; an answer leaves them out."
+msgstr "**En répondant**, la fenêtre dit « Sous votre texte : le courriel de Camille du …, cité ». La citation est ajoutée quand le courriel part. Un transfert garde à leur place les images que montre le texte du courriel ; une réponse les laisse de côté."
 
 #. item
 #: docs/guide/mail.md:193
