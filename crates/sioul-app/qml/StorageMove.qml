@@ -102,6 +102,13 @@ SafeDialog {
     width: Math.min(560, move.roomWidth - 2 * move.safeGap)
     title: move.sioul.text("storage-move-title")
 
+    header: DialogHead {
+        sioul: move.sioul
+        theme: move.theme
+        title: move.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 
@@ -327,23 +334,20 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "storageMoveNow"
-            visible: move.view.moved !== true
-            enabled: move.view.open === true && (move.view.lost || "") === "" && move.view.notes_state !== "unreadable" && move.view.moving !== true && !(move.pressed && (move.view.said || "") === "")
-            highlighted: true
-            text: move.sioul.text("storage-move-now")
-            // An action, never the dialog's accept: the window stays to say how the move went.
-            DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-            onClicked: move.moveNow()
-        }
-        Button {
-            objectName: "storageMoveLater"
-            enabled: move.view.moving !== true
-            text: move.sioul.text(move.view.moved === true ? "ui-close" : "storage-move-later")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            onClicked: move.later()
+    footer: DialogFoot {
+        sioul: move.sioul
+        theme: move.theme
+        mainName: "storageMoveNow"
+        cancelName: "storageMoveLater"
+        // An action, never the dialog's accept: the window stays to say how the move went.
+        mainText: move.view.moved !== true ? move.sioul.text("storage-move-now") : ""
+        mainEnabled: move.view.open === true && (move.view.lost || "") === "" && move.view.notes_state !== "unreadable" && move.view.moving !== true && !(move.pressed && (move.view.said || "") === "")
+        cancelText: move.sioul.text(move.view.moved === true ? "ui-close" : "storage-move-later")
+        cancelEnabled: move.view.moving !== true
+        onAccepted: move.moveNow()
+        onRejected: {
+            move.later()
+            move.reject()
         }
     }
 

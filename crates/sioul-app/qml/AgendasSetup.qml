@@ -1224,7 +1224,22 @@ ColumnLayout {
         modal: true
         anchors.centerIn: parent
         title: setup.sioul.text("together-contact")
-        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        header: DialogHead {
+            sioul: setup.sioul
+            theme: setup.theme
+            title: contactDialog.title
+            closes: false
+        }
+
+        footer: DialogFoot {
+            sioul: setup.sioul
+            theme: setup.theme
+            mainText: setup.sioul.text("ui-save")
+            onAccepted: contactDialog.accept()
+            onRejected: contactDialog.reject()
+        }
+
         onAccepted: setup.sioul.attachAgenda(contactDialog.place, contactField.text)
 
         AddressField {

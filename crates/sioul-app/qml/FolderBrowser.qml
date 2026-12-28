@@ -61,6 +61,13 @@ SafeDialog {
         }
     }
 
+    header: DialogHead {
+        sioul: browser.sioul
+        theme: browser.theme
+        title: browser.title
+        closes: false
+    }
+
     contentItem: ColumnLayout {
         spacing: 8
 
@@ -128,20 +135,15 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: browser.sioul.text("folder-browser-choose")
-            highlighted: true
-            enabled: browser.shown.path !== "" && browser.shown.readable
-            onClicked: {
-                browser.close()
-                browser.chosen(browser.shown.path)
-            }
+    footer: DialogFoot {
+        sioul: browser.sioul
+        theme: browser.theme
+        mainText: browser.sioul.text("folder-browser-choose")
+        mainEnabled: browser.shown.path !== "" && browser.shown.readable
+        onAccepted: {
+            browser.close()
+            browser.chosen(browser.shown.path)
         }
-        Button {
-            text: browser.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: browser.close()
+        onRejected: browser.reject()
     }
 }

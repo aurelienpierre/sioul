@@ -180,7 +180,7 @@ Item {
             return walk(field, i => i !== field && i.icon !== undefined && i.icon.name === "edit-clear", [])[0] || null
         }
         function statusLine() {
-            return walk(popupItem(), i => i.wrapMode !== undefined && i.wrapMode === Text.Wrap && i.text !== undefined && i.objectName !== "fillsIn", [])[0] || null
+            return walk(chooser.contentItem, i => i.wrapMode !== undefined && i.wrapMode === Text.Wrap && i.text !== undefined && i.objectName !== "fillsIn", [])[0] || null
         }
         // The first line, naming the page a site's fill goes to.
         function fillsInLine() {

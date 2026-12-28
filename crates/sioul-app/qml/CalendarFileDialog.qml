@@ -81,6 +81,13 @@ SafeDialog {
     height: Math.min(implicitHeight, dialog.roomHeight - 32)
     title: dialog.sioul.text("calendar-file-title")
 
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
     FontMetrics {
         id: body
 
@@ -286,41 +293,16 @@ SafeDialog {
         }
     }
 
-    footer: ColumnLayout {
-        spacing: 6
-
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 12
-
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
-                objectName: "calendarFileCancel"
-                text: (dialog.shown.events || []).length > 0 ? dialog.sioul.text("ui-cancel") : dialog.sioul.text("ui-close")
-                onClicked: dialog.close()
-            }
-            Button {
-                objectName: "calendarFileAdd"
-                visible: (dialog.shown.events || []).length > 0
-                enabled: (dialog.shown.calendars || []).length > 0
-                text: dialog.sioul.text("calendar-file-add")
-                highlighted: true
-                onClicked: dialog.add()
-            }
-        }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainName: "calendarFileAdd"
+        cancelName: "calendarFileCancel"
+        problem: dialog.problem
+        mainText: (dialog.shown.events || []).length > 0 ? dialog.sioul.text("calendar-file-add") : ""
+        mainEnabled: (dialog.shown.calendars || []).length > 0
+        cancelText: (dialog.shown.events || []).length > 0 ? dialog.sioul.text("ui-cancel") : dialog.sioul.text("ui-close")
+        onAccepted: dialog.add()
+        onRejected: dialog.close()
     }
 }

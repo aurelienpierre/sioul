@@ -2393,49 +2393,60 @@ Item {
                 title: page.theme.plain(writingForm.account)
                 onAccepted: page.sioul.setWriting(writingForm.account, writingName.text, writingSignature.text)
 
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 8
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: writingForm.title
+                    closes: false
+                }
 
-                    Label {
-                        text: page.sioul.text("ui-your-name")
-                        color: page.theme.muted
-                    }
-                    TextField {
-                        id: writingName
+                contentItem: ScrollView {
+                    id: writingFormScroll
 
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: page.sioul.text("ui-signature")
-                        color: page.theme.muted
-                    }
-                    TextArea {
-                        id: writingSignature
+                    contentWidth: availableWidth
+                    clip: true
 
-                        // A field shows where it is: a border, darker when it has the focus.
-                        background: Rectangle {
-                            color: page.theme.field
-                            radius: page.theme.radius
-                            border.color: writingSignature.activeFocus ? page.theme.focusEdge : page.theme.edge
-                            border.width: writingSignature.activeFocus ? 2 : 1
+                    ColumnLayout {
+                        width: writingFormScroll.availableWidth
+                        spacing: 8
+
+                        Label {
+                            text: page.sioul.text("ui-your-name")
+                            color: page.theme.muted
                         }
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 110
-                        wrapMode: TextArea.Wrap
-                        placeholderText: page.sioul.text("ui-signature-note")
+                        TextField {
+                            id: writingName
+
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: page.sioul.text("ui-signature")
+                            color: page.theme.muted
+                        }
+                        TextArea {
+                            id: writingSignature
+
+                            // A field shows where it is: a border, darker when it has the focus.
+                            background: Rectangle {
+                                color: page.theme.field
+                                radius: page.theme.radius
+                                border.color: writingSignature.activeFocus ? page.theme.focusEdge : page.theme.edge
+                                border.width: writingSignature.activeFocus ? 2 : 1
+                            }
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 110
+                            wrapMode: TextArea.Wrap
+                            placeholderText: page.sioul.text("ui-signature-note")
+                        }
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("ui-save")
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("ui-save")
+                    onAccepted: writingForm.accept()
+                    onRejected: writingForm.reject()
                 }
             }
         }
@@ -2457,36 +2468,41 @@ Item {
                 onAboutToShow: deleteMail.checked = true
                 onAccepted: page.sioul.removeAccount(page.removing, confirmForm.microsoft && deleteMail.checked)
 
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 10
+                contentItem: ScrollView {
+                    id: confirmFormScroll
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.sioul.textWith(confirmForm.microsoft ? "ui-remove-confirm-microsoft" : "ui-remove-confirm", "id", page.removing)
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: page.theme.text
-                    }
-                    WrapCheckBox {
-                        id: deleteMail
+                    contentWidth: availableWidth
+                    clip: true
 
-                        visible: confirmForm.microsoft
-                        Layout.fillWidth: true
-                        text: page.sioul.text("ui-remove-microsoft-mail")
-                        checked: true
+                    ColumnLayout {
+                        width: confirmFormScroll.availableWidth
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.sioul.textWith(confirmForm.microsoft ? "ui-remove-confirm-microsoft" : "ui-remove-confirm", "id", page.removing)
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.text
+                        }
+                        WrapCheckBox {
+                            id: deleteMail
+
+                            visible: confirmForm.microsoft
+                            Layout.fillWidth: true
+                            text: page.sioul.text("ui-remove-microsoft-mail")
+                            checked: true
+                        }
                     }
                 }
 
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("ui-remove")
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("ui-remove")
+                    cautious: true
+                    onAccepted: confirmForm.accept()
+                    onRejected: confirmForm.reject()
                 }
             }
         }

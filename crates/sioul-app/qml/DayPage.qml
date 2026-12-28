@@ -818,7 +818,22 @@ Item {
         modal: true
         anchors.centerIn: parent
         title: page.sioul.text("day-go-to")
-        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        header: DialogHead {
+            sioul: page.sioul
+            theme: page.theme
+            title: goDialog.title
+            closes: false
+        }
+
+        footer: DialogFoot {
+            sioul: page.sioul
+            theme: page.theme
+            mainText: page.sioul.text("day-go-to").replace("…", "")
+            onAccepted: goDialog.accept()
+            onRejected: goDialog.reject()
+        }
+
         onAccepted: {
             if (/^\d{4}-\d{2}-\d{2}$/.test(goField.date))
                 page.show(goField.date)
@@ -840,6 +855,14 @@ Item {
         modal: true
         anchors.centerIn: parent
         title: page.sioul.text("day-folder-title")
+
+        header: DialogHead {
+            sioul: page.sioul
+            theme: page.theme
+            title: folderDialog.title
+            closes: false
+        }
+
         // Cancelled: the words typed go back into the field, never lost (review 28 R28-9).
         onRejected: {
             if (page.held && page.held.at === -1 && field.text === "")
@@ -855,13 +878,13 @@ Item {
             onAccepted: folderDialog.accept()
         }
 
-        footer: DialogButtonBox {
-            Button {
-                objectName: "dayFolderKeep"
-                text: page.sioul.text("day-folder-keep")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
+        footer: DialogFoot {
+            sioul: page.sioul
+            theme: page.theme
+            mainName: "dayFolderKeep"
+            mainText: page.sioul.text("day-folder-keep")
+            cancels: false
+            onAccepted: folderDialog.accept()
         }
         onAccepted: {
             const folder = folderField.text.trim() || (page.shown ? page.shown.proposed : "")

@@ -149,6 +149,13 @@ SafeDialog {
     width: Math.min(520, card.roomWidth - 2 * card.safeGap)
     title: card.sioul.text("download-title")
 
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        closes: false
+    }
+
     contentItem: ScrollView {
         id: scroll
 
@@ -358,32 +365,13 @@ SafeDialog {
     }
 
     // Save and Cancel under what scrolls, always in view, a phone's height too.
-    footer: Pane {
-        background: null
-
-        RowLayout {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: 8
-
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
-                objectName: "downloadCancel"
-                text: card.sioul.text("ui-cancel")
-                onClicked: card.cancel()
-                Keys.onReturnPressed: card.cancel()
-                Keys.onEnterPressed: card.cancel()
-            }
-            Button {
-                objectName: "downloadSave"
-                highlighted: true
-                text: card.sioul.text("ui-save")
-                onClicked: card.save()
-                Keys.onReturnPressed: card.save()
-                Keys.onEnterPressed: card.save()
-            }
-        }
+    footer: DialogFoot {
+        sioul: card.sioul
+        theme: card.theme
+        mainName: "downloadSave"
+        cancelName: "downloadCancel"
+        mainText: card.sioul.text("ui-save")
+        onAccepted: card.save()
+        onRejected: card.cancel()
     }
 }

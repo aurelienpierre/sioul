@@ -236,198 +236,208 @@ SafeDialog {
         }
     }
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: unlock.sioul
+        theme: unlock.theme
+        title: unlock.title
+        closes: false
+    }
 
-        Label {
-            Layout.fillWidth: true
-            text: unlock.sioul.text(unlock.keyCapable ? "bitwarden-unlock-help" : "bitwarden-unlock-help-password")
-            wrapMode: Text.Wrap
-            color: unlock.theme.text
-        }
-        // The vault's new server, named once: nothing was sent there yet.
-        Label {
-            objectName: "newServer"
-            visible: unlock.newServer !== ""
-            Layout.fillWidth: true
-            // A server, or the vault's e-mail when that is what changed.
-            text: unlock.newServer === "" ? "" : unlock.newServer.indexOf("@") >= 0 ? unlock.sioul.textWith("bitwarden-new-email", "email", unlock.newServer) : unlock.sioul.textWith("bitwarden-new-server", "server", unlock.newServer)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: unlock.theme.warm
-        }
-        // The security key alone, when Bitwarden knows it as a passkey: no master password.
-        Button {
-            id: passkeyButton
+    contentItem: ScrollView {
+        id: unlockScroll
 
-            visible: unlock.keyCapable && unlock.provider === -1 && unlock.keyAsk === null
-            enabled: !unlock.busy
-            highlighted: unlock.passkeyFirst
-            text: unlock.sioul.text("bitwarden-passkey")
-            icon.name: "security-high"
-            onClicked: unlock.usePasskey()
-        }
-        Label {
-            visible: unlock.keyCapable && unlock.provider === -1 && unlock.keyAsk === null
-            Layout.fillWidth: true
-            text: unlock.sioul.text("bitwarden-passkey-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: unlock.theme.muted
-        }
-        // The key asked: what to do with it, and a way to stop.
-        RowLayout {
-            visible: unlock.keyAsk !== null
-            Layout.fillWidth: true
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: unlockScroll.availableWidth
             spacing: 8
 
-            Icon {
-                iconName: "security-high"
-            }
             Label {
                 Layout.fillWidth: true
-                text: unlock.sioul.text(unlock.keyAsk !== null && unlock.keyAsk.mode === "passkey" ? "bitwarden-key-waiting-passkey" : "bitwarden-key-waiting")
+                text: unlock.sioul.text(unlock.keyCapable ? "bitwarden-unlock-help" : "bitwarden-unlock-help-password")
                 wrapMode: Text.Wrap
                 color: unlock.theme.text
             }
+            // The vault's new server, named once: nothing was sent there yet.
+            Label {
+                objectName: "newServer"
+                visible: unlock.newServer !== ""
+                Layout.fillWidth: true
+                // A server, or the vault's e-mail when that is what changed.
+                text: unlock.newServer === "" ? "" : unlock.newServer.indexOf("@") >= 0 ? unlock.sioul.textWith("bitwarden-new-email", "email", unlock.newServer) : unlock.sioul.textWith("bitwarden-new-server", "server", unlock.newServer)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: unlock.theme.warm
+            }
+            // The security key alone, when Bitwarden knows it as a passkey: no master password.
             Button {
+                id: passkeyButton
+
+                visible: unlock.keyCapable && unlock.provider === -1 && unlock.keyAsk === null
+                enabled: !unlock.busy
+                highlighted: unlock.passkeyFirst
+                text: unlock.sioul.text("bitwarden-passkey")
+                icon.name: "security-high"
+                onClicked: unlock.usePasskey()
+            }
+            Label {
+                visible: unlock.keyCapable && unlock.provider === -1 && unlock.keyAsk === null
+                Layout.fillWidth: true
+                text: unlock.sioul.text("bitwarden-passkey-help")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: unlock.theme.muted
+            }
+            // The key asked: what to do with it, and a way to stop.
+            RowLayout {
+                visible: unlock.keyAsk !== null
+                Layout.fillWidth: true
+                spacing: 8
+
+                Icon {
+                    iconName: "security-high"
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: unlock.sioul.text(unlock.keyAsk !== null && unlock.keyAsk.mode === "passkey" ? "bitwarden-key-waiting-passkey" : "bitwarden-key-waiting")
+                    wrapMode: Text.Wrap
+                    color: unlock.theme.text
+                }
+                Button {
+                    flat: true
+                    text: unlock.sioul.text("bitwarden-key-stop")
+                    onClicked: unlock.keyAsk = null
+                }
+            }
+            // Bitwarden's page that asks the key, held unseen (one point): the key
+            // answers there, its PIN in Sioul's own dialog, above this one. The page
+            // must be the vault's: Bitwarden takes keys' signatures for its address only.
+            Loader {
+                id: keyView
+
+                active: unlock.keyAsk !== null && unlock.keyComponent !== null
+                visible: active
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 1
+                sourceComponent: unlock.keyComponent
+                // What it asks, then the focus: a page asks a key only while it has it.
+                onLoaded: {
+                    keyView.item.ask = unlock.keyAsk
+                    keyView.item.forceActiveFocus()
+                }
+            }
+            // The key's answer, taken from the page once given; the first call asks the key.
+            Timer {
+                interval: 300
+                repeat: true
+                running: unlock.keyAsk !== null && keyView.item !== null
+                onTriggered: {
+                    const mode = unlock.keyAsk.mode
+                    keyView.item.runJavaScript("window.sioulKey ? window.sioulKey() : ''", result => {
+                        if (result && unlock.keyAsk !== null && unlock.keyAsk.mode === mode)
+                            unlock.keyAnswered(mode, result)
+                    })
+                }
+            }
+            Label {
+                visible: unlock.provider === -1
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                text: unlock.sioul.text("bitwarden-password-or")
+                wrapMode: Text.Wrap
+                color: unlock.theme.text
+            }
+            PasswordField {
+                id: secret
+
+                sioul: unlock.sioul
+                Layout.fillWidth: true
+                placeholderText: unlock.sioul.text("bitwarden-password")
+                onAccepted: unlock.tryIt()
+            }
+            // The second step, or a new device's code.
+            PlainComboBox {
+                visible: unlock.offered.length > 1
+                Layout.fillWidth: true
+                model: unlock.offered.map(p => unlock.sioul.text("bitwarden-factor-" + p))
+                currentIndex: Math.max(0, unlock.offered.indexOf(unlock.provider))
+                onActivated: index => unlock.choose(unlock.offered[index])
+            }
+            Label {
+                visible: unlock.provider >= 0
+                Layout.fillWidth: true
+                text: unlock.sioul.text(unlock.provider === 100 ? "bitwarden-new-device" : "bitwarden-code-" + unlock.provider)
+                wrapMode: Text.Wrap
+                color: unlock.theme.muted
+            }
+            // No key among the steps the account offers: why a YubiKey may be missing.
+            Label {
+                visible: unlock.offered.length > 0 && unlock.offered.indexOf(7) < 0 && unlock.offered.indexOf(3) < 0 && unlock.provider !== 100
+                Layout.fillWidth: true
+                text: unlock.sioul.text("bitwarden-no-key")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: unlock.theme.muted
+            }
+            // The security key, asked again (it is asked at once when its step comes).
+            Button {
+                visible: unlock.provider === 7 && unlock.keyAsk === null
+                highlighted: true
+                text: unlock.sioul.text("bitwarden-key-use")
+                icon.name: "security-high"
+                onClicked: unlock.askKey("factor", unlock.key)
+            }
+            TextField {
+                id: code
+
+                visible: unlock.provider >= 0 && unlock.provider !== 7
+                Layout.fillWidth: true
+                placeholderText: unlock.sioul.text("bitwarden-code")
+                inputMethodHints: Qt.ImhNoPredictiveText
+                onAccepted: unlock.tryIt()
+            }
+            Button {
+                visible: unlock.provider === 1
+                enabled: !unlock.busy
                 flat: true
-                text: unlock.sioul.text("bitwarden-key-stop")
-                onClicked: unlock.keyAsk = null
+                text: unlock.sioul.text("bitwarden-code-again")
+                onClicked: unlock.sendCode()
             }
-        }
-        // Bitwarden's page that asks the key, held unseen (one point): the key
-        // answers there, its PIN in Sioul's own dialog, above this one. The page
-        // must be the vault's: Bitwarden takes keys' signatures for its address only.
-        Loader {
-            id: keyView
-
-            active: unlock.keyAsk !== null && unlock.keyComponent !== null
-            visible: active
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 1
-            sourceComponent: unlock.keyComponent
-            // What it asks, then the focus: a page asks a key only while it has it.
-            onLoaded: {
-                keyView.item.ask = unlock.keyAsk
-                keyView.item.forceActiveFocus()
+            // Bitwarden's server asked: said calmly while it answers.
+            Label {
+                visible: unlock.busy
+                Layout.fillWidth: true
+                text: unlock.sioul.text("bitwarden-waiting")
+                wrapMode: Text.Wrap
+                color: unlock.theme.muted
             }
-        }
-        // The key's answer, taken from the page once given; the first call asks the key.
-        Timer {
-            interval: 300
-            repeat: true
-            running: unlock.keyAsk !== null && keyView.item !== null
-            onTriggered: {
-                const mode = unlock.keyAsk.mode
-                keyView.item.runJavaScript("window.sioulKey ? window.sioulKey() : ''", result => {
-                    if (result && unlock.keyAsk !== null && unlock.keyAsk.mode === mode)
-                        unlock.keyAnswered(mode, result)
-                })
+            Label {
+                visible: unlock.note !== ""
+                Layout.fillWidth: true
+                text: unlock.note
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: unlock.theme.muted
             }
-        }
-        Label {
-            visible: unlock.provider === -1
-            Layout.fillWidth: true
-            Layout.topMargin: 6
-            text: unlock.sioul.text("bitwarden-password-or")
-            wrapMode: Text.Wrap
-            color: unlock.theme.text
-        }
-        PasswordField {
-            id: secret
-
-            sioul: unlock.sioul
-            Layout.fillWidth: true
-            placeholderText: unlock.sioul.text("bitwarden-password")
-            onAccepted: unlock.tryIt()
-        }
-        // The second step, or a new device's code.
-        PlainComboBox {
-            visible: unlock.offered.length > 1
-            Layout.fillWidth: true
-            model: unlock.offered.map(p => unlock.sioul.text("bitwarden-factor-" + p))
-            currentIndex: Math.max(0, unlock.offered.indexOf(unlock.provider))
-            onActivated: index => unlock.choose(unlock.offered[index])
-        }
-        Label {
-            visible: unlock.provider >= 0
-            Layout.fillWidth: true
-            text: unlock.sioul.text(unlock.provider === 100 ? "bitwarden-new-device" : "bitwarden-code-" + unlock.provider)
-            wrapMode: Text.Wrap
-            color: unlock.theme.muted
-        }
-        // No key among the steps the account offers: why a YubiKey may be missing.
-        Label {
-            visible: unlock.offered.length > 0 && unlock.offered.indexOf(7) < 0 && unlock.offered.indexOf(3) < 0 && unlock.provider !== 100
-            Layout.fillWidth: true
-            text: unlock.sioul.text("bitwarden-no-key")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: unlock.theme.muted
-        }
-        // The security key, asked again (it is asked at once when its step comes).
-        Button {
-            visible: unlock.provider === 7 && unlock.keyAsk === null
-            highlighted: true
-            text: unlock.sioul.text("bitwarden-key-use")
-            icon.name: "security-high"
-            onClicked: unlock.askKey("factor", unlock.key)
-        }
-        TextField {
-            id: code
-
-            visible: unlock.provider >= 0 && unlock.provider !== 7
-            Layout.fillWidth: true
-            placeholderText: unlock.sioul.text("bitwarden-code")
-            inputMethodHints: Qt.ImhNoPredictiveText
-            onAccepted: unlock.tryIt()
-        }
-        Button {
-            visible: unlock.provider === 1
-            enabled: !unlock.busy
-            flat: true
-            text: unlock.sioul.text("bitwarden-code-again")
-            onClicked: unlock.sendCode()
-        }
-        // Bitwarden's server asked: said calmly while it answers.
-        Label {
-            visible: unlock.busy
-            Layout.fillWidth: true
-            text: unlock.sioul.text("bitwarden-waiting")
-            wrapMode: Text.Wrap
-            color: unlock.theme.muted
-        }
-        Label {
-            visible: unlock.note !== ""
-            Layout.fillWidth: true
-            text: unlock.note
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: unlock.theme.muted
-        }
-        Label {
-            visible: unlock.problem !== ""
-            Layout.fillWidth: true
-            text: unlock.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: unlock.theme.warm
+            Label {
+                visible: unlock.problem !== ""
+                Layout.fillWidth: true
+                text: unlock.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: unlock.theme.warm
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            visible: unlock.provider !== 7
-            enabled: !unlock.busy
-            text: unlock.sioul.text("bitwarden-open")
-            highlighted: !unlock.passkeyFirst || unlock.provider >= 0
-            onClicked: unlock.tryIt()
-        }
-        Button {
-            text: unlock.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: unlock.close()
+    footer: DialogFoot {
+        sioul: unlock.sioul
+        theme: unlock.theme
+        mainText: unlock.provider !== 7 ? unlock.sioul.text("bitwarden-open") : ""
+        mainEnabled: !unlock.busy
+        mainAccent: !unlock.passkeyFirst || unlock.provider >= 0
+        onAccepted: unlock.tryIt()
+        onRejected: unlock.reject()
     }
 }

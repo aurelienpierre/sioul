@@ -103,99 +103,109 @@ SafeDialog {
         }
     }
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        Label {
-            Layout.fillWidth: true
-            text: dialog.appPassword ? dialog.appWords.guide : dialog.sioul.text("account-password-help")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        // Why it is asked, when its last sync said so: a password refused, or a server its
-        // settings name since its password was given, named there; nothing goes to that
-        // server before the password is given again here.
-        Label {
-            objectName: "passwordWhy"
-            visible: dialog.account !== null && !!dialog.account.password_wanted && !!dialog.account.status_error && (dialog.account.status || "") !== ""
-            Layout.fillWidth: true
-            text: dialog.account !== null ? (dialog.account.status || "") : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
-        // Where it goes that it was not given for on this device: named, before it goes.
-        Label {
-            objectName: "passwordServers"
-            visible: dialog.waiting !== ""
-            Layout.fillWidth: true
-            text: dialog.waiting === "" ? "" : dialog.sioul.textWith("account-password-servers", "servers", dialog.waiting)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        // The page where the provider makes app passwords, in the system's browser.
-        Button {
-            visible: dialog.appPassword
-            text: dialog.sioul.text("ui-app-passwords")
-            icon.name: "internet-web-browser"
-            icon.color: dialog.theme.text
-            onClicked: Qt.openUrlExternally(dialog.appWords.url)
-        }
-        PasswordField {
-            id: password
+    contentItem: ScrollView {
+        id: dialogScroll
 
-            sioul: dialog.sioul
-            Layout.fillWidth: true
-            placeholderText: dialog.theme.plain(dialog.appPassword ? dialog.appWords.field : dialog.sioul.text("ui-password"))
-            onAccepted: dialog.keep()
-        }
-        VaultFill {
-            sioul: dialog.sioul
-            theme: dialog.theme
-            keys: dialog.keys
-            vault: dialog.vault
-            site: dialog.site()
-            user: dialog.login()
-            field: password
-            held: dialog.held
-            // The account's own mail server: the login chosen is proposed first there next time.
-            remember: true
-            onTaken: dialog.take()
-            onProblem: text => dialog.problem = text
-            onOpened: dialog.vault = dialog.sioul.bitwardenState()
-        }
-        Label {
-            visible: dialog.sioul.formBusy || dialog.note !== ""
-            Layout.fillWidth: true
-            text: dialog.sioul.formBusy ? dialog.sioul.text("account-password-testing") : dialog.note
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.muted
-        }
-        Label {
-            visible: dialog.problem !== ""
-            Layout.fillWidth: true
-            text: dialog.problem
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: dialogScroll.availableWidth
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: dialog.appPassword ? dialog.appWords.guide : dialog.sioul.text("account-password-help")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            // Why it is asked, when its last sync said so: a password refused, or a server its
+            // settings name since its password was given, named there; nothing goes to that
+            // server before the password is given again here.
+            Label {
+                objectName: "passwordWhy"
+                visible: dialog.account !== null && !!dialog.account.password_wanted && !!dialog.account.status_error && (dialog.account.status || "") !== ""
+                Layout.fillWidth: true
+                text: dialog.account !== null ? (dialog.account.status || "") : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
+            // Where it goes that it was not given for on this device: named, before it goes.
+            Label {
+                objectName: "passwordServers"
+                visible: dialog.waiting !== ""
+                Layout.fillWidth: true
+                text: dialog.waiting === "" ? "" : dialog.sioul.textWith("account-password-servers", "servers", dialog.waiting)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            // The page where the provider makes app passwords, in the system's browser.
+            Button {
+                visible: dialog.appPassword
+                text: dialog.sioul.text("ui-app-passwords")
+                icon.name: "internet-web-browser"
+                icon.color: dialog.theme.text
+                onClicked: Qt.openUrlExternally(dialog.appWords.url)
+            }
+            PasswordField {
+                id: password
+
+                sioul: dialog.sioul
+                Layout.fillWidth: true
+                placeholderText: dialog.theme.plain(dialog.appPassword ? dialog.appWords.field : dialog.sioul.text("ui-password"))
+                onAccepted: dialog.keep()
+            }
+            VaultFill {
+                sioul: dialog.sioul
+                theme: dialog.theme
+                keys: dialog.keys
+                vault: dialog.vault
+                site: dialog.site()
+                user: dialog.login()
+                field: password
+                held: dialog.held
+                // The account's own mail server: the login chosen is proposed first there next time.
+                remember: true
+                onTaken: dialog.take()
+                onProblem: text => dialog.problem = text
+                onOpened: dialog.vault = dialog.sioul.bitwardenState()
+            }
+            Label {
+                visible: dialog.sioul.formBusy || dialog.note !== ""
+                Layout.fillWidth: true
+                text: dialog.sioul.formBusy ? dialog.sioul.text("account-password-testing") : dialog.note
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
+            }
+            Label {
+                visible: dialog.problem !== ""
+                Layout.fillWidth: true
+                text: dialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.sioul.text("account-password-keep")
-            highlighted: true
-            enabled: password.text !== "" && !dialog.sioul.formBusy
-            onClicked: dialog.keep()
-        }
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: dialog.close()
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.sioul.text("account-password-keep")
+        mainEnabled: password.text !== "" && !dialog.sioul.formBusy
+        onAccepted: dialog.keep()
+        onRejected: dialog.reject()
     }
 
 }

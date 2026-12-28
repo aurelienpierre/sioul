@@ -742,46 +742,51 @@ Item {
         modal: true
         width: Math.min(460, removing.roomWidth - 2 * tab.theme.gap)
 
-        contentItem: ColumnLayout {
-            spacing: 10
+        contentItem: ScrollView {
+            id: removingScroll
 
-            Label {
-                Layout.fillWidth: true
-                text: tab.sioul.text(removing.lessons ? "extension-remove-says" : "extension-remove-says-alone")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: tab.theme.text
-            }
-            CheckBox {
-                id: keep
+            contentWidth: availableWidth
+            clip: true
 
-                objectName: "extensionKeepAgendas"
-                Layout.fillWidth: true
-                visible: removing.lessons
-                checked: true
-                text: tab.sioul.text("extension-leave-lessons")
-            }
-            Label {
-                objectName: "extensionContactsStay"
-                Layout.fillWidth: true
-                visible: removing.contacts
-                text: tab.sioul.text("extension-remove-contacts-stay")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: tab.theme.muted
+            ColumnLayout {
+                width: removingScroll.availableWidth
+                spacing: 10
+
+                Label {
+                    Layout.fillWidth: true
+                    text: tab.sioul.text(removing.lessons ? "extension-remove-says" : "extension-remove-says-alone")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: tab.theme.text
+                }
+                CheckBox {
+                    id: keep
+
+                    objectName: "extensionKeepAgendas"
+                    Layout.fillWidth: true
+                    visible: removing.lessons
+                    checked: true
+                    text: tab.sioul.text("extension-leave-lessons")
+                }
+                Label {
+                    objectName: "extensionContactsStay"
+                    Layout.fillWidth: true
+                    visible: removing.contacts
+                    text: tab.sioul.text("extension-remove-contacts-stay")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: tab.theme.muted
+                }
             }
         }
 
-        footer: DialogButtonBox {
-            Button {
-                text: tab.sioul.text("extension-remove-now")
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: tab.sioul.text("ui-cancel")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
+        footer: DialogFoot {
+            sioul: tab.sioul
+            theme: tab.theme
+            mainText: tab.sioul.text("extension-remove-now")
+            cautious: true
+            onAccepted: removing.accept()
+            onRejected: removing.reject()
         }
 
         onAccepted: tab.sioul.extensionRemove(removing.id, keep.checked)
@@ -812,6 +817,13 @@ Item {
         modal: true
         width: Math.min(460, choosing.roomWidth - 2 * tab.theme.gap)
         height: Math.min(560, choosing.roomHeight - 2 * tab.theme.gap)
+
+        header: DialogHead {
+            sioul: tab.sioul
+            theme: tab.theme
+            title: choosing.title
+            closes: false
+        }
 
         contentItem: ColumnLayout {
             spacing: 8
@@ -845,11 +857,10 @@ Item {
             }
         }
 
-        footer: DialogButtonBox {
-            Button {
-                text: tab.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
+        footer: DialogFoot {
+            sioul: tab.sioul
+            theme: tab.theme
+            onRejected: choosing.reject()
         }
     }
 
@@ -875,42 +886,54 @@ Item {
         modal: true
         width: Math.min(460, updatingAll.roomWidth - 2 * tab.theme.gap)
 
-        contentItem: ColumnLayout {
-            spacing: 8
+        header: DialogHead {
+            sioul: tab.sioul
+            theme: tab.theme
+            title: updatingAll.title
+            closes: false
+        }
 
-            Label {
-                Layout.fillWidth: true
-                text: tab.sioul.text("extensions-update-all-asks")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: tab.theme.text
-            }
-            Repeater {
-                model: tab.view.asks || []
+        contentItem: ScrollView {
+            id: updatingAllScroll
 
-                delegate: Label {
-                    required property string modelData
+            contentWidth: availableWidth
+            clip: true
 
+            ColumnLayout {
+                width: updatingAllScroll.availableWidth
+                spacing: 8
+
+                Label {
                     Layout.fillWidth: true
-                    text: modelData
+                    text: tab.sioul.text("extensions-update-all-asks")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    color: tab.theme.warm
+                    color: tab.theme.text
+                }
+                Repeater {
+                    model: tab.view.asks || []
+
+                    delegate: Label {
+                        required property string modelData
+
+                        Layout.fillWidth: true
+                        text: modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: tab.theme.warm
+                    }
                 }
             }
         }
 
-        footer: DialogButtonBox {
-            Button {
-                objectName: "extensionsUpdateAllNow"
-                text: tab.sioul.text("extensions-update-all-now")
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-            }
-            Button {
-                text: tab.sioul.text("ui-cancel")
-                highlighted: true
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
+        footer: DialogFoot {
+            sioul: tab.sioul
+            theme: tab.theme
+            mainName: "extensionsUpdateAllNow"
+            mainText: tab.sioul.text("extensions-update-all-now")
+            cautious: true
+            onAccepted: updatingAll.accept()
+            onRejected: updatingAll.reject()
         }
 
         onAccepted: tab.sioul.extensionsUpdateAll()

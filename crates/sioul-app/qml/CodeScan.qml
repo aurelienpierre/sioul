@@ -154,6 +154,13 @@ SafeDialog {
         onImageRead: codes => scan.fromImage(codes)
     }
 
+    header: DialogHead {
+        sioul: scan.sioul
+        theme: scan.theme
+        title: scan.title
+        closes: false
+    }
+
     contentItem: ColumnLayout {
         spacing: 10
 
@@ -314,12 +321,11 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: scan.sioul.text("ui-close")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: scan.close()
+    footer: DialogFoot {
+        sioul: scan.sioul
+        theme: scan.theme
+        cancelText: scan.sioul.text("ui-close")
+        onRejected: scan.reject()
     }
 
     FileDialog {

@@ -70,99 +70,109 @@ SafeDialog {
         }
     }
 
-    contentItem: ColumnLayout {
-        spacing: 8
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
 
-        // Which account of the key.
-        Label {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount
-            Layout.fillWidth: true
-            text: dialog.sioul.text("webauth-account")
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        Repeater {
-            model: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount && dialog.request ? dialog.request.userNames : []
+    contentItem: ScrollView {
+        id: dialogScroll
 
-            delegate: RadioButton {
-                required property string modelData
+        contentWidth: availableWidth
+        clip: true
 
-                // An account's name is what a site stored on the key: plain text.
-                text: dialog.theme.plain(modelData)
-                checked: dialog.account === modelData
-                onClicked: dialog.account = modelData
+        ColumnLayout {
+            width: dialogScroll.availableWidth
+            spacing: 8
+
+            // Which account of the key.
+            Label {
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount
+                Layout.fillWidth: true
+                text: dialog.sioul.text("webauth-account")
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
             }
-        }
+            Repeater {
+                model: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount && dialog.request ? dialog.request.userNames : []
 
-        // The key's PIN: entered, or set or changed when the key asks.
-        Label {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin
-            Layout.fillWidth: true
-            text: !dialog.pin ? "" : dialog.pin.reason === WebEngineWebAuthUxRequest.PinEntryReason.Challenge ? dialog.sioul.textWith("webauth-pin", "left", String(dialog.pin.remainingAttempts)) : dialog.sioul.textWith(dialog.pin.reason === WebEngineWebAuthUxRequest.PinEntryReason.Set ? "webauth-pin-set" : "webauth-pin-change", "length", String(dialog.pin.minPinLength))
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
-        }
-        PasswordField {
-            id: pinField
+                delegate: RadioButton {
+                    required property string modelData
 
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin
-            Layout.fillWidth: true
-            sioul: dialog.sioul
-            placeholderText: dialog.sioul.text("webauth-pin-field")
-            onAccepted: dialog.go()
-        }
-        PasswordField {
-            id: confirmField
+                    // An account's name is what a site stored on the key: plain text.
+                    text: dialog.theme.plain(modelData)
+                    checked: dialog.account === modelData
+                    onClicked: dialog.account = modelData
+                }
+            }
 
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin && dialog.pin !== null && dialog.pin.reason !== WebEngineWebAuthUxRequest.PinEntryReason.Challenge
-            Layout.fillWidth: true
-            sioul: dialog.sioul
-            placeholderText: dialog.sioul.text("webauth-pin-again")
-            onAccepted: dialog.go()
-        }
-        Label {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin && dialog.pin !== null && dialog.pin.error !== WebEngineWebAuthUxRequest.PinEntryError.NoError
-            Layout.fillWidth: true
-            text: dialog.pin && dialog.pin.error > 0 ? dialog.sioul.text("webauth-pin-" + dialog.pinErrors[dialog.pin.error]) : ""
-            wrapMode: Text.Wrap
-            color: dialog.theme.warm
-        }
+            // The key's PIN: entered, or set or changed when the key asks.
+            Label {
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin
+                Layout.fillWidth: true
+                text: !dialog.pin ? "" : dialog.pin.reason === WebEngineWebAuthUxRequest.PinEntryReason.Challenge ? dialog.sioul.textWith("webauth-pin", "left", String(dialog.pin.remainingAttempts)) : dialog.sioul.textWith(dialog.pin.reason === WebEngineWebAuthUxRequest.PinEntryReason.Set ? "webauth-pin-set" : "webauth-pin-change", "length", String(dialog.pin.minPinLength))
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
+            PasswordField {
+                id: pinField
 
-        // Touch it again.
-        Label {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.FinishTokenCollection
-            Layout.fillWidth: true
-            text: dialog.sioul.text("webauth-touch")
-            wrapMode: Text.Wrap
-            font.pixelSize: 16
-            color: dialog.theme.text
-        }
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                placeholderText: dialog.sioul.text("webauth-pin-field")
+                onAccepted: dialog.go()
+            }
+            PasswordField {
+                id: confirmField
 
-        // Why it failed, in plain words.
-        Label {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed
-            Layout.fillWidth: true
-            text: dialog.request && dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed ? dialog.sioul.text("webauth-failed-" + dialog.failures[dialog.request.requestFailureReason]) : ""
-            wrapMode: Text.Wrap
-            color: dialog.theme.text
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin && dialog.pin !== null && dialog.pin.reason !== WebEngineWebAuthUxRequest.PinEntryReason.Challenge
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                placeholderText: dialog.sioul.text("webauth-pin-again")
+                onAccepted: dialog.go()
+            }
+            Label {
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin && dialog.pin !== null && dialog.pin.error !== WebEngineWebAuthUxRequest.PinEntryError.NoError
+                Layout.fillWidth: true
+                text: dialog.pin && dialog.pin.error > 0 ? dialog.sioul.text("webauth-pin-" + dialog.pinErrors[dialog.pin.error]) : ""
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
+
+            // Touch it again.
+            Label {
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.FinishTokenCollection
+                Layout.fillWidth: true
+                text: dialog.sioul.text("webauth-touch")
+                wrapMode: Text.Wrap
+                font.pixelSize: 16
+                color: dialog.theme.text
+            }
+
+            // Why it failed, in plain words.
+            Label {
+                visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed
+                Layout.fillWidth: true
+                text: dialog.request && dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed ? dialog.sioul.text("webauth-failed-" + dialog.failures[dialog.request.requestFailureReason]) : ""
+                wrapMode: Text.Wrap
+                color: dialog.theme.text
+            }
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            visible: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount || dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin || dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed
-            text: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed ? dialog.sioul.text("webauth-retry") : dialog.sioul.text("webauth-go")
-            highlighted: true
-            onClicked: dialog.go()
-        }
-        Button {
-            text: dialog.sioul.text("ui-cancel")
-            onClicked: {
-                if (dialog.request)
-                    dialog.request.cancel()
-                dialog.close()
-            }
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.SelectAccount || dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.CollectPin || dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed ? (dialog.step === WebEngineWebAuthUxRequest.WebAuthUxState.RequestFailed ? dialog.sioul.text("webauth-retry") : dialog.sioul.text("webauth-go")) : ""
+        onAccepted: dialog.go()
+        onRejected: {
+            if (dialog.request)
+                dialog.request.cancel()
+            dialog.close()
         }
     }
 }

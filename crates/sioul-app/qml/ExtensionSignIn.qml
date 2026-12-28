@@ -94,81 +94,96 @@ SafeDialog {
     onRejected: form.cancel()
     onClosed: form.cancel()
 
-    contentItem: ColumnLayout {
-        spacing: 10
+    header: DialogHead {
+        sioul: form.sioul
+        theme: form.theme
+        title: form.title
+        closes: false
+    }
 
-        Repeater {
-            id: repeater
+    contentItem: ScrollView {
+        id: formScroll
 
-            model: form.asked ? form.asked.fields : []
+        contentWidth: availableWidth
+        clip: true
 
-            delegate: ColumnLayout {
-                id: field
+        ColumnLayout {
+            width: formScroll.availableWidth
+            spacing: 10
 
-                required property var modelData
+            Repeater {
+                id: repeater
 
-                // The field's text as it is now (`sendIn`); what its last change said, before it loads.
-                function value() {
-                    return input.item ? String(input.item.text) : (form.typed[field.modelData.kind] || "")
-                }
+                model: form.asked ? form.asked.fields : []
 
-                Layout.fillWidth: true
-                spacing: 2
+                delegate: ColumnLayout {
+                    id: field
 
-                Label {
-                    objectName: "extensionCredLabel:" + field.modelData.kind
-                    Layout.fillWidth: true
-                    text: field.modelData.label
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: form.theme.text
-                }
-                // Where the service shows what to type, in its publisher's words (the signed manifest's).
-                Label {
-                    objectName: "extensionCredHelp:" + field.modelData.kind
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    text: field.modelData.help || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: form.theme.muted
-                }
-                // A masked field for a password (PasswordField, with its
-                // show/hide eye), a plain one otherwise. Its kind names it, and
-                // each change is kept by the form.
-                Loader {
-                    id: input
+                    required property var modelData
 
-                    objectName: "extensionCred:" + field.modelData.kind
-                    Layout.fillWidth: true
-                    sourceComponent: field.modelData.masked ? masked : plain
-                }
-                Component {
-                    id: masked
-
-                    PasswordField {
-                        sioul: form.sioul
-                        onTextChanged: form.record(field.modelData.kind, text)
-                        Component.onCompleted: form.record(field.modelData.kind, text)
+                    // The field's text as it is now (`sendIn`); what its last change said, before it loads.
+                    function value() {
+                        return input.item ? String(input.item.text) : (form.typed[field.modelData.kind] || "")
                     }
-                }
-                Component {
-                    id: plain
 
-                    // A phone's keyboard for an email or a link; no correction in any field.
-                    TextField {
-                        inputMethodHints: field.modelData.kind === "email" ? (Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : field.modelData.kind === "web-address" ? (Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : Qt.ImhNoPredictiveText
-                        onTextChanged: form.record(field.modelData.kind, text)
-                        Component.onCompleted: form.record(field.modelData.kind, text)
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        objectName: "extensionCredLabel:" + field.modelData.kind
+                        Layout.fillWidth: true
+                        text: field.modelData.label
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: form.theme.text
                     }
-                }
-                // Under a token's field: where to make one, outlined (not the main action).
-                Button {
-                    objectName: "extensionMakeToken"
-                    visible: field.modelData.kind === "token" && form.asked !== null && !!form.asked.make
-                    text: visible ? form.theme.plain(form.asked.make.label) : ""
-                    onClicked: form.makeToken()
+                    // Where the service shows what to type, in its publisher's words (the signed manifest's).
+                    Label {
+                        objectName: "extensionCredHelp:" + field.modelData.kind
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: field.modelData.help || ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: form.theme.muted
+                    }
+                    // A masked field for a password (PasswordField, with its
+                    // show/hide eye), a plain one otherwise. Its kind names it, and
+                    // each change is kept by the form.
+                    Loader {
+                        id: input
+
+                        objectName: "extensionCred:" + field.modelData.kind
+                        Layout.fillWidth: true
+                        sourceComponent: field.modelData.masked ? masked : plain
+                    }
+                    Component {
+                        id: masked
+
+                        PasswordField {
+                            sioul: form.sioul
+                            onTextChanged: form.record(field.modelData.kind, text)
+                            Component.onCompleted: form.record(field.modelData.kind, text)
+                        }
+                    }
+                    Component {
+                        id: plain
+
+                        // A phone's keyboard for an email or a link; no correction in any field.
+                        TextField {
+                            inputMethodHints: field.modelData.kind === "email" ? (Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : field.modelData.kind === "web-address" ? (Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : Qt.ImhNoPredictiveText
+                            onTextChanged: form.record(field.modelData.kind, text)
+                            Component.onCompleted: form.record(field.modelData.kind, text)
+                        }
+                    }
+                    // Under a token's field: where to make one, outlined (not the main action).
+                    Button {
+                        objectName: "extensionMakeToken"
+                        visible: field.modelData.kind === "token" && form.asked !== null && !!form.asked.make
+                        text: visible ? form.theme.plain(form.asked.make.label) : ""
+                        onClicked: form.makeToken()
+                    }
                 }
             }
         }
@@ -182,17 +197,13 @@ SafeDialog {
             form.opener(url)
     }
 
-    footer: DialogButtonBox {
-        Button {
-            objectName: "extensionSignInDo"
-            text: form.sioul.text("extension-sign-in-now")
-            highlighted: true
-            onClicked: form.sendIn()
-        }
-        Button {
-            objectName: "extensionSignInCancel"
-            text: form.sioul.text("ui-cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    footer: DialogFoot {
+        sioul: form.sioul
+        theme: form.theme
+        mainName: "extensionSignInDo"
+        cancelName: "extensionSignInCancel"
+        mainText: form.sioul.text("extension-sign-in-now")
+        onAccepted: form.sendIn()
+        onRejected: form.reject()
     }
 }

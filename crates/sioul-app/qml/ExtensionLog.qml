@@ -45,20 +45,11 @@ SafeDialog {
     height: Math.min(640, card.roomHeight - 2 * card.theme.gap)
 
     // The title wraps: an extension's name is long, a phone narrow.
-    header: Label {
-        text: card.title
-        visible: card.title !== ""
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.bold: true
-        padding: 12
-        background: Rectangle {
-            x: 1
-            y: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: card.palette.window
-        }
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        closes: false
     }
 
     contentItem: ColumnLayout {
@@ -106,7 +97,14 @@ SafeDialog {
         }
     }
 
-    footer: DialogButtonBox {
+    footer: DialogFoot {
+        sioul: card.sioul
+        theme: card.theme
+        cancelName: "extensionLogClose"
+        cancelText: card.sioul.text("ui-close")
+        cautious: true
+        onRejected: card.reject()
+
         Button {
             objectName: "extensionLogCopy"
             enabled: card.text !== ""
@@ -121,12 +119,6 @@ SafeDialog {
                     shown.selectAll()
                 }
             }
-        }
-        Button {
-            objectName: "extensionLogClose"
-            text: card.sioul.text("ui-close")
-            highlighted: true
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
         }
     }
 

@@ -1135,29 +1135,43 @@ Item {
         width: Math.min(520, Math.min(page.width, devicesDialog.roomWidth) - 2 * page.theme.gap)
         title: page.sioul.text("site-devices")
 
-        // Sioul's own button, in your language: Qt's standard ones are not translated.
-        footer: DialogButtonBox {
-            Button {
-                text: page.sioul.text("ui-close")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+        header: DialogHead {
+            sioul: page.sioul
+            theme: page.theme
+            title: devicesDialog.title
+            closes: false
+        }
+
+        contentItem: ScrollView {
+            id: devicesDialogScroll
+
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                width: devicesDialogScroll.availableWidth
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: page.sioul.text("site-devices-help")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: page.theme.muted
+                }
+                Loader {
+                    Layout.fillWidth: true
+                    active: devicesDialog.visible
+                    sourceComponent: deviceRows
+                }
             }
         }
 
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("site-devices-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: page.theme.muted
-            }
-            Loader {
-                Layout.fillWidth: true
-                active: devicesDialog.visible
-                sourceComponent: deviceRows
-            }
+        footer: DialogFoot {
+            sioul: page.sioul
+            theme: page.theme
+            cancelText: page.sioul.text("ui-close")
+            onRejected: devicesDialog.reject()
         }
     }
     // The call button's panel: the same lists, under the button, during a call.
@@ -1288,52 +1302,67 @@ Item {
             sharing.request = null
         }
 
-        contentItem: ColumnLayout {
-            spacing: 6
+        header: DialogHead {
+            sioul: page.sioul
+            theme: page.theme
+            title: sharing.title
+            closes: false
+        }
 
-            Label {
-                text: page.sioul.text("site-share-screens")
-                font.weight: Font.DemiBold
-                color: page.theme.text
-            }
-            Repeater {
-                model: sharing.request ? sharing.request.screensModel : null
+        contentItem: ScrollView {
+            id: sharingScroll
 
-                delegate: Button {
-                    required property int index
-                    // The model's own row: its name is its display role.
-                    required property var model
+            contentWidth: availableWidth
+            clip: true
 
-                    Layout.fillWidth: true
-                    text: page.theme.plain(model.display)
-                    onClicked: page.shareChosen(true, index)
+            ColumnLayout {
+                width: sharingScroll.availableWidth
+                spacing: 6
+
+                Label {
+                    text: page.sioul.text("site-share-screens")
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
                 }
-            }
-            Label {
-                text: page.sioul.text("site-share-windows")
-                font.weight: Font.DemiBold
-                color: page.theme.text
-            }
-            Repeater {
-                model: sharing.request ? sharing.request.windowsModel : null
+                Repeater {
+                    model: sharing.request ? sharing.request.screensModel : null
 
-                delegate: Button {
-                    required property int index
-                    // The model's own row: its name is its display role.
-                    required property var model
+                    delegate: Button {
+                        required property int index
+                        // The model's own row: its name is its display role.
+                        required property var model
 
-                    Layout.fillWidth: true
-                    // Other programs' window titles, a web page's among them: plain text.
-                    text: page.theme.plain(model.display)
-                    onClicked: page.shareChosen(false, index)
+                        Layout.fillWidth: true
+                        text: page.theme.plain(model.display)
+                        onClicked: page.shareChosen(true, index)
+                    }
+                }
+                Label {
+                    text: page.sioul.text("site-share-windows")
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
+                }
+                Repeater {
+                    model: sharing.request ? sharing.request.windowsModel : null
+
+                    delegate: Button {
+                        required property int index
+                        // The model's own row: its name is its display role.
+                        required property var model
+
+                        Layout.fillWidth: true
+                        // Other programs' window titles, a web page's among them: plain text.
+                        text: page.theme.plain(model.display)
+                        onClicked: page.shareChosen(false, index)
+                    }
                 }
             }
         }
-        footer: DialogButtonBox {
-            Button {
-                text: page.sioul.text("ui-cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
+
+        footer: DialogFoot {
+            sioul: page.sioul
+            theme: page.theme
+            onRejected: sharing.reject()
         }
     }
 

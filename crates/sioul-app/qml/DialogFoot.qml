@@ -41,9 +41,16 @@ Pane {
     property string cancelText: foot.sioul.text("ui-cancel")
     // A Cancel at all.
     property bool cancels: true
+    // Cancel can be pressed now (not while what it would leave is under way).
+    property bool cancelEnabled: true
     // Cancel is the default, the accent on it rather than on the main action: a question asked
     // once before something that cannot be undone (ConfirmDialog.qml).
     property bool cautious: false
+    // The main action carries the accent; off where the dialog's body holds the act to take
+    // first (the vault's passkey), never to give it to Cancel (that is `cautious`).
+    property bool mainAccent: true
+    // What went wrong, said above the buttons, in the warm colour; "" for nothing.
+    property string problem: ""
     // The two buttons' objectNames, for a dialog's own tests ("dialogMain" and "dialogCancel" unless it names them).
     property string mainName: "dialogMain"
     property string cancelName: "dialogCancel"
@@ -54,6 +61,8 @@ Pane {
     readonly property alias cancelButton: cancelButton
     // Too narrow for one line: what is at the left goes above.
     readonly property bool stacked: asideRow.implicitWidth > 0 && asideRow.implicitWidth + foot.theme.gap + rightRow.implicitWidth > foot.availableWidth
+    // Where the buttons start: under what went wrong, when something did.
+    readonly property real buttonsTop: problemLine.visible ? problemLine.height + foot.theme.rowGap : 0
 
     // The main action.
     signal accepted
@@ -67,21 +76,32 @@ Pane {
 
     contentItem: Item {
         implicitWidth: asideRow.implicitWidth + (asideRow.implicitWidth > 0 ? foot.theme.gap : 0) + rightRow.implicitWidth
-        implicitHeight: foot.stacked ? asideRow.implicitHeight + foot.theme.rowGap + rightRow.implicitHeight : Math.max(asideRow.implicitHeight, rightRow.implicitHeight)
+        implicitHeight: foot.buttonsTop + (foot.stacked ? asideRow.implicitHeight + foot.theme.rowGap + rightRow.implicitHeight : Math.max(asideRow.implicitHeight, rightRow.implicitHeight))
 
+        Label {
+            id: problemLine
+
+            objectName: "dialogProblem"
+            visible: foot.problem !== ""
+            width: parent.width
+            text: foot.problem
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: foot.theme.warm
+        }
         Row {
             id: asideRow
 
             objectName: "dialogAside"
             x: 0
-            y: foot.stacked ? 0 : Math.round((parent.height - height) / 2)
+            y: foot.buttonsTop + (foot.stacked ? 0 : Math.round((parent.height - foot.buttonsTop - height) / 2))
             spacing: foot.theme.labelGap
         }
         Row {
             id: rightRow
 
             x: parent.width - width
-            y: foot.stacked ? asideRow.height + foot.theme.rowGap : Math.round((parent.height - height) / 2)
+            y: foot.buttonsTop + (foot.stacked ? asideRow.height + foot.theme.rowGap : Math.round((parent.height - foot.buttonsTop - height) / 2))
             spacing: foot.theme.labelGap
             layoutDirection: Qt.LeftToRight
 
@@ -90,9 +110,12 @@ Pane {
 
                 objectName: foot.cancelName
                 visible: foot.cancels
+                enabled: foot.cancelEnabled
                 highlighted: foot.cautious
                 text: foot.theme.plain(foot.cancelText)
                 onClicked: foot.rejected()
+                Keys.onReturnPressed: foot.rejected()
+                Keys.onEnterPressed: foot.rejected()
             }
             Button {
                 id: mainButton
@@ -100,9 +123,11 @@ Pane {
                 objectName: foot.mainName
                 visible: foot.mainText !== ""
                 enabled: foot.mainEnabled
-                highlighted: !foot.cautious
+                highlighted: foot.mainAccent && !foot.cautious
                 text: foot.theme.plain(foot.mainText)
                 onClicked: foot.accepted()
+                Keys.onReturnPressed: foot.accepted()
+                Keys.onEnterPressed: foot.accepted()
             }
         }
     }
