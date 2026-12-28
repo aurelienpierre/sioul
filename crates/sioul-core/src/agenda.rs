@@ -1500,16 +1500,23 @@ fn own_in(pass: &crate::files::Pass) -> (Vec<String>, String) {
     const SERVERS_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
     let time = |path: &Path| pass.metadata(path).and_then(|m| m.modified()).ok();
     let path = crate::config::default_path();
-    let mut kept = OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((times, looked, addresses, language)) = kept.as_mut()
+    // Copied under the lock, the files looked at and read outside it (the rule of 15
+    // December 2026; I/O audit #12): another thread asking meanwhile never waits for a read.
+    let kept = OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    if let Some((times, looked, addresses, language)) = kept
         && times.first().is_some_and(|(at, when)| *at == path && time(at) == *when)
     {
         if looked.elapsed() < SERVERS_EVERY {
-            return (addresses.clone(), language.clone());
+            return (addresses, language);
         }
         if times.iter().skip(1).all(|(at, when)| time(at) == *when) {
-            *looked = std::time::Instant::now();
-            return (addresses.clone(), language.clone());
+            // Still as looked: the look's time renewed, unless another thread kept a newer reading meanwhile.
+            if let Some(now) = OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut()
+                && now.0 == times
+            {
+                now.1 = std::time::Instant::now();
+            }
+            return (addresses, language);
         }
     }
     let config = crate::config::Config::load(&path).ok();
@@ -1520,7 +1527,7 @@ fn own_in(pass: &crate::files::Pass) -> (Vec<String>, String) {
     }));
     let addresses = config.as_ref().map(addresses_of).unwrap_or_default();
     let language = config.and_then(|c| c.language).unwrap_or_else(crate::i18n::system_language);
-    *kept = Some((times, std::time::Instant::now(), addresses.clone(), language.clone()));
+    *OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((times, std::time::Instant::now(), addresses.clone(), language.clone()));
     (addresses, language)
 }
 
@@ -7587,5 +7594,23 @@ mod tests {
             assert!(!outside.contains(gone), "{gone}: {outside}");
         }
         assert!(outside.contains("LINK;VALUE=URI:https://example.org/agenda") && outside.contains("SUMMARY:Review") && outside.contains("X-SIOUL-SEQUENCE:0"), "the rest as sent: {outside}");
+    }
+
+    /// I/O audit #12: your addresses' cache (`own_in`) is copied under its lock and its
+    /// files looked at and read outside it: no statement that holds the lock reads the
+    /// configuration or asks a file's time.
+    #[test]
+    fn the_own_addresses_cache_holds_its_lock_for_copies_only() {
+        let source = include_str!("agenda.rs");
+        let body = source.split("fn own_in(pass: &crate::files::Pass)").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!body.contains("let mut kept = OWN.lock()"), "no guard kept across the reads");
+        // From each taking of the lock to the end of its statement.
+        let statements: Vec<&str> = body.match_indices("OWN.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+        assert_eq!(statements.len(), 3, "a copy, a look's time renewed, a reading kept: {statements:?}");
+        for statement in statements {
+            for io in ["Config::load(", "time(", "metadata(", "read_to_string("] {
+                assert!(!statement.contains(io), "{io} under the lock: {statement}");
+            }
+        }
     }
 }
