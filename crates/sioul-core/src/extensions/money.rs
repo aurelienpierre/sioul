@@ -82,8 +82,12 @@ pub fn statement_of(set: &MoneySet, card: &str, after: Option<Date>) -> (Stateme
             (false, _) => line.who.clone(),
             _ => line.label.clone(),
         };
-        for reference in line.refs.iter().filter(|r| !label.contains(r.as_str())) {
-            label = format!("{label} {reference}");
+        // Each reference the label does not hold yet, once (a closure over `label` would borrow it).
+        for reference in &line.refs {
+            if !label.contains(reference.as_str()) {
+                label.push(' ');
+                label.push_str(reference);
+            }
         }
         let movement = Movement { account: String::new(), date: line.day, amount, label, id: line.id.clone() };
         if line.pending {
