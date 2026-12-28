@@ -4511,9 +4511,10 @@ mod tests {
         let said = waiting_line(&accepted).expect("said");
         assert!(said.ends_with(&say("extension-update-writes", &[])), "{said}");
         assert!(said.starts_with(&say("extension-update-asks", &[("version", "3".into()), ("sites", "none".into()), ("signin", "no".into())])), "{said}");
-        // A method this Sioul does not send, in any case: no wider, nothing asked.
+        // A method this Sioul does not send, in any case: no wider, nothing asked (DELETE is one
+        // it sends since the extensions' acts, 28 December 2026: PATCH is not).
         let mut odd = posting.offers[0].clone();
-        methods(&mut odd, Some(&["get", "DELETE"][..]));
+        methods(&mut odd, Some(&["get", "PATCH"][..]));
         assert_eq!(odd.methods_given(), BTreeSet::from(["GET".to_string()]));
         assert!(!odd.grants().asks_more_than(&accepted.offer.grants()));
         // Where the person accepts it: it only reads, said after its sites; nothing more said otherwise.

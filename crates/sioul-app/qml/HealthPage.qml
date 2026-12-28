@@ -318,9 +318,9 @@ Item {
             page.fetchedHeard(token, answer)
         }
 
-        // A dose marked, a medicine or a day changed on another device: shown at once.
+        // A dose marked, a medicine, a day or a watch's reading changed on another device: shown at once.
         function onSharedIn(stores) {
-            if (page.visible && (stores.indexOf("state/health-state.toml") >= 0 || stores.indexOf("state/health-doses.toml") >= 0 || stores.indexOf("data/health.toml") >= 0 || stores.indexOf("data/health-days.toml") >= 0 || stores.indexOf("data/sleep/") >= 0))
+            if (page.visible && (stores.indexOf("state/health-state.toml") >= 0 || stores.indexOf("state/health-doses.toml") >= 0 || stores.indexOf("data/health.toml") >= 0 || stores.indexOf("data/health-days.toml") >= 0 || stores.indexOf("data/sleep/") >= 0 || stores.indexOf("data/readings/") >= 0))
                 page.reload()
         }
     }

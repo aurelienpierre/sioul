@@ -406,6 +406,8 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         | "data/health.toml"
         | "data/health-days.toml"
         | share::SLEEP
+        // A watch's readings: the Health page's line of them reads them again (`HealthPage.qml`).
+        | share::READINGS
         | "state/health-state.toml"
         | "state/health-doses.toml"
         | "state/health-reminders.toml"
