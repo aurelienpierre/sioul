@@ -10,9 +10,11 @@
 //! missing. Nothing here names a service: a bank's feed and a payment
 //! service's API come in alike.
 //!
-//! - **It starts after the last export**: lines on or before the last day the
+//! - **It starts after the last export**: lines before the last day the
 //!   card's exports taken in by hand cover are left out (the person's choice
-//!   of 28 December 2026; older months are a choice of their own).
+//!   of 28 December 2026; older months are a choice of their own). That day's
+//!   own lines are kept: an export made during the day lacks its later lines,
+//!   and the two-sources rule pairs those it holds (review R-MONEY-5).
 //! - **What is not final yet** (a card hold) becomes the card's hold, as an
 //!   export's pending row does.
 //! - **What the payer paid and the fee**, when the service says them, go into
@@ -32,7 +34,7 @@ pub struct MoneyTaken {
     /// Its lines read (booked and pending), and those new on the card.
     pub read: usize,
     pub new: usize,
-    /// Its booked lines left out: on or before the last day the card's exports cover.
+    /// Its booked lines left out: before the last day the card's exports cover.
     pub before: usize,
 }
 
@@ -58,7 +60,7 @@ impl NotTaken {
 }
 
 /// The last day the card's exports taken in by hand cover: a feed's lines
-/// start the day after it.
+/// start on that day, those the export holds paired with its own.
 pub fn last_export(bank: &crate::bank::Bank, card: &crate::budget::BankAccount) -> Option<Date> {
     bank.movements.iter().filter(|m| card.owns(&m.account) && bank.mark_of(m).origin == FROM_EXPORT).map(|m| m.date).max()
 }
@@ -73,7 +75,8 @@ pub fn statement_of(set: &MoneySet, card: &str, after: Option<Date>) -> (Stateme
     let mut before = 0;
     for line in &set.lines {
         let Some(amount) = crate::bank::parse_amount(&line.amount) else { continue };
-        if !line.pending && after.is_some_and(|last| line.day <= last) {
+        // The last export's own day is kept: an export made at noon lacks that afternoon's lines.
+        if !line.pending && after.is_some_and(|last| line.day < last) {
             before += 1;
             continue;
         }
@@ -109,7 +112,7 @@ pub fn statement_of(set: &MoneySet, card: &str, after: Option<Date>) -> (Stateme
 }
 
 /// The account `set` an extension brought, taken in as lines of the card
-/// `card` (its id among the ledger's bank accounts), after the last day its
+/// `card` (its id among the ledger's bank accounts), from the last day its
 /// exports cover (`last_export`).
 pub fn take(root: &Path, set: &MoneySet, card: &str, words: &crate::words::Words, today: Date, device: &str) -> Result<MoneyTaken, NotTaken> {
     let ledger = Ledger::load(root).map_err(NotTaken::Written)?;
@@ -145,8 +148,8 @@ mod tests {
         refresh_reply(&reply.to_string()).unwrap().money.remove(0)
     }
 
-    /// An account brought by a feed beside the card's exports: it starts the
-    /// day after the last export; a line the export already gave under its
+    /// An account brought by a feed beside the card's exports: it starts on
+    /// the last export's day; a line the export already gave under its
     /// own id, a day apart, is the same line; a card hold is a hold; the fee
     /// and the category stay beside their line; the balance is the feed's.
     #[test]
@@ -184,6 +187,35 @@ mod tests {
         assert_eq!(take(&root, &brought, "gone", &words, day("2026-12-28"), "test").unwrap_err().word(), "gone");
         let dollars = MoneySet { currency: "USD".into(), ..brought };
         assert_eq!(take(&root, &dollars, "main", &words, day("2026-12-28"), "test").unwrap_err().word(), "currency");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The last export's own day (review R-MONEY-5): an export downloaded at
+    /// noon lacks that afternoon's lines, so the feed's lines of that day are
+    /// kept, the one the export holds paired with it and never a second line,
+    /// the one it lacks new; the day before stays left out.
+    #[test]
+    fn a_feed_keeps_the_lines_of_the_last_export_s_own_day() {
+        let root = folder("same-day");
+        std::fs::write(root.join(crate::budget::LEDGER), "[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n[[bank_account]]\nid = 'main'\ntitle = 'Main'\nfills = ['home']\nexports = ['FR7600000000000000000000000']\n").unwrap();
+        let words = crate::words::Words::builtin();
+        let export = crate::bank::read(&words.bank, "Date;Libellé;Montant\n10/12/2026;CB BAKERY 10/12;-4,50\n11/12/2026;PRLV SEPA EDF;-52,00\n").unwrap();
+        crate::movements::acts::take_in(&root, &Statement { account: "main".into(), ..export }, &words, day("2026-12-11"), "test").unwrap();
+        let bank = Bank::load(&root).unwrap();
+        let card = crate::budget::Ledger::load(&root).unwrap().bank_accounts.into_iter().find(|a| a.id == "main").unwrap();
+        assert_eq!(last_export(&bank, &card), Some(day("2026-12-11")));
+        let brought = set(serde_json::json!([
+            { "id": "f-bakery", "day": "2026-12-10", "amount": "-4.50", "label": "CB BAKERY" },
+            { "id": "f-edf", "day": "2026-12-11", "amount": "-52.00", "label": "EDF", "who": "EDF" },
+            { "id": "f-cafe", "day": "2026-12-11", "amount": "-7.20", "label": "CB CAFE 11/12" }
+        ]));
+        let taken = take(&root, &brought, "main", &words, day("2026-12-12"), "test").unwrap();
+        assert_eq!(taken, MoneyTaken { read: 3, new: 1, before: 1 }, "the 10th left out, EDF the export's own, the afternoon's café new");
+        let bank = Bank::load(&root).unwrap();
+        let cafe = bank.movements.iter().find(|m| m.id == "f-cafe").expect("the line the export lacked");
+        assert_eq!((cafe.date, cafe.amount), (day("2026-12-11"), Money(-720)));
+        assert!(bank.movements.iter().all(|m| m.id != "f-edf" && m.id != "f-bakery"));
+        assert_eq!(bank.movements.iter().filter(|m| m.amount == Money(-5200)).count(), 1, "EDF once");
         let _ = std::fs::remove_dir_all(&root);
     }
 }
