@@ -9,7 +9,8 @@
 //! the environment (a build without the repository's history); else
 //! "unknown".
 //!
-//! Run again when the commit changes (HEAD, its branch, packed references),
+//! Run again when the commit changes (HEAD; on a branch, its loose file, or
+//! the packed references while it is packed; a detached HEAD alone),
 //! when `SIOUL_COMMIT` changes, and when this crate's own files change. Not
 //! when another crate's files change: watching the whole tree would rebuild
 //! every crate at each edit, and `.git/index` changes at each `git status`.
@@ -538,13 +539,26 @@ fn common(git: &Path) -> PathBuf {
     }
 }
 
-/// The files whose change means another commit: HEAD, the branch it names, the packed references.
+/// The files whose change means another commit: HEAD, and on a branch the
+/// branch's own file, or the packed references when the branch is packed.
+///
+/// A detached HEAD holds its commit itself: no reference can change it, so
+/// HEAD alone is watched. `packed-refs` belongs to the whole repository (any
+/// worktree deleting a packed branch, or `git pack-refs`, rewrites it):
+/// watching it always made every build after such a change compile sioul-core
+/// and everything above it again (build-speed report, cause 3).
 fn watched(git: &Path) -> Vec<PathBuf> {
     let mut out = vec![git.join("HEAD")];
     if let Some(branch) = std::fs::read_to_string(git.join("HEAD")).ok().and_then(|t| t.trim().strip_prefix("ref:").map(|r| r.trim().to_string())) {
-        out.push(common(git).join(branch));
+        let loose = common(git).join(&branch);
+        // A branch is either a loose file or a line of packed-refs. Packing
+        // removes the loose file: the missing path reruns this once, which
+        // then watches packed-refs. The first commit after packing writes the
+        // loose file again without touching packed-refs, as before this
+        // change: a change under src/ still reruns this, `from_git` asking
+        // git itself.
+        out.push(if loose.exists() { loose } else { common(git).join("packed-refs") });
     }
-    out.push(common(git).join("packed-refs"));
     // A path that does not exist would run this again at every build.
     out.into_iter().filter(|p| p.exists()).collect()
 }

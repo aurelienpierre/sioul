@@ -201,14 +201,14 @@ grep -E "^test result:|FAILED|panicked|skipped" "$out/test-kept-keyring.log" | h
 [[ $status -eq 0 ]] || { echo "  exit $status"; failed+=(kept-keyring); }
 
 # 3. The programs, and no test hook in them.
-for crate in sioul-app sioul-cli; do
-    room
-    echo "$(date +%H:%M:%S) build $crate"
-    timeout 3600 cargo build --release -p "$crate" > "$out/build-$crate.log" 2>&1
-    status=$?
-    grep -E "^warning: unused|never used|^error" "$out/build-$crate.log" | sort | uniq -c | head
-    [[ $status -eq 0 ]] || { echo "  exit $status"; failed+=("build-$crate"); }
-done
+# Both in one command, as tools/install.sh and GitHub's builds do: one
+# dependency graph, so an install after this pass reuses these programs.
+room
+echo "$(date +%H:%M:%S) build sioul-app and sioul-cli"
+timeout 3600 cargo build --release -p sioul-app -p sioul-cli > "$out/build-programs.log" 2>&1
+status=$?
+grep -E "^warning: unused|never used|^error" "$out/build-programs.log" | sort | uniq -c | head
+[[ $status -eq 0 ]] || { echo "  exit $status"; failed+=(build-programs); }
 for program in target/release/sioul-app target/release/sioul; do
     [[ -f "$program" ]] && echo "$program, built $(date -r "$program" '+%Y-%m-%d %H:%M')"
 done

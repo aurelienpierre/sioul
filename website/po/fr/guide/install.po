@@ -901,26 +901,24 @@ msgstr "Construire"
 msgid ""
 "git clone https://github.com/aurelienpierre/sioul.git\n"
 "cd sioul\n"
-"cargo build --release\n"
-"cargo build --release -p sioul-app"
+"cargo build --release -p sioul-cli -p sioul-app"
 msgstr ""
 "git clone https://github.com/aurelienpierre/sioul.git\n"
 "cd sioul\n"
-"cargo build --release\n"
-"cargo build --release -p sioul-app"
+"cargo build --release -p sioul-cli -p sioul-app"
 
 #. paragraph
-#: docs/guide/install.md:167
-msgid "The first `cargo build` makes `sioul`, the command line; the second makes `sioul-app`, the window. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk."
-msgstr "La première ligne `cargo build` construit `sioul`, la ligne de commande ; la seconde construit `sioul-app`, la fenêtre. La première construction télécharge et compile quelques centaines de bibliothèques : elle prend un moment, et quelques gigaoctets de disque."
+#: docs/guide/install.md:166
+msgid "It makes `sioul`, the command line, and `sioul-app`, the window, in one go: the libraries they share are compiled once. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk."
+msgstr "Elle construit `sioul`, la ligne de commande, et `sioul-app`, la fenêtre, d’un seul coup : les bibliothèques qu’elles partagent ne sont compilées qu’une fois. La première construction télécharge et compile quelques centaines de bibliothèques : elle prend un moment, et quelques gigaoctets de disque."
 
 #. heading
-#: docs/guide/install.md:169
+#: docs/guide/install.md:168
 msgid "Into your application menu"
 msgstr "Dans votre menu d’applications"
 
 #. code
-#: docs/guide/install.md:172
+#: docs/guide/install.md:171
 msgid ""
 "install -Dm755 target/release/sioul-app ~/.local/bin/sioul-app\n"
 "install -Dm755 target/release/sioul ~/.local/bin/sioul\n"
@@ -935,131 +933,131 @@ msgstr ""
 "mkdir -p ~/.local/share/icons && cp -r data/icons/hicolor ~/.local/share/icons/"
 
 #. paragraph
-#: docs/guide/install.md:179
+#: docs/guide/install.md:178
 msgid "Sioul then shows in your application menu as \"Sioul\". The command line `sioul` is worth installing too, beside `sioul-app`: reminders use it when the window is closed ([Settings](settings.md#reminders)), and your spam filter trains by itself through it."
 msgstr "Sioul apparaît alors dans votre menu d’applications sous le nom « Sioul ». La ligne de commande `sioul` vaut la peine d’être installée aussi, à côté de `sioul-app` : les rappels s’en servent quand la fenêtre est fermée ([Paramètres](settings.md#reminders)), et votre filtre à indésirables apprend de lui-même par elle."
 
 #. paragraph
-#: docs/guide/install.md:181
+#: docs/guide/install.md:180
 msgid "Install right after building. If you run Sioul's tests (`cargo test`) in between, they leave programs built for testing in `target/release/`, which keep no password: build again before installing. `tools/install.sh` does the builds and the installs in one go, and refuses a program built for testing."
 msgstr "Installez juste après avoir construit. Si vous lancez les tests de Sioul (`cargo test`) entre les deux, ils laissent dans `target/release/` des programmes construits pour les tests, qui ne gardent aucun mot de passe : construisez à nouveau avant d’installer. `tools/install.sh` fait les constructions et les installations d’un coup, et refuse un programme construit pour les tests."
 
 #. heading
-#: docs/guide/install.md:183
+#: docs/guide/install.md:182
 msgid "Updating"
 msgstr "Mettre à jour"
 
 #. paragraph
-#: docs/guide/install.md:185
+#: docs/guide/install.md:184
 msgid "In the `sioul` folder: `git pull`, then the two `cargo build` lines and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are."
 msgstr "Dans le dossier `sioul` : `git pull`, puis à nouveau les deux lignes `cargo build` et les lignes de [Dans votre menu d’applications](#into-your-application-menu), ou `tools/install.sh`. Vos réglages et vos données sont gardés à part du programme, dans vos propres dossiers : ils restent tels quels."
 
 #. heading
-#: docs/guide/install.md:187
+#: docs/guide/install.md:186
 msgid "Trying it on invented mail first"
 msgstr "L’essayer d’abord sur des courriels inventés"
 
 #. paragraph
-#: docs/guide/install.md:189
+#: docs/guide/install.md:188
 msgid "From the `sioul` folder, the command line can show the Porch on a few invented messages, without any account:"
 msgstr "Depuis le dossier `sioul`, la ligne de commande peut montrer le Porche sur quelques courriels inventés, sans aucun compte :"
 
 #. code
-#: docs/guide/install.md:192
+#: docs/guide/install.md:191
 msgid "cargo run -q -- --config examples/demo.toml porch"
 msgstr "cargo run -q -- --config examples/demo.toml porch"
 
 #. heading
-#: docs/guide/install.md:195
+#: docs/guide/install.md:194
 msgid "On Windows"
 msgstr "Sur Windows"
 
 #. paragraph
-#: docs/guide/install.md:197
+#: docs/guide/install.md:196
 msgid "Not tried yet. The steps, for those who want to:"
 msgstr "Pas encore essayé. Les étapes, pour qui veut :"
 
 #. item
-#: docs/guide/install.md:199
+#: docs/guide/install.md:198
 msgid "Rust, through [rustup](https://rustup.rs), with Microsoft's build tools (MSVC)."
 msgstr "Rust, par [rustup](https://rustup.rs), avec les outils de construction de Microsoft (MSVC)."
 
 #. item
-#: docs/guide/install.md:200
+#: docs/guide/install.md:199
 msgid "Qt 6.9 or newer from Qt's online installer, for MSVC 2022 64-bit, with the modules above, and Qt's `bin` folder in your `PATH`."
 msgstr "Qt 6.9 ou plus récent depuis l’installateur en ligne de Qt, pour MSVC 2022 64 bits, avec les modules ci-dessus, et le dossier `bin` de Qt dans votre `PATH`."
 
 #. item
-#: docs/guide/install.md:201
+#: docs/guide/install.md:200
 msgid "`cargo build --release -p sioul-app`."
 msgstr "`cargo build --release -p sioul-app`."
 
 #. item
-#: docs/guide/install.md:202
+#: docs/guide/install.md:201
 msgid "`windeployqt --release --qmldir crates\\sioul-app\\qml --qmldir crates\\sioul-app\\qml-desktop target\\release\\sioul-app.exe` gathers Qt beside the program, the icon in the notification area included. `packaging\\windows\\sioul.iss` makes an installer with Inno Setup."
 msgstr "`windeployqt --release --qmldir crates\\sioul-app\\qml --qmldir crates\\sioul-app\\qml-desktop target\\release\\sioul-app.exe` rassemble Qt à côté du programme, l’icône de la zone de notification comprise. `packaging\\windows\\sioul.iss` fait un installateur avec Inno Setup."
 
 #. paragraph
-#: docs/guide/install.md:204
+#: docs/guide/install.md:203
 msgid "On Windows, attachments are checked by Microsoft Defender, through the Antimalware Scan Interface. Reminders come only while the window is open. Tesseract, to read scanned letters, is found where its installer puts it (Program Files, or your own AppData when installed for you alone), even when it is not added to the `PATH`."
 msgstr "Sur Windows, les pièces jointes sont vérifiées par Microsoft Defender, par son interface d’analyse (Antimalware Scan Interface). Les rappels ne viennent que tant que la fenêtre est ouverte. Tesseract, pour lire le courrier scanné, est trouvé là où son installateur le met (Program Files, ou votre propre AppData quand il est installé pour vous seul), même s’il n’est pas ajouté au `PATH`."
 
 #. heading
-#: docs/guide/install.md:206
+#: docs/guide/install.md:205
 msgid "On macOS"
 msgstr "Sur macOS"
 
 #. paragraph
-#: docs/guide/install.md:208
+#: docs/guide/install.md:207
 msgid "Not tried yet. The steps are in [packaging/macos/README.md](https://github.com/aurelienpierre/sioul/blob/main/packaging/macos/README.md): Qt 6.9 or newer from Qt's online installer, Rust from rustup, then `cargo build --release -p sioul-app -p sioul-cli` and a bundle made with `macdeployqt`; the build workflow on GitHub can make the same `.dmg` when started by hand. ClamAV from Homebrew (`brew install clamav`) checks attachments when it is there. The bundle is not signed yet: macOS asks you to confirm the first opening (right click, Open)."
 msgstr "Pas encore essayé. Les étapes sont dans [packaging/macos/README.md (en anglais)](https://github.com/aurelienpierre/sioul/blob/main/packaging/macos/README.md) : Qt 6.9 ou plus récent depuis l’installateur en ligne de Qt, Rust depuis rustup, puis `cargo build --release -p sioul-app -p sioul-cli` et un paquet fait avec `macdeployqt` ; la construction automatique sur GitHub peut faire le même `.dmg` quand on la lance à la main. ClamAV depuis Homebrew (`brew install clamav`) vérifie les pièces jointes quand il est là. Le paquet n’est pas encore signé : macOS vous demande de confirmer la première ouverture (clic droit, Ouvrir)."
 
 #. heading
-#: docs/guide/install.md:210
+#: docs/guide/install.md:209
 msgid "On Android"
 msgstr "Sur Android"
 
 #. paragraph
-#: docs/guide/install.md:212
+#: docs/guide/install.md:211
 msgid "For 64-bit phones and tablets with Android 9 or later. Sioul is not in a store: its APK, `Sioul-<version>-android-arm64.apk`, is on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest)."
 msgstr "Pour les téléphones et tablettes 64 bits sous Android 9 ou plus récent. Sioul n’est pas dans une boutique d’applications : son APK, `Sioul-<version>-android-arm64.apk`, est sur [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest)."
 
 #. item
-#: docs/guide/install.md:214
+#: docs/guide/install.md:213
 msgid "On the phone or the tablet, open the releases page and download the APK."
 msgstr "Sur le téléphone ou la tablette, ouvrez la page des versions et téléchargez l’APK."
 
 #. item
-#: docs/guide/install.md:215
+#: docs/guide/install.md:214
 msgid "Open it. Android asks whether your browser (or your file manager) may install apps: allow it, then **Install**. Play Protect, where the phone has it, may say it does not know the app."
 msgstr "Ouvrez-le. Android demande si votre navigateur (ou votre gestionnaire de fichiers) peut installer des applications : autorisez-le, puis **Installer**. Play Protect, si le téléphone l’a, peut dire qu’il ne connaît pas l’application."
 
 #. item
-#: docs/guide/install.md:216
+#: docs/guide/install.md:215
 msgid "Each version is signed with the same key, Sioul's: the next one installs over it, your data kept."
 msgstr "Chaque version est signée de la même clé, celle de Sioul : la suivante s’installe par-dessus, vos données gardées."
 
 #. item
-#: docs/guide/install.md:217
+#: docs/guide/install.md:216
 msgid "**Restricted settings**: Android 13 and later keep some settings from an app installed from a file: notification access, and from Android 15 the texts' permissions. The first time Sioul asks for them, Android may answer \"Restricted setting\"; only then does Sioul's app info offer, under ⋮ (at the top), **Allow restricted settings**, confirmed with your PIN; then ask again in Sioul. Sioul says these steps, in their order, where it asks for them, in the join's result and on the Porch, with **Sioul's app info**. In **Settings ▸ Devices**, this phone's card also has **Android's restricted settings**: the same three steps, a button for each, each ticked once Sioul sees that it worked."
 msgstr "**Les paramètres restreints** : depuis Android 13, Android tient certains réglages à l’écart d’une application installée depuis un fichier : l’accès aux notifications et, depuis Android 15, les autorisations des SMS. La première fois que Sioul les demande, Android peut répondre « Paramètre restreint » ; c’est seulement ensuite que les infos de l’application Sioul proposent, sous ⋮ (en haut), **Autoriser les paramètres restreints**, confirmé avec votre code ; demandez ensuite de nouveau dans Sioul. Sioul dit ces étapes, dans leur ordre, là où il les demande, dans le résultat de l’ajout et sur le Porche, avec **Infos de l’application Sioul**. Dans **Paramètres ▸ Appareils**, la carte de ce téléphone a aussi **Paramètres restreints d’Android** : les trois mêmes étapes, un bouton pour chacune, chacune cochée dès que Sioul voit qu’elle a réussi."
 
 #. paragraph
-#: docs/guide/install.md:219
+#: docs/guide/install.md:218
 msgid "What Sioul then asks for, and what changes in use: [On a phone or a tablet](first-steps.md#on-a-phone). How the APK is built, by GitHub or by hand, and what differs on Android: the [notes on Android](../dev/android.md)."
 msgstr "Ce que Sioul demande ensuite, et ce qui change à l’usage : [Sur un téléphone ou une tablette](first-steps.md#on-a-phone). Comment l’APK est construit, par GitHub ou à la main, et ce qui diffère sur Android : les [notes sur Android (en anglais)](../dev/android.md)."
 
 #. heading
-#: docs/guide/install.md:221
+#: docs/guide/install.md:220
 msgid "Next"
 msgstr "Ensuite"
 
 #. paragraph
-#: docs/guide/install.md:223
+#: docs/guide/install.md:222
 msgid "[Getting started](getting-started.md): the base set up in six steps, and a first calm day with it."
 msgstr "[Pour commencer](getting-started.md) : la base mise en place en six étapes, et une première journée calme avec elle."
 
 #. paragraph
-#: docs/guide/install.md:225
+#: docs/guide/install.md:224
 msgid "[The window and signing in](first-steps.md): the window and its keys, and signing in at each provider."
 msgstr "[La fenêtre et les connexions](first-steps.md) : la fenêtre et ses touches, et la connexion chez chaque fournisseur."

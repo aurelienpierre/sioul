@@ -24,7 +24,7 @@ failed() {
     printf '\ninstall.sh stopped while: %s\n' "$step" >&2
     case $step in
         Building*) printf 'Cargo printed the cause above (scroll up to its first "error"). Common causes: Qt 6 not found (install qt6-qtbase-devel and qt6-qtdeclarative-devel, or set QMAKE to your qmake6); a full disk (df -h); an old Rust (rustup update). See docs/building.md, "The window".\n' >&2 ;;
-        Checking*) printf 'A program built for tests is in the build folder: run cargo build --release -p sioul-cli and cargo build --release -p sioul-app again, then this script.\n' >&2 ;;
+        Checking*) printf 'A program built for tests is in the build folder: run cargo build --release -p sioul-cli -p sioul-app again, then this script.\n' >&2 ;;
         *) printf 'The command above says why; see docs/building.md.\n' >&2 ;;
     esac
 }
@@ -39,12 +39,12 @@ if [ -L target ] && [ ! -e target ]; then mkdir -p "$(readlink -f target)"; fi
 # Where cargo builds: CARGO_TARGET_DIR, a build.target-dir setting, or ./target.
 out=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 
-# Each alone, as the final pass does: built together, Cargo would unify
-# their features into a third variant of the command line.
-say "Building the command line (cargo build --release -p sioul-cli)"
-cargo build --release -p sioul-cli
-say "Building the window (cargo build --release -p sioul-app)"
-cargo build --release -p sioul-app
+# Both at once, as GitHub's builds and releases do (build.yml, release.yml):
+# one dependency graph, so sioul-core and the libraries compile once. Built
+# apart, the window's build tools turn on features the command line's graph
+# lacks, and every shared crate compiles twice.
+say "Building the command line and the window (cargo build --release -p sioul-cli -p sioul-app)"
+cargo build --release -p sioul-cli -p sioul-app
 
 mkdir -p "$prefix/bin"
 staged=("$prefix/bin/.sioul-app.new" "$prefix/bin/.sioul.new")

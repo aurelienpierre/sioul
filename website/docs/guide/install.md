@@ -160,11 +160,10 @@ Sioul is developed on Fedora: other systems have not been tried. If a module is 
 ```
 git clone https://github.com/aurelienpierre/sioul.git
 cd sioul
-cargo build --release
-cargo build --release -p sioul-app
+cargo build --release -p sioul-cli -p sioul-app
 ```
 
-The first `cargo build` makes `sioul`, the command line; the second makes `sioul-app`, the window. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk.
+It makes `sioul`, the command line, and `sioul-app`, the window, in one go: the libraries they share are compiled once. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk.
 
 ### Into your application menu
 

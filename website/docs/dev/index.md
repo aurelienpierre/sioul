@@ -39,7 +39,7 @@ Every sentence goes through Fluent, in `crates/sioul-core/locales/<language>/sio
 ```
 cargo build --release               # core, sync, command line (no Qt)
 cargo test                          # their tests
-cargo build --release -p sioul-app  # the window (Qt 6.9 or newer)
+cargo build --release -p sioul-cli -p sioul-app  # the command line and the window (Qt 6.9 or newer), in one go
 tools/lint-qml.sh                   # the QML, after the window
 tools/qml-test.sh                   # the QML tests
 tools/check-messages.py             # every message, every language
