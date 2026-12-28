@@ -13,6 +13,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.widget.RemoteViews;
 
@@ -22,6 +24,10 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Sioul's cards on the home screen (docs/android.md, "The card on the home
@@ -65,29 +71,74 @@ public class HomeCard extends AppWidgetProvider
         return ALL;
     }
 
+    /**
+     * Every broadcast of the cards (a drawing Rust or the alarm asks, the
+     * launcher's update, a card resized, added or removed) handled on the
+     * drawings' thread ({@link #inOrder}), the broadcast held open meanwhile
+     * (goAsync) and let go after {@link #LET_GO_MS} at most: Android's main
+     * thread, which delivers the screen's touches, only hands it over. Each
+     * drawing reads the card Rust wrote, which Kept opens with the KeyStore
+     * under its file lock (10 to 40 ms, about each minute while the card
+     * changes).
+     */
     @Override
-    public void onReceive(Context context, Intent intent)
+    public void onReceive(final Context context, final Intent intent)
     {
-        String action = intent.getAction();
-        if (DRAW.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            drawAll(context.getApplicationContext());
-            return;
-        }
-        super.onReceive(context, intent);
+        final PendingResult broadcast = goAsync();
+        final AtomicBoolean finished = new AtomicBoolean();
+        final Runnable letGo = () -> {
+            if (broadcast != null && finished.compareAndSet(false, true))
+                broadcast.finish();
+        };
+        final Handler main = new Handler(Looper.getMainLooper());
+        main.postDelayed(letGo, LET_GO_MS);
+        inOrder(() -> {
+            try {
+                String action = intent.getAction();
+                if (DRAW.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))
+                    drawAll(context.getApplicationContext());
+                else
+                    super.onReceive(context, intent);
+            } catch (RuntimeException e) {
+                Log.e(DoseAlarms.TAG, "Home card: a broadcast not handled", e);
+            } finally {
+                main.removeCallbacks(letGo);
+                letGo.run();
+            }
+        });
     }
 
+    /** How long a broadcast of the cards is held open at most: let go before Android's ten seconds for one in the foreground. */
+    static final long LET_GO_MS = 8_000;
+
+    /**
+     * The drawings' one thread ("sioul-home-card", gone after ten idle
+     * seconds): every drawing, one after the other, so that none overtakes a
+     * later one with an older card.
+     */
+    private static final ThreadPoolExecutor DRAWINGS = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(), work -> new Thread(work, "sioul-home-card"));
+
+    /** `work` on the drawings' thread, after those handed before it. */
+    static void inOrder(Runnable work)
+    {
+        DRAWINGS.execute(work);
+    }
+
+    /** On the drawings' thread, from {@link #onReceive}. */
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids)
     {
         draw(context.getApplicationContext(), manager, ids, kind());
     }
 
+    /** On the drawings' thread, from {@link #onReceive}. */
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options)
     {
         draw(context.getApplicationContext(), manager, new int[] { id }, kind());
     }
 
+    /** On the drawings' thread, from {@link #onReceive}. */
     @Override
     public void onDisabled(Context context)
     {

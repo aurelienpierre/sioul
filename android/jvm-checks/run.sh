@@ -45,6 +45,12 @@
 #   draws again, a card of version 2, an older Java meeting version 3; with
 #   SIOUL_CARD_SAMPLE, the card Rust's homecard::tests::the_file_java_reads
 #   wrote there.
+# - MainThreadCheck: Android's main thread in Sioul's own process reads and
+#   writes no file for the home screen's cards: the drawings' thread runs
+#   each work in its order, off the caller's thread (HomeCard.inOrder); read
+#   from the sources, every broadcast of the cards handed to it, held open
+#   (goAsync) and let go within ten seconds, nothing else drawing or reading
+#   the card there.
 # - AgendaCheck: the agenda's list (HomeCardRows.rows): from version 4 each
 #   day's dates asked at its head, their words as they hold then and their
 #   taps, a date gone with its day, when the list draws again; a card of
@@ -261,7 +267,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 src="$root/android/package/src"
-checks=(HoursCheck DecideCheck CallAnswerCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck)
+checks=(HoursCheck DecideCheck CallAnswerCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck MainThreadCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck)
 json_url=https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
 json_sha256=3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 
