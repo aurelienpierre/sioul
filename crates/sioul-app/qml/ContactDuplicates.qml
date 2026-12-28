@@ -21,6 +21,19 @@ Panel {
     property bool compact: false
     property string answer: ""
     readonly property var found: view.answer ? JSON.parse(view.answer) : null
+    // What was done whose Undo was pressed, by id, until the duplicates are read again: its
+    // cards are put back off the window's thread, and a second press would find nothing to
+    // undo (review 97 R97-11).
+    property var undoing: ({})
+    onFoundChanged: view.undoing = ({})
+    function undo(id) {
+        if (view.undoing[id] === true)
+            return
+        const undoing = Object.assign({}, view.undoing)
+        undoing[id] = true
+        view.undoing = undoing
+        view.problem = view.sioul.undoContacts(id)
+    }
     property bool looking: false
     property string problem: ""
     // Cards left unticked, by file: kept as they are.
@@ -81,7 +94,7 @@ Panel {
     // The newest of what was done, undone (the window's tests).
     function undoLast() {
         if (view.found && view.found.done.length > 0)
-            view.problem = view.sioul.undoContacts(view.found.done[0].id)
+            view.undo(view.found.done[0].id)
     }
 
     function setTicked(key, on) {
@@ -512,8 +525,9 @@ Panel {
                             color: view.theme.text
                         }
                         Button {
+                            enabled: view.undoing[done.modelData.id] !== true
                             text: view.sioul.text("ui-undo")
-                            onClicked: view.problem = view.sioul.undoContacts(done.modelData.id)
+                            onClicked: view.undo(done.modelData.id)
                         }
                     }
                 }

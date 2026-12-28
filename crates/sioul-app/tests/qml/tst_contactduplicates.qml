@@ -69,7 +69,12 @@ Item {
         }
         function cleanContacts(keys) { return "" }
         function notSameContacts(first, second) { return "" }
-        function undoContacts(id) { return "" }
+        // What was undone (its cards put back off the window's thread, the problem said there).
+        property var undone: []
+        function undoContacts(id) {
+            mock.undone = mock.undone.concat([id])
+            return ""
+        }
     }
 
     Component {
@@ -117,6 +122,19 @@ Item {
 
         function mergeButton(view) {
             return root.all(view, c => c.text === "dup-merge" && c.visible)[0]
+        }
+
+        // Review 97 R97-11: an Undo is pressed once until the duplicates are read again, its cards
+        // being put back off the window's thread meanwhile.
+        function test_an_undo_is_pressed_once_until_read_again() {
+            mock.undone = []
+            const view = make(800)
+            view.undo("1-merge")
+            view.undo("1-merge")
+            compare(mock.undone, ["1-merge"], "once while its cards are put back")
+            mock.duplicates = JSON.stringify(Object.assign({}, root.found, { kept: "read again" }))
+            view.undo("1-merge")
+            compare(mock.undone, ["1-merge", "1-merge"], "read again: pressable again")
         }
 
         // The card kept in a book whose groups decide, the other's groups held back: one box,

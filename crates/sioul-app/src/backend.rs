@@ -9020,7 +9020,10 @@ impl qobject::Sioul {
             return;
         }
         // A mail act pressed a moment ago still being made on its worker: the Undo goes after
-        // it, in the same queue, so that it undoes that act and never an older one.
+        // it, in the same queue, so that it undoes that act (the line on screen may still name
+        // the one before for that moment; review 97 R97-4). Not spam and « It is forged /
+        // genuine » schedule from a thread of their own after the worker is idle again: an
+        // Undo pressed then undoes the act before them, as it always did.
         let shared = self.shared();
         if !shared.mail_acts.idle() {
             self.mail_act(|qt, shared| {

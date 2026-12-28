@@ -196,10 +196,12 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
     if shared.items_pass.swap(true, std::sync::atomic::Ordering::AcqRel) {
         return;
     }
+    // The mark taken off however the pass ends, a panic included, and when its thread
+    // never starts (the closure dropped unrun: review 97 R97-11).
+    let free = PassFree(Arc::clone(shared));
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("arrivals", move || {
-        // The mark taken off however the pass ends, a panic included.
-        let _free = PassFree(Arc::clone(&shared));
+        let _free = free;
         items_pass(&qt, &shared);
     });
 }
@@ -445,7 +447,7 @@ mod tests {
         for read in ["load_config(", "device()", "Rules::load(", "worth_a_pass(", "presets_on(", "loaded_known("] {
             assert!(!tick[..spawn].contains(read), "{read} before the thread");
         }
-        assert!(tick[spawn..].contains("items_pass(&qt, &shared)") && tick[spawn..].find("PassFree(").unwrap() < tick[spawn..].find("items_pass(&qt").unwrap(), "the pass on the thread, its mark freed whatever happens");
+        assert!(tick[spawn..].contains("items_pass(&qt, &shared)") && tick[..spawn].contains("let free = PassFree(") && tick[spawn..].find("let _free = free").unwrap() < tick[spawn..].find("items_pass(&qt").unwrap(), "the pass on the thread, its mark freed whatever happens, its thread started or not");
         let pass = body("fn items_pass(");
         for read in ["load_config(", "Rules::load(", "worth_a_pass("] {
             assert!(pass.contains(read), "{read} in the pass");
