@@ -310,7 +310,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let mut day_pins: BTreeMap<String, crate::blocks::Pin> = if is_today { plan.pins.clone() } else { crate::blocks::Blocks::of(events, tasks, real_now, &zone).pins };
     // A cooking tied to a meal that day: laid in the meal's getting-ready time, ending when eating
     // starts (`Plan::cooking`, `mealtie`); never what a meal moves past (`needs_held` below).
-    day_pins.extend(plan.cooking.iter().filter(|(uid, pin)| pin.date == date && !day_pins.contains_key(*uid)).map(|(uid, pin)| (uid.clone(), pin.clone())).collect::<Vec<_>>());
+    let cooking: Vec<(String, crate::blocks::Pin)> = plan.cooking.iter().filter(|(uid, pin)| pin.date == date && !day_pins.contains_key(*uid)).map(|(uid, pin)| (uid.clone(), pin.clone())).collect();
+    day_pins.extend(cooking);
     // What another day's meals move past, by the plan's own rule (`Settings::with_events`):
     // its events without the blocks of the tasks known here, and the blocks the plan pins
     // tasks to, so that the plan, this layout, Health's days and the writer of a day's
