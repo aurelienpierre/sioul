@@ -153,7 +153,13 @@ pub(crate) fn agent(said: Said, budget: &Budget) -> ureq::Agent {
 /// stall, `stalls::ask`); ureq keeps an idle connection fifteen seconds.
 pub(crate) fn shared_agent() -> ureq::Agent {
     static SHARED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
-    SHARED.get_or_init(|| crate::stalls::shared_agent(config(Said::new("sharing"), &BUDGET), BUDGET.stall)).clone()
+    if let Some(agent) = SHARED.get() {
+        return agent.clone();
+    }
+    // Made before the once's lock, which other threads may wait on: the
+    // configuration reads the system's certificates (`tls::ureq_config`).
+    let config = config(Said::new("sharing"), &BUDGET);
+    SHARED.get_or_init(|| crate::stalls::shared_agent(config, BUDGET.stall)).clone()
 }
 
 /// The configuration of both, through the door of every HTTP request (`http`).
