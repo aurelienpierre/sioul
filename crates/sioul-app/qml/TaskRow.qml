@@ -25,6 +25,10 @@ ItemDelegate {
     required property var theme
     // For the circle's name, said by screen readers in words.
     property var sioul: null
+    // Acts whose answer the row waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: row.sioul
+    }
     // Its details are open in the panel: the row is highlighted.
     property bool selected: false
     // Tighter, its words on one line: on the board, on a phone.
@@ -393,9 +397,11 @@ ItemDelegate {
                         flat: true
                         text: row.sioul ? row.sioul.text("appointment-bring-back") : ""
                         onClicked: {
-                            const answer = JSON.parse(row.sioul.bringBack(row.task.uid) || "{}")
-                            if (answer.error)
-                                row.sioul.status = answer.error
+                            const uid = row.task.uid
+                            row.actsOff.act("bring-back", { uid: uid }, () => row.sioul.bringBack(uid), answer => {
+                                if (answer.error)
+                                    row.sioul.status = answer.error
+                            })
                         }
                     }
                 }

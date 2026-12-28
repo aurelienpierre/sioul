@@ -130,6 +130,11 @@ CardFrame {
         sioul: card.sioul
     }
 
+    // Acts whose answer the card waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: card.sioul
+    }
+
     // The way there, for `os` (Qt.platform.os): {geo, page} (`Directions.uris`).
     function directionsOf(point, place, os) {
         return card.way.uris(point, place, os)
@@ -1985,9 +1990,11 @@ CardFrame {
                                 flat: true
                                 text: card.sioul.text("appointment-bring-back")
                                 onClicked: {
-                                    const answer = JSON.parse(card.sioul.bringBack(aside.modelData.uid) || "{}")
-                                    card.said(answer.error || "")
-                                    part.read()
+                                    const uid = aside.modelData.uid
+                                    card.actsOff.act("bring-back", { uid: uid }, () => card.sioul.bringBack(uid), answer => {
+                                        card.said(answer.error || "")
+                                        part.read()
+                                    })
                                 }
                             }
                         }

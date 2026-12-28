@@ -192,21 +192,28 @@ Item {
             page.window.openThing({ kind: "event", key: e.key, start: e.start || 0, uri: "" })
     }
 
+    // Acts whose answer the page waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: page.sioul
+    }
+
     // A conflict answered (`pim::answer_conflict`): "keep" says it no more, both events kept;
     // "move" opens your own event to move it. Either settles its notice on every device (Done),
-    // gone at once; what went wrong is said.
+    // gone once answered; what went wrong is said. Off the window's thread (`actOff`).
     function answerConflict(row, answer) {
         const conflict = row.conflict || {}
-        let problem = ""
-        let open = ""
         if (conflict.kind === "during") {
             // A long event's warning: the event whole, and the pairs it holds, which a Sioul before reads.
-            problem = page.sioul.setOverlapAside([conflict.key].concat(conflict.keys || []).join("\n"))
-        } else {
-            const answered = JSON.parse(page.sioul.answerConflict(conflict.key, answer) || "{}")
-            problem = answered.problem || ""
-            open = answered.open || ""
+            const keys = [conflict.key].concat(conflict.keys || []).join("\n")
+            page.actsOff.act("aside", { keys: keys }, () => JSON.stringify({ problem: page.sioul.setOverlapAside(keys) }), answered => page.conflictAnswered(row, conflict, answered))
+            return
         }
+        page.actsOff.act("conflict", { key: conflict.key, answer: answer }, () => page.sioul.answerConflict(conflict.key, answer), answered => page.conflictAnswered(row, conflict, answered))
+    }
+
+    function conflictAnswered(row, conflict, answered) {
+        const problem = answered.problem || ""
+        const open = answered.open || ""
         if (problem !== "") {
             page.sioul.status = problem
             return
@@ -1245,7 +1252,7 @@ Item {
                                 visible: learnCard.said !== null && learnCard.said.guarded
                                 text: page.sioul.text("spam-app-try-again")
                                 onClicked: {
-                                    page.sioul.spamCardAway(true)
+                                    page.actsOff.act("spam-card", { again: true }, () => JSON.stringify({ said: page.sioul.spamCardAway(true) }), null)
                                     learnCard.said = null
                                 }
                             }
@@ -1253,7 +1260,7 @@ Item {
                                 flat: true
                                 text: page.sioul.text("porch-hours-leave")
                                 onClicked: {
-                                    page.sioul.spamCardAway(false)
+                                    page.actsOff.act("spam-card", { again: false }, () => JSON.stringify({ said: page.sioul.spamCardAway(false) }), null)
                                     learnCard.said = null
                                 }
                             }

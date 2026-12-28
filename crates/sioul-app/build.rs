@@ -46,6 +46,7 @@ fn main() {
         "qml/Caret.qml",
         "qml/ActionButton.qml",
         "qml/ActionFolds.qml",
+        "qml/ActsOff.qml",
         "qml/BackFrame.qml",
         "qml/RailButton.qml",
         "qml/Places.qml",

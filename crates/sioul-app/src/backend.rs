@@ -1250,6 +1250,14 @@ pub mod qobject {
         #[qinvokable]
         fn answer_conflict(self: Pin<&mut Sioul>, key: &QString, answer: &QString) -> QString;
 
+        /// An act whose answer the window waits for, made by the Porch's and the mailbox's acts'
+        /// worker (`Shared::mail_acts`), never on the window's thread (`act_off_made`): "conflict"
+        /// {key, answer} (`answer_conflict`'s JSON), "aside" {keys} ({problem}: `set_overlap_aside`),
+        /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON).
+        /// Answered by `acted_off(token, answer)`; ActsOff.qml asks it.
+        #[qinvokable]
+        fn act_off(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
+
         /// The choices of an event's reminder before it, JSON [{value, label}];
         /// `current` among them when it is another time.
         #[qinvokable]
@@ -4389,6 +4397,10 @@ pub mod qobject {
         #[qsignal]
         fn calls_acted(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
+        /// An act asked by `act_off` made: its token, its answer (JSON, as the act's old door's).
+        #[qsignal]
+        fn acted_off(self: Pin<&mut Sioul>, token: QString, answer: QString);
+
         /// The days' file set aside (`share_set_aside_days`): what is said of it.
         #[qsignal]
         fn share_days_taken_back(self: Pin<&mut Sioul>, said: QString);
@@ -6592,6 +6604,34 @@ fn standing_said(qt: &QtThread, shared: &Arc<Shared>, line: String) {
     set_status(qt, line);
     show(qt, shared);
     pim::show_pim(qt, shared);
+}
+
+/// `Sioul::act_off`'s act, on the Porch's and the mailbox's acts' worker: what each old door did
+/// on the window's thread (`answer_conflict`, `set_overlap_aside`, `spam_card_away`, `bring_back`),
+/// its answer as that door's, as JSON.
+fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+    match act {
+        "conflict" => {
+            let answered = crate::pim::answer_conflict(qt, shared, &text("key"), &text("answer"));
+            crate::agenda::show_agenda(qt, shared);
+            answered
+        }
+        "aside" => {
+            let problem = crate::pim::set_overlap_aside(&text("keys"));
+            pim::show_pim(qt, shared);
+            serde_json::json!({ "problem": problem }).to_string()
+        }
+        "spam-card" => {
+            let said = crate::spam::card_away(&shared.hours, asked["again"].as_bool().unwrap_or(false));
+            let status = crate::spam::status();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().spam_changed(QString::from(&status)));
+            serde_json::json!({ "said": said }).to_string()
+        }
+        "bring-back" => work::bring_back(qt, shared, &text("uid")),
+        _ => serde_json::json!({ "problem": format!("{act}: not an act") }).to_string(),
+    }
 }
 
 /// A calls' action (`calls::act`), made where it is asked (`calls_action`) or on its own thread
@@ -9782,6 +9822,19 @@ impl qobject::Sioul {
         let answered = crate::pim::answer_conflict(&self.qt_thread(), &self.shared(), &key.to_string(), &answer.to_string());
         crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
         QString::from(&answered)
+    }
+
+    fn act_off(self: Pin<&mut Self>, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let (token, act, json) = (token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.mail_acts.clone();
+        queue.put(
+            "mail-acts",
+            Box::new(move || {
+                let answer = act_off_made(&qt, &shared, &act, &json);
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().acted_off(QString::from(&token), QString::from(&answer)));
+            }),
+        );
     }
 
     fn reminder_choices(&self, current: &QString) -> QString {
@@ -15531,6 +15584,37 @@ mod tests {
         let old = asked.find("section.sioul.callsAction(").expect("the stand-in's door");
         assert!(asked[..old].contains("typeof section.sioul.callsAct !== \"function\"") && asked.contains("section.sioul.callsAct(token"), "{asked}");
         assert!(section.matches("section.sioul.callsAction(").count() == 1, "no other synchronous act");
+    }
+
+    /// Implementer 97's leftovers: the Porch's conflict answered, an overlap set aside, the spam
+    /// card put away and a step brought back are made by the Porch's and the mailbox's acts'
+    /// worker (`act_off`, `Shared::mail_acts`), answered by `acted_off`; the pages ask through
+    /// ActsOff.qml, the old doors only for a stand-in without it.
+    #[test]
+    fn the_acts_the_window_waits_for_are_made_off_its_thread() {
+        let source = include_str!("backend.rs");
+        let asked = source.split("    fn act_off(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let queued = asked.find(".put(").expect("the acts' worker");
+        assert!(asked.contains("shared.mail_acts.clone()") && asked.find("act_off_made(").is_some_and(|at| at > queued) && asked.find("acted_off(").is_some_and(|at| at > asked.find("qt.queue(").unwrap()), "{asked}");
+        let made = source.split("\nfn act_off_made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for (act, door) in [("\"conflict\"", "crate::pim::answer_conflict("), ("\"aside\"", "crate::pim::set_overlap_aside("), ("\"spam-card\"", "crate::spam::card_away("), ("\"bring-back\"", "work::bring_back(")] {
+            assert!(made.find(act).is_some_and(|at| made[at..].contains(door)), "{act}: {door}: {made}");
+        }
+        assert!(made.contains("spam_changed("), "the spam's status said on the window's thread: {made}");
+        for (name, page, doors) in [
+            ("PorchPage.qml", include_str!("../qml/PorchPage.qml"), vec!["page.sioul.answerConflict(", "page.sioul.setOverlapAside(", "page.sioul.spamCardAway("]),
+            ("EventCard.qml", include_str!("../qml/EventCard.qml"), vec!["card.sioul.bringBack("]),
+            ("TaskRow.qml", include_str!("../qml/TaskRow.qml"), vec!["row.sioul.bringBack("]),
+        ] {
+            for door in doors {
+                for (at, _) in page.match_indices(door) {
+                    let line = page[..at].rsplit('\n').next().unwrap_or_default();
+                    assert!(line.contains(".actsOff.act(") && line.contains("() => "), "{name}: {door} only as ActsOff's stand-in door: {line}");
+                }
+            }
+        }
+        let acts = include_str!("../qml/ActsOff.qml");
+        assert!(acts.contains("typeof acts.sioul.actOff !== \"function\"") && acts.contains("acts.sioul.actOff(token, name"), "{acts}");
     }
 
     /// I/O audit #10: Settings ▸ Sharing's acts that wait for the exchange running are made by
