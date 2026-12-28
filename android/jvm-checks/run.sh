@@ -17,6 +17,11 @@
 #   Java call hands it, main.cpp passes it on, and no static holds it;
 # - DecideCheck: Calls.decideFor, on the cases of calls.rs's
 #   who_rings_when_and_what_always_rings;
+# - CallAnswerCheck: a call's answer off Android's main thread (CallAnswer):
+#   decided on a thread of its own, the caller back at once, answered once
+#   within Android's limit (the deadline rings), listed after the answer, a
+#   late decision listed as rung undecided; read from the sources, CallScreen
+#   decides and lists only through it.
 # - TableCheck: the calls' table as Rust writes it (the matrix of what reaches
 #   you), read by Calls.Table.of, then decided;
 # - KeyCheck: Calls.key against phones::key, on the Rust test's own numbers;
@@ -256,7 +261,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 src="$root/android/package/src"
-checks=(HoursCheck DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck)
+checks=(HoursCheck DecideCheck CallAnswerCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck)
 json_url=https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
 json_sha256=3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 
