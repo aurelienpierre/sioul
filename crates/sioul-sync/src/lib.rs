@@ -44,6 +44,11 @@
 //!
 //! # Modules, by theme
 //!
+//! ## The doors to the network
+//!
+//! - [`http`]: the one door of every HTTP request: each agent made there, with the system's check of certificates and the place of the connection log.
+//! - [`tls`]: how every HTTP request checks a server's certificate: as mail does, the system's own way.
+//!
 //! ## Mail
 //!
 //! - [`discover`](mod@discover): finding an account's servers from its address, as Thunderbird does.
@@ -152,6 +157,8 @@ pub mod hours;
 pub mod google;
 pub mod google_tasks;
 pub mod history;
+// Every HTTP request's one door: each ureq agent made there, with the system's check of certificates.
+pub mod http;
 // The encrypted, logged-in IMAP session: also the spam filter's corpus (sioul-learn) on desktops.
 pub mod imap;
 pub mod keys;
@@ -198,6 +205,8 @@ pub mod suggest;
 pub mod trigger;
 // texts: their lines sealed at rest (SMS phase b, docs/texts.md).
 pub mod textseal;
+// How every HTTP request checks a server's certificate, as mail does (`imap::tls_config`).
+pub mod tls;
 pub mod shield_ai;
 pub mod unsent;
 pub mod unsubscribe;
