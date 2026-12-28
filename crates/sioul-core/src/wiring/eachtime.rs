@@ -6,11 +6,15 @@
 //! (`event/time-comes`), the rule calls the template it names for that time,
 //! as a task of its own (`task/call-template`):
 //!
-//! - **One task per time**, or with `by-day` **one per day** for every
-//!   appointment the rule's conditions name that day (recycling and trash
-//!   the same Tuesday: one « Sortir les bacs »), their names its boxes.
-//! - **Its UID** is made from the template and the time (or the day), so
-//!   that two devices, and two rules calling the same template, make one task.
+//! - **One task per time**, several appointments of one day included: each
+//!   its own task, tied to its own time and done before it (the owner's
+//!   choice of 28 December 2026: « c'est le sens de « chaque fois » »).
+//!   With `by-day`, the appointment's name is a box of its task (recycling
+//!   and trash the same Tuesday: two « Sortir les bacs », one for each). A
+//!   day a turn of the template was made for whole by an earlier version
+//!   (one per day, tied to its first time) is left as it is.
+//! - **Its UID** is made from the template and the time, so that two
+//!   devices, and two rules calling the same template, make one task.
 //! - **What it brings** is the template's (its list, title, notes and
 //!   checklist opened, lengths, costs, place, projects…), never its rhythm:
 //!   the turn is a plain task, marked `X-SIOUL-TEMPLATE:<the template's UID>`.
@@ -104,11 +108,15 @@ fn times_within(item: &Item, from: i64, to: i64, zone: &TimeZone) -> Vec<Time> {
         .collect()
 }
 
-/// A day's bounds in `zone`, Unix seconds.
-fn day_bounds(day: Date, zone: &TimeZone) -> Option<(i64, i64)> {
-    let start = day.to_zoned(zone.clone()).ok()?.timestamp().as_second();
-    let end = day.tomorrow().ok()?.to_zoned(zone.clone()).ok()?.timestamp().as_second();
-    Some((start, end))
+/// The key of a turn made for a whole day by an earlier version (`by-day`
+/// until 28 December 2026: one turn a day, tied to its first time).
+fn day_key(day: Date) -> String {
+    format!("day\n{day}")
+}
+
+/// The key of the turn for one time of an appointment.
+fn time_key(time: &Time) -> String {
+    format!("time\n{}\n{}", time.uid, time.rid)
 }
 
 /// The UID of the turn of `template` for `key` (a time, or a day): the same
@@ -135,8 +143,8 @@ fn template_named<'t>(all: &'t [crate::tasks::Task], words: &str) -> Option<&'t 
     all.iter().filter(|t| t.template()).find(|t| t.uid == words.trim()).or_else(|| all.iter().filter(|t| t.template()).find(|t| crate::words::folded(&t.title) == wanted))
 }
 
-/// The turn another template makes for the same time or day (`key`), which
-/// this turn waits for (`waits-for`: « Rentrer les bacs » after that day's
+/// The turn another template makes for the same time (`key`), which this
+/// turn waits for (`waits-for`: « Rentrer les bacs » after that collection's
 /// « Sortir les bacs »): its UID, the same on every device; None when that
 /// template is not here.
 fn waited_turn(all: &[crate::tasks::Task], words: &str, key: &str) -> Option<String> {
@@ -162,32 +170,35 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
     let window = window_of(after, number(c, "from-days"), minute(c, "from-time"), number(c, "by-days"), minute(c, "by-time"));
     let by_day = flag(c, "by-day");
     let day = jiff::Timestamp::from_second(this.start).map_err(|_| "rules-problem-param")?.to_zoned(zone.clone()).date();
-    // By the day: every appointment the rule's conditions name that day, the earliest the one it is tied to.
-    let (tied, names, key) = if by_day {
-        let (from, to) = day_bounds(day, &zone).ok_or("rules-problem-param")?;
-        let mut times: Vec<Time> = objects::events_here().iter().filter(|i| objects::holds(&c.rule.when, i)).flat_map(|i| times_within(i, from, to, &zone)).collect();
-        if !times.iter().any(|t| t.uid == this.uid && t.start == this.start) {
-            times.push(this.clone());
+    // A day an earlier version made one turn for, tied to its first time and naming them all: left
+    // as it is, so that no time of it gets a second task.
+    if by_day {
+        let whole = turn_uid(&template.uid, &day_key(day));
+        if task_here(e, &whole).is_some() {
+            let base = Act { result: links::task_uri(&whole), list: format!("{}/{}", list.account, list.id), ..c.base.clone() };
+            return Ok(vec![Doing { act: Act { act: "called".into(), wrote: false, ..base }, ..Doing::default() }]);
         }
-        times.sort_by(|a, b| (a.start, &a.uid).cmp(&(b.start, &b.uid)));
-        let mut names: Vec<String> = Vec::new();
-        for t in &times {
-            if !names.iter().any(|n| crate::words::folded(n) == crate::words::folded(&t.title)) {
-                names.push(t.title.clone());
-            }
-        }
-        (times[0].clone(), names, format!("day\n{day}"))
-    } else {
-        (this.clone(), Vec::new(), format!("time\n{}\n{}", this.uid, this.rid))
-    };
+    }
+    // One task per time, tied to it (the owner's choice of 28 December 2026); with `by-day`, its
+    // appointment's name a box.
+    let names = if by_day { vec![this.title.clone()] } else { Vec::new() };
+    let key = time_key(&this);
+    let tied = this;
     let uid = turn_uid(&template.uid, &key);
-    let waits = param(c, "waits-for").and_then(|words| waited_turn(&all, &words, &key)).filter(|w| *w != uid);
+    // The waited template's turn of this time; of this day, when an earlier version made it whole.
+    let waits = param(c, "waits-for")
+        .and_then(|words| {
+            let turn = waited_turn(&all, &words, &key)?;
+            let whole = waited_turn(&all, &words, &day_key(day)).filter(|w| by_day && task_here(e, &turn).is_none() && task_here(e, w).is_some());
+            Some(whole.unwrap_or(turn))
+        })
+        .filter(|w| *w != uid);
     let result = links::task_uri(&uid);
     let list_id = format!("{}/{}", list.account, list.id);
     let base = Act { result: result.clone(), list: list_id.clone(), ..c.base.clone() };
     // Stamped from the time, the same on every device: a week before it.
     let stamp = e.stamp(Some(tied.start - COMING));
-    // There already (another device, another appointment of that day): a day's new names become boxes.
+    // There already (another device, another rule): its appointment's name becomes a box if missing.
     if let Some((found_list, path)) = task_here(e, &uid) {
         let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-task")?;
         let task = crate::tasks::task_of_text(&text, &zone).ok_or("rules-refused-no-task")?;

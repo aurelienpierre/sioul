@@ -144,7 +144,7 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
         if !said.put_back() {
             return tr().text("undo-too-late", None);
         }
-        // The turns it wrote taken back: what they used said again at 0.
+        // The turns it wrote taken back, and what a task that does not repeat used: said again at 0.
         for (uid, stamp) in &turns {
             if let Err(e) = crate::supplies::turn_taken_back(uid, *stamp) {
                 eprintln!("sioul: supplies: a batch's turn not taken back: {e}");
@@ -170,8 +170,11 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
 
 /// What the tasks `changed` by a batch's Done used of the supplies, each
 /// read back from its file and given to `supplies::finished_turn` as one tick
-/// gives it (`work::set_status_said`): the status line's words, and the turns
-/// of repeating tasks written, by UID and stamp, for Undo.
+/// gives it (`work::set_status_said`): the status line's words, and the
+/// stamps its Used lines were written under, by UID, for Undo: a repeating
+/// task's turn, else a task done for good, under its COMPLETED time
+/// (`supplies::settle_for`; review 101 R101-6: the file put back keeps its
+/// old LAST-MODIFIED, so `settle` never takes such a line back by itself).
 fn supplies_used(before: &[Task], changed: &[String]) -> (Vec<String>, Vec<(String, i64)>) {
     let (mut said, mut turns) = (Vec::new(), Vec::new());
     for uid in changed {
@@ -182,6 +185,8 @@ fn supplies_used(before: &[Task], changed: &[String]) -> (Vec<String>, Vec<(Stri
             said.push(line);
         }
         if let Some(stamp) = turn {
+            turns.push((uid.clone(), stamp));
+        } else if let Some(stamp) = after.as_ref().filter(|a| a.status == Status::Completed && (!a.supplies.is_empty() || !a.supplies_used.is_empty())).and_then(|a| a.completed) {
             turns.push((uid.clone(), stamp));
         }
     }

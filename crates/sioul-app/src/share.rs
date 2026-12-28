@@ -3664,11 +3664,14 @@ fn log_send(line: String) {
 /// reading is waited for `FIRST_READING` at most, once, and none come by
 /// then, the connection counts as metered: a phone's hotspot is not spent on
 /// a full round at each start (L3). Read once, a reading too old to keep
-/// says nothing: not metered. On a phone, not known here (measured instead:
-/// `Sending::slow`).
+/// says nothing: not metered. On a phone, as Android says it (`learn-power`:
+/// the active network without NET_CAPABILITY_NOT_METERED, `metered_on_phone`),
+/// so that mobile data takes the slower rhythm written for metered networks
+/// (the owner's acceptance of 28 December 2026, phone-data point 3); no
+/// network, or nothing said: not metered, and `Sending::slow` still measures.
 fn metered() -> bool {
     if cfg!(target_os = "android") {
-        return false;
+        return metered_on_phone(&crate::spam::phone_power());
     }
     static WAITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     crate::devices::watch_system();
@@ -3677,6 +3680,12 @@ fn metered() -> bool {
         return true;
     }
     sioul_sync::power::kept_power().is_some_and(|power| power.metered == Some(true))
+}
+
+/// A phone's connection is metered only when Android says so (`Power::metered`
+/// from `learn-power`): unsaid (no network) is not.
+fn metered_on_phone(power: &sioul_sync::power::Power) -> bool {
+    power.metered == Some(true)
 }
 
 /// How long the window's first exchange waits for the first reading of the
@@ -4681,6 +4690,22 @@ mod tests {
     /// Format-4 design §6.2 item 6: the days' file that does not read is said with its button,
     /// in the words of the running language, and left out of the plain problem lines; no other
     /// file has the button.
+    /// The owner's acceptance of 28 December 2026 (phone-data point 3): a phone on
+    /// mobile data takes the slower rhythm written for metered networks, as Android
+    /// says the network (`learn-power`'s `metered`); Wi-Fi, or no network, does not.
+    #[test]
+    fn a_phone_on_mobile_data_counts_as_metered() {
+        let said = |metered: Option<bool>| sioul_sync::power::Power { metered, ..sioul_sync::power::Power::default() };
+        assert!(metered_on_phone(&said(Some(true))), "mobile data");
+        assert!(!metered_on_phone(&said(Some(false))), "Wi-Fi");
+        assert!(!metered_on_phone(&said(None)), "no network: nothing said");
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("share.rs")).unwrap();
+        let body = source.split("fn metered() -> bool {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let android = body.split("cfg!(target_os = \"android\")").nth(1).and_then(|rest| rest.split("\n    }").next()).unwrap();
+        assert!(android.contains("metered_on_phone(&crate::spam::phone_power())"), "Android's word read on a phone: {android}");
+        assert!(source.contains("fn frugal_now() -> bool {\n    metered()"), "the pacing reads it");
+    }
+
     #[test]
     fn the_days_file_that_does_not_read_is_said_with_its_button() {
         let line = taken_back_of("share-days-unreadable:data/health-days.toml").expect("the days' file");
