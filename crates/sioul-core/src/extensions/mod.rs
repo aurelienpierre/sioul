@@ -46,11 +46,11 @@ pub const LOWEST_SERIAL: u64 = 8;
 pub const SECRET_BYTES: usize = 2400;
 
 /// The kinds of data an extension may bring in this version: agendas, sets
-/// of contacts, sets of tasks and invoices issued at a service (the last
-/// three added in version 1: an extension built before them never hands any
-/// back, and a Sioul before them shows an offer that brings them as one it
-/// cannot run).
-pub const BRINGS: [&str; 4] = ["agenda", "contacts", "tasks", "invoices"];
+/// of contacts, sets of tasks, invoices issued at a service and readings of
+/// the body's charge (the last four added in version 1: an extension built
+/// before them never hands any back, and a Sioul before them shows an offer
+/// that brings them as one it cannot run).
+pub const BRINGS: [&str; 5] = ["agenda", "contacts", "tasks", "invoices", "readings"];
 
 /// Whether `id` may name an extension: lower-case letters, digits and `-`,
 /// 32 at most, neither beginning nor ending with `-`. It names a keyring
@@ -205,7 +205,7 @@ mod tests {
         }
     }
 
-    /// Version 1 takes agendas, contacts, tasks and invoices, nothing else.
+    /// Version 1 takes agendas, contacts, tasks, invoices and readings, nothing else.
     #[test]
     fn an_extension_may_bring_agendas_contacts_tasks_and_invoices() {
         let offer = |brings: &[&str]| manifest::Offer { brings: brings.iter().map(|b| b.to_string()).collect(), ..manifest::parse(manifest::SAMPLE).unwrap().offers.remove(0) };
@@ -215,6 +215,7 @@ mod tests {
         assert!(offer(&["tasks"]).usable());
         assert!(offer(&["agenda", "contacts", "tasks"]).usable());
         assert!(offer(&["contacts", "invoices"]).usable(), "a service's invoices, with its customers");
+        assert!(offer(&["readings", "tasks"]).usable(), "a watch's readings, with the task that renews its key");
         assert!(!offer(&["contacts", "mail"]).usable(), "a kind this Sioul does not take");
         assert!(!offer(&[]).usable());
     }

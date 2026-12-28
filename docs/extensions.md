@@ -1,6 +1,6 @@
 # Extensions: the interface, version 1
 
-An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back four kinds of data: agendas, sets of contacts, sets of tasks, and invoices issued at a service. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
+An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back five kinds of data: agendas, sets of contacts, sets of tasks, invoices issued at a service, and readings of the body's charge. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
 
 This page is the reference. The design and its reasons are in the settings rework's notes (wave G); the code is `sioul_core::extensions` (the manifest, its origin, the messages), `sioul_sync::extensions` (the engine, what an extension may ask, the store) and the window's `extensions.rs`.
 
@@ -292,6 +292,33 @@ Added 14 December 2026 (the interface stays version **1**: an extension built be
 - **What Sioul keeps, and lets go**: each item is written as its record (`invoice::external`), bytes the same on every device; nothing of the person's own (their ties, their note) is in it, so a refresh never overwrites them. A draft is removed when the service no longer has it (`gone`, or `whole` without it in `period`); a numbered invoice is never removed, only marked "no longer at the service", since a numbered invoice cannot vanish; a reply that is not `whole` lets nothing go.
 - The extensions' shared crate mirrors this JSON as `RefreshReply::invoices`.
 
+## What it hands back: readings
+
+Added for the version after 0.6.1 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings readings as one it cannot run, "It needs a newer Sioul."). An extension whose manifest says `brings = ["readings"]` may hand back the readings of the body's charge a watch's service gives, one a day; Sioul keeps them in its own record, which names no watch and no service ([health.md](health.md#your-watchs-readings), `sioul_core::readings`).
+
+```json
+"readings": [
+  {
+    "day": "2026-12-28",
+    "morning": 34,
+    "charged": 52,
+    "drained": 3,
+    "lowest": 31,
+    "highest": 34,
+    "covered": true,
+    "read": "2026-12-28T06:42:00Z",
+    "synced": "2026-12-28T06:30:00Z"
+  }
+]
+```
+
+- **A day** (`reply::ReadingReply`): `day` (required, `2026-12-28`, the day the morning belongs to); `morning`, the morning's highest charge, the value the day is weighed by; `charged`, what the night charged; `drained`, `lowest` and `highest`, as far as the day was read; each a whole number from 0 to 100, any other value **dropped** (left unknown), never the reply; `covered`, `true` when the night before was worn with no gap longer than an hour (absent: `false`, and the morning then weighs nothing on the day); `read`, when the extension read it, and `synced`, when the watch last gave its service its data, as instants (one that does not read is left unknown).
+- **Bounds** (`reply::readings_of`): 62 days a reply at most; a day that is none, or handed twice, is nonsense, the whole reply refused. The extension's id is kept as the reading's `source`.
+- **What Sioul keeps** (`extensions::take_in_readings` in the window and the phone's background step, only when this device may write what it fetched): each day written over what an earlier read of that day left, never over a day the person corrected or deleted (`readings::record_in`). Then today's morning is weighed on the day, once (the preset J.4, `readings::weigh`, [rules.md](rules.md)). The log says how many days were handed and kept, never a value.
+- **When**: at every refresh, as every extension (the window's three hours, the phone's background step); the extension asks its service only the days it lacks, from its memo, and Sioul weighs the morning only before noon. A reading that arrives through the sharing from another device is weighed where the day's plan is made.
+- **Its key**: an access token the person makes on the service's own site (`credentials = ["token"]`, `make_token`), kept by the extension in its one keyring entry (`secret`), never in a file, a log or a reply; agents never read it.
+- The extensions' shared crate mirrors this JSON as `RefreshReply::readings`.
+
 ## Where an agenda goes: a calendar of the person's own
 
 Since 19 November 2026, in place of a read-only agenda kept by Sioul alone (`sioul_core::extensions::door`, `crates/sioul-app/src/extensions.rs`).
@@ -427,7 +454,7 @@ file = "https://github.com/<owner>/sioul-extensions/releases/download/skolengo-0
 sha256 = "<64 hexadecimal digits>"
 ```
 
-- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, `invoices`, or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
+- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, `invoices`, `readings`, or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
 - A sign-in is a redirect (`sign_in`) **or** credentials (`credentials`), never both. `credentials` is an array of fixed field kinds, one of `email`, `username`, `password`, `server`, `one-time-code`, `web-address`, `token`: at least one `password` or `token`, no kind twice, four at most. It declares which fields Sioul's own form asks for; Sioul chooses every label (see "A credentials sign-in"). Example: `credentials = ["email", "password"]`. With a `token`, `make_token` may name the page where one is made (an `https` address on one of `hosts` or the organisational domain one of them is under, never a public suffix). **A field's own words** (optional, 26 November 2026): `[extension.fields.<kind>]` with `label` and `help`, each `{ en = "…", fr = "…" }` (a language left out shows the other): the label in place of Sioul's word for that kind, 40 characters at most, and a line of help under the field, 400 at most, each one line once control characters and the marks that turn a line around are taken out; one longer, empty or that does not read is passed over (Sioul's word shows, no help), never the entry (`manifest::FieldWords`). Words ask for nothing more: an update that only changes them is taken without a question. A Sioul before them passes the key over and shows its own words.
 - `pace` (optional, 14 December 2026): `{ requests = 25, seconds = 5 }`, how fast its service lets it ask, 1 to 100 requests in 1 second to an hour (anything else leaves the entry out); a request past it waits within the call's time ("A web request"). It asks for nothing more. A Sioul before it passes it over.
 - `methods` (optional, 15 December 2026): the methods its web requests may use, `["GET"]` for an extension that only reads; absent, `GET` and `POST`, as before the key. Read in any case, kept in upper case in this device's record of the accepted offer (`Offer::methods`, `Grants::methods`), and held by Sioul's host, never by the extension's goodwill: a service's token that can write is then used for reading alone. A method this Sioul does not send is passed over and never widens anything; a value that is not a list of words, or names no method this Sioul sends, gives no method at all, and the entry is then shown as needing a newer Sioul. Settings ▸ Extensions says "It only reads" after the sites of an offer that reads alone. Asking for a method not accepted before is asking for more (below). Sioul's own fetch of an invoice's file is a GET without the token, and is not made for an offer whose methods leave GET out. A Sioul before it passes it over; none of those runs an offer that brings invoices, the first kind of extension to declare it.
