@@ -68,8 +68,9 @@ static TABLE: Mutex<Option<Loaded>> = Mutex::new(None);
 pub fn cached(path: &Path) -> Option<(Arc<Table>, u64)> {
     let meta = crate::files::metadata(path).ok()?;
     let (modified, len) = (meta.modified().ok()?, meta.len());
-    let mut kept = TABLE.lock().ok()?;
-    if let Some((p, m, l, table, id)) = kept.as_ref()
+    // Looked up under the lock, read and parsed outside it (I/O audit #12): a table of
+    // megabytes never holds another reader.
+    if let Some((p, m, l, table, id)) = TABLE.lock().ok()?.as_ref()
         && p == path
         && *m == modified
         && *l == len
@@ -79,7 +80,7 @@ pub fn cached(path: &Path) -> Option<(Arc<Table>, u64)> {
     let bytes = crate::files::read(path).ok()?;
     let table = Arc::new(Table::from_bytes(&bytes).ok()?);
     let id = table_id(&bytes);
-    *kept = Some((path.to_path_buf(), modified, len, Arc::clone(&table), id));
+    *TABLE.lock().ok()? = Some((path.to_path_buf(), modified, len, Arc::clone(&table), id));
     Some((table, id))
 }
 
@@ -398,5 +399,19 @@ mod tests {
         changed(&|| ["new", "cur", "tmp"].iter().for_each(|sub| std::fs::create_dir_all(root.join(".Later").join(sub)).unwrap()));
         changed(&|| keep(&judged, 7, &[("c@example.org".into(), None)]).unwrap());
         let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// I/O audit #12: the topics' table is looked up in its cache under the lock, read and
+    /// parsed outside it.
+    #[test]
+    fn the_table_s_cache_holds_its_lock_for_copies_only() {
+        let source = include_str!("judging.rs");
+        let body = source.split("pub fn cached(path: &Path)").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!body.contains("let mut kept = TABLE.lock()"));
+        let held: Vec<&str> = body.match_indices("TABLE.lock()").map(|(at, _)| body[at..].split(';').next().unwrap()).collect();
+        assert_eq!(held.len(), 2, "a look, a table kept");
+        for statement in held {
+            assert!(!statement.contains("files::read(") && !statement.contains("from_bytes("), "{statement}");
+        }
     }
 }
