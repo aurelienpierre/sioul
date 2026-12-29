@@ -629,3 +629,176 @@ fn the_sharing_s_state_keeps_no_earlier_versions() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A file of lines for the door's tests: in clear (a folder of the system's)
+/// or in a store mounted over the test's own folders.
+fn lines_at(name: &str, sealed: bool) -> (PathBuf, PathBuf, Option<(Arc<Store>, files::Mounted)>) {
+    let base = scratch(&format!("{name}-{}", if sealed { "sealed" } else { "clear" }));
+    if sealed {
+        let mounted = mounted(&base);
+        let path = base.join("state/share/changes.jsonl");
+        (base, path, Some(mounted))
+    } else {
+        let dir = base.join("plain");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("changes.jsonl");
+        (base, path, None)
+    }
+}
+
+fn changes_logical() -> LogicalPath {
+    LogicalPath::new("state/share/changes.jsonl").unwrap()
+}
+
+/// The blob of a file of lines' first copy, at its current generation.
+fn lines_blob(store: &Store) -> PathBuf {
+    let generation = store.stat(&changes_logical()).unwrap().unwrap().generation;
+    store.blob_place(&changes_logical(), format::Role::Lines, generation, 0)
+}
+
+fn read_back(path: &Path) -> Vec<String> {
+    files::read_lines(path).unwrap().expect("there").lines
+}
+
+#[test]
+fn lines_appended_are_read_back_in_order() {
+    for sealed in [false, true] {
+        let (base, path, store) = lines_at("lines-order", sealed);
+        assert_eq!(files::read_lines(&path).unwrap(), None, "sealed {sealed}: not there");
+        files::append_lines(&path, &["{\"n\":1}", "{\"n\":2}"]).unwrap();
+        files::append_lines(&path, &["{\"n\":3}"]).unwrap();
+        files::append_lines(&path, &[]).unwrap();
+        let read = files::read_lines(&path).unwrap().unwrap();
+        assert_eq!(read.lines, ["{\"n\":1}", "{\"n\":2}", "{\"n\":3}"], "sealed {sealed}");
+        assert!(!read.damaged);
+        let refused = files::append_lines(&path, &["{\"n\":4}", "two\nlines"]).unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput, "sealed {sealed}");
+        assert_eq!(read_back(&path).len(), 3, "sealed {sealed}: none written for a call refused");
+        match &store {
+            Some((store, _)) => {
+                assert_eq!(store.stat(&changes_logical()).unwrap().unwrap().kind, Kind::Lines);
+                assert!(plain_files(&base).iter().all(|f| !f.contains("changes")), "no name in clear");
+                assert!(std::fs::metadata(&path).is_err(), "nothing in clear at its place");
+            }
+            None => {
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n");
+                #[cfg(unix)]
+                assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600, "yours alone");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn a_last_line_cut_short_is_not_read_and_the_next_append_cuts_it() {
+    for sealed in [false, true] {
+        let (base, path, store) = lines_at("lines-cut", sealed);
+        files::append_lines(&path, &["a", "b"]).unwrap();
+        // A write cut short: bytes without a line end at the end, by hand.
+        let place = match &store {
+            Some((store, _)) => lines_blob(store),
+            None => path.clone(),
+        };
+        let mut file = std::fs::OpenOptions::new().append(true).open(&place).unwrap();
+        file.write_all(if sealed { b"3 AAAAAAAA".as_slice() } else { b"{\"n\":3,\"set\"".as_slice() }).unwrap();
+        drop(file);
+        assert_eq!(read_back(&path), ["a", "b"], "sealed {sealed}: a line without its end is not a line");
+        files::append_lines(&path, &["c"]).unwrap();
+        assert_eq!(read_back(&path), ["a", "b", "c"], "sealed {sealed}: the cut piece cut first");
+        if !sealed {
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "a\nb\nc\n");
+            // A cut piece longer than what is read back at once (64 KiB).
+            std::fs::OpenOptions::new().append(true).open(&path).unwrap().write_all(&vec![b'x'; 70 << 10]).unwrap();
+            assert_eq!(read_back(&path), ["a", "b", "c"]);
+            files::append_lines(&path, &["d"]).unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "a\nb\nc\nd\n");
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn a_whole_file_found_where_lines_are_kept_is_read_and_then_appended_to() {
+    for sealed in [false, true] {
+        let (base, path, store) = lines_at("lines-whole", sealed);
+        // Written whole, as the move seals every file (in a store), or as the way back in clear writes it.
+        match &store {
+            Some((store, _)) => {
+                store.write(&changes_logical(), b"a\nb\ncut sh", How::default()).unwrap();
+            }
+            None => std::fs::write(&path, b"a\nb\ncut sh").unwrap(),
+        }
+        assert_eq!(read_back(&path), ["a", "b"], "sealed {sealed}: read whole and split, a last piece without its end dropped");
+        files::append_lines(&path, &["c"]).unwrap();
+        assert_eq!(read_back(&path), ["a", "b", "c"], "sealed {sealed}");
+        if let Some((store, _)) = &store {
+            assert_eq!(store.stat(&changes_logical()).unwrap().unwrap().kind, Kind::Lines, "a file of lines from then on");
+            // Written anew over a file written whole: the same.
+            store.write(&LogicalPath::new("state/share/other.jsonl").unwrap(), b"x\n", How::default()).unwrap();
+            let other = base.join("state/share/other.jsonl");
+            files::rewrite_lines(&other, &other.with_extension("new"), &["y", "z"]).unwrap();
+            assert_eq!(read_back(&other), ["y", "z"]);
+            assert_eq!(store.stat(&LogicalPath::new("state/share/other.jsonl").unwrap()).unwrap().unwrap().kind, Kind::Lines);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn lines_rewritten_are_whole_or_nothing() {
+    for sealed in [false, true] {
+        let (base, path, store) = lines_at("lines-rewrite", sealed);
+        let beside = path.with_file_name(".changes.jsonl.new");
+        files::append_lines(&path, &["a", "b", "c"]).unwrap();
+        files::rewrite_lines(&path, &beside, &["head", "1"]).unwrap();
+        assert_eq!(read_back(&path), ["head", "1"], "sealed {sealed}");
+        assert!(!files::exists(&beside), "sealed {sealed}: nothing left beside");
+        assert_eq!(files::rewrite_lines(&path, &beside, &["x", "y\nz"]).unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
+        assert_eq!(read_back(&path), ["head", "1"], "sealed {sealed}: a call refused writes nothing");
+        // Cut short: in a store before its record (whole or nothing); in clear, written beside and never renamed.
+        match &store {
+            Some(_) => {
+                super::disk::CRASH.with(|c| c.set(Some((super::disk::Step::BeforeJournal, 0))));
+                assert!(files::rewrite_lines(&path, &beside, &["other", "2"]).is_err());
+                super::disk::CRASH.with(|c| c.set(None));
+            }
+            None => std::fs::write(&beside, b"other\n2").unwrap(),
+        }
+        assert_eq!(read_back(&path), ["head", "1"], "sealed {sealed}: the old lines whole");
+        files::append_lines(&path, &["2"]).unwrap();
+        files::rewrite_lines(&path, &beside, &["head 2", "1"]).unwrap();
+        assert_eq!(read_back(&path), ["head 2", "1"], "sealed {sealed}: written anew after a cut");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn a_line_that_does_not_open_is_said_damaged() {
+    for sealed in [false, true] {
+        let (base, path, store) = lines_at("lines-damaged", sealed);
+        files::append_lines(&path, &["one", "two", "three"]).unwrap();
+        // One byte of the middle line changed on the disk.
+        let place = match &store {
+            Some((store, _)) => lines_blob(store),
+            None => path.clone(),
+        };
+        let mut lines: Vec<String> = std::fs::read_to_string(&place).unwrap().lines().map(str::to_string).collect();
+        let middle = lines.len() - 2;
+        let mut chars: Vec<char> = lines[middle].chars().collect();
+        let at = chars.len() - 2;
+        chars[at] = if chars[at] == 'A' { 'B' } else { 'A' };
+        lines[middle] = chars.into_iter().collect();
+        std::fs::write(&place, lines.join("\n") + "\n").unwrap();
+        let read = files::read_lines(&path).unwrap().unwrap();
+        if sealed {
+            assert!(read.damaged, "a line that does not open is said");
+            assert_eq!(read.lines, ["one", "three"], "the others given");
+        } else {
+            // A text file has no check of its own: the caller's numbering finds a gap.
+            assert!(!read.damaged);
+            assert_eq!(read.lines.len(), 3);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

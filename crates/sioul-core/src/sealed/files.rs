@@ -1046,6 +1046,155 @@ pub fn write_whole<C: AsRef<[u8]>>(path: &Path, temporary: &Path, contents: C) -
     }
 }
 
+// Files of lines (docs/store.md, "Files that only grow").
+
+/// A file of lines as `read_lines` gives it: its whole lines in order, and
+/// whether a line before them did not open or is missing (in a store, by
+/// its record's count; a text file has no check of its own, and its
+/// caller's own numbering finds a gap there).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LinesRead {
+    pub lines: Vec<String>,
+    pub damaged: bool,
+}
+
+/// Lines added at the end of a file of lines, flushed before this returns:
+/// all of them or none, as one write. In a store, each sealed and bound to
+/// its file, its generation and its number (`Store::append_lines`): a file
+/// written whole there (a profile sealed by the move) becomes a file of
+/// lines with its own lines first. In clear, the file made yours alone
+/// (0600), what follows its last line end cut first (an append cut short),
+/// the lines written in one write and flushed (`sync_data`). A line holding
+/// a line end is refused (`InvalidInput`), and then none is written. A
+/// power cut inside the write may keep the first of several lines whole and
+/// lose the others: a caller whose lines must count together writes them as
+/// one line.
+#[track_caller]
+pub fn append_lines(path: &Path, lines: &[&str]) -> io::Result<()> {
+    if lines.iter().any(|line| line.contains('\n')) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "a line holds no line end"));
+    }
+    if lines.is_empty() {
+        return Ok(());
+    }
+    create_parent(path)?;
+    again(path, |routed| match routed {
+        Route::Plain(p) => plain_write(&[&p], || append_plain(&p, lines)),
+        Route::Sealed(store, logical) => store.append_lines(&logical, lines, How::default()).map(|_| ()).map_err(io_error),
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Route::Closed => Err(closed()),
+    })
+}
+
+/// A file of lines: its whole lines in order, a last piece without its line
+/// end left out (an append cut short); `damaged` when a line before the
+/// last does not open or is missing. None: no such file. In a store, a
+/// file written whole (a profile sealed by the move) is read whole and
+/// split. A line that is not UTF-8 is `InvalidData`.
+#[track_caller]
+pub fn read_lines(path: &Path) -> io::Result<Option<LinesRead>> {
+    again(path, |routed| match routed {
+        Route::Plain(p) => match std::fs::read(&p) {
+            Ok(bytes) => whole_lines(&bytes).map(|lines| Some(LinesRead { lines, damaged: false })),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        },
+        Route::Sealed(store, logical) => {
+            let store = settle_then(&store, &logical);
+            // Twice at most: a file written whole may become one of lines between the two reads.
+            let mut tries = 0;
+            loop {
+                match store.read_lines(&logical) {
+                    Ok(None) => return Ok(None),
+                    Ok(Some(read)) => return Ok(Some(LinesRead { lines: read.lines.into_iter().map(|(_, line)| line).collect(), damaged: !read.damaged.is_empty() })),
+                    Err(Error::Refused(_)) => match store.read(&logical) {
+                        Ok(None) => return Ok(None),
+                        Ok(Some(opened)) => return whole_lines(&opened.bytes).map(|lines| Some(LinesRead { lines, damaged: false })),
+                        Err(Error::Refused(_)) if tries < 2 => tries += 1,
+                        Err(e) => return Err(io_error(e)),
+                    },
+                    Err(e) => return Err(io_error(e)),
+                }
+            }
+        }
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Route::Closed => Err(closed()),
+    })
+}
+
+/// A file of lines written anew with these lines, whole or nothing: in a
+/// store, a new generation of lines (`Store::rewrite_lines`), over a file
+/// written whole too; in clear, `write_whole` (written to `temporary`
+/// beside it, flushed, renamed over it, its folder flushed), yours alone.
+/// A line holding a line end is refused (`InvalidInput`).
+#[track_caller]
+pub fn rewrite_lines(path: &Path, temporary: &Path, lines: &[&str]) -> io::Result<()> {
+    if lines.iter().any(|line| line.contains('\n')) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "a line holds no line end"));
+    }
+    match route(path) {
+        Route::Sealed(store, logical) => store.rewrite_lines(&logical, &lines.iter().map(|line| (*line).to_string()).collect::<Vec<_>>(), How::default()).map(|_| ()).map_err(io_error),
+        Route::Closed => Err(closed()),
+        _ => {
+            let mut text = String::with_capacity(lines.iter().map(|line| line.len() + 1).sum());
+            for line in lines {
+                text.push_str(line);
+                text.push('\n');
+            }
+            write_whole(path, temporary, text)
+        }
+    }
+}
+
+/// A file's whole lines as text: up to its last line end, split there; a
+/// line that is not UTF-8 is `InvalidData`.
+fn whole_lines(bytes: &[u8]) -> io::Result<Vec<String>> {
+    let Some(end) = bytes.iter().rposition(|&b| b == b'\n') else { return Ok(Vec::new()) };
+    bytes[..end].split(|&b| b == b'\n').map(|line| String::from_utf8(line.to_vec()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a line is not text"))).collect()
+}
+
+/// `append_lines` in clear: the file opened (made 0600), cut back to its
+/// last line end when its last line is unfinished (its end read back 64 KiB
+/// at a time, never whole), the lines written in one write, flushed.
+fn append_plain(path: &Path, lines: &[&str]) -> io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    let size = file.metadata()?.len();
+    let mut whole = size;
+    if size > 0 {
+        let mut last = [0u8];
+        file.seek(SeekFrom::Start(size - 1))?;
+        file.read_exact(&mut last)?;
+        if last[0] != b'\n' {
+            whole = 0;
+            let mut end = size;
+            while end > 0 {
+                let from = end.saturating_sub(64 << 10);
+                let mut piece = vec![0u8; (end - from) as usize];
+                file.seek(SeekFrom::Start(from))?;
+                file.read_exact(&mut piece)?;
+                if let Some(at) = piece.iter().rposition(|&b| b == b'\n') {
+                    whole = from + at as u64 + 1;
+                    break;
+                }
+                end = from;
+            }
+            file.set_len(whole)?;
+        }
+    }
+    let mut text = String::with_capacity(lines.iter().map(|line| line.len() + 1).sum());
+    for line in lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    file.seek(SeekFrom::Start(whole))?;
+    file.write_all(text.as_bytes())?;
+    file.sync_data()
+}
+
 /// `folder`, below the lists' own folder `root` (the letters' `letters/`, the
 /// supplies' movements), made when missing while `root` is there (or is one
 /// of Sioul's own); `root` missing is said (`unreachable`), never made.

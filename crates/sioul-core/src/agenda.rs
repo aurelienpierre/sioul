@@ -6272,6 +6272,9 @@ mod tests {
             // The same through the sealed store's door through paths (`crate::files`).
             "files::write(",
             "files::write_only_here(",
+            // A file of lines: appended to, or written anew.
+            "files::append_lines(",
+            "files::rewrite_lines(",
             "files::rename(",
             "files::copy(",
             "files::hard_link(",
