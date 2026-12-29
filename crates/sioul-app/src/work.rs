@@ -2565,8 +2565,11 @@ fn need_key(line: &sioul_core::supplyneeds::Line) -> String {
 /// places by its word in « Vos coordonnées » (« Domicile »), a card's
 /// present name and address through its pointer, else the words; null when
 /// it has none. With the card's point (`GEO`, "lat;lon", "" for none), which
-/// the card's way there opens (`Directions.qml`). Read from what is
-/// loaded, never a file.
+/// the card's way there opens (`Directions.qml`): a card's point is its
+/// first address's (`map::own_point`), so it is given only when the place
+/// shown is the card's first address, never for its second, nor when the
+/// address of that label is no longer on the card (the way then goes by the
+/// address shown). Read from what is loaded, never a file.
 pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> serde_json::Value {
     if task.place.is_empty() && task.location.trim().is_empty() {
         return serde_json::Value::Null;
@@ -2579,7 +2582,13 @@ pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> se
     }
     let shown = sioul_core::location::shown(&task.location, &task.place, &loaded.contacts, None);
     let name = if shown.name.trim().is_empty() { shown.address.clone() } else { shown.name.clone() };
-    let geo = (!shown.card.is_empty()).then(|| loaded.contacts.iter().find(|c| c.uid == shown.card).map(|c| c.geo.clone())).flatten().unwrap_or_default();
+    let one_line = |address: &str| address.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
+    let geo = (shown.found && !shown.card.is_empty())
+        .then(|| loaded.contacts.iter().find(|c| c.uid == shown.card))
+        .flatten()
+        .filter(|card| card.addresses.iter().find(|a| !a.value.trim().is_empty()).is_some_and(|first| one_line(&first.value) == shown.address))
+        .map(|card| card.geo.clone())
+        .unwrap_or_default();
     serde_json::json!({ "name": name, "address": shown.address, "card": shown.card, "mine": false, "geo": geo })
 }
 
@@ -6563,6 +6572,8 @@ mod tests {
 
     /// A task's place gives its card's point beside its address: what
     /// its « Itinéraire » opens; a place of yours or words alone give none.
+    /// The point is the card's first address's: a task at its second
+    /// address, or at a label the card no longer has, gives none.
     #[test]
     fn a_task_s_place_gives_its_card_s_point() {
         let shop = sioul_core::contacts::Contact { uid: "shop-1".into(), name: "Corner Shop".into(), addresses: vec![sioul_core::contacts::Labeled { label: String::new(), value: "3 Market Lane\n99999 Exampletown".into() }], geo: "45.5;4.5".into(), ..Default::default() };
@@ -6574,6 +6585,23 @@ mod tests {
         let words = Task { location: "Somewhere".into(), ..Task::default() };
         assert_eq!(place_shown(&words, &loaded)["geo"].as_str(), Some(""), "words alone: no point");
         assert!(place_shown(&Task::default(), &loaded).is_null());
+        // A card of two addresses, its point its first's.
+        let labeled = |label: &str, value: &str| sioul_core::contacts::Labeled { label: label.into(), value: value.into() };
+        let doctor = sioul_core::contacts::Contact {
+            uid: "doc-1".into(),
+            name: "Dr Example".into(),
+            addresses: vec![labeled("", " "), labeled("Office", "1 Clinic Road\n99999 Exampletown"), labeled("Hospital", "9 Ward Street\n99999 Exampletown")],
+            geo: "45.7;4.8".into(),
+            ..Default::default()
+        };
+        let loaded = sioul_core::links::Loaded { contacts: vec![doctor], ..Default::default() };
+        let at = |label: &str| Task { location: "Dr Example".into(), place: sioul_core::location::Place { contact: "sioul:contact/doc-1".into(), address: label.into(), ..Default::default() }, ..Task::default() };
+        let office = place_shown(&at("Office"), &loaded);
+        assert_eq!((office["address"].as_str(), office["geo"].as_str()), (Some("1 Clinic Road, 99999 Exampletown"), Some("45.7;4.8")), "its first address: the card's point");
+        let hospital = place_shown(&at("Hospital"), &loaded);
+        assert_eq!((hospital["address"].as_str(), hospital["geo"].as_str()), (Some("9 Ward Street, 99999 Exampletown"), Some("")), "its second address: no point, the way goes by the address");
+        let gone = place_shown(&at("Home"), &loaded);
+        assert_eq!((gone["card"].as_str(), gone["geo"].as_str()), (Some("doc-1"), Some("")), "a label no longer on the card: no point");
     }
 
     /// A cooking's « Avant » line on its card (review 99 R99-12): today's meals
