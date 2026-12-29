@@ -12319,6 +12319,67 @@ fn last_of(path: &Path) -> Option<(u64, u64)> {
     Some((n, size))
 }
 
+/// What a run wrote in the sharing folder `after`, against the same folder
+/// before it: counts alone, by store, never a name nor a content. For a check
+/// on copies (branch of the check, never on the main one).
+pub fn count_words(before: &Path, after: &Path, key: &[u8; 32], stores: &[Store]) -> Vec<String> {
+    type Lines = BTreeMap<(String, u32, u64), (u64, Option<(String, Option<String>)>)>;
+    let read = |folder: &Path| -> Lines {
+        let mut out = Lines::new();
+        for (computer, theirs) in rounds(folder) {
+            for round in theirs {
+                let Ok(file) = crate::files::File::open(round_file(folder, &computer, round)) else { continue };
+                let mut lines = LineReader::new(file);
+                while let Some((line, _)) = lines.next() {
+                    let Some(record) = std::str::from_utf8(&line).ok().and_then(|text| serde_json::from_str::<Line>(text).ok()) else { continue };
+                    let change = open(key, &bound(&computer, round, record.n, record.c), &record.s).and_then(|plain| serde_json::from_slice::<Opened>(&plain).ok()).map(|o| (o.k, o.v));
+                    out.insert((computer.clone(), round, record.n), (record.c, change));
+                }
+            }
+        }
+        out
+    };
+    let (then, now) = (read(before), read(after));
+    // The last word on each entry before: its clock, its writer, its content's hash (none: taken out).
+    let mut last: BTreeMap<&str, (u64, &str, Option<String>)> = BTreeMap::new();
+    for ((computer, _, _), (c, change)) in &then {
+        let Some((k, v)) = change else { continue };
+        if last.get(k.as_str()).is_none_or(|(tc, tw, _)| (*c, computer.as_str()) > (*tc, *tw)) {
+            last.insert(k, (*c, computer, v.as_deref().map(|v| value_hash(k, v))));
+        }
+    }
+    let said: BTreeSet<(&str, u64)> = then.iter().map(|((computer, _, _), (c, _))| (computer.as_str(), *c)).collect();
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for (at, (c, change)) in &now {
+        if then.get(at).is_some_and(|(before, _)| before == c) {
+            continue;
+        }
+        let Some((k, v)) = change else {
+            *counts.entry("does not open".into()).or_default() += 1;
+            continue;
+        };
+        let store = locate(stores, file_of(k)).map_or_else(|| known_part(file_of(k)).unwrap_or("no store").to_string(), |(store, _)| store.name.clone());
+        let what = if said.contains(&(at.0.as_str(), *c)) {
+            format!("said again at its own clock ({})", if v.is_some() { "value" } else { "take-out" })
+        } else {
+            let whose = |w: &str| if w == at.0 { "this device" } else { "another device" };
+            match (v, last.get(k.as_str())) {
+                (Some(_), None) => "NEW value, no word of it in the folder before".to_string(),
+                (Some(v), Some((_, w, Some(h)))) if *h == value_hash(k, v) => format!("NEW value, the content the folder already said ({})", whose(w)),
+                (Some(_), Some((_, w, Some(_)))) => format!("NEW value, ANOTHER content than the folder's last word ({})", whose(w)),
+                (Some(_), Some((_, w, None))) => format!("NEW value, of an entry TAKEN OUT before ({})", whose(w)),
+                (None, None) => "NEW take-out, no word of it in the folder before".to_string(),
+                (None, Some((_, w, Some(_)))) => format!("NEW TAKE-OUT of an entry that had a value ({})", whose(w)),
+                (None, Some((_, w, None))) => format!("NEW take-out, already taken out ({})", whose(w)),
+            }
+        };
+        *counts.entry(format!("{what}: {store}")).or_default() += 1;
+    }
+    let mut out = vec![format!("lines before {}, after {}, entries before {} of which taken out {}", then.len(), now.len(), last.len(), last.values().filter(|(_, _, h)| h.is_none()).count())];
+    out.extend(counts.into_iter().map(|(what, n)| format!("{n:>7}  {what}")));
+    out
+}
+
 /// What a full round restates: every entry this computer holds the last
 /// word on, with its value as it reads now, and how many of them it could
 /// not restate though their store is here and read (their file not readable

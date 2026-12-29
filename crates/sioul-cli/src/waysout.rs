@@ -69,6 +69,15 @@ pub(crate) enum ShareCommand {
         #[arg(long)]
         devices: bool,
     },
+    /// Counts of what a run wrote in a copy of the sharing folder, by store: no name, no content.
+    Count {
+        /// The folder as it was before the run.
+        #[arg(long)]
+        before: PathBuf,
+        /// The folder after it.
+        #[arg(long)]
+        after: PathBuf,
+    },
 }
 
 pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
@@ -80,6 +89,13 @@ pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
 pub(crate) fn share(s: &Session, command: ShareCommand) -> Result<(), String> {
     match command {
         ShareCommand::Export { to, from, clients } => share_export(s, &to, from, clients),
+        ShareCommand::Count { before, after } => {
+            let stores = sioul_sync::share::stores_of(&s.config, &sioul_sync::share::Roots::here(), &|_| true);
+            for line in sioul_sync::share::count_words(&before, &after, &sharing_key(s)?, &stores) {
+                println!("{line}");
+            }
+            Ok(())
+        }
         ShareCommand::Formats { devices } => {
             let state = sioul_core::config::state_dir();
             let here = sioul_sync::share::Here::load(&state);
