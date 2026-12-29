@@ -1908,7 +1908,7 @@ fn the_extensions_list_s_address_is_read_and_written_through_mcp() {
     set(json!({ "key": "extensions.manifest", "value": "https://lists.example.org/sioul/manifest.toml" })).unwrap();
     assert_eq!(read(), json!("https://lists.example.org/sioul/manifest.toml"));
     let before = std::fs::read_to_string(&path).unwrap();
-    let refused = set(json!({ "key": "extensions.manifest", "value": "http://lists.example.org/manifest.toml" })).unwrap_err();
+    let refused = set(json!({ "key": "extensions.manifest", "value": "http://lists.example.org/manifest.toml" })).err().expect("plain http refused");
     assert!(refused.contains(&sioul_core::i18n::Translator::new("en").text("extensions-list-refused-address", None)) && refused.contains("Nothing was changed"), "{refused}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused: nothing changed");
     set(json!({ "key": "extensions.manifest", "value": null })).unwrap();
