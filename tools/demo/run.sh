@@ -5,8 +5,8 @@
 # Sioul's window on a fresh demo profile, in a sandbox, going through one of
 # its step lists: the one way to start the window for a check.
 #
-#     tools/demo/run.sh [--release] OUT en|fr STEPS [phone]
-#     tools/demo/run.sh [--release] OUT en|fr tablet
+#     tools/demo/run.sh [--release|--trial] OUT en|fr STEPS [phone]
+#     tools/demo/run.sh [--release|--trial] OUT en|fr tablet
 #
 # OUT receives the demo profile, made anew by make-demo.py (OUT/profile), and
 # the pictures and the window's log (OUT/shots/, OUT/shots/log): those two are
@@ -19,7 +19,9 @@
 # each page at a tablet's 1280 by 800, the device a tablet (SIOUL_DEVICE_KIND),
 # without the window's own title bar and with touch, as on Android: a
 # computer's layout, since the room decides it (docs/android.md, "Tablets"). --release runs
-# target/release/sioul-app rather than target/debug/sioul-app; build it first.
+# target/release/sioul-app rather than target/debug/sioul-app, --trial the one of
+# tools/try-window.sh, its pages read from the folder SIOUL_QML when that is set;
+# build it first. CARGO_TARGET_DIR, when set, stands for target.
 # RUN_HOUR=19 shows 19:xx on a weekday rather than the afternoon (moment.py).
 # SCENARIO=NAME writes a scenario of tests/life/ at its start into the profile's list Home
 # (make-demo.py --scenario; docs/building.md, "Scenarios of a life") and prints what to do.
@@ -56,12 +58,12 @@
 # ReferenceError).
 set -euo pipefail
 
-usage="usage: tools/demo/run.sh [--release] OUT en|fr STEPS [phone]"
+usage="usage: tools/demo/run.sh [--release|--trial] OUT en|fr STEPS [phone]"
 build=debug
-if [[ "${1:-}" == "--release" ]]; then
-    build=release
-    shift
-fi
+case "${1:-}" in
+    --release) build=release; shift ;;
+    --trial) build=trial; shift ;;
+esac
 if [[ $# -lt 3 || $# -gt 4 || ( $# -eq 4 && "$4" != "phone" ) ]]; then
     echo "$usage" >&2
     exit 2
@@ -76,21 +78,28 @@ case "$language" in
 esac
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-app="$repo/target/$build/sioul-app"
+made=${CARGO_TARGET_DIR:-$repo/target}
+app="$made/$build/sioul-app"
 if ! command -v bwrap > /dev/null; then
     echo "run.sh: bubblewrap (bwrap) is needed: the window runs only in its sandbox (Fedora, Debian, Arch: bubblewrap)." >&2
     exit 1
 fi
 if [[ ! -x "$app" ]]; then
-    echo "run.sh: no $app: build it first (CARGO_INCREMENTAL=0 cargo build$([[ $build == release ]] && echo " --release") -p sioul-app)." >&2
+    case "$build" in
+        debug) how="CARGO_INCREMENTAL=0 cargo build -p sioul-app" ;;
+        release) how="CARGO_INCREMENTAL=0 cargo build --release -p sioul-app" ;;
+        trial) how="tools/try-window.sh --build" ;;
+    esac
+    echo "run.sh: no $app: build it first ($how)." >&2
     exit 1
 fi
-# A checkout's target may be a link to a folder elsewhere (a worktree's own
-# build folder, under the home the sandbox hides): that folder is bound too,
-# read-only, so that the program is found inside.
+# A checkout's target may be elsewhere (CARGO_TARGET_DIR), or a link to a folder
+# elsewhere (a worktree's own build folder, under the home the sandbox hides):
+# that folder is bound too, read-only, so that the program is found inside.
 built=()
-if [[ -L "$repo/target" ]]; then
-    target=$(readlink -f "$repo/target")
+if [[ -L "$made" || -n "${CARGO_TARGET_DIR:-}" ]]; then
+    target=$(readlink -f "$made")
+    app="$target/$build/sioul-app"
     built=(--ro-bind "$target" "$target")
 fi
 
