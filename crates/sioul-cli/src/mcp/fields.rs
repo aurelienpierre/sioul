@@ -375,6 +375,9 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             // "" while the person keeps their time from agents (the `time` row: a stretch's note is time's).
             "stopped" if !sioul_core::agents::Access::of(&s.config).reach("time").reads() => json!(""),
             "stopped" => json!(sioul_core::timelog::sessions().iter().rev().find(|x| x.task == task.uid && !x.note.is_empty()).map(|x| super::items::masked_notes(s, &x.note)).unwrap_or_default()),
+            // Where its office hours come from, as the plan reads them: `office_times: ""` alone
+            // read as the usual hours while the task follows its place's card.
+            "office_hours_from" => office_hours_from(s, loaded, consent, task),
             "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
             // A tie to a task kept from agents, left out.
             "relations" => json!(task.relations.iter().filter(|r| !loaded.tasks.iter().any(|t| t.uid == r.uid) || allows(&r.uid)).collect::<Vec<_>>()),
@@ -387,6 +390,27 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
         record.insert(field.name, value);
     }
     (record, hidden)
+}
+
+/// Where a task's office hours come from (`office_hours_from`), as the plan,
+/// the day and the task's card read them (`opening::hours_for`, with the
+/// cards of `loaded` and the usual hours of the settings): `{from, card,
+/// name, phone}`, `from` one of "own", "card", "usual", "unknown"; for a
+/// card, its address and name, and `phone` when they are the hours it
+/// answers the phone (a call). A card kept from agents is named by neither.
+pub(super) fn office_hours_from(s: &Session, loaded: &Loaded, consent: &Consent, task: &Task) -> Value {
+    use sioul_core::opening::{self, Whose};
+    let followed = opening::hours_for(task, &opening::Cards::of(&loaded.contacts), &s.config.office_hours());
+    let plain = |from: &str| json!({ "from": from, "card": "", "name": "", "phone": false });
+    match followed.whose {
+        Whose::Own => plain("own"),
+        Whose::Usual => plain("usual"),
+        Whose::Unknown => plain("unknown"),
+        Whose::Card { uid, name, phone, .. } => {
+            let card = links::contact_uri(&uid);
+            if shows_contact(consent, &card) { json!({ "from": "card", "card": card, "name": name, "phone": phone }) } else { json!({ "from": "card", "card": "", "name": "", "phone": phone }) }
+        }
+    }
 }
 
 /// The sum a task that gathers shows (`supplies_list`), and how many of

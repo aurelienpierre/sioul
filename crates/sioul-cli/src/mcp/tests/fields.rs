@@ -979,6 +979,49 @@ fn a_task_nearly_named_as_an_open_one_is_said() {
     }
 }
 
+/// A task says where the office hours it follows come from, as the plan
+/// reads them (`office_hours_from`): its place's card with hours, named;
+/// its own hours once typed; a card that says no hours, "unknown"; no place
+/// and no office, the usual hours. `office_times: ""` alone read as the
+/// usual hours while the plan followed the shop's card. Read only.
+#[test]
+fn a_task_says_where_its_office_hours_come_from() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let shop = book.dir.join("zz-hours-shop.vcf");
+    std::fs::write(&shop, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-hours-shop\r\nKIND:org\r\nFN:Zz Hours Shop\r\nADR;TYPE=work:;;1 Example Street;Exempleville;;69000;France\r\nX-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed:Mo-Sa 08:30-20:00\r\nEND:VCARD\r\n").unwrap();
+    let silent = book.dir.join("zz-hours-silent.vcf");
+    std::fs::write(&silent, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-hours-silent\r\nKIND:org\r\nFN:Zz Hours Silent\r\nADR;TYPE=work:;;2 Example Street;Exempleville;;69000;France\r\nEND:VCARD\r\n").unwrap();
+    fn from(server: &mut super::super::protocol::Server, uri: &Value) -> Value {
+        record(&call(server, "get_task", json!({ "task": uri })), "task")["office_hours_from"].clone()
+    }
+    let at_shop = call(&mut server, "add_task", json!({ "title": "Zz hours, the shop's errand", "fields": { "office_hours": true, "place": { "contact": "sioul:contact/zz-hours-shop" } } }));
+    assert_eq!(at_shop["isError"], false, "{at_shop}");
+    let uri = at_shop["structuredContent"]["uri"].clone();
+    let read = record(&call(&mut server, "get_task", json!({ "task": uri })), "task");
+    assert_eq!((read["office_times"].as_str(), read["office_hours_from"].clone()), (Some(""), json!({ "from": "card", "card": "sioul:contact/zz-hours-shop", "name": "Zz Hours Shop", "phone": false })), "{read:?}");
+    let own = call(&mut server, "update_task", json!({ "task": uri, "fields": { "office_times": "mo-fr 09:00-12:00" } }));
+    assert_eq!(own["isError"], false, "{own}");
+    assert_eq!(from(&mut server, &uri)["from"], "own", "its own hours first");
+    let silent_place = call(&mut server, "update_task", json!({ "task": uri, "fields": { "office_times": "", "place": { "contact": "sioul:contact/zz-hours-silent" } } }));
+    assert_eq!(silent_place["isError"], false, "{silent_place}");
+    assert_eq!(from(&mut server, &uri), json!({ "from": "unknown", "card": "", "name": "", "phone": false }), "a card that says no hours holds nothing back");
+    let nowhere = call(&mut server, "add_task", json!({ "title": "Zz hours, a form to send", "fields": { "office_hours": true } }));
+    assert_eq!(nowhere["isError"], false, "{nowhere}");
+    assert_eq!(from(&mut server, &nowhere["structuredContent"]["uri"])["from"], "usual");
+    let file = task_file(at_shop["structuredContent"]["uid"].as_str().unwrap());
+    let bytes = std::fs::read(&file).unwrap();
+    let written = call(&mut server, "update_task", json!({ "task": uri, "fields": { "office_hours_from": { "from": "own" } } }));
+    assert!(written["isError"] == true && text(&written).contains("read only"), "{written}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "refused: nothing written");
+    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_file(task_file(nowhere["structuredContent"]["uid"].as_str().unwrap()));
+    let _ = std::fs::remove_file(&shop);
+    let _ = std::fs::remove_file(&silent);
+}
+
 /// A tie made by an agent is said in the window with Undo, and `unlink`
 /// undoes one wherever it is written, said with Undo too (R9 of the field
 /// audit, 12 December 2026).
