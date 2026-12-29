@@ -330,6 +330,9 @@ pub fn moved_into(family: &[&Task], target: &Path, to_list: &str, stocks: &crate
             continue;
         }
         let mut text = crate::files::read_to_string(&from).map_err(|e| e.to_string())?;
+        // Each file moved is based on the text read here: a write to it before the change is
+        // written refuses the move, steps included, never a step's change lost (`Change::based`).
+        change.based.push((from.clone(), text.clone()));
         if untie {
             for (path, untied) in untied_for_list(task, events, now).written {
                 if path == from {
@@ -3488,6 +3491,26 @@ mod tests {
         let moved: Vec<Task> = target.items().into_iter().filter_map(|p| tasks::read(&p, &target, &zone())).collect();
         assert_eq!(moved.iter().map(|t| (t.uid.as_str(), appointment_of(t))).collect::<Vec<_>>(), [("prep", None)], "moved, untied");
         assert!(!read(&path).contains("sioul:task/prep"), "the event's line out with it");
+        let _ = std::fs::remove_dir_all(&target.dir);
+    }
+
+    /// A move is based on the texts it read, its steps' included (review
+    /// R103e-6, its note): a step written between the read and the write
+    /// refuses the move, nothing moved, the step's change kept.
+    #[test]
+    fn a_step_written_since_the_move_read_it_refuses_the_move() {
+        let desk = Desk::new("moved-based");
+        desk.task("big", TaskEdit::default());
+        desk.task("small", TaskEdit { parent: "big".into(), ..TaskEdit::default() });
+        let target = vdir::create(Kind::Calendars, vdir::LOCAL, "moved-based there", None, &["VTODO"]).unwrap();
+        let (big, small) = (task_of(&desk, "big"), task_of(&desk, "small"));
+        let change = moved_into(&[&big, &small], &target.dir, &format!("{}/{}", target.account, target.id), &crate::supplies::Stocks::default(), &desk.refs(), false, &now()).unwrap();
+        let step = desk.list.dir.join("small.ics");
+        vdir::write_item(&step, &read(&step).replace("END:VTODO", "DESCRIPTION:written since\r\nEND:VTODO")).unwrap();
+        let theirs = read(&step);
+        assert_eq!(change.write().err().as_deref(), Some(crate::composed::CHANGED_SINCE));
+        assert_eq!(read(&step), theirs, "the step's change kept");
+        assert!(target.items().is_empty(), "nothing moved");
         let _ = std::fs::remove_dir_all(&target.dir);
     }
 

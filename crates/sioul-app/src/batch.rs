@@ -296,7 +296,12 @@ fn calendar_of(path: &Path) -> Option<Collection> {
 fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, selected: &BTreeSet<&str>, stocks: &sioul_core::supplies::Stocks, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<Option<Written>, String> {
     let path = PathBuf::from(&task.key);
     let before = crate::files::read_to_string(&path).map_err(|_| "batch-left-gone".to_string())?;
-    let mut edit = TaskEdit::of(task);
+    // The edit is made from the text just read, never from the lists' copy (kept until the next
+    // change): a change made since they were read (an agent, a sync, another device) is kept,
+    // and only what the batch asks is written over it (review R103e-6). The move to another
+    // list keeps the lists' family, whose files it moves.
+    let fresh = tasks::task_of_text(&before, zone).ok_or_else(|| "batch-left-gone".to_string())?;
+    let mut edit = TaskEdit::of(&fresh);
     let none = sioul_core::thingsearch::NONE;
     if let Some(project) = &asked.project {
         edit.projects = if project == none { Vec::new() } else { vec![project.clone()] };
@@ -311,9 +316,9 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
         edit.area = if area == none { String::new() } else { sioul_core::areas::Area::parse(area).map(sioul_core::areas::Area::id).ok_or_else(|| "batch-left-area".to_string())? };
     }
     if let Some(date) = &asked.date {
-        edit.due = due_on(&task.due, date);
+        edit.due = due_on(&fresh.due, date);
     }
-    let mut text = if edit == TaskEdit::of(task) { before.clone() } else { tasks::apply(&before, &edit, zone, now)? };
+    let mut text = if edit == TaskEdit::of(&fresh) { before.clone() } else { tasks::apply(&before, &edit, zone, now)? };
     if let Some(status) = &asked.status {
         let status = match status.as_str() {
             "completed" => Status::Completed,
@@ -322,7 +327,7 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
             "needs-action" => Status::NeedsAction,
             _ => return Err("batch-left-event-status".into()),
         };
-        if task.status != status {
+        if fresh.status != status {
             text = tasks::set_status(&text, status, zone, now)?;
         }
     }
@@ -560,6 +565,30 @@ mod tests {
         let zone = sioul_core::zone::current();
         let call_now = sioul_core::tasks::task_of_text(&std::fs::read_to_string(&call).unwrap(), &zone).unwrap();
         assert_eq!((call_now.title.as_str(), call_now.projects.clone()), ("Call the bank at nine", vec!["home".to_string()]));
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// The lists read a while ago, their copy kept (`work::loaded`), then a
+    /// task renamed and its notes changed by an agent or another device: the
+    /// batch makes its change from the file read at the press, so that the
+    /// other change stays and the project asked is added (review R103e-6).
+    #[test]
+    fn a_batch_keeps_a_change_made_since_the_lists_were_read() {
+        sioul_core::config::stand_ins_only();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "batch-fresh-list", None, &["VTODO"]).unwrap();
+        let path = list.dir.join("batch-fresh-call.ics");
+        vdir::write_item(&path, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:batch-fresh-call\r\nDTSTAMP:20991020T100000Z\r\nSUMMARY:Call the bank\r\nDESCRIPTION:Ask for the form\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
+        let shared = Shared::default();
+        let read = crate::work::loaded(&shared);
+        assert!(read.tasks.iter().any(|t| t.uid == "batch-fresh-call" && t.title == "Call the bank"), "the lists' copy");
+        let theirs = std::fs::read_to_string(&path).unwrap().replace("Call the bank", "Call the bank at nine").replace("Ask for the form", "Ask for the blue form");
+        vdir::write_item(&path, &theirs).unwrap();
+        let thing = Thing { thing: "task".into(), key: path.display().to_string(), uid: "batch-fresh-call".into() };
+        let plan = planned(&shared, &[thing], &Asked { project: Some("home".into()), ..Asked::default() });
+        assert_eq!(plan.count, 1);
+        plan.written.write().unwrap();
+        let now = sioul_core::tasks::task_of_text(&std::fs::read_to_string(&path).unwrap(), &sioul_core::zone::current()).unwrap();
+        assert_eq!((now.title.as_str(), now.notes.as_str(), now.projects.clone()), ("Call the bank at nine", "Ask for the blue form", vec!["home".to_string()]), "the other change kept, the project added");
         let _ = std::fs::remove_dir_all(&list.dir);
     }
 
