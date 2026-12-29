@@ -2028,14 +2028,14 @@ pub(crate) fn cancel_preview(qt: &QtThread) {
 }
 
 /// "Trust this list": the private list at `shown` (the one the page showed,
-/// read, or set on this device and not yet trusted here) trusted on this
+/// read for a look: pasted, or set on this device and read from its asked
+/// row, `may_trust`) trusted on this
 /// device from now on and set in its settings (`[extensions]
 /// private_lists`, this device's own), then every list read at once.
 pub(crate) fn trust_list(qt: &QtThread, shown: &str) {
     let shown = shown.trim().to_string();
     let previewed = PREVIEW.lock().ok().and_then(|p| p.clone()).is_some_and(|p| p.address == shown && p.problem.is_none() && !p.reading);
-    let set = load_config().extensions.private_lists.contains(&shown);
-    if (!previewed && !set) || lists::refused(&shown).is_some() {
+    if !may_trust(previewed, lists::refused(&shown).is_some()) {
         show(qt);
         return;
     }
@@ -2051,6 +2051,15 @@ pub(crate) fn trust_list(qt: &QtThread, shown: &str) {
     }
     crate::backend::set_status(qt, say("extensions-private-trusted", &[("host", lists::host_of(&shown))]));
     read_list(Some(qt.clone()), false);
+}
+
+/// Whether a private list may be trusted: only one read for a look just now
+/// (`preview_list`), which said where it comes from, what it offers and
+/// what trusting it means, and that may be a private list. An address set
+/// in the settings (by hand, or by an agent's `edit_config`) is read for a
+/// look first too, never trusted on its being set (review R-RL-10).
+fn may_trust(previewed: bool, refused: bool) -> bool {
+    previewed && !refused
 }
 
 /// "Forget this list": its extensions removed from this device as Remove
@@ -4351,6 +4360,19 @@ mod tests {
         assert_eq!(due(&state, 1000 + 2 * EVERY, &started, &attempted), vec!["t".to_string()]);
         state.extensions[0].enabled = false;
         assert!(due(&state, 1000 + EVERY, &started, &never).is_empty());
+    }
+
+    /// A private list is trusted only once read for a look, never on its
+    /// address being set in the settings alone (review R-RL-10).
+    #[test]
+    fn an_address_set_and_not_looked_at_is_not_trusted() {
+        assert!(may_trust(true, false));
+        assert!(!may_trust(false, false), "set, never looked at");
+        assert!(!may_trust(true, true), "not a private list's address");
+        let source = include_str!("extensions.rs");
+        let body = &source[source.find("pub(crate) fn trust_list(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(!body.contains("private_lists.contains"), "never trusted on being set");
     }
 
     /// The main list's ids are known before it is read again after a start

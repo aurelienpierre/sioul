@@ -872,7 +872,9 @@ Item {
                 }
             }
         }
-        // A list set on this device (in its settings) and not trusted here yet: asked once.
+        // A list set on this device (in its settings) and not trusted here yet: asked once, and read
+        // for a look first, as a pasted one is (where it comes from, what it offers, what trusting it
+        // means): never trusted with one press.
         Repeater {
             model: (tab.privateLists.asked || []).length
 
@@ -883,6 +885,7 @@ Item {
                 readonly property var modelData: (tab.privateLists.asked || [])[askedList.index] || ({ address: "", line: "" })
 
                 Layout.fillWidth: true
+                visible: !(tab.privateLists.preview && tab.privateLists.preview.address === askedList.modelData.address)
                 spacing: 4
 
                 Label {
@@ -893,10 +896,10 @@ Item {
                     color: tab.theme.text
                 }
                 Button {
-                    objectName: "extensionsPrivateTrustSet:" + askedList.modelData.address
+                    objectName: "extensionsPrivateReadSet:" + askedList.modelData.address
                     enabled: !tab.view.reading
-                    text: tab.sioul.text("extensions-private-trust")
-                    onClicked: tab.sioul.extensionsListTrust(askedList.modelData.address)
+                    text: tab.sioul.text("extensions-private-read")
+                    onClicked: tab.sioul.extensionsListPreview(askedList.modelData.address)
                 }
             }
         }

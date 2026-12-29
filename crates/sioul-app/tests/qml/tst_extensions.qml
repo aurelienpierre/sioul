@@ -790,7 +790,17 @@ Item {
             // One set on this device (its settings) and not trusted: asked once.
             mock.extensions = view([], { private: { trusted: [], asked: [{ address: "https://studio.example.org/list.toml", line: "This device is set to read a private list of extensions from https://studio.example.org/list.toml." }], preview: null } })
             waitForRendering(tab)
-            find(tab, "extensionsPrivateTrustSet:https://studio.example.org/list.toml").clicked()
+            // Read for a look first, never trusted with one press (R-RL-10): the same sentence, then Trust.
+            const asked = mock.asked.length
+            find(tab, "extensionsPrivateReadSet:https://studio.example.org/list.toml").clicked()
+            compare(mock.asked[mock.asked.length - 1], "preview https://studio.example.org/list.toml")
+            compare(mock.asked.slice(asked).filter(a => a.indexOf("trust") === 0).length, 0, "nothing trusted by the press")
+            mock.extensions = view([], { private: { trusted: [], asked: [{ address: "https://studio.example.org/list.toml", line: "This device is set to read a private list of extensions from https://studio.example.org/list.toml." }],
+                                                    preview: { address: "https://studio.example.org/list.toml", line: "This list comes from studio.example.org. It offers one extension: Timetable. Trust it only if you know who publishes it.", reading: false, trustable: true, warn: false } } })
+            waitForRendering(tab)
+            verify(!find(tab, "extensionsPrivateReadSet:https://studio.example.org/list.toml").visible, "the asked row gives way to the look")
+            compare(find(tab, "extensionsPrivatePreview").text, "This list comes from studio.example.org. It offers one extension: Timetable. Trust it only if you know who publishes it.")
+            find(tab, "extensionsPrivateTrust").clicked()
             compare(mock.asked[mock.asked.length - 1], "trust list https://studio.example.org/list.toml")
         }
 
