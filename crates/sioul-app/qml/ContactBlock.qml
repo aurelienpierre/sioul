@@ -531,13 +531,15 @@ ColumnLayout {
     // Where they live, when one of their addresses is placed: its answer, for these addresses alone.
     function pinOf(answer) {
         const p = JSON.parse(answer || "null")
-        return p ? { key: block.contactKey, name: block.name, address: p.address, lat: p.lat, lon: p.lon, tiles: p.tiles || "" } : null
+        return p ? { key: block.contactKey, name: block.name, address: p.address, lat: p.lat, lon: p.lon, tiles: p.tiles || "", map: p.map !== false } : null
     }
     readonly property var pin: block.placeAsk.args !== "" && block.placeAsk.textKey === block.placeAsk.kind + " " + block.placeAsk.args ? block.pinOf(block.placeAsk.text) : null
+    // Drawn only where maps are allowed (`map::first_placed`'s `map`: a card's own point asks no
+    // tiles otherwise); the point still gives « Itinéraire » its way.
     Loader {
         objectName: "contactPlace"
-        visible: block.pin !== null
-        active: block.pin !== null
+        visible: block.pin !== null && block.pin.map
+        active: block.pin !== null && block.pin.map
         Layout.fillWidth: true
         Layout.preferredHeight: 240
 

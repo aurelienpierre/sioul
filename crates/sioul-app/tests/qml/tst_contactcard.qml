@@ -863,6 +863,14 @@ Item {
                 block.directions(root.jeanne.addresses[0].value)
                 compare(went[1], way({ lat: 45.5, lon: 4.5 }, Qt.platform.os))
                 compare(way({ lat: 45.5, lon: 4.5 }, "linux"), "https://www.openstreetmap.org/directions?route=%3B45.5%2C4.5", "to its point")
+                verify(shown(page, "contactPlace"), "its map drawn")
+                // Its card's own point where maps are not allowed (review 103, R103-8): no map, no
+                // tile asked; the point still gives the way there.
+                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, map: false }))
+                tryVerify(() => block.pin !== null && block.pin.map === false, 2000)
+                verify(!shown(page, "contactPlace"), "no map")
+                block.directions(root.jeanne.addresses[0].value)
+                compare(went[2], way({ lat: 45.5, lon: 4.5 }, Qt.platform.os), "its point, all the same")
                 menu.close()
                 // A book you only read: its address's acts all the same.
                 const readOnly = opened(kept)
