@@ -9,7 +9,7 @@ Sioul names its places and its buttons in words of its own, chosen to say what e
 | Sioul's word | In plain words | What it does |
 |---|---|---|
 | [**The Porch**](porch.md) | your inbox for everything that needs your attention | New mail from every address, calls, texts, paper letters, money and the sites' news wait there, checked and sorted, in the hours you chose; the codes you asked a site for come at once. Nothing on it interrupts you until you look. |
-| [**Now**](tasks.md) | your next task, and why | A tab of Tasks: the one step the plan proposes now, the reason it comes now and about how long it takes, with **Start**, **Done** and **Not now**. |
+| [**Now**](tasks.md) | your next task, and why | A tab of Tasks: the one step the plan proposes now, the reason it comes now and about how long it takes, with **Start**, **Done** and **Put off…**. |
 | [**What reaches you**](notifications.md) | your notification and interruption rules | One page in Settings that says, in a sentence per circle of people, who and what may reach you at each time of your day, on every device, and lists your exceptions. |
 | [**Free time**](pauses.md#free-time) | time off, taken now | A button for a good moment: now is leisure until you press it again; work waits, and the end of today's work moves later by as much, within limits. |
 | [**Too much**](pauses.md#pause) | stop everything for a while | A button for a moment that is too much: everything Sioul shows is held on all your devices and nothing is asked; only dose reminders, your events' alarms, the codes you asked for and your Always through people still come through. |

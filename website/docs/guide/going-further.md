@@ -86,7 +86,7 @@ More: [Topics](mail.md#topics)
 ### Tags, kinds and projects on tasks {#tags-kinds-and-projects}
 
 - **In a step's line**: `#taxes` gives a project or a tag; `@call`, `@write`, `@online`, `@out`, `@read`, `@think` or `@make` gives the kind. A first word that says it plainly gives the kind too: "Call…" is a call.
-- **Three choices at the top of the Tasks page**, **Every project**, **All kinds** and **Any category**, keep every view to one of them. The plan stays whole: a call that waits for a message still waits.
+- **The filters at the top of the Tasks page**, **Area**, **Category**, **Project** and **Lists**, and the kind under **More…**, keep every view to what you choose. The plan stays whole: a call that waits for a message still waits.
 - **What a task is for** follows its tags and its project. In the Tasks ⚙, **What is work** and **What is yours** name the categories that say so. A work task then waits for your working hours on **Now**.
 
 A task's tags are its categories: they are written into the task itself, on your calendar server, where your other apps read them as categories.
@@ -132,14 +132,12 @@ A task can prepare an appointment. On an event's card, **+ ▸ To do before** fi
 
 **Before** and **After**, on an event or on a task, keep the time to get ready, get there and come back, from 5 minutes to 2 hours each. The plan keeps that time free, and never counts it as a pause.
 
-When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it.
+When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**. Its editor says which way it goes: **Getting there** puts it before the appointment, **Coming back** after it, and **There and back** makes both. A bus or a train is marked as from a timetable.
 
 - **A leg is an event of its own**, in the appointment's calendar, so your phone's calendar shows it too.
 - **It moves with the appointment.** Change the appointment's time, and its legs move by as much, under the same **Undo**. A bus moved that way is said "timetable not checked" until you set its time yourself.
 - **"Leave at"** is then the first leg's start. One reminder comes for the whole outing: "Leave in 15 minutes for Doctor (14:00)", then the bus, and what to bring.
 - **The card** says **Getting there**, the legs before it, and **Coming back**, the legs after it, then the steps that follow.
-
-An appointment that repeats, or that lasts the whole day, takes no leg.
 
 ### Pinned to a time {#pinned-to-a-time}
 

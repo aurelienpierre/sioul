@@ -74,8 +74,8 @@ msgstr "votre prochaine tâche, et pourquoi"
 #. cell
 #: docs/guide/glossary.md:12
 msgctxt "column: What it does"
-msgid "A tab of Tasks: the one step the plan proposes now, the reason it comes now and about how long it takes, with **Start**, **Done** and **Not now**."
-msgstr "Un onglet des Tâches : la seule étape que le plan propose maintenant, la raison pour laquelle elle vient maintenant et à peu près combien de temps elle prend, avec **Commencer**, **Fait** et **Pas maintenant**."
+msgid "A tab of Tasks: the one step the plan proposes now, the reason it comes now and about how long it takes, with **Start**, **Done** and **Put off…**."
+msgstr "Un onglet des Tâches : la seule étape que le plan propose maintenant, la raison pour laquelle elle vient maintenant et à peu près combien de temps elle prend, avec **Commencer**, **Fait** et **Temporiser…**."
 
 #. cell
 #: docs/guide/glossary.md:13

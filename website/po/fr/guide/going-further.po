@@ -444,8 +444,8 @@ msgstr "**Dans la ligne d’une étape** : `#impôts` donne un projet ou une �
 
 #. item
 #: docs/guide/going-further.md:89
-msgid "**Three choices at the top of the Tasks page**, **Every project**, **All kinds** and **Any category**, keep every view to one of them. The plan stays whole: a call that waits for a message still waits."
-msgstr "**Trois choix en haut de la page Tâches**, **Tous les projets**, **Tous les types** et **Toutes les catégories**, limitent chaque vue à l’un d’eux. Le plan reste entier : un appel qui attend un message attend toujours."
+msgid "**The filters at the top of the Tasks page**, **Area**, **Category**, **Project** and **Lists**, and the kind under **More…**, keep every view to what you choose. The plan stays whole: a call that waits for a message still waits."
+msgstr "**Les filtres en haut de la page Tâches**, **Domaine**, **Catégorie**, **Projet** et **Listes**, et le type sous **Plus de critères…**, limitent chaque vue à ce que vous choisissez. Le plan reste entier : un appel qui attend un message attend toujours."
 
 #. item
 #: docs/guide/going-further.md:90
@@ -569,8 +569,8 @@ msgstr "**Avant** et **Après**, sur un événement ou sur une tâche, gardent l
 
 #. paragraph
 #: docs/guide/going-further.md:135
-msgid "When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it."
-msgstr "Quand le chemin a ses propres parties, un bus, puis la marche depuis l’arrêt, ajoutez-les comme des trajets : **Trajet**, dans le **+** de la carte du rendez-vous, avec **D’après un horaire** quand son heure en vient. Son formulaire dit dans quel sens il va : **Pour y aller** le place avant le rendez-vous, **Pour en revenir** après."
+msgid "When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**. Its editor says which way it goes: **Getting there** puts it before the appointment, **Coming back** after it, and **There and back** makes both. A bus or a train is marked as from a timetable."
+msgstr "Quand le chemin a ses propres parties, un bus, puis la marche depuis l’arrêt, ajoutez-les comme des trajets : **Trajet**, dans le **+** de la carte du rendez-vous. Son éditeur dit dans quel sens il va : **Y aller** le place avant le rendez-vous, **En revenir** après, et **Aller et retour** fait les deux. Un bus ou un train est marqué comme venant d’un horaire."
 
 #. item
 #: docs/guide/going-further.md:137
@@ -592,141 +592,136 @@ msgstr "**« Partir à »** est alors le début du premier trajet. Un seul r
 msgid "**The card** says **Getting there**, the legs before it, and **Coming back**, the legs after it, then the steps that follow."
 msgstr "**La carte** dit **Y aller**, les trajets d’avant, et **Au retour**, les trajets d’après, puis les étapes qui suivent."
 
-#. paragraph
-#: docs/guide/going-further.md:142
-msgid "An appointment that repeats, or that lasts the whole day, takes no leg."
-msgstr "Un rendez-vous qui se répète, ou qui dure toute la journée, ne prend pas de trajet."
-
 #. heading
-#: docs/guide/going-further.md:144
+#: docs/guide/going-further.md:142
 msgid "Pinned to a time"
 msgstr "Fixée à une heure"
 
 #. paragraph
-#: docs/guide/going-further.md:146
+#: docs/guide/going-further.md:144
 msgid "The plan places your tasks by itself, and writes no time into them. When a step must happen at a set time, **Do at…**, in its details, pins it: a block goes into your calendar, and the plan lays everything else around it. Dragging a step in **The day** does the same."
 msgstr "Le plan place vos tâches lui-même, et n’y écrit aucune heure. Quand une étape doit se faire à une heure précise, **Faire à…**, dans ses détails, la fixe : un créneau va dans votre agenda, et le plan dispose tout le reste autour. Faire glisser une étape dans **La journée** fait de même."
 
 #. paragraph
-#: docs/guide/going-further.md:148
+#: docs/guide/going-further.md:146
 msgid "**Let the plan place it** takes the block away. When the block passes and the task is not done, the plan places it again: nothing is said, and nothing is counted."
 msgstr "**Laisser le plan la placer** retire le créneau. Quand le créneau passe et que la tâche n’est pas faite, le plan la place de nouveau : rien n’est dit, et rien n’est compté."
 
 #. heading
-#: docs/guide/going-further.md:150
+#: docs/guide/going-further.md:148
 msgid "Five views of one plan"
 msgstr "Cinq vues d’un même plan"
 
 #. cell
-#: docs/guide/going-further.md:152
+#: docs/guide/going-further.md:150
 msgctxt "table: View"
 msgid "View"
 msgstr "Vue"
 
 #. cell
-#: docs/guide/going-further.md:152
+#: docs/guide/going-further.md:150
 msgctxt "table: View"
 msgid "What it shows"
 msgstr "Ce qu’elle montre"
 
 #. cell
-#: docs/guide/going-further.md:152
+#: docs/guide/going-further.md:150
 msgctxt "table: View"
 msgid "What it is good for"
 msgstr "À quoi elle sert"
 
 #. cell
-#: docs/guide/going-further.md:154
+#: docs/guide/going-further.md:152
 msgctxt "column: View"
 msgid "**Now**"
 msgstr "**Maintenant**"
 
 #. cell
-#: docs/guide/going-further.md:154
+#: docs/guide/going-further.md:152
 msgctxt "column: What it shows"
 msgid "one step, why it comes now, and the one after it"
 msgstr "une étape, pourquoi elle vient maintenant, et celle d’après"
 
 #. cell
-#: docs/guide/going-further.md:154
+#: docs/guide/going-further.md:152
 msgctxt "column: What it is good for"
 msgid "doing"
 msgstr "à faire"
 
 #. cell
-#: docs/guide/going-further.md:155
+#: docs/guide/going-further.md:153
 msgctxt "column: View"
 msgid "**The day**"
 msgstr "**La journée**"
 
 #. cell
-#: docs/guide/going-further.md:155
+#: docs/guide/going-further.md:153
 msgctxt "column: What it shows"
 msgid "today's hours, with your events, your meals, and the steps placed in them"
 msgstr "les heures d’aujourd’hui, avec vos événements, vos repas, et les étapes qui y sont placées"
 
 #. cell
-#: docs/guide/going-further.md:155
+#: docs/guide/going-further.md:153
 msgctxt "column: What it is good for"
 msgid "seeing whether today holds"
 msgstr "à voir si aujourd’hui tient"
 
 #. cell
-#: docs/guide/going-further.md:156
+#: docs/guide/going-further.md:154
 msgctxt "column: View"
 msgid "**List**"
 msgstr "**Liste**"
 
 #. cell
-#: docs/guide/going-further.md:156
+#: docs/guide/going-further.md:154
 msgctxt "column: What it shows"
 msgid "every open task in the plan's order, **By project** or **By list**; a task with steps is one row that unfolds"
 msgstr "chaque tâche ouverte dans l’ordre du plan, **Par projet** ou **Par liste** ; une tâche qui a des étapes est une ligne qui se déplie"
 
 #. cell
-#: docs/guide/going-further.md:156
+#: docs/guide/going-further.md:154
 msgctxt "column: What it is good for"
 msgid "finding and changing"
 msgstr "à trouver et à changer"
 
 #. cell
-#: docs/guide/going-further.md:157
+#: docs/guide/going-further.md:155
 msgctxt "column: View"
 msgid "**Board**"
 msgstr "**Tableau**"
 
 #. cell
-#: docs/guide/going-further.md:157
+#: docs/guide/going-further.md:155
 msgctxt "column: What it shows"
 msgid "four columns, as on a Kanban board: *Free to start*, *Started*, *Waiting*, *Done*"
 msgstr "quatre colonnes, comme sur un tableau Kanban : *Libres de commencer*, *Commencées*, *En attente*, *Faites*"
 
 #. cell
-#: docs/guide/going-further.md:157
+#: docs/guide/going-further.md:155
 msgctxt "column: What it is good for"
 msgid "seeing what is blocked, and by what"
 msgstr "à voir ce qui est bloqué, et par quoi"
 
 #. cell
-#: docs/guide/going-further.md:158
+#: docs/guide/going-further.md:156
 msgctxt "column: View"
 msgid "**Gantt**"
 msgstr "**Gantt**"
 
 #. cell
-#: docs/guide/going-further.md:158
+#: docs/guide/going-further.md:156
 msgctxt "column: What it shows"
 msgid "each open task on its days, the date asked as a small diamond, the days without room shaded"
 msgstr "chaque tâche ouverte sur ses jours, la date demandée en petit losange, les jours sans place grisés"
 
 #. cell
-#: docs/guide/going-further.md:158
+#: docs/guide/going-further.md:156
 msgctxt "column: What it is good for"
 msgid "seeing whether a date will hold"
 msgstr "à voir si une date tiendra"
 
 #. paragraph
-#: docs/guide/going-further.md:161
+#: docs/guide/going-further.md:159
 msgid ""
 "  [![The List: the tabs Now, The day, Routines, List (chosen), Board and Gantt, with ⋮ and the Tasks settings; then Search, the filters \"To do · Started\", Area, Category, Project, Lists and More…, and the order \"By project\" at the right. The tasks grouped by project, each with its circle to tick, its category's icon and a coloured dot at the right: Fernhill Library — website, its bigger task \"Fernhill: homepage mock-up\" folded on one row with › and \"next: Sketch two layouts for the homepage\" under it, then \"Invoice Fernhill for the mock-up stage\" (\"By 4 January: seven days left · About 15 minutes · Waits for: Send the mock-up to Iris\") and \"Fernhill: opening hours page\"; Income tax 2026, three tasks, \"Read the 2026 tax notice\" (\"By 17 January: two weeks left · About 20 minutes\") first; then Without a project, from \"Write a quote for the Greenfield Cooperative\" (\"By 31 December: three days left · About an hour\") on.](../assets/screens/tasks-list.png){ loading=lazy }](../assets/screens/tasks-list.png \"Open the picture at full size\")\n"
 "  <figcaption>The list, by project.</figcaption>"
@@ -735,282 +730,285 @@ msgstr ""
 "  <figcaption>La liste, par projet.</figcaption>"
 
 #. paragraph
-#: docs/guide/going-further.md:165
+#: docs/guide/going-further.md:163
 msgid "On the Board, cards move by dragging. \"Waiting\" is decided by what each task waits for, and each card says what. Past three started tasks, one line asks: \"Finish or park one?\""
 msgstr "Sur le Tableau, les cartes se déplacent par glisser-déposer. « En attente » est décidé par ce que chaque tâche attend, et chaque carte dit quoi. Au-delà de trois tâches commencées, une ligne demande : « En finir ou en garer une ? »"
 
 #. paragraph
-#: docs/guide/going-further.md:167
+#: docs/guide/going-further.md:165
 msgid "A project's **Board**, **List** and **Gantt** buttons open the same views, kept to that project. Your hours shape **Now** alone: List, Board and Gantt show every task, whatever the hour."
 msgstr "Les boutons **Tableau**, **Liste** et **Gantt** d’un projet ouvrent les mêmes vues, limitées à ce projet. Vos heures ne façonnent que **Maintenant** : Liste, Tableau et Gantt montrent toutes les tâches, quelle que soit l’heure."
 
 #. heading
-#: docs/guide/going-further.md:169
+#: docs/guide/going-further.md:167
 msgid "What your other apps see"
 msgstr "Ce que voient vos autres applications"
 
 #. paragraph
-#: docs/guide/going-further.md:171
+#: docs/guide/going-further.md:169
 msgid "Steps, waits and kinds are written into your tasks themselves, on your calendar server. Steps are written as the standard says: task apps that know steps show yours in your order (Nextcloud Tasks, Tasks.org). Waits and kinds are written in lines of Sioul's own, with the standard's words for them: other apps do not show them, and keep them as long as they save a task without dropping what they do not know. [Works with](compatibility.md#other-apps-on-the-same-accounts) says which app keeps what. A list on Google Tasks keeps less, and Sioul greys what Google would not keep."
 msgstr "Les étapes, les attentes et les types sont écrits dans vos tâches elles-mêmes, sur votre serveur d’agenda. Les étapes sont écrites comme le dit le standard : les applications de tâches qui connaissent les étapes montrent les vôtres dans votre ordre (Nextcloud Tasks, Tasks.org). Les attentes et les types sont écrits dans des lignes propres à Sioul, avec les mots du standard : les autres applications ne les montrent pas, et les gardent tant qu’elles enregistrent une tâche sans perdre ce qu’elles ne connaissent pas. [Fonctionne avec](compatibility.md#other-apps-on-the-same-accounts) dit quelle application garde quoi. Une liste sur Google Tasks garde moins, et Sioul grise ce que Google ne garderait pas."
 
 #. paragraph
-#: docs/guide/going-further.md:173
+#: docs/guide/going-further.md:171
 msgid "More: [Tasks](tasks.md) · [Time around an event](agenda.md#time-around-an-event)"
 msgstr "La suite : [Les tâches](tasks.md) · [Le temps autour d’un événement](agenda.md#time-around-an-event)"
 
 #. heading
-#: docs/guide/going-further.md:175
+#: docs/guide/going-further.md:173
 msgid "Your people: admin done for others"
 msgstr "Vos proches : les démarches faites pour d’autres"
 
 #. paragraph
-#: docs/guide/going-further.md:177
+#: docs/guide/going-further.md:175
 msgid "Admin is done for others too: a child, a parent you help, a partner. Sioul gives each of them a page, and gives each of a child's events one adult who takes it."
 msgstr "Les démarches se font aussi pour d’autres : un enfant, un parent que vous aidez, un ou une partenaire. Sioul donne une page à chacun, et donne à chaque événement d’un enfant un adulte qui s’en charge."
 
 #. heading
-#: docs/guide/going-further.md:179
+#: docs/guide/going-further.md:177
 msgid "A person is not a contact"
 msgstr "Une personne n’est pas un contact"
 
 #. paragraph
-#: docs/guide/going-further.md:181
+#: docs/guide/going-further.md:179
 msgid "A contact is a card for reaching someone. A person is who your papers, your agendas and your budgets are for. A baby is a person with no card; someone with a home card and a work card is one person with two."
 msgstr "Un contact est une fiche pour joindre quelqu’un. Une personne est celle pour qui sont vos papiers, vos agendas et vos budgets. Un bébé est une personne sans fiche ; quelqu’un qui a une fiche personnelle et une fiche professionnelle est une personne avec deux fiches."
 
 #. paragraph
-#: docs/guide/going-further.md:183
+#: docs/guide/going-further.md:181
 msgid "**Your people** is a row of names at the head of the **Contacts** page: you first, then the people your admin is done for, and, after a small gap, a child's other parent."
 msgstr "**Proches** est une rangée de noms en tête de la page **Contacts** : vous d’abord, puis les personnes pour qui vous faites des démarches, et, après un petit espace, l’autre parent d’un enfant."
 
 #. item
-#: docs/guide/going-further.md:185
+#: docs/guide/going-further.md:183
 msgid "**Add a person**, at the end of the row, adds one."
 msgstr "**Ajouter une personne**, au bout de la rangée, en ajoute une."
 
 #. item
-#: docs/guide/going-further.md:186
+#: docs/guide/going-further.md:184
 msgid "**This is one of your people…**, on a contact's card, links that card to one of them."
 msgstr "**C’est une personne de vos proches…**, sur la fiche d’un contact, lie cette fiche à l’une d’elles."
 
 #. item
-#: docs/guide/going-further.md:187
+#: docs/guide/going-further.md:185
 msgid "**Sioul makes some by itself**, from what your agendas and papers named already: a child's agenda, a paper's holder. The Porch says once who it made, and from what. A wrong one is changed on its page."
 msgstr "**Sioul en crée certaines de lui-même**, d’après ce que vos agendas et vos papiers nommaient déjà : l’agenda d’un enfant, le titulaire d’un papier. Le Porche dit une fois qui il a créé, et d’après quoi. Une personne fausse se change sur sa page."
 
 #. paragraph
-#: docs/guide/going-further.md:189
+#: docs/guide/going-further.md:187
 msgid "**A person's page** is their card: their name, who they are to you, their details, then what is theirs."
 msgstr "**La page d’une personne** est sa fiche : son nom, qui elle est pour vous, ses détails, puis ce qui est à elle."
 
 #. cell
-#: docs/guide/going-further.md:191
+#: docs/guide/going-further.md:189
 msgctxt "table: On the page"
 msgid "On the page"
 msgstr "Sur la page"
 
 #. cell
-#: docs/guide/going-further.md:191
+#: docs/guide/going-further.md:189
 msgctxt "table: On the page"
 msgid "What it shows"
 msgstr "Ce qu’elle montre"
 
 #. cell
-#: docs/guide/going-further.md:191
+#: docs/guide/going-further.md:189
 msgctxt "table: On the page"
 msgid "How a thing becomes theirs"
 msgstr "Comment une chose devient la sienne"
 
 #. cell
-#: docs/guide/going-further.md:193
+#: docs/guide/going-further.md:191
 msgctxt "column: On the page"
 msgid "**Papers**"
 msgstr "**Papiers**"
 
 #. cell
-#: docs/guide/going-further.md:193
+#: docs/guide/going-further.md:191
 msgctxt "column: What it shows"
 msgid "their papers, each with where it stands"
 msgstr "ses papiers, chacun avec où il en est"
 
 #. cell
-#: docs/guide/going-further.md:193
+#: docs/guide/going-further.md:191
 msgctxt "column: How a thing becomes theirs"
 msgid "**For**, on a paper's card"
 msgstr "**Pour**, sur la carte d’un papier"
 
 #. cell
-#: docs/guide/going-further.md:194
+#: docs/guide/going-further.md:192
 msgctxt "column: On the page"
 msgid "**Agendas**"
 msgstr "**Agendas**"
 
 #. cell
-#: docs/guide/going-further.md:194
+#: docs/guide/going-further.md:192
 msgctxt "column: What it shows"
 msgid "their agendas; for a child, with **Who does what**"
 msgstr "ses agendas ; pour un enfant, avec **Qui fait quoi**"
 
 #. cell
-#: docs/guide/going-further.md:194
+#: docs/guide/going-further.md:192
 msgctxt "column: How a thing becomes theirs"
 msgid "**Whose it is**, in the Agenda ⚙"
 msgstr "**À qui il est**, dans le ⚙ de l’Agenda"
 
 #. cell
-#: docs/guide/going-further.md:195
+#: docs/guide/going-further.md:193
 msgctxt "column: On the page"
 msgid "**Contacts**"
 msgstr "**Contacts**"
 
 #. cell
-#: docs/guide/going-further.md:195
+#: docs/guide/going-further.md:193
 msgctxt "column: What it shows"
 msgid "the cards that are them"
 msgstr "les fiches qui sont elle"
 
 #. cell
-#: docs/guide/going-further.md:195
+#: docs/guide/going-further.md:193
 msgctxt "column: How a thing becomes theirs"
 msgid "**Link a card…**"
 msgstr "**Lier un contact…**"
 
 #. cell
-#: docs/guide/going-further.md:196
+#: docs/guide/going-further.md:194
 msgctxt "column: On the page"
 msgid "**Letters**"
 msgstr "**Lettres**"
 
 #. cell
-#: docs/guide/going-further.md:196
+#: docs/guide/going-further.md:194
 msgctxt "column: What it shows"
 msgid "the paper letters addressed to them"
 msgstr "les lettres papier qui lui sont adressées"
 
 #. cell
-#: docs/guide/going-further.md:196
+#: docs/guide/going-further.md:194
 msgctxt "column: How a thing becomes theirs"
 msgid "**For…**, on a letter"
 msgstr "**Pour…**, sur une lettre"
 
 #. cell
-#: docs/guide/going-further.md:197
+#: docs/guide/going-further.md:195
 msgctxt "column: On the page"
 msgid "**Money**"
 msgstr "**Argent**"
 
 #. cell
-#: docs/guide/going-further.md:197
+#: docs/guide/going-further.md:195
 msgctxt "column: What it shows"
 msgid "the budgets and the sites you keep for them"
 msgstr "les budgets et les sites que vous tenez pour elle"
 
 #. cell
-#: docs/guide/going-further.md:197
+#: docs/guide/going-further.md:195
 msgctxt "column: How a thing becomes theirs"
 msgid "**For**, on a budget's card; **Opened for**, on a site's card"
 msgstr "**Pour**, sur la carte d’un budget ; **Ouvert pour**, sur la carte d’un site"
 
 #. heading
-#: docs/guide/going-further.md:199
+#: docs/guide/going-further.md:197
 msgid "A child's agenda"
 msgstr "L’agenda d’un enfant"
 
 #. paragraph
-#: docs/guide/going-further.md:201
+#: docs/guide/going-further.md:199
 msgid "Give each child an agenda of their own. In the Agenda ⚙, under **Your agendas**, **New agenda…** makes one, or open one you have already, and say **Whose it is**: a child's. On the same line, you say who may take its events, you and the other parent, and how the other parent answers: by an invitation in their mail, or in their own Sioul."
 msgstr "Donnez à chaque enfant son propre agenda. Dans le ⚙ de l’Agenda, sous **Vos agendas**, **Nouvel agenda…** en crée un, ou bien ouvrez-en un que vous avez déjà, et dites **À qui il est** : à un enfant. Sur la même ligne, vous dites qui peut se charger de ses événements, vous et l’autre parent, et comment l’autre parent répond : par une invitation dans ses courriels, ou dans son propre Sioul."
 
 #. paragraph
-#: docs/guide/going-further.md:203
+#: docs/guide/going-further.md:201
 msgid "From then on, each event in it has one adult."
 msgstr "Dès lors, chaque événement qui s’y trouve a un adulte."
 
 #. item
-#: docs/guide/going-further.md:205
+#: docs/guide/going-further.md:203
 msgid "**Who takes it** is said on the event's card: \"Sam takes it, since 3 November.\", or \"Nobody takes it yet.\" You answer **Me**, the other parent, **Not this time**, or **Ask Sam to take it**."
 msgstr "**Qui s’en charge** est dit sur la carte de l’événement : « Sam s’en charge, depuis le 3 novembre. », ou « Personne ne s’en charge encore. » Vous répondez **Moi**, l’autre parent, **Pas cette fois**, ou **Demander à Sam de s’en charger**."
 
 #. item
-#: docs/guide/going-further.md:206
+#: docs/guide/going-further.md:204
 msgid "**It is asked once.** An event that comes into a child's agenda with nobody to take it is asked about once, under the Agenda's head line. Sioul proposes who usually takes that kind of event, else who has the child that day. **Later** asks once more, at your next admin time, then never."
 msgstr "**C’est demandé une fois.** Un événement qui arrive dans l’agenda d’un enfant sans personne pour s’en charger est demandé une fois, sous la ligne de tête de l’Agenda. Sioul propose qui se charge d’habitude de ce type d’événement, sinon qui a l’enfant ce jour-là. **Plus tard** redemande une fois, à vos prochaines heures de démarches, puis plus jamais."
 
 #. item
-#: docs/guide/going-further.md:207
+#: docs/guide/going-further.md:205
 msgid "**You take it**: it comes into your own agenda, with your time around it, your reminder and your rides. In a work agenda, a health or school event says only \"Away\"."
 msgstr "**Vous vous en chargez** : il entre dans votre propre agenda, avec votre temps autour, votre rappel et vos trajets. Dans un agenda de travail, un événement de santé ou d’école dit seulement « Absence »."
 
 #. item
-#: docs/guide/going-further.md:208
+#: docs/guide/going-further.md:206
 msgid "**The other parent takes it**: with Sioul, theirs asks them, and the event enters their agenda only if they take it. Without Sioul, an invitation waits in your Drafts until you send it."
 msgstr "**L’autre parent s’en charge** : avec Sioul, le sien le lui demande, et l’événement n’entre dans son agenda que s’il est accepté. Sans Sioul, une invitation attend dans vos Brouillons jusqu’à ce que vous l’envoyiez."
 
 #. item
-#: docs/guide/going-further.md:209
+#: docs/guide/going-further.md:207
 msgid "**Tasks** in a child's list, such as a winter coat, work the same way."
 msgstr "**Les tâches** de la liste d’un enfant, comme un manteau d’hiver, marchent de la même façon."
 
 #. paragraph
-#: docs/guide/going-further.md:211
+#: docs/guide/going-further.md:209
 msgid "**Who does what**, beside each child's agenda in **Agendas**, opens its week: each event and each task, with who takes it. It never counts who did more. Sioul keeps acts (\"Sam took it on 3 November\"), never a score."
 msgstr "**Qui fait quoi**, à côté de l’agenda de chaque enfant dans **Agendas**, ouvre sa semaine : chaque événement et chaque tâche, avec qui s’en charge. Il ne compte jamais qui en a fait le plus. Sioul garde des actes (« Sam s’en est chargé le 3 novembre »), jamais un score."
 
 #. paragraph
-#: docs/guide/going-further.md:213
+#: docs/guide/going-further.md:211
 msgid "So far, the copy in your own agenda and the invitations to the other parent were tested against stand-ins of the servers only, not against Google, Outlook or Nextcloud themselves."
 msgstr "À ce jour, la copie dans votre propre agenda et les invitations à l’autre parent n’ont été essayées que contre des doublures des serveurs, pas contre Google, Outlook ou Nextcloud eux-mêmes."
 
 #. heading
-#: docs/guide/going-further.md:215
+#: docs/guide/going-further.md:213
 msgid "Two places at once"
 msgstr "À deux endroits à la fois"
 
 #. paragraph
-#: docs/guide/going-further.md:217
+#: docs/guide/going-further.md:215
 msgid "With several agendas, what matters is you in two places. Two events that need you at the same time stand side by side in **Day** and **Week**, and their cards say it in a sentence."
 msgstr "Avec plusieurs agendas, ce qui compte, c’est vous à deux endroits. Deux événements qui ont besoin de vous en même temps se tiennent côte à côte dans **Jour** et **Semaine**, et leurs cartes le disent en une phrase."
 
 #. paragraph
-#: docs/guide/going-further.md:219
+#: docs/guide/going-further.md:217
 msgid "When someone else's change made the conflict, the Porch says it once, at your next admin time, with **Keep both**, a button to move yours, or, for a child's event you take, **Ask Sam to take it**. A child's event that nobody takes yet is nobody's conflict."
 msgstr "Quand le changement de quelqu’un d’autre a créé le conflit, le Porche le dit une fois, à vos prochaines heures de démarches, avec **Garder les deux**, un bouton pour déplacer le vôtre, ou, pour l’événement d’un enfant dont vous vous chargez, **Demander à Sam de s’en charger**. L’événement d’un enfant dont personne ne se charge encore n’est le conflit de personne."
 
 #. heading
-#: docs/guide/going-further.md:221
+#: docs/guide/going-further.md:219
 msgid "What stays private, and what is handed over"
 msgstr "Ce qui reste privé, et ce qui se transmet"
 
 #. item
-#: docs/guide/going-further.md:223
+#: docs/guide/going-further.md:221
 msgid "**Your people stay on your own devices.** They are never written into a contact card, so other apps and your contacts' server never see them."
 msgstr "**Vos proches restent sur vos propres appareils.** Ils ne sont jamais écrits dans une fiche de contact : les autres applications et le serveur de vos contacts ne les voient jamais."
 
 #. item
-#: docs/guide/going-further.md:224
+#: docs/guide/going-further.md:222
 msgid "**Each person is closed to AI agents** until you open them, on their row in **Settings ▸ AI agents**."
 msgstr "**Chaque personne est fermée aux agents d’IA** tant que vous ne l’ouvrez pas, sur sa ligne dans **Paramètres ▸ Agents d’IA**."
 
 #. item
-#: docs/guide/going-further.md:225
+#: docs/guide/going-further.md:223
 msgid "**What another adult shares of their time stays with you.** It only says \"Sam is busy then\" when you choose who takes a child's event."
 msgstr "**Ce qu’un autre adulte partage de son temps reste chez vous.** Cela dit seulement « Sam est occupé·e à ce moment-là » quand vous choisissez qui se charge de l’événement d’un enfant."
 
 #. item
-#: docs/guide/going-further.md:226
+#: docs/guide/going-further.md:224
 msgid "**At 16 and at 18**, one line on a child's page says what passes to them. **What Sioul keeps about Léa…** makes one PDF of their papers, agendas and letters, with the papers' files, for you to hand to them."
 msgstr "**À 16 ans et à 18 ans**, une ligne sur la page d’un enfant dit ce qui lui revient. **Ce que Sioul garde sur Léa…** fait un PDF de ses papiers, de ses agendas et de ses lettres, avec les fichiers des papiers, à lui remettre."
 
 #. item
-#: docs/guide/going-further.md:227
+#: docs/guide/going-further.md:225
 msgid "**Sioul watches nobody.**"
 msgstr "**Sioul ne surveille personne.**"
 
 #. paragraph
-#: docs/guide/going-further.md:229
+#: docs/guide/going-further.md:227
 msgid "More: [Your people](contacts.md#household) · [Children's events](agenda.md#childrens-events) · [Several agendas](agenda.md#several-agendas)"
 msgstr "La suite : [Vos proches](contacts.md#household) · [Les événements des enfants](agenda.md#childrens-events) · [Plusieurs agendas](agenda.md#several-agendas)"
+
+#~ msgid "An appointment that repeats, or that lasts the whole day, takes no leg."
+#~ msgstr "Un rendez-vous qui se répète, ou qui dure toute la journée, ne prend pas de trajet."
 
 #~ msgid ""
 #~ "  [![The List: a search field, \"By project\", \"Done too\" and Select at the top; tasks grouped by project, a bigger task folded on one row with its next step under it, the others each with the date asked as days left, about how long it takes and what it waits for; then the tasks without a project.](../assets/screens/tasks-list.png){ loading=lazy }](../assets/screens/tasks-list.png \"Open the picture at full size\")\n"
