@@ -261,6 +261,8 @@ SioulWindow {
         // let pages go as people get them (`grabAsInUse`).
         releasing: sioul.grabFolder() === "" || window.grabAsInUse
         made: sioul.grabFolder() !== "" && !window.grabAsInUse ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+        // The pages let go collected: the memory they freed handed back to the system (off the window's thread).
+        onCollected: sioul.handBackMemory()
     }
     // The step lists run as the window is used (measures, rest, speed, the pages let go): their
     // pages made as they show and let go after their delay, as for people (PageKeeper.qml).

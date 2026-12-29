@@ -45,6 +45,12 @@ Item {
     }
 
     Component {
+        id: signalSpy
+
+        SignalSpy {}
+    }
+
+    Component {
         id: keeperKind
 
         PageKeeper {
@@ -378,6 +384,21 @@ Item {
             verify(/function soundPlaying\(\)/.test(calls), "the calls asked by the Porch")
         }
 
+        // A round of pages let go is collected once, a second after the last one went, and said
+        // (`collected`): the window then asks Sioul once to hand the freed memory back.
+        function test_a_round_of_pages_let_go_is_collected_and_said_once() {
+            const said = signalSpy.createObject(root, { target: keeper, signalName: "collected" })
+            tour()
+            tryCompare(keeper, "released", root.count - 2, 3000)
+            // One round: the pages went within a second of each other (a slower machine may split it).
+            tryVerify(() => said.count >= 1, 3000, "collected once the pages went")
+            verify(said.count <= root.count - 2, "never more than once a page")
+            const round = said.count
+            wait(1300)
+            compare(said.count, round, "nothing more while no page goes")
+            said.destroy()
+        }
+
         // The window's text (main.qml is not made in a test): its pages go through the keeper.
         function test_the_window_makes_its_pages_through_the_keeper() {
             const request = new XMLHttpRequest()
@@ -386,6 +407,7 @@ Item {
             const main = request.responseText
             verify(/PageKeeper \{\s*id: pageKeeper/.test(main), "the keeper")
             verify(/releasing: sioul\.grabFolder\(\) === "" \|\| window\.grabAsInUse/.test(main), "nothing let go while pictures are taken")
+            verify(/onCollected: sioul\.handBackMemory\(\)/.test(main), "the freed memory handed back once collected")
             // The step lists run as the window is used let pages go, "release" among them, which checks it.
             const asInUse = main.slice(main.indexOf("readonly property bool grabAsInUse:"), main.indexOf("\n", main.indexOf("readonly property bool grabAsInUse:")))
             for (const list of ["memory", "rest", "idle", "speed", "release"])

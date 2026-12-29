@@ -4070,6 +4070,12 @@ pub mod qobject {
         #[qinvokable]
         fn follow_icons(self: &Sioul, dark: bool, chosen: bool);
 
+        /// The pages let go and their script memory collected (PageKeeper.qml, `collected`):
+        /// the C allocator asked to hand the free pages it keeps back to the system
+        /// (`perf::hand_back`), on a thread of its own, never the window's; one at a time.
+        #[qinvokable]
+        fn hand_back_memory(self: &Sioul);
+
         /// A notice said as the system's own, its words alone, off the
         /// window's thread: the tray's notice (`tray_notice`) where no tray
         /// shows messages (main.qml).
@@ -4815,6 +4821,8 @@ pub(crate) struct Shared {
     pub(crate) faces_wanted: Mutex<BTreeMap<String, String>>,
     /// A run of pictures being asked of the web (`faces::drain`).
     pub(crate) faces_fetching: AtomicBool,
+    /// The C allocator being asked to hand freed memory back (`hand_back_memory`): one at a time.
+    pub(crate) handing_back: AtomicBool,
     /// The domains being asked of the web for their icon now, each by one address alone.
     pub(crate) faces_asking: Mutex<BTreeSet<String>>,
     /// The addresses whose asking stopped short, and when: they rest a while (`faces::REST`).
@@ -12970,6 +12978,19 @@ impl qobject::Sioul {
 
     fn follow_icons(&self, dark: bool, chosen: bool) {
         crate::desktop::follow(dark, chosen);
+    }
+
+    fn hand_back_memory(&self) {
+        let shared = self.shared();
+        // A round of pages let go asks once (PageKeeper.qml's `collect`); one asked while another
+        // runs is the same round's: nothing more.
+        if shared.handing_back.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        crate::spawn_named("memory", move || {
+            crate::perf::hand_back();
+            shared.handing_back.store(false, Ordering::SeqCst);
+        });
     }
 
     fn plain_notice(&self, title: &QString, body: &QString) {

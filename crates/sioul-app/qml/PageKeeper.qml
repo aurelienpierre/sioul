@@ -24,7 +24,10 @@
 // Let go, a page goes whole: its items, and with them their pictures, which
 // QML's picture cache gives back once no item shows them (beyond 2 MB at once,
 // the rest a quarter every 30 seconds: qquickpixmapcache.cpp); its script
-// memory is collected a moment later (`gc()`). Before it goes, it may write
+// memory is collected a moment later (`gc()`), once for a round of pages let
+// go, and then the C allocator is asked to hand the pages it freed back to the
+// system (`collected`, which the window hands to Sioul: Android's and glibc's
+// allocators keep freed memory otherwise). Before it goes, it may write
 // what waits (its `leaving()`) and give what it showed (its `keptState()`),
 // which it is given back first when made again (its `restoreState(state)`),
 // before any call that made it. Its scroll and its lines are kept as at a
@@ -76,6 +79,9 @@ Item {
     property var watched: null
     // How many pages were let go since the window opened (the log, the tests).
     property int released: 0
+    // A round of pages let go, collected (`gc()`), a second after the last one went: the window
+    // asks Sioul to hand the freed memory back to the system then (`handBackMemory`), once a round.
+    signal collected
     // Why each page held was last said kept in the log, by place: said again only when it changes.
     property var keptSaid: ({})
     // Pages held by their own `keepMade` given as a property: not looked at again until it
@@ -382,12 +388,16 @@ Item {
     }
 
     // A moment after a page went (its items deleted at the next turn of the event loop): the
-    // script memory it held collected.
+    // script memory it held collected, then said (`collected`); a burst of pages let go restarts
+    // it, so a round is collected and said once.
     Timer {
         id: collect
 
         interval: 1000
-        onTriggered: gc()
+        onTriggered: {
+            gc()
+            keeper.collected()
+        }
     }
 
     // Typing, followed: the field that has the keyboard, by the page it is in, or over (a popup).

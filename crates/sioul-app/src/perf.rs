@@ -270,6 +270,77 @@ fn heap() -> Option<(usize, usize)> {
     None
 }
 
+/// The free pages the C allocator keeps after the window's pages were let go
+/// (PageKeeper.qml, docs/qt-quick.md, "How pages live") handed back to the
+/// system: freed memory stays in the process's heap otherwise (measured on a
+/// phone on 29 December 2026: 401 MB in use, 441 MB free inside the heap,
+/// after five pages were let go). On Android, bionic's `mallopt` with
+/// `M_PURGE_ALL` (-104, API level 34), else `M_PURGE` (-101, API level 28),
+/// both from the NDK's `sysroot/usr/include/malloc.h` (r27); with glibc,
+/// `malloc_trim(0)`; elsewhere nothing. Returns whether the allocator was
+/// asked. It takes a moment (every free page is looked at): never on the
+/// window's thread (`hand_back`).
+#[cfg(target_os = "android")]
+pub(crate) fn hand_back_freed() -> bool {
+    use std::ffi::c_int;
+    const M_PURGE: c_int = -101;
+    const M_PURGE_ALL: c_int = -104;
+    unsafe extern "C" {
+        fn mallopt(option: c_int, value: c_int) -> c_int;
+    }
+    // SAFETY: bionic's own call, two ints by value, the allocator's state alone; 1 on success,
+    // 0 for an option this version of Android does not know (then the older one).
+    if unsafe { mallopt(M_PURGE_ALL, 0) } != 1 {
+        // SAFETY: as above.
+        unsafe { mallopt(M_PURGE, 0) };
+    }
+    true
+}
+
+/// glibc's: `malloc_trim(0)`, every arena's free pages given back.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub(crate) fn hand_back_freed() -> bool {
+    unsafe extern "C" {
+        fn malloc_trim(pad: usize) -> std::ffi::c_int;
+    }
+    // SAFETY: glibc's own call, a size by value, the allocator's state alone.
+    unsafe { malloc_trim(0) };
+    true
+}
+
+/// Another system's allocator: nothing asked.
+#[cfg(not(any(target_os = "android", all(target_os = "linux", target_env = "gnu"))))]
+pub(crate) fn hand_back_freed() -> bool {
+    false
+}
+
+/// `hand_back_freed` on this thread, said in one line with the heap's free
+/// memory and the resident size before and after (the log, `sioul-perf:`):
+/// counts alone. Called by the window's backend on a thread of its own once
+/// the pages let go were collected (`Sioul::hand_back_memory`), one at a time.
+pub(crate) fn hand_back() {
+    let resident = || crate::files::read_to_string("/proc/self/status").ok().map(|status| proc_memory(&status).rss);
+    let (heap_before, resident_before) = (heap(), resident());
+    if !hand_back_freed() {
+        return;
+    }
+    let (heap_after, resident_after) = (heap(), resident());
+    eprintln!("{}", handed_back_line(heap_before.zip(heap_after).map(|((_, before), (_, after))| (before, after)), resident_before.zip(resident_after)));
+}
+
+/// The line `hand_back` says: the heap's free bytes and the resident kB, before and after, each when known.
+fn handed_back_line(free: Option<(usize, usize)>, resident: Option<(u64, u64)>) -> String {
+    let kb = |n: u64| mb(usize::try_from(n).unwrap_or(usize::MAX).saturating_mul(1024));
+    let mut parts = Vec::new();
+    if let Some((before, after)) = free {
+        parts.push(format!("heap free {} → {} MB", mb(before), mb(after)));
+    }
+    if let Some((before, after)) = resident {
+        parts.push(format!("resident {} → {} MB", kb(before), kb(after)));
+    }
+    format!("sioul-perf: freed memory handed back to the system{}{}", if parts.is_empty() { "" } else { ": " }, parts.join(", "))
+}
+
 /// What Sioul keeps in memory, by part, for the memory line (`memory_line`).
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Memory {
@@ -381,6 +452,21 @@ pub(crate) fn watch_memory(shared: std::sync::Weak<crate::backend::Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The freed memory handed back (docs/qt-quick.md, "How pages live"): the
+    /// call exists and runs on this system, asked where the C library has one
+    /// (glibc, Android's bionic), nothing elsewhere; and its line says the
+    /// heap's free memory and the resident size, before and after. What it
+    /// gives back cannot be measured here: the phone's log says it.
+    #[test]
+    fn freed_memory_is_handed_back_where_the_system_allows() {
+        let freed: Vec<u8> = vec![1; 8 << 20];
+        drop(std::hint::black_box(freed));
+        assert_eq!(hand_back_freed(), cfg!(any(target_os = "android", all(target_os = "linux", target_env = "gnu"))));
+        hand_back();
+        assert_eq!(handed_back_line(Some((441 << 20, 12 << 20)), Some((642 * 1024, 300 * 1024))), "sioul-perf: freed memory handed back to the system: heap free 441.0 → 12.0 MB, resident 642.0 → 300.0 MB");
+        assert_eq!(handed_back_line(None, None), "sioul-perf: freed memory handed back to the system");
+    }
 
     /// The first page's lines: each said once, from the last view and then
     /// fresh, the drawn line following what the view shows now.
