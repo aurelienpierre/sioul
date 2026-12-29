@@ -1828,6 +1828,29 @@ fn an_automatic_reply_s_words_and_the_notes_folder_s_place_keep_their_guards() {
     }
 }
 
+/// A hardening of 27 December 2026: an agent never places the notes', the
+/// papers' or the letters' folder inside Sioul's own folders (settings,
+/// data, state, cache), by its key or as a table's key, refused saying why,
+/// nothing written; the person's own choice in the window stays theirs
+/// (`settings::tests::the_notes_folder_never_lies_among_sioul_s_own_files`).
+#[test]
+fn an_agent_never_moves_a_folder_of_the_person_s_inside_sioul_s_own() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let before = std::fs::read(&home.config).unwrap();
+    let own = [sioul_core::config::config_dir().join("notes"), sioul_core::config::data_dir(), sioul_core::config::state_dir().join("x"), sioul_core::config::cache_dir().join("y")];
+    for key in sioul_core::settings::OWN_FOLDER_KEYS {
+        for inside in &own {
+            let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": inside.display().to_string() }));
+            assert!(refused["isError"] == true && text(&refused).contains("Sioul's own folders") && text(&refused).contains("Nothing was changed"), "{key} at {}: {refused}", inside.display());
+        }
+    }
+    let as_table = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "fields": { "letters": { "folder": own[2].display().to_string() } } }));
+    assert!(as_table["isError"] == true && text(&as_table).contains("“letters.folder”"), "{as_table}");
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
+}
+
 /// An agent still changes an account's servers through `edit_config` (agents
 /// configure Sioul fully), said with Undo; the account's password then goes
 /// to none of the new ones until the person gives it again in the window

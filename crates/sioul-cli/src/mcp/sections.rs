@@ -245,7 +245,8 @@ pub(super) const AVAILABILITY_CARD_CLOSED: &str = "Writing a calendar's address 
 
 /// Why an agent may not write this key, when it may not: one of the
 /// person's switches for agents, a table that holds one written whole, a
-/// device's line, Sioul's own format.
+/// device's line, Sioul's own format, the person's notes', papers' or
+/// letters' folder inside Sioul's own folders (`settings::own_folder_refused`).
 fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String> {
     if table::is_access_switch(key) {
         return Some(format!("“{key}” is one of the person's own switches for agents (Settings ▸ AI agents): agents read it, never change it. The person changes it there."));
@@ -258,6 +259,11 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
     }
     if key == "format" {
         return Some("“format” is the file's format, Sioul's own: its migrations write it.".to_string());
+    }
+    // The notes', papers' or letters' folder never placed by an agent inside Sioul's own folders,
+    // where its records lie (a hardening of 27 December 2026); the person's choice in the window is theirs.
+    if let Some(why) = value.as_str().and_then(|text| sioul_core::settings::own_folder_refused(key, text)) {
+        return Some(why);
     }
     // An availability is written field by field, never whole. What it shows (its agendas, how
     // far ahead, the words said per agenda, the placeholders' words left out, how its blocks are
