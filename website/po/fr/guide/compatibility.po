@@ -253,8 +253,8 @@ msgstr "Claude Code, Claude Desktop, les autres clients MCP qui lancent un progr
 #. cell
 #: docs/guide/compatibility.md:31
 msgctxt "column: How sure"
-msgid "**Tested** on its own, and inside Claude Code (10 November 2026); not yet inside Claude Desktop"
-msgstr "**Testé** seul, et dans Claude Code (10 novembre 2026) ; pas encore dans Claude Desktop"
+msgid "**Tested** on its own, and inside Claude Code (10 November 2026); its connection tested inside Claude Desktop on Windows (8 December 2026)"
+msgstr "**Testé** seul, et dans Claude Code (10 novembre 2026) ; sa connexion testée dans Claude Desktop sous Windows (8 décembre 2026)"
 
 #. cell
 #: docs/guide/compatibility.md:32
@@ -744,8 +744,8 @@ msgstr "yahoo.com et ses domaines par pays (yahoo.fr…), ymail.com, myyahoo.com
 #. cell
 #: docs/guide/compatibility.md:65
 msgctxt "column: Limits"
-msgid "never your Yahoo account's own password; no sign-in on Yahoo's own page. Not tried with a real Yahoo account ([Yahoo Mail](first-steps.md#yahoo-mail))"
-msgstr "jamais le mot de passe de votre compte Yahoo ; pas de connexion sur la page de Yahoo elle-même. Pas essayé avec un vrai compte Yahoo ([Yahoo Mail](first-steps.md#yahoo-mail))"
+msgid "never your Yahoo account's own password; no sign-in on Yahoo's own page. Tried with a Yahoo mailbox on Windows in December 2026, until Yahoo refused its app password and offered no new one ([Yahoo Mail](first-steps.md#yahoo-mail))"
+msgstr "jamais le mot de passe de votre compte Yahoo ; pas de connexion sur la page de Yahoo elle-même. Essayé avec une boîte Yahoo sous Windows en décembre 2026, jusqu’à ce que Yahoo refuse son mot de passe d’application sans en proposer de nouveau ([Yahoo Mail](first-steps.md#yahoo-mail))"
 
 #. cell
 #: docs/guide/compatibility.md:66
@@ -2473,8 +2473,8 @@ msgstr "Claude Code, Claude Desktop, les autres clients MCP qui lancent un progr
 #. cell
 #: docs/guide/compatibility.md:215
 msgctxt "column: Limits"
-msgid "tried inside Claude Code on 10 November 2026 (its tools listed, one read); not yet inside Claude Desktop"
-msgstr "essayé dans Claude Code le 10 novembre 2026 (ses outils listés, l’un lu) ; pas encore dans Claude Desktop"
+msgid "tried inside Claude Code on 10 November 2026 (its tools listed, one read); its connection tested inside Claude Desktop on Windows on 8 December 2026"
+msgstr "essayé dans Claude Code le 10 novembre 2026 (ses outils listés, l’un lu) ; sa connexion testée dans Claude Desktop sous Windows le 8 décembre 2026"
 
 #. cell
 #: docs/guide/compatibility.md:216
@@ -3085,5 +3085,5 @@ msgstr "macOS, lancé par une personne ; Windows au-delà des extensions."
 
 #. item
 #: docs/guide/compatibility.md:299
-msgid "Scanned letters in the Flatpak; Proton Mail Bridge; Claude Code and Claude Desktop."
-msgstr "Le courrier scanné dans le Flatpak ; Proton Mail Bridge ; Claude Code et Claude Desktop."
+msgid "Scanned letters in the Flatpak; Proton Mail Bridge; Claude Desktop on macOS."
+msgstr "Le courrier scanné dans le Flatpak ; Proton Mail Bridge ; Claude Desktop sous macOS."

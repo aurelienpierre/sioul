@@ -1286,8 +1286,8 @@ msgstr "**Deux clés de sécurité qui portent la même clé OpenPGP** n’ont p
 
 #. item
 #: docs/guide/security-plan.md:398
-msgid "**Some of this is not yet tried on real hardware**: security keys inside sites and for your Bitwarden vault ([What Sioul cannot protect](privacy-security.md#what-sioul-cannot-protect))."
-msgstr "**Une partie de ceci n’est pas encore essayée sur du vrai matériel** : les clés de sécurité dans les sites et pour votre coffre Bitwarden ([Ce que Sioul ne peut pas protéger](privacy-security.md#what-sioul-cannot-protect))."
+msgid "**Some of this is not yet tried on real hardware**: security keys inside sites and for your Bitwarden vault, on Windows and macOS ([What Sioul cannot protect](privacy-security.md#what-sioul-cannot-protect))."
+msgstr "**Une partie de ceci n’est pas encore essayée sur du vrai matériel** : les clés de sécurité dans les sites et pour votre coffre Bitwarden, sous Windows et macOS ([Ce que Sioul ne peut pas protéger](privacy-security.md#what-sioul-cannot-protect))."
 
 #. heading
 #: docs/guide/security-plan.md:400

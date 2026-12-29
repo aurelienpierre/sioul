@@ -395,7 +395,7 @@ A reinstalled system or a reset keyring loses the key that opens what Sioul keep
 - **A kit gathered by Sioul**: you write it yourself, from this page.
 - **S/MIME**: Sioul signs and encrypts with OpenPGP only ([S/MIME](#s-mime)).
 - **Two security keys that hold the same OpenPGP key** have not been tried in Sioul yet ([step 11](#one-openpgp-key)).
-- **Some of this is not yet tried on real hardware**: security keys inside sites and for your Bitwarden vault ([What Sioul cannot protect](privacy-security.md#what-sioul-cannot-protect)).
+- **Some of this is not yet tried on real hardware**: security keys inside sites and for your Bitwarden vault, on Windows and macOS ([What Sioul cannot protect](privacy-security.md#what-sioul-cannot-protect)).
 
 ## Why it works this way {#why-it-works-this-way}
 

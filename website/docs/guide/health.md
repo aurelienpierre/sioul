@@ -6,7 +6,7 @@ description: Health in Sioul - meals, rest and sleep kept free before any work a
 
 ## In short {#in-short}
 
-Health keeps your day's needs first. Your meals, rests and nights are set once and kept free: Sioul plans your work around them, and a day that differs is changed in a tap. Your medicines are reminded once and quietly, on the device you are using; a dose marked on one of your devices is known on the others, and when Sioul cannot know, it says so rather than "not taken". A medicine's box is read by its code, its stock follows your takes, and the pharmacy, renewal and expired medicines' errands come by themselves. Nothing about food, weight or what was missed is asked or kept: no score, no streak, nothing turns red. Sioul keeps time and reminds you; it gives no medical advice and makes no health claim.
+Health keeps your day's needs first. Your meals, rests and nights are set once and kept free: Sioul plans your work around them, and a day that differs is changed in a tap. Your medicines are reminded once and quietly, on the device you are using; a dose marked on one of your devices is known on the others, and when Sioul cannot know, it says so rather than "not taken". Nothing about food, weight or what was missed is asked or kept: no score, no streak, nothing turns red. Sioul keeps time and reminds you; it gives no medical advice and makes no health claim.
 
 <figure markdown="span">
   [![The Health page: "Today, Monday 28 December" between two arrows; "The week, in the agenda" and the page's settings. The day as a list: each meal with its times and "eating from…", a dose "Taken at 07:41", the next ones with Taken, lunch, dinner and the night with "15 min later" and a menu; then "Add a meal or a rest…" and, in a warm ink, a line saying these doses are known to this device only, and what sharing them changes. Under it, Medicines, with Add a medicine, each with its dose, its times and Edit, then Show to a doctor or pharmacist; then Prescriptions, with Add a prescription.](../assets/screens/health.png){ loading=lazy }](../assets/screens/health.png "Open the picture at full size")
@@ -21,7 +21,6 @@ Health keeps your day's needs first. Your meals, rests and nights are set once a
 - **Discreet on a lock screen.** A notice about a meal or a rest shows only its name and its time, so that it can be read on a lock screen or a shared desk.
 - **Out of the recent apps.** On a phone with Android 13 or later, while this page, a dose's question, a prescription's date or a pharmacy or renewal errand is open, the list of recent apps shows Sioul's icon and name instead of the page. Older Android versions show the page there: their only way to hide it would also stop your own screenshots.
 - **An AI agent reads it only if you open it.** **Your own health** in Settings ▸ AI agents decides whether an agent you connect reads this page and the pharmacy and renewal errands ([What an AI agent sees](#what-an-ai-agent-sees)). Your doses are never given.
-- **A medicine's code never leaves your device.** Its name comes from France's list of medicines, kept on each device; **Look it up** and **Compare prices** never show for a medicine.
 - **The errands are tasks.** The pharmacy and doctor errands go to your task list, and their titles name the medicine: they are kept wherever that list is. Choose a list kept on this device if you would rather they stay here.
 
 ## The day, and the week {#the-day-and-the-week}
@@ -51,20 +50,6 @@ On the page, after the day (under its list, or beside it on a wide screen), **Ad
 Then **Until** a day, or for as long as it goes; **Taken since**, if you know when it started; the **Prescription** it comes from; **Paused for now**.
 
 Each medicine is then listed there with its name, generic name and strength ("Thyrolan — levothyroxine 75 µg"), its dose and its times ("07:30", "12:30 · 20:00"), or each take with its own amount when they differ ("08:00 · 1 tablet, 20:00 · 2 tablets"), and until when; one paused, or past its last day, a little quieter. **Edit** opens its form again, where **Take it out** removes it after one question. Whether today's doses were taken is said in the day's list, not here. Each dose says its take's amount wherever it shows: the day's list, its reminder, the Porch, your phone's home screen; those keep the short name.
-
-### A medicine's box {#a-medicine-s-box}
-
-**Read a box**, beside **Add a medicine**, opens the code reader, as **Read a code** does in Supplies ([Codes](supplies.md#codes)). A French box's square code gives its name, its box, its expiry and its batch, from France's list of medicines kept on your device: the box's code never leaves it. Each box also keeps its serial number, so that a recall finds it; a box read again is known by its serial and adds nothing without a press. Both ways land on the medicine's supply, found by its code or made filled ("Thyrolan 75 microgrammes, comprimé sécable · box of 30 · expires on 31 March 2028 · batch AB12"); **Add another box of this batch** adds a box of the same batch, and **Read another box** reads the next.
-
-Its card says its stock in boxes and tablets ("2 boxes and 12 tablets"), **until 14 February** when the stock ends at your planned takes, and **expires on 31 March 2028** for its nearest batch. Then its code, **Per box**, and **Medicine followed**: one of your medicines here, or **Follow its takes…**, which opens this page's form filled with its name, generic name and strength. Once it is followed, **Per take** says what each take uses ("1 tablet"), to put right there, and its prescription opens here. A medicine's card has no prices, no project, no **Look it up** and no **Compare prices**.
-
-**The stock follows your takes as planned.** Each take due takes its tablets out, from the batch that expires first, once whatever the device. A take not marked still counts, since not marked is not not taken: **Count again…** puts the number right. A dose said not taken gives nothing back, and a medicine taken every few hours is not lowered by its doses: **Received…** and **Count again…** keep its stock. A stock at zero while its takes go on says **to count again**. Do not also plan a medicine's tablets on a task (a weekly pill box): its takes already take them out. Its line on this page says its stock beside its times ("Thyrolan · 07:30 · 1 tablet · 42 tablets, until 14 February"); a press opens its card.
-
-**It is health data.** A medicine's stock, its batches and its serials travel in the Health part of the sharing, sealed, show in Supplies on your devices that have Health, and reach an AI agent only while **Your own health** is open.
-
-**France's list of medicines**, the ANSM's open data, is fetched whole once a month while Health is on, on a phone only on Wi-Fi; nothing of yours is sent. Health ⚙ shows **List of France's medicines (ANSM)** with the date of its data, its switch, and **Update**. A code the list does not hold still reads as a medicine's, without a name. The names come from France's list alone.
-
-**Recalls.** Your boxes' batches are checked against the ANSM's recalls of batches, fetched whole: no batch number leaves your device. A recall that asks patients to act reaches you as a notice, with a task to take that box back to a pharmacy; a recall meant for pharmacies or wholesalers says nothing.
 
 ### Show to a doctor or pharmacist {#show-to-a-doctor-or-pharmacist}
 
@@ -188,13 +173,10 @@ On the page, under your medicines, **Add a prescription**: what it is for, who w
 
 Its medicines are in its form too, a row each: the name, the dose, and the takes, each with its time and its own amount when it differs, as in a medicine's own form. **Add a medicine** adds a row; a row left empty is not kept. The button at the end of a row takes the medicine out: one added there goes at once; one saved before says that it goes when you save, with no more reminders for it, and **Keep it** puts it back. A medicine taken every few days or hours shows when, in words; its own form changes that. A medicine made there is like any other: listed on the page, reminded, its doses in the day. If something cannot be saved (a row without a name, two takes at one time), the form says which medicine, and nothing changes.
 
-Then the errands come, once each, from presets of the [rules](rules.md#presets), on until you turn them off:
+Then Sioul makes the errands, once each:
 
-- **"Pharmacy: …"**: seven days before a medicine's counted stock ends, while its prescription is valid; with no stock counted, two days before its medicines run out, by the days the pharmacy gives;
-- **"Doctor: renew the prescription for …"**: two weeks before the prescription ends, or when a medicine's stock runs low and its prescription has ended by then; one task for both;
-- **"Take expired medicines back to a pharmacy"**: the day after a batch with something left in it expires, one task for all, a line per batch on its list to tick ("Thyrolan 75 µg · batch AB12 · 12 tablets"), with one line of note: "The box and the leaflet go to paper recycling; only the medicines go back to the pharmacy." In France every pharmacy takes back unused medicines for free; nothing goes into the bin. Done, its batches leave the stock, with **Undo**.
-
-A box read ticks no errand.
+- two days before the medicines run out, a task "Pharmacy: …";
+- two weeks before the prescription ends, a task "Doctor: renew the prescription for …".
 
 They go into the list you choose under **Errands go to**, in the page's settings (⚙), so that your phone has them. **Fetched today** counts the next visit from today. On the day one starts, a line on the page says so.
 
@@ -221,7 +203,7 @@ What a day holds is learned from the days you said were too much, about right or
 
 ## Where it is kept {#where-it-is-kept}
 
-On this device, in files of Sioul's own folders that only you can read: what you enter, the days that differ, the doses marked, each dose that fell due with the answers your devices gave, and what each device did to remind you of it. A medicine's stock, its batches and its serials are kept with them. They go nowhere, unless you share between your devices: then they travel sealed, through your own synced folder ([Sharing](sharing.md)). The errands are the exception: they are tasks, and go to your task list.
+On this device, in files of Sioul's own folders that only you can read: what you enter, the days that differ, the doses marked, each dose that fell due with the answers your devices gave, and what each device did to remind you of it. They go nowhere, unless you share between your devices: then they travel sealed, through your own synced folder ([Sharing](sharing.md)). The errands are the exception: they are tasks, and go to your task list.
 
 ## Going further {#going-further}
 
@@ -345,4 +327,4 @@ Others do more in places: Apple reminds again until a dose is logged, with alert
 
 **Even days.** The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget ([What a day holds](../dev/capacity.md)).
 
-**What leaves the device.** Health asks the network for two public lists only, fetched whole, nothing of yours in the request: France's medicines (the ANSM's files on data.gouv.fr, monthly, read by their columns' names) and the ANSM's recalls of batches. A box's square code is a GS1 Data Matrix: its GTIN holds the CIP13 (`3400…`), then its expiry, its batch and its serial. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health and the errands only while **Your own health** is open, and never your doses; `now` says that now is a meal, a nap or sleep, and until when.
+**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health and the errands only while **Your own health** is open, and never your doses; `now` says that now is a meal, a nap or sleep, and until when.

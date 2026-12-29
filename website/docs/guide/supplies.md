@@ -6,14 +6,13 @@ description: Supplies in Sioul - what you use up or sell (stamps, envelopes, car
 
 ## In short {#in-short}
 
-**Supplies** keeps what you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each one says how many are left, counted from what came in and what your tasks used; your medicines too, with Health ([A medicine's box](health.md#a-medicine-s-box)). A task can say what it will use ("1 stamp, 1 envelope, 1 card"); ticking it done takes that out of the stock, with no question, and one press changes it when a second envelope went into it. When what is left runs low, a task to resupply is made, once, in the list you choose. Nothing turns red, nothing counts what is low.
+**Supplies** keeps what you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each one says how many are left, counted from what came in and what your tasks used. A task can say what it will use ("1 stamp, 1 envelope, 1 card"); ticking it done takes that out of the stock, with no question, and one press changes it when a second envelope went into it. When what is left runs low, a task to resupply is made, once, in the list you choose. Nothing turns red, nothing counts what is low.
 
 ## Protected by default {#what-is-protected}
 
 - Your supplies are one plain file on your device, among Sioul's own lists, and what came in and went out is a file per device beside it (until you move Sioul's lists, both are in your notes folder: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). There is no server of Sioul's.
 - Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other.
 - What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not.
-- A medicine's supply is health data: it is kept and travels with Health, sealed, and shows here on your devices that have Health.
 - The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles ("Resupply: Stamps") are there too.
 
 ## The page {#the-page}
@@ -37,11 +36,11 @@ A press on a supply, on the page, in the inventory or wherever it is linked, ope
 - **What it is for**: work, your admin, leisure, as a task's; nothing ticked, it shows at every time.
 - **How many there are now**: a new one's first count, its first item; a code's **Use by** and **Batch** with it, when the code holds them.
 - **Low at**: under how many it is low, of what is left once planned tasks have theirs; empty, never low.
-- Under **+ Detail**: the **packaging** ("box of 10", "500 g"), **Per box** (how many one box holds: a stock then reads "2 boxes and 12"), the **unit** (nothing for a piece, "g", "m", "sheets"), the **EAN or UPC** (the digits under its barcode: [Codes](#codes)), the **buying price** before VAT and with VAT and the **reselling price**, as you write them; **Usually bought by** (how many come in an order: what a task to resupply brings when it is done); the **supplier's reference**; **your own code** (SKU); a **link** (the supplier's page); **Its tasks to resupply go to the project**; and **your own fields**. The **note** is under them.
+- Under **+ Detail**: the **packaging** ("box of 10", "500 g"), the **unit** (nothing for a piece, "g", "m", "sheets"), the **EAN or UPC** (the digits under its barcode: [Codes](#codes)), the **buying price** before VAT and with VAT and the **reselling price**, as you write them; **Usually bought by** (how many come in an order: what a task to resupply brings when it is done); the **supplier's reference**; **your own code** (SKU); a **link** (the supplier's page); **Its tasks to resupply go to the project**; and **your own fields**. The **note** is under them.
 
 Under its fields, the card shows what the supply holds:
 
-- **In stock**: the product's total, with **Received…** (so many came in, in boxes or in units: a new item, with its expiry and batch when you know them) and **Count again…** (there are so many now, full boxes and loose units apart). Counting again is how a number is put right, at any time; nothing ever asks you to check one. A stock under zero is shown as it is, with that word. The nearest expiry shows on the page's line: "9 left · use by 31 January".
+- **In stock**: the product's total, with **Received…** (so many came in: a new item, with its expiry and batch when you know them) and **Count again…** (there are so many now). Counting again is how a number is put right, at any time; nothing ever asks you to check one. A stock under zero is shown as it is, with that word. The nearest expiry shows on the page's line: "9 left · use by 31 January".
 - **Items**: each lot or box that came in, the one that expires first at the top: how many are left in it, when it came in, its expiry, its batch. **Details** opens its day in, its expiry, its batch, its order (a number or a page), the order's mail (**Choose a mail…** among yours) and **Count** for that item alone. What a task uses is taken from the item that expires first. The used up are folded under the list.
 - **Planned**, when some task plans it: the open tasks that will use it, each opening its task.
 - **History**: what came in and went out, newest first, each saying why and what was left after it ("Used: 1 → 11", with its task); **The whole history** shows past the last ten.
@@ -56,16 +55,15 @@ Under its fields, the card shows what the supply holds:
 - **On a phone**: the camera opens in a card, with the **torch** when your phone has one and the **zoom**. It opens zoomed in: hold a small code 15 to 20 cm away, where it is sharp. Android asks you once whether Sioul may use the camera; refused, the card says so in one line and offers **Open an image** (a photo of the code). The camera is listed with Sioul's other permissions in Settings ▸ Devices.
 - **On a computer**: **Open an image**, drop one on the card, or paste one (Ctrl+V): a photo, or a screenshot of a supplier's page with its code.
 
-**Nothing is taken without you.** On a phone, only a code inside the frame in the middle of the view counts, so a label lying at the edge of the table is never taken; each code found there is outlined where it is. Under the view, a line says what each one is, in words: "A barcode (EAN-13): 3 760 123 456 784, a number only", "Thyrolan 75 microgrammes, comprimé sécable · box of 30 · expires on 31 March 2028 · batch AB12", "A code (QRCode): a web address, example.org". Several codes: tap one, or choose with the arrows. **Use it** (Enter) opens the product's card, or a new supply's card filled with what the code says; for a barcode no supply of yours has, that press also asks the public bases for its name ([below](#look-it-up)), never for a medicine's code, a shop's own code or a book's. When none knows it, Sioul says "No public base knows this product." and its name is ready to type. **Read again** goes on looking. No sound, no vibration, no flash. Why it works this way: a card that closed at its first read took whatever came first into the camera, and said nothing of what it found.
+**Nothing is taken without you.** On a phone, only a code inside the frame in the middle of the view counts, so a label lying at the edge of the table is never taken; each code found there is outlined where it is. Under the view, a line says what each one is, in words: "A barcode (EAN-13): 3 760 123 456 784, a number only", "A medicine's code: use by 31 March 2028, batch AB12 (and its product number)", "A code (QRCode): a web address, example.org". Several codes: tap one, or choose with the arrows. **Use it** (Enter) opens the product's card, or a new supply's card filled with what the code says; for a barcode no supply of yours has, that press also asks the public bases for its name ([below](#look-it-up)), never for a medicine's code, a shop's own code or a book's. When none knows it, Sioul says "No public base knows this product." and its name is ready to type. **Read again** goes on looking. No sound, no vibration, no flash. Why it works this way: a card that closed at its first read took whatever came first into the camera, and said nothing of what it found.
 
 What it fills:
 
 - **An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new supply's card with the EAN filled.
-- **A medicine's box** (France): its name, its box and its units, from France's list of medicines kept on your device, and its expiry, batch and serial number; it lands on the medicine's supply, with Health ([A medicine's box](health.md#a-medicine-s-box)).
 - **A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: the product's card offers **Add an item with this expiry and batch**, with the code's count. A new supply made from such a code is made with that item: its card shows the code's count, expiry and batch, written once when you make it.
 - **Any other QR code**: a web address offered as the product's link, a text as its note; a new supply's card takes them at once.
 
-A code never holds a name or a price; a medicine's name comes from France's list, on your device. Codes a shop prints itself (starting with 2) and books are kept as they are.
+A code never holds a name or a price. Codes a shop prints itself (starting with 2) and books are kept as they are.
 
   [![The card "Read a code" on a phone, over the Supplies page (For now, All supplies and Inventory, Home behind it): the camera's view, empty here, with "Hold the code inside the frame." above an empty frame in its middle; under it the zoom, a slider at ×1.0, then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png "Open the picture at full size")
 
@@ -73,7 +71,6 @@ A code never holds a name or a price; a medicine's name comes from France's list
 
 - **Look it up**, only when you press it (or **Use it** on a code no supply has): asks Open Food Facts and its sister bases (beauty, pet food, other products) for this EAN, and fills what is empty: the name, the packaging and a small picture. What you typed is never replaced. They receive the EAN alone, with your device's internet address (IP), which Open Food Facts keeps 3 years. Outside food, they know few products; when none knows it, Sioul says "No public base knows this product."
 - **Compare prices**, only when you press it: your browser opens a web search for the EAN, Google Shopping by default. **⚙** ▸ **Compare prices with** takes any other address, `{ean}` standing for the EAN.
-- **Never for a medicine**: a medicine's code stays on your device, so a medicine's card has neither button.
 
 ## Tasks that use supplies {#tasks-that-use-supplies}
 
@@ -112,7 +109,7 @@ What a meal needs is not a stock: it is said on the meal, in the standard line c
 
 A product and its items are apart because a box bought in March and one bought in June are the same product with two expiry dates: the product holds what never changes (its EAN, its prices, when it is low), each item what came in that day. What a task uses is taken from the item that expires first, as a careful shelf would be. Your supplies kept before items each became one item, which holds their count.
 
-A code is read on your device, and fills only what it holds: a barcode is a number, so it finds the product, never its name; a GS1 code adds the dates and the batch, which belong to that item. A name comes only from a base of products, which learns what you hold and from where: so Sioul asks one only when you press **Use it** on a code it does not know, or **Look it up**, says what it sends, and asks the open bases first, whose data anyone may reuse. A medicine's name never comes from such a base: asking one code at a time would tell a third party what you take, so France's whole list is kept on your device and read there. Comparing prices is a search in your browser, which you can point anywhere: no shop is wired in.
+A code is read on your device, and fills only what it holds: a barcode is a number, so it finds the product, never its name; a GS1 code adds the dates and the batch, which belong to that item. A name comes only from a base of products, which learns what you hold and from where: so Sioul asks one only when you press **Look it up**, says what it sends, and asks the open bases first, whose data anyone may reuse. Comparing prices is a search in your browser, which you can point anywhere: no shop is wired in.
 
 No other application was compared for this page.
 

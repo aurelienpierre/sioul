@@ -221,8 +221,7 @@ A rule can also start from your money, your invoices and your supplies. Each is 
 - **A money movement** appears (a line of your bank's, taken in), is done (the bank's line came for what was planned or announced), did not leave on its day, or comes to its day (planned or announced). Its conditions read which way it goes (in, out, between your accounts), its amount, its label, who it is with, its budget, its account, where it stands (planned, announced, not final, done, not seen), what it is for.
 - **An invoice you issued** is issued, is paid in part, is paid, or comes due while unpaid. Its conditions read where it stands, its client, its project, its total, its series, whether it is an invoice or a credit note. An invoice for a client whose file holds a health mark gives a rule neither its client nor its total, and is named by its number alone.
 - **A contract** also renews, and comes to its end.
-- **A supply** runs low (what is free of it at or under its threshold; for a medicine, its stock ending within its preset's days), comes in, or has a batch that expires with something left in it. Its conditions read its name, its category, what it is for, its project, whether it is a medicine's, and its prescription (valid, ended, none).
-- **A prescription** ends soon, or its medicines run out soon; **a medicine** has a take due. A rule reads them; no rule writes a medicine, a dose or a prescription.
+- **A supply** runs low (what is free of it at or under its threshold), or comes in. Its conditions read its name, its category, what it is for, its project.
 
 What can follow:
 
@@ -230,13 +229,11 @@ What can follow:
 - **Say it is the same as one planned**, after a movement: joined to the nearest movement planned in the budget you name, within a week, of the same amount. One you said is "Not the same" is never joined, and Undo leaves a join you made since.
 - **Place it in a budget**, after a movement: only one no budget holds yet, or that its account's budget holds by default; never over a place you chose.
 - **Note a contract** for a recurring payment, after one of its movements.
-- **Take out what a task used**, **say what a task to buy more brought**, and **make the task to buy more**, around a supply; for a medicine, **make the pharmacy or renewal errand**, **add a batch to the list to take back** to a pharmacy, and **count its batches at zero** once that list is done.
+- **Take out what a task used**, **say what a task to buy more brought**, and **make the task to buy more**, around a supply.
 
 A rule never pays, never moves money and never changes what your bank's lines say: the bank's amount stays as it came. Each act is said once, with **Undo**, which puts back what the rule did only while it is as the rule left it.
 
 Two presets come with them, each on until you turn it off: **a finished task's supplies are taken out** of your stock; **a task to buy more is made** when a supply runs low, once. The supplies' two use the same marks as the Supplies page did, so that a device still on a version before this one and this one never take out a supply twice nor make two tasks. Reading mail about money into your budgets, joining it to your bank's lines and the books' thresholds stay with the money's own pages.
-
-Seven more follow your medicines ([Health](health.md#prescriptions)), each on until you turn it off: **a prescription ending makes its renewal**, two weeks before; **a prescription's medicines running out make the pharmacy errand**, two days before by its rhythm, while none of its medicines has a stock counted; **a medicine running low makes the pharmacy errand**, seven days before its stock ends, while its prescription is valid; **a medicine running low past its prescription makes the renewal** instead, one task with the first; **an expired batch joins the list to take back** to a pharmacy; **that list done counts its batches at zero**, with **Undo**; and **a planned take leaves its stock**. A medicine's supply is health: your own rules reach it, an AI agent's rule only while your own health is open to agents, and what these rules did is kept with Health. **A task to buy more** does not run on a medicine's supply.
 
 ## Texts, the clock, bookmarks and projects {#phones-and-moments}
 

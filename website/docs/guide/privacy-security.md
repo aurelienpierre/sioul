@@ -245,8 +245,6 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | A sender's company's site; when it gives none, the site its home leads to, then for a verified sender the site its message's links point to most | a request for its icon, with nothing of your mail | once a week at most for each site, on the same terms |
 | Anthropic | the subject and the first 4,000 characters of the text of each message in an address you protect, codes and account numbers masked | only with **Let the AI read it first**, and your own key |
 | The AI agent you connect, and its provider | what it reads | only if you connect one ([Using an AI agent](ai-agent.md)) |
-| data.gouv.fr, the ANSM's open data | a request for France's list of medicines, with nothing of yours | once a month while Health is on; on a phone only on Wi-Fi ([Health](health.md#a-medicine-s-box)) |
-| The ANSM | a request for its recalls of batches, with nothing of yours | while Health is on, to check your medicines' batches on your device |
 | GitHub, through its extension | your token; searches for your issues and pull requests | only if you enable the GitHub extension |
 | Your Bitwarden server, and its own security-key page when your key is your second step | your login, to open your vault | when you unlock your vault |
 | Your Nextcloud (Murena's included) | the sharing folder's sealed files; to join through its sign-in, the questions of its login flow, then the app password it gave, given back when you cancel or stop sharing | only if Sioul keeps that folder in step itself, or fetches it from there as a backup; when you choose **Sign in to Murena** or **Sign in to another Nextcloud** |
