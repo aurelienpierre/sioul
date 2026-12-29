@@ -9,8 +9,8 @@
 // press on a touch screen (which then opens nothing), and to screen readers.
 // The place shown is marked quietly: a soft tint of the accent, its icon in
 // the accent, a short bar on its left; the keyboard's focus by a ring. Light,
-// as it is made with the window: an icon read on a thread, one line of text,
-// empty unless names are shown; the places' tip is one for the whole window
+// as it is made with the window: an icon read on a thread, one line of text
+// (two for a long name in a finger's row), empty unless names are shown; the places' tip is one for the whole window
 // (main.qml's sayRailTip).
 
 import QtQuick
@@ -145,6 +145,10 @@ Button {
             // A caret after the name ("  ▾") drawn from Sioul's arrows beside it (`afterCaret`), never a font.
             text: rail.named ? rail.name + (afterCaret.text !== "" ? "" : rail.after) : ""
             textFormat: Text.PlainText
+            // A long name (« Travail fini pour aujourd'hui ») on two lines where the row is a
+            // finger's (44), elided only beyond them; on one line in a pointer's row (36).
+            wrapMode: Text.Wrap
+            maximumLineCount: rail.height >= 40 ? 2 : 1
             elide: Text.ElideRight
             // The window's font (a plain Text takes the application's, never the window's).
             font.family: rail.font.family

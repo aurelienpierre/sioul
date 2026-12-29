@@ -9,8 +9,11 @@
 // line is at the bottom, the button that shows their names or keeps their
 // icons only (F9; on a computer, at the title bar's left end). One icon each
 // (RailButton.qml), their names beside them when `named`; scrolled when the
-// window is too short for them all. Made the first time they show: a phone's
-// drawer is not made before ☰ is pressed.
+// window is too short for them all. In a column too short to show three
+// places above the foot (a phone held sideways), closing the work day or the
+// day goes to the end of the scrolled places, so that the places keep room
+// and the one shown is seen whole, never half under New. Made the first time
+// they show: a phone's drawer is not made before ☰ is pressed.
 
 pragma ComponentBehavior: Bound
 
@@ -29,6 +32,11 @@ Item {
     readonly property int row: column.window.compact || column.theme.touch === true ? 44 : 36
     // The buttons' margin on each side.
     readonly property int inset: column.named ? 8 : 6
+    // Too short to show three places above a foot that holds closing the day too (a phone
+    // held sideways, 800 × 360): those two buttons then end the scrolled places. Counted from
+    // what does not move with them (New, the foot's bar of icons, its strip), never from the
+    // list's own height, which they change.
+    readonly property bool cramped: column.height - (strip.visible ? strip.height : 0) - 8 - (1 + 8 + footGrid.height + 8 + 2 * column.row + 2) - 10 - (newButton.y + newButton.height + 10) < 3 * column.row + 4
     // What the window reaches: New (its menu comes under it), the button that
     // shows the names or keeps the icons (the keyboard's focus stays on it), the places.
     readonly property alias addButton: newButton
@@ -172,6 +180,63 @@ Item {
                     }
                 }
             }
+            // In a short column, closing the work day and the day end the places, after a line.
+            Loader {
+                objectName: "closingInList"
+                width: placesColumn.width
+                active: column.cramped
+                visible: column.cramped
+                sourceComponent: closing
+            }
+        }
+    }
+
+    // The work day, and the whole day, closed at any hour (docs/reviews.md):
+    // each review asks how it went, all of it optional; the status line
+    // offers each only at its time. Each tip says, on a line of its own,
+    // what closing does. In the foot, or at the end of the places in a
+    // short column (`cramped`), after a line there.
+    Component {
+        id: closing
+
+        Column {
+            id: closingColumn
+
+            spacing: 2
+
+            Rectangle {
+                visible: column.cramped
+                width: closingColumn.width
+                height: 1
+                color: column.theme.line
+            }
+            Item {
+                visible: column.cramped
+                width: 1
+                height: 6
+            }
+            Repeater {
+                model: [{ kind: "work", iconName: "task-complete" }, { kind: "night", iconName: "system-suspend" }]
+
+                delegate: RailButton {
+                    id: closeButton
+
+                    required property var modelData
+
+                    width: closingColumn.width
+                    height: column.row
+                    theme: column.theme
+                    iconName: closeButton.modelData.iconName
+                    name: column.sioul.text("review-close-" + closeButton.modelData.kind)
+                    tip: closeButton.name + "\n" + column.sioul.text("review-close-" + closeButton.modelData.kind + "-tip")
+                    named: column.named
+                    sayTip: column.window.sayRailTip
+                    onChosen: {
+                        column.window.placesOpen = false
+                        column.window.reviewDay(closeButton.modelData.kind)
+                    }
+                }
+            }
         }
     }
 
@@ -193,36 +258,13 @@ Item {
             height: 1
             color: column.theme.line
         }
-        // The work day, and the whole day, closed at any hour (docs/reviews.md):
-        // each review asks how it went, all of it optional; the status line
-        // offers each only at its time. Each tip says, on a line of its own,
-        // what closing does.
-        Column {
+        // Closing the day, here unless the column is short (then at the end of the places).
+        Loader {
+            objectName: "closingInFoot"
             width: foot.width
-            spacing: 2
-
-            Repeater {
-                model: [{ kind: "work", iconName: "task-complete" }, { kind: "night", iconName: "system-suspend" }]
-
-                delegate: RailButton {
-                    id: closeButton
-
-                    required property var modelData
-
-                    width: foot.width
-                    height: column.row
-                    theme: column.theme
-                    iconName: closeButton.modelData.iconName
-                    name: column.sioul.text("review-close-" + closeButton.modelData.kind)
-                    tip: closeButton.name + "\n" + column.sioul.text("review-close-" + closeButton.modelData.kind + "-tip")
-                    named: column.named
-                    sayTip: column.window.sayRailTip
-                    onChosen: {
-                        column.window.placesOpen = false
-                        column.window.reviewDay(closeButton.modelData.kind)
-                    }
-                }
-            }
+            active: !column.cramped
+            visible: !column.cramped
+            sourceComponent: closing
         }
         Grid {
             id: footGrid
