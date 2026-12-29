@@ -599,6 +599,12 @@ pub(crate) fn fold_when_ready(config: &Config) -> Option<(String, sioul_core::wi
     }
 }
 
+/// Whether projects' routes fold into rules by themselves at a fetch
+/// (`fold_routes_when_ready`): not yet. A folded route must first keep
+/// holding, for reading (its project's page, the agents' access to a
+/// project), the older mail it matched without tying it.
+const ROUTES_FOLD_BY_THEMSELVES: bool = false;
+
 /// Projects' routes and their tasks folded into the rules' list, once every
 /// device that shares your rules runs the rules' phase 2, which retires a
 /// converted route (`share::routes_as_rules`; no sharing, at once), as the
@@ -606,7 +612,17 @@ pub(crate) fn fold_when_ready(config: &Config) -> Option<(String, sioul_core::wi
 /// its Undo needs; none else. A route kept a route by the Undo
 /// (`Route::stays`) is not folded. Only what the fold would take asks the
 /// sharing (`migrate::fold_routes_here` reads the projects first).
+///
+/// Held back for now (`ROUTES_FOLD_BY_THEMSELVES`): no route is folded by
+/// itself, and this answers None. A route made a rule is retired, and a
+/// retired route no longer holds, for its project's page and for the AI
+/// agents' access to a project, the older mail it matched without tying it;
+/// the fold waits until a folded route still holds that mail for reading.
+/// The fold's code and its Undo stay, unused.
 pub(crate) fn fold_routes_when_ready(config: &Config) -> Option<(String, sioul_core::wiring::migrate::Applied)> {
+    if !ROUTES_FOLD_BY_THEMSELVES {
+        return None;
+    }
     // The projects read first: the sharing is asked only when a route is left to fold.
     if !sioul_core::wiring::migrate::routes_left_here(config) || !crate::share::routes_as_rules() {
         return None;
@@ -816,6 +832,21 @@ mod tests {
         // Projects' routes made rules: a line of its own with its own Undo, after the filters', before the budgets'.
         let routes = Filtered { route_fold: Some(sioul_core::wiring::migrate::Applied::default()), route_said: "Routes are rules now.".into(), filter_fold: Some(sioul_core::wiring::migrate::Folded { added: vec![sioul_core::wiring::store::Rule::default()], ..Default::default() }), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), ..Filtered::default() };
         assert_eq!(told(&routes), [Told::UndoFilters("Your mail filters are rules now.".into()), Told::UndoRoutes("Routes are rules now.".into()), Told::UndoFold("Your budgets' mail rules are rules now.".into())]);
+    }
+
+    /// Projects' routes are not folded into rules by themselves for now: a
+    /// fetch's fold answers nothing before it reads a project or asks the
+    /// sharing, so that a route keeps holding the older mail it matched on
+    /// its project's page and for the agents' access to a closed project.
+    #[test]
+    fn routes_are_not_folded_by_themselves_for_now() {
+        assert!(!ROUTES_FOLD_BY_THEMSELVES);
+        assert!(fold_routes_when_ready(&Config::default()).is_none());
+        let source = include_str!("filters.rs");
+        let body = source.split("pub(crate) fn fold_routes_when_ready(config: &Config) -> Option<(String, sioul_core::wiring::migrate::Applied)> {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let held = body.find("if !ROUTES_FOLD_BY_THEMSELVES {\n        return None;\n    }").expect("held back first");
+        assert!(held < body.find("routes_left_here(config)").unwrap() && held < body.find("fold_routes_here(").unwrap(), "before anything is read or written");
+        assert!(source.contains("let (route_said, route_fold) = match fold_routes_when_ready(&config) {"), "a fetch asks it, and gets nothing");
     }
 
     /// A filter the fold's Undo kept stays kept through the editor: read
