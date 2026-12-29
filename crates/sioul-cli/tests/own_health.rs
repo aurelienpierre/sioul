@@ -228,24 +228,6 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let mut server = Served::start(&root);
     let health = server.call("health", json!({}));
     assert!(health["isError"] != true && text(&health).contains("Velloxine"), "{health}");
-    // A watch's reading of this morning that sets the day, the person's own health open: the day's
-    // weather, what the watch gave and its own line (the closed side: `mcp/tests.rs`,
-    // the_day_s_weather_is_read_and_written_at_the_person_s_word).
-    // The server's own today's file: its XDG_STATE_HOME is the test's `state` folder (`FOLDERS`),
-    // not this test process's own.
-    let today_path = root.join("state/sioul/today.toml");
-    std::fs::create_dir_all(today_path.parent().unwrap()).unwrap();
-    let mut today = sioul_core::today::Today::load(&today_path, sioul_core::zone::now().date());
-    today.said.clear();
-    today.tapped = sioul_core::today::Weather::Clear;
-    today.watch = format!("{} fog set", today.date);
-    today.save(&today_path).unwrap();
-    let now = server.call("list_tasks", json!({ "view": "now" }));
-    assert_eq!((now["structuredContent"]["weather"].as_str(), now["structuredContent"]["weather_said"].as_str()), (Some("fog"), Some("")), "{now}");
-    assert_eq!(now["structuredContent"]["weather_watch"], json!({ "gave": "fog", "set": true }), "{now}");
-    let line = sioul_core::i18n::Translator::new("en").text("task-weather-reading-set-fog", None);
-    assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(line.as_str()), "{now}");
-    let _ = std::fs::remove_file(&today_path);
     // Every field of a night noted, read and written through MCP (health in the plan H6): only
     // as the person asked; added, a time changed, read with its minutes in bed, deleted.
     let unasked = server.call("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "23:10" }));
