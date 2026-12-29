@@ -264,6 +264,7 @@ Code: `crates/sioul-cli/src/mcp.rs`, `mcp/`; details: [mcp.md](mcp.md).
 
 ## Other web services
 Open-Meteo (weather and air quality), OpenStreetMap's Nominatim and map tiles, keys.openpgp.org and the Web Key Directory, Mozilla's ISPDB, ClamAV's mirrors, each site's own icon: what each is told, and when: the guide's [Privacy and security](https://sioul.aurelienpierre.com/guide/privacy-security.html#what-leaves-your-computer-and-when).
+- **Map tiles**: a server of OpenStreetMap's tile scheme (Contacts ⚙, as its address before `{z}/{x}/{y}.png` or a template with `{z}`, `{x}` and `{y}`, its query kept), asked by Sioul's own relay on the loopback through its HTTP door (`sioul_sync::tiles`, [servers.md](servers.md), "The map's tiles"), HTTPS unless the server set is `http://`: the same on every system, Android included, where Qt has no TLS of its own. Tested against a stand-in tile server (`tiles::tests`); on a phone, at the install of 0.6.1.
 
 ## Files other programs read
 - **Mail**: Maildir, a Maildir++ subfolder per folder (notmuch, mutt); on Windows `!` before the flags, as mbsync writes it; `:` and `!` read everywhere.
