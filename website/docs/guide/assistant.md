@@ -4,6 +4,9 @@ description: The assistant inside Sioul - ask in your own words in a card of the
 
 # The assistant: Claude, ChatGPT or a local model inside Sioul {#assistant}
 
+!!! warning "Not built yet"
+    What this page describes is not in Sioul yet: no version has it, and nothing of it shows in the window. The page says what is intended.
+
 ## In short {#in-short}
 
 In the card **Assistant**, you write what you want in your own words, "Move the piano to 16:00 and put the shopping before tonight's appointment.", and a model acts on your Sioul through the same tools an outside [AI agent](ai-agent.md) uses, with the same limits: it reaches what Settings ▸ AI agents opens, sends no mail or text, changes no meeting with others, moves no money. Each change is one line with **Undo**. It answers when you write, and never speaks first.

@@ -12,7 +12,7 @@ Add one mail address, then your agenda and your tasks: new mail waits on the Por
 
 ## Have my day account for my energy {#energy}
 
-Say which hours are for work and which for your own admin, keep meals, rest and sleep free first, and tell Sioul how today is: a hazy or foggy day holds less work. **Now**, your next task with the reason it comes now, shows one step at a time, and a step not done moves on without becoming overdue. **Free time**, time off taken now, and **Pause**, everything stopped for a moment that is too much, are one press away. [Hours](hours.md) · [How is today?](tasks.md#how-is-today) · [Meals, rest and sleep](health.md#meals-rest-and-sleep) · [Free time and Pause](pauses.md)
+Say which hours are for work and which for your own admin, keep meals, rest and sleep free first, and tell Sioul how today is: a hazy or foggy day holds less work. **Now**, your next task with the reason it comes now, shows one step at a time, and a step not done moves on without becoming overdue. **Free time**, time off taken now, and **Too much**, everything held for a moment that overwhelms, are one press away. [Hours](hours.md) · [How is today?](tasks.md#how-is-today) · [Meals, rest and sleep](health.md#meals-rest-and-sleep) · [Free time and Too much](pauses.md)
 
 ## Choose what may interrupt me, and when {#interruptions}
 
@@ -45,14 +45,6 @@ Each account until its next income, each budget said in words, payments read fro
 ## Use Sioul on my phone and my computer {#devices}
 
 Each device keeps all of its data and works on its own; a folder your own sync app carries keeps them in step, sealed. [A second device](second-device.md) · [Sharing between your devices](sharing.md)
-
-## Ask Sioul in my own words {#assistant}
-
-Write what you want in a card of the window, and Claude, ChatGPT or a model on your own computer does it through Sioul's own tools, each change said with Undo. [The assistant](assistant.md)
-
-## Hear my messages, read my voice messages {#voice}
-
-Sioul reads aloud the message, the mail or the day you point at, on a phone with the screen off or in the car, and writes down voice messages on your own devices, never saying a code aloud. [Voice: reading aloud and writing down](voice.md)
 
 ## See how one thing leads to another {#ties}
 

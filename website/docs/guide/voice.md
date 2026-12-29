@@ -4,6 +4,9 @@ description: Voice in Sioul - a message, a conversation, a mail, a note, a task,
 
 # Voice: reading aloud and writing down {#voice}
 
+!!! warning "Not built yet"
+    What this page describes is not in Sioul yet: no version has it, and nothing of it shows in the window. The page says what is intended.
+
 ## In short {#in-short}
 
 Sioul reads aloud what you point at, with a voice that runs inside Sioul, and writes down the voice messages it holds, on your own devices. It never speaks by itself, never says a code, a password, a sign-in link or an account, card or social security number, and no sound goes to an online service.

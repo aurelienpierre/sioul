@@ -40,8 +40,8 @@ msgstr "Que ma journée tienne compte de mon énergie"
 
 #. paragraph
 #: docs/guide/find-your-way.md:15
-msgid "Say which hours are for work and which for your own admin, keep meals, rest and sleep free first, and tell Sioul how today is: a hazy or foggy day holds less work. **Now**, your next task with the reason it comes now, shows one step at a time, and a step not done moves on without becoming overdue. **Free time**, time off taken now, and **Pause**, everything stopped for a moment that is too much, are one press away. [Hours](hours.md) · [How is today?](tasks.md#how-is-today) · [Meals, rest and sleep](health.md#meals-rest-and-sleep) · [Free time and Pause](pauses.md)"
-msgstr "Dites quelles heures sont pour le travail et lesquelles pour vos propres démarches, gardez d’abord libres les repas, le repos et le sommeil, et dites à Sioul comment est aujourd’hui : un jour de brume ou de brouillard tient moins de travail. **Maintenant**, votre prochaine tâche avec la raison pour laquelle elle vient maintenant, montre une étape à la fois, et une étape non faite avance sans jamais être en retard. **Temps libre**, du temps pour soi pris maintenant, et **Pause**, tout arrêter pour un moment de trop, sont à un appui. [Les heures](hours.md) · [Comment est aujourd’hui ?](tasks.md#how-is-today) · [Repas, repos et sommeil](health.md#meals-rest-and-sleep) · [Temps libre et pause](pauses.md)"
+msgid "Say which hours are for work and which for your own admin, keep meals, rest and sleep free first, and tell Sioul how today is: a hazy or foggy day holds less work. **Now**, your next task with the reason it comes now, shows one step at a time, and a step not done moves on without becoming overdue. **Free time**, time off taken now, and **Too much**, everything held for a moment that overwhelms, are one press away. [Hours](hours.md) · [How is today?](tasks.md#how-is-today) · [Meals, rest and sleep](health.md#meals-rest-and-sleep) · [Free time and Too much](pauses.md)"
+msgstr "Dites quelles heures sont pour le travail et lesquelles pour vos propres démarches, gardez d’abord libres les repas, le repos et le sommeil, et dites à Sioul comment est aujourd’hui : un jour de brume ou de brouillard tient moins de travail. **Maintenant**, votre prochaine tâche avec la raison pour laquelle elle vient maintenant, montre une étape à la fois, et une étape non faite avance sans jamais être en retard. **Temps libre**, du temps pour soi pris maintenant, et **C’est trop**, tout garder en attente pour un moment qui submerge, sont à un appui. [Les heures](hours.md) · [Comment est aujourd’hui ?](tasks.md#how-is-today) · [Repas, repos et sommeil](health.md#meals-rest-and-sleep) · [Temps libre et C’est trop](pauses.md)"
 
 #. heading
 #: docs/guide/find-your-way.md:17
@@ -125,35 +125,27 @@ msgstr "Chaque appareil garde toutes ses données et fonctionne seul ; un doss
 
 #. heading
 #: docs/guide/find-your-way.md:49
-msgid "Ask Sioul in my own words"
-msgstr "Demander à Sioul avec mes propres mots"
-
-#. paragraph
-#: docs/guide/find-your-way.md:51
-msgid "Write what you want in a card of the window, and Claude, ChatGPT or a model on your own computer does it through Sioul's own tools, each change said with Undo. [The assistant](assistant.md)"
-msgstr "Écrivez ce que vous voulez dans une carte de la fenêtre, et Claude, ChatGPT ou un modèle sur votre propre ordinateur le fait par les outils de Sioul lui-même, chaque changement dit avec Défaire. [L’assistant](assistant.md)"
-
-#. heading
-#: docs/guide/find-your-way.md:53
-msgid "Hear my messages, read my voice messages"
-msgstr "Entendre mes messages, lire mes messages vocaux"
-
-#. paragraph
-#: docs/guide/find-your-way.md:55
-msgid "Sioul reads aloud the message, the mail or the day you point at, on a phone with the screen off or in the car, and writes down voice messages on your own devices, never saying a code aloud. [Voice: reading aloud and writing down](voice.md)"
-msgstr "Sioul lit à voix haute le message, le courriel ou la journée que vous montrez, sur un téléphone écran éteint ou en voiture, et transcrit les messages vocaux sur vos propres appareils, sans jamais dire un code à voix haute. [La voix : lire à voix haute et transcrire](voice.md)"
-
-#. heading
-#: docs/guide/find-your-way.md:57
 msgid "See how one thing leads to another"
 msgstr "Voir comment une chose mène à une autre"
 
 #. paragraph
-#: docs/guide/find-your-way.md:59
+#: docs/guide/find-your-way.md:51
 msgid "**Ties**, the links between related things, let a message, the task it asks for, the appointment, the person who wrote and the payment open one another. [Ties](ties.md)"
 msgstr "Les **Liens**, ceux entre les choses qui vont ensemble, font qu’un courriel, la tâche qu’il demande, le rendez-vous, la personne qui a écrit et le paiement s’ouvrent l’un l’autre. [Les liens](ties.md)"
 
 #. paragraph
-#: docs/guide/find-your-way.md:61
+#: docs/guide/find-your-way.md:53
 msgid "New to Sioul and not sure where to begin? [Getting started](getting-started.md) sets up the base in six steps."
 msgstr "Vous découvrez Sioul et ne savez pas par où commencer ? [Pour commencer](getting-started.md) installe la base en six étapes."
+
+#~ msgid "Ask Sioul in my own words"
+#~ msgstr "Demander à Sioul avec mes propres mots"
+
+#~ msgid "Write what you want in a card of the window, and Claude, ChatGPT or a model on your own computer does it through Sioul's own tools, each change said with Undo. [The assistant](assistant.md)"
+#~ msgstr "Écrivez ce que vous voulez dans une carte de la fenêtre, et Claude, ChatGPT ou un modèle sur votre propre ordinateur le fait par les outils de Sioul lui-même, chaque changement dit avec Défaire. [L’assistant](assistant.md)"
+
+#~ msgid "Hear my messages, read my voice messages"
+#~ msgstr "Entendre mes messages, lire mes messages vocaux"
+
+#~ msgid "Sioul reads aloud the message, the mail or the day you point at, on a phone with the screen off or in the car, and writes down voice messages on your own devices, never saying a code aloud. [Voice: reading aloud and writing down](voice.md)"
+#~ msgstr "Sioul lit à voix haute le message, le courriel ou la journée que vous montrez, sur un téléphone écran éteint ou en voiture, et transcrit les messages vocaux sur vos propres appareils, sans jamais dire un code à voix haute. [La voix : lire à voix haute et transcrire](voice.md)"
