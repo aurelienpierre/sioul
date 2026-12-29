@@ -85,7 +85,7 @@ When each reminder may come, and new mail, is in [What reaches you](#what-reache
 
 ## Pauses
 
-Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered; for the pause, what helps you, your line, the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the pause screen**; **Forget the last pause**, once there was one. Free time's **Nothing at all** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md).
+Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered (its help names the categories that count as movement, whose words are in **Words**); for the pause, what helps you, your line, the folder of your notes whose recordings it offers (empty: a folder named "sounds"), the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the pause screen**; **Forget the last pause**, once there was one. Free time's **Nothing at all** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md).
 
 ## A phone's card {#this-phone}
 

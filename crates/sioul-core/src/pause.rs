@@ -123,15 +123,36 @@ pub struct PauseSettings {
     /// GNOME: Sioul may switch GNOME's own Do Not Disturb, for both pauses (`dnd`).
     #[serde(default)]
     pub gnome: bool,
+    /// The folder of the notes whose recordings the pause offers to rest by,
+    /// as `a/b`; unsaid or "": the folders named as the words say
+    /// (`words.tasks.sounds_folders`: « sounds », « sons »…), as before
+    /// (magic words, 8: a folder chosen, never a name that happens to match).
+    #[serde(default)]
+    pub sounds: Option<String>,
 }
 
 impl Default for PauseSettings {
     fn default() -> PauseSettings {
-        PauseSettings { doses: true, people: true, helps: Vec::new(), breathing: false, pace: PACE, grounding: String::new(), after: None, country: None, gnome: false }
+        PauseSettings { doses: true, people: true, helps: Vec::new(), breathing: false, pace: PACE, grounding: String::new(), after: None, country: None, gnome: false, sounds: None }
     }
 }
 
 impl PauseSettings {
+    /// The folder of the notes chosen for the pause's recordings, trimmed; none when unsaid.
+    pub fn sounds_folder(&self) -> Option<&str> {
+        self.sounds.as_deref().map(|f| f.trim().trim_matches('/')).filter(|f| !f.is_empty())
+    }
+
+    /// Whether a file of the notes in `folder` (as `a/b`) is among the
+    /// pause's recordings: in the folder chosen or below it; with none
+    /// chosen, in a folder of one of `names` at any level.
+    pub fn holds_sound(&self, folder: &str, names: &[String]) -> bool {
+        match self.sounds_folder() {
+            Some(chosen) => folder == chosen || folder.starts_with(&format!("{chosen}/")),
+            None => folder.split('/').any(|f| crate::words::is_named(f, names)),
+        }
+    }
+
     pub fn after(&self) -> After {
         After::parse(self.after.as_deref().unwrap_or(""))
     }
@@ -1089,6 +1110,14 @@ mod tests {
         assert!(first.iter().chain(&more).all(|n| !n.label.starts_with("pause-")), "{first:?} {more:?}");
         // The country: the setting, else the phone numbers' country.
         assert_eq!(country(&PauseSettings { country: Some("gb".into()), ..PauseSettings::default() }, Some("FR")), "GB");
+        // The recordings to rest by: in the folder chosen and below it; none chosen, a folder named so (magic words, 8).
+        let names = vec!["sounds".to_string(), "sons".to_string()];
+        let unsaid = PauseSettings::default();
+        assert!(unsaid.holds_sound("Calm/sounds", &names) && unsaid.holds_sound("sons", &names) && !unsaid.holds_sound("Calm", &names));
+        let chosen = PauseSettings { sounds: Some(" Calm/Rest/ ".into()), ..PauseSettings::default() };
+        assert!(chosen.holds_sound("Calm/Rest", &names) && chosen.holds_sound("Calm/Rest/Rain", &names));
+        assert!(!chosen.holds_sound("sounds", &names) && !chosen.holds_sound("Calm/Restless", &names), "a folder named sounds no longer counts once one is chosen");
+        assert_eq!(PauseSettings { sounds: Some("  ".into()), ..PauseSettings::default() }.sounds_folder(), None);
         assert_eq!(country(&PauseSettings::default(), Some("ca")), "CA");
     }
 

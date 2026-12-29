@@ -1212,13 +1212,22 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("free_time.moves", "free-moves", Kind::Bool, SettingValue::Bool(config.free_time.moves));
             let s = b.push("free_time.latest_after", "free-latest", Kind::Int, SettingValue::Int(i64::from(config.free_time.latest_after)));
             Builder::range(s, 30.0, 360.0, 15.0, "min");
-            b.push("free_time.movement", "free-movement", Kind::Bool, SettingValue::Bool(config.free_time.movement(&config.planning)));
+            let s = b.push("free_time.movement", "free-movement", Kind::Bool, SettingValue::Bool(config.free_time.movement(&config.planning)));
+            // The words that make a task movement, said where movement is switched off (magic words, 4).
+            let movement = crate::words::Words::of(config).tasks.movement.join(", ");
+            if !movement.is_empty() {
+                let mut args = crate::i18n::args();
+                args.set("words", movement);
+                s.help = format!("{} {}", s.help, tr.text("set-free-movement-words", Some(&args)));
+            }
             b.group = tr.text("set-pause-group", None);
             // Said once, where the pause is set up (P5).
             b.note(tr.text("set-pause-about", None), Vec::new());
             // What comes during a pause, doses included, is What reaches you's alone (the pause's card).
             b.push("pause.helps", "pause-helps", Kind::Words, SettingValue::Texts(config.pause.helps.clone()));
             b.push("pause.grounding", "pause-grounding", Kind::Text, SettingValue::Text(config.pause.grounding.clone()));
+            // The folder of the notes whose recordings it offers; "" a folder named as the words say (magic words, 8).
+            b.push("pause.sounds", "pause-sounds", Kind::Text, SettingValue::Text(config.pause.sounds_folder().unwrap_or_default().to_string()));
             b.push("pause.breathing", "pause-breathing", Kind::Bool, SettingValue::Bool(config.pause.breathing));
             let s = b.push("pause.pace", "pause-pace", Kind::Int, SettingValue::Int(i64::from(config.pause.pace())));
             Builder::range(s, 3.0, 10.0, 1.0, "");
@@ -2366,7 +2375,7 @@ mod tests {
                 "language", "theme", "reading.face", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon",
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "window.household", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
-                "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
+                "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.sounds", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
                 "features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"
             ]
