@@ -4164,14 +4164,29 @@ pub(crate) fn rekey_meal_ties(tasks: &[Task], needs: &sioul_core::needs::Needs) 
 /// R99b-1), as the plan read them (`needs`): nothing read nor written once
 /// they are named. Only `needs.meals[*].id` is written, under the file's
 /// lock (`sioul_core::needs::name_meals`), never from a task's path (R99-10,
-/// safety 8). On the re-plan's thread, never the window's.
+/// safety 8). On the re-plan's thread, never the window's. Where the health
+/// part is shared, only once this run has finished a good exchange (review
+/// 101 R101-1): a write made before would date the meals now, and another
+/// device's change of them not brought in yet would lose to it.
 fn name_meals_once(needs: &sioul_core::needs::Needs) {
     if !needs.meals_on || needs.meals.iter().all(|b| !b.id.is_empty()) {
+        return;
+    }
+    let configured = crate::share::configured();
+    if !may_name_meals(configured, configured && crate::share::shares("health"), crate::share::last_exchange().is_some_and(|(_, ok)| ok)) {
         return;
     }
     if let Err(e) = sioul_core::needs::name_meals(&sioul_core::health::Health::default_path()) {
         eprintln!("sioul: the usual meals' names are not written yet: {e}");
     }
+}
+
+/// Whether the usual meals may be named now: at once with no sharing, or
+/// one that leaves health out; else after this run's first good exchange
+/// (the books' gate, `books.rs`). A device that never exchanges names them
+/// at none: the names matter only beside another device's build.
+fn may_name_meals(configured: bool, shares_health: bool, exchanged: bool) -> bool {
+    !configured || !shares_health || exchanged
 }
 
 fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -> Vec<PathBuf> {
@@ -8458,6 +8473,10 @@ mod tests {
         assert!(body.contains("sioul_core::mealtie::over(&meals_today") && body.contains("lapse_turns(&desk.loaded.tasks, now.date(), &meal_over)") && body.contains("rekey_meal_ties(&desk.loaded.tasks, &desk.settings.needs)"), "a cooking goes with its meal once it is over; ties by place re-keyed");
         // The usual meals named once in the health file, from the re-plan, never a task's path (review 99b R99b-1).
         assert!(body.contains("name_meals_once(&desk.settings.needs)"));
+        // Only after the sharing brought in what waits, where health is shared (review 101 R101-1).
+        let named = &source[source.find("fn name_meals_once(").unwrap()..];
+        let named = &named[..named.find("\n}\n").unwrap()];
+        assert!(named.find("may_name_meals(").unwrap() < named.find("needs::name_meals(").unwrap(), "the gate before the write");
         for task_path in ["pub(crate) fn set_task_meal(", "pub(crate) fn cook_for("] {
             let Some(from) = source.find(task_path) else { continue };
             let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
@@ -8505,5 +8524,17 @@ mod tests {
             plan_run_line([ms(420), ms(130), ms(65), ms(40)], ms(700)),
             "sioul-perf: plan run: read 420 ms, planned 130 ms, upkeep 65 ms, views 40 ms; the tasks' lists sent 700 ms after the run began"
         );
+    }
+
+    /// The usual meals are named at once with no sharing or one that leaves
+    /// health out, and only after this run's first good exchange where health
+    /// is shared, so that another device's change of the meals is brought in
+    /// first (review 101 R101-1).
+    #[test]
+    fn the_usual_meals_wait_for_the_first_exchange_where_health_is_shared() {
+        assert!(may_name_meals(false, false, false), "no sharing: at once");
+        assert!(may_name_meals(true, false, false), "health not shared: at once");
+        assert!(!may_name_meals(true, true, false), "health shared, nothing exchanged yet: wait");
+        assert!(may_name_meals(true, true, true), "health shared, one good exchange: named");
     }
 }
