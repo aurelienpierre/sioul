@@ -203,8 +203,8 @@ msgstr "**16 h 30.** La page Temps : ce qui reste à facturer sur le projet de
 
 #. item
 #: docs/guide/clients.md:73
-msgid "**17:00**, work ends. **Work done**: the project and the Time page wait for tomorrow's work hours."
-msgstr "**17 h**, le travail finit. **Travail fini** : le projet et la page Temps attendent les heures de travail de demain."
+msgid "**17:00**, work ends. **Work done for today**: the project and the Time page wait for tomorrow's work hours."
+msgstr "**17 h**, le travail finit. **Travail fini pour aujourd’hui** : le projet et la page Temps attendent les heures de travail de demain."
 
 #. item
 #: docs/guide/clients.md:74
