@@ -29,6 +29,22 @@ ColumnLayout {
     property var asking: null
     // The account an export is being taken in for; "" for one named by the export.
     property string importing: ""
+    // Acts whose answer the section waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: section.sioul
+    }
+
+    // An export chosen taken in off the window's thread (`actOff` "bank-import": a phone's
+    // document copied first, the file read, the budgets counted), the reading said meanwhile.
+    function importFile(file, account) {
+        section.said = section.sioul.text("import-reading")
+        section.saidWell = true
+        section.actsOff.act("bank-import", { file: file, account: account }, () => account === "" ? section.sioul.importBank(file) : section.sioul.importBankInto(file, account), done => {
+            section.said = done.said || ""
+            section.saidWell = done.ok === true
+            section.reload()
+        })
+    }
     // The accounts whose movements are unfolded.
     property var unfolded: ({})
     readonly property var kindIcons: ({ "bank": "view-bank", "paypal": "view-financial-account", "stripe": "view-financial-account", "other": "view-financial-account-cash" })
@@ -449,12 +465,7 @@ ColumnLayout {
         id: picker
 
         nameFilters: [section.sioul.text("bank-files") + " (*.ofx *.qfx *.xml *.csv *.txt)"]
-        onAccepted: {
-            const done = JSON.parse(section.importing === "" ? section.sioul.importBank(picker.selectedFile.toString()) : section.sioul.importBankInto(picker.selectedFile.toString(), section.importing))
-            section.said = done.said
-            section.saidWell = done.ok
-            section.reload()
-        }
+        onAccepted: section.importFile(picker.selectedFile.toString(), section.importing)
     }
 
     Later {

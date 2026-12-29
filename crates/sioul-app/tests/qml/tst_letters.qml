@@ -138,6 +138,10 @@ Item {
             mock.added = JSON.parse(files)
             return "letters-added"
         }
+        // Sioul's acts made off the window's thread (`actOff`, answered by `actedOff`): set
+        // by a test to a function that keeps what was asked; unset, the old doors answer at once.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
         function textCounted(key, n) {
             return key + " " + n
         }
@@ -286,6 +290,28 @@ Item {
             compare(changes, 4)
             section.changed.disconnect(counted)
             compare(mock.doors, 0, "nothing on the window's thread")
+        }
+
+        // Scans chosen on a phone are copied off the window's thread (`actOff` "letters-add"):
+        // the reading said on the status line until the answer, which is said then; nothing
+        // copied by the window itself.
+        function test_scans_chosen_are_copied_off_the_window_s_thread() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                mock.added = []
+                const doc = "content://org.example.cloud.documents/document/7"
+                page.section.addFiles([doc], null)
+                compare(asked.length, 1)
+                compare(asked[0].act, "letters-add")
+                compare(asked[0].json.files, [doc])
+                compare(mock.status, "import-reading", "the reading said")
+                compare(mock.added.length, 0, "nothing copied on the window's thread")
+                mock.actedOff(asked[0].token, JSON.stringify({ said: "letters-added" }))
+                compare(mock.status, "letters-added")
+            } finally {
+                mock.actOff = undefined
+            }
         }
 
         // A phone's document that cannot be linked where it is: said, then a

@@ -39,6 +39,10 @@ Item {
         property var attachedCalls: []
         property var detached: []
         property var copied: []
+        // Sioul's acts made off the window's thread (`actOff`, answered by `actedOff`): set
+        // by a test to a function that keeps what was asked; unset, the old doors answer at once.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
 
         function text(key) {
             return key
@@ -329,6 +333,56 @@ Item {
             tryVerify(() => editor.opened && editor.frozen)
             findChild(editor.header, "letterBackToDraft").clicked()
             tryVerify(() => !editor.frozen)
+        }
+
+        // A file chosen on a phone is looked at, then attached, off the window's thread
+        // (`actOff`): the card says the reading and its button waits until the look comes;
+        // while the copy is made the editor waits, nothing attached by the window itself;
+        // the answer's source is adopted and saved.
+        function test_a_file_chosen_is_looked_at_and_attached_off_the_window_s_thread() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                editor.newLetter({ to_name: "Office des Formulaires" }, "", "Ci-joint.")
+                tryVerify(() => editor.opened)
+                verify(editor.save())
+                const doc = "content://org.example.cloud.documents/document/form.pdf"
+                editor.lookAt([doc])
+                const dialog = editor.attachForm
+                tryVerify(() => dialog.opened)
+                compare(asked.length, 1)
+                compare(asked[0].act, "letter-look")
+                compare(asked[0].json.url, doc)
+                verify(dialog.reading, "the file is being read")
+                tryVerify(() => findChild(dialog.contentItem, "letterAttachReading").visible)
+                verify(!findChild(dialog.footer, "letterAttachConfirm").enabled, "nothing to confirm before the look")
+                mock.actedOff(asked[0].token, mock.letterLook("", "", doc, ""))
+                tryVerify(() => !dialog.reading)
+                tryVerify(() => findChild(dialog.contentItem, "letterAttachSize").visible)
+                verify(findChild(dialog.footer, "letterAttachConfirm").enabled)
+                // An answer to an older ask changes nothing.
+                mock.actedOff(asked[0].token, JSON.stringify({ name: "other.png", kind: "picture" }))
+                compare(dialog.pictures, 0)
+                const before = mock.attachedCalls.length
+                findChild(dialog.footer, "letterAttachConfirm").clicked()
+                tryVerify(() => !dialog.opened)
+                compare(asked.length, 2)
+                compare(asked[1].act, "letter-attach")
+                compare(asked[1].json.items.length, 1)
+                compare(asked[1].json.items[0].url, doc)
+                verify(editor.attaching, "the editor waits for the copy")
+                verify(!editor.contentItem.enabled, "nothing typed meanwhile")
+                compare(findChild(editor.contentItem, "letterAttach").text, "import-reading")
+                compare(mock.attachedCalls.length, before, "nothing attached on the window's thread")
+                const saved = mock.saved.length
+                mock.actedOff(asked[1].token, JSON.stringify({ source: mock.withAttachments(asked[1].json.source, list => list.concat([{ file: "form.pdf" }])), error: "" }))
+                tryVerify(() => !editor.attaching)
+                verify(editor.contentItem.enabled)
+                compare(editor.fields.attachments.length, 1)
+                verify(mock.saved.length > saved, "saved with its attachment")
+            } finally {
+                mock.actOff = undefined
+            }
         }
 
         // Files attached: a new letter saved first; each file looked at, then

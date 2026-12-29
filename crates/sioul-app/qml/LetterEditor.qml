@@ -67,6 +67,14 @@ SafeDialog {
 
     readonly property bool wide: editor.width >= 860
     readonly property bool frozen: editor.letterState !== "draft"
+    // Files being attached off the window's thread (`actOff` "letter-attach"): the editor waits,
+    // so that nothing typed meanwhile is lost under the source the answer brings.
+    property bool attaching: false
+    // Acts whose answer the editor waits for, made off the window's thread (ActsOff.qml): a
+    // file chosen looked at, files attached; a phone's document is copied first there.
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: editor.sioul
+    }
     readonly property string pageShown: editor.frozen ? editor.pdf : editor.preview
     // The "Mark as sent" card, for a test to fill.
     readonly property alias sentForm: sentDialog
@@ -285,9 +293,18 @@ SafeDialog {
         attachPicker.open()
     }
 
-    // Files chosen: each looked at, nothing copied yet, then the questions asked once.
+    // A file being looked at, before its answer: its name alone.
+    function lookPending(url) {
+        const name = decodeURIComponent(url.slice(url.lastIndexOf("/") + 1)).replace("attached:", "")
+        return { name: name, kind: "" }
+    }
+
+    // Files chosen: the questions asked once, each file looked at off the window's thread
+    // (nothing copied yet), its questions shown when its answer comes.
     function lookAt(urls) {
-        attachDialog.ask("attach", urls.map(url => ({ url: url, look: JSON.parse(editor.sioul.letterLook(editor.letterId, editor.source, url, "")), some: false, pages: "", fit: "resize", index: -1 })))
+        attachDialog.ask("attach", urls.map(url => ({ url: url, look: editor.lookPending(url), some: false, pages: "", fit: "resize", index: -1 })))
+        for (let row = 0; row < urls.length; row++)
+            attachDialog.lookAgain(row, "")
     }
 
     // A picture turned a quarter clockwise.
@@ -315,7 +332,8 @@ SafeDialog {
         if (!a)
             return
         const url = "attached:" + a.file
-        attachDialog.ask("edit", [{ url: url, look: JSON.parse(editor.sioul.letterLook(editor.letterId, editor.source, url, a.pages || "")), some: (a.pages || "") !== "", pages: a.pages || "", fit: a.fit === "resize" ? "resize" : "keep", index: index }])
+        attachDialog.ask("edit", [{ url: url, look: editor.lookPending(url), some: (a.pages || "") !== "", pages: a.pages || "", fit: a.fit === "resize" ? "resize" : "keep", index: index }])
+        attachDialog.lookAgain(0, a.pages || "")
     }
 
     onClosed: editor.save()
@@ -463,6 +481,7 @@ SafeDialog {
     }
 
     contentItem: ColumnLayout {
+        enabled: !editor.attaching
         spacing: editor.theme.rowGap
 
         // A phone: the form or the page, one at a time.
@@ -852,7 +871,7 @@ SafeDialog {
                     Button {
                         objectName: "letterAttach"
                         visible: !editor.frozen
-                        text: editor.sioul.text("letter-editor-attach")
+                        text: editor.sioul.text(editor.attaching ? "import-reading" : "letter-editor-attach")
                         icon.name: "mail-attachment"
                         onClicked: editor.chooseFiles()
                     }
@@ -924,6 +943,13 @@ SafeDialog {
         // How many pictures were chosen, and whether they go on the fewest pages.
         property int pictures: 0
         property bool packed: false
+        // The person chose how pictures are laid: the answers that come no longer choose it.
+        property bool packedChosen: false
+        // Each ask a round of its own: an answer of an earlier round is not this one's.
+        property int round: 0
+        property int looks: 0
+        // A file still being looked at: the dialog's main button waits.
+        property bool reading: false
         readonly property alias askedModel: askedFiles
 
         objectName: "letterAttachDialog"
@@ -936,22 +962,74 @@ SafeDialog {
 
         function ask(mode, items) {
             attachDialog.mode = mode
+            attachDialog.round += 1
+            attachDialog.packedChosen = false
             askedFiles.clear()
             for (const item of items)
-                askedFiles.append({ url: item.url, lookJson: JSON.stringify(item.look), some: item.some, pages: item.pages, fit: item.fit, place: item.index })
-            attachDialog.pictures = items.filter(i => i.look.kind === "picture").length
-            attachDialog.packed = attachDialog.pictures > 1
+                askedFiles.append({ url: item.url, lookJson: JSON.stringify(item.look), some: item.some, pages: item.pages, fit: item.fit, place: item.index, reading: false, ticket: 0 })
+            attachDialog.recount()
             attachDialog.open()
+        }
+
+        // The pictures counted from the looks come; laid on the fewest pages when there are
+        // several, unless the person chose.
+        function recount() {
+            let pictures = 0
+            let reading = false
+            for (let i = 0; i < askedFiles.count; i++) {
+                if (JSON.parse(askedFiles.get(i).lookJson).kind === "picture")
+                    pictures += 1
+                reading = reading || askedFiles.get(i).reading
+            }
+            attachDialog.reading = reading
+            attachDialog.pictures = pictures
+            if (!attachDialog.packedChosen)
+                attachDialog.packed = pictures > 1
+        }
+
+        // One file looked at off the window's thread (`actOff` "letter-look") with its pages
+        // `pages` kept; the answer replaces its look if it is still the last one asked.
+        function lookAgain(row, pages) {
+            attachDialog.looks += 1
+            const ticket = attachDialog.looks
+            const round = attachDialog.round
+            const url = askedFiles.get(row).url
+            askedFiles.setProperty(row, "reading", true)
+            askedFiles.setProperty(row, "ticket", ticket)
+            attachDialog.reading = true
+            const asked = { id: editor.letterId, source: editor.source, url: url, pages: pages }
+            editor.actsOff.act("letter-look", asked, () => editor.sioul.letterLook(asked.id, asked.source, url, pages), look => {
+                if (round !== attachDialog.round || row >= askedFiles.count || askedFiles.get(row).ticket !== ticket)
+                    return
+                askedFiles.setProperty(row, "lookJson", JSON.stringify(look))
+                askedFiles.setProperty(row, "reading", false)
+                attachDialog.recount()
+            })
         }
 
         // One file's pages changed: looked at again, its sizes said anew.
         function pagesOf(row, some, pages) {
             askedFiles.setProperty(row, "some", some)
             askedFiles.setProperty(row, "pages", pages)
-            askedFiles.setProperty(row, "lookJson", editor.sioul.letterLook(editor.letterId, editor.source, askedFiles.get(row).url, some ? pages : ""))
+            attachDialog.lookAgain(row, some ? pages : "")
+        }
+
+        // The stand-in's door (a stand-in without `actOff`): each file attached in turn, on the
+        // source the one before gave, as `chosen_act_made` "letter-attach" does.
+        function attachEach(asked) {
+            let source = asked.source
+            for (const item of asked.items) {
+                const made = JSON.parse(editor.sioul.letterAttach(asked.id, source, item.url, JSON.stringify(item.options)))
+                if (made.error !== "")
+                    return JSON.stringify({ source: source, error: made.error })
+                source = made.source
+            }
+            return JSON.stringify({ source: source, error: "" })
         }
 
         function confirm() {
+            if (attachDialog.reading)
+                return
             const items = []
             for (let i = 0; i < askedFiles.count; i++)
                 items.push(Object.assign({}, askedFiles.get(i), { look: JSON.parse(askedFiles.get(i).lookJson) }))
@@ -973,23 +1051,23 @@ SafeDialog {
                 editor.save()
                 return
             }
-            let source = editor.source
-            let failed = ""
+            const attached = []
             for (const item of items) {
                 if (item.look.kind !== "pdf" && item.look.kind !== "picture")
                     continue
                 const pdf = item.look.kind === "pdf"
-                const options = { pages: pdf && item.some ? item.pages.trim() : "", fit: pdf && item.fit === "resize" ? "resize" : "", layout: !pdf && attachDialog.packed ? "packed" : "" }
-                const made = JSON.parse(editor.sioul.letterAttach(editor.letterId, source, item.url, JSON.stringify(options)))
-                if (made.error !== "") {
-                    failed = made.error
-                    break
-                }
-                source = made.source
+                attached.push({ url: item.url, options: { pages: pdf && item.some ? item.pages.trim() : "", fit: pdf && item.fit === "resize" ? "resize" : "", layout: !pdf && attachDialog.packed ? "packed" : "" } })
             }
-            editor.adopt({ source: source, error: "" })
-            if (failed !== "")
-                editor.problem = failed
+            // Copied off the window's thread, the editor waiting; the first that fails stops the
+            // rest, the ones before kept and the problem said.
+            const asked = { id: editor.letterId, source: editor.source, items: attached }
+            editor.attaching = true
+            editor.actsOff.act("letter-attach", asked, () => attachDialog.attachEach(asked), made => {
+                editor.attaching = false
+                editor.adopt({ source: made.source || asked.source, error: "" })
+                if ((made.error || "") !== "")
+                    editor.problem = made.error
+            })
         }
 
         ListModel {
@@ -1024,6 +1102,7 @@ SafeDialog {
                         required property bool some
                         required property string pages
                         required property string fit
+                        required property bool reading
                         readonly property var look: JSON.parse(asked.lookJson)
                         readonly property bool pdf: asked.look.kind === "pdf"
                         readonly property bool differs: asked.pdf && (asked.look.differ || []).length > 0
@@ -1045,8 +1124,15 @@ SafeDialog {
                             wrapMode: Text.Wrap
                         }
                         Label {
+                            objectName: "letterAttachReading"
+                            visible: asked.reading
+                            Layout.fillWidth: true
+                            text: editor.sioul.text("import-reading")
+                            color: editor.theme.muted
+                        }
+                        Label {
                             objectName: "letterAttachUnread"
-                            visible: !asked.pdf && asked.look.kind !== "picture"
+                            visible: !asked.reading && !asked.pdf && asked.look.kind !== "picture"
                             Layout.fillWidth: true
                             text: asked.look.error ? asked.look.error : editor.sioul.textWith("letter-attach-unread", "name", asked.look.name || "")
                             textFormat: Text.PlainText
@@ -1147,14 +1233,20 @@ SafeDialog {
                         ButtonGroup.group: layoutGroup
                         text: editor.sioul.text("letter-attach-one-per-page")
                         checked: !attachDialog.packed
-                        onClicked: attachDialog.packed = false
+                        onClicked: {
+                            attachDialog.packedChosen = true
+                            attachDialog.packed = false
+                        }
                     }
                     RadioButton {
                         objectName: "letterAttachFewest"
                         ButtonGroup.group: layoutGroup
                         text: editor.sioul.text("letter-attach-fewest")
                         checked: attachDialog.packed
-                        onClicked: attachDialog.packed = true
+                        onClicked: {
+                            attachDialog.packedChosen = true
+                            attachDialog.packed = true
+                        }
                     }
                     Label {
                         Layout.fillWidth: true
@@ -1171,6 +1263,7 @@ SafeDialog {
             sioul: editor.sioul
             theme: editor.theme
             mainName: "letterAttachConfirm"
+            mainEnabled: !attachDialog.reading
             mainText: editor.sioul.text(attachDialog.mode === "edit" ? "letter-attach-apply" : "letter-attach-confirm")
             onAccepted: attachDialog.confirm()
             onRejected: attachDialog.close()

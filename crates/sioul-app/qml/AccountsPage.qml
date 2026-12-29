@@ -328,6 +328,12 @@ Item {
     property var keys: ({ keys: [], without_key: [] })
     property bool othersShown: false
     property string importing: ""
+    // A key's file being read off the window's thread (`actOff` "pgp-import"): its button waits.
+    property bool keyReading: false
+    // Acts whose answer the page waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: page.sioul
+    }
     // The key's passphrase field, in its tab, takes the focus.
     signal passphraseWanted
 
@@ -1908,18 +1914,29 @@ Item {
                                         Button {
                                             id: importNow
 
+                                            objectName: "pgpImportNow"
                                             visible: page.importing !== ""
-                                            text: page.sioul.text("ui-import")
+                                            enabled: !page.keyReading
+                                            text: page.sioul.text(page.keyReading ? "import-reading" : "ui-import")
+                                            // The file read and its keys taken off the window's thread; the
+                                            // passphrase goes with the act and is not kept here.
                                             onClicked: {
-                                                const problem = page.sioul.pgpImport(page.importing, keyPassphrase.text)
-                                                page.lastForm = "pgp"
-                                                if (problem) {
-                                                    keyError.text = problem
+                                                if (page.keyReading)
                                                     return
-                                                }
-                                                keyError.text = ""
-                                                page.importing = ""
-                                                keyPassphrase.text = ""
+                                                page.keyReading = true
+                                                page.lastForm = "pgp"
+                                                const url = page.importing
+                                                const passphrase = keyPassphrase.text
+                                                page.actsOff.act("pgp-import", { url: url, passphrase: passphrase }, () => JSON.stringify({ problem: page.sioul.pgpImport(url, passphrase) }), answer => {
+                                                    page.keyReading = false
+                                                    if (answer.problem) {
+                                                        keyError.text = answer.problem
+                                                        return
+                                                    }
+                                                    keyError.text = ""
+                                                    page.importing = ""
+                                                    keyPassphrase.text = ""
+                                                })
                                             }
                                         }
                                     }

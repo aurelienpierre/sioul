@@ -46,6 +46,23 @@ ColumnLayout {
             scanPicker.open()
     }
 
+    // Scans chosen here copied into the folder off the window's thread (`actOff` "letters-add":
+    // a phone's document a cloud's app must fetch may take a while), the reading said meanwhile,
+    // what happened said on the status line once done; `then` after.
+    function addFiles(files, then) {
+        section.sioul.status = section.sioul.text("import-reading")
+        section.actsOff.act("letters-add", { files: files }, () => JSON.stringify({ said: section.sioul.lettersAdd(JSON.stringify(files)) }), answer => {
+            section.sioul.status = answer.said || ""
+            if (then)
+                then()
+        })
+    }
+
+    // Acts whose answer the section waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: section.sioul
+    }
+
     // Scans kept elsewhere, linked where they are: never copied.
     function linkScans() {
         linkPicker.open()
@@ -381,7 +398,7 @@ ColumnLayout {
         title: section.sioul.text("letters-add-scan-title")
         fileMode: FileDialog.OpenFiles
         nameFilters: [section.sioul.text("letters-add-scan-filter") + " (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.webp)"]
-        onAccepted: section.sioul.status = section.sioul.lettersAdd(JSON.stringify(Array.from(scanPicker.selectedFiles, f => f.toString())))
+        onAccepted: section.addFiles(Array.from(scanPicker.selectedFiles, f => f.toString()), null)
     }
     // The same kinds, linked where they are: recorded there, read there, never copied.
     // A phone's document Sioul could not read there later is said, and a copy offered instead.
@@ -408,10 +425,7 @@ ColumnLayout {
 
                 sioul: section.sioul
                 theme: section.theme
-                onConfirmed: {
-                    section.sioul.status = section.sioul.lettersAdd(JSON.stringify(asking.files))
-                    section.changed()
-                }
+                onConfirmed: section.addFiles(asking.files, () => section.changed())
             }
         }
     }

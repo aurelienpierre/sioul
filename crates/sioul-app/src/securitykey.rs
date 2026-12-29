@@ -1044,6 +1044,9 @@ pub(crate) fn look_for_certificate(qt: &QtThread, ident: &str) {
 
 /// "Import a file…": the key's certificate from `gpg --export`, checked, kept.
 pub(crate) fn import_certificate(qt: &QtThread, ident: &str, url: &str) {
+    // Called off the window's thread (`Sioul::import_security_key_certificate`): the card asked,
+    // the file read; the band says the reading meanwhile.
+    tell_band(qt, SETUP_BAND, Band { state: "working", line: tr().text("import-reading", None), ..Band::default() });
     let info = match card_for_lookup(ident) {
         Ok(info) => info,
         Err(error) => return tell_band(qt, SETUP_BAND, setup_problem(&error, tr())),

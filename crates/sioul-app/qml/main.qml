@@ -2158,6 +2158,10 @@ SioulWindow {
 
             readonly property string folder: sioul.grabFolder()
             property int step: 0
+            // Acts whose answer a step waits for, made off the window's thread (ActsOff.qml).
+            readonly property ActsOff grabActs: ActsOff {
+                sioul: sioul
+            }
             // A task the steps marked done (taskform).
             property string doneUid: ""
             // A page is shown at one tick and saved at the next, since an image is
@@ -5396,7 +5400,7 @@ SioulWindow {
             ]
             readonly property var bankSteps: [
                 () => window.page = 9,
-                () => sioul.status = JSON.parse(sioul.importBank("file://" + grabber.folder + "/../releve-banque.csv")).said,
+                () => grabber.grabActs.act("bank-import", { file: "file://" + grabber.folder + "/../releve-banque.csv", account: "" }, () => "{}", done => sioul.status = done.said || ""),
                 () => budgetsPage.contractsNow().reload(),
                 () => window.page = 0,
                 () => window.page = 9,

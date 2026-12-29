@@ -1245,7 +1245,12 @@ pub mod qobject {
         /// worker (`Shared::mail_acts`), never on the window's thread (`act_off_made`): "conflict"
         /// {key, answer} (`answer_conflict`'s JSON), "aside" {keys} ({problem}: `set_overlap_aside`),
         /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON),
-        /// "batch" {things, asked} (`change_things`' JSON). Answered by `acted_off(token, answer)`;
+        /// "batch" {things, asked} (`change_things`' JSON). A file chosen in a dialog is read on a
+        /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
+        /// "pgp-import" {url, passphrase} ({problem}), "letters-add" {files} ({said}),
+        /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
+        /// {id, source, items: [{url, options}]} ({source, error}, `writing::attach` in turn),
+        /// "bank-import" {file, account} ({ok, said}). Answered by `acted_off(token, answer)`;
         /// ActsOff.qml asks it.
         #[qinvokable]
         fn act_off(self: Pin<&mut Sioul>, token: &QString, act: &QString, json: &QString);
@@ -1413,10 +1418,6 @@ pub mod qobject {
         /// Makes a key for one of your addresses.
         #[qinvokable]
         fn pgp_generate(self: Pin<&mut Sioul>, address: &QString);
-
-        /// Imports keys from a file (`file://`); returns what went wrong, else "".
-        #[qinvokable]
-        fn pgp_import(self: Pin<&mut Sioul>, url: &QString, passphrase: &QString) -> QString;
 
         /// Saves a public key into the downloads folder.
         #[qinvokable]
@@ -2490,17 +2491,6 @@ pub mod qobject {
         #[qinvokable]
         fn letter_preview(self: &Sioul, id: &QString, source: &QString) -> QString;
 
-        /// A file about to be attached to a letter, or one beside it already
-        /// (`attached:<name>`), looked at with its pages `pages` kept: its
-        /// kind, pages and their sizes against the letter's paper (`writing::look`): JSON.
-        #[qinvokable]
-        fn letter_look(self: &Sioul, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString;
-
-        /// A file attached to the draft `id`: copied beside it with its options,
-        /// the editor's source returned with it listed (`writing::attach`): JSON.
-        #[qinvokable]
-        fn letter_attach(self: Pin<&mut Sioul>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString;
-
         /// An attachment taken off the draft `id`, its copy removed (`writing::detach`): JSON.
         #[qinvokable]
         fn letter_detach(self: Pin<&mut Sioul>, id: &QString, source: &QString, file: &QString) -> QString;
@@ -2540,11 +2530,6 @@ pub mod qobject {
         /// The folder scans of paper letters arrive in, made if missing; "" without one (`letters::folder`).
         #[qinvokable]
         fn letters_folder(self: &Sioul) -> QString;
-
-        /// Scans chosen here (a JSON array of file addresses) copied into that
-        /// folder, to be read at a coming minute: what happened, in a sentence (`letters::add`).
-        #[qinvokable]
-        fn letters_add(self: Pin<&mut Sioul>, files: &QString) -> QString;
 
         /// Scans chosen elsewhere (a JSON array of file addresses) linked where
         /// they are, never copied, to be read at a coming minute: JSON {said
@@ -2599,14 +2584,6 @@ pub mod qobject {
         /// The money watch, as JSON (`bank::view`).
         #[qinvokable]
         fn bank(self: &Sioul) -> QString;
-
-        /// A bank export taken in: {"ok", "said"}.
-        #[qinvokable]
-        fn import_bank(self: Pin<&mut Sioul>, file: &QString) -> QString;
-
-        /// An export taken in as one bank account's; returns {"ok", "said"}.
-        #[qinvokable]
-        fn import_bank_into(self: Pin<&mut Sioul>, file: &QString, account: &QString) -> QString;
 
         /// A bank account made (`id` empty) or changed, from the dialog's JSON; returns what went wrong, if anything.
         #[qinvokable]
@@ -6695,6 +6672,55 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
     }
 }
 
+/// The acts of `Sioul::act_off` that read a file chosen in a dialog (`chosen_act_made`).
+const CHOSEN_ACTS: [&str; 5] = ["pgp-import", "letters-add", "letter-look", "letter-attach", "bank-import"];
+
+/// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
+/// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
+/// what it gives answered as JSON; never on the window's thread (her rule: I/O on its own thread).
+fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+    match act {
+        // Keys imported from a file; the passphrase is used here and dropped with the act.
+        "pgp-import" => match crypto::import(&text("url"), &text("passphrase")) {
+            Ok(line) => {
+                tell(qt, shared, line);
+                let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
+                serde_json::json!({ "problem": "" }).to_string()
+            }
+            Err(problem) => serde_json::json!({ "problem": problem }).to_string(),
+        },
+        // Scans chosen here copied into the letters' folder, to be read at a coming minute.
+        "letters-add" => serde_json::json!({ "said": crate::letters::add(&asked["files"].to_string()) }).to_string(),
+        "letter-look" => crate::writing::look(&text("id"), &text("source"), &text("url"), &text("pages")),
+        // Each file attached in turn, each on the source the one before gave; the first that
+        // fails stops the rest, the source as the ones before left it.
+        "letter-attach" => {
+            let (id, mut source) = (text("id"), text("source"));
+            for item in asked["items"].as_array().into_iter().flatten() {
+                let options = item["options"].to_string();
+                let made: serde_json::Value = serde_json::from_str(&crate::writing::attach(&id, &source, item["url"].as_str().unwrap_or_default(), &options)).unwrap_or_default();
+                let error = made["error"].as_str().unwrap_or_default();
+                if !error.is_empty() {
+                    return serde_json::json!({ "source": source, "error": error }).to_string();
+                }
+                source = made["source"].as_str().unwrap_or_default().to_string();
+            }
+            serde_json::json!({ "source": source, "error": "" }).to_string()
+        }
+        // A bank export taken in, as one account's when one is named; the budgets count its
+        // movements, then the payments it matched are said, in that order.
+        "bank-import" => {
+            let (ok, said, paid) = if text("account").is_empty() { crate::bank::import(&text("file")) } else { crate::bank::import_into(&text("file"), &text("account")) };
+            show(qt, shared);
+            crate::projects::say_matched_payments(qt, shared, paid);
+            serde_json::json!({ "ok": ok, "said": said }).to_string()
+        }
+        _ => serde_json::json!({ "problem": format!("{act}: not an act") }).to_string(),
+    }
+}
+
 /// A word of the notices said or taken back (`notices::call`), its answer's JSON; a word said
 /// or taken back sorts the Porch again and tells your other devices at once. Made by the
 /// acts' worker (`act_off` "notices"), or where it is asked by a stand-in's door (`notices`).
@@ -9974,6 +10000,15 @@ impl qobject::Sioul {
     fn act_off(self: Pin<&mut Self>, token: &QString, act: &QString, json: &QString) {
         let (qt, shared) = (self.qt_thread(), self.shared());
         let (token, act, json) = (token.to_string(), act.to_string(), json.to_string());
+        // A file chosen in a dialog, on a thread of its own: a phone's document a cloud's app
+        // must fetch first may take a while, and the Porch's acts never wait behind it.
+        if CHOSEN_ACTS.contains(&act.as_str()) {
+            crate::spawn_named("chosen", move || {
+                let answer = chosen_act_made(&qt, &shared, &act, &json);
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().acted_off(QString::from(&token), QString::from(&answer)));
+            });
+            return;
+        }
         let queue = shared.mail_acts.clone();
         queue.put(
             "mail-acts",
@@ -10163,17 +10198,6 @@ impl qobject::Sioul {
         });
     }
 
-    fn pgp_import(mut self: Pin<&mut Self>, url: &QString, passphrase: &QString) -> QString {
-        match crypto::import(&url.to_string(), &passphrase.to_string()) {
-            Ok(line) => {
-                self.as_mut().set_status(QString::from(&line));
-                self.as_mut().keys_changed();
-                QString::default()
-            }
-            Err(e) => QString::from(&e),
-        }
-    }
-
     fn pgp_export(mut self: Pin<&mut Self>, fingerprint: &QString) {
         let line = match crypto::export(&fingerprint.to_string(), &downloads()) {
             Ok(path) => say("ui-saved", &[("path", path.display().to_string())]),
@@ -10243,7 +10267,9 @@ impl qobject::Sioul {
     }
 
     fn import_security_key_certificate(self: Pin<&mut Self>, ident: &QString, url: &QString) {
-        securitykey::import_certificate(&self.qt_thread(), &ident.to_string(), &url.to_string());
+        // The card asked and the file chosen read (a phone's document copied first) on a thread of its own.
+        let (qt, ident, url) = (self.qt_thread(), ident.to_string(), url.to_string());
+        crate::spawn_named("chosen", move || securitykey::import_certificate(&qt, &ident, &url));
     }
 
     fn import_security_key_from_gnupg(self: Pin<&mut Self>, ident: &QString) {
@@ -10835,14 +10861,6 @@ impl qobject::Sioul {
         QString::from(&crate::writing::preview(&id.to_string(), &source.to_string()))
     }
 
-    fn letter_look(&self, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString {
-        QString::from(&crate::writing::look(&id.to_string(), &source.to_string(), &url.to_string(), &pages.to_string()))
-    }
-
-    fn letter_attach(self: Pin<&mut Self>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString {
-        QString::from(&crate::writing::attach(&id.to_string(), &source.to_string(), &url.to_string(), &options.to_string()))
-    }
-
     fn letter_detach(self: Pin<&mut Self>, id: &QString, source: &QString, file: &QString) -> QString {
         QString::from(&crate::writing::detach(&id.to_string(), &source.to_string(), &file.to_string()))
     }
@@ -10881,10 +10899,6 @@ impl qobject::Sioul {
 
     fn letters_folder(&self) -> QString {
         QString::from(&crate::letters::folder())
-    }
-
-    fn letters_add(self: Pin<&mut Self>, files: &QString) -> QString {
-        QString::from(&crate::letters::add(&files.to_string()))
     }
 
     fn download_hold(&self, asked: &QString) -> QString {
@@ -10931,21 +10945,6 @@ impl qobject::Sioul {
 
     fn bank(&self) -> QString {
         QString::from(&crate::bank::view())
-    }
-
-    fn import_bank(self: Pin<&mut Self>, file: &QString) -> QString {
-        let (ok, said, paid) = crate::bank::import(&file.to_string());
-        // The budgets count the bank accounts' movements.
-        show(&self.qt_thread(), &self.shared());
-        crate::projects::say_matched_payments(&self.qt_thread(), &self.shared(), paid);
-        QString::from(&serde_json::json!({ "ok": ok, "said": said }).to_string())
-    }
-
-    fn import_bank_into(self: Pin<&mut Self>, file: &QString, account: &QString) -> QString {
-        let (ok, said, paid) = crate::bank::import_into(&file.to_string(), &account.to_string());
-        show(&self.qt_thread(), &self.shared());
-        crate::projects::say_matched_payments(&self.qt_thread(), &self.shared(), paid);
-        QString::from(&serde_json::json!({ "ok": ok, "said": said }).to_string())
     }
 
     fn save_bank_account(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
@@ -15851,6 +15850,48 @@ mod tests {
         let old = asked.find("section.sioul.callsAction(").expect("the stand-in's door");
         assert!(asked[..old].contains("typeof section.sioul.callsAct !== \"function\"") && asked.contains("section.sioul.callsAct(token"), "{asked}");
         assert!(section.matches("section.sioul.callsAction(").count() == 1, "no other synchronous act");
+    }
+
+    /// A file chosen in a dialog (on a phone, a document Android copies for Sioul first,
+    /// `chosen::take`) is read off the window's thread: the key's import, the security key's
+    /// certificate, the letters' scans, a letter's attachment looked at and attached, a bank's
+    /// export. No invokable that reads one answers on the window's thread any longer; each is an
+    /// act of `act_off` made on a thread of its own, the pages asking through ActsOff.qml, each
+    /// old door only in a stand-in's place.
+    #[test]
+    fn a_file_chosen_is_copied_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        for gone in ["pgp_import", "letter_look", "letter_attach", "letters_add", "import_bank", "import_bank_into"] {
+            assert!(!source.contains(&["fn ", gone, "("].concat()), "{gone} answers on the window's thread");
+        }
+        let asked = source.split("    fn act_off(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let chosen = asked.find("CHOSEN_ACTS.contains(").expect("the chosen files' acts set apart");
+        let spawned = asked.find("crate::spawn_named(\"chosen\"").expect("on a thread of their own");
+        assert!(chosen < spawned && asked[spawned..].find("chosen_act_made(").is_some_and(|at| at < asked[spawned..].find("return;").unwrap()), "{asked}");
+        let made = source.split("\nfn chosen_act_made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for (act, door) in [("\"pgp-import\"", "crypto::import("), ("\"letters-add\"", "crate::letters::add("), ("\"letter-look\"", "crate::writing::look("), ("\"letter-attach\"", "crate::writing::attach("), ("\"bank-import\"", "crate::bank::import(")] {
+            assert!(source.split("\nconst CHOSEN_ACTS").nth(1).unwrap().split('\n').next().unwrap().contains(act), "{act} in CHOSEN_ACTS");
+            assert!(made.find(act).is_some_and(|at| made[at..].contains(door)), "{act}: {door}: {made}");
+        }
+        // The bank's import: the budgets shown, then the payments matched said, after the import.
+        let bank = made.split("\"bank-import\" =>").nth(1).unwrap();
+        assert!(bank.find("crate::bank::import(").unwrap() < bank.find("show(qt, shared)").unwrap() && bank.find("show(qt, shared)").unwrap() < bank.find("say_matched_payments(").unwrap(), "{bank}");
+        let certificate = source.split("    fn import_security_key_certificate(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(certificate.find("crate::spawn_named(").is_some_and(|at| certificate[at..].contains("securitykey::import_certificate(")), "{certificate}");
+        for (name, page, act, door) in [
+            ("AccountsPage.qml", include_str!("../qml/AccountsPage.qml"), "page.actsOff.act(\"pgp-import\"", "page.sioul.pgpImport("),
+            ("LettersSection.qml", include_str!("../qml/LettersSection.qml"), "section.actsOff.act(\"letters-add\"", "section.sioul.lettersAdd("),
+            ("LetterEditor.qml", include_str!("../qml/LetterEditor.qml"), "editor.actsOff.act(\"letter-look\"", "editor.sioul.letterLook("),
+            ("LetterEditor.qml", include_str!("../qml/LetterEditor.qml"), "editor.actsOff.act(\"letter-attach\"", "editor.sioul.letterAttach("),
+            ("BankSection.qml", include_str!("../qml/BankSection.qml"), "section.actsOff.act(\"bank-import\"", "section.sioul.importBank("),
+        ] {
+            let at = page.find(act).unwrap_or_else(|| panic!("{name}: {act}"));
+            assert_eq!(page.matches(door).count(), 1, "{name}: {door} only as the stand-in's door");
+            let door_at = page.find(door).unwrap();
+            // The door sits in the act's own call, or in the stand-in's helper the act names after it.
+            assert!(door_at > at || page[door_at..].contains(act), "{name}: {door}");
+        }
+        assert!(!include_str!("../qml/main.qml").contains("sioul.importBank("), "the demo's step asks the act too");
     }
 
     /// Implementer 97's leftovers: the Porch's conflict answered, an overlap set aside, the spam
