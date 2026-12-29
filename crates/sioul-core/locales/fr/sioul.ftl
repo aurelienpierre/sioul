@@ -5108,6 +5108,9 @@ extension-book-for = Le carnet d’adresses pour { $name }
 extension-book-chosen = Les contacts de { $name } vont désormais dans ce carnet d’adresses.
 extension-book-not-kept = Le carnet d’adresses choisi n’a pas pu être gardé dans vos réglages.
 extension-brings-tasks = Elle apporte des tâches : chacun de ses ensembles va dans une de vos listes de tâches, que vous choisissez, ou n’est pas apporté. Une tâche que vous avez déjà avec le même lien est gardée telle quelle et seulement marquée ; ce que vous changez sur une tâche reste à vous.
+# $tasks : ce que sont ses tâches, une phrase de la liste des extensions, son point compris.
+extension-brings-tasks-named = { $tasks } Vous choisissez la liste de tâches qui la reçoit, ou ne l’apportez pas ; ce que vous changez sur une tâche reste à vous.
+extension-brings-readings = Elle apporte les relevés de votre montre : ils sont gardés avec votre santé, et montrés sur la page Santé.
 extension-brings-invoices = Elle apporte des factures émises sur le service : elles sont gardées dans Budgets ▸ Factures, en lecture seule, à côté des vôtres, jamais numérotées ni comptées dans vos livres par Sioul.
 extension-invoices-read = { $name } : { $count } factures gardées dans Budgets ▸ Factures, lues { $when }.
 extension-invoices-next = { $name } : gardées dans Budgets ▸ Factures dès qu’une actualisation de cet appareil les écrit.

@@ -5082,6 +5082,9 @@ extension-book-for = The address book for { $name }
 extension-book-chosen = The contacts of { $name } go into this address book from now on.
 extension-book-not-kept = The address book chosen could not be kept in your settings.
 extension-brings-tasks = It brings tasks: each of its sets goes into a task list of yours that you choose, or is not brought. A task you already have with the same link is kept as it is and only marked; what you change on a task stays yours.
+# $tasks: what its tasks are, one sentence of the extensions' list, its period included.
+extension-brings-tasks-named = { $tasks } You choose the task list it goes into, or leave it out; what you change on a task stays yours.
+extension-brings-readings = It brings your watch's readings: they are kept with your health, and shown on the Health page.
 extension-brings-invoices = It brings invoices issued at the service: they are kept in Budgets ▸ Invoices, read only, beside your own, never numbered nor counted in your books by Sioul.
 extension-invoices-read = { $name }: { $count } invoices kept in Budgets ▸ Invoices, read { $when }.
 extension-invoices-next = { $name }: kept in Budgets ▸ Invoices once a refresh of this device writes them.

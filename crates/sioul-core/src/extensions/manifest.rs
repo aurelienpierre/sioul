@@ -116,6 +116,13 @@ pub struct Offer {
     /// (`words_read`), never the offer. A Sioul before it passes it over.
     #[serde(default, skip_serializing_if = "Words::is_empty", deserialize_with = "words_read")]
     pub summary: Words,
+    /// What its tasks are, in one short sentence (`tasks_are = { en = "…", fr = "…" }`,
+    /// 29 December 2026), shown on its card in place of Sioul's own general
+    /// words when it brings `tasks`: "tasks" alone reads as the service's
+    /// tasks, when they may be one reminder of the extension's. Optional, and
+    /// read as `summary` is.
+    #[serde(default, skip_serializing_if = "Words::is_empty", deserialize_with = "words_read")]
+    pub tasks_are: Words,
     pub brings: Vec<String>,
     #[serde(default)]
     pub hosts: Vec<String>,
@@ -256,7 +263,7 @@ fn acts_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<St
 /// `Offer::methods` read leniently: a list of words, each in any case, those
 /// this Sioul sends kept once each in `METHODS`' order, the others passed
 /// over; anything else reads as no method at all, never as every method.
-/// Words read leniently (`Offer::summary`): anything but a table of texts reads as none.
+/// Words read leniently (`Offer::summary`, `Offer::tasks_are`): anything but a table of texts reads as none.
 fn words_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Words, D::Error> {
     Ok(toml::Value::deserialize(deserializer).ok().and_then(|found| found.try_into::<Words>().ok()).unwrap_or_default())
 }
@@ -673,6 +680,13 @@ mod tests {
         let kept = toml::to_string(&parse(&summed).unwrap().offers[0]).unwrap();
         assert_eq!(toml::from_str::<Offer>(&kept).unwrap().summary.said(false), "A pupil's lessons.");
         assert!(!toml::to_string(&parse(SAMPLE).unwrap().offers[0]).unwrap().contains("summary"));
+        // What its tasks are: the same.
+        let named = SAMPLE.replace("brings = [", "tasks_are = { en = \"A reminder.\", fr = \"Un rappel.\" }\nbrings = [");
+        let offer = parse(&named).unwrap().offers.remove(0);
+        assert_eq!((offer.tasks_are.said(false), offer.tasks_are.said(true)), ("A reminder.", "Un rappel."));
+        assert_eq!(toml::from_str::<Offer>(&toml::to_string(&offer).unwrap()).unwrap().tasks_are, offer.tasks_are);
+        let read = parse(&SAMPLE.replace("brings = [", "tasks_are = 3\nbrings = [")).unwrap();
+        assert!(read.offers.len() == 1 && read.offers[0].tasks_are.is_empty(), "{:?}", read.left_out);
     }
 
     #[test]
