@@ -84,8 +84,8 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     use sioul_core::wiring::store::{self, Rules};
 
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "add" | "edit" | "set_on" | "set_stays") {
-        return Err("action is add, edit, set_on or set_stays.".into());
+    if !matches!(action.as_str(), "add" | "edit" | "set_on" | "set_stays" | "model") {
+        return Err("action is add, edit, set_on, set_stays or model.".into());
     }
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
@@ -102,6 +102,9 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
 
     if action == "set_stays" {
         return budget_mail_stays(s, args, &consent);
+    }
+    if action == "model" {
+        return model_put(s, args, &consent, &existing);
     }
 
     if action == "set_on" {
@@ -178,6 +181,85 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer {
         text: format!("{} rule {id}; it is off until the person turns it on in Sioul's Rules page. {line}{}", if action == "add" { "Added" } else { "Updated" }, saved.problem().map(|p| format!(" It cannot run yet: {}.", s.tr.text(p, None))).unwrap_or_default()),
         data: json!({"id": id, "on": false, "runs": false, "by": store::BY_AGENT, "changed": true}),
+    })
+}
+
+/// The fields of a general model of task an agent gives (`edit_rule`'s `model`).
+const MODEL_FIELDS: &[&str] = &["id", "name", "prefix", "list", "business_days", "estimate", "supplies", "project"];
+
+/// A general model of task, kept with the rules, added or changed as the rule
+/// editor's fold does it (`Rules::put_model_over`): `model` holds its fields;
+/// with an id (`id`, or `model.id`), one of list_rules' general models, what is
+/// given set over it (a field left out keeps its value, null takes it out);
+/// without, a new one, which needs its name. A project's own model is changed
+/// with update_project's `models`. The project its tasks go in, given or kept,
+/// must be open to agents, and with none, things outside projects must be; a
+/// model whose project is kept from agents answers as one that does not exist,
+/// as list_rules leaves it out. Said in the window with Undo.
+fn model_put(s: &Session, args: &Args, consent: &Consent, existing: &sioul_core::wiring::store::Rules) -> Result<Answer, String> {
+    use sioul_core::wiring::store::{self, Rules};
+    let mut given = args.raw("model").and_then(serde_json::Value::as_object).cloned().ok_or_else(|| "edit_rule's model needs “model”, one JSON object of the model's fields (id, name, prefix, list, business_days, estimate, supplies, project).".to_string())?;
+    if let Some(key) = given.keys().find(|k| !MODEL_FIELDS.contains(&k.as_str())) {
+        return Err(format!("A model takes no field “{}”; it takes {}.", one_line(key), MODEL_FIELDS.join(", ")));
+    }
+    if let Some(id) = args.text("id")?.map(|id| id.trim().to_string()).filter(|id| !id.is_empty()) {
+        match given.get("id").and_then(serde_json::Value::as_str).map(str::trim) {
+            Some(inner) if !inner.is_empty() && inner != id => return Err("Give the model's id once: in “id” or in “model”, not two different ones.".into()),
+            _ => {
+                given.insert("id".to_string(), serde_json::Value::String(id));
+            }
+        }
+    }
+    let id = given.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().trim().to_string();
+    let none = || format!("Sioul has no general model “{}”: list_rules gives them.", one_line(&id));
+    if id.contains('/') {
+        return Err(format!("“{}” is a project's own model: it is changed in its project, with update_project's models.", one_line(&id)));
+    }
+    let stored = existing.models.iter().find(|m| !id.is_empty() && m.id == id);
+    if !id.is_empty() && stored.is_none() {
+        return Err(none());
+    }
+    // A model whose project is kept from agents is never listed: answered as none.
+    let kept = stored.map(|m| m.project.clone()).unwrap_or_default();
+    if !kept.is_empty() && consent.knows(&kept) && !consent.is_open(&kept) {
+        return Err(none());
+    }
+    let project = match given.get("project") {
+        None => kept,
+        Some(serde_json::Value::Null) => String::new(),
+        Some(serde_json::Value::String(p)) => p.trim().to_string(),
+        Some(_) => return Err("A model's “project” is a project's id, as list_projects gives it, or null for none.".into()),
+    };
+    may_write(consent, &[project].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>())?;
+
+    let path = store::path();
+    let before = crate::files::read_to_string(&path).ok();
+    let saved = Rules::change(&path, |rules| rules.put_model_over(&given)).map_err(rule_refusal)?.map_err(|e| match e.as_str() {
+        "rules-model-gone" => none(),
+        "rules-model-no-name" => "A new model needs its name (“name”).".to_string(),
+        "rules-problem-unknown" => "A newer Sioul wrote that model: it is kept as it is here, and changed on the devices that know it.".to_string(),
+        other => format!("The model was not changed: {other}"),
+    })?;
+    let rules = Rules::load(&path).map_err(|e| format!("The model was written but the rules cannot be read: {e}"))?;
+    let model = rules.models.iter().find(|m| m.id == saved).ok_or_else(|| "The model was written but Sioul could not read it back.".to_string())?;
+    let line = s.say(if id.is_empty() { "agent-model-added" } else { "agent-model-changed" }, &[("model", one_line(&model.name))]);
+    super::items::say_in_window(line.clone(), vec![FileChange::of(&path, before)]);
+    Ok(Answer {
+        text: format!("{} model {saved}. {line} Sioul's window says so, with Undo.", if id.is_empty() { "Added" } else { "Updated" }),
+        data: json!({
+            "id": saved,
+            "changed": true,
+            "model": {
+                "id": model.id,
+                "name": model.name,
+                "prefix": model.prefix,
+                "list": model.list,
+                "business_days": model.business_days,
+                "estimate": model.estimate,
+                "supplies": model.supplies,
+                "project": model.project,
+            },
+        }),
     })
 }
 

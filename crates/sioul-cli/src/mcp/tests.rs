@@ -1157,6 +1157,70 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     let _ = std::fs::remove_file(home.root.join("data/sioul/rules.toml"));
 }
 
+/// A general model of task kept with the rules, written by an agent as the
+/// rule editor's fold writes it (`edit_rule` with `action` model): a new one
+/// with its estimate and supplies, said in the window with Undo; one changed
+/// by its id, what is given set over what it holds (its project and its
+/// prefix kept, null takes the estimate out); list_rules gives it whole. A
+/// project closed to agents, a project's own model, an id gone, a field the
+/// tool does not know, a new model without a name: refused, nothing written.
+/// A model whose tasks go in a project kept from agents is never listed and
+/// answers as one that does not exist.
+#[test]
+fn a_general_model_of_task_is_written_with_its_estimate_and_supplies() {
+    use sioul_core::wiring::store::{self, Rules};
+    let _home = home_lock();
+    let _rules = rules_lock();
+    let mut server = server();
+    let _ = std::fs::remove_file(store::path());
+
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let made = call(&mut server, "edit_rule", json!({"action": "model", "model": {"name": "Post a parcel", "prefix": "Post:", "estimate": 20, "supplies": [{"id": "stamps", "quantity": 2}], "project": "housing"}}));
+    assert_eq!(made["isError"], false, "{made}");
+    let id = made["structuredContent"]["id"].as_str().unwrap().to_string();
+    assert_eq!(id, "post-a-parcel");
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    let said = said.into_iter().find(|s| s.line.starts_with("An AI agent added a model of task")).expect("said in the window");
+    assert_eq!(said.files[0].path, store::path(), "Undo puts the rules back");
+
+    let changed = call(&mut server, "edit_rule", json!({"action": "model", "id": id.clone(), "model": {"estimate": 30, "business_days": 2}}));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let model = Rules::load(&store::path()).unwrap().models.into_iter().find(|m| m.id == id).unwrap();
+    assert_eq!((model.name.as_str(), model.prefix.as_str(), model.project.as_str(), model.estimate, model.business_days), ("Post a parcel", "Post:", "housing", Some(30), Some(2)), "what was not given, kept");
+    assert_eq!(model.supplies, vec![sioul_core::supplies::Use::of("stamps", sioul_core::supplies::Qty::whole(2))]);
+    let listed = call(&mut server, "list_rules", json!({}));
+    let shown = listed["structuredContent"]["models"].as_array().unwrap().iter().find(|m| m["id"] == id.as_str()).cloned().expect("listed");
+    assert_eq!((shown["estimate"].as_u64(), shown["project"].as_str(), shown["supplies"][0]["id"].as_str(), shown["editable"].as_bool()), (Some(30), Some("housing"), Some("stamps"), Some(true)), "{shown}");
+    let taken = call(&mut server, "edit_rule", json!({"action": "model", "model": {"id": id.clone(), "estimate": null}}));
+    assert_eq!(taken["isError"], false, "{taken}");
+    assert_eq!(Rules::load(&store::path()).unwrap().models.iter().find(|m| m.id == id).unwrap().estimate, None, "null takes it out");
+
+    let before = std::fs::read_to_string(store::path()).unwrap();
+    for (arguments, words) in [
+        (json!({"action": "model", "model": {"id": id.clone(), "project": "taxes"}}), "closed to agents"),
+        (json!({"action": "model", "model": {"id": "taxes/file-return", "estimate": 10}}), "update_project"),
+        (json!({"action": "model", "model": {"id": "no-such-model", "name": "Visit"}}), "no general model"),
+        (json!({"action": "model", "id": "no-such-model", "model": {"id": id.clone()}}), "once"),
+        (json!({"action": "model", "model": {"name": "Visit", "colour": "blue"}}), "no field"),
+        (json!({"action": "model", "model": {"prefix": "Visit:"}}), "needs its name"),
+        (json!({"action": "model", "model": {"id": id.clone(), "estimate": "soon"}}), "not changed"),
+        (json!({"action": "model"}), "“model”"),
+    ] {
+        let refused = call(&mut server, "edit_rule", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(words), "{arguments}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(store::path()).unwrap(), before, "nothing written by a refusal");
+
+    // A model whose tasks go in a project kept from agents: never listed, answered as none.
+    Rules::change(&store::path(), |rules| rules.put_model(store::Model { name: "File the return".into(), project: "taxes".into(), ..store::Model::default() })).unwrap().unwrap();
+    let listed = call(&mut server, "list_rules", json!({}));
+    assert!(!listed.to_string().contains("file-the-return"), "{listed}");
+    let asked = call(&mut server, "edit_rule", json!({"action": "model", "model": {"id": "file-the-return", "estimate": 10}}));
+    assert!(asked["isError"] == true && text(&asked).contains("no general model"), "{asked}");
+    let _ = std::fs::remove_file(store::path());
+}
+
 /// A budget's mail rules still in the budgets' file, through MCP (phase 10,
 /// the fold's Undo): list_rules gives them apart from the rules, with
 /// `stays` and `automatic`, one whose budget is kept from agents left out;

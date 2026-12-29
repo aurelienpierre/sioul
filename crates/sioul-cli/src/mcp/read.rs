@@ -1828,19 +1828,26 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(line);
     }
 
-    // A project's own models only while that project is open to agents (outside audit of 8 December 2026).
-    let models = store::models(&rules, projects.as_ref()).into_iter().filter(|reference| reference.project.as_deref().is_none_or(|p| consent.is_open(p))).map(|reference| json!({
-        "id": reference.id,
-        "name": reference.model.name,
-        "list": reference.model.list,
-        "prefix": reference.model.prefix,
-        "business_days": reference.model.business_days,
-        "estimate": reference.model.estimate,
-        "supplies": reference.model.supplies,
-        "project": reference.project,
-        "editable": reference.editable,
-        "unknown": reference.model.unknown,
-    })).collect::<Vec<_>>();
+    // A project's own models only while that project is open to agents (outside audit of 8 December 2026);
+    // a general model whose tasks go in a project kept from agents, likewise. `project`: the project a
+    // project's own model belongs to, or the one a general model's tasks go in (`edit_rule`'s model writes it).
+    let models = store::models(&rules, projects.as_ref())
+        .into_iter()
+        .filter(|reference| reference.project.as_deref().is_none_or(|p| consent.is_open(p)))
+        .filter(|reference| reference.project.is_some() || reference.model.project.is_empty() || !consent.knows(&reference.model.project) || consent.is_open(&reference.model.project))
+        .map(|reference| json!({
+            "id": reference.id,
+            "name": reference.model.name,
+            "list": reference.model.list,
+            "prefix": reference.model.prefix,
+            "business_days": reference.model.business_days,
+            "estimate": reference.model.estimate,
+            "supplies": reference.model.supplies,
+            "project": reference.project.clone().or_else(|| Some(reference.model.project.clone()).filter(|p| !p.is_empty())),
+            "editable": reference.editable,
+            "unknown": reference.model.unknown,
+        }))
+        .collect::<Vec<_>>();
     Ok(Answer { text: lines.join("\n"), data: json!({
         "version": rules.version,
         "read_only": rules.read_only(),
