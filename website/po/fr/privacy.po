@@ -37,8 +37,8 @@ msgstr "*Dernière mise à jour le 29 décembre 2026 (2026-12-29).*"
 
 #. paragraph
 #: docs/privacy.md:10
-msgid "Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, from Microsoft when you sign in with a Microsoft account for your mail, and from Yahoo when you sign in on Yahoo's page for a Yahoo or AOL address."
-msgstr "Sioul est une application libre et à code source ouvert pour téléphones, tablettes et ordinateurs, publiée par Aurélien Pierre sous la licence GPL-3.0-or-later. Cette politique dit ce que Sioul fait de vos données, et en particulier des données qu’il reçoit de Google quand vous vous connectez avec un compte Google, de Microsoft quand vous vous connectez avec un compte Microsoft pour vos courriels, et de Yahoo quand vous vous connectez sur la page de Yahoo pour une adresse Yahoo ou AOL."
+msgid "Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, and from Microsoft when you sign in with a Microsoft account for your mail."
+msgstr "Sioul est une application libre et à code source ouvert pour téléphones, tablettes et ordinateurs, publiée par Aurélien Pierre sous la licence GPL-3.0-or-later. Cette politique dit ce que Sioul fait de vos données, et en particulier des données qu’il reçoit de Google quand vous vous connectez avec un compte Google, et de Microsoft quand vous vous connectez avec un compte Microsoft pour vos courriels."
 
 #. heading
 #: docs/privacy.md:12

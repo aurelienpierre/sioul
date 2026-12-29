@@ -7,7 +7,7 @@ description: Sioul's privacy policy - Sioul runs on your device and has no serve
 
 *Last updated on 29 December 2026 (2026-12-29).*
 
-Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, from Microsoft when you sign in with a Microsoft account for your mail, and from Yahoo when you sign in on Yahoo's page for a Yahoo or AOL address.
+Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, and from Microsoft when you sign in with a Microsoft account for your mail.
 
 ## In short
 
