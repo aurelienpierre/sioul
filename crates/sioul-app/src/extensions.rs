@@ -1170,14 +1170,8 @@ fn summary_of(offer: &Offer, fr: bool) -> String {
 /// cut at a word, with « … ».
 fn first_sentence(text: &str) -> String {
     let text = text.trim();
-    let mut chars = text.char_indices().peekable();
-    let mut end = text.len();
-    while let Some((at, c)) = chars.next() {
-        if c == '.' && chars.peek().is_some_and(|(_, next)| next.is_whitespace()) {
-            end = at + 1;
-            break;
-        }
-    }
+    // A period is one byte: what follows it starts at the next.
+    let end = text.char_indices().find(|&(at, c)| c == '.' && text[at + 1..].chars().next().is_some_and(char::is_whitespace)).map_or(text.len(), |(at, _)| at + 1);
     let sentence = &text[..end];
     if sentence.chars().count() <= SUMMARY_CHARS {
         return sentence.to_string();
