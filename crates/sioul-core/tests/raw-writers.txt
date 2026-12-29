@@ -1175,6 +1175,7 @@ sioul-sync/src/share.rs	exchange_with	1	sioul_core::filelock::replace(&path, b""
 sioul-sync/src/share.rs	write_entries	1	sioul_core::health::write_witnessed(path, &bytes)
 sioul-sync/src/share.rs	write_entries	2	write_atomically(path, &bytes)
 sioul-sync/src/share.rs	write_entries	1	crate::files::remove_file(path)
+sioul-sync/src/share.rs	lines_appended	1	crate::files::append_lines(path, &added.lines)
 #   write_then_rename: the sharing's own writer, for its records and its files of entries (in the sealed store, written once in place).
 sioul-sync/src/share.rs	write_then_rename	1	crate::files::write_whole(path, &temporary, bytes)
 sioul-sync/src/share.rs	write_then_rename	1	crate::files::rename(&temporary, path)

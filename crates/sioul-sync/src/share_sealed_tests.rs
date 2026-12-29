@@ -173,3 +173,291 @@ fn a_profile_sealed_between_two_saves_reads_its_changes_and_appends_to_them() {
     assert!(["sealed-a", "sealed-b", "sealed-c"].iter().all(|name| back.mine.contains_key(*name)));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// The logs that only grow, as the sharing writes them on a sealed profile.
+
+/// The stores of logs a line is added to (`Store::appended`).
+const APPENDED: [&str; 7] = [RULES_ACTS, NOTICES, CALLS_LOG, CALLS_SEEN, PHONE_MESSAGES_LOG, PHONE_MESSAGES_SEEN, TEXTS_LOG];
+
+/// Two devices sharing every part, each sealed or in clear, in step.
+struct Pair {
+    base: PathBuf,
+    folder: PathBuf,
+    key: [u8; 32],
+    desk: Computer,
+    phone: Computer,
+    /// Each one's store, when its files are sealed: the desk's, the phone's.
+    sealed: Vec<Arc<Store>>,
+    _mounted: Vec<files::Mounted>,
+    now: std::cell::Cell<i64>,
+}
+
+impl Pair {
+    fn new(name: &str, sealed: bool) -> Pair {
+        let base = scratch(name);
+        let folder = base.join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let mut pair = Pair { base, folder, key, desk, phone, sealed: Vec::new(), _mounted: Vec::new(), now: std::cell::Cell::new(NOW) };
+        if sealed {
+            for (n, name) in ["desk", "phone"].into_iter().enumerate() {
+                std::fs::create_dir_all(pair.base.join(name).join("cache")).unwrap();
+                let store = Arc::new(Store::create(&Folders::under(&pair.base.join(name)), &RootKey::from_bytes([21 + n as u8; 32]), Options::default()).unwrap());
+                pair._mounted.push(files::mount(store.clone()));
+                pair.sealed.push(store);
+            }
+        }
+        // Each says it has the stores that wait for every device: the notices, the rules and their acts.
+        for device in [&pair.desk, &pair.phone] {
+            crate::devices::change(&crate::devices::own_path(&device.roots.state), Some((&pair.folder, &pair.key)), |entry| {
+                entry.id = device.id.clone();
+                entry.kind = crate::devices::COMPUTER.into();
+                (entry.doses, entry.notices, entry.rules) = (true, NOTICES_SHARED, RULES_SHARED);
+                entry.start(NOW / 1000);
+            })
+            .unwrap();
+        }
+        pair
+    }
+
+    /// One exchange of a device, a minute after the last one.
+    fn exchange(&self, device: &Computer) -> Outcome {
+        self.now.set(self.now.get() + MINUTE);
+        // What was written before is never "changed a moment ago" for this one.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let stores = stores_of(&Config::default(), &device.roots, &|_| true);
+        exchange(&Sharing { folder: &self.folder, computer: &device.id, key: &self.key, memory: &device.memory, files: true, hurry: None }, &stores, self.now.get()).unwrap()
+    }
+
+    /// Both in step: nothing left to send or to write.
+    fn settle(&self) {
+        for _ in 0..3 {
+            self.exchange(&self.desk);
+            self.exchange(&self.phone);
+        }
+        let (desk, phone) = (self.exchange(&self.desk), self.exchange(&self.phone));
+        assert_eq!((desk.sent, desk.received, phone.sent, phone.received), (0, 0, 0, 0), "in step: {:?} {:?}", desk.problems, phone.problems);
+    }
+
+    /// The phone's store entry of a log.
+    fn on_phone(&self, log: &str) -> sioul_core::sealed::Entry {
+        entry_in(&self.sealed[1], log)
+    }
+}
+
+impl Drop for Pair {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.base);
+    }
+}
+
+fn entry_in(store: &Store, log: &str) -> sioul_core::sealed::Entry {
+    store.stat(&sioul_core::sealed::LogicalPath::new(log).unwrap()).unwrap().unwrap_or_else(|| panic!("{log}: not there"))
+}
+
+/// The desk's own log in a store: `state/calls/log/desk.jsonl`.
+fn log_in(store: &str) -> String {
+    format!("{store}desk.jsonl")
+}
+
+/// The `n`th line of a log, of no particular kind: the sharing carries it as it is.
+fn line(n: i64) -> String {
+    format!("{{\"at\":{},\"n\":{n}}}", NOW - 1_000_000 + n)
+}
+
+fn text(lines: &[i64]) -> String {
+    lines.iter().map(|n| line(*n) + "\n").collect()
+}
+
+fn read(device: &Computer, log: &str) -> String {
+    files::read_to_string(device.path(log)).unwrap_or_else(|e| panic!("{log}: {e}"))
+}
+
+/// The files of lines on the disk below a folder, whole, by their path.
+fn grown_files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    plain_files(dir).into_iter().map(|file| dir.join(file)).filter_map(|path| std::fs::read(&path).ok().map(|bytes| (path, bytes))).filter(|(_, bytes)| bytes.starts_with(b"sioul-lines ")).collect()
+}
+
+/// A line added to a log on the disk, and one byte of its line before changed there: that one no longer opens.
+fn add_and_damage_the_line_before(device: &Computer, log: &str, added: &str) {
+    let root = device.roots.state.parent().unwrap().to_path_buf();
+    let before = grown_files(&root);
+    let lines = read(device, log).lines().count();
+    sioul_core::calls::append_log(&device.path(log), &format!("{added}\n")).unwrap();
+    // The log is the file of lines that grew by one and holds its lines, its own first line and its head.
+    let grown: Vec<(PathBuf, Vec<u8>)> = grown_files(&root).into_iter().filter(|(path, bytes)| before.get(path).is_some_and(|was| bytes.len() > was.len() && bytes.starts_with(was)) && bytes.iter().filter(|b| **b == b'\n').count() == lines + 3).collect();
+    let mut damaged = 0;
+    for (path, bytes) in grown {
+        let mut rows: Vec<String> = String::from_utf8(bytes.clone()).unwrap().lines().map(str::to_string).collect();
+        let at = rows.len() - 2;
+        let mut chars: Vec<char> = rows[at].chars().collect();
+        let last = chars.len() - 2;
+        chars[last] = if chars[last] == 'A' { 'B' } else { 'A' };
+        rows[at] = chars.into_iter().collect();
+        std::fs::write(&path, rows.join("\n") + "\n").unwrap();
+        // The folder's own journal may have grown alike: put back as it was.
+        if files::read(device.path(log)).is_err() {
+            damaged += 1;
+        } else {
+            std::fs::write(&path, bytes).unwrap();
+        }
+    }
+    assert_eq!(damaged, 1, "{log}: its line damaged");
+    let read = files::read_lines(&device.path(log)).unwrap().unwrap();
+    assert_eq!((read.damaged, read.lines.len()), (true, lines), "{log}: that line alone");
+}
+
+/// A log an older Sioul sealed whole becomes a file of lines at the first
+/// line added to it: the next exchange sends that line and nothing else, no
+/// line taken out, and the other device holds every line.
+#[test]
+fn turning_a_log_into_lines_sends_nothing() {
+    let pair = Pair::new("sealed-log-turned", true);
+    // An empty line and a last one without its end, as a log may hold them.
+    for store in APPENDED {
+        files::write(pair.desk.path(&log_in(store)), format!("{}\n{}", text(&[1, 2]), line(3))).unwrap();
+        assert_eq!(entry_in(&pair.sealed[0], &log_in(store)).kind, sioul_core::sealed::Kind::File, "{store}: sealed whole");
+    }
+    pair.settle();
+    for store in APPENDED {
+        let log = log_in(store);
+        assert_eq!(read(&pair.phone, &log), text(&[1, 2, 3]), "{store}");
+        sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[4])).unwrap();
+        assert_eq!(entry_in(&pair.sealed[0], &log).kind, sioul_core::sealed::Kind::Lines, "{store}: turned");
+    }
+    assert_eq!(pair.exchange(&pair.desk).sent, APPENDED.len(), "one line of each, nothing more");
+    let phone = pair.exchange(&pair.phone);
+    assert_eq!((phone.received, phone.sent), (APPENDED.len(), 0), "{:?}", phone.problems);
+    for store in APPENDED {
+        assert_eq!(read(&pair.phone, &log_in(store)), text(&[1, 2, 3, 4]), "{store}");
+    }
+    pair.settle();
+}
+
+/// A line that comes is added at the log's end: the log is not sealed again
+/// (its generation stays), those already there are not written twice, and no
+/// copy of the rules' acts is kept before.
+#[test]
+fn a_line_that_comes_is_appended() {
+    let pair = Pair::new("sealed-log-appended", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[1])).unwrap();
+    }
+    pair.settle();
+    let first: Vec<_> = APPENDED.iter().map(|store| pair.on_phone(&log_in(store))).collect();
+    for (entry, store) in first.iter().zip(APPENDED) {
+        assert_eq!(entry.kind, sioul_core::sealed::Kind::Lines, "{store}: a file of lines from its first line received");
+        // Three lines at once, one of them there already (written here by hand meanwhile).
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[2, 3, 4])).unwrap();
+        sioul_core::calls::append_log(&pair.phone.path(&log_in(store)), &text(&[3])).unwrap();
+    }
+    pair.exchange(&pair.desk);
+    pair.exchange(&pair.phone);
+    for (before, store) in first.iter().zip(APPENDED) {
+        let log = log_in(store);
+        let mut lines: Vec<String> = read(&pair.phone, &log).lines().map(str::to_string).collect();
+        lines.sort();
+        assert_eq!(lines, [line(1), line(2), line(3), line(4)], "{store}: each once");
+        assert_eq!(pair.on_phone(&log).generation, before.generation, "{store}: grown, never sealed again");
+    }
+    let history = crate::history::root(&pair.phone.memory);
+    assert!(crate::history::versions(&history, "settings", &log_in(RULES_ACTS)).is_empty(), "no copy of a log that only grew");
+    pair.settle();
+}
+
+/// A line taken out on one device goes from the other's log, whose others
+/// stay, and which is still a file of lines.
+#[test]
+fn a_line_taken_out_rewrites_the_log_and_the_others_stay() {
+    let pair = Pair::new("sealed-log-taken-out", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[1, 2, 3])).unwrap();
+    }
+    pair.settle();
+    for store in APPENDED {
+        // Written anew without its second line, and one more come meanwhile.
+        files::write(pair.desk.path(&log_in(store)), text(&[1, 3, 4])).unwrap();
+    }
+    pair.exchange(&pair.desk);
+    pair.exchange(&pair.phone);
+    for store in APPENDED {
+        let log = log_in(store);
+        assert_eq!(read(&pair.phone, &log), text(&[1, 3, 4]), "{store}");
+        assert_eq!(pair.on_phone(&log).kind, sioul_core::sealed::Kind::Lines, "{store}");
+    }
+    pair.settle();
+}
+
+/// A log with a line damaged on the disk is unknown to the sharing, on the
+/// device that writes it and on one that receives it: no line is taken out
+/// anywhere, nothing is written into the damaged one, and what comes for it
+/// waits, said.
+#[test]
+fn a_log_that_does_not_read_whole_takes_nothing_out() {
+    let pair = Pair::new("sealed-log-damaged", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[1, 2])).unwrap();
+    }
+    pair.settle();
+    // The desk's own logs damaged: the other device keeps every line.
+    for store in APPENDED {
+        add_and_damage_the_line_before(&pair.desk, &log_in(store), &line(3));
+    }
+    assert_eq!(pair.exchange(&pair.desk).sent, 0, "nothing goes out of a log that does not read, no line taken out");
+    pair.exchange(&pair.phone);
+    for store in APPENDED {
+        assert_eq!(read(&pair.phone, &log_in(store)), text(&[1, 2]), "{store}");
+    }
+    // Received: the phone's copies damaged, a line that comes for them waits.
+    let other = Pair::new("sealed-log-damaged-there", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&other.desk.path(&log_in(store)), &text(&[1, 2])).unwrap();
+    }
+    other.settle();
+    for store in APPENDED {
+        add_and_damage_the_line_before(&other.phone, &log_in(store), &line(3));
+        sioul_core::calls::append_log(&other.desk.path(&log_in(store)), &text(&[4])).unwrap();
+    }
+    other.exchange(&other.desk);
+    let phone = other.exchange(&other.phone);
+    assert_eq!((phone.sent, phone.received), (0, 0), "{:?}", phone.problems);
+    for store in APPENDED {
+        let log = other.phone.path(&log_in(store));
+        assert!(phone.problems.iter().any(|p| p.starts_with("share-unreadable") && p.contains(&log.display().to_string())), "{store}: said: {:?}", phone.problems);
+        let read = files::read_lines(&log).unwrap().unwrap();
+        assert_eq!((read.damaged, read.lines), (true, vec![line(1), line(3)]), "{store}: nothing written into it");
+    }
+    other.exchange(&other.desk);
+    for store in APPENDED {
+        assert_eq!(read(&other.desk, &log_in(store)), text(&[1, 2, 4]), "{store}: nothing taken out there");
+    }
+}
+
+/// On a profile in clear, what comes is written as before: the whole log
+/// beside, then in its place, so that no line cut short is ever read as one.
+#[test]
+fn in_a_clear_profile_what_comes_is_written_as_before() {
+    let pair = Pair::new("clear-log-received", false);
+    for store in APPENDED {
+        pair.desk.write(&log_in(store), &text(&[1]));
+    }
+    pair.settle();
+    #[cfg(unix)]
+    let inode = |log: &str| std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(pair.phone.path(log)).unwrap());
+    #[cfg(unix)]
+    let held: Vec<_> = APPENDED.iter().map(|store| (inode(&log_in(store)), std::fs::File::open(pair.phone.path(&log_in(store))).unwrap())).collect();
+    for store in APPENDED {
+        pair.desk.write(&log_in(store), &text(&[1, 2]));
+    }
+    pair.exchange(&pair.desk);
+    pair.exchange(&pair.phone);
+    for store in APPENDED {
+        assert_eq!(pair.phone.read(&log_in(store)), text(&[1, 2]), "{store}");
+    }
+    // Another file under its name each time (the older one held open, its number is not given again).
+    #[cfg(unix)]
+    for ((before, _held), store) in held.iter().zip(APPENDED) {
+        assert_ne!(inode(&log_in(store)), *before, "{store}: written whole beside, then renamed");
+    }
+    pair.settle();
+}

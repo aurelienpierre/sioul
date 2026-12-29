@@ -1502,6 +1502,11 @@ pub struct Store {
     /// listed, never sealed, at any depth; what was sealed of them is unknown
     /// here, and what another device still sends for them waits.
     pub never: Vec<String>,
+    /// A folder of logs that only grow (the rules' acts, the calls, the
+    /// phone's messages, the notices' words, the texts): on a sealed profile
+    /// a line that comes is added at a log's end (`lines_appended`), never
+    /// the log written whole again for it.
+    pub appended: bool,
 }
 
 /// The folders of the notes that never travel, as the settings say them
@@ -1739,8 +1744,9 @@ fn written_format(part: &str, memory: &Memory) -> u32 {
 /// they were made on).
 pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) -> Vec<Store> {
     let (c, d, s) = (&roots.config, &roots.data, &roots.state);
-    let file = |part: &'static str, name: &str, path: PathBuf, shape: Shape| Store { name: name.into(), path, folder: false, shape, skip: &[], part, flat: false, was: None, never: Vec::new() };
-    let folder = |part: &'static str, name: &str, path: PathBuf, shape: Shape, skip: &'static [&'static str]| Store { name: name.into(), path, folder: true, shape, skip, part, flat: false, was: None, never: Vec::new() };
+    let file = |part: &'static str, name: &str, path: PathBuf, shape: Shape| Store { name: name.into(), path, folder: false, shape, skip: &[], part, flat: false, was: None, never: Vec::new(), appended: false };
+    let folder = |part: &'static str, name: &str, path: PathBuf, shape: Shape, skip: &'static [&'static str]| Store { name: name.into(), path, folder: true, shape, skip, part, flat: false, was: None, never: Vec::new(), appended: false };
+    let log = |part: &'static str, name: &str, path: PathBuf, shape: Shape, skip: &'static [&'static str]| Store { appended: true, ..folder(part, name, path, shape, skip) };
     let senders = |chosen: &Option<String>, name: &str| chosen.as_deref().map_or_else(|| c.join(name), sioul_core::config::expand_home);
     let local = sioul_core::vdir::LOCAL;
     let mut stores = vec![
@@ -1761,7 +1767,7 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // Your rules and each device's record of what they did: travel once every other device
         // says it has them (`rules_shared`).
         file("settings", RULES, d.join(sioul_core::wiring::store::FILE), Shape::Toml(&RULES_RULES)),
-        folder("settings", RULES_ACTS, s.join("rules").join(sioul_core::wiring::acts::FOLDER), Shape::Lines, &[]),
+        log("settings", RULES_ACTS, s.join("rules").join(sioul_core::wiring::acts::FOLDER), Shape::Lines, &[]),
         // The topics' table, the same way, in the spam part beside the spam
         // filter's table: both come from the weekly training, and their files
         // are sealed apart in a part every sweep knows of (`FILE_PARTS`).
@@ -1816,7 +1822,7 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         file("settings", SET_ASIDE, s.join(sioul_core::overlaps::SET_ASIDE_FILE), Shape::Toml(&SET_ASIDE_RULES)),
         // The notices' words, each device's own log, a line each, every device's read
         // (`notices_shared`: once every device has the store).
-        folder("settings", NOTICES, s.join(sioul_core::notices::FOLDER), Shape::Lines, &[]),
+        log("settings", NOTICES, s.join(sioul_core::notices::FOLDER), Shape::Lines, &[]),
         file("settings", "state/money.toml", s.join("money.toml"), Shape::Toml(&MONEY_RULES)),
         // Do-not-disturb's switch, pressed on any device (docs/do-not-disturb.md).
         file("settings", "state/do-not-disturb.toml", s.join(sioul_core::everywhere::SWITCH_FILE), Shape::Toml(&DND_RULES)),
@@ -1846,19 +1852,19 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         folder("spam", SPAM_FLAGGED, s.join("spam").join(sioul_core::spam::labels::FLAGGED), Shape::Lines, &[]),
         // The calls each phone screened, and those each device marked Seen:
         // each device's own file (`<device>.jsonl`), a line each, every device's read.
-        folder("calls", CALLS_LOG, s.join(sioul_core::calls::FOLDER).join(sioul_core::calls::LOG), Shape::Lines, &[]),
-        folder("calls", CALLS_SEEN, s.join(sioul_core::calls::FOLDER).join(sioul_core::calls::SEEN_LOG), Shape::Lines, &[]),
+        log("calls", CALLS_LOG, s.join(sioul_core::calls::FOLDER).join(sioul_core::calls::LOG), Shape::Lines, &[]),
+        log("calls", CALLS_SEEN, s.join(sioul_core::calls::FOLDER).join(sioul_core::calls::SEEN_LOG), Shape::Lines, &[]),
         // The messages each phone's notifications brought, and those each device
         // marked Seen: each device's own file, a line each, every device's read.
-        folder(sioul_core::phonemsgs::PART, PHONE_MESSAGES_LOG, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::phonemsgs::LOG), Shape::Lines, &[]),
-        folder(sioul_core::phonemsgs::PART, PHONE_MESSAGES_SEEN, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::phonemsgs::SEEN_LOG), Shape::Lines, &[]),
+        log(sioul_core::phonemsgs::PART, PHONE_MESSAGES_LOG, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::phonemsgs::LOG), Shape::Lines, &[]),
+        log(sioul_core::phonemsgs::PART, PHONE_MESSAGES_SEEN, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::phonemsgs::SEEN_LOG), Shape::Lines, &[]),
         // What each relayed notification offers a reply from your computers, each phone's own file.
         folder(sioul_core::phonemsgs::PART, PHONE_MESSAGES_LIVE, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::replies::LIVE), Shape::Lines, &[]),
         // Each computer's replies to send, sealed lines, and each phone's word on them.
         folder(sioul_core::phonemsgs::PART, PHONE_MESSAGES_ASK, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::replies::ASK), Shape::Lines, &[]),
         folder(sioul_core::phonemsgs::PART, PHONE_MESSAGES_OUTCOME, s.join(sioul_core::phonemsgs::FOLDER).join(sioul_core::replies::OUTCOME), Shape::Lines, &[]),
         // texts: each phone's texts and outcomes, each computer's requests, sealed lines, in the data folder.
-        folder(sioul_core::texts::PART, TEXTS_LOG, d.join(sioul_core::texts::FOLDER).join(sioul_core::texts::LOG), Shape::Lines, &[]),
+        log(sioul_core::texts::PART, TEXTS_LOG, d.join(sioul_core::texts::FOLDER).join(sioul_core::texts::LOG), Shape::Lines, &[]),
         folder(sioul_core::texts::PART, TEXTS_SEND, d.join(sioul_core::texts::FOLDER).join(sioul_core::texts::SEND), Shape::Lines, &[]),
         folder(sioul_core::texts::PART, TEXTS_OUTCOME, d.join(sioul_core::texts::FOLDER).join(sioul_core::texts::OUTCOME), Shape::Lines, &[]),
         folder(sioul_core::texts::PART, TEXTS_MARKS, d.join(sioul_core::texts::FOLDER).join(sioul_core::texts::MARKS), Shape::Lines, &[]),
@@ -3479,7 +3485,8 @@ fn flatten(path: Vec<String>, value: &toml::Value, rules: &Rules, out: &mut Vec<
 /// (the doses' record: `sioul_core::filelock`). Before the file changes, or
 /// goes, `keep` keeps it as it was (`history`), then `landed` notes what each
 /// entry holds once written (by hash, `journal`): either failing, nothing is
-/// written.
+/// written. Lines that come for a sealed log that only grows are added at its
+/// end instead (`lines_appended`).
 fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], released: bool, keep: impl FnOnce() -> Result<(), String>, landed: impl FnOnce(&BTreeMap<String, String>) -> Result<(), String>) -> Result<BTreeMap<String, String>, String> {
     // Each step said in the log once it lasts (`sioul_core::stages`): which
     // of them turned for minutes on a phone on 15 December 2026 was not known.
@@ -3487,6 +3494,9 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
     sioul_core::filelock::with_lock(path, || {
         drop(waiting);
         let mut _step = sioul_core::stages::enter("share: entries placed in the file");
+        if let Some(added) = lines_to_append(store, path, changes)? {
+            return lines_appended(path, added, landed);
+        }
         let new = rewritten(store, path, changes)?;
         _step = sioul_core::stages::enter("share: the file's entries read back");
         // What the file holds once written, entry by entry, by hash: what the next look compares with.
@@ -3548,6 +3558,65 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
         }
         Ok(written)
     })
+}
+
+/// What a batch of changes that only adds lines does to one of the logs that
+/// grow (`Store::appended`) of a sealed profile: the lines it holds, and those
+/// to add.
+struct Added<'a> {
+    known: std::sync::Arc<Vec<String>>,
+    lines: Vec<&'a str>,
+}
+
+/// The lines a batch adds to a log, in the order of `changes`, each once,
+/// those it holds already left out: what `lines_written` would add. None
+/// where the file is written whole as every other: another store's, one in
+/// clear (a line cut short there would be read as an entry), a line to take
+/// out, or a change that is no line as `entries_of` reads one. A log that
+/// does not read is an error, and what came for it waits.
+fn lines_to_append<'a>(store: &Store, path: &Path, changes: &[(&'a str, Option<&str>)]) -> Result<Option<Added<'a>>, String> {
+    // The notices' words, at the top of their folder: what is told and what is reminded, below it, are written whole by their own writers.
+    let log = store.appended && (store.name != NOTICES || path.parent() == Some(store.path.as_path()));
+    let a_line = |entry: &str| !entry.is_empty() && entry.trim() == entry && !entry.starts_with('#') && !entry.contains(['\n', '\r']);
+    if !log || !crate::files::is_sealed(path) || !changes.iter().all(|(entry, value)| value.is_some() && a_line(entry)) {
+        return Ok(None);
+    }
+    let known = match crate::files::metadata(path) {
+        Ok(meta) => match lines_of(path, &meta, clock_ms()) {
+            Some(lines) => lines,
+            // It does not read: said as every file that does not.
+            None => return text_to_write(path).map(|_| None),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::sync::Arc::default(),
+        Err(e) => return Err(format!("share-unreadable:{}: {e}", path.display())),
+    };
+    let mut lines = Vec::new();
+    {
+        let mut present: std::collections::HashSet<&str> = known.iter().map(String::as_str).collect();
+        lines.extend(changes.iter().map(|(entry, _)| *entry).filter(|entry| present.insert(*entry)));
+    }
+    Ok(Some(Added { known, lines }))
+}
+
+/// Those lines added at the log's end, once `landed` noted them. What it holds
+/// then, entry by entry, by hash, as `write_entries` says it: from the lines
+/// known and those added, the log never read again for it. A log that only
+/// grew has nothing to put back: no copy of it is kept before (`history`).
+fn lines_appended(path: &Path, added: Added<'_>, landed: impl FnOnce(&BTreeMap<String, String>) -> Result<(), String>) -> Result<BTreeMap<String, String>, String> {
+    let h = hash("");
+    let written: BTreeMap<String, String> = added.known.iter().map(String::as_str).chain(added.lines.iter().copied()).map(|line| (line.to_string(), h.clone())).collect();
+    if added.lines.is_empty() {
+        return Ok(written);
+    }
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut _step = sioul_core::stages::enter("share: the file noted in the journal");
+    landed(&written)?;
+    _step = sioul_core::stages::enter("share: lines added to the file");
+    if let Some(parent) = path.parent() {
+        private_dirs(parent).map_err(fail)?;
+    }
+    crate::files::append_lines(path, &added.lines).map_err(fail)?;
+    Ok(written)
 }
 
 /// The doses' records: the marks (`health-state.toml`), each dose's record
@@ -16694,8 +16763,8 @@ mod tests {
         let (older, desk) = (Computer::new(&base, "older"), Computer::new(&base, "desk"));
         // The older Sioul's stores: this version's, and the watch's as it shared them.
         let mut with_watch = stores(&Config::default(), &older.roots);
-        with_watch.push(Store { name: "data/watch/".into(), path: older.roots.data.join("watch"), folder: true, shape: Shape::Whole, skip: &["imported.json"], part: "watch", flat: false, was: None, never: Vec::new() });
-        with_watch.push(Store { name: "state/watch-offers.json".into(), path: older.roots.state.join("watch-offers.json"), folder: false, shape: Shape::Whole, skip: &[], part: "watch", flat: false, was: None, never: Vec::new() });
+        with_watch.push(Store { name: "data/watch/".into(), path: older.roots.data.join("watch"), folder: true, shape: Shape::Whole, skip: &["imported.json"], part: "watch", flat: false, was: None, never: Vec::new(), appended: false });
+        with_watch.push(Store { name: "state/watch-offers.json".into(), path: older.roots.state.join("watch-offers.json"), folder: false, shape: Shape::Whole, skip: &[], part: "watch", flat: false, was: None, never: Vec::new(), appended: false });
         let older_exchange = |now: i64| exchange(&Sharing { folder: &folder, computer: &older.id, key: &key, memory: &older.memory, files: true, hurry: None }, &with_watch, now).unwrap();
         older.write("data/watch/2026-10-07.json", "{\"steps\": 4200}");
         older.write("state/watch-offers.json", "{\"declined\": {}}");
