@@ -1820,7 +1820,9 @@ fn an_automatic_reply_s_words_and_the_notes_folder_s_place_keep_their_guards() {
     let read_only = home.root.join("config/sioul/notes-read-only.toml");
     write_config_with(&read_only, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.notes", "\"read\"");
     let mut reading = Server::new(&read_only, "en");
-    let moved = call(&mut reading, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "case_store", "value": "/" }));
+    // A folder that holds none of Sioul's own, so that the notes' own guard is the one that answers.
+    let elsewhere = home.root.join("notes-elsewhere").to_string_lossy().to_string();
+    let moved = call(&mut reading, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "case_store", "value": elsewhere }));
     assert!(moved["isError"] == true && text(&moved).contains("setting of notes"), "{moved}");
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
     for file in [open, read_only] {
@@ -5591,7 +5593,8 @@ fn today_gives_a_journey_by_its_own_uid() {
     let rows = day["structuredContent"]["blocks"].as_array().cloned().unwrap_or_else(|| panic!("{day}"));
     let tram = rows.iter().find(|r| r["title"] == "Zz tram").unwrap_or_else(|| panic!("{day}"));
     assert_eq!((tram["kind"].as_str(), tram["uid"].as_str(), tram["leg_of"].as_str()), (Some("journey"), Some(own.as_str()), Some(appointment.as_str())), "{tram}");
-    let optician = rows.iter().find(|r| r["title"] == "Zz optician").unwrap_or_else(|| panic!("{day}"));
+    // The appointment's own block, not the margin its leg keeps before it.
+    let optician = rows.iter().find(|r| r["title"] == "Zz optician" && r["kind"] != "margin").unwrap_or_else(|| panic!("{day}"));
     assert_eq!(optician["kind"].as_str(), Some("event"), "{optician}");
     assert!(optician.get("leg_of").is_none() && !text(&day).contains(&format!("[{appointment}]")), "{}", text(&day));
     assert_eq!(call(&mut server, "delete_event", json!({ "event": uri }))["isError"], false);
