@@ -113,6 +113,28 @@ impl Origin {
     }
 }
 
+/// The main list's address as this device keeps it (`[extensions] manifest`,
+/// Settings ▸ Extensions ▸ "Another list…", `edit_config`), from what was
+/// typed: empty, or the repository's own address, is "" (the key taken out:
+/// Sioul's list again); a plain `https` address (`https_host`), or a file on
+/// this device given by its whole path (an absolute path in the system's
+/// form, or a `file://` address, as `is_local` reads them), is kept, trimmed;
+/// anything else (plain `http`, a user or another port, a relative path) is
+/// refused in `tr`'s words. Setting an address reads nothing: the list is
+/// read from it only once the person trusted it on the page (`of`,
+/// `state::State::source`).
+pub fn main_address(typed: &str, tr: &crate::i18n::Translator) -> Result<String, String> {
+    let typed = typed.trim();
+    if typed.is_empty() || is_repository(typed) {
+        return Ok(String::new());
+    }
+    let fits = match typed.strip_prefix("file://") {
+        Some(path) => !path.trim().is_empty(),
+        None => std::path::Path::new(typed).is_absolute() || https_host(typed).is_some(),
+    };
+    if fits { Ok(typed.to_string()) } else { Err(tr.text("extensions-list-refused-address", None)) }
+}
+
 /// Where an answer that sends on (`Location`) leads from `from`: an absolute
 /// `https` address, one that begins with `//` (the same scheme), or a path
 /// from the root (the same host). Anything else (a relative path, another
@@ -174,6 +196,25 @@ mod tests {
         assert_eq!(of(here, here), Ok(Origin::Device));
         assert_eq!(of("file:///home/x/manifest.toml", "file:///home/x/manifest.toml"), Ok(Origin::Device));
         assert!(Origin::Device.allows("https://raw.githubusercontent.com/x").is_err());
+    }
+
+    /// "Another list…" and `edit_config` keep an address the list can be read
+    /// from once trusted, and nothing else: the repository's own, or nothing,
+    /// takes the key out (Sioul's list again); plain `http`, a user, another
+    /// port or a relative path is refused in the window's words.
+    #[test]
+    fn another_list_s_address_is_kept_only_when_it_can_be_read() {
+        let tr = crate::i18n::Translator::new("en");
+        let here = if cfg!(windows) { r"C:\x\trial\manifest.toml" } else { "/home/x/trial/manifest.toml" };
+        assert_eq!(main_address(&format!(" {here} "), &tr).as_deref(), Ok(here));
+        assert_eq!(main_address("file:///home/x/manifest.toml", &tr).as_deref(), Ok("file:///home/x/manifest.toml"));
+        assert_eq!(main_address("https://lists.example.org/manifest.toml", &tr).as_deref(), Ok("https://lists.example.org/manifest.toml"));
+        assert_eq!(main_address("", &tr).as_deref(), Ok(""), "nothing: Sioul's list");
+        assert_eq!(main_address(&format!(" {EXTENSIONS_MANIFEST}"), &tr).as_deref(), Ok(""), "the repository's own: Sioul's list");
+        let refused = tr.text("extensions-list-refused-address", None);
+        for wrong in ["http://lists.example.org/manifest.toml", "https://me@lists.example.org/m.toml", "https://lists.example.org:8443/m.toml", "trial/manifest.toml", "file://"] {
+            assert_eq!(main_address(wrong, &tr), Err(refused.clone()), "{wrong}");
+        }
     }
 
     #[test]

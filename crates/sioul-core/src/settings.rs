@@ -1877,6 +1877,15 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or("en"));
             set_value(config_path, key, &SettingValue::Text(crate::mapsearch::checked(text, &tr)?))
         }
+        // Where this device reads the extensions' list (Settings ▸ Extensions, `edit_config`): an
+        // https address or a file on this device, kept; nothing or the repository's own takes the key
+        // out, Sioul's list again; anything else refused (`origin::main_address`). Nothing is read
+        // from a new address before the person trusts it on the page.
+        "extensions.manifest" => {
+            let SettingValue::Text(typed) = value else { return Err(format!("{key}: an address expected")) };
+            let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or("en"));
+            set_value(config_path, key, &SettingValue::Text(crate::extensions::origin::main_address(typed, &tr)?))
+        }
         // A preset of the lists' rows: its five settings at once, nothing stored for it (`config::Rows`).
         "rows.preset" => {
             let SettingValue::Text(name) = value else { return Err(format!("{key}: sober or detailed expected")) };
@@ -2215,6 +2224,34 @@ mod tests {
         let file = std::env::temp_dir().join(format!("sioul-agenda-between-{}.toml", std::process::id()));
         apply(&file, &config, "agenda.between", &SettingValue::Int(30)).unwrap();
         assert_eq!(Config::load(&file).unwrap().agenda.between(), 30);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    /// The extensions' list read on this device (Settings ▸ Extensions:
+    /// "Another list…", "Back to Sioul's list"; `edit_config`): a file on this
+    /// device or an https address is written as typed, trimmed; nothing takes
+    /// the key out and Sioul's list is read again; plain http or a relative
+    /// path is refused in the window's words, the file as it was.
+    #[test]
+    fn the_extensions_list_is_set_from_the_window_and_taken_back() {
+        let config = Config::default();
+        let file = std::env::temp_dir().join(format!("sioul-extensions-list-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let read = || Config::load(&file).unwrap().extensions;
+        let trial = if cfg!(windows) { r"C:\trial\manifest.toml" } else { "/srv/trial/manifest.toml" };
+        change(&file, "extensions.manifest", None, &SettingValue::Text(format!(" {trial} "))).unwrap();
+        assert_eq!(read().manifest.as_deref(), Some(trial));
+        assert_eq!(read().manifest_address(), trial);
+        let refused = change(&file, "extensions.manifest", None, &SettingValue::Text("http://lists.example.org/manifest.toml".into())).unwrap_err();
+        assert_eq!(refused, Translator::new("en").text("extensions-list-refused-address", None));
+        assert_eq!(read().manifest.as_deref(), Some(trial), "refused: the file as it was");
+        change(&file, "extensions.manifest", None, &SettingValue::Text(String::new())).unwrap();
+        assert_eq!(read().manifest, None, "taken out");
+        assert_eq!(read().manifest_address(), crate::config::EXTENSIONS_MANIFEST, "Sioul's list again");
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("manifest"));
+        apply(&file, &config, "extensions.manifest", &SettingValue::Text("https://lists.example.org/manifest.toml".into())).unwrap();
+        apply(&file, &config, "extensions.manifest", &SettingValue::Text(crate::config::EXTENSIONS_MANIFEST.into())).unwrap();
+        assert_eq!(read().manifest, None, "the repository's own address is Sioul's list: the key taken out");
         let _ = std::fs::remove_file(&file);
     }
 

@@ -4726,6 +4726,23 @@ extensions-list-origin = The list of extensions was not read: its address sent S
 extensions-trust-ask = This device is set to read the list of extensions from { $address }, not from Sioul's repository. Nothing is taken from there until you trust it: whoever controls that address decides which extensions are offered here, and their files.
 extensions-trust = Trust this address
 extensions-trust-not-kept = The address could not be noted as trusted on this device. Nothing was read from it.
+# Which list this device reads (Settings ▸ Extensions): another than Sioul's said by its address, a path by its file and its folder; back to Sioul's; another one set, then trusted.
+extensions-list-read-from = List read: { $address }
+extensions-list-read-file = List read: { $file }, in { $folder }
+extensions-back = Back to Sioul's list
+extensions-back-done = This device reads Sioul's list of extensions again.
+extensions-another = Another list…
+extensions-another-address = Address of the list, or the whole path of a file
+extensions-another-use = Use this list
+extensions-another-set = This device will read the list of extensions from { $address } once you trust it.
+extensions-list-refused-address = A list of extensions is read from an https address, or from a file on this device given by its whole path.
+# Why the list could not be read, in plain words: never an error code.
+extensions-list-missing = The list of extensions could not be read: there is no file { $file } in { $folder }.
+extensions-list-file-unread = The list of extensions could not be read: the file { $file } in { $folder } could not be opened.
+extensions-list-not-there = The list of extensions could not be read: { $host } has no list at this address.
+extensions-list-refused = The list of extensions could not be read: { $host } refused to give it.
+extensions-list-unreached = The list of extensions could not be read: { $host } could not be reached.
+extensions-list-garbled = The list of extensions could not be read: what it holds is not a list Sioul can read.
 # Private lists (docs/extensions.md, "Private lists"): lists of extensions beside Sioul's public list, each trusted on this device.
 extensions-private-title = Private lists
 extensions-private-add = Add a private list…

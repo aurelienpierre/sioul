@@ -5727,7 +5727,10 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         ("papers.folder" | "letters.folder", config::SettingValue::Text(folder)) => crate::storage::change_folder(qt, shared, &order.key, &folder),
         // The notes folder: once the lists moved, never in or around their folders (`storage::check_notes_folder`).
         ("case_store", config::SettingValue::Text(folder)) => crate::storage::check_notes_folder(&folder).and_then(|()| sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &config::SettingValue::Text(folder))),
-        (_, v) => sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &v),
+        // Where this device reads the extensions' list (Settings ▸ Extensions: « Back to Sioul's list »,
+        // « Another list… »): written here, said with Undo, the list read again (`extensions::set_list`).
+        (crate::extensions::LIST_KEY, config::SettingValue::Text(typed)) => crate::extensions::set_list(qt, shared, &typed),
+        (_, v) =>sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &v),
     };
     if let Err(problem) = result {
         tell(qt, shared, problem.clone());

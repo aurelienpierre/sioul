@@ -1880,6 +1880,43 @@ fn an_agent_changes_a_server_and_the_password_waits_for_the_person() {
     let _ = sioul_sync::bound::forget_in(&sioul_sync::bound::path(), "kim@example.org on imap.example.org");
 }
 
+/// Where this device reads the extensions' list (`extensions.manifest`, this
+/// device's own setting: it never travels) is read and written through
+/// `edit_config` (every field through MCP, 12 December 2026), as Settings ▸
+/// Extensions writes it: a file on this device or an https address kept,
+/// said with Undo; null back to Sioul's list; plain http refused in the
+/// window's words, nothing changed. Setting it reads nothing: the list is
+/// read from there once the person trusted it on the page.
+#[test]
+fn the_extensions_list_s_address_is_read_and_written_through_mcp() {
+    use super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-extensions-list.toml");
+    std::fs::write(&path, "language = \"en\"\n\n[mcp]\nopen_unsaid = true\n").unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let set = |ask: Value| sections::set_in(&s, &path, &super::tools::Args::of(ask.as_object().unwrap()));
+    let read = || sections::read_in(&s, &path, &super::tools::Args::of(json!({ "key": "extensions.manifest" }).as_object().unwrap())).unwrap().data["values"].clone();
+    assert_eq!(read(), Value::Null, "unset: Sioul's list");
+    let trial = home.root.join("trial/manifest.toml").display().to_string();
+    let answer = set(json!({ "key": "extensions.manifest", "value": format!(" {trial} ") })).unwrap();
+    assert_eq!(answer.data["updated"], true, "{}", answer.data);
+    assert_eq!(read(), json!(trial), "kept trimmed");
+    assert_eq!(sioul_core::config::Config::load(&path).unwrap().extensions.manifest_address(), trial);
+    assert!(said_about("“extensions.manifest”").put_back(), "Undo puts it back");
+    assert_eq!(read(), Value::Null);
+    set(json!({ "key": "extensions.manifest", "value": "https://lists.example.org/sioul/manifest.toml" })).unwrap();
+    assert_eq!(read(), json!("https://lists.example.org/sioul/manifest.toml"));
+    let before = std::fs::read_to_string(&path).unwrap();
+    let refused = set(json!({ "key": "extensions.manifest", "value": "http://lists.example.org/manifest.toml" })).unwrap_err();
+    assert!(refused.contains(&sioul_core::i18n::Translator::new("en").text("extensions-list-refused-address", None)) && refused.contains("Nothing was changed"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused: nothing changed");
+    set(json!({ "key": "extensions.manifest", "value": null })).unwrap();
+    assert_eq!(read(), Value::Null, "null: Sioul's list again");
+    assert_eq!(sioul_core::config::Config::load(&path).unwrap().extensions.manifest_address(), sioul_core::config::EXTENSIONS_MANIFEST);
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Each mail account's fields for forged mail are read and changed through
 /// `edit_config` (the standing rule of 12 December 2026; review of the
 /// second build, SF8), as every key of an account is since step 6: listed

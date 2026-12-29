@@ -4754,6 +4754,23 @@ extensions-list-origin = La liste des extensions n’a pas été lue : son adr
 extensions-trust-ask = Cet appareil est réglé pour lire la liste des extensions à { $address }, et non dans le dépôt de Sioul. Rien n’en est pris tant que vous ne lui faites pas confiance : qui contrôle cette adresse décide des extensions proposées ici, et de leurs fichiers.
 extensions-trust = Faire confiance à cette adresse
 extensions-trust-not-kept = L’adresse n’a pas pu être notée comme sûre sur cet appareil. Rien n’y a été lu.
+# Which list this device reads (Settings ▸ Extensions): another than Sioul's said by its address, a path by its file and its folder; back to Sioul's; another one set, then trusted.
+extensions-list-read-from = Liste lue : { $address }
+extensions-list-read-file = Liste lue : { $file }, dans { $folder }
+extensions-back = Revenir à la liste de Sioul
+extensions-back-done = Cet appareil lit de nouveau la liste des extensions de Sioul.
+extensions-another = Une autre liste…
+extensions-another-address = Adresse de la liste, ou chemin complet d’un fichier
+extensions-another-use = Utiliser cette liste
+extensions-another-set = Cet appareil lira la liste des extensions à { $address } une fois que vous lui aurez fait confiance.
+extensions-list-refused-address = Une liste d’extensions se lit à une adresse https, ou dans un fichier de cet appareil donné par son chemin complet.
+# Why the list could not be read, in plain words: never an error code.
+extensions-list-missing = La liste des extensions n’a pas pu être lue : il n’y a pas de fichier { $file } dans { $folder }.
+extensions-list-file-unread = La liste des extensions n’a pas pu être lue : le fichier { $file } de { $folder } n’a pas pu être ouvert.
+extensions-list-not-there = La liste des extensions n’a pas pu être lue : { $host } n’a pas de liste à cette adresse.
+extensions-list-refused = La liste des extensions n’a pas pu être lue : { $host } a refusé de la donner.
+extensions-list-unreached = La liste des extensions n’a pas pu être lue : { $host } n’a pas pu être joint.
+extensions-list-garbled = La liste des extensions n’a pas pu être lue : son contenu n’est pas une liste que Sioul sait lire.
 # Listes privées (docs/extensions.md, « Private lists ») : des listes d’extensions à côté de la liste publique de Sioul, chacune approuvée sur cet appareil.
 extensions-private-title = Listes privées
 extensions-private-add = Ajouter une liste privée…

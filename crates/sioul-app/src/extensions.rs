@@ -77,6 +77,8 @@ struct Listed {
     address: String,
     manifest: Option<Manifest>,
     problem: Option<String>,
+    /// The address is a file on this device that was not there when it was read (`list_why`).
+    missing: bool,
 }
 
 static LISTED: Mutex<Option<Listed>> = Mutex::new(None);
@@ -1274,6 +1276,74 @@ fn list_problem(detail: &str) -> &'static str {
     }
 }
 
+/// Why the list at `address` was not read, in one of Sioul's sentences that
+/// names what it read and why, never an error code nor the English detail
+/// (`detail`, for the terminal): an address not trusted, one that sent Sioul
+/// elsewhere, or an older list, as `list_problem` says; a file on this device
+/// that is not there (`missing`, looked at when the read failed) or that does
+/// not open, by its file and its folder; a host that has no list there (404,
+/// 410), refuses it (any other answer) or cannot be reached; and what was read
+/// but is no list Sioul reads. Anything else: "could not be read".
+fn list_why(detail: &str, address: &str, missing: bool) -> String {
+    let key = list_problem(detail);
+    if key != "extensions-list-unread" {
+        return say(key, &[]);
+    }
+    // What came is no list (its text, its form, its size): the same words for a file and a site.
+    if ["the manifest does not read", "the manifest is not UTF-8", "a manifest of form"].iter().any(|start| detail.starts_with(start)) || detail.contains(": larger than ") {
+        return say("extensions-list-garbled", &[]);
+    }
+    if let Some(path) = local_file(address) {
+        let (file, folder) = file_and_folder(&path);
+        return say(if missing { "extensions-list-missing" } else { "extensions-list-file-unread" }, &[("file", file), ("folder", folder)]);
+    }
+    let Some(host) = origin::https_host(address.trim()) else { return say(key, &[]) };
+    match detail.split_once(": the server answered ").map(|(_, status)| status.split(' ').next().unwrap_or_default()) {
+        Some("404" | "410") => say("extensions-list-not-there", &[("host", host)]),
+        Some(_) => say("extensions-list-refused", &[("host", host)]),
+        // No answer at all: the name not found, no connection, a certificate refused, no time left.
+        None => say("extensions-list-unreached", &[("host", host)]),
+    }
+}
+
+/// The file a list's address names on this device (a path, or `file://`), as
+/// `sioul_sync::extensions` reads it; none for a web address.
+fn local_file(address: &str) -> Option<std::path::PathBuf> {
+    let address = address.trim();
+    if !origin::is_local(address) {
+        return None;
+    }
+    Some(std::path::PathBuf::from(address.strip_prefix("file://").unwrap_or(address)))
+}
+
+/// A path as the page names it: its file's name, and the folder it is in.
+fn file_and_folder(path: &std::path::Path) -> (String, String) {
+    let file = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| path.display().to_string());
+    let folder = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
+    (file, folder)
+}
+
+/// Which list this device reads, when it is not Sioul's own: « List read: … »,
+/// an `https` address as it is, a file by its name and its folder.
+fn list_read_line(address: &str) -> String {
+    match local_file(address) {
+        Some(path) => {
+            let (file, folder) = file_and_folder(&path);
+            say("extensions-list-read-file", &[("file", file), ("folder", folder)])
+        }
+        None => say("extensions-list-read-from", &[("address", address.trim().to_string())]),
+    }
+}
+
+/// Where this device reads its list (`[extensions] manifest`, the repository's
+/// when unset) and whether it is Sioul's own; then whether it is another
+/// address not trusted here yet (`trusted`, `State::source`): asked once at the
+/// page's head, nothing read from it before (`trust_source`).
+fn main_list(set: &str, trusted: &str) -> (bool, bool) {
+    let own = origin::is_repository(set);
+    (own, !own && set.trim() != trusted.trim())
+}
+
 /// The page's view: the offers of the manifest last read, then those this
 /// device has that it no longer lists; where the list is read and how it went.
 fn page_json() -> String {
@@ -1319,10 +1389,11 @@ fn page_json() -> String {
     for installed in state.extensions.iter().filter(|i| !seen.contains(&i.offer.id) && !i.leaving) {
         offers.push(from(offer_json(&installed.offer, Some(installed), running.contains(&installed.offer.id), &calendars, &books, &lists, &cards), &installed.list));
     }
-    let address = listed.map(|l| l.address.clone()).unwrap_or_else(|| load_config().extensions.manifest_address().to_string());
     // An address other than the repository's, set on this device and not yet trusted here: asked once.
     let set = load_config().extensions.manifest_address().trim().to_string();
-    let untrusted = !origin::is_repository(&set) && set != state.source.trim();
+    let (own, untrusted) = main_list(&set, &state.source);
+    // How the last reading of the address set now went: one of another address (just changed) says nothing.
+    let problem = listed.filter(|l| l.address.trim() == set).and_then(|l| l.problem.as_deref().map(|p| list_why(p, &l.address, l.missing))).unwrap_or_default();
     // The updates offered here, for "Update all" (two at least), and what those that ask for more ask.
     let manifest = listed.and_then(|l| l.manifest.as_ref());
     let private_offer = |i: &Installed| private.iter().find(|(list, _)| *list == i.list).and_then(|(_, offers)| offers.iter().find(|o| o.id == i.offer.id));
@@ -1330,14 +1401,18 @@ fn page_json() -> String {
     let asks: Vec<String> = offers.iter().filter(|o| o["waiting"].as_str().is_some_and(|w| !w.is_empty())).map(|o| format!("{}: {}", o["name"].as_str().unwrap_or(""), o["waiting"].as_str().unwrap_or(""))).collect();
     json!({
         "reading": READING.lock().map(|r| *r).unwrap_or(false),
-        "where": say("extensions-where", &[("address", address)]),
+        // Sioul's own list: where it is read, at the page's foot; another one: which, at its head,
+        // with « Back to Sioul's list » (once trusted; before, the question names it).
+        "where": if own { say("extensions-where", &[("address", set.clone())]) } else { String::new() },
+        "own": own,
+        "listRead": if own || untrusted { String::new() } else { list_read_line(&set) },
         "trust": if untrusted { say("extensions-trust-ask", &[("address", set.clone())]) } else { String::new() },
         "trustAddress": if untrusted { set } else { String::new() },
         "list": list_line(&state),
         "updates": updates.len(),
         "updateAll": say("extensions-update-all", &[("count", updates.len().to_string())]),
         "asks": asks,
-        "problem": listed.and_then(|l| l.problem.as_deref()).map(|p| say(list_problem(p), &[])).unwrap_or_default(),
+        "problem": problem,
         "offers": offers,
         "calendars": calendars.choices,
         "books": books.choices,
@@ -1847,12 +1922,44 @@ pub(crate) fn trust_source(qt: &QtThread, shown: &str) {
     read_list(Some(qt.clone()), true);
 }
 
+/// Where this device reads the extensions' list (`[extensions] manifest`):
+/// the key the page's « Back to Sioul's list » and « Another list… » write.
+pub(crate) const LIST_KEY: &str = "extensions.manifest";
+
+/// « Back to Sioul's list » (`typed` empty) or « Another list… » (Settings ▸
+/// Extensions), on the settings' writer's thread (`backend::write_setting`),
+/// never the window's: `typed` written as this device's `[extensions]
+/// manifest` by the settings' own writer (`settings::change`, which keeps an
+/// address the list can be read from, takes the key out for nothing or the
+/// repository's own address, and refuses anything else in the window's
+/// words); said with Undo, which writes the address of before again; then the
+/// list read at once from where it is set now: Sioul's list, or, for another
+/// address not trusted yet, nothing until the person trusts it on the page
+/// (`trust_source`).
+pub(crate) fn set_list(qt: &QtThread, shared: &std::sync::Arc<crate::backend::Shared>, typed: &str) -> Result<(), String> {
+    let set_now = || load_config().extensions.manifest.map(|m| m.trim().to_string()).unwrap_or_default();
+    let before = set_now();
+    sioul_core::settings::change(&crate::backend::config_path(), LIST_KEY, None, &sioul_core::config::SettingValue::Text(typed.to_string()))?;
+    let after = set_now();
+    if after != before {
+        let line = if after.is_empty() { say("extensions-back-done", &[]) } else { say("extensions-another-set", &[("address", after)]) };
+        crate::mail::offer_back(qt, shared, line, move |qt, _| {
+            let back = sioul_core::settings::change(&crate::backend::config_path(), LIST_KEY, None, &sioul_core::config::SettingValue::Text(before.clone()));
+            read_list(Some(qt.clone()), false);
+            back.err().unwrap_or_default()
+        });
+    }
+    read_list(Some(qt.clone()), false);
+    Ok(())
+}
+
 /// What reading the manifest found, in one sentence (`read_again`): its
 /// number, then what changed here (extensions updated, updates waiting for
-/// the person's yes), or why it was not read.
-fn read_line(read: &Result<(u64, Applied), String>) -> String {
+/// the person's yes), or why it was not read (`list_why`, for the list at
+/// `address`, a file there `missing` or not).
+fn read_line(read: &Result<(u64, Applied), String>, address: &str, missing: bool) -> String {
     match read {
-        Err(problem) => say(list_problem(problem), &[]),
+        Err(problem) => list_why(problem, address, missing),
         Ok((serial, applied)) => {
             let taken = (applied.taken > 0).then(|| say("extensions-list-taken", &[("count", applied.taken.to_string())]));
             let waiting = (applied.waiting > 0).then(|| say("extensions-list-waiting", &[("count", applied.waiting.to_string())]));
@@ -1905,8 +2012,11 @@ fn listed_now(qt: Option<&QtThread>, said: bool) {
         let address = load_config().extensions.manifest_address().to_string();
         let trusted = state::load(&state::path()).source;
         let read = store::read_manifest(&address, &trusted).and_then(|manifest| apply(&manifest, &address).map(|applied| (manifest, applied)));
+        // A file on this device that did not read: whether it is there at all, for the page's words.
+        use crate::files::Probe as _;
+        let missing = read.is_err() && local_file(&address).is_some_and(|path| !path.present());
         if said && let Some(qt) = &qt {
-            crate::backend::set_status(qt, read_line(&read.as_ref().map(|(m, a)| (m.serial, *a)).map_err(String::clone)));
+            crate::backend::set_status(qt, read_line(&read.as_ref().map(|(m, a)| (m.serial, *a)).map_err(String::clone), &address, missing));
         }
         let (manifest, problem) = match read.map(|(manifest, _)| manifest) {
             Ok(manifest) => {
@@ -1924,7 +2034,7 @@ fn listed_now(qt: Option<&QtThread>, said: bool) {
         if let Ok(mut listed) = LISTED.lock() {
             let kept = listed.take().and_then(|l| l.manifest);
             // A list that did not read leaves the last one shown, with why.
-            *listed = Some(Listed { address, manifest: manifest.or(kept), problem });
+            *listed = Some(Listed { address, manifest: manifest.or(kept), problem, missing });
         }
         // Then each private list trusted here, apart (its own origin, its own serial).
         read_private_lists();
@@ -1984,7 +2094,7 @@ fn read_private_lists() {
             {
                 earlier.extend(kept.offers.iter().map(|o| (o.id.clone(), address.clone())));
             }
-            private.insert(address.clone(), Listed { address: address.clone(), manifest: manifest.or(kept), problem });
+            private.insert(address.clone(), Listed { address: address.clone(), manifest: manifest.or(kept), problem, missing: false });
         }
     }
 }
@@ -4747,11 +4857,11 @@ mod tests {
         state.accept(floor, "abc").unwrap();
         state.checked = 1_795_000_000;
         assert_eq!(list_line(&state), say("extensions-list-in-use", &[("serial", floor.to_string()), ("when", when(1_795_000_000))]));
-        let nothing = read_line(&Ok((2, Applied::default())));
+        let nothing = read_line(&Ok((2, Applied::default())), "", false);
         assert_eq!(nothing, say("extensions-list-read", &[("serial", "2".into()), ("what", say("extensions-list-nothing", &[]))]));
-        let both = read_line(&Ok((3, Applied { taken: 1, waiting: 2 })));
+        let both = read_line(&Ok((3, Applied { taken: 1, waiting: 2 })), "", false);
         assert!(both.contains(&say("extensions-list-taken", &[("count", "1".into())])) && both.contains(&say("extensions-list-waiting", &[("count", "2".into())])), "{both}");
-        assert_eq!(read_line(&Err(origin::Refusal::Elsewhere("example.org".into()).to_string())), say("extensions-list-origin", &[]));
+        assert_eq!(read_line(&Err(origin::Refusal::Elsewhere("example.org".into()).to_string()), "https://lists.example.org/manifest.toml", false), say("extensions-list-origin", &[]));
         for lang in ["en", "fr"] {
             let words = sioul_core::i18n::Translator::new(lang);
             for key in ["extension-version-runs", "extension-version-offered", "extension-version-new", "extension-update", "extension-update-failed", "extensions-list-in-use", "extensions-list-none", "extensions-read-list", "extensions-list-read", "extensions-list-nothing", "extensions-list-taken", "extensions-list-waiting", "extensions-list-both", "extensions-update-all", "extensions-update-all-title", "extensions-update-all-asks", "extensions-update-all-now", "extensions-updated-all", "extensions-list-untrusted", "extensions-list-origin", "extensions-trust-ask", "extensions-trust", "extensions-trust-not-kept"] {
@@ -4788,6 +4898,93 @@ mod tests {
         assert_eq!(list_problem("an older manifest (serial 3, 5 at least)"), "extensions-list-older");
         assert_eq!(list_problem("another manifest under serial 5"), "extensions-list-older");
         assert_eq!(list_problem("https://example.org/manifest.toml: the server answered 404"), "extensions-list-unread");
+    }
+
+    /// Her report of 29 December 2026: a trial's list in a folder that was
+    /// emptied said only "could not be read". The page now says which list it
+    /// reads when it is not Sioul's (a file by its name and its folder), and
+    /// why it could not be read: the file is not there, a host has no list
+    /// there, refuses it, cannot be reached, or what came is no list; never
+    /// an error code. A missing file is read here as Sioul reads it.
+    #[test]
+    fn a_list_that_does_not_read_says_which_and_why() {
+        let folder = std::env::temp_dir().join(format!("sioul-r7-trial-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let file = folder.join("manifest.toml");
+        let address = file.display().to_string();
+        let names = vec![("file", "manifest.toml".to_string()), ("folder", folder.display().to_string())];
+        // Trusted, and not there: said by its file and its folder.
+        let detail = store::read_manifest(&address, &address).unwrap_err();
+        assert_eq!(list_why(&detail, &address, true), say("extensions-list-missing", &names));
+        assert_eq!(read_line(&Err(detail.clone()), &address, true), say("extensions-list-missing", &names), "the status line says the same");
+        // There, and not a list.
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&file, "not [ a list").unwrap();
+        let detail = store::read_manifest(&address, &address).unwrap_err();
+        assert_eq!(list_why(&detail, &address, false), say("extensions-list-garbled", &[]));
+        // There, and not readable as a file.
+        assert_eq!(list_why(&format!("{address}: permission denied"), &address, false), say("extensions-list-file-unread", &names));
+        // Not trusted yet: the question at the page's head, nothing read.
+        assert_eq!(list_why(&store::read_manifest(&address, "").unwrap_err(), &address, false), say("extensions-list-untrusted", &[]));
+        // A site: no list there, a refusal, no answer; the host named, never the status.
+        let site = "https://lists.example.org/sioul/manifest.toml";
+        let host = vec![("host", "lists.example.org".to_string())];
+        for (detail, key) in [(format!("{site}: the server answered 404"), "extensions-list-not-there"), (format!("{site}: the server answered 410"), "extensions-list-not-there"), (format!("{site}: the server answered 503"), "extensions-list-refused"), (format!("{site}: the server answered 302 without saying where"), "extensions-list-refused"), (format!("{site}: io: Connection refused"), "extensions-list-unreached")] {
+            let said = list_why(&detail, site, false);
+            assert_eq!(said, say(key, &host), "{detail}");
+            assert!(!said.contains("404") && !said.contains("503") && !said.contains("io:"), "{said}");
+        }
+        assert_eq!(list_why("an older manifest (serial 3, 5 at least)", site, false), say("extensions-list-older", &[]));
+        // Which list is read, when it is not Sioul's.
+        assert_eq!(list_read_line(&address), say("extensions-list-read-file", &names));
+        assert_eq!(list_read_line(&format!("file://{address}")), say("extensions-list-read-file", &names));
+        assert_eq!(list_read_line(site), say("extensions-list-read-from", &[("address", site.to_string())]));
+        let _ = std::fs::remove_dir_all(&folder);
+        for lang in ["en", "fr"] {
+            let words = sioul_core::i18n::Translator::new(lang);
+            for key in ["extensions-list-read-from", "extensions-list-read-file", "extensions-back", "extensions-back-done", "extensions-another", "extensions-another-address", "extensions-another-use", "extensions-another-set", "extensions-list-refused-address", "extensions-list-missing", "extensions-list-file-unread", "extensions-list-not-there", "extensions-list-refused", "extensions-list-unreached", "extensions-list-garbled"] {
+                assert!(words.own(key).is_some_and(|l| !l.is_empty()), "{key} in {lang}");
+            }
+        }
+    }
+
+    /// « Back to Sioul's list » takes the address out of this device's
+    /// settings, and Sioul's list is the one read, with nothing to trust;
+    /// another address set (« Another list… », or by hand, or by an agent) is
+    /// asked at the page's head before anything is read from it, then read
+    /// once trusted.
+    #[test]
+    fn back_to_sioul_s_list_and_another_list_asked_first() {
+        let file = std::env::temp_dir().join(format!("sioul-r7-list-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let set = || sioul_core::config::Config::load(&file).unwrap().extensions.manifest_address().to_string();
+        let write = |typed: &str| sioul_core::settings::change(&file, LIST_KEY, None, &sioul_core::config::SettingValue::Text(typed.to_string()));
+        let trial = "https://lists.example.org/trial/manifest.toml";
+        write(trial).unwrap();
+        assert_eq!(main_list(&set(), ""), (false, true), "set, not trusted: asked first");
+        assert_eq!(store::read_manifest(&set(), "").unwrap_err(), origin::Refusal::NotTrusted.to_string(), "nothing read before the trust");
+        assert_eq!(main_list(&set(), trial), (false, false), "trusted: read, and « List read » says which");
+        write("").unwrap();
+        assert_eq!(set(), sioul_core::config::EXTENSIONS_MANIFEST, "back: Sioul's list");
+        assert_eq!(main_list(&set(), trial), (true, false), "Sioul's own: nothing to trust, nothing to go back from");
+        assert!(write("http://lists.example.org/manifest.toml").is_err(), "refused before anything is written");
+        assert_eq!(set(), sioul_core::config::EXTENSIONS_MANIFEST);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    /// « Back to Sioul's list » and « Another list… » are written by the
+    /// settings' writer (`write_setting`), never on the window's thread, said
+    /// with Undo, and the list read again from where it is set.
+    #[test]
+    fn the_list_s_address_is_written_by_the_settings_writer_with_undo() {
+        let backend = include_str!("backend.rs");
+        let written = backend.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(written.contains("(crate::extensions::LIST_KEY, config::SettingValue::Text(typed)) => crate::extensions::set_list(qt, shared, &typed),"), "on the settings' writer");
+        let source = include_str!("extensions.rs");
+        let set = source.split("pub(crate) fn set_list(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(set.contains("sioul_core::settings::change(") && set.contains("crate::mail::offer_back(") && set.contains("read_list(Some("), "{set}");
+        let qml = include_str!("../qml/ExtensionsTab.qml");
+        assert!(qml.contains("setSetting(\"extensions.manifest\", JSON.stringify(\"\"))") && qml.contains("setSetting(\"extensions.manifest\", JSON.stringify(anotherAddress.text.trim()))"), "the page asks the settings' writer");
     }
 
     /// R5: a run whose thread panics is not left "running".

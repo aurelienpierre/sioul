@@ -154,6 +154,13 @@ Item {
         function extensionAccount(id, moneySet, choice) {
             mock.asked = mock.asked.concat(["account " + id + " " + moneySet + " " + choice])
         }
+        // Where the list is read (« Back to Sioul's list », « Another list… »): asked of the
+        // settings' writer, which says later what it wrote, or why not (`settingWritten`).
+        signal settingWritten(string key, string problem)
+        function setSetting(key, value) {
+            mock.asked = mock.asked.concat(["set " + key + " " + value])
+            return ""
+        }
     }
 
     function offer(changes) {
@@ -170,7 +177,8 @@ Item {
 
     function view(offers, more) {
         const extra = more || {}
-        return JSON.stringify({ reading: false, where: "From example.org.", problem: "", offers: offers,
+        return JSON.stringify({ reading: false, where: extra.own === false ? "" : "From example.org.", problem: extra.problem || "", offers: offers,
+            own: extra.own !== false, listRead: extra.listRead || "",
             list: extra.list || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", private: extra.private || { trusted: [], asked: [], preview: null }, updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
             calendars: extra.calendars || [{ choice: "new:cloud", label: "A new calendar on cloud.example.org" }, { choice: "new:local", label: "A new calendar on this device" }, { choice: "place:local/kids", label: "Kids · this computer" }],
             books: [{ choice: "new:cloud", label: "A new address book on cloud.example.org" }, { choice: "place:cloud/clients", label: "Clients · example.org" }, { choice: "new:local", label: "A new address book on this device" }],
@@ -816,6 +824,60 @@ Item {
             compare(mock.asked.length, 0, "nothing trusted before the press")
             trust.clicked()
             compare(mock.asked[mock.asked.length - 1], "trust https://lists.example.org/manifest.toml")
+        }
+
+        // Her report of 29 December 2026: a trial's list whose file is gone. Which list is read
+        // and why it could not be, said at the page's head; « Back to Sioul's list » asks the
+        // settings' writer to take the address out; Sioul's list read, nothing to go back from.
+        function test_a_missing_file_is_said_and_back_brings_sioul_s_list() {
+            const missing = "The list of extensions could not be read: there is no file manifest.toml in /srv/trial."
+            mock.extensions = view([], { own: false, listRead: "List read: manifest.toml, in /srv/trial", problem: missing })
+            mock.asked = []
+            const tab = createTemporaryObject(tabComponent, root)
+            waitForRendering(tab)
+            compare(find(tab, "extensionsProblem").text, missing)
+            compare(find(tab, "extensionsListRead").text, "List read: manifest.toml, in /srv/trial")
+            verify(!find(tab, "extensionsTrustSource").visible, "trusted already: nothing to ask")
+            const back = find(tab, "extensionsBack")
+            verify(back.visible)
+            back.clicked()
+            compare(mock.asked[mock.asked.length - 1], "set extensions.manifest \"\"")
+            mock.extensions = view([], {})
+            waitForRendering(tab)
+            verify(!find(tab, "extensionsBack").visible && !find(tab, "extensionsListRead").visible, "Sioul's own list")
+            verify(!find(tab, "extensionsProblem").visible)
+        }
+
+        // « Another list… »: an address typed, written by the settings' writer, never trusted nor
+        // read by the press; refused, said under its field, which stays; written, the question
+        // at the page's head first, then Trust.
+        function test_another_list_is_set_then_asked_before_it_is_read() {
+            const tab = make([])
+            verify(!find(tab, "extensionsBack").visible, "Sioul's own list: nothing to go back from")
+            verify(!find(tab, "extensionsAnotherForm").visible)
+            find(tab, "extensionsAnother").clicked()
+            verify(find(tab, "extensionsAnotherForm").visible && !find(tab, "extensionsAnother").visible)
+            const field = find(tab, "extensionsAnotherAddress")
+            const use = find(tab, "extensionsAnotherUse")
+            verify(!use.enabled, "nothing typed")
+            const trial = "https://lists.example.org/trial/manifest.toml"
+            field.text = "  " + trial + " "
+            verify(use.enabled)
+            use.clicked()
+            compare(mock.asked[mock.asked.length - 1], "set extensions.manifest \"" + trial + "\"")
+            compare(mock.asked.filter(a => a.indexOf("trust") === 0 || a === "read list").length, 0, "nothing trusted, nothing read by the press")
+            mock.settingWritten("extensions.manifest", "A list of extensions is read from an https address.")
+            compare(find(tab, "extensionsAnotherRefused").text, "A list of extensions is read from an https address.")
+            verify(find(tab, "extensionsAnotherForm").visible, "refused: the field stays, to correct")
+            mock.settingWritten("extensions.manifest", "")
+            verify(!find(tab, "extensionsAnotherForm").visible && find(tab, "extensionsAnother").visible, "written: the form closes")
+            compare(field.text, "")
+            mock.extensions = view([], { own: false, trust: "This device is set to read the list from " + trial + ".", trustAddress: trial })
+            waitForRendering(tab)
+            verify(!find(tab, "extensionsListRead").visible, "nothing read yet: the question names it")
+            verify(find(tab, "extensionsTrustSource").visible && find(tab, "extensionsBack").visible)
+            find(tab, "extensionsTrustSource").clicked()
+            compare(mock.asked[mock.asked.length - 1], "trust " + trial)
         }
 
         function test_versions_an_update_and_the_list_read_again() {

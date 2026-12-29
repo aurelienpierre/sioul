@@ -16,8 +16,14 @@
 // yours they go into or "Not brought" (`extensionList`), Disable, Remove (which asks whether to take its lessons out of your
 // calendars, and says its contacts stay), and the yes an update asks when it
 // wants more.
-// At its foot, the list in use (its number, when it was read, its signature
-// checked), where it is read from, and Read the list again; Update all when
+// At its head, when this device reads another list than Sioul's: which (a file
+// by its name and its folder), why it could not be read, the question asked
+// once before anything is read from an address set here, and Back to Sioul's
+// list (the address taken out by the settings' writer, with Undo). At its
+// foot, the list in use (its number, when it was read, its origin checked),
+// where Sioul's own is read from, Read the list again, and Another list… (an
+// address or a file's whole path, written by the settings' writer, then the
+// question at the head before anything is read); Update all when
 // several updates wait, one question first when some ask for more. Under it,
 // the private lists trusted on this device, each with Forget this list, and
 // Add a private list… (an address pasted, read for a look, then trusted).
@@ -64,6 +70,17 @@ Item {
     readonly property var privateLists: tab.view.private || ({ trusted: [], asked: [], preview: null })
     property bool pasting: false
     property string forgetting: ""
+    // « Another list… » open, and why the address typed was refused (the settings' writer's words).
+    property bool choosingList: false
+    property string listRefused: ""
+
+    // The address typed under « Another list… », written by the settings' writer
+    // (`extensions::set_list`); nothing is read from it before the question at the head.
+    function useList() {
+        if (anotherAddress.text.trim() === "")
+            return
+        tab.listRefused = tab.sioul.setSetting("extensions.manifest", JSON.stringify(anotherAddress.text.trim())) || ""
+    }
 
     property string making: ""
     // The account it is made on.
@@ -176,6 +193,16 @@ Item {
             wrapMode: Text.Wrap
             color: tab.theme.warm
         }
+        // Another list than Sioul's, trusted here: which one (« List read: … »).
+        Label {
+            objectName: "extensionsListRead"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: tab.view.listRead || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: tab.theme.text
+        }
         // The list's address set on this device, other than the repository's: asked once, nothing read before.
         Label {
             objectName: "extensionsTrust"
@@ -186,12 +213,26 @@ Item {
             wrapMode: Text.Wrap
             color: tab.theme.text
         }
-        Button {
-            objectName: "extensionsTrustSource"
-            visible: (tab.view.trust || "") !== ""
-            enabled: !tab.view.reading
-            text: tab.sioul.text("extensions-trust")
-            onClicked: tab.sioul.extensionsTrustSource(tab.view.trustAddress || "")
+        Flow {
+            Layout.fillWidth: true
+            // From the view, never from its buttons' own visibility, which a hidden row hides too.
+            visible: (tab.view.trust || "") !== "" || tab.view.own === false
+            spacing: 8
+
+            Button {
+                objectName: "extensionsTrustSource"
+                visible: (tab.view.trust || "") !== ""
+                enabled: !tab.view.reading
+                text: tab.sioul.text("extensions-trust")
+                onClicked: tab.sioul.extensionsTrustSource(tab.view.trustAddress || "")
+            }
+            // Back to Sioul's list: the address taken out of this device's settings, with Undo.
+            Button {
+                objectName: "extensionsBack"
+                visible: tab.view.own === false
+                text: tab.sioul.text("extensions-back")
+                onClicked: tab.sioul.setSetting("extensions.manifest", JSON.stringify(""))
+            }
         }
         Label {
             Layout.fillWidth: true
@@ -798,11 +839,75 @@ Item {
             font.pixelSize: 12
             color: tab.theme.muted
         }
-        Button {
-            objectName: "extensionsReadList"
-            enabled: !tab.view.reading
-            text: tab.sioul.text("extensions-read-list")
-            onClicked: tab.sioul.extensionsReadList()
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Button {
+                objectName: "extensionsReadList"
+                enabled: !tab.view.reading
+                text: tab.sioul.text("extensions-read-list")
+                onClicked: tab.sioul.extensionsReadList()
+            }
+            Button {
+                objectName: "extensionsAnother"
+                visible: !tab.choosingList
+                text: tab.sioul.text("extensions-another")
+                onClicked: tab.choosingList = true
+            }
+        }
+        // Another list: an address or a file's whole path, written by the settings' writer (refused
+        // there, said under the field, when no list can be read from it); then the question at the
+        // page's head, and nothing read from it before the person trusts it.
+        ColumnLayout {
+            objectName: "extensionsAnotherForm"
+            visible: tab.choosingList
+            Layout.fillWidth: true
+            Layout.maximumWidth: 560
+            spacing: 6
+
+            TextField {
+                id: anotherAddress
+
+                objectName: "extensionsAnotherAddress"
+                Layout.fillWidth: true
+                placeholderText: tab.sioul.text("extensions-another-address")
+                Accessible.name: placeholderText
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                onAccepted: tab.useList()
+                onTextChanged: tab.listRefused = ""
+            }
+            Label {
+                objectName: "extensionsAnotherRefused"
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: tab.listRefused
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: tab.theme.warm
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Button {
+                    objectName: "extensionsAnotherUse"
+                    enabled: anotherAddress.text.trim() !== ""
+                    highlighted: true
+                    text: tab.sioul.text("extensions-another-use")
+                    onClicked: tab.useList()
+                }
+                Button {
+                    objectName: "extensionsAnotherCancel"
+                    flat: true
+                    text: tab.sioul.text("ui-cancel")
+                    onClicked: {
+                        tab.choosingList = false
+                        tab.listRefused = ""
+                        anotherAddress.text = ""
+                    }
+                }
+            }
         }
 
         // Private lists (docs/extensions.md, "Private lists"): lists of extensions that Sioul's
@@ -994,6 +1099,19 @@ Item {
         function onPersonsChanged() {
             if (tab.making !== "")
                 tab.setupAsk.againSaid()
+        }
+
+        // The list's address written by the settings' writer (`extensions::set_list`): « Another
+        // list… » closes; refused, it stays open and says why under its field.
+        function onSettingWritten(key, problem) {
+            if (key !== "extensions.manifest" || !tab.choosingList)
+                return
+            if (problem !== "") {
+                tab.listRefused = problem
+                return
+            }
+            tab.choosingList = false
+            anotherAddress.text = ""
         }
     }
 
