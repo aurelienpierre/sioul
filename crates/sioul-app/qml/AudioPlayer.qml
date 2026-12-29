@@ -20,6 +20,9 @@ ColumnLayout {
     required property var sioul
     // The window's colours, sizes and fonts (Theme.qml).
     required property var theme
+    // Sounding now: the page that shows it is kept made meanwhile (PageKeeper.qml), so that
+    // the sound does not stop when another page has shown for a while.
+    readonly property bool playing: media.playbackState === MediaPlayer.PlayingState
 
     // `ms` milliseconds as minutes and seconds, "3:07".
     function clock(ms) {

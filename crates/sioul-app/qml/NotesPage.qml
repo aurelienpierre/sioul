@@ -643,8 +643,9 @@ Item {
     // Let go after a while unseen (PageKeeper.qml): never while a memo records, a note is being
     // made or its text holds words not yet saved, a note asked made waits for its answer (one
     // that fails is given back with its title), or a folder to delete waits to learn what it
-    // holds; made again, the note that was open opens.
-    readonly property bool keepMade: page.recording || page.dirty || page.making || Object.keys(page.noteAsked).length > 0 || page.deleteAsked !== null
+    // holds, or a sound note is playing; made again, the note that was open opens.
+    readonly property bool keepMade: page.recording || page.dirty || page.making || Object.keys(page.noteAsked).length > 0 || page.deleteAsked !== null || page.soundPlaying
+    readonly property bool soundPlaying: soundLoader.item !== null && soundLoader.item.playing === true
     function keptState() {
         return page.note !== null && page.path !== "" ? { path: page.path } : null
     }
@@ -1681,6 +1682,8 @@ Item {
                             }
                         }
                         Loader {
+                            id: soundLoader
+
                             active: page.kind === "audio"
                             visible: active
                             Layout.fillWidth: true

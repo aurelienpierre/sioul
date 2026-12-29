@@ -92,7 +92,7 @@ Item {
     // Let go after a while unseen (PageKeeper.qml): never while an act on the last view kept
     // waits to be said on the fresh Porch, nor while an act asked waits for its answer (asked
     // when the keeper looks: `waiting` changes in place; « Put them back », a letter's act,
-    // « Take them out now »), nor while a reply to a phone's message
+    // « Take them out now »), nor while a voicemail is playing, nor while a reply to a phone's message
     // is open or half-written (PhoneMessagesSection's `drafts`, kept apart from its fields, which
     // are made again each minute, so the keeper's typed words cannot see them); the message that was open opens again
     // once the Porch is read, while the Porch still shows it, unless another was asked meanwhile
@@ -100,7 +100,7 @@ Item {
     // KeptScroll's.
     function keepMade() {
         return page.held.length > 0 || Object.keys(page.conflictsAsked).length > 0 || Object.keys(page.actsOff.waiting).length > 0 || page.replyHeld()
-            || page.puttingBack !== "" || Object.keys(page.letterPending).length > 0 || page.shareActs.pending > 0
+            || page.puttingBack !== "" || Object.keys(page.letterPending).length > 0 || page.shareActs.pending > 0 || calls.soundPlaying()
     }
     function replyHeld() {
         const drafts = phoneMessages.drafts

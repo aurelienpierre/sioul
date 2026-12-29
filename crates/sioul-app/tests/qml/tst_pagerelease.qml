@@ -296,9 +296,9 @@ Item {
         function test_acts_waiting_for_their_answer_keep_their_page() {
             const waits = {
                 "ContactsPage.qml": ["keepsAsked", "pending"],
-                "PorchPage.qml": ["held", "conflictsAsked", "actsOff.waiting", "replyHeld()", "puttingBack", "letterPending", "shareActs.pending"],
+                "PorchPage.qml": ["held", "conflictsAsked", "actsOff.waiting", "replyHeld()", "puttingBack", "letterPending", "shareActs.pending", "calls.soundPlaying()"],
                 "MailPage.qml": ["\"opening\"", "\"asking\"", "bringing"],
-                "NotesPage.qml": ["recording", "dirty", "making", "noteAsked", "deleteAsked"],
+                "NotesPage.qml": ["recording", "dirty", "making", "noteAsked", "deleteAsked", "soundPlaying"],
                 "ParametersPage.qml": ["joining", "asking", "puttingBack", "bringingBack", "starting", "sending", "shareActs.pending", "onItsWay()"],
                 "LettersPage.qml": ["datedPending", "forAsked"],
                 "TextsPage.qml": ["draft.text", "attaching"],
@@ -318,6 +318,15 @@ Item {
                 for (const term of waits[file])
                     verify(kept.indexOf(term) >= 0, file + ": " + term + " keeps the page")
             }
+        }
+
+        // A sound playing keeps its page: the player says so, and Notes and the Porch's calls ask it.
+        function test_a_sound_playing_keeps_its_page() {
+            verify(/readonly property bool playing: media\.playbackState === MediaPlayer\.PlayingState/.test(source("AudioPlayer.qml")), "the player says it sounds")
+            verify(/readonly property bool soundPlaying: soundLoader\.item !== null && soundLoader\.item\.playing === true/.test(source("NotesPage.qml")), "Notes asks its sound note's player")
+            const calls = source("CallsSection.qml")
+            verify(/readonly property bool sounding: voicemail\.item !== null && voicemail\.item\.playing === true/.test(calls), "each call's voicemail")
+            verify(/function soundPlaying\(\)/.test(calls), "the calls asked by the Porch")
         }
 
         // The window's text (main.qml is not made in a test): its pages go through the keeper.

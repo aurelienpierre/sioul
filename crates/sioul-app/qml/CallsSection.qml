@@ -211,7 +211,19 @@ ColumnLayout {
         }
     }
 
+    // A voicemail sounding in one of the rows: the Porch is kept made meanwhile (PageKeeper.qml).
+    function soundPlaying() {
+        for (let i = 0; i < lines.count; i++) {
+            const row = lines.itemAt(i)
+            if (row !== null && row.sounding === true)
+                return true
+        }
+        return false
+    }
+
     Repeater {
+        id: lines
+
         model: section.rows
 
         delegate: NoticeRow {
@@ -219,6 +231,7 @@ ColumnLayout {
 
             required property var modelData
             readonly property string key: line.modelData.ids.length > 0 ? line.modelData.ids[0] : ""
+            readonly property bool sounding: voicemail.item !== null && voicemail.item.playing === true
 
             sioul: section.sioul
             theme: section.theme
@@ -269,6 +282,8 @@ ColumnLayout {
             }
             // The voicemail's sound, played here once asked (AudioPlayer.qml).
             Loader {
+                id: voicemail
+
                 active: section.playing === line.key && section.playingUrl !== ""
                 visible: active
                 Layout.fillWidth: true
