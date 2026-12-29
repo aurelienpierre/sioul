@@ -25,6 +25,7 @@
 //! one path every tick takes.
 
 use crate::backend::{QtThread, Shared, load_config, tr};
+use crate::files::Probe as _;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde::Serialize;
@@ -463,7 +464,7 @@ const SHOW_BUSY_MOST: std::time::Duration = std::time::Duration::from_secs(30);
 /// Whether the time's folder `dir` holds what the card shows: a session
 /// (its file, read or not) or a task in the background.
 fn shows_something(dir: &std::path::Path) -> bool {
-    timelog::running_path(dir).exists() || !sioul_core::background::read_in(dir).held.is_empty()
+    timelog::running_path(dir).present() || !sioul_core::background::read_in(dir).held.is_empty()
 }
 
 /// A press's order (`sioul_time_action`): acted, the note put up at once,
