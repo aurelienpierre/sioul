@@ -2,9 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! Files sealed line by line on the disk: the manifests' journals, and the
-//! files that only grow (`Store::append_line`). Format in `format.rs`: each
+//! files that only grow (`Store::append_lines`). Format in `format.rs`: each
 //! line carries its number in clear, bound to it. An append writes and
-//! flushes one line. A line cut by a power cut is the last one, without its
+//! flushes its lines at once. A line cut by a power cut is the last one, without its
 //! end, and it is dropped by the next append; a line that does not open
 //! elsewhere is that line lost, whatever it did to the line ends; a head
 //! (line 0) that does not open blocks neither reading nor appending.
@@ -108,15 +108,20 @@ pub(crate) fn scan_tail(path: &Path, offset: u64, cipher: &XChaCha20Poly1305, bi
     Ok(read_lines(&bytes, offset, cipher, bind, generation))
 }
 
-/// One line appended as line `number`, what follows `valid` (a cut line) cut first, flushed.
-pub(crate) fn append(path: &Path, valid: u64, cipher: &XChaCha20Poly1305, bind: &str, generation: u64, number: u64, plain: &[u8]) -> std::io::Result<u64> {
-    let line = format::seal_line(cipher, bind, generation, number, plain)?;
+/// Lines appended as lines `number`, `number + 1`…, what follows `valid` (a
+/// cut line) cut first: sealed each, then written in one write and flushed
+/// once. Where the bytes written end.
+pub(crate) fn append(path: &Path, valid: u64, cipher: &XChaCha20Poly1305, bind: &str, generation: u64, number: u64, plain: &[&[u8]]) -> std::io::Result<u64> {
+    let mut text = String::new();
+    for (n, line) in (number..).zip(plain) {
+        text.push_str(&format::seal_line(cipher, bind, generation, n, line)?);
+    }
     let mut file = std::fs::OpenOptions::new().write(true).open(path)?;
     if file.metadata()?.len() != valid {
         file.set_len(valid)?;
     }
     file.seek(std::io::SeekFrom::Start(valid))?;
-    file.write_all(line.as_bytes())?;
+    file.write_all(text.as_bytes())?;
     file.sync_data()?;
-    Ok(valid + line.len() as u64)
+    Ok(valid + text.len() as u64)
 }

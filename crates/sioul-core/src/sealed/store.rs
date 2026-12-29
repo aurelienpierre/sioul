@@ -1453,20 +1453,49 @@ impl Store {
         self.blob_place(path, Role::Lines, generation, copy)
     }
 
-    /// One line appended (no line end in it): its number, from 1. Written to
-    /// its second copy too when it has one (`How::only_here`, on any append:
-    /// the second copy is made then and kept until `released`), then its
-    /// count written in the record, so that a cut at a line's end is seen.
+    /// One line appended (no line end in it): its number, from 1
+    /// (`append_lines`, with one line).
     pub fn append_line(&self, path: &LogicalPath, line: &str, how: How) -> Result<u64, Error> {
+        self.append_lines(path, &[line], how)
+    }
+
+    /// Lines appended at once (none holds a line end: else none is written),
+    /// numbered on from the file's last: the number of the last one. They go
+    /// to each copy in one write and one flush (its second copy too when it
+    /// has one: `How::only_here`, on any append, makes it then, kept until
+    /// `released`), then one record of the new count and size, so that a cut
+    /// at a line's end is seen. A cut inside the write leaves a last line
+    /// without its end, which no read gives and the next append cuts; a cut
+    /// before the record leaves lines that open, which count all the same
+    /// (`lines_of`): the lines of one call are read all, or none that counts.
+    /// A file written whole there (a profile sealed by the move, which seals
+    /// every file whole) is read, split at its line ends (a last piece
+    /// without one dropped), and written as a file of lines with these after
+    /// them, in the same hold of its folder's lock: no other process writes
+    /// in between. A blob of the generation its next write would take is
+    /// taken first (`caught_up`), as for any write: lines appended to an older
+    /// generation would be lost once the newer one is taken.
+    pub fn append_lines(&self, path: &LogicalPath, lines_new: &[&str], how: How) -> Result<u64, Error> {
         Store::file_path(path)?;
-        if line.contains('\n') {
+        if lines_new.iter().any(|line| line.contains('\n')) {
             return Err(Error::Refused("a line holds no line end".to_string()));
         }
+        let began = counts::began();
         let folder = path.folder();
         let (_profile, _held, mut state) = self.change_folder(&folder)?;
         let name = path.file_name().to_string();
-        let mut rec = match state.entries.get(&name).cloned() {
-            Some(rec) if rec.k == 0 && !rec.rm => return Err(Error::Refused(format!("{path} is written whole: write it whole"))),
+        let old = self.caught_up(path, &mut state)?;
+        if lines_new.is_empty() {
+            return Ok(old.filter(|rec| !rec.rm && rec.k == 1).map_or(0, |rec| rec.lc));
+        }
+        let mut rec = match old {
+            Some(rec) if rec.k == 0 && !rec.rm => {
+                let mut lines_now = self.whole_as_lines(path, &rec)?;
+                lines_now.extend(lines_new.iter().map(|line| (*line).to_string()));
+                self.lines_over_locked(path, &folder, &mut state, Some(rec), &lines_now, how)?;
+                counts::add(Counted::Write, began, Some(folder.as_str()));
+                return Ok(lines_now.len() as u64);
+            }
             Some(rec) if !rec.rm => rec,
             old => {
                 let generation = next_generation(state.top, old.as_ref());
@@ -1501,18 +1530,42 @@ impl Store {
             number = number.max(next);
             at.push((copy, bind, valid));
         }
+        let plain: Vec<&[u8]> = lines_new.iter().map(|line| line.as_bytes()).collect();
+        // A test's power cut before the lines are written (`disk::crash`).
+        disk::crash(disk::Step::BeforeFlush).map_err(io(path))?;
         for (copy, bind, valid) in at {
             let place = self.grown_place(path, rec.g, copy);
-            let valid = lines::append(&place, valid, &self.keys.lines, &bind, rec.g, number, line.as_bytes()).map_err(io(path))?;
+            let valid = lines::append(&place, valid, &self.keys.lines, &bind, rec.g, number, &plain).map_err(io(path))?;
             if let Some(id) = disk::identity(&place) {
-                self.grown.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(place, (id, valid, number + 1));
+                self.grown.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(place, (id, valid, number + plain.len() as u64));
             }
         }
-        rec.lc = number;
+        disk::crash(disk::Step::BeforeJournal).map_err(io(path))?;
+        let last = number + plain.len() as u64 - 1;
+        rec.lc = last;
+        // Its size: the bytes of its lines, a line end each, so that its
+        // stamp (`files::metadata`: generation, size, time) moves at each
+        // append, two in one millisecond too. A record made before sizes
+        // were counted (0) counts from here: it only ever grows.
+        rec.s += plain.iter().map(|line| line.len() as u64 + 1).sum::<u64>();
         rec.t = super::now_ms();
         rec.o = self.origin.clone();
         self.record(&folder, &mut state, Op::P(name, rec))?;
-        Ok(number)
+        counts::add(Counted::Write, began, Some(folder.as_str()));
+        Ok(last)
+    }
+
+    /// A file written whole, as lines: its current content (or its twin),
+    /// split at its line ends, a last piece without one dropped (a line cut
+    /// while it was written in clear). Never an earlier version: lines made
+    /// from it would roll the file back unsaid.
+    fn whole_as_lines(&self, path: &LogicalPath, rec: &Rec) -> Result<Vec<String>, Error> {
+        let mut failed = Vec::new();
+        let opened = self.read_rec(path, rec, &mut failed)?;
+        if let Source::Earlier { .. } = opened.from {
+            return Err(Error::Damaged { path: path.to_string(), what: "its current copy does not open: put an earlier version back first (restore)".to_string() });
+        }
+        split_whole_lines(&opened.bytes)
     }
 
     /// Where a copy of a file that only grows ends, and its next line's number: as read here before, or read now.
@@ -1591,19 +1644,34 @@ impl Store {
         Ok(Some(Lines { lines, damaged }))
     }
 
-    /// A file that only grows written anew (trimmed, rotated): a new generation, whole or not at all, numbered from 1.
+    /// A file that only grows written anew (trimmed, rotated): a new
+    /// generation, whole or not at all, numbered from 1. Over a file written
+    /// whole (a profile sealed by the move), the same: the lines replace it,
+    /// its blobs (its twin and earlier versions too) taken out once the new
+    /// record is written.
     pub fn rewrite_lines(&self, path: &LogicalPath, lines_now: &[String], how: How) -> Result<Written, Error> {
         Store::file_path(path)?;
         if lines_now.iter().any(|line| line.contains('\n')) {
             return Err(Error::Refused("a line holds no line end".to_string()));
         }
+        let began = counts::began();
         let folder = path.folder();
         let (_profile, _held, mut state) = self.change_folder(&folder)?;
-        let name = path.file_name().to_string();
         let old = self.caught_up(path, &mut state)?;
-        if old.as_ref().is_some_and(|rec| rec.k == 0 && !rec.rm) {
-            return Err(Error::Refused(format!("{path} is written whole: write it whole")));
-        }
+        let written = self.lines_over_locked(path, &folder, &mut state, old, lines_now, how)?;
+        counts::add(Counted::Write, began, Some(folder.as_str()));
+        Ok(written)
+    }
+
+    /// `lines_now` as a new generation of a file of lines, numbered from 1,
+    /// under its folder's lock: each copy put whole, then its record (its
+    /// count and size), then what it replaces taken out: an older generation
+    /// of lines, or a file written whole, its twin and its earlier versions.
+    /// A cut before the record leaves the old file current and whole, and the
+    /// new generation a blob newer than its list, taken as the file's content
+    /// by the next write or collection (`caught_up`, `adopt`), whole.
+    fn lines_over_locked(&self, path: &LogicalPath, folder: &LogicalPath, state: &mut Folder, old: Option<Rec>, lines_now: &[String], how: How) -> Result<Written, Error> {
+        let name = path.file_name().to_string();
         let generation = next_generation(state.top, old.as_ref());
         let numbered: Vec<(u64, String)> = lines_now.iter().enumerate().map(|(n, line)| (n as u64 + 1, line.clone())).collect();
         let twin = how.only_here || old.as_ref().is_some_and(|rec| rec.tw && !rec.rm);
@@ -1611,13 +1679,29 @@ impl Store {
         if twin {
             self.begin_lines(path, generation, 1, &numbered)?;
         }
-        self.record(&folder, &mut state, Op::P(name, Rec { g: generation, k: 1, t: super::now_ms(), o: self.origin.clone(), tw: twin, lc: numbered.len() as u64, ..Rec::default() }))?;
-        if let Some(old) = old.filter(|rec| rec.k == 1) {
-            for copy in [0u8, 1] {
-                let _ = disk::remove(&self.grown_place(path, old.g, copy));
+        let size = lines_now.iter().map(|l| l.len() as u64 + 1).sum();
+        disk::crash(disk::Step::BeforeJournal).map_err(io(path))?;
+        self.record(folder, state, Op::P(name, Rec { g: generation, k: 1, s: size, t: super::now_ms(), o: self.origin.clone(), tw: twin, lc: numbered.len() as u64, ..Rec::default() }))?;
+        disk::crash(disk::Step::AfterJournal).map_err(io(path))?;
+        match old {
+            Some(old) if old.k == 1 => {
+                for copy in [0u8, 1] {
+                    let _ = disk::remove(&self.grown_place(path, old.g, copy));
+                }
             }
+            Some(old) => {
+                let mut gone = Vec::new();
+                if !old.rm {
+                    gone.push(self.blob_place(path, Role::File, old.g, 0));
+                    gone.push(self.blob_place(path, Role::File, old.g, 1));
+                }
+                gone.extend(old.v.iter().map(|v| self.blob_place(path, Role::File, v.g, 0)));
+                self.forget_content_under(path);
+                self.tidy(path, Tidy { gone, aside: Vec::new() });
+            }
+            None => {}
         }
-        Ok(Written { generation, size: lines_now.iter().map(|l| l.len() as u64 + 1).sum() })
+        Ok(Written { generation, size })
     }
 
     // The person's folders inside Sioul's that stay in clear.
@@ -1782,10 +1866,12 @@ impl Store {
         let bind = self.name(Role::Lines, path.as_str(), generation, 0);
         let Ok(scanned) = lines::scan(&self.blob_place(path, Role::Lines, generation, 0), &self.keys.lines, &|_, _| bind.clone(), Some((Role::Lines, generation))) else { return Ok(false) };
         let count = scanned.lines.iter().filter(|(_, plain)| plain.is_some()).filter_map(|(number, _)| *number).max().unwrap_or(0);
+        // Its size: the bytes of the lines that open, a line end each (`append_lines`).
+        let size = scanned.lines.iter().filter_map(|(_, plain)| plain.as_ref()).map(|plain| plain.len() as u64 + 1).sum();
         let written_ms = scanned.head.as_ref().map_or_else(super::now_ms, |head| head.written_ms);
         let origin = scanned.head.map_or_else(|| self.origin.clone(), |head| head.origin);
         let twin = self.blob_place(path, Role::Lines, generation, 1).exists();
-        let rec = Rec { g: generation, k: 1, t: written_ms, o: origin, tw: twin, lc: count, ..Rec::default() };
+        let rec = Rec { g: generation, k: 1, s: size, t: written_ms, o: origin, tw: twin, lc: count, ..Rec::default() };
         self.record(folder, state, Op::P(path.file_name().to_string(), rec))?;
         Ok(true)
     }
@@ -1949,6 +2035,17 @@ impl Store {
 struct Tidy {
     gone: Vec<PathBuf>,
     aside: Vec<(u64, u8)>,
+}
+
+/// A file's whole lines as text: split at its line ends, a last piece
+/// without one dropped (a line cut while it was written); `NotText` when a
+/// line is not UTF-8.
+fn split_whole_lines(bytes: &[u8]) -> Result<Vec<String>, Error> {
+    let whole = match bytes.iter().rposition(|&b| b == b'\n') {
+        Some(end) => &bytes[..end],
+        None => return Ok(Vec::new()),
+    };
+    whole.split(|&b| b == b'\n').map(|line| std::str::from_utf8(line).map(str::to_string).map_err(|_| Error::NotText)).collect()
 }
 
 /// A new content's generation: past every one its folder ever gave, so that

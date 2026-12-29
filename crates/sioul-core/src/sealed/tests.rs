@@ -523,6 +523,152 @@ fn a_file_that_only_grows_with_a_damaged_line() {
 }
 
 #[test]
+fn several_lines_appended_at_once_are_one_flush_and_one_record() {
+    let (base, store) = made("lines-several");
+    let path = p("state/share/changes.jsonl");
+    let counts = Counts::default();
+    Counts::install(Some(counts.clone()));
+    assert_eq!(store.append_lines(&path, &["{\"n\":1}", "{\"n\":2}", "{\"n\":3}"], How::default()).unwrap(), 3, "the number of the last");
+    assert_eq!(counts.writes_in("state/share"), 1, "one write for three lines");
+    let journal = store.journal_place(&p("state/share"));
+    let records = || std::fs::read_to_string(&journal).map_or(0, |text| text.lines().count());
+    let before = records();
+    assert_eq!(store.append_lines(&path, &["{\"n\":4}", "{\"n\":5}"], How::default()).unwrap(), 5, "numbered on");
+    assert_eq!(records(), before + 1, "one record for two lines");
+    assert_eq!(counts.writes_in("state/share"), 2);
+    Counts::install(None);
+    let read = again(&base).read_lines(&path).unwrap().unwrap();
+    assert_eq!(read.lines.iter().map(|(n, line)| (*n, line.as_str())).collect::<Vec<_>>(), [(1, "{\"n\":1}"), (2, "{\"n\":2}"), (3, "{\"n\":3}"), (4, "{\"n\":4}"), (5, "{\"n\":5}")]);
+    assert!(read.damaged.is_empty());
+    // One line with a line end in it: none of them written.
+    assert!(matches!(store.append_lines(&path, &["{\"n\":6}", "two\nlines"], How::default()), Err(Error::Refused(_))));
+    assert_eq!(store.read_lines(&path).unwrap().unwrap().lines.len(), 5, "nothing written for a call refused");
+    // Two copies (`only_here`): both get the lines, the twin made from every line there.
+    assert_eq!(store.append_lines(&path, &["{\"n\":6}", "{\"n\":7}"], How::only_here()).unwrap(), 7);
+    assert!(store.blob_place(&path, format::Role::Lines, 1, 1).exists());
+    std::fs::remove_file(store.blob_place(&path, format::Role::Lines, 1, 0)).unwrap();
+    let read = again(&base).read_lines(&path).unwrap().unwrap();
+    assert_eq!(read.lines.len(), 7, "the second copy alone gives every line: {read:?}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_file_of_lines_says_its_size_and_it_grows_with_each_line() {
+    let (base, store) = made("lines-size");
+    let path = p("state/share/changes.jsonl");
+    let stamp = |store: &Store| {
+        let entry = store.stat(&path).unwrap().unwrap();
+        (entry.generation, entry.size, entry.written_ms)
+    };
+    store.append_lines(&path, &["abc"], How::default()).unwrap();
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, 4, "its bytes and a line end");
+    let first = stamp(&store);
+    store.append_lines(&path, &["de", "f"], How::default()).unwrap();
+    let second = stamp(&store);
+    assert_eq!(second.1, 4 + 3 + 2);
+    assert_ne!(first, second, "two appends, two stamps, whatever the clock says");
+    store.append_lines(&path, &["g"], How::default()).unwrap();
+    assert_ne!(second, stamp(&store));
+    assert_eq!(again(&base).stat(&path).unwrap().unwrap().size, 11, "kept in its record");
+    let rewritten = store.rewrite_lines(&path, &["xy".to_string(), "z".to_string()], How::default()).unwrap();
+    assert_eq!(rewritten.size, 5);
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, 5, "written anew: its new lines' bytes");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn lines_written_over_a_whole_file_replace_it() {
+    let steps = [None, Some(Step::BeforeFlush), Some(Step::BeforeRename), Some(Step::AfterRename), Some(Step::BeforeJournal), Some(Step::AfterJournal)];
+    for step in steps {
+        let (base, store) = made(&format!("lines-over-{step:?}"));
+        let path = p("state/share/changes.jsonl");
+        // Written whole, as the move seals every file, with an earlier version.
+        store.write(&path, b"old 1\n", How::default()).unwrap();
+        store.write(&path, b"old 1\nold 2\ncut sh", How::default()).unwrap();
+        let whole = store.stat(&path).unwrap().unwrap();
+        assert_eq!(whole.kind, Kind::File);
+        let blobs = [blob(&store, "state/share/changes.jsonl", whole.generation, 0), blob(&store, "state/share/changes.jsonl", whole.generation - 1, 0)];
+        assert!(blobs.iter().all(|b| b.exists()));
+        if let Some(step) = step {
+            CRASH.with(|c| c.set(Some((step, 0))));
+        }
+        let done = store.rewrite_lines(&path, &["new 1".to_string(), "new 2".to_string()], How::default());
+        CRASH.with(|c| c.set(None));
+        assert_eq!(done.is_ok(), step.is_none(), "{step:?}");
+        drop(store);
+        let store = again(&base);
+        // The whole file, or the lines: never a mix, never nothing.
+        let read = |store: &Store| match store.stat(&path).unwrap().unwrap().kind {
+            Kind::File => text(store, "state/share/changes.jsonl").map(|t| vec![t]).unwrap(),
+            Kind::Lines => store.read_lines(&path).unwrap().unwrap().lines.into_iter().map(|(_, l)| l).collect(),
+        };
+        let now = read(&store);
+        let old = vec!["old 1\nold 2\ncut sh".to_string()];
+        let new = vec!["new 1".to_string(), "new 2".to_string()];
+        match step {
+            None | Some(Step::AfterJournal) => assert_eq!(now, new, "{step:?}"),
+            _ => assert_eq!(now, old, "{step:?}"),
+        }
+        if step.is_none() {
+            assert!(blobs.iter().all(|b| !b.exists()), "the whole file's blobs taken out, its earlier version too");
+        }
+        // After a collection (a blob newer than its list taken as its content): still one or the other.
+        store.collect().unwrap();
+        let collected = read(&store);
+        assert!(collected == old || collected == new, "{step:?}: {collected:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+    // Appended to, a whole file becomes lines: its whole lines, a last piece without its end dropped, then the new ones.
+    let (base, store) = made("lines-append-over");
+    let path = p("state/share/changes.jsonl");
+    store.write(&path, b"old 1\nold 2\ncut sh", How::default()).unwrap();
+    assert_eq!(store.append_lines(&path, &["new 3"], How::default()).unwrap(), 3);
+    let read = again(&base).read_lines(&path).unwrap().unwrap();
+    assert_eq!(read.lines.iter().map(|(n, l)| (*n, l.as_str())).collect::<Vec<_>>(), [(1, "old 1"), (2, "old 2"), (3, "new 3")]);
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, 18);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_cut_at_each_step_of_an_append_of_several_lines_keeps_them_all_or_none_that_counts() {
+    let old: Vec<String> = (1..=3).map(|i| format!("line {i}")).collect();
+    let all: Vec<String> = (1..=5).map(|i| format!("line {i}")).collect();
+    for step in [Step::BeforeFlush, Step::BeforeJournal] {
+        let (base, store) = made(&format!("lines-append-cut-{step:?}"));
+        let path = p("state/share/changes.jsonl");
+        store.append_lines(&path, &["line 1", "line 2", "line 3"], How::default()).unwrap();
+        CRASH.with(|c| c.set(Some((step, 0))));
+        assert!(store.append_lines(&path, &["line 4", "line 5"], How::default()).is_err(), "{step:?}");
+        CRASH.with(|c| c.set(None));
+        drop(store);
+        let store = again(&base);
+        let read = store.read_lines(&path).unwrap().unwrap();
+        let lines: Vec<String> = read.lines.iter().map(|(_, l)| l.clone()).collect();
+        let expected = if step == Step::BeforeFlush { &old } else { &all };
+        assert_eq!(&lines, expected, "{step:?}: the old lines, or all of them");
+        assert!(read.damaged.is_empty(), "{step:?}: {read:?}");
+        // The next append numbers on from what counts.
+        let next = store.append_lines(&path, &["after"], How::default()).unwrap();
+        assert_eq!(next, expected.len() as u64 + 1, "{step:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+    // A write cut inside its last line: that piece is no line, and the next append cuts it.
+    let (base, store) = made("lines-append-torn");
+    let path = p("state/share/changes.jsonl");
+    store.append_lines(&path, &["line 1", "line 2", "line 3"], How::default()).unwrap();
+    let place = store.blob_place(&path, format::Role::Lines, 1, 0);
+    drop(store);
+    let mut bytes = std::fs::read(&place).unwrap();
+    bytes.extend_from_slice(b"4 AAAAAAAAAAAAAAAAAAAA");
+    std::fs::write(&place, &bytes).unwrap();
+    let store = again(&base);
+    assert_eq!(store.read_lines(&path).unwrap().unwrap().lines.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(), old, "a line without its end is not a line");
+    assert_eq!(store.append_lines(&path, &["line 4", "line 5"], How::default()).unwrap(), 5);
+    assert_eq!(again(&base).read_lines(&path).unwrap().unwrap().lines.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(), all);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
 fn long_and_hostile_names() {
     let (base, store) = made("names");
     let long = "é".repeat(127) + "x";

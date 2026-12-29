@@ -349,7 +349,9 @@ pub enum Kind {
 pub struct Entry {
     pub path: LogicalPath,
     pub generation: u64,
-    /// Its size before sealing (0 for a file that only grows: `read_lines`).
+    /// Its size before sealing; for a file that only grows, the bytes of its
+    /// lines, a line end each, so that its stamp moves at each append (0 in
+    /// a record made before they were counted, which counts on from there).
     pub size: u64,
     pub sealed_size: u64,
     pub written_ms: i64,

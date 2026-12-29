@@ -849,7 +849,7 @@ impl Store {
                 let newest = blobs[0].header.generation;
                 let twin = blobs.iter().any(|f| f.header.generation == newest && f.header.copy == 1);
                 let was = said.get(&name).filter(|was| was.g == newest);
-                entries.insert(name.clone(), Rec { g: newest, k: 1, t: blobs[0].inner.written_ms, o: blobs[0].inner.origin.clone(), tw: twin, lc: was.map_or(0, |was| was.lc), ..Rec::default() });
+                entries.insert(name.clone(), Rec { g: newest, k: 1, t: blobs[0].inner.written_ms, o: blobs[0].inner.origin.clone(), tw: twin, lc: was.map_or(0, |was| was.lc), s: was.map_or(0, |was| was.s), ..Rec::default() });
                 continue;
             }
             // Every blob opened whole: the newest that opens is the current one.
