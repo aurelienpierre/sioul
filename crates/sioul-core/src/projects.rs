@@ -1094,10 +1094,13 @@ pub struct ProjectStore {
 }
 
 /// Who took part in a message, by its bare Message-ID: the addresses of its
-/// From, To and Cc, lower case (`people_in`); nothing when it is not found.
-/// Each asked once in the store's life.
+/// From, To and Cc, lower case (`people_in`), read from a copy whose sender
+/// something proves; nothing when it is not found, or when no copy is
+/// proven. A Message-ID this device's copies show from more than one sender
+/// is contested (`contested`): it gives nobody, and no tie counts through it
+/// (`ProjectStore::route`). Each asked once in the store's life.
 #[derive(Clone, Default)]
-pub struct People(Option<std::sync::Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>>);
+pub struct People(Option<std::sync::Arc<dyn Fn(&str) -> Known + Send + Sync>>);
 
 impl std::fmt::Debug for People {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1105,33 +1108,121 @@ impl std::fmt::Debug for People {
     }
 }
 
+/// One copy of a message on this device, as `People` reads it: the address
+/// its From shows, whether something proves that sender as the Porch judges
+/// one (`MessageCopy::read`), and who took part.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MessageCopy {
+    pub from: String,
+    pub proven: bool,
+    pub people: Vec<String>,
+}
+
+impl MessageCopy {
+    /// A copy read from its header block, judged with the results its
+    /// account trusts (`trusted_ids`) and your own domains' seals: proven
+    /// when authenticated (`trust::authenticated`) and not disowned by its
+    /// domain, as the Porch's sender is (a mailing list excused as there).
+    pub fn read(raw: &[u8], trusted_ids: &[String], own_domains: &[String]) -> Option<MessageCopy> {
+        let card = Card::from_bytes(raw)?;
+        let sealers = crate::trust::sealers(trusted_ids, own_domains);
+        let auth = crate::trust::read_auth_results(&card.headers, trusted_ids);
+        let excused = card.is_list.then(|| crate::trust::list_excused(auth.as_ref(), &card.headers, &sealers)).flatten();
+        let (trust, _) = crate::trust::judge_sender(auth.as_ref(), excused.as_ref(), card.sender_domain());
+        let proven = trust != crate::trust::Trust::Forged && crate::trust::authenticated(auth.as_ref(), &card.headers, &sealers);
+        Some(MessageCopy { from: card.from_address.clone().unwrap_or_default(), proven, people: people_in(raw) })
+    }
+}
+
+/// What this device's copies of one Message-ID say (`People`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Known {
+    /// Who took part, from the first proven copy; nobody when contested.
+    pub people: Vec<String>,
+    /// Its copies show more than one sender.
+    pub contested: bool,
+}
+
+impl Known {
+    /// From the copies of one Message-ID, the first ranked first.
+    pub fn of(copies: &[MessageCopy]) -> Known {
+        let senders: std::collections::BTreeSet<&str> = copies.iter().map(|c| c.from.as_str()).collect();
+        if senders.len() > 1 {
+            return Known { people: Vec::new(), contested: true };
+        }
+        Known { people: copies.iter().find(|c| c.proven).map(|c| c.people.clone()).unwrap_or_default(), contested: false }
+    }
+}
+
 impl People {
-    /// Asked of `lookup`, each Message-ID once.
+    /// Asked of `lookup`, each Message-ID once: the people of a message
+    /// known otherwise (one copy, proven).
     pub fn of(lookup: impl Fn(&str) -> Vec<String> + Send + Sync + 'static) -> People {
-        let asked: std::sync::Mutex<std::collections::HashMap<String, Vec<String>>> = std::sync::Mutex::default();
+        People::of_copies(move |id| {
+            let people = lookup(id);
+            if people.is_empty() { Vec::new() } else { vec![MessageCopy { from: String::new(), proven: true, people }] }
+        })
+    }
+
+    /// Asked of `lookup`, each Message-ID once: its copies, the first ranked first.
+    pub fn of_copies(lookup: impl Fn(&str) -> Vec<MessageCopy> + Send + Sync + 'static) -> People {
+        let asked: std::sync::Mutex<std::collections::HashMap<String, Known>> = std::sync::Mutex::default();
         People(Some(std::sync::Arc::new(move |id: &str| {
             if let Some(known) = asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(id) {
                 return known.clone();
             }
             // Read outside the lock: another ask never waits for this one's files.
-            let found = lookup(id);
+            let found = Known::of(&lookup(id));
             asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.to_string(), found.clone());
             found
         })))
     }
 
-    /// From the mail folders `roots`: their index made at the first ask, the
-    /// message's header block read for its From, To and Cc.
-    pub fn of_mail(roots: Vec<crate::mailindex::Root>) -> People {
-        let index: std::sync::OnceLock<crate::mailindex::MailIndex> = std::sync::OnceLock::new();
-        People::of(move |id| {
-            let index = index.get_or_init(|| crate::mailindex::MailIndex::build_ranked(&roots));
-            index.paths(id).iter().find_map(|path| crate::mailcache::headers_of(path)).map(|raw| people_in(&raw)).unwrap_or_default()
+    /// From the mail folders of `config`'s accounts: at the first ask, their
+    /// index made and the results each account trusts read (`mail_sources`,
+    /// your own domains); each copy's header block read for its From, To
+    /// and Cc, and judged (`MessageCopy::read`).
+    pub fn of_mail(config: &crate::config::Config) -> People {
+        struct Mail {
+            roots: Vec<crate::mailindex::Root>,
+            index: crate::mailindex::MailIndex,
+            trusted: std::collections::BTreeMap<String, Vec<String>>,
+            own_domains: Vec<String>,
+        }
+        let config = config.clone();
+        let mail: std::sync::OnceLock<Mail> = std::sync::OnceLock::new();
+        People::of_copies(move |id| {
+            let mail = mail.get_or_init(|| {
+                let roots = crate::mailindex::MailIndex::roots_of(&config);
+                let index = crate::mailindex::MailIndex::build_ranked(&roots);
+                let trusted = config.mail_sources().into_iter().filter_map(|src| src.account.map(|account| (account, src.trusted_ids))).collect();
+                Mail { roots, index, trusted, own_domains: config.own_domains() }
+            });
+            mail.index
+                .paths(id)
+                .iter()
+                .filter_map(|path| {
+                    let raw = crate::mailcache::headers_of(path)?;
+                    let account = mail.roots.iter().find(|root| path.starts_with(&root.path)).map(|root| root.account.as_str()).unwrap_or_default();
+                    MessageCopy::read(&raw, mail.trusted.get(account).map(Vec::as_slice).unwrap_or_default(), &mail.own_domains)
+                })
+                .collect()
         })
     }
 
-    /// Who took part in the message `id`; nothing when none is asked or it is not found.
+    /// Who took part in the message `id`; nothing when none is asked, it is
+    /// not found, no copy of it is proven, or it is contested.
     pub fn get(&self, id: &str) -> Vec<String> {
+        self.known(id).people
+    }
+
+    /// Whether this device's copies of the message `id` show more than one
+    /// sender: then no tie by that id counts, and it gives nobody.
+    pub fn contested(&self, id: &str) -> bool {
+        self.known(id).contested
+    }
+
+    fn known(&self, id: &str) -> Known {
         self.0.as_ref().map(|lookup| lookup(id)).unwrap_or_default()
     }
 }
@@ -1246,16 +1337,18 @@ impl ProjectStore {
     }
 
     /// With who took part in the tied messages, read from this device's
-    /// mail when a message cites one (`People::of_mail`): nothing is read
-    /// before.
+    /// mail when a message cites one or bears one's id (`People::of_mail`,
+    /// each copy judged with the results its account trusts): nothing is
+    /// read before.
     pub fn with_people(mut self, config: &crate::config::Config) -> ProjectStore {
-        self.people = People::of_mail(crate::mailindex::MailIndex::roots_of(config));
+        self.people = People::of_mail(config);
         self
     }
 
     /// Every project a message belongs to, in the file's order: the first is
-    /// its home. Without a route, a message tied to a project belongs to it;
-    /// one answering or citing a tied message belongs to its project only
+    /// its home. Without a route, a message tied to a project belongs to it,
+    /// unless its Message-ID is contested (`People::contested`); one
+    /// answering or citing a tied message belongs to its project only
     /// when its sender belongs to that conversation (`in_conversation`). The
     /// caller gives a card without its sender's address when nothing proves
     /// the sender: then no conversation brings it in.
@@ -1278,9 +1371,12 @@ impl ProjectStore {
         }
         let thread = |project| Routing { project, matched: vec![RouteMatch { field: RouteField::Thread, value: String::new() }] };
         let tied = |id: &str| self.ties.get(id).and_then(|project| self.get(project)).filter(|project| project.is_current());
-        // Tied itself (by hand, or when it came): its project's, whoever sent it.
+        // Tied itself (by hand, or when it came): its project's, unless this device holds copies of
+        // that id from more than one sender (`People::contested`): then neither is, through the id.
         let own = card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty());
-        if let Some(project) = own.as_deref().and_then(tied) {
+        if let Some(project) = own.as_deref().and_then(tied)
+            && !own.as_deref().is_some_and(|id| self.people.contested(id))
+        {
             return vec![thread(project)];
         }
         crate::threads::ids_of(card)
@@ -1296,7 +1392,8 @@ impl ProjectStore {
     /// message `id` of `project`: an address, proven (the caller gives none
     /// for a sender nothing proves), that the project's routes name, or that
     /// wrote or received that message (`people`: your own addresses among
-    /// them). Anyone else citing it keeps the lane it would have had.
+    /// them, read from a copy whose sender is proven; nobody for a contested
+    /// id). Anyone else citing it keeps the lane it would have had.
     pub fn in_conversation(&self, card: &Card, project: &Project, id: &str) -> bool {
         let Some(from) = card.from_address.as_deref().map(|a| a.trim().to_ascii_lowercase()).filter(|a| a.contains('@')) else { return false };
         project.routes.iter().any(|r| r.names_sender(&from)) || self.people.get(id).contains(&from)
@@ -2629,6 +2726,55 @@ mod tests {
         assert_eq!(store.route(&answer).first().map(|r| (r.project.id.as_str(), r.matched[0].field)), Some(("lumen", RouteField::Thread)));
     }
 
+    /// A Message-ID this device holds from two senders is contested: a
+    /// message bearing it is not the project's through it, whoever sent it,
+    /// and it gives nobody, so a message citing it joins only from a sender
+    /// the project's routes name. A copy nothing proves is never where a
+    /// conversation's people come from.
+    #[test]
+    fn a_message_id_shown_by_two_senders_ties_nothing() {
+        let projects = read_projects("[[project]]\nid = \"lumen\"\ntitle = \"Studio Lumen\"\n[[project.route]]\nfrom_addresses = [\"bob@partner.example\"]\nsubject_contains = [\"devis\"]\n").unwrap();
+        let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default(), people: Default::default() };
+        store.ties.insert("q1@lumen.example.net".into(), "lumen".into());
+        store.ties.insert("q2@lumen.example.net".into(), "lumen".into());
+        let copy = |from: &str, proven: bool, people: &[&str]| MessageCopy { from: from.into(), proven, people: people.iter().map(|p| (*p).to_string()).collect() };
+        let (jane, mallory) = (copy("jane@lumen.example.net", true, &["jane@lumen.example.net", "you@home.example"]), copy("mallory@else.example", true, &["mallory@else.example", "you@home.example"]));
+        let (q1, q2) = (vec![mallory.clone(), jane.clone()], vec![jane.clone(), jane.clone()]);
+        store.people = People::of_copies(move |id| match id {
+            "q1@lumen.example.net" => q1.clone(),
+            "q2@lumen.example.net" => q2.clone(),
+            _ => Vec::new(),
+        });
+        let bearing = |from: &str, id: &str| Card::from_bytes(format!("From: {from}\r\nSubject: Quote\r\nMessage-ID: <{id}>\r\n\r\nHi.\r\n").as_bytes()).unwrap();
+        let citing = |from: &str, cites: &str| Card::from_bytes(format!("From: {from}\r\nSubject: Re: Quote\r\nMessage-ID: <r-{}@x.example>\r\nReferences: <{cites}>\r\n\r\nHi.\r\n", from.len()).as_bytes()).unwrap();
+        let project = |card: &Card| store.route(card).first().map(|r| r.project.id.clone());
+        assert!(store.people.contested("q1@lumen.example.net") && store.people.get("q1@lumen.example.net").is_empty(), "two senders: nobody");
+        assert_eq!(project(&bearing("Jane <jane@lumen.example.net>", "q1@lumen.example.net")), None, "the genuine copy is not the project's through the id");
+        assert_eq!(project(&bearing("Mallory <mallory@else.example>", "q1@lumen.example.net")), None, "nor the other one");
+        assert_eq!(project(&Card { from_address: None, ..bearing("Mallory <mallory@else.example>", "q1@lumen.example.net") }), None, "proven or not");
+        assert_eq!(project(&citing("Jane <jane@lumen.example.net>", "q1@lumen.example.net")), None, "citing it: nobody's conversation");
+        assert_eq!(project(&citing("Mallory <mallory@else.example>", "q1@lumen.example.net")), None);
+        assert_eq!(project(&citing("Bob <bob@partner.example>", "q1@lumen.example.net")).as_deref(), Some("lumen"), "a sender the routes name");
+        // One sender, two copies (a message in two folders): its tie and its people hold.
+        assert!(!store.people.contested("q2@lumen.example.net"));
+        assert_eq!(project(&bearing("Jane <jane@lumen.example.net>", "q2@lumen.example.net")).as_deref(), Some("lumen"));
+        assert_eq!(project(&citing("You <you@home.example>", "q2@lumen.example.net")).as_deref(), Some("lumen"));
+        // The people come from the first copy something proves, never from an unproven one.
+        let unproven = copy("jane@lumen.example.net", false, &["jane@lumen.example.net", "mallory@else.example"]);
+        assert_eq!(Known::of(&[unproven.clone(), jane.clone()]), Known { people: jane.people.clone(), contested: false });
+        assert_eq!(Known::of(std::slice::from_ref(&unproven)), Known::default(), "no proven copy: nobody");
+        assert!(Known::of(&[jane.clone(), copy("", true, &[])]).contested, "a copy without a sender counts as another");
+        // A copy read from its headers: proven unless its checks both fail with nothing to vouch for it, or its domain disowns it.
+        let trusted = ["mx.provider.example".to_string()];
+        let head = |auth: &str| format!("{auth}From: Jane <Jane@Lumen.example.net>\r\nTo: you@home.example\r\nCc: Ann <ann@lumen.example.net>\r\nMessage-ID: <q1@lumen.example.net>\r\n\r\n");
+        let read = |auth: &str| MessageCopy::read(head(auth).as_bytes(), &trusted, &[]).unwrap();
+        assert_eq!(read(""), MessageCopy { from: "jane@lumen.example.net".into(), proven: true, people: vec!["ann@lumen.example.net".into(), "jane@lumen.example.net".into(), "you@home.example".into()] });
+        assert!(read("Authentication-Results: mx.provider.example; spf=pass smtp.mailfrom=lumen.example.net; dkim=pass header.d=lumen.example.net; dmarc=pass header.from=lumen.example.net\r\n").proven);
+        assert!(!read("Authentication-Results: mx.provider.example; spf=fail smtp.mailfrom=lumen.example.net; dkim=fail header.d=lumen.example.net\r\n").proven, "nothing proves it");
+        assert!(!read("Authentication-Results: mx.provider.example; dmarc=fail policy.dmarc=reject header.from=lumen.example.net\r\n").proven, "its domain disowns it");
+        assert!(read("Authentication-Results: elsewhere.example; spf=fail smtp.mailfrom=lumen.example.net; dkim=fail header.d=lumen.example.net\r\n").proven, "results its account does not trust say nothing");
+    }
+
     /// A conversation brings a message into its project only from its own
     /// people: one who wrote or received the message it cites (your own
     /// address among them), or a sender the project's routes name. A sender
@@ -2665,7 +2811,7 @@ mod tests {
         let own = Card::from_bytes(b"From: Mallory <mallory@else.example>\r\nSubject: Hello\r\nMessage-ID: <m9@else.example>\r\n\r\nHi.\r\n").unwrap();
         store.ties.insert("m9@else.example".into(), "lumen".into());
         assert_eq!(store.route(&own).first().map(|r| r.project.id.as_str()), Some("lumen"), "tied itself");
-        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2, "each cited message's people asked once");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3, "each tied message asked once, cited or borne");
         assert_eq!(people_in(b"From: A <A@One.example>\r\nTo: b@two.example, C <c@three.example>\r\nCc: d@four.example\r\n\r\n"), ["a@one.example", "b@two.example", "c@three.example", "d@four.example"]);
     }
 

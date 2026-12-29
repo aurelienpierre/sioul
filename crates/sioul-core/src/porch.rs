@@ -2650,24 +2650,25 @@ fn moved_item(card: Card, ctx: &Context, class: crate::spam::Class) -> Triaged {
 /// A message in the conversation of one of a project's goes to that project, unless
 /// it was set aside, is a code or is hostile: those lanes come first. Only from that
 /// conversation's own people: a proven sender who wrote or received one of the
-/// project's messages there (`projects::people_of_card`); anyone else citing it
-/// keeps its lane, the screener or the review queue included.
+/// project's proven messages there (`projects::people_of_card`); anyone else
+/// citing it keeps its lane, the screener or the review queue included.
 fn follow_conversations(items: &mut [Triaged]) {
     let groups = crate::threads::group(&items.iter().map(|t| &t.card).collect::<Vec<_>>());
     let mut project_of: std::collections::HashMap<usize, (String, std::collections::BTreeSet<String>)> = std::collections::HashMap::new();
+    let unproven = |item: &Triaged| item.trust == Trust::Forged || item.reasons.contains(&Reason::NotAuthenticated);
     for (item, group) in items.iter().zip(&groups) {
         if let Lane::Project(id) = &item.lane {
             let (project, people) = project_of.entry(*group).or_insert_with(|| (id.clone(), std::collections::BTreeSet::new()));
-            if project == id {
+            // A message nothing proves is never where the conversation's people come from.
+            if project == id && !unproven(item) {
                 people.extend(crate::projects::people_of_card(&item.card));
             }
         }
     }
     for (item, group) in items.iter_mut().zip(&groups) {
         let Some((id, people)) = project_of.get(group) else { continue };
-        let unproven = item.trust == Trust::Forged || item.reasons.contains(&Reason::NotAuthenticated);
         let from = item.card.from_address.as_deref().map(|a| a.trim().to_ascii_lowercase()).unwrap_or_default();
-        if unproven || !people.contains(&from) {
+        if unproven(&*item) || !people.contains(&from) {
             continue;
         }
         // Flagged by your filter, yes; moved into a Junk folder, it stays there until you say.
@@ -2916,6 +2917,13 @@ impl Gate {
     /// Your own addresses, as the accounts give them.
     pub fn own_addresses(&self) -> &[String] {
         &self.own_addresses
+    }
+
+    /// Whether this device's copies of the message `id` show more than one
+    /// sender (`projects::People::contested`): then no tie by that id
+    /// counts on a project's page either.
+    pub fn contested(&self, id: &str) -> bool {
+        self.store.as_ref().is_some_and(|store| store.people.contested(id))
     }
 
     /// Whether a project may take the message stored in this file; none
@@ -3985,12 +3993,13 @@ mod tests {
     }
 
     /// A message citing a project's conversation enters that project only
-    /// from the conversation's own people (hardening): a stranger proven as
+    /// from the conversation's own people: a stranger proven as
     /// itself stays in the screener and, flagged by the provider, is set
     /// aside (no shelter); one who received the cited message enters, its
     /// provider's flag aside; one nothing proves does not. In one making, a
     /// stranger's flagged message citing a project's message stays in the
-    /// review queue, while your own answer follows the project.
+    /// review queue, while your own answer follows the project; a project's
+    /// message nothing proves gives no one its people.
     #[test]
     fn a_conversation_brings_in_only_its_own_people() {
         use crate::projects::{People, Project, ProjectStore};
@@ -4023,6 +4032,18 @@ mod tests {
         ];
         follow_conversations(&mut items);
         assert_eq!(items.iter().map(|t| t.lane.clone()).collect::<Vec<_>>(), vec![Lane::Project("lumen".into()), Lane::Review, Lane::Project("lumen".into()), Lane::Screener]);
+        // A project's message nothing proves is never where its people come from: its Cc stays out.
+        let mut items = vec![
+            item("From: Jane <jane@lumen.example.net>\r\nCc: Mallory <mallory@else.example>\r\nMessage-ID: <q2@lumen.example.net>\r\nSubject: Plans\r\n\r\nx\r\n", Lane::Project("lumen".into()), Trust::Unverified, vec![Reason::NotAuthenticated]),
+            item("From: Mallory <mallory@else.example>\r\nMessage-ID: <m2@else.example>\r\nReferences: <q2@lumen.example.net>\r\nSubject: Re: Plans\r\n\r\nx\r\n", Lane::Screener, Trust::Verified, Vec::new()),
+        ];
+        follow_conversations(&mut items);
+        assert_eq!(items[1].lane, Lane::Screener, "{:?}", items[1].reasons);
+        // Proven, the same message's people are followed.
+        items[0].trust = Trust::Verified;
+        items[0].reasons.clear();
+        follow_conversations(&mut items);
+        assert_eq!(items[1].lane, Lane::Project("lumen".into()));
     }
 
     /// Sioul's own filter, with a table made by hand (the lottery's words

@@ -244,22 +244,33 @@ pub type Admissions = BTreeMap<String, Option<Admission>>;
 /// address or domain when nothing authenticates it; what you tied by hand,
 /// as you tied it; conversations followed through the messages of their own
 /// people only (`ProjectStore::in_conversation`): a proven sender among those
-/// who wrote or received a message taken, your own addresses, a sender the
-/// routes name. Without, every message as it stands. Each message's id, and
-/// whether its sender is proven (always, without a gate).
+/// who wrote or received a proven message taken, your own addresses, a
+/// sender the routes name; a tie counts only for a Message-ID this device's
+/// copies show from one sender (`Gate::contested`). Without, every message
+/// as it stands. Each message's id, and whether its sender is proven
+/// (always, without a gate).
 pub fn mail_of(mail: &MailIndex, threads: &Threads<'_>, project: &Project, tied: &std::collections::BTreeSet<String>, by_hand: &std::collections::BTreeSet<String>, gate: Option<&Gate>, admissions: &mut Admissions) -> Vec<(String, bool)> {
     let mut admit = |id: &str, path: &std::path::Path| match gate {
         Some(gate) => admissions.entry(id.to_string()).or_insert_with(|| gate.admission_of_file(path)).clone(),
         None => Some(Admission::Admitted),
     };
     let mut seeds: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    // The seeds whose people a conversation follows: proven, their id one sender's.
+    let mut proven_seeds: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for (id, message) in mail.iter() {
         let uri = links::mail_uri(id);
-        let is_tied = tied.contains(&uri);
+        let hand = by_hand.contains(&uri);
         let routed = |address: &str| project.routes.iter().any(|r| r.takes_header(address, &message.subject));
-        let taken = by_hand.contains(&uri)
+        if !(hand || tied.contains(&uri) || routed(&message.address)) {
+            continue;
+        }
+        // A tie counts for an id this device's copies show from one sender alone (`Gate::contested`).
+        let one_sender = !(hand || tied.contains(&uri)) || !gate.is_some_and(|gate| gate.contested(id));
+        let is_tied = tied.contains(&uri) && one_sender;
+        let admission = admit(id, &message.path);
+        let taken = hand
             || ((is_tied || routed(&message.address))
-                && match admit(id, &message.path) {
+                && match admission {
                     Some(Admission::Admitted) => true,
                     // Nothing proves its sender: a tie, or a route that names no sender.
                     Some(Admission::Unproven) => is_tied || routed(""),
@@ -267,14 +278,17 @@ pub fn mail_of(mail: &MailIndex, threads: &Threads<'_>, project: &Project, tied:
                 });
         if taken {
             seeds.insert(id.clone());
+            if admission == Some(Admission::Admitted) && one_sender {
+                proven_seeds.insert(id.clone());
+            }
         }
     }
-    // Who belongs to these conversations: read from the messages taken (their headers), when one is reached.
+    // Who belongs to these conversations: read from the proven messages taken (their headers), when one is reached.
     let mut people: Option<std::collections::BTreeSet<String>> = None;
     let mut belongs = |gate: &Gate, address: &str| {
         let people = people.get_or_insert_with(|| {
             let mut out: std::collections::BTreeSet<String> = gate.own_addresses().iter().map(|a| a.trim().to_ascii_lowercase()).collect();
-            for id in &seeds {
+            for id in &proven_seeds {
                 let Some(message) = mail.get(id) else { continue };
                 out.insert(message.address.clone());
                 out.extend(crate::mailcache::headers_of(&message.path).map(|raw| crate::projects::people_in(&raw)).unwrap_or_default());
@@ -676,6 +690,49 @@ mod tests {
         let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: projects.to_vec(), ties: Default::default(), people: Default::default() };
         let gate = Gate::new(vec![source], Some(store), SenderList::default(), senders, now);
         (root, index, gate)
+    }
+
+    /// A Message-ID tied to a project that this device holds from two
+    /// senders ties nothing on the project's page: neither copy shows
+    /// through the tie, nor brings its conversation in; tied by hand, it
+    /// shows, and its people are still not followed. The same id from one
+    /// sender shows with its conversation.
+    #[test]
+    fn a_tie_by_an_id_two_senders_show_brings_nothing() {
+        use crate::projects::{MessageCopy, People};
+        let now = 1_791_000_000;
+        let lumen = Project { id: "lumen".into(), title: "Studio Lumen".into(), ..Project::default() };
+        let pass = |domain: &str| format!("spf=pass smtp.mailfrom={domain}; dkim=pass header.d={domain}; dmarc=pass header.from={domain}");
+        let quote = message("q1@lumen.example.net", "Jane <jane@lumen.example.net>", &pass("lumen.example.net"), "Quote", now - 3 * 86_400, &[]);
+        let other = message("q1@lumen.example.net", "Mallory <mallory@else.example>", &pass("else.example"), "Quote", now - 3 * 86_400 + 60, &[]);
+        let reply = message("r1@lumen.example.net", "Jane <jane@lumen.example.net>", &pass("lumen.example.net"), "Re: Quote", now - 2 * 86_400, &["q1@lumen.example.net"]);
+        let copy = |from: &str| MessageCopy { from: from.into(), proven: true, people: vec![from.to_string(), "you@you.example.org".into()] };
+        // A mailbox and its checks, the copies of each id as `people` gives them.
+        let shown = |name: &str, messages: &[(String, String)], people: People, by_hand: &[&str]| -> Vec<String> {
+            let root = std::env::temp_dir().join(format!("sioul-projectview-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("cur")).unwrap();
+            for (n, (_, raw)) in messages.iter().enumerate() {
+                std::fs::write(root.join("cur").join(format!("{n}.U1-{n}.sioul{}2,S", crate::maildir::INFO)), raw).unwrap();
+            }
+            let mail = MailIndex::build(std::slice::from_ref(&root));
+            let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: root.clone(), trusted_ids: vec![PROVIDER.into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
+            let store = ProjectStore { root: root.clone(), notes: root.clone(), projects: vec![lumen.clone()], ties: Default::default(), people };
+            let gate = Gate::new(vec![source], Some(store), SenderList::default(), Senders::default(), now);
+            let tied: std::collections::BTreeSet<String> = [links::mail_uri("q1@lumen.example.net")].into();
+            let by_hand: std::collections::BTreeSet<String> = by_hand.iter().map(|id| links::mail_uri(id)).collect();
+            let out = mail_of(&mail, &mail.threads(), &lumen, &tied, &by_hand, Some(&gate), &mut Admissions::new()).into_iter().map(|(id, _)| id).collect();
+            let _ = std::fs::remove_dir_all(&root);
+            out
+        };
+        let two = || People::of_copies(move |id| if id == "q1@lumen.example.net" { vec![copy("mallory@else.example"), copy("jane@lumen.example.net")] } else { Vec::new() });
+        let one = || People::of_copies(move |id| if id == "q1@lumen.example.net" { vec![copy("jane@lumen.example.net")] } else { Vec::new() });
+        let both = [quote.clone(), other, reply.clone()];
+        assert!(shown("contested", &both, two(), &[]).is_empty(), "no seed through a contested id, so no conversation either");
+        assert_eq!(shown("contested-hand", &both, two(), &["q1@lumen.example.net"]), ["q1@lumen.example.net"], "tied by hand: it shows, its people not followed");
+        let mut alone = shown("one-sender", &[quote, reply], one(), &[]);
+        alone.sort();
+        assert_eq!(alone, ["q1@lumen.example.net", "r1@lumen.example.net"], "one sender: the tie and its conversation");
     }
 
     #[test]
