@@ -317,8 +317,8 @@ msgstr "**Chaque application, conversation et site, selon le moment** : chaque
 
 #. item
 #: docs/guide/settings.md:100
-msgid "**Messages on your computers**: the part **Messages from your phone**, and for each app whether its messages go to your computers' Porch; **Answer from your computers**. See [On your computers](notifications.md#messages-on-your-computers)."
-msgstr "**Messages sur vos ordinateurs** : la partie **Messages de votre téléphone**, et pour chaque application si ses messages vont sur le Porche de vos ordinateurs ; **Répondre depuis vos ordinateurs**. Voir [Sur vos ordinateurs](notifications.md#messages-on-your-computers)."
+msgid "**Messages on your computers**: the part **Messages from your phone**, this phone's own; for each app whether its messages go to your computers' Porch, and **Answer from your computers**, a list that travels with your settings and that an AI agent on a computer can set too; **Ask me here first**, off until you turn it on, which makes a change from elsewhere wait for **Accept** here. See [On your computers](notifications.md#messages-on-your-computers)."
+msgstr "**Messages sur vos ordinateurs** : la partie **Messages de votre téléphone**, propre à ce téléphone ; pour chaque application si ses messages vont sur le Porche de vos ordinateurs, et **Répondre depuis vos ordinateurs**, une liste qui voyage avec vos réglages et qu’un agent d’IA sur un ordinateur peut aussi régler ; **Demander mon accord ici**, désactivé tant que vous ne l’activez pas, qui fait attendre ici **Accepter** à un changement venu d’ailleurs. Voir [Sur vos ordinateurs](notifications.md#messages-on-your-computers)."
 
 #. item
 #: docs/guide/settings.md:101

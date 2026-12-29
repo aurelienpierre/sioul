@@ -342,8 +342,8 @@ msgstr "par le partage, scellé"
 
 #. paragraph
 #: docs/guide/sharing.md:83
-msgid "**Never shared**: what each device chooses to share, where things are on each device (each keeps its own folders), how text reads on this screen, how pages are laid out, this device's browser notices, caches, and your own OpenPGP keys (copy them by hand). Passwords stay in each device's keyring."
-msgstr "**Jamais partagé** : ce que chaque appareil choisit de partager, l’endroit où sont les choses sur chaque appareil (chacun garde ses propres dossiers), la façon dont le texte se lit sur cet écran, la disposition des pages, les notifications du navigateur de cet appareil, les caches, et vos propres clés OpenPGP (copiez-les à la main). Les mots de passe restent dans le trousseau de chaque appareil."
+msgid "**Never shared**: which parts each device shares, where things are on each device (each keeps its own folders), how text reads on this screen, how pages are laid out, this device's browser notices, caches, and your own OpenPGP keys (copy them by hand). Passwords stay in each device's keyring."
+msgstr "**Jamais partagé** : les parties que partage chaque appareil, l’endroit où sont les choses sur chaque appareil (chacun garde ses propres dossiers), la façon dont le texte se lit sur cet écran, la disposition des pages, les notifications du navigateur de cet appareil, les caches, et vos propres clés OpenPGP (copiez-les à la main). Les mots de passe restent dans le trousseau de chaque appareil."
 
 #. heading
 #: docs/guide/sharing.md:85
@@ -691,8 +691,8 @@ msgstr "Messages de votre téléphone"
 #. cell
 #: docs/guide/sharing.md:188
 msgctxt "column: What it carries"
-msgid "the messages your phone's notifications brought, for the apps you chose there (its texts first), a week of them, and those you dismissed or marked read: so that a computer's Porch shows them; off until you turn it on, on the phone and on each computer that should show them ([What reaches you](notifications.md#messages-on-your-computers))"
-msgstr "les messages qu’ont apportés les notifications de votre téléphone, pour les applications choisies là-bas (ses SMS d’abord), une semaine d’entre eux, et ceux que vous avez écartés ou marqués comme lus : pour que le Porche d’un ordinateur les montre ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les montrer ([Ce qui vous joint](notifications.md#messages-on-your-computers))"
+msgid "the messages your phone's notifications brought, for the apps its list names (its texts first), a week of them, and those you dismissed or marked read: so that a computer's Porch shows them; off until you turn it on, on the phone and on each computer that should show them ([What reaches you](notifications.md#messages-on-your-computers))"
+msgstr "les messages qu’ont apportés les notifications de votre téléphone, pour les applications que nomme sa liste (ses SMS d’abord), une semaine d’entre eux, et ceux que vous avez écartés ou marqués comme lus : pour que le Porche d’un ordinateur les montre ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les montrer ([Ce qui vous joint](notifications.md#messages-on-your-computers))"
 
 #. cell
 #: docs/guide/sharing.md:189
