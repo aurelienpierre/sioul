@@ -495,6 +495,14 @@ pub(super) fn free_item(mut path: PathBuf, again: impl Fn() -> PathBuf) -> PathB
     path
 }
 
+/// A file's path, as an answer gives it: only when the file is there in
+/// clear. Inside the sealed store its path names no file on the disk (the
+/// folder holds the store's opaque blobs), so an answer gives its address
+/// alone (`uri`), never a path an agent would read in vain.
+pub(super) fn clear_path(path: &Path) -> Option<String> {
+    (!crate::files::is_sealed(path)).then(|| path.display().to_string())
+}
+
 pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut edit = TaskEdit {
         title: args.needed_line("title")?,
@@ -700,8 +708,18 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     super::items::merge_files(&mut files, super::items::other_ends(s, &consent, &loaded.events, &uid, &asked)?);
     super::items::say_in_window(s.say("agent-task-made", &[("title", one_line(&edit.title))]), files);
     let uri = links::task_uri(&uid);
-    let text = format!("{}\n{}  [{uid}]  <{uri}>{said}", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false, "planned": planned }) })
+    // Its path only when the file is there in clear (never inside the sealed store).
+    let file = clear_path(&path);
+    let saved = match &file {
+        Some(path) => s.say("ui-saved", &[("path", path.clone())]),
+        None => s.tr.text("task-saved", None),
+    };
+    let text = format!("{saved}\n{}  [{uid}]  <{uri}>{said}", edit.title);
+    let mut data = json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "sent": false, "planned": planned });
+    if let Some(file) = file {
+        data["file"] = json!(file);
+    }
+    Ok(Answer { text, data })
 }
 
 /// A task's state as agents name it: needs-action, in-process, completed, cancelled.
@@ -1149,7 +1167,14 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     for line in &unkept {
         text = format!("{text}\n{line}");
     }
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false, "for_you_line": falls, "unkept": unkept }) })
+    // `for_you`: whether it counts as time for you itself, as written; `for_you_line`: the notice
+    // that its hours fall in one of the settings' times for you ("" for one that counts as one).
+    let mut data = json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "sent": false, "for_you": edit.for_you, "for_you_line": falls, "unkept": unkept });
+    // Its path only when the file is there in clear (never inside the sealed store).
+    if let Some(file) = clear_path(&path) {
+        data["file"] = json!(file);
+    }
+    Ok(Answer { text, data })
 }
 
 /// A leg (part E): a ride or a walk before or after the appointment `anchor`,

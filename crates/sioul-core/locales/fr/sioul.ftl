@@ -1447,6 +1447,7 @@ pdf-link-open = Ouvrir
 pdf-link-refused = Ce lien n’est pas suivi : { $url }
 event-no-title = Un événement a besoin d’un titre.
 event-saved = Événement enregistré.
+task-saved = Tâche enregistrée.
 undo-contact-deleted = Contact supprimé.
 undo-event-deleted = Événement supprimé.
 undo-occurrence-skipped = Cette fois-ci est retirée.

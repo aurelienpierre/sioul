@@ -6873,10 +6873,42 @@ fn now_and_the_event_tools_say_a_time_for_you() {
     assert!(text(&added).contains("This falls in your time for you (00:00 to 12:00)."), "{}", text(&added));
     let marked = call(&mut server, "add_event", json!({ "title": "Guided meditation", "start": "2099-12-07T11:00", "end": "2099-12-07T11:30", "for_you": true }));
     assert_eq!(marked["structuredContent"]["for_you_line"], "", "counting as time for you itself: no line");
+    // What was written, said apart from the notice: it counts as time for you, the other not.
+    assert_eq!((marked["structuredContent"]["for_you"].as_bool(), added["structuredContent"]["for_you"].as_bool()), (Some(true), Some(false)), "{marked}\n{added}");
     for answer in [&added, &marked] {
         let _ = std::fs::remove_file(answer["structuredContent"]["file"].as_str().unwrap());
     }
     let _ = std::fs::remove_file(&path);
+}
+
+/// A write's answer gives a file's path only when the file is there in
+/// clear: inside the sealed store the path names no file on the disk, and
+/// the answer gives the thing's address alone. A stand-in store of the
+/// tests' own, under a key of theirs, mounted over folders of this test's
+/// own (the shared home stays in clear for every other test).
+#[test]
+fn a_sealed_store_s_answers_give_no_path() {
+    use sioul_core::sealed::{Folders, Options, RootKey, Store};
+    let base = home().root.join("sealed-answers");
+    let _ = std::fs::remove_dir_all(&base);
+    let folders = Folders::under(&base);
+    for folder in [&folders.config, &folders.data, &folders.state, &folders.cache] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    let store = Store::create_with(&folders, &sioul_core::sealed::new_id(), &RootKey::from_bytes([7u8; 32]), Options::for_profile("test")).unwrap();
+    let mounted = sioul_core::sealed::files::mount(std::sync::Arc::new(store));
+    let inside = folders.data.join("calendars/local/tasks/zz-sealed.ics");
+    assert_eq!(super::write::clear_path(&inside), None, "inside the sealed store: no path");
+    assert_eq!(super::write::clear_path(&folders.data), None, "the store's folder itself: no path");
+    let outside = base.join("elsewhere/zz-plain.ics");
+    assert_eq!(super::write::clear_path(&outside), Some(outside.display().to_string()), "in clear: its path");
+    drop(mounted);
+    assert_eq!(super::write::clear_path(&inside).as_deref(), Some(inside.display().to_string().as_str()), "the store let go: in clear again");
+    // Every answer that names a file names it through `clear_path` (add_task's, add_event's).
+    let source = include_str!("write.rs");
+    assert!(!source.contains(&["\"file\": ", "path"].concat()), "an answer gives a path without clear_path");
+    assert!(source.matches("clear_path(&path)").count() >= 2, "add_task and add_event give their path through clear_path");
+    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// "I'm eating now" through `meal_now` (12 December 2026), only as the
