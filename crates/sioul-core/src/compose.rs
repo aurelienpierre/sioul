@@ -610,8 +610,11 @@ pub fn mail_text(markdown: &str) -> String {
             _ => {}
         }
     }
+    // A definition goes when a link or a picture written as its words uses it, or when it names a
+    // place (a path, a share): « [Lundi]: 14h », a definition for CommonMark, stays words typed
+    // (review 103, R103-13).
     for (label, dest, range) in references {
-        if path_here(&dest) || said.contains(&label) {
+        if names_a_place(&dest) || said.contains(&label) {
             spans.push(Said { range, words: None, instead: String::new() });
         }
     }
@@ -693,13 +696,23 @@ fn path_here(address: &str) -> bool {
     !scheme.is_some_and(|scheme| LINKS_THAT_LEAVE.contains(&scheme))
 }
 
+/// Whether an address that stays here (`path_here`) names a place: a path
+/// with a slash or a backslash, a drive letter, `file:`, or a scheme no
+/// recipient opens (`sioul:`, `smb:`); not words alone ("14h", "cv.pdf").
+fn names_a_place(address: &str) -> bool {
+    let address = address.trim();
+    path_here(address) && (address.contains('/') || address.contains('\\') || address.split_once(':').is_some_and(|(scheme, _)| !scheme.is_empty()))
+}
+
 /// The file a picture's address names, for its words when it has none:
 /// "logo.png" of "C:\Users\…\logo.png" or "file:///home/…/my%20logo.png"
 /// ("my logo.png"), never a folder; empty when the address ends with one.
+/// Decoded first, then cut at its last separator: "..%2F..%2Fme%2Flogo.png"
+/// is "logo.png" (review 103, R103-14).
 fn file_name_of(address: &str) -> String {
     let path = address.trim().split(['?', '#']).next().unwrap_or_default();
-    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
-    crate::contacts::percent_decoded(name).trim().to_string()
+    let decoded = crate::contacts::percent_decoded(path);
+    decoded.rsplit(['/', '\\']).next().unwrap_or_default().trim().to_string()
 }
 
 /// HTML typed in a message (`mail_html`, `mail_text`): each `<img>` whose
@@ -2085,6 +2098,10 @@ mod tests {
         // As typed, but for the picture: its words, or its file's name.
         assert_eq!(mail_text("See ![our logo](C:/Users/me/logo.png) here."), "See our logo here.");
         assert_eq!(mail_text("![](C:\\Users\\me\\logo.png)"), "logo.png");
+        // Decoded before it is cut (R103-14); a definition of words alone stays, one naming a path goes (R103-13).
+        assert_eq!(mail_text("![](/home/me/..%2F..%2Fme%2Flogo.png)"), "logo.png");
+        assert_eq!(mail_text("[Lundi]: 14h\n\nSee you on Monday."), "[Lundi]: 14h\n\nSee you on Monday.");
+        assert!(!mail_text("[cv]: /home/me/cv.pdf\n\nHello.").contains("/home"), "{}", mail_text("[cv]: /home/me/cv.pdf\n\nHello."));
         assert_eq!(mail_text("[cv](/home/me/cv.pdf), [site](https://example.org)"), "cv, [site](https://example.org)");
         assert_eq!(mail_text("[![logo](/home/me/logo.png)](https://example.org)"), "[logo](https://example.org)");
         let typed = "No picture, **as typed**.\n\n- a\n- b\n\n`![](C:/in/code.png)` stays code.\n";

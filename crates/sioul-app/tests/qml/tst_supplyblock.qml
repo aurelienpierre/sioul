@@ -409,6 +409,7 @@ Item {
         // Nothing found: « No public base knows this product. », and its name asked for, its field
         // ready to type in.
         function test_nothing_found_asks_for_its_name() {
+            mock.kept = { stamps: Object.assign(root.stamps(), { name: "" }) }
             const block = made()
             const spy = createTemporaryQmlObject("import QtTest; SignalSpy { signalName: \"nameWanted\" }", root)
             spy.target = block
@@ -417,6 +418,15 @@ Item {
             compare(block.lookedUp, "supplies-look-up-none")
             compare(spy.count, 1, "the name's field asked for")
             compare(acted("save").length, 0, "nothing written")
+            // A product that has its name: « Chercher » finding nothing leaves its title alone (review 103, R103-23).
+            mock.kept = { stamps: root.stamps() }
+            const named = made()
+            spy.target = named
+            spy.clear()
+            find(named, "supplyLookUp").clicked()
+            mock.supplyFound("4006381333931", JSON.stringify({ none: true, line: "supplies-look-up-none" }))
+            compare(named.lookedUp, "supplies-look-up-none")
+            compare(spy.count, 0, "its title not opened")
         }
 
         // A medicine's code never leaves: no « Chercher », no « Comparer », and nothing asked
