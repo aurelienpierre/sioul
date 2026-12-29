@@ -1394,7 +1394,7 @@ mod tests {
             ("sioul-core/src/agendas.rs", 0, 0, 1, 0, "the agenda's filter by the hours of its agendas (`agendas::Hours`): the person's week"),
             ("sioul-core/src/notice.rs", 0, 0, 1, 0, "the moment a notice is decided in, read from the files by a process that tells nothing of an area (`moment_from_files`)"),
             ("sioul-core/src/reach.rs", 0, 0, 2, 1, "a clock's times for other apps on this device (`Clock::on`); the calls' and texts' moments by the hours alone (calls and texts keep their own matrix)"),
-            ("sioul-core/src/reminders.rs", 0, 0, 2, 0, "which tasks get a reminder at all, and when (the hours' `work` flag); their devices are chosen by `Holds::on` and each task's area"),
+            ("sioul-core/src/reminders.rs", 0, 0, 3, 0, "which tasks get a reminder at all, and when (the hours' `work` flag), in `gather` and for the waits over in `gather_events`; their devices are chosen by `Holds::on` and each task's area"),
             ("sioul-sync/src/device_grid.rs", 0, 2, 0, 0, "the grid: each cell of a line, and what comes here now"),
             ("sioul-sync/src/fetch.rs", 0, 1, 0, 0, "not the rule: another `brings`, which mail a fetch brings (`fetch::Control`)"),
             ("sioul-cli/src/devices.rs", 0, 1, 2, 1, "`sioul devices`: the grid on this device; `devices at` says a cell in the week's hours"),
