@@ -262,14 +262,26 @@ Item {
 
     // Let go after a while unseen (PageKeeper.qml): never while what a doctor is shown or the
     // record of sleep is open over the window, nor while a prescription's « fetched » waits for
-    // its answer; made again at the day it showed (today's follows today).
+    // its answer; made again at the day it showed (today's follows today) and its place in the
+    // day's list, held in the keeper's memory (never written).
     readonly property bool keepMade: page.professionalOpen || page.sleepOpen || Object.keys(page.fetchedPending).length > 0
     function keptState() {
-        return page.followsToday ? null : { day: page.wanted }
+        return { day: page.followsToday ? "" : page.wanted, list: dayScroll.place() }
     }
     function restoreState(state) {
-        if (state && state.day)
+        if (!state)
+            return
+        if (state.day)
             page.goTo(state.day)
+        dayScroll.restore(state.list)
+    }
+    // The place in the day's list, given back as above (in memory only).
+    KeptScroll {
+        id: dayScroll
+
+        sioul: page.sioul
+        writes: false
+        view: listLoader.item
     }
 
     function goTo(date) {

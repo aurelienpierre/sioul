@@ -51,13 +51,22 @@ Item {
         return page.pendingSettings.onItsWay()
     }
     function keptState() {
-        return { section: page.section, list: page.listShown }
+        return { section: page.section, list: page.listShown, scroll: page.listShown ? 0 : sectionScroll.place() }
     }
     function restoreState(state) {
         if (!state)
             return
         page.section = state.section || "look"
         page.listShown = state.list !== false
+        sectionScroll.restore(state.scroll)
+    }
+    // The place in the section shown, given back as above (in memory only).
+    KeptScroll {
+        id: sectionScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
     }
     property bool shareMade: page.section === "files"
     onSectionChanged: {

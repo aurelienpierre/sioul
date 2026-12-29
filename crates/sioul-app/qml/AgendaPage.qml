@@ -454,16 +454,29 @@ Item {
     }
 
     // Let go after a while unseen (PageKeeper.qml): made again at the days it showed (today's
-    // follow today); its way is kept as at a start (`agenda-mode`); words typed in its search
-    // keep the page (PageKeeper.qml's `typed`).
+    // follow today) and the place in What comes, held in the keeper's memory (never written);
+    // its way is kept as at a start (`agenda-mode`); words typed in its search keep the page
+    // (PageKeeper.qml's `typed`).
     function keptState() {
-        return page.embedded || page.followsToday ? null : { at: page.anchor.getTime() }
+        if (page.embedded)
+            return null
+        return { at: page.followsToday ? 0 : page.anchor.getTime(), list: comesScroll.place() }
     }
     function restoreState(state) {
-        if (!state || !state.at)
+        if (!state)
             return
-        page.anchor = new Date(state.at)
-        page.load()
+        if (state.at) {
+            page.anchor = new Date(state.at)
+            page.load()
+        }
+        comesScroll.restore(state.list)
+    }
+    KeptScroll {
+        id: comesScroll
+
+        sioul: page.sioul
+        writes: false
+        view: daysList
     }
 
     // Words searched in a grid: Rust draws the events holding them, off the window's thread.

@@ -106,18 +106,32 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
-    // Let go after a while unseen (PageKeeper.qml): made again on the conversation that was open;
+    // Let go after a while unseen (PageKeeper.qml): made again on the conversation that was open
+    // and the place in the list of conversations, held in the keeper's memory (never written);
     // words in the box keep it, typed or not (an agent's draft taken in is no longer kept
     // anywhere else, `useDraft`), and files being made fit; what is attached goes as the page
     // hides, `onVisibleChanged`.
     readonly property bool keepMade: draft.text !== "" || page.attaching
     function keptState() {
-        return page.openId !== "" ? { open: page.openId } : null
+        return { open: page.openId, list: listScroll.place() }
     }
     function restoreState(state) {
-        if (state && state.open)
+        if (!state)
+            return
+        if (state.open)
             page.select(state.open, "")
+        listScroll.restore(state.list)
     }
+    // The place in the list of conversations, given back as above (in memory only); the thread
+    // opens at its end, as always.
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: list
+    }
+
     // What each text of the conversation open is tied to (`ask("text-ties")`): {address: [{uri, kind, title, …}]}.
     property var ties: ({})
     // The addresses last asked for, the key their answer comes back with.

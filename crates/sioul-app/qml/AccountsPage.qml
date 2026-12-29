@@ -351,13 +351,22 @@ Item {
     // a key imported, looked for or sent, or an account removed; made again, at the same tab.
     readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
     function keptState() {
-        return { tab: tabs.currentIndex, others: page.othersShown }
+        return { tab: tabs.currentIndex, others: page.othersShown, list: yoursKept.place() }
     }
     function restoreState(state) {
         if (!state)
             return
         tabs.currentIndex = state.tab || 0
         page.othersShown = state.others === true
+        yoursKept.restore(state.list)
+    }
+    // The place in your accounts' list, given back as above (in memory only).
+    KeptScroll {
+        id: yoursKept
+
+        sioul: page.sioul
+        writes: false
+        view: yoursScroll
     }
 
     // A new discovery fills the fields again, even those edited by hand.

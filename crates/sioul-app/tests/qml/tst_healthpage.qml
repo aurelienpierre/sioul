@@ -179,13 +179,16 @@ Item {
         // follows today, nothing to give.
         function test_the_day_shown_comes_back() {
             const page = makePage()
-            compare(page.keptState(), null, "today: nothing given")
+            compare(page.keptState().day, "", "today: no day given, today followed")
             page.goTo("2096-10-01")
             const state = page.keptState()
-            compare(state, { day: "2096-10-01" })
+            compare(state.day, "2096-10-01")
             const again = makePage()
             again.restoreState(state)
             compare([again.wanted, again.followsToday], ["2096-10-01", false], "the day it showed")
+            // Asked another day then: that one.
+            again.goTo("2096-10-03")
+            compare(again.wanted, "2096-10-03")
         }
 
         // Health switched off (docs/features.md, the owner's decision 2 of 22 December 2026): the

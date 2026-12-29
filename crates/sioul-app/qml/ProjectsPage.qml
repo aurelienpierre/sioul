@@ -153,13 +153,33 @@ Item {
     function back() {
         page.openId = ""
     }
-    // Let go after a while unseen (PageKeeper.qml): made again with the project that was open.
+    // Let go after a while unseen (PageKeeper.qml): made again with the project that was open and
+    // the places in the list and on the project's page, held in the keeper's memory (never written).
     function keptState() {
-        return page.openId !== "" ? { open: page.openId } : null
+        return { open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
     }
     function restoreState(state) {
-        if (state && state.open)
+        if (!state)
+            return
+        if (state.open) {
             page.open(state.open)
+            detailScroll.restore(state.detail)
+        }
+        listScroll.restore(state.list)
+    }
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: list
+    }
+    KeptScroll {
+        id: detailScroll
+
+        sioul: page.sioul
+        writes: false
+        view: detail
     }
     property var shown: null
     // Where things stand, on its page (`projectview::Standing`); null until Rust says it.

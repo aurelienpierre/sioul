@@ -328,6 +328,22 @@ Item {
             verify(page.shown !== null, "opened again after Back: the project is shown")
         }
 
+        // Let go after a while unseen (PageKeeper.qml), Projects made again opens the project that
+        // was open; asked another then, it opens that one.
+        function test_projects_made_again_open_the_project_then_the_one_asked() {
+            const first = createTemporaryObject(pageComponent, root)
+            waitForRendering(first)
+            first.open("lumen")
+            const state = JSON.parse(JSON.stringify(first.keptState()))
+            compare(state.open, "lumen")
+            const again = createTemporaryObject(pageComponent, root)
+            again.restoreState(state)
+            compare(again.openId, "lumen", "the project open")
+            verify(again.shown !== null, "and shown")
+            again.open("garden")
+            compare(again.openId, "garden", "asked another: that one")
+        }
+
         function test_the_time_changing_reads_it_again() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

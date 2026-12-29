@@ -78,6 +78,23 @@ Item {
     function keepMade() {
         return Object.keys(page.waiting).length > 0 || page.viewing !== null
     }
+    // Made again, its folder kept as at a start (`bookmarks-folder`) and its place in the list
+    // given back, held in the keeper's memory (never written).
+    function keptState() {
+        return { list: listScroll.place() }
+    }
+    function restoreState(state) {
+        if (state)
+            listScroll.restore(state.list)
+    }
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: list
+    }
+
 
     // A call to Rust (`bookmarksCall`); `then(answer)` once answered.
     function call(action, args, then) {

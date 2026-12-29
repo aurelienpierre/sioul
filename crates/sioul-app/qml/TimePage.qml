@@ -31,7 +31,7 @@ Item {
     // showed, and at its days unless they were today's.
     function keptState() {
         const today = page.iso(page.anchor) === page.iso(page.wall(Date.now()))
-        return { period: page.period, at: today ? 0 : page.anchor.getTime(), project: page.project }
+        return { period: page.period, at: today ? 0 : page.anchor.getTime(), project: page.project, scroll: timeScroll.place() }
     }
     function restoreState(state) {
         if (!state)
@@ -41,6 +41,15 @@ Item {
             page.anchor = new Date(state.at)
         page.project = state.project || ""
         page.reload()
+        timeScroll.restore(state.scroll)
+    }
+    // Its place in the page, given back as above (in memory only).
+    KeptScroll {
+        id: timeScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
     }
     property var shown: null
     property var projects: []

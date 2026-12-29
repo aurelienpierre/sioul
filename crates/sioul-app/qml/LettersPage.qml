@@ -178,6 +178,22 @@ Item {
     // chosen wait for their answer (the letters' editor, a dialog, keeps it while open); its
     // folder is kept as at a start (`letters-node`).
     readonly property bool keepMade: Object.keys(section.datedPending).length > 0 || section.forAsked !== ""
+    // Made again, its place in the page given back, held in the keeper's memory (never written).
+    function keptState() {
+        return { scroll: lettersScroll.place() }
+    }
+    function restoreState(state) {
+        if (state)
+            lettersScroll.restore(state.scroll)
+    }
+    KeptScroll {
+        id: lettersScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
+    }
+
 
     // A letter brought into view: its card, or its row among those filed.
     function openLetter(id) {
