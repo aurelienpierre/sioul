@@ -1355,20 +1355,11 @@ fn the_payers_ties_are_written_once_and_kept_apart_when_corrected() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A payment service's own message, proven by its signature, of money
-/// received with its transaction number, counts by itself as a line of the
-/// service's account (docs/accounting.md, "A processor's message counts by
-/// itself"): the number its id, what the payer paid its amount, its fee not
-/// known yet; the message joined to it, sure. It covers no day of the
-/// account and leaves its holds alone. A message doubtful, not proven, of a
-/// payment made, without a number, or for a service with two accounts stays
-/// proposed. The service's export later gives the same id and completes the
-/// line: one line, its fee the export's.
+/// A money request: « paiement reçu » and a transaction number in its text, a
+/// subject that says nothing came in. Not counted (R-MONEY-2); the same line
+/// whose subject says it was received is.
 #[test]
 fn a_processor_s_message_whose_text_alone_says_received_is_not_counted() {
-    // A money request: « paiement reçu » and a transaction number in its text, a
-    // subject that says nothing came in. Not counted (R-MONEY-2); the same line
-    // whose subject says it was received is.
     let root = folder("paypal-request");
     std::fs::write(root.join(crate::budget::LEDGER), format!("{BUDGETS}[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n")).unwrap();
     let words = crate::words::Words::builtin();
@@ -1389,6 +1380,15 @@ fn a_processor_s_message_whose_text_alone_says_received_is_not_counted() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A payment service's own message, proven by its signature, of money
+/// received with its transaction number, counts by itself as a line of the
+/// service's account (docs/accounting.md, "A processor's message counts by
+/// itself"): the number its id, what the payer paid its amount, its fee not
+/// known yet; the message joined to it, sure. It covers no day of the
+/// account and leaves its holds alone. A message doubtful, not proven, of a
+/// payment made, without a number, or for a service with two accounts stays
+/// proposed. The service's export later gives the same id and completes the
+/// line: one line, its fee the export's.
 #[test]
 fn a_processor_s_proven_message_counts_by_itself() {
     let root = folder("paypal-message");

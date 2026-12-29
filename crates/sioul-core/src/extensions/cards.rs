@@ -1222,17 +1222,17 @@ mod tests {
         const EXT: &str = "cards-merged-own";
         forget(EXT);
         let book = book("Cards merged own");
-        let mine = own(&book, "own-merged.vcf", &["UID:own-merged@example.org", "FN:Léa Exemple", "TEL:+33 6 98 77 01 01"]);
-        let before = set(json!([{ "id": "21", "name": "Léa Exemple", "phones": ["06 98 77 01 01"] }]));
+        let mine = own(&book, "own-merged.vcf", &["UID:own-merged@example.org", "FN:Léa Exemple", "TEL:+33 6 39 98 71 01"]);
+        let before = set(json!([{ "id": "21", "name": "Léa Exemple", "phones": ["06 39 98 71 01"] }]));
         assert_eq!(take(EXT, &before, &book, fr(), &plain()).unwrap().bound, 1);
         let bytes = std::fs::read(&mine).unwrap();
-        let after = set(json!([{ "id": "50", "name": "Noa Autre", "phones": ["06 98 77 02 02"], "also": ["21"] }]));
+        let after = set(json!([{ "id": "50", "name": "Noa Autre", "phones": ["06 39 98 72 02"], "also": ["21"] }]));
         let done = take(EXT, &after, &book, fr(), &plain()).unwrap();
         assert_eq!((done.made, done.updated, done.refused), (1, 0, 0), "{done:?}");
         assert_eq!(std::fs::read(&mine).unwrap(), bytes, "the person's own card byte for byte");
         assert!(made_at(&book, EXT, "50").exists());
         // With a number of theirs on it, it follows them as before.
-        let proven = set(json!([{ "id": "60", "name": "Léa Exemple", "phones": ["06 98 77 01 01"], "also": ["21"] }]));
+        let proven = set(json!([{ "id": "60", "name": "Léa Exemple", "phones": ["06 39 98 71 01"], "also": ["21"] }]));
         let done = take(EXT, &proven, &book, fr(), &plain()).unwrap();
         assert_eq!(done.made, 0, "{done:?}");
         assert!(text_at(&mine).contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "60"))));
@@ -1248,10 +1248,10 @@ mod tests {
         forget(EXT);
         let book = book("Cards merged live");
         let (live, old) = (person_mark(EXT, "clients", "31"), person_mark(EXT, "clients", "30"));
-        let shared = own(&book, "shared.vcf", &["UID:shared-live@example.org", "FN:Sam Exemple", "TEL:+33 6 98 77 03 03", format!("{MARK_LINE}:{live}").as_str(), format!("{MARK_LINE}:{old}").as_str()]);
+        let shared = own(&book, "shared.vcf", &["UID:shared-live@example.org", "FN:Sam Exemple", "TEL:+33 6 39 98 73 03", format!("{MARK_LINE}:{live}").as_str(), format!("{MARK_LINE}:{old}").as_str()]);
         let reply = set(json!([
-            { "id": "31", "name": "Sam Exemple", "phones": ["06 98 77 03 03"] },
-            { "id": "32", "name": "Tom Autre", "phones": ["06 98 77 03 03"], "also": ["30"] }
+            { "id": "31", "name": "Sam Exemple", "phones": ["06 39 98 73 03"] },
+            { "id": "32", "name": "Tom Autre", "phones": ["06 39 98 73 03"], "also": ["30"] }
         ]));
         let done = take(EXT, &reply, &book, fr(), &plain()).unwrap();
         assert_eq!(done.made, 1, "{done:?}");
@@ -1376,17 +1376,17 @@ mod tests {
         vdir::State { read_only: true, ..vdir::State::default() }.save(&closed.state_path()).unwrap();
         let closed = book_at(&format!("{LOCAL}/{}", closed.id)).unwrap();
         // Invented numbers no other test writes: the books of other tests are listed too.
-        let friend = own(&own_book, "friend.vcf", &["UID:friend@example.org", "FN:Claire Amie", "TEL:+33 6 98 76 01 01"]);
+        let friend = own(&own_book, "friend.vcf", &["UID:friend@example.org", "FN:Claire Amie", "TEL:+33 6 39 98 61 01"]);
         let from_booking = own(&booked, "booked.vcf", &["UID:booked@example.org", "FN:Paul Exemple", "EMAIL:paul.among@example.org", "X-SIOUL-EXTENSION:other.k1.k2@extensions.sioul"]);
-        let namesake = own(&own_book, "namesake.vcf", &["UID:namesake@example.org", "FN:Lou Exemple", "TEL:+33 6 98 76 02 02"]);
-        let unread = own(&closed, "unread.vcf", &["UID:unread@example.org", "FN:Ana Exemple", "TEL:+33 6 98 76 03 03"]);
+        let namesake = own(&own_book, "namesake.vcf", &["UID:namesake@example.org", "FN:Lou Exemple", "TEL:+33 6 39 98 62 02"]);
+        let unread = own(&closed, "unread.vcf", &["UID:unread@example.org", "FN:Ana Exemple", "TEL:+33 6 39 98 63 03"]);
         let before = |p: &Path| std::fs::read(p).unwrap();
         let (namesake_before, unread_before) = (before(&namesake), before(&unread));
         let reply = set(json!([
-            { "id": "c-1", "name": "Claire Amie", "phones": ["06 98 76 01 01"] },
+            { "id": "c-1", "name": "Claire Amie", "phones": ["06 39 98 61 01"] },
             { "id": "c-2", "name": "Paul Exemple", "emails": ["Paul.Among@example.org"] },
-            { "id": "c-3", "name": "Lou Exemple", "phones": ["06 98 76 09 09"] },
-            { "id": "c-4", "name": "Ana Exemple", "phones": ["06 98 76 03 03"] }
+            { "id": "c-3", "name": "Lou Exemple", "phones": ["06 39 98 69 09"] },
+            { "id": "c-4", "name": "Ana Exemple", "phones": ["06 39 98 63 03"] }
         ]));
         // Looking in no other book: nothing outside the chosen one is bound.
         let alone = take_among(EXT, &reply, &chosen, &[], fr(), &plain(), &BTreeSet::new()).unwrap();
@@ -1423,14 +1423,14 @@ mod tests {
         forget(EXT);
         let chosen = book("Cards among line chosen");
         let own_book = book("Cards among line own");
-        let one = own(&own_book, "parent-one.vcf", &["UID:parent-one@example.org", "FN:Parent Un", "TEL:+33 1 98 76 05 05"]);
-        let two = own(&own_book, "parent-two.vcf", &["UID:parent-two@example.org", "FN:Parent Deux", "TEL:+33 1 98 76 05 05"]);
-        let alone = own(&own_book, "alone.vcf", &["UID:alone-line@example.org", "FN:Cousin Exemple", "TEL:+33 1 98 76 06 06"]);
+        let one = own(&own_book, "parent-one.vcf", &["UID:parent-one@example.org", "FN:Parent Un", "TEL:+33 1 99 00 65 05"]);
+        let two = own(&own_book, "parent-two.vcf", &["UID:parent-two@example.org", "FN:Parent Deux", "TEL:+33 1 99 00 65 05"]);
+        let alone = own(&own_book, "alone.vcf", &["UID:alone-line@example.org", "FN:Cousin Exemple", "TEL:+33 1 99 00 66 06"]);
         let bytes = |p: &Path| std::fs::read(p).unwrap();
         let (one_before, two_before) = (bytes(&one), bytes(&two));
         let reply = set(json!([
-            { "id": "c-1", "name": "Client Trois", "phones": ["01 98 76 05 05"] },
-            { "id": "c-2", "name": "Client Quatre", "phones": ["01 98 76 06 06"] }
+            { "id": "c-1", "name": "Client Trois", "phones": ["01 99 00 65 05"] },
+            { "id": "c-2", "name": "Client Quatre", "phones": ["01 99 00 66 06"] }
         ]));
         let done = take_among(EXT, &reply, &chosen, &[own_book.dir.clone()], fr(), &plain(), &BTreeSet::new()).unwrap();
         assert_eq!((done.bound, done.made), (1, 1), "{done:?}");
