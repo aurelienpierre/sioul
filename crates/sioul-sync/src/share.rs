@@ -65,6 +65,9 @@ pub mod export;
 #[path = "share_journal.rs"]
 mod journal;
 use journal::{Journal, Landed};
+// The memory of files sealed apart on the disk: a base and its changes.
+#[path = "share_files.rs"]
+mod files_part;
 
 /// The keyring's name for the key made from the passphrase.
 pub const KEY_NAME: &str = "Sharing key";
