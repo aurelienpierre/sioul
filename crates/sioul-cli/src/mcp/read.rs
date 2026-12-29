@@ -961,6 +961,12 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
 fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     let cx = desk.context(s);
     let mut view = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
+    // The morning's reading of a watch speaks in words, in the weather's own line, as the window
+    // says it; only while the person's own health is open to agents (it tells of the watch).
+    let own_health = sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth);
+    if own_health && let Some(note) = desk.today.reading_note(&s.tr) {
+        view.weather_note = note;
+    }
     // What cannot wait today (docs/tasks.md, "Not negotiable"): said only when one such task is open to
     // agents, so that a task kept from them is not told by its hour.
     if !cx.plan.firm.iter().any(|(uid, firm)| firm.date == cx.today && desk.allows(uid)) {
@@ -1022,6 +1028,13 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     // off until tomorrow; those open to agents only.
     data["later"] = json!(desk.today.later.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
     data["aside"] = json!(desk.today.aside.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
+    // How today is (`day_weather`): the person's own word of today ("" none), and the morning's
+    // reading of a watch (what it gave, whether it sets the day), the latter with their own health.
+    data["weather_said"] = json!(desk.today.said_today().map_or("", sioul_core::today::Weather::word));
+    data["weather_watch"] = match desk.today.watch_today().filter(|_| own_health) {
+        Some((gave, set)) => json!({ "gave": gave.map_or("none", sioul_core::today::Weather::word), "set": set }),
+        None => Value::Null,
+    };
     // Each task put back with its moment (tasks-availability §7.4): what it waits for, from when,
     // and the words Now says; those open to agents only.
     data["put_back"] = json!(desk

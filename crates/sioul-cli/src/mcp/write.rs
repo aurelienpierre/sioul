@@ -1003,6 +1003,33 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid), "put_back": put_back }) })
 }
 
+/// How today is, at the person's word (« Comment est aujourd'hui ? », docs/tasks.md): `weather`
+/// "clear", "haze" or "fog", refused without `person_asked`. Written as the window's tap writes it
+/// (`Today::choose`: the person's word stands for the day, and the morning's reading of a watch
+/// never sets it after), kept with the day's reviews, said in the window with Undo (today.toml put
+/// back). `weather` is the sky's forecast; this is the day's own weather.
+pub fn day_weather(s: &Session, args: &Args) -> Result<Answer, String> {
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("How today is is the person's own word: say it only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    let word = args.needed("weather")?;
+    if !matches!(word.as_str(), "clear" | "haze" | "fog") {
+        return Err("“weather” is “clear”, “haze” or “fog”. Nothing was changed.".into());
+    }
+    let weather = sioul_core::today::Weather::parse(&word);
+    let path = sioul_core::today::Today::default_path();
+    let now = sioul_core::zone::now();
+    let before = crate::files::read_to_string(&path).ok();
+    let mut today = sioul_core::today::Today::load(&path, now.date());
+    today.choose(weather);
+    today.save(&path)?;
+    // The morning's weather, kept with the day's reviews (docs/reviews.md), as the window's tap keeps it.
+    let _ = sioul_core::reviews::note_weather(&sioul_core::reviews::Reviews::default_path(), now.date(), weather, now.timestamp().as_second(), now.time_zone());
+    let line = s.say("agent-day-weather", &[("weather", s.tr.text(&format!("task-weather-{word}"), None))]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "weather": word, "said": today.said }) })
+}
+
 pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     // A leg (part E): in its appointment's projects, so its consent is the appointment's.
     if args.has("anchor") {

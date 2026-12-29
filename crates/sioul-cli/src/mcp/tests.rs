@@ -649,8 +649,8 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 61] = [
-        "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
+    const TOOLS: [&str; 62] = [
+        "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
@@ -951,7 +951,7 @@ fn the_agents_texts_say_this_computer() {
 }
 
 // need_day is not listed while the person's own health is closed, as `health` (its gate).
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -3153,6 +3153,8 @@ fn health_never_reaches_an_agent() {
         ("complete_task", json!({ "task": "errand-category" }), Kept),
         ("complete_task", json!({ "task": "errand-recorded" }), Kept),
         ("put_off", json!({ "task": "errand-category" }), Kept),
+        // How today is: the person's word alone, refused without it, nothing written.
+        ("day_weather", json!({ "weather": "fog" }), Refused),
         ("call_template", json!({ "task": "errand-category" }), Kept),
         ("call_routine", json!({ "task": "errand-category" }), Kept),
         ("add_event", json!({ "title": "Check", "start": "not a time", "end": "not a time" }), Refused),
@@ -4228,6 +4230,49 @@ fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
     today.aside.remove(&uid);
     today.save(&path).unwrap();
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// How today is, through MCP (review R-RL-4): `day_weather` refused without
+/// the person's word, nothing written; with it, `list_tasks` now gives the
+/// day's weather and the person's word; Undo puts today.toml back; a watch's
+/// reading of this morning gives `weather_watch` and the watch's own line
+/// (the person's own health open to agents, as by default).
+#[test]
+fn the_day_s_weather_is_read_and_written_at_the_person_s_word() {
+    home();
+    let _home = home_lock();
+    let mut server = server();
+    ask(&mut server, "initialize", json!({ "clientInfo": { "name": "tests" } }));
+    let path = sioul_core::today::Today::default_path();
+    let kept = std::fs::read_to_string(&path).ok();
+    let refused = call(&mut server, "day_weather", json!({ "weather": "haze" }));
+    assert!(refused["isError"] == true && text(&refused).contains("person_asked"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "nothing written");
+    assert_eq!(call(&mut server, "day_weather", json!({ "weather": "drizzle", "person_asked": true }))["isError"], true, "a word other than the three");
+    let said = call(&mut server, "day_weather", json!({ "weather": "haze", "person_asked": true }));
+    assert_eq!(said["isError"], false, "{said}");
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert_eq!((now["structuredContent"]["weather"].as_str(), now["structuredContent"]["weather_said"].as_str()), (Some("haze"), Some("haze")), "{now}");
+    assert!(said_about("how today is").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "today.toml put back");
+    // A watch's reading of this morning that sets the day: the day's weather, and the watch's own line.
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    today.said.clear();
+    today.tapped = sioul_core::today::Weather::Clear;
+    today.watch = format!("{} fog set", today.date);
+    today.save(&path).unwrap();
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert_eq!((now["structuredContent"]["weather"].as_str(), now["structuredContent"]["weather_said"].as_str()), (Some("fog"), Some("")), "{now}");
+    assert_eq!(now["structuredContent"]["weather_watch"], json!({ "gave": "fog", "set": true }), "{now}");
+    let line = sioul_core::i18n::Translator::new("en").text("task-weather-reading-set-fog", None);
+    assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(line.as_str()), "{now}");
+    // Left as found for the other tests.
+    match kept {
+        Some(text) => std::fs::write(&path, text).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 #[test]

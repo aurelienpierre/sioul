@@ -99,6 +99,8 @@ At the top of the page: **Clear**, **Haze** or **Fog**. Only you know; nothing i
 
 Haze and fog lower what today holds as well as its room ([What a day holds](#what-a-day-holds)). Saying how today is can only make the day lighter, never fuller.
 
+An AI agent you connect says how today is only when you ask it (`day_weather`), and reads it with **Now**.
+
 A task can also say **what it takes**, in its panel: *light*, *the usual*, *heavy*, or *it gives back* (a walk, music). A clear day takes two heavy tasks, a hazy day one, a foggy day none. What gives back takes no room in the plan and is never pushed: after a heavy step, it is offered. Once one of its costs is rated ([below](#what-it-costs-and-what-it-gives-back)), the word follows the ratings instead of being chosen.
 
 ## Starting, and stopping {#starting-and-stopping}

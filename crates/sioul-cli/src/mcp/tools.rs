@@ -1741,6 +1741,16 @@ pub const TOOLS: &[Tool] = &[
         run: write::put_off,
     },
     Tool {
+        name: "day_weather",
+        title: "Say how today is: clear, haze or fog",
+        description: "The day's own weather, as « Comment est aujourd'hui ? » on the Tasks page says it, never the sky's (that is `weather`): \"clear\", \"haze\" (the plan keeps less for today) or \"fog\" (only small steps are shown). The person's own word: only when they asked you, with `person_asked` true; refused otherwise, nothing written. It stands for the day, and the morning's reading of a watch never sets the day after it. This changes only today's own choices (today.toml); kept with the day's reviews; said in Sioul's window with Undo. `list_tasks` with `view` \"now\" reads it back: `weather` (the day's), `weather_said` (the person's word of today, \"\" none) and `weather_watch` (the watch's reading of this morning, when the person's own health is open to you).",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "weather": { "type": "string", "enum": ["clear", "haze", "fog"], "description": "How today is." }, "person_asked": { "type": "boolean", "description": "True only when the person asked you to say it." } }), &["weather", "person_asked"]),
+        run: write::day_weather,
+    },
+    Tool {
         name: "add_event",
         title: "Add an event",
         description: "Writes one new event into a calendar on this computer: a new VEVENT file in the calendar's folder, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects (the calendar for new events when that one cannot hold it, said). Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. For an appointment that repeats, the journey repeats with it; for one of a whole day, it keeps its own hours. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. `fields` sets any other field (get_event's `fields` lists them: how its repeat ends, its pauses, its reminder, the time kept around it, its costs and gain, busy or free, its point, status, categories, projects open to agents); a field given there and as an argument too is refused. Said in Sioul's window with Undo.",
