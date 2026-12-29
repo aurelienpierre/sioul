@@ -600,7 +600,7 @@ mod tests {
         assert_eq!((CareFolder::of(" "), CareFolder::of("same"), CareFolder::of("none"), CareFolder::of("~/Care")), (CareFolder::Unset, CareFolder::Same, CareFolder::Nowhere, CareFolder::Folder("~/Care".into())));
     }
 
-    /// A name with no client's name ends in "<number>.pdf", never with a
+    /// A name with no client's name ends in `<number>.pdf`, never with a
     /// space before ".pdf": an invoice marked as care, one with no client.
     #[test]
     fn a_pdf_named_by_its_number_alone_has_no_space_before_its_extension() {

@@ -1380,9 +1380,9 @@ pub(crate) fn engine_update(os: &str, flatpak: bool, appimage: bool) -> &'static
 
 /// The sites kept in the browser on this device (« Ouvrir dans votre
 /// navigateur » under a refused view): `state/sites-outside.toml`, each site's
-/// id with the web engine its view was refused with ("<Chromium> <Qt
-/// WebEngine>", as the Sites page reads them from its profile). A device's
-/// state, not a setting: another device has another engine.
+/// id with the web engine its view was refused with (`<Chromium> <Qt WebEngine>`,
+/// as the Sites page reads them from its profile). A device's state, not a
+/// setting: another device has another engine.
 fn outside_path() -> std::path::PathBuf {
     sioul_core::config::state_dir().join("sites-outside.toml")
 }
