@@ -1066,14 +1066,17 @@ fn row_of(line: rules::Line, notice_of: &BTreeMap<String, String>) -> serde_json
     row
 }
 
-/// What a moment lets through, and the time a list is seen from: the lines then.
-pub(crate) type CardCalls = Box<dyn Fn(&sioul_core::attention::Now, &Zoned) -> Vec<String>>;
+/// What a moment lets through, and the time a list is seen from: the lines
+/// then, each with when its last call came (Unix ms).
+pub(crate) type CardCalls = Box<dyn Fn(&sioul_core::attention::Now, &Zoned) -> Vec<(String, i64)>>;
 
 /// The calls declined as the phone's home card lists them (homecard.rs): the
 /// Porch's lines (`view`'s) at a moment and a time, each shown as that
-/// moment lets its caller through, its day said as seen from that time;
-/// without the voicemails, which the card does not say. Read once, for
-/// every frame of the card. None where no phone ever shared a call.
+/// moment lets its caller through, its day said as seen from that time, with
+/// when its last call came (the card says a call on its day and the next
+/// alone: `homecard::said_on_card`); without the voicemails, which the card
+/// does not say. Read once, for every frame of the card. None where no phone
+/// ever shared a call.
 pub(crate) fn for_card() -> Option<CardCalls> {
     let root = rules::folder();
     if !phone() && !root.join(rules::LOG).present_dir() {
@@ -1103,7 +1106,7 @@ pub(crate) fn for_card() -> Option<CardCalls> {
         };
         let words = |device: &str| rules::phone_words(tr(), device, &phones);
         let lister = rules::Lister { now: at, tr: tr(), region: senders.region(), name_of: &name_of, shows: &shows, phone: &words };
-        rules::lines(&held, &seen, &BTreeMap::new(), &lister).into_iter().map(|line| line.text).collect()
+        rules::lines(&held, &seen, &BTreeMap::new(), &lister).into_iter().map(|line| (line.text, line.at)).collect()
     }))
 }
 

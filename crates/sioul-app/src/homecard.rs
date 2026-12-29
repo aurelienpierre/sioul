@@ -498,8 +498,21 @@ pub(crate) struct WeatherInput {
 }
 
 /// The calls declined as the Porch lists them at a time (`calls::for_card`):
-/// their lines, seen from the time given, as the moment given lets their callers through.
-type CallsAt<'a> = &'a dyn Fn(&sioul_core::attention::Now, &Zoned) -> Vec<String>;
+/// their lines, seen from the time given, as the moment given lets their
+/// callers through, each with when its last call came (Unix ms).
+type CallsAt<'a> = &'a dyn Fn(&sioul_core::attention::Now, &Zoned) -> Vec<(String, i64)>;
+
+/// Whether a declined call whose last call came at `at_ms` is said on the
+/// card in a frame from `from`: on its day and the next ("Yesterday, …"),
+/// the card's own horizon of today and tomorrow. Older, it waits on the
+/// Porch alone, for its two weeks there (`calls::LISTED_DAYS`), until it is
+/// dismissed: a call of four days before stood on the card of every frame
+/// until then.
+fn said_on_card(at_ms: i64, from: &Zoned) -> bool {
+    let Ok(when) = Timestamp::from_millisecond(at_ms) else { return false };
+    let day = when.to_zoned(from.time_zone().clone()).date();
+    from.date().yesterday().is_ok_and(|yesterday| day >= yesterday)
+}
 
 /// What the full card is made from besides the Porch, the plan, the agenda and the doses.
 #[derive(Default)]
@@ -1276,7 +1289,8 @@ fn snapshot_with(m: &Moment, porch: Option<&PorchInput>, plan: Option<&PlanInput
         if mode.paused() {
             return Vec::new();
         }
-        let lines = listed_calls.entry(format!("{}|{}|{}", kind(mode), mode.time.id(), from.date())).or_insert_with(|| lines_at(&Now::of(mode), from)).clone();
+        // On its day and the next alone (`said_on_card`); the Porch keeps it longer.
+        let lines = listed_calls.entry(format!("{}|{}|{}", kind(mode), mode.time.id(), from.date())).or_insert_with(|| lines_at(&Now::of(mode), from).into_iter().filter(|(_, at)| said_on_card(*at, from)).map(|(line, _)| line).collect()).clone();
         let lines = if m.details || lines.is_empty() { lines } else { vec![m.tr.text("home-card-calls-plain", None)] };
         lines
             .into_iter()
@@ -3004,13 +3018,43 @@ mod tests {
 
     /// The calls declined as the Porch would list them: one, from the night
     /// before, its caller let through in work and leisure time, not asleep.
-    fn some_calls(moment: &sioul_core::attention::Now, at_: &Zoned) -> Vec<String> {
+    fn some_calls(moment: &sioul_core::attention::Now, at_: &Zoned) -> Vec<(String, i64)> {
         use sioul_core::attention::Column;
         if moment.is(Column::Sleep) || moment.is(Column::Pause) {
             return Vec::new();
         }
         let day = if at_.date() == Date::constant(2026, 10, 8) { "While you slept" } else { "Yesterday, while you slept" };
-        vec![format!("{day}, Marie Dupont called at 07:40.")]
+        vec![(format!("{day}, Marie Dupont called at 07:40."), at("2026-10-08T07:40[Europe/Paris]").timestamp().as_millisecond())]
+    }
+
+    /// The calls declined as the Porch would list them two weeks long: one of
+    /// four days before, one of the day before, one of this morning.
+    fn calls_of_the_week(_: &sioul_core::attention::Now, _: &Zoned) -> Vec<(String, i64)> {
+        [("Sunday, a number not in your contacts called at 18:05.", "2026-10-04T18:05[Europe/Paris]"), ("Yesterday, Noa called at 12:10.", "2026-10-07T12:10[Europe/Paris]"), ("This morning, Noa called at 08:30.", "2026-10-08T08:30[Europe/Paris]")]
+            .into_iter()
+            .map(|(line, when)| (line.to_string(), at(when).timestamp().as_millisecond()))
+            .collect()
+    }
+
+    /// Her report of 28 December 2026: the phone's card still said a call of
+    /// four days before. A declined call is said on the card on its day and
+    /// the next, the card's own today and tomorrow; older, on the Porch alone.
+    #[test]
+    fn a_declined_call_leaves_the_card_after_the_next_day() {
+        let now = at("2026-10-08T09:20[Europe/Paris]");
+        let config = config();
+        let tr = Translator::new("en");
+        let blocks = blocks(&now);
+        let overrides = Overrides::default();
+        let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
+        let more = More { calls: Some(&calls_of_the_week), ..More::default() };
+        let made = Made { card: snapshot_with(&moment, None, None, None, &[], &more) };
+        let card = &made.card;
+        let said = |when: &str| made.at(when).calls.iter().map(|i| card.calls[*i].as_str()).collect::<Vec<_>>();
+        assert_eq!(said("2026-10-08T10:00[Europe/Paris]"), ["Yesterday, Noa called at 12:10.", "This morning, Noa called at 08:30."], "today: yesterday's and today's, never four days before");
+        assert_eq!(said("2026-10-09T10:00[Europe/Paris]"), ["This morning, Noa called at 08:30."], "tomorrow: the call of the day before alone");
+        assert!(!card.calls.iter().any(|line| line.starts_with("Sunday")), "never written in the card: {:?}", card.calls);
+        assert!(said_on_card(at("2026-10-07T00:00[Europe/Paris]").timestamp().as_millisecond(), &now) && !said_on_card(at("2026-10-06T23:59[Europe/Paris]").timestamp().as_millisecond(), &now), "from yesterday's midnight on");
     }
 
     /// The full card at `now` (a Thursday, 8 October 2026), as a phone shows it:
