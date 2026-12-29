@@ -6,7 +6,7 @@ description: Getting started with Sioul - the four ideas it rests on, then its b
 
 This page takes you to a first calm day with Sioul's base: your mail, your agenda, your tasks and your notes, around the Porch, your inbox for everything that needs your attention, where new things wait. It keeps to the common case, and each step ends with the page that says the rest.
 
-Nothing has to be done at once. Each step is useful on its own, Sioul works with whatever you give it, and whatever you move, delete or send can be undone for ten seconds. The other places of the left column (projects, budgets, papers, health…) wait until you need them.
+Nothing has to be done at once. Each step is useful on its own, Sioul works with whatever you give it, and what you move, delete or send yourself can be undone for ten seconds. The other places of the left column (projects, budgets, papers, health…) wait until you need them.
 
 ## Four ideas to know first {#four-ideas}
 

@@ -25,8 +25,8 @@ msgstr "Cette page vous mène à une première journée calme avec la base de Si
 
 #. paragraph
 #: docs/guide/getting-started.md:9
-msgid "Nothing has to be done at once. Each step is useful on its own, Sioul works with whatever you give it, and whatever you move, delete or send can be undone for ten seconds. The other places of the left column (projects, budgets, papers, health…) wait until you need them."
-msgstr "Rien n’est à faire d’un coup. Chaque étape sert à elle seule, Sioul fonctionne avec ce que vous lui donnez, et tout ce que vous déplacez, supprimez ou envoyez peut s’annuler pendant dix secondes. Les autres places de la colonne de gauche (projets, budgets, papiers, santé…) attendent que vous en ayez besoin."
+msgid "Nothing has to be done at once. Each step is useful on its own, Sioul works with whatever you give it, and what you move, delete or send yourself can be undone for ten seconds. The other places of the left column (projects, budgets, papers, health…) wait until you need them."
+msgstr "Rien n’est à faire d’un coup. Chaque étape sert à elle seule, Sioul fonctionne avec ce que vous lui donnez, et ce que vous déplacez, supprimez ou envoyez vous-même peut s’annuler pendant dix secondes. Les autres places de la colonne de gauche (projets, budgets, papiers, santé…) attendent que vous en ayez besoin."
 
 #. heading
 #: docs/guide/getting-started.md:11
