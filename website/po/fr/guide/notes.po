@@ -169,8 +169,8 @@ msgstr "Une note s’ouvre pour être lue. Ses liens se suivent d’un clic, où
 
 #. item
 #: docs/guide/notes.md:60
-msgid "**Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read**, Ctrl+Enter or Escape goes back to reading, the note saved; F2 or Enter on the note writes again."
-msgstr "**Modifier** passe à l’écriture, en Markdown ; **Enregistrer** (ou Ctrl+S) garde le texte. **Lire**, Ctrl+Entrée ou Échap revient à la lecture, la note enregistrée ; F2 ou Entrée sur la note la fait écrire de nouveau."
+msgid "**Edit** switches to writing, in Markdown; **Save** (or Ctrl+S) keeps it. **Read** or Ctrl+Enter goes back to reading, the note saved."
+msgstr "**Modifier** passe à l’écriture, en Markdown ; **Enregistrer** (ou Ctrl+S) garde le texte. **Lire** ou Ctrl+Entrée revient à la lecture, la note enregistrée."
 
 #. item
 #: docs/guide/notes.md:61
@@ -269,8 +269,8 @@ msgstr "`![[scan.png]]` montre l’image dans une note."
 
 #. paragraph
 #: docs/guide/notes.md:93
-msgid "**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records. Once **Transcribe** is on, the memo becomes a written note beside its sound, the memo under its words ([Voice](voice.md#writing-down))."
-msgstr "**Nouveau ▾ ▸ Une note ▸ Un mémo vocal** lance l’enregistrement, depuis n’importe quelle page ; pendant l’enregistrement, la ligne de l’en-tête de la page Notes dit **Mémo vocal**, avec **Arrêter** et la durée enregistrée, qui le termine (Entrée aussi). Le mémo va dans un dossier `memos`, à l’intérieur du dossier où vont les nouvelles notes, et s’ouvre comme une note. Le micro n’est ouvert que pendant l’enregistrement. Une fois **Transcrire** allumé, le mémo devient une note écrite à côté de son son, le mémo sous ses mots ([La voix](voice.md#writing-down))."
+msgid "**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records."
+msgstr "**Nouveau ▾ ▸ Une note ▸ Un mémo vocal** lance l’enregistrement, depuis n’importe quelle page ; pendant l’enregistrement, la ligne de l’en-tête de la page Notes dit **Mémo vocal**, avec **Arrêter** et la durée enregistrée, qui le termine (Entrée aussi). Le mémo va dans un dossier `memos`, à l’intérieur du dossier où vont les nouvelles notes, et s’ouvre comme une note. Le micro n’est ouvert que pendant l’enregistrement."
 
 #. heading
 #: docs/guide/notes.md:95
