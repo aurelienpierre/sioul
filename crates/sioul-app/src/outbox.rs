@@ -40,10 +40,6 @@
 //!   is dropped (that write is that device's), but its guests that write's
 //!   server gave no sign of telling are said on the card the same way
 //!   (`still_untold`).
-//! - **A deletion in two steps** (`remove_once_told`): a meeting whose server
-//!   tells some guests is written Cancelled first, its server's word on each
-//!   read back as for any cancellation, and its file taken out once each
-//!   guest has a word or was taken over and nothing of it waits to leave.
 //! - **Claimed before it is sent** (`send_due`): a message is renamed
 //!   `<id>.sending` before it goes, so that no Undo, no status change and no
 //!   second pass takes it or sends it again meanwhile; one found so after a
@@ -132,12 +128,6 @@ struct Watched {
     /// The guests the server gave no sign for: said on the card, sent by mail on your press.
     #[serde(default)]
     silent: Vec<String>,
-    /// A deletion's first step (`remove_once_told`): the meeting's file is
-    /// taken out once every guest watched has a word or was taken over and
-    /// nothing of it waits in the outbox. An older Sioul ignores it: the
-    /// meeting then stays Cancelled.
-    #[serde(default)]
-    remove: bool,
 }
 
 /// This device's own memory of the invitations (`state/invitations.toml`), never shared.
@@ -174,52 +164,11 @@ fn with_memory<R>(change: impl FnOnce(&mut Memory) -> R) -> R {
 /// tell: their delivery read back after the sync (`check_served`). One entry
 /// per meeting, the latest write's.
 pub(crate) fn watch(path: &Path, text: &str, guests: &[String], due: &[String], cancelled: bool) {
-    let mut entry = Watched { path: path.to_path_buf(), guests: guests.to_vec(), due: due.to_vec(), written: now(), mark: organizer::written_mark(text), cancelled, silent: Vec::new(), remove: false };
+    let entry = Watched { path: path.to_path_buf(), guests: guests.to_vec(), due: due.to_vec(), written: now(), mark: organizer::written_mark(text), cancelled, silent: Vec::new() };
     with_memory(|m| {
-        // Its cancellation watched again (a take-over's mark lost): a deletion's second step still waits.
-        entry.remove = cancelled && m.watched.iter().any(|w| w.path == entry.path && w.remove);
         m.watched.retain(|w| w.path != entry.path);
         m.watched.push(entry);
     });
-}
-
-/// A meeting you organize deleted in two steps (`organized::delete`, the
-/// owner's word of 26 November 2026 read back on deletions): written
-/// Cancelled, as `text`, its server's CANCEL read back on each guest it tells
-/// (`watch` of that write, every guest due: a server that schedules writes a
-/// word on each guest of a cancellation), the silent ones taken over, and its
-/// file taken out by `check_served` once every one of them has a word or was
-/// taken over and nothing of it waits in the outbox. None watched (guests of
-/// some times alone): taken out once its server has that write.
-pub(crate) fn remove_once_told(path: &Path, text: &str) {
-    let mark = organizer::written_mark(text);
-    with_memory(|m| {
-        if let Some(entry) = m.watched.iter_mut().find(|w| w.path == path && w.mark == mark) {
-            entry.remove = true;
-            entry.cancelled = true;
-            entry.due = entry.guests.clone();
-        } else {
-            m.watched.retain(|w| w.path != path);
-            m.watched.push(Watched { path: path.to_path_buf(), written: now(), mark, cancelled: true, remove: true, ..Watched::default() });
-        }
-    });
-}
-
-/// A deletion's second step called off (its Undo, `organized::undelete`):
-/// the meeting is never taken out by it.
-pub(crate) fn keep_meeting(path: &Path) {
-    with_memory(|m| {
-        for entry in m.watched.iter_mut().filter(|w| w.path == path) {
-            entry.remove = false;
-        }
-        m.watched.retain(|w| w.path != path || !w.guests.is_empty() || !w.silent.is_empty());
-    });
-}
-
-/// Whether a message of the meeting with this UID waits in this device's
-/// outbox, or was left claimed (`unsure`): a deletion's second step waits for it.
-fn waits_to_leave(uid: &str) -> bool {
-    !outbox_of(uid).is_empty() || unsure().iter().any(|d| of_uid(d, uid))
 }
 
 /// Whether an iTIP message is a REQUEST (an invitation or its update).
@@ -478,7 +427,7 @@ fn still_untold(now: i64, path: &Path, text: &str, to: &[String], cancelled: boo
             }
         } else {
             m.watched.retain(|w| w.path != path);
-            m.watched.push(Watched { path: path.to_path_buf(), guests: Vec::new(), due: Vec::new(), written: now, mark, cancelled, silent: untold, remove: false });
+            m.watched.push(Watched { path: path.to_path_buf(), guests: Vec::new(), due: Vec::new(), written: now, mark, cancelled, silent: untold });
         }
     });
 }
@@ -569,8 +518,7 @@ fn check_served(now: i64, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) ->
             }
         }
         let silent: Vec<String> = entry.silent.iter().filter(|g| guests.iter().any(|x| x.address.eq_ignore_ascii_case(g)) && !clients.contains(*g)).cloned().chain(silent).collect();
-        let gone = gone_by(&text, now);
-        if gone {
+        if gone_by(&text, now) {
             taken.clear();
             left.clear();
         }
@@ -581,21 +529,9 @@ fn check_served(now: i64, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) ->
             lines.push(said);
             mark = organizer::written_mark(&marked);
         }
-        // A deletion's second step (`remove_once_told`): every guest watched has a word or was taken
-        // over, none left without a sign (unless its time is over), nothing of it waits in the outbox:
-        // its file taken out, only over the text read (`pim::told_meeting_removed`).
-        if entry.remove && taken.is_empty() && left.is_empty() && (silent.is_empty() || gone) && !waits_to_leave(&uid_of(&text)) {
-            match crate::pim::told_meeting_removed(&entry.path, &text) {
-                Ok(()) => {
-                    forget();
-                    continue;
-                }
-                Err(e) => eprintln!("Sioul: a meeting deleted could not be taken out after its guests were told: {e}"),
-            }
-        }
         with_memory(|m| {
             m.watched.retain(|w| w.path != entry.path || w.written != entry.written);
-            if (entry.remove || !left.is_empty() || !silent.is_empty()) && !m.watched.iter().any(|w| w.path == entry.path) {
+            if (!left.is_empty() || !silent.is_empty()) && !m.watched.iter().any(|w| w.path == entry.path) {
                 m.watched.push(Watched { guests: left.clone(), silent: silent.clone(), mark: mark.clone(), ..entry.clone() });
             }
         });
@@ -674,7 +610,7 @@ pub(crate) fn send_by_mail(path: &Path) -> Result<String, String> {
             w.silent.clear();
             w.mark = organizer::written_mark(&marked);
         }
-        m.watched.retain(|w| w.path != path || !w.guests.is_empty() || w.remove);
+        m.watched.retain(|w| w.path != path || !w.guests.is_empty());
     });
     Ok(said)
 }
