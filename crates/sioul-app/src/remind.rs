@@ -14,8 +14,8 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::backend::{QtThread, load_config, say, tr};
-use sioul_core::reminders::{self, Kind};
-use std::path::PathBuf;
+use sioul_core::reminders::{self, Kind, WatcherExec, WatcherPlace};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 static BUSY: Mutex<()> = Mutex::new(());
@@ -341,9 +341,56 @@ pub(crate) fn background() -> bool {
     reminders::watcher_wanted()
 }
 
-/// Reminders with the window closed, or not: the entry written or taken out, the watcher started or stopped now.
+/// Where the session reads the watcher's entry, and what it starts
+/// (`reminders::watcher_place`), from this process's own environment: a
+/// Flatpak's or an AppImage's, set by the package for the whole process.
+fn place() -> Option<WatcherPlace> {
+    reminders::watcher_place(&|name| std::env::var(name).ok())
+}
+
+/// What the session's entry starts (`entry_text`): `sioul`, or an AppImage,
+/// at a path, quoted; or a Flatpak by its application id, from outside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Starts {
+    Path(PathBuf),
+    Flatpak(String),
+}
+
+/// What the session's entry starts, and what the window starts now when no
+/// watcher runs, from where the session reads the entry (`exec`,
+/// `reminders::watcher_place`), the program the entry names (`named`) and
+/// `sioul` beside this window (`found`), never repaired from inside a
+/// package: a Flatpak's entry always starts it from outside (`flatpak run`),
+/// the watcher started now being the `sioul` inside it; an AppImage's names
+/// the AppImage it names while that is there and is no program inside a
+/// mount (a second AppImage tried never takes the watcher over; entries from
+/// before named the program inside the mount, gone with it), else this
+/// AppImage (a moved one follows), and the watcher started now is that
+/// AppImage, whose mount lives as long as it does; elsewhere the program the
+/// entry names while it is there (a build tried never moves the session's
+/// watcher), else `found`.
+fn chosen(exec: &WatcherExec, named: Option<PathBuf>, found: Option<PathBuf>, present: &dyn Fn(&Path) -> bool) -> Option<(Starts, PathBuf)> {
+    match exec {
+        WatcherExec::Flatpak(id) => Some((Starts::Flatpak(id.clone()), found?)),
+        WatcherExec::AppImage(image) => {
+            let mounted = |p: &Path| p.components().any(|c| c.as_os_str().to_string_lossy().starts_with(".mount_"));
+            let image = named.filter(|p| present(p.as_path()) && !mounted(p.as_path())).unwrap_or_else(|| image.clone());
+            Some((Starts::Path(image.clone()), image))
+        }
+        WatcherExec::Program => {
+            let sioul = named.filter(|p| present(p.as_path())).or(found)?;
+            Some((Starts::Path(sioul.clone()), sioul))
+        }
+    }
+}
+
+/// Reminders with the window closed, or not: the entry written or taken out,
+/// the watcher started or stopped now. An entry that cannot be written where
+/// the session reads it (a Flatpak whose home access was taken away) is
+/// refused in words, never on silently.
 pub(crate) fn set_background(on: bool) -> Result<(), String> {
-    let entry = reminders::watcher_entry().ok_or_else(|| tr().text("reminders-closed-unavailable", None))?;
+    let place = place().ok_or_else(|| tr().text("reminders-closed-unavailable", None))?;
+    let entry = place.entry.clone();
     if !on {
         let _ = crate::files::remove_file(&entry);
         if let Some(restart) = reminders::watcher_restart() {
@@ -353,9 +400,15 @@ pub(crate) fn set_background(on: bool) -> Result<(), String> {
         stop();
         return Ok(());
     }
-    let sioul = command().ok_or_else(|| tr().text("reminders-closed-no-command", None))?;
+    let no_command = || tr().text("reminders-closed-no-command", None);
+    // Turned on here: the entry as Sioul writes it, never the entry's own program kept.
+    let (starts, sioul) = chosen(&place.exec, None, command(), &|p| p.present_file()).ok_or_else(no_command)?;
     // Turned on here: the whole entry, any "off" a desktop wrote in it gone.
-    write_entries(&entry, &sioul, true)?;
+    if let Err(e) = write_entries(&entry, &starts, true) {
+        eprintln!("Sioul: the reminders' watcher: {e}");
+        let _ = crate::files::remove_file(&entry);
+        return Err(tr().text("reminders-closed-blocked", None));
+    }
     // Now too, not only from the next session; a second one leaves at once.
     start_watcher(&sioul)
 }
@@ -367,9 +420,9 @@ pub(crate) fn set_background(on: bool) -> Result<(), String> {
 /// `--session`; the program moved): its `Exec=` line alone, or its
 /// `ProgramArguments`, every other line kept, a desktop's "off" among them
 /// (review of wt/mail, F2).
-fn write_entries(entry: &std::path::Path, sioul: &std::path::Path, whole: bool) -> Result<(), String> {
+fn write_entries(entry: &std::path::Path, starts: &Starts, whole: bool) -> Result<(), String> {
     let line = |id: &str| tr().text(id, None).replace(['\n', '\r'], " ");
-    let made = entry_text(sioul, &line("reminders-entry-name"), &line("reminders-entry-comment"));
+    let made = entry_text(starts, &line("reminders-entry-name"), &line("reminders-entry-comment"));
     let text = match crate::files::read_to_string(entry) {
         Ok(kept) if !whole => with_program_of(&kept, &made),
         _ => made,
@@ -427,15 +480,23 @@ fn with_program_of(kept: &str, made: &str) -> String {
 /// a launch agent on macOS, started again after a crash (`Crashed`: never
 /// after an exit of its own, so an older program refusing `--session` does
 /// not loop), an XDG autostart entry elsewhere, whose name and
-/// comment show in the desktop's list of what starts with the session.
-fn entry_text(sioul: &std::path::Path, name: &str, comment: &str) -> String {
+/// comment show in the desktop's list of what starts with the session; a
+/// Flatpak's started from outside it (`flatpak run --command=sioul <id>`).
+fn entry_text(starts: &Starts, name: &str, comment: &str) -> String {
+    let sioul = match starts {
+        Starts::Path(path) => path.display().to_string(),
+        Starts::Flatpak(id) if !cfg!(target_os = "macos") => {
+            return format!("[Desktop Entry]\nType=Application\nName={name}\nComment={comment}\nExec=flatpak run --command=sioul {id} remind --watch --session\nIcon=appointment-soon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n");
+        }
+        Starts::Flatpak(id) => id.clone(),
+    };
     if cfg!(target_os = "macos") {
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>org.sioul.reminders</string>\n  <key>ProgramArguments</key>\n  <array><string>{}</string><string>remind</string><string>--watch</string><string>--session</string></array>\n  <key>RunAtLoad</key><true/>\n  <key>KeepAlive</key><dict><key>Crashed</key><true/></dict>\n  <key>ThrottleInterval</key><integer>60</integer>\n</dict>\n</plist>\n",
-            xml_escaped(&sioul.display().to_string())
+            xml_escaped(&sioul)
         )
     } else {
-        format!("[Desktop Entry]\nType=Application\nName={name}\nComment={comment}\nExec=\"{}\" remind --watch --session\nIcon=appointment-soon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", sioul.display())
+        format!("[Desktop Entry]\nType=Application\nName={name}\nComment={comment}\nExec=\"{sioul}\" remind --watch --session\nIcon=appointment-soon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
     }
 }
 
@@ -476,11 +537,13 @@ pub(crate) fn keep_watching() {
         return;
     }
     crate::spawn_named("remind", || {
-        let Some(entry) = reminders::watcher_entry() else { return };
+        let Some(place) = place() else { return };
         // The program the entry names while it is there: a window started from
-        // elsewhere (a build tried) never moves the session's watcher to it.
-        let Some(sioul) = named_program(&entry).filter(|p| p.present_file()).or_else(command) else { return };
-        if let Err(e) = write_entries(&entry, &sioul, false) {
+        // elsewhere (a build tried) never moves the session's watcher to it; a
+        // package's entry never repaired from inside it (`chosen`).
+        let Some((starts, sioul)) = chosen(&place.exec, named_program(&place.entry), command(), &|p| p.present_file()) else { return };
+        let entry = place.entry;
+        if let Err(e) = write_entries(&entry, &starts, false) {
             eprintln!("Sioul: the reminders' watcher: {e}");
         }
         if !managed() && !watching() && let Err(e) = start_watcher(&sioul) {
@@ -579,7 +642,7 @@ mod tests {
     #[test]
     fn the_watcher_s_entry_and_its_restart() {
         let program = PathBuf::from("/opt/Sioul & co/bin/sioul");
-        let text = entry_text(&program, "Sioul reminders", "Reminders with the window closed");
+        let text = entry_text(&Starts::Path(program.clone()), "Sioul reminders", "Reminders with the window closed");
         assert!(text.contains("remind --watch --session") || text.contains("<string>--session</string>"), "{text}");
         let dir = std::env::temp_dir().join(format!("sioul-remind-entry-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -596,7 +659,7 @@ mod tests {
         // F2: a desktop's "off" kept; only the program and its arguments brought up to date.
         if !cfg!(target_os = "macos") {
             let kept = "[Desktop Entry]\nType=Application\nName=Sioul reminders\nExec=\"/usr/bin/sioul\" remind --watch\nHidden=true\nX-GNOME-Autostart-enabled=false\n";
-            let made = entry_text(&PathBuf::from("/opt/sioul/bin/sioul"), "Sioul reminders", "Reminders");
+            let made = entry_text(&Starts::Path(PathBuf::from("/opt/sioul/bin/sioul")), "Sioul reminders", "Reminders");
             let changed = with_program_of(kept, &made);
             assert_eq!(changed, "[Desktop Entry]\nType=Application\nName=Sioul reminders\nExec=\"/opt/sioul/bin/sioul\" remind --watch --session\nHidden=true\nX-GNOME-Autostart-enabled=false\n");
             std::fs::write(&entry, &changed).unwrap();
@@ -605,6 +668,38 @@ mod tests {
             assert!(reminders::entry_on(&entry));
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A package's entry is never repaired from inside it (data-loss brief:
+    /// reminders with the window closed never started after a login in the
+    /// packages): a Flatpak's starts the Flatpak from outside, whatever the
+    /// entry named; an AppImage's names an AppImage, never the program inside
+    /// a mount, gone once it ends (entries from before), and follows a moved
+    /// one, but never takes over from another AppImage still there; elsewhere
+    /// the entry's own program while it is there.
+    #[test]
+    fn a_package_s_entry_is_never_repaired_from_inside() {
+        let there = ["/app/bin/sioul", "/tmp/.mount_SioulAb12/usr/bin/sioul", "/home/u/Apps/Sioul-old.AppImage", "/usr/bin/sioul", "/opt/sioul/sioul"];
+        let present = |p: &Path| there.iter().any(|t| Path::new(t) == p);
+        let path = |p: &str| Some(PathBuf::from(p));
+        let flatpak = WatcherExec::Flatpak("org.example.Sioul".into());
+        assert_eq!(chosen(&flatpak, path("/app/bin/sioul"), path("/app/bin/sioul"), &present), Some((Starts::Flatpak("org.example.Sioul".into()), PathBuf::from("/app/bin/sioul"))));
+        let image = WatcherExec::AppImage(PathBuf::from("/home/u/Apps/Sioul.AppImage"));
+        let this = Some((Starts::Path(PathBuf::from("/home/u/Apps/Sioul.AppImage")), PathBuf::from("/home/u/Apps/Sioul.AppImage")));
+        assert_eq!(chosen(&image, path("/tmp/.mount_SioulAb12/usr/bin/sioul"), path("/tmp/.mount_SioulAb12/usr/bin/sioul"), &present), this, "never the program inside a mount");
+        assert_eq!(chosen(&image, path("/home/u/Old/Sioul.AppImage"), None, &present), this, "a moved AppImage followed");
+        assert_eq!(chosen(&image, None, None, &present), this, "turned on here");
+        let other = PathBuf::from("/home/u/Apps/Sioul-old.AppImage");
+        assert_eq!(chosen(&image, Some(other.clone()), None, &present), Some((Starts::Path(other.clone()), other)), "another AppImage still there keeps the watcher");
+        assert_eq!(chosen(&WatcherExec::Program, path("/usr/bin/sioul"), path("/opt/sioul/sioul"), &present), Some((Starts::Path(PathBuf::from("/usr/bin/sioul")), PathBuf::from("/usr/bin/sioul"))));
+        assert_eq!(chosen(&WatcherExec::Program, path("/gone/sioul"), path("/opt/sioul/sioul"), &present), Some((Starts::Path(PathBuf::from("/opt/sioul/sioul")), PathBuf::from("/opt/sioul/sioul"))));
+        assert_eq!(chosen(&WatcherExec::Program, None, None, &present), None);
+        if !cfg!(target_os = "macos") {
+            let text = entry_text(&Starts::Flatpak("org.example.Sioul".into()), "Sioul reminders", "Reminders");
+            assert!(text.contains("\nExec=flatpak run --command=sioul org.example.Sioul remind --watch --session\n"), "{text}");
+            let image = entry_text(&Starts::Path(PathBuf::from("/home/u/Apps/Sioul.AppImage")), "Sioul reminders", "Reminders");
+            assert!(image.contains("\nExec=\"/home/u/Apps/Sioul.AppImage\" remind --watch --session\n"), "{image}");
+        }
     }
 
     /// An event's reminder is about that time of it (`sioul:event/<UID>#<start>`),

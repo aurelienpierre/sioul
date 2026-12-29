@@ -687,6 +687,22 @@ fn gate(made: bool) -> bool {
     }
 }
 
+/// The AppImage's hand-over (Linux): `sioul-app remind …` is `sioul remind
+/// …`, the program beside this one, with the same arguments. linuxdeploy's
+/// AppRun starts `sioul-app` alone, and the session's entry for the
+/// reminders' watcher names the AppImage itself
+/// (`reminders::watcher_place`), never the program inside its mount, gone
+/// once it ends. From the arguments given (`args`, the program's own name
+/// left out) and where this program is (`exe`): what runs in its place, and
+/// with which arguments; None for the window.
+#[doc(hidden)]
+pub fn remind_handover(exe: &std::path::Path, args: &[std::ffi::OsString]) -> Option<(std::path::PathBuf, Vec<std::ffi::OsString>)> {
+    if args.first().and_then(|a| a.to_str()) != Some("remind") {
+        return None;
+    }
+    Some((exe.parent()?.join(format!("sioul{}", std::env::consts::EXE_SUFFIX)), args.to_vec()))
+}
+
 /// The window, until it is closed; returns what the program returns.
 pub fn run() -> i32 {
     // The store's counts (SIOUL_STORE_COUNTS, docs/store.md, "Bench"), the variable read here

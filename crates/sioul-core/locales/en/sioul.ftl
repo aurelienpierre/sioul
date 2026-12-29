@@ -5748,6 +5748,7 @@ set-reminders-mail-newsletters = Include newsletters
 set-reminders-mail-newsletters-help = Newsletters and mailing lists, filed on the Porch, are told too. Automatic senders (a bill from no-reply) are told either way.
 reminders-closed-unavailable = Not on Windows yet: reminders come while Sioul's window is open.
 reminders-closed-no-command = The “sioul” command is not installed next to Sioul: reminders come while the window is open.
+reminders-closed-blocked = Sioul cannot reach the list of programs your session starts: reminders come while the window is open.
 set-reminders-group = Reminders
 set-reminders-asked = Dates asked: working days before
 set-reminders-asked-help = When work starts, so many working days before a date asked; 0 for none. One reminder per date, never repeated.

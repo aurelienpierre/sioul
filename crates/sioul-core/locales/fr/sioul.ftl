@@ -5774,6 +5774,7 @@ set-reminders-mail-newsletters = Avec les infolettres
 set-reminders-mail-newsletters-help = Les infolettres et les listes de diffusion, rangées sur le Porche, sont dites aussi. Les expéditeurs automatiques (une facture de no-reply) le sont de toute façon.
 reminders-closed-unavailable = Pas encore sous Windows : les rappels viennent quand la fenêtre de Sioul est ouverte.
 reminders-closed-no-command = La commande « sioul » n’est pas installée à côté de Sioul : les rappels viennent quand la fenêtre est ouverte.
+reminders-closed-blocked = Sioul ne peut pas atteindre la liste des programmes que votre session démarre : les rappels viennent quand la fenêtre est ouverte.
 set-reminders-group = Rappels
 set-reminders-asked = Dates demandées : jours travaillés avant
 set-reminders-asked-help = Au début du travail, tant de jours travaillés avant une date demandée ; 0 pour aucun. Un rappel par date, jamais répété.

@@ -1425,15 +1425,61 @@ pub fn wait_of(mode: &crate::quiet::Mode, blocks: &crate::quiet::Blocks, stamp: 
 /// Where the session is told to start `sioul remind --watch --session`
 /// (reminders with the window closed): the desktop's autostart folder, or
 /// macOS's launch agents. None on Windows, not done yet. A watcher started
-/// with `--session` leaves once it is gone.
+/// with `--session` leaves once it is gone. Inside a Flatpak or an AppImage,
+/// the place the session itself reads (`watcher_place`).
 pub fn watcher_entry() -> Option<PathBuf> {
+    watcher_place(&|name| std::env::var(name).ok()).map(|place| place.entry)
+}
+
+/// What the session's entry starts (`watcher_place`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WatcherExec {
+    /// `sioul`, where it is installed: beside the window, or on the PATH.
+    Program,
+    /// The Flatpak with this application id, from the session outside it:
+    /// `flatpak run --command=sioul <id>`.
+    Flatpak(String),
+    /// The AppImage at this path itself, which hands `remind` over to the
+    /// `sioul` inside it (`sioul-app`'s start): never the program inside its
+    /// mount, gone once the AppImage ends.
+    AppImage(PathBuf),
+}
+
+/// Where the session reads the watcher's entry, and what the entry starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatcherPlace {
+    pub entry: PathBuf,
+    pub exec: WatcherExec,
+}
+
+/// `watcher_entry` and what it starts, from the environment `env` gives
+/// (the process's own; a test's): inside a Flatpak (`FLATPAK_ID`), the
+/// session's own autostart folder on the host, which the package reaches
+/// through its home access (`--filesystem=home`): the host's
+/// `XDG_CONFIG_HOME` (`HOST_XDG_CONFIG_HOME`, which Flatpak passes on), else
+/// `$HOME/.config`; never the sandbox's `~/.var/app/<id>/config`, which no
+/// desktop reads. Inside an AppImage (`APPIMAGE`), the usual folder, the
+/// entry starting the AppImage itself. Elsewhere as before.
+pub fn watcher_place(env: &dyn Fn(&str) -> Option<String>) -> Option<WatcherPlace> {
+    let given = |name: &str| env(name).filter(|v| !v.trim().is_empty());
     if cfg!(target_os = "macos") {
-        return Some(crate::config::expand_home("~/Library/LaunchAgents/org.sioul.reminders.plist"));
+        return Some(WatcherPlace { entry: crate::config::expand_home("~/Library/LaunchAgents/org.sioul.reminders.plist"), exec: WatcherExec::Program });
     }
     if cfg!(windows) {
         return None;
     }
-    crate::config::config_dir().parent().map(|dir| dir.join("autostart").join("sioul-reminders.desktop"))
+    let name = "sioul-reminders.desktop";
+    // An application id is letters, digits, dots, `-` and `_` (Flatpak's own rule): nothing else
+    // ever reaches the entry's command line.
+    if let Some(id) = given("FLATPAK_ID").filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))) {
+        let config = given("HOST_XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| given("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+        return Some(WatcherPlace { entry: config.join("autostart").join(name), exec: WatcherExec::Flatpak(id) });
+    }
+    let entry = crate::config::config_dir().parent()?.join("autostart").join(name);
+    match given("APPIMAGE") {
+        Some(image) => Some(WatcherPlace { entry, exec: WatcherExec::AppImage(PathBuf::from(image)) }),
+        None => Some(WatcherPlace { entry, exec: WatcherExec::Program }),
+    }
 }
 
 /// Whether reminders come with the window closed: the entry is there, and
@@ -1551,13 +1597,14 @@ pub fn entry_on(path: &Path) -> bool {
 
 /// Where systemd is told to start the watcher again when it ends otherwise
 /// than by systemd (killed, crashed): a drop-in for the unit its
-/// XDG autostart generator makes of the entry (`app-sioul\x2dreminders@autostart.service`).
-/// Linux alone.
+/// XDG autostart generator makes of the entry (`app-sioul\x2dreminders@autostart.service`),
+/// in the entry's own configuration folder. Linux alone.
 pub fn watcher_restart() -> Option<PathBuf> {
     if !cfg!(target_os = "linux") {
         return None;
     }
-    crate::config::config_dir().parent().map(|dir| dir.join("systemd").join("user").join("app-sioul\\x2dreminders@autostart.service.d").join("sioul-restart.conf"))
+    // Beside the entry, in the same configuration folder: the host's inside a Flatpak (`watcher_place`).
+    watcher_entry()?.parent()?.parent().map(|dir| dir.join("systemd").join("user").join("app-sioul\\x2dreminders@autostart.service.d").join("sioul-restart.conf"))
 }
 
 /// Where reminders told are marked, one small file each.
@@ -1841,6 +1888,36 @@ pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, log: &crate::remindlog::Log
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The watcher's entry goes where the session reads it (data-loss brief:
+    /// reminders with the window closed never started after a login in the
+    /// packages): inside a Flatpak, the host's autostart folder, the entry
+    /// starting the Flatpak from outside, never the sandbox's
+    /// `~/.var/app/<id>/config`; inside an AppImage, the AppImage itself,
+    /// never the program inside its mount; elsewhere as before.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_package_s_watcher_starts_from_where_the_session_reads() {
+        crate::config::stand_ins_only();
+        fn env(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+            move |name| pairs.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string())
+        }
+        let flatpak = watcher_place(&env(&[("FLATPAK_ID", "org.example.Sioul"), ("HOME", "/home/u"), ("XDG_CONFIG_HOME", "/home/u/.var/app/org.example.Sioul/config")])).unwrap();
+        assert_eq!(flatpak, WatcherPlace { entry: PathBuf::from("/home/u/.config/autostart/sioul-reminders.desktop"), exec: WatcherExec::Flatpak("org.example.Sioul".into()) });
+        let host = watcher_place(&env(&[("FLATPAK_ID", "org.example.Sioul"), ("HOME", "/home/u"), ("HOST_XDG_CONFIG_HOME", "/home/u/conf")])).unwrap();
+        assert_eq!(host.entry, PathBuf::from("/home/u/conf/autostart/sioul-reminders.desktop"), "the host's own XDG_CONFIG_HOME");
+        assert_eq!(watcher_place(&env(&[("FLATPAK_ID", "org.example.Sioul; rm"), ("HOME", "/home/u")])).map(|p| p.exec), Some(WatcherExec::Program), "an id Flatpak would refuse never reaches a command line");
+        let usual = crate::config::config_dir().parent().unwrap().join("autostart").join("sioul-reminders.desktop");
+        let image = watcher_place(&env(&[("APPIMAGE", "/home/u/Apps/Sioul.AppImage")])).unwrap();
+        assert_eq!(image, WatcherPlace { entry: usual.clone(), exec: WatcherExec::AppImage(PathBuf::from("/home/u/Apps/Sioul.AppImage")) });
+        assert_eq!(watcher_place(&env(&[])).unwrap(), WatcherPlace { entry: usual.clone(), exec: WatcherExec::Program });
+        if std::env::var_os("FLATPAK_ID").is_none() && std::env::var_os("APPIMAGE").is_none() {
+            assert_eq!(watcher_entry(), Some(usual), "this process: neither package");
+        }
+        // The Flatpak reaches the session's own folder through its home access alone: kept.
+        let manifest = include_str!("../../../packaging/flatpak/com.aurelienpierre.Sioul.yml");
+        assert!(manifest.lines().any(|l| l.trim() == "- --filesystem=home"), "the Flatpak's home access, which the watcher's entry needs");
+    }
 
     /// A device's log of words beside the marks of a test's folder.
     fn test_log(dir: &Path) -> crate::remindlog::Log {
