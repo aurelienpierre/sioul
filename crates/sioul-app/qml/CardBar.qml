@@ -38,6 +38,9 @@ RowLayout {
     property bool backShown: false
     property string backText: ""
     property bool closeShown: true
+    // Its « ? » after the type's mark: the guide's section about its kind, and what is said of it here.
+    property string manual: ""
+    property var notes: []
     // Its ✕'s name, where a card's tests know it by its own (the note's « noteClose »).
     property string closeName: "cardClose"
     // A phone's width: the type's icon alone.
@@ -57,7 +60,10 @@ RowLayout {
     // What the bar keeps whatever its actions: « ‹ » at the width it gives way to (its arrow alone),
     // or the type's icon, ✕, and their spaces. « ‹ » with a long title gives way before the
     // actions do (review 41 R41-3): they keep this room as their minimum.
-    readonly property real keptWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? back.Layout.minimumWidth + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
+    readonly property real keptWidth: bar.partsWidth + (ask.visible ? ask.implicitWidth + bar.spacing : 0)
+    readonly property real partsWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? back.Layout.minimumWidth + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
+    // The « ? » only where the actions keep their full width beside it.
+    readonly property bool askRoom: bar.width <= 0 || bar.width - bar.partsWidth - ask.implicitWidth - bar.spacing >= bar.actionsNeed
     // The type's word only where the actions keep their full width beside it.
     readonly property bool wordRoom: bar.width <= 0 || bar.width - bar.keptWidth - typeWordWidth.advanceWidth - 6 >= bar.actionsNeed
     // The room the actions have, the type's mark and ✕ kept at their places (review 40 R40-6:
@@ -140,6 +146,20 @@ RowLayout {
             font.pixelSize: 13
             text: bar.typeWord !== "" ? bar.typeWord : bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
         }
+    }
+    // The card's « ? » (ManualButton.qml): the guide's section about its kind, at the end of
+    // the type's mark. Never where the actions need its room, beside « ‹ », nor on a phone, whose
+    // window's bar holds it (main.qml).
+    ManualButton {
+        id: ask
+
+        visible: ask.explains && !bar.compact && !bar.backShown && bar.askRoom
+        Layout.alignment: Qt.AlignVCenter
+        sioul: bar.sioul
+        theme: bar.theme
+        about: typeMark.Accessible.name
+        place: bar.manual
+        notes: bar.notes
     }
     Item {
         visible: !bar.backShown && !bar.actionsFill

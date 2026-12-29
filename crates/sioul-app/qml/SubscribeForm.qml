@@ -233,13 +233,23 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: form.theme.muted
     }
-    Label {
-        objectName: "subscribeWherePronote"
+    RowLayout {
         Layout.fillWidth: true
-        text: form.sioul.text("subscribe-where-pronote")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: form.theme.muted
+        spacing: 4
+
+        Label {
+            objectName: "subscribeWherePronote"
+            Layout.fillWidth: true
+            text: form.sioul.text("subscribe-where-pronote-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: form.theme.muted
+        }
+        ManualButton {
+            sioul: form.sioul
+            theme: form.theme
+            notes: [{ text: form.sioul.text("subscribe-where-pronote") }]
+        }
     }
     // The official calendars: for the person's country ("France"), by country, or none for theirs.
     Label {
@@ -389,24 +399,27 @@ ColumnLayout {
         text: form.sioul.text("subscribe-days-off")
     }
     // Its events your own busy time: a calendar of events alone, off unless ticked (F41).
-    WrapCheckBox {
-        id: busy
-
-        objectName: "subscribeBusy"
-        // Not for another person's: never your time.
+    RowLayout {
         visible: kind.currentIndex === 0 && !form.anothers
         Layout.fillWidth: true
-        text: form.sioul.text("agenda-busy-time")
+        spacing: 4
+
+        WrapCheckBox {
+            id: busy
+
+            objectName: "subscribeBusy"
+            // Not for another person's: never your time.
+            Layout.fillWidth: true
+            text: form.sioul.text("agenda-busy-time")
+        }
+        ManualButton {
+            sioul: form.sioul
+            theme: form.theme
+            about: form.sioul.text("agenda-busy-time")
+            notes: [busy.visible ? { text: form.sioul.text("agenda-busy-time-help") } : null]
+        }
     }
     // What it does, under it: the same line as on its line in Your agendas and an extension's switch.
-    Label {
-        objectName: "subscribeBusyHelp"
-        visible: busy.visible
-        Layout.fillWidth: true
-        text: form.sioul.text("agenda-busy-time-help")
-        wrapMode: Text.Wrap
-        color: form.theme.muted
-    }
     WrapCheckBox {
         id: afterClass
 

@@ -176,6 +176,17 @@ pub mod qobject {
         #[qinvokable]
         fn text_with(self: &Sioul, id: &QString, name: &QString, value: &QString) -> QString;
 
+        /// A section of the guide built into Sioul, by its address
+        /// ("settings#hours"), as the manual's sheet shows it (manual.rs,
+        /// ManualSheet.qml): JSON, "" when there is none.
+        #[qinvokable]
+        fn manual_section(self: &Sioul, address: &QString) -> QString;
+
+        /// The guide's best sections for a few words, as JSON; with none, the
+        /// window's places in the guide's order.
+        #[qinvokable]
+        fn manual_find(self: &Sioul, words: &QString) -> QString;
+
         /// A counted message, its plural chosen by `n` (`$n`, `$count`, `$countf`…: `Translator::counted`).
         #[qinvokable]
         fn text_counted(self: &Sioul, id: &QString, n: i32) -> QString;
@@ -5510,7 +5521,7 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     // On a phone, whether Android lets the events' reminders come on time.
     if cfg!(target_os = "android") {
         for row in rows.iter_mut().filter(|r| r.key == "reminders.before_event") {
-            row.help = format!("{} {}", row.help, tr().text(if crate::alarms::exact() { "set-reminders-before-exact" } else { "set-reminders-before-inexact" }, None));
+            row.line = tr().text(if crate::alarms::exact() { "set-reminders-before-exact" } else { "set-reminders-before-inexact" }, None);
         }
     }
     for row in rows.iter_mut().filter(|r| r.key == "passwords_shown") {
@@ -5520,7 +5531,7 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     for row in rows.iter_mut().filter(|r| r.key == "letters.inbox") {
         let hint = crate::letters::reader_hint();
         if !hint.is_empty() {
-            row.help = format!("{} {}", row.help, say("letters-reader-missing", &[("hint", hint)]));
+            row.line = say("letters-reader-missing", &[("hint", hint)]);
         }
     }
     // What this device is found to be, named in its first choice: Android's width is read here.
@@ -5545,7 +5556,7 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
             Said::Off | Said::Unknown => String::new(),
         };
         if !said.is_empty() {
-            row.help = format!("{} {said}", row.help);
+            row.line = said;
         }
     }
     // The phone's home screen card: its details, this device's own (homecard.rs).
@@ -8254,6 +8265,15 @@ impl qobject::Sioul {
 
     fn text(&self, id: &QString) -> QString {
         QString::from(&tr().text(&id.to_string(), None))
+    }
+
+    fn manual_section(&self, address: &QString) -> QString {
+        QString::from(&crate::manual::section(&address.to_string()))
+    }
+
+    fn manual_find(&self, words: &QString) -> QString {
+        let words = words.to_string();
+        QString::from(&if words.trim().is_empty() { crate::manual::contents() } else { crate::manual::found(&words) })
     }
 
     fn text_args(&self, id: &QString, args: &QString) -> QString {

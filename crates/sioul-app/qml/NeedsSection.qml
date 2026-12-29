@@ -249,13 +249,23 @@ ColumnLayout {
                 section.edit(needs => needs.sleep.vibrate = on)
             }
         }
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: section.sioul.text("wake-help") + (alarm.ticked && alarm.wake.next !== "" ? " " + alarm.wake.next : "")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: section.theme.muted
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: section.sioul.text("wake-help-short") + (alarm.ticked && alarm.wake.next !== "" ? " " + alarm.wake.next : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: section.theme.muted
+            }
+            ManualButton {
+                sioul: section.sioul
+                theme: section.theme
+                notes: [{ text: section.sioul.text("wake-help") + (alarm.ticked && alarm.wake.next !== "" ? " " + alarm.wake.next : "") }]
+            }
         }
         // On a phone, what Android refuses it, and its page to allow it (once only: the try below may say it already).
         Repeater {

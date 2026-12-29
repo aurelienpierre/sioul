@@ -142,13 +142,23 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    RowLayout {
         visible: section.shown.accounts.length === 0
         Layout.fillWidth: true
-        text: section.sioul.text("bank-accounts-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: section.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: section.sioul.text("bank-accounts-help-short")
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: section.theme.muted
+        }
+        ManualButton {
+            sioul: section.sioul
+            theme: section.theme
+            notes: [{ text: section.sioul.text("bank-accounts-help") }]
+        }
     }
     Label {
         visible: section.said !== "" || section.shown.problem !== ""
@@ -286,14 +296,24 @@ ColumnLayout {
                     color: section.theme.muted
                 }
                 // Two real accounts under one: said, calmly.
-                Label {
+                RowLayout {
                     visible: card.modelData.two_accounts === true
                     Layout.fillWidth: true
-                    text: section.sioul.text("bank-account-two-in-one")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: section.theme.muted
+                    spacing: 4
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: section.sioul.text("bank-account-two-in-one-short")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: section.theme.muted
+                    }
+                    ManualButton {
+                        sioul: section.sioul
+                        theme: section.theme
+                        notes: [{ text: section.sioul.text("bank-account-two-in-one") }]
+                    }
                 }
                 Label {
                     Layout.fillWidth: true

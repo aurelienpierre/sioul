@@ -57,6 +57,12 @@ ColumnLayout {
     property bool framed: false
     // The size of its line's words; 0: the heading's size when framed, else the window's own.
     property int titleSize: 0
+    // Its « ? » at the end of its line (ManualButton.qml, docs/manual.md): the guide's section
+    // about it, and what is said of what it holds; none without a backend to say them.
+    property var sioul: null
+    property string manual: ""
+    property var notes: []
+    readonly property bool explains: fold.sioul !== null && (fold.manual !== "" || (fold.notes || []).length > 0)
     // Opened once, or never folding: what it holds is made, and kept folded again.
     // Set by the fold itself.
     property bool made: false
@@ -95,52 +101,71 @@ ColumnLayout {
             fold.made = true
     }
 
-    BareButton {
-        id: foldLine
-
-        objectName: "foldLine"
+    RowLayout {
         visible: fold.folds
         Layout.fillWidth: true
-        leftPadding: 4
-        // Its words and arrow, as tests and screen readers read them; drawn below.
-        text: (fold.open ? "▾  " : "▸  ") + fold.title
-        font.pixelSize: fold.titleSize > 0 ? fold.titleSize : fold.framed ? 17 : fold.shownIn && fold.shownIn.font ? fold.shownIn.font.pixelSize : 15
-        font.weight: Font.DemiBold
-        Accessible.name: fold.name
-        Accessible.role: Accessible.Button
-        Accessible.checkable: true
-        Accessible.checked: fold.open
-        Accessible.onPressAction: fold.want(!fold.open)
-        onClicked: fold.want(!fold.open)
-        Keys.onReturnPressed: fold.want(!fold.open)
-        Keys.onEnterPressed: fold.want(!fold.open)
-        Keys.onRightPressed: fold.want(true)
-        Keys.onLeftPressed: fold.want(false)
+        spacing: 4
 
-        // The arrow in a column of its own, so that the words do not move as it turns;
-        // the words where what it holds begins, one step in.
-        contentItem: RowLayout {
-            spacing: 0
+        BareButton {
+            id: foldLine
 
-            // Drawn from Sioul's arrows, never a font (Caret.qml); the words keep it for screen readers.
-            Caret {
-                Layout.preferredWidth: fold.theme.indent - foldLine.leftPadding
-                Layout.alignment: Qt.AlignTop
-                text: fold.open ? "▾" : "▸"
-                font: foldLine.font
-                color: words.color
+            objectName: "foldLine"
+            Layout.fillWidth: true
+            leftPadding: 4
+            // Its words and arrow, as tests and screen readers read them; drawn below.
+            text: (fold.open ? "▾  " : "▸  ") + fold.title
+            font.pixelSize: fold.titleSize > 0 ? fold.titleSize : fold.framed ? 17 : fold.shownIn && fold.shownIn.font ? fold.shownIn.font.pixelSize : 15
+            font.weight: Font.DemiBold
+            Accessible.name: fold.name
+            Accessible.role: Accessible.Button
+            Accessible.checkable: true
+            Accessible.checked: fold.open
+            Accessible.onPressAction: fold.want(!fold.open)
+            onClicked: fold.want(!fold.open)
+            Keys.onReturnPressed: fold.want(!fold.open)
+            Keys.onEnterPressed: fold.want(!fold.open)
+            Keys.onRightPressed: fold.want(true)
+            Keys.onLeftPressed: fold.want(false)
+
+            // The arrow in a column of its own, so that the words do not move as it turns;
+            // the words where what it holds begins, one step in.
+            contentItem: RowLayout {
+                spacing: 0
+
+                // Drawn from Sioul's arrows, never a font (Caret.qml); the words keep it for screen readers.
+                Caret {
+                    Layout.preferredWidth: fold.theme.indent - foldLine.leftPadding
+                    Layout.alignment: Qt.AlignTop
+                    text: fold.open ? "▾" : "▸"
+                    font: foldLine.font
+                    color: words.color
+                }
+                Label {
+                    id: words
+
+                    Layout.fillWidth: true
+                    text: fold.title
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font: foldLine.font
+                    // A section's heading in the accent; any other fold in the words' colour, never
+                    // a link's (rule 7): the arrow and the whole line's tint under the pointer say it folds.
+                    color: !foldLine.enabled ? fold.theme.muted : fold.framed ? fold.theme.accent : fold.theme.text
+                }
             }
-            Label {
-                id: words
+        }
+        Loader {
+            active: fold.explains && fold.folds
+            visible: active
 
-                Layout.fillWidth: true
-                text: fold.title
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font: foldLine.font
-                // A section's heading in the accent; any other fold in the words' colour, never
-                // a link's (rule 7): the arrow and the whole line's tint under the pointer say it folds.
-                color: !foldLine.enabled ? fold.theme.muted : fold.framed ? fold.theme.accent : fold.theme.text
+            sourceComponent: Component {
+                ManualButton {
+                    sioul: fold.sioul
+                    theme: fold.theme
+                    about: fold.title
+                    place: fold.manual
+                    notes: fold.notes
+                }
             }
         }
     }
@@ -151,6 +176,9 @@ ColumnLayout {
         theme: fold.theme
         title: fold.folds ? "" : fold.title
         framed: fold.framed
+        sioul: fold.sioul
+        manual: fold.folds ? "" : fold.manual
+        notes: fold.folds ? [] : fold.notes
 
         Loader {
             id: holder

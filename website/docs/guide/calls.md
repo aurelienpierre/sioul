@@ -8,7 +8,7 @@ On an Android phone, Sioul can screen your calls. A call from someone who may no
 
 ## Setting it up {#setting-it-up}
 
-1. **Settings ▸ Devices**, this phone's card, under its **Details** (where each section opens when you press its name): its section **The call screening on this phone** says what Sioul does with calls, what it never does, and what always rings.
+1. **Settings ▸ Devices**, this phone's card, under its **Details** (where each section opens when you press its name): its section **The call screening on this phone**; the **?** of its headings says what Sioul does with calls, what it never does, and what always rings.
 2. **Let Sioul screen calls**: in **What Android must allow** on the same card, the line **Caller ID & spam app** and its button **Allow in Android…**; Android asks "Set Sioul as your default caller ID & spam app?". Say yes. It gives Sioul no other permission. To stop later, choose "None" as caller ID & spam app in Android's own settings, among its default apps.
 3. **Allow reading contacts**, the line **Contacts** there, while it says **Not given**: without it, Android rings your contacts' calls without asking Sioul, and Sioul screens the others only.
 4. **Who may call you, and when**: the card's section **Calls**, which you can set from any of your devices ([Each phone its own calls](#calls-per-phone)). Until you change it, the table shows what the phone does today, the same on every phone.

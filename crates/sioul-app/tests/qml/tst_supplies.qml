@@ -361,7 +361,7 @@ Item {
             page.reload()
             waitForRendering(page)
             const shown = labels(page, [])
-            verify(shown.indexOf("supplies-help") >= 0, shown.join(" | "))
+            verify(shown.indexOf("supplies-help-short") >= 0, shown.join(" | "))
             verify(!find(page, "suppliesTabs").visible)
             verify(find(page, "suppliesNew") === null, "no « Nouvelle fourniture »: « Nouveau » makes one")
         }

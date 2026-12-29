@@ -962,14 +962,24 @@ CardFrame {
             color: reader.theme.text
         }
         // Read here only: this device is not for its address.
-        Label {
-            objectName: "readerReadHereOnly"
+        RowLayout {
             visible: reader.readHereOnly && !reader.missing
             Layout.fillWidth: true
-            text: reader.sioul.text("reader-read-here-only")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: reader.theme.muted
+            spacing: 4
+
+            Label {
+                objectName: "readerReadHereOnly"
+                Layout.fillWidth: true
+                text: reader.sioul.text("reader-read-here-only-short")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: reader.theme.muted
+            }
+            ManualButton {
+                sioul: reader.sioul
+                theme: reader.theme
+                notes: [{ text: reader.sioul.text("reader-read-here-only") }]
+            }
         }
         // A message that does not read here: said calmly in its place.
         Label {

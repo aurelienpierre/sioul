@@ -60,8 +60,6 @@ ColumnLayout {
     // A start that replaces exceptions, asked first: its id and the question.
     property string startAsked: ""
     property string startQuestion: ""
-    // The usual rule's explanation, behind its "?".
-    property bool helpOpen: false
     // Who is in which circle's lists (Settings' "senders"): the addresses, numbers and domains.
     property var lists: []
     // On a phone, its own switches for other apps (appnotes.rs's `setup`: hold, people, shade).
@@ -478,15 +476,13 @@ ColumnLayout {
                 color: tab.theme.accent
                 Accessible.role: Accessible.Heading
             }
-            // Its explanation, more than two lines, behind a "?" (the rulebook's rule 13).
-            ToolButton {
+            ManualButton {
                 objectName: "reachesRuleHelp"
-                text: "?"
-                checkable: true
-                checked: tab.helpOpen
-                Accessible.name: tab.sioul.text("reach-rule")
-                Accessible.description: tab.sioul.text("reach-rule-help")
-                onToggled: tab.helpOpen = checked
+                sioul: tab.sioul
+                theme: tab.theme
+                about: tab.sioul.text("reach-rule")
+                place: "settings#what-reaches-you"
+                notes: [{ text: tab.sioul.text("reach-rule-help") }]
             }
         }
         Pane {
@@ -504,11 +500,6 @@ ColumnLayout {
                 width: parent.width
                 spacing: tab.theme.rowGap
 
-                Note {
-                    objectName: "reachesRuleHelpText"
-                    visible: tab.helpOpen
-                    text: tab.sioul.text("reach-rule-help")
-                }
                 // Start from: the one drop-down of the rule.
                 GridLayout {
                     Layout.fillWidth: true
@@ -925,11 +916,17 @@ ColumnLayout {
         ColumnLayout {
             spacing: tab.theme.rowGap
 
-            Note {
-                text: tab.sioul.text("reach-circles-help")
-            }
-            Strong {
+            ManualHeading {
+                sioul: tab.sioul
+                theme: tab.theme
                 text: tab.sioul.text("reach-circle-always")
+                minor: true
+                manual: "settings#what-reaches-you"
+                notes: [
+                    { text: tab.sioul.text("reach-circles-help") },
+                    { title: tab.sioul.text("dnd-setup-list"), text: tab.sioul.text("dnd-setup-list-help") },
+                    { text: tab.sioul.text("senders-help") }
+                ]
             }
             DndSetup {
                 Layout.fillWidth: true
@@ -999,9 +996,6 @@ ColumnLayout {
                     }
                 }
             }
-            Note {
-                text: tab.sioul.text("senders-help")
-            }
             Repeater {
                 model: tab.lists
 
@@ -1053,6 +1047,8 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: tab.theme
         title: tab.sioul.text("reach-worked-out")
+        sioul: tab.sioul
+        notes: [{ text: tab.sioul.text("reach-grid-key") }]
         framed: true
         onToggled: open => {
             tab.view = open ? "table" : "rules"
@@ -1189,10 +1185,6 @@ ColumnLayout {
                         onClicked: lineWhy.ask(tab.openRowData, valueLine.modelData, valueLine)
                     }
                 }
-            }
-            Note {
-                objectName: "reachesGridKey"
-                text: tab.sioul.text("reach-grid-key")
             }
         }
     }

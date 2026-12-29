@@ -1,210 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Sioul's documentation for agents, offline and by topic (8 December 2026):
-//! the website's Markdown pages in English and French and the developers'
-//! notes, built into the program (`build.rs`), never the person's data.
-//! Before, one resource held every page at once, about 8 MB, more than any
-//! agent can read. Now, for the MCP server's `docs` tool and resources
-//! (`mcp::docs`) and for `sioul docs` (9 December 2026, for an agent that
-//! has a shell and no MCP) alike:
+//! `sioul docs`: Sioul's documentation from a shell, offline and by topic
+//! (8 December 2026), never the person's data. The pages and the functions
+//! that read them are `sioul-manual`'s, which the MCP server's `docs` tool
+//! (`mcp::docs`) and the window's manual use too; here are only the shell's
+//! arguments and words.
 //!
-//! - **an index** (`index`): each page's address, title and one line,
-//!   grouped, under `INDEX_CAP`;
-//! - **one page** (`find`, `Page::body`), or **one section** of it by its
-//!   heading (`Page::section`); an address not found gets the closest ones
-//!   (`closest`);
-//! - **a search** (`search`): the pages that best match a few words, a plain
-//!   word count over titles, headings and text.
+//! - **an index** of the pages, or of the window's places (`--places`);
+//! - **one page**, or **one section** of it by its heading;
+//! - **one place** of the window (`--place settings#extensions`, or its name
+//!   as the window writes it): the section its « ? » opens, alone;
+//! - **a search**: the best sections and the pages for a few words.
 //!
 //! Every answer is cut at `CAP` bytes (`capped`), with the sections left to
-//! ask for; each caller says how to ask, in its own words.
+//! ask for.
 
 use crate::Session;
+pub use sioul_manual::{CAP, INDEX_CAP, Page, Place, address_of, bare, capped, closest, find, in_language, index, language, pages, place, places, places_named, search, search_sections, sheet};
 
-/// One page, as `build.rs` bundles it.
-pub struct Page {
-    /// Its address on the website ("/guide/bookmarks.html", "/dev/mcp.html", "/fr/guide/…").
-    pub route: &'static str,
-    pub language: &'static str,
-    /// Its file in the repository.
-    pub source: &'static str,
-    pub title: &'static str,
-    pub description: &'static str,
-    /// Its second-level headings, in order.
-    pub sections: &'static [&'static str],
-    /// Its Markdown, front matter included (`body` leaves it out).
-    pub text: &'static str,
-}
-
-/// Every page bundled.
-pub const PAGES: &[Page] = include!(concat!(env!("OUT_DIR"), "/docs-pages.rs"));
-
-/// The most an answer holds, in bytes.
-pub const CAP: usize = 30_000;
-/// The most the index holds, in bytes.
-pub const INDEX_CAP: usize = 24_000;
-
-impl Page {
-    /// Its Markdown without the front matter.
-    pub fn body(&self) -> &'static str {
-        let Some(rest) = self.text.strip_prefix("---\n") else { return self.text };
-        rest.find("\n---\n").map_or(self.text, |end| &rest[end + 5..])
-    }
-
-    /// The section under the second- or third-level heading `name` (case
-    /// aside, its `{#anchor}` too), to the next heading of its level or above.
-    pub fn section(&self, name: &str) -> Option<String> {
-        let wanted = fold(name.trim().trim_start_matches('#').trim());
-        let lines: Vec<&str> = self.body().lines().collect();
-        let (start, level) = lines.iter().enumerate().find_map(|(at, line)| {
-            let level = line.chars().take_while(|c| *c == '#').count();
-            let words = line[level..].split(" {#").next().unwrap_or_default().trim();
-            ((2..=3).contains(&level) && (fold(words) == wanted || line.contains(&format!("{{#{}}}", name.trim())))).then_some((at, level))
-        })?;
-        let end = lines.iter().enumerate().skip(start + 1).find(|(_, line)| {
-            let marks = line.chars().take_while(|c| *c == '#').count();
-            marks > 0 && marks <= level && line[marks..].starts_with(' ')
-        }).map_or(lines.len(), |(at, _)| at);
-        Some(lines[start..end].join("\n"))
-    }
-
-    /// `text` (the page, or a section of it) under the line that names the
-    /// page: its title, its language and its address.
-    pub fn headed(&self, text: &str) -> String {
-        format!("{} · {} (`{}`)\n\n{}", self.title, self.language, self.route, text.trim())
-    }
-}
-
-/// Lower case, accents aside, for comparing words.
-fn fold(text: &str) -> String {
-    text.chars().flat_map(char::to_lowercase).map(|c| match c {
-        'à' | 'â' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'î' | 'ï' => 'i',
-        'ô' | 'ö' => 'o',
-        'ù' | 'û' | 'ü' => 'u',
-        'ç' => 'c',
-        '’' => '\'',
-        other => other,
-    }).collect()
-}
-
-/// A route as people may write it: no leading "/", no ".html" or ".md", no trailing "/".
-fn bare(route: &str) -> String {
-    route.trim().trim_start_matches('/').trim_end_matches(".html").trim_end_matches(".md").trim_end_matches('/').to_string()
-}
-
-/// A page by its route, its source path, or its route without ".html" (or with ".md") or the leading "/".
-pub fn find(asked: &str) -> Option<&'static Page> {
-    let asked = asked.trim();
-    PAGES.iter().find(|p| p.route == asked || p.source == asked || bare(p.route) == bare(asked))
-}
-
-/// The pages whose address is nearest to `asked`, the nearest first, at most
-/// `how_many`: a slip of a letter, a missing folder, the other language;
-/// the guide first at the same distance.
-pub fn closest(asked: &str, how_many: usize) -> Vec<&'static Page> {
-    let asked = fold(&bare(asked));
-    let last = |route: &str| route.rsplit('/').next().unwrap_or_default().to_string();
-    let french = asked.starts_with("fr/");
-    let mut scored: Vec<(usize, &Page)> = PAGES
-        .iter()
-        .map(|page| {
-            let route = fold(&bare(page.route));
-            let distance = edits(&asked, &route).min(edits(&last(&asked), &last(&route)) + 1);
-            (distance + usize::from(route.starts_with("fr/") != french), page)
-        })
-        .collect();
-    // At the same distance, the guide before the developers' notes.
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.route.starts_with("/dev").cmp(&b.1.route.starts_with("/dev"))).then_with(|| a.1.route.cmp(b.1.route)));
-    scored.into_iter().take(how_many).map(|(_, page)| page).collect()
-}
-
-/// How many letters to add, remove or change to make `a` into `b`.
-fn edits(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = (diagonal + usize::from(ca != *cb)).min(above + 1).min(row[j] + 1);
-            diagonal = above;
-        }
-    }
-    row[b.len()]
-}
-
-/// `text` cut at `CAP` on a line's end, then `note` in brackets: what was
-/// left out and how to ask for it, phrased by the caller from the page's
-/// sections not shown (none when the text is not a page, or no heading is left).
-pub fn capped(text: &str, page: Option<&Page>, note: impl FnOnce(&[&str]) -> String) -> String {
-    if text.len() <= CAP {
-        return text.to_string();
-    }
-    let mut end = CAP;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    let cut = text[..end].rfind('\n').unwrap_or(end);
-    let shown = &text[..cut];
-    let left: Vec<&str> = page.map(|p| p.sections.iter().filter(|s| !shown.contains(&format!("## {s}"))).copied().collect()).unwrap_or_default();
-    format!("{shown}\n\n[{}]", note(&left))
-}
-
-/// The index: `intro`, then every page's address, title and one line,
-/// grouped by part, under `INDEX_CAP`; past it, one line that says `more`.
-pub fn index(intro: &str, more: &str) -> String {
+/// The places' index: `intro`, then every place of the window by page of
+/// the guide, each with its address, its name and its first sentence.
+pub fn places_index(intro: &str, language: &str) -> String {
     let mut out = format!("{}\n", intro.trim_end());
-    let parts = [("The user guide (English)", "English", false), ("Developers' notes (English)", "English", true), ("Le guide (français)", "Français", false)];
-    for (heading, language, dev) in parts {
-        out.push_str(&format!("\n## {heading}\n"));
-        for page in PAGES.iter().filter(|p| p.language == language && p.route.starts_with("/dev") == dev) {
-            // The French pages by title alone: their lines are the English ones'.
-            let line = if language == "Français" { format!("- `{}` {}\n", page.route, page.title) } else { format!("- `{}` {}: {}\n", page.route, page.title, page.description) };
-            if out.len() + line.len() > INDEX_CAP - 200 {
-                out.push_str(&format!("- … ({more})\n"));
-                return out;
-            }
-            out.push_str(&line);
+    let mut page = "";
+    for found in places(language) {
+        if page != found.page.route {
+            page = found.page.route;
+            out.push_str(&format!("\n## {} (`{page}`)\n", found.page.title));
         }
+        let line = format!("- `{}` {}: {}\n", address_of(found.page, &found.section), found.section.title, first_sentence(&sheet(&found).markdown));
+        if out.len() + line.len() > INDEX_CAP - 200 {
+            out.push_str("- …\n");
+            break;
+        }
+        out.push_str(&line);
     }
     out
 }
 
-/// The pages that best match `words`: each word counted in the title (10),
-/// a heading (5) and the text (1, at most 20 a word), the best first.
-pub fn search(words: &str, language: Option<&str>) -> Vec<(&'static Page, usize)> {
-    let words: Vec<String> = fold(words).split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| w.chars().count() > 2).map(str::to_string).collect();
-    if words.is_empty() {
-        return Vec::new();
-    }
-    let mut scored: Vec<(&Page, usize)> = PAGES
-        .iter()
-        .filter(|p| language.is_none_or(|l| p.language == l))
-        .map(|page| {
-            let (title, body) = (fold(page.title), fold(page.body()));
-            let sections: Vec<String> = page.sections.iter().map(|s| fold(s)).collect();
-            let score = words.iter().map(|w| {
-                let found = body.matches(w.as_str()).count().min(20);
-                if found == 0 { return 0 }
-                10 * usize::from(title.contains(w.as_str())) + 5 * sections.iter().filter(|s| s.contains(w.as_str())).count() + found
-            }).collect::<Vec<_>>();
-            // Every word somewhere, or nothing.
-            (page, if score.contains(&0) { 0 } else { score.iter().sum() })
-        })
-        .filter(|(_, score)| *score > 0)
-        .collect();
-    scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.route.cmp(b.0.route)));
-    scored.truncate(8);
-    scored
+/// A section's first sentence, at most 140 characters.
+fn first_sentence(markdown: &str) -> String {
+    let flat = markdown.split("\n\n").next().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    let sentence = flat.split_inclusive(". ").next().unwrap_or(&flat).trim();
+    if sentence.chars().count() > 140 { format!("{}…", sentence.chars().take(139).collect::<String>()) } else { sentence.to_string() }
 }
 
-/// A language as `--lang` and the MCP tool give it ("en", "fr"), in the pages' own words.
-pub fn language(code: &str) -> &'static str {
-    if code.starts_with("fr") { "Français" } else { "English" }
+/// What a place's address or its name leads to: one section, several of that
+/// name, or none.
+pub fn asked_place(asked: &str, language: &str) -> Vec<Place> {
+    match place(asked, language) {
+        Some(found) => vec![found],
+        None => places_named(asked, language),
+    }
+}
+
+/// A place's section as it is read alone: its title, its page and its
+/// address, its own words, then the sections under it with their addresses.
+pub fn place_said(found: &Place) -> String {
+    let made = sheet(found);
+    let mut out = format!("{} · {} (`{}`)\n\n{}", made.title, made.page, made.address, made.markdown);
+    if !made.links.is_empty() {
+        out.push_str("\n");
+        for link in &made.links {
+            out.push_str(&format!("\n- {}: `{}`", link.title, link.address));
+        }
+    }
+    out
 }
 
 /// `sioul docs`: Sioul's documentation from a shell, for an agent without
@@ -216,10 +78,16 @@ pub(crate) struct DocsArgs {
     /// With a page: one of its sections, by its heading.
     #[arg(long, requires = "route")]
     section: Option<String>,
-    /// A few words: the pages that hold all of them, best first.
+    /// A few words: the sections and the pages that hold all of them, best first.
     #[arg(long, num_args = 1.., conflicts_with = "route")]
     search: Vec<String>,
-    /// en or fr: with --search, only the pages in this language; with a page, its version in this language.
+    /// A place of the window: the section its « ? » opens, by its address (settings#extensions) or its name.
+    #[arg(long, conflicts_with_all = ["route", "search"])]
+    place: Option<String>,
+    /// The index of the window's places.
+    #[arg(long, conflicts_with_all = ["route", "search", "place"])]
+    places: bool,
+    /// en or fr: with --search, only this language; with a page or a place, its version in this language (a place's: Sioul's own when not said).
     #[arg(long, value_parser = ["en", "fr"])]
     lang: Option<String>,
 }
@@ -232,6 +100,18 @@ pub(crate) fn run(s: &Session, args: DocsArgs) -> Result<(), String> {
 /// What `sioul docs` prints, or why it cannot.
 fn answer(s: &Session, args: &DocsArgs) -> Result<String, String> {
     let kb = (CAP / 1000).to_string();
+    let spoken = args.lang.as_deref().map_or_else(|| language(s.tr.language()), language);
+    if args.places {
+        let intro = format!("# {}\n\n{}", s.say("docs-cli-places-title", &[]), s.say("docs-cli-places-intro", &[]));
+        return Ok(places_index(&intro, spoken));
+    }
+    if let Some(asked) = args.place.as_deref() {
+        return match asked_place(asked, spoken).as_slice() {
+            [] => Err(s.say("docs-cli-no-place", &[("asked", crate::one_line(asked))])),
+            [found] => Ok(capped(&place_said(found), None, |_| s.say("docs-cli-cut-narrower", &[("kb", kb)]))),
+            several => Ok(format!("{}\n{}", s.say("docs-cli-places-named", &[("asked", crate::one_line(asked))]), several.iter().map(|p| format!("- `{}` {}: {}", address_of(p.page, &p.section), p.page.title, p.section.title)).collect::<Vec<_>>().join("\n"))),
+        };
+    }
     if !args.search.is_empty() {
         let words = crate::one_line(&args.search.join(" "));
         let found = search(&words, args.lang.as_deref().map(language));
@@ -239,7 +119,9 @@ fn answer(s: &Session, args: &DocsArgs) -> Result<String, String> {
             return Err(s.say("docs-cli-none-found", &[("words", words)]));
         }
         let lines: Vec<String> = found.iter().map(|(p, _)| format!("- `{}` {}: {}\n  {}", p.route, p.title, p.description, s.say("docs-cli-sections", &[("sections", p.sections.join("; "))]))).collect();
-        let text = format!("{}\n\n{}", s.say("docs-cli-found", &[("words", words)]), lines.join("\n"));
+        let sections: Vec<String> = search_sections(&words, spoken, 6).iter().map(|p| format!("- `{}` {}: {}", address_of(p.page, &p.section), p.page.title, p.section.title)).collect();
+        let sections = if sections.is_empty() { String::new() } else { format!("\n\n{}\n{}", s.say("docs-cli-found-sections", &[]), sections.join("\n")) };
+        let text = format!("{}\n\n{}{sections}", s.say("docs-cli-found", &[("words", words)]), lines.join("\n"));
         return Ok(capped(&text, None, |_| s.say("docs-cli-cut-narrower", &[("kb", kb)])));
     }
     let Some(asked) = args.route.as_deref() else {
@@ -263,18 +145,6 @@ fn answer(s: &Session, args: &DocsArgs) -> Result<String, String> {
     }))
 }
 
-/// The page `asked`, in the language `lang` when it has a version in it
-/// (the French pages are the English ones under /fr/), else as asked.
-fn in_language(asked: &str, lang: Option<&str>) -> Option<&'static Page> {
-    let rest = bare(asked);
-    let other = match lang {
-        Some("fr") if !rest.starts_with("fr/") => Some(format!("fr/{rest}")),
-        Some("en") => rest.strip_prefix("fr/").map(str::to_string),
-        _ => None,
-    };
-    other.and_then(|route| find(&route)).or_else(|| find(asked))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,59 +156,8 @@ mod tests {
     }
 
     fn ask(s: &Session, route: Option<&str>, section: Option<&str>, search: &[&str], lang: Option<&str>) -> Result<String, String> {
-        let args = DocsArgs { route: route.map(str::to_string), section: section.map(str::to_string), search: search.iter().map(|w| w.to_string()).collect(), lang: lang.map(str::to_string) };
+        let args = DocsArgs { route: route.map(str::to_string), section: section.map(str::to_string), search: search.iter().map(|w| w.to_string()).collect(), place: None, places: false, lang: lang.map(str::to_string) };
         answer(s, &args)
-    }
-
-    /// The index stays small; no answer passes the cap.
-    #[test]
-    fn the_documentation_comes_by_topic_and_never_whole() {
-        assert!(PAGES.len() > 100, "the pages are bundled");
-        assert!(PAGES.iter().all(|p| !p.source.starts_with("docs/research/")), "the research notes are left out");
-        let index = index("# Intro", "more");
-        assert!(index.len() <= INDEX_CAP, "{}", index.len());
-        assert!(index.starts_with("# Intro\n") && index.contains("`/guide/bookmarks.html`"), "{index}");
-        let longest = PAGES.iter().max_by_key(|p| p.text.len()).unwrap();
-        assert!(longest.text.len() > CAP, "some page is longer than an answer: {}", longest.route);
-        let cut = capped(longest.body(), Some(longest), |left| format!("left: {}", left.join("; ")));
-        assert!(cut.len() <= CAP + 2_000 && cut.ends_with(']') && cut.contains("[left: "), "{}", &cut[cut.len().saturating_sub(300)..]);
-        assert_eq!(capped("short", None, |_| unreachable!()), "short");
-    }
-
-    /// A page by its address, its file or a shorter spelling; a section by its heading.
-    #[test]
-    fn a_page_and_a_section_are_given_by_name() {
-        let page = find("/guide/bookmarks.html").expect("the bookmarks guide");
-        assert_eq!(find("guide/bookmarks").map(|p| p.route), Some(page.route));
-        assert_eq!(find("guide/bookmarks.md").map(|p| p.route), Some(page.route));
-        assert_eq!(find("website/docs/guide/bookmarks.md").map(|p| p.route), Some(page.route));
-        assert_eq!(page.title, "Bookmarks");
-        assert!(page.sections.contains(&"In short"), "{:?}", page.sections);
-        let section = page.section("in short").unwrap();
-        assert!(section.starts_with("## In short") && !section.contains("\n## "), "{section}");
-        assert!(page.section("No such heading").is_none());
-    }
-
-    /// A slip in an address still finds the page meant, first.
-    #[test]
-    fn an_address_not_found_gets_the_closest_ones() {
-        assert!(find("/guide/bookmarsk.html").is_none());
-        let near = closest("/guide/bookmarsk.html", 3);
-        assert_eq!(near.len(), 3);
-        assert_eq!(near[0].route, "/guide/bookmarks.html");
-        assert_eq!(closest("bookmark", 1)[0].route, "/guide/bookmarks.html", "a missing folder");
-        assert_eq!(closest("fr/guide/bookmark", 1)[0].route, "/fr/guide/bookmarks.html", "the language asked");
-    }
-
-    /// A few words find the pages about them, best first; nothing found says so.
-    #[test]
-    fn a_search_finds_the_pages_about_its_words() {
-        let found = search("capture whole website", Some("English"));
-        let routes: Vec<&str> = found.iter().map(|(p, _)| p.route).collect();
-        assert!(routes.contains(&"/guide/bookmarks.html") && routes.contains(&"/dev/bookmarks.html"), "{routes:?}");
-        let french = search("capturer tout le site", Some("Français"));
-        assert!(french.iter().all(|(p, _)| p.language == "Français") && !french.is_empty());
-        assert!(search("zzzqqq", None).is_empty());
     }
 
     /// `sioul docs`: the index, a page, a section, a search, in the
@@ -383,7 +202,7 @@ mod tests {
     /// sections are left, and how to print one.
     #[test]
     fn sioul_docs_cuts_a_long_page_and_names_the_sections_left() {
-        let longest = PAGES.iter().filter(|p| p.sections.len() > 3).max_by_key(|p| p.body().len()).unwrap();
+        let longest = pages().filter(|p| p.sections.len() > 3).max_by_key(|p| p.body().len()).unwrap();
         assert!(longest.body().len() > CAP, "{}", longest.route);
         for language in ["en", "fr"] {
             let s = session(language);
@@ -394,6 +213,28 @@ mod tests {
             let left: Vec<&str> = longest.sections.iter().filter(|h| !shown.contains(&format!("## {h}"))).copied().collect();
             assert!(!left.is_empty() && left.contains(longest.sections.last().unwrap()), "{left:?}");
             assert_eq!(note, format!("[{}]", s.say("docs-cli-cut", &[("kb", "30".into()), ("sections", left.join("; ")), ("route", longest.route.into())])));
+        }
+    }
+
+    /// A place of the window by its address or its name: its section alone,
+    /// the very words the window's « ? » shows; several of one name are
+    /// listed; none is an error that says how to find one.
+    #[test]
+    fn sioul_docs_gives_a_place_alone() {
+        for language in ["en", "fr"] {
+            let s = session(language);
+            let ask = |place: Option<&str>, places: bool| answer(&s, &DocsArgs { route: None, section: None, search: vec![], place: place.map(str::to_string), places, lang: None });
+            let said = ask(Some("notifications#the-button-and-its-card"), false).unwrap();
+            let shown = sheet(&place("notifications#the-button-and-its-card", super::language(language)).unwrap());
+            assert!(said.starts_with(&format!("{} · {} (`notifications#the-button-and-its-card`)\n\n{}", shown.title, shown.page, shown.markdown)), "{said}");
+            assert!(said.contains("`notifications#reachable`"), "{said}");
+            assert_eq!(ask(Some(&shown.title), false).unwrap().contains("notifications#the-button-and-its-card"), true, "by its name");
+            assert_eq!(ask(Some("no such place"), false).unwrap_err(), s.say("docs-cli-no-place", &[("asked", "no such place".into())]));
+            let index = ask(None, true).unwrap();
+            assert!(index.len() <= INDEX_CAP && index.starts_with(&format!("# {}\n", s.say("docs-cli-places-title", &[]))), "{index}");
+            for found in places(super::language(language)) {
+                assert!(index.contains(&format!("- `{}` ", address_of(found.page, &found.section))), "{found:?} is not in the index");
+            }
         }
     }
 }

@@ -184,6 +184,8 @@ Item {
     // On a phone the folders are a sheet the window's bar opens (gui-redesign mockup 18): Back
     // from the list leaves Mail.
     readonly property bool canGoBack: page.reading || page.searchOpen || (!page.window.compact && page.foldersShown)
+    // The guide's section about what is open, for the window's bar's « ? » on a phone; the page's own while empty.
+    readonly property string barManual: page.reading ? "mail#reading" : ""
     // Back (a phone's button, Android's, Escape on the reader): a message the
     // window's opener brought from another page returns there, one level
     // (main.qml, `mailBack`); else Mail's own way: the message, the folders,
@@ -1701,6 +1703,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "mail#in-short"
+                manualAbout: page.sioul.text("ui-mail")
                 searchText: page.query
                 filtersSet: page.boxListed ? (page.boxChip !== "all" ? 1 : 0) + (page.boxTopics.length > 0 ? 1 : 0) + (mailAddresses.visible && page.addressesOff > 0 ? 1 : 0) + (mailAreas.visible && mailAreas.isSet ? 1 : 0) : 0
                 selectable: page.listItems.length > 0

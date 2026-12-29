@@ -368,6 +368,8 @@ Item {
                     Layout.fillWidth: true
                     sioul: page.sioul
                     theme: page.theme
+                    manual: "papers#paper-letters"
+                    manualAbout: page.sioul.text("ui-letters")
                     // The search, the filters and the sort of the letters wait for their list's filter (build report).
                     tools: page.theme.compact
                     searchable: false

@@ -106,6 +106,15 @@ SafeDialog {
         sioul: move.sioul
         theme: move.theme
         title: move.title
+        manual: "settings#your-folder-and-sharing"
+        notes: [
+            move.view.moved === true ? null : { text: move.sioul.textArgs("storage-move-what", JSON.stringify({ lists: move.view.lists || 0 })) },
+            move.view.moved !== true && move.view.notes_state !== "unreadable" && (move.view.notes || "") !== "" ? { text: move.sioul.textWith("storage-move-notes", "notes", move.view.notes) } : null,
+            move.view.moved !== true ? { text: move.sioul.text("storage-move-kept") } : null,
+            move.view.moved !== true && move.view.sharing !== true ? { text: move.sioul.text("storage-move-no-sharing") } : null,
+            move.view.moved !== true && move.view.scans_part === "stop" ? { text: move.sioul.text("storage-move-scans-stop") } : null,
+            move.view.moved !== true && move.view.sharing === true && move.view.carries !== true ? { text: move.sioul.text("storage-move-carry-help") } : null
+        ]
         closes: false
     }
 
@@ -157,7 +166,7 @@ SafeDialog {
                 objectName: "storageMoveWhat"
                 visible: move.view.moved !== true
                 Layout.fillWidth: true
-                text: move.sioul.textArgs("storage-move-what", JSON.stringify({ lists: move.view.lists || 0 }))
+                text: move.sioul.textArgs("storage-move-what-short", JSON.stringify({ lists: move.view.lists || 0 }))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: move.theme.text
@@ -246,25 +255,17 @@ SafeDialog {
                 visible: move.view.moved !== true
                 Layout.fillWidth: true
                 // The notes folder in its three states: ready, set and not read now (no move), none set.
-                text: move.view.notes_state === "unreadable" ? move.sioul.textWith("storage-notes-unreadable", "what", move.view.notes || "") : ((move.view.notes || "") !== "" ? move.sioul.textWith("storage-move-notes", "notes", move.view.notes) : move.sioul.text("storage-move-no-notes"))
+                text: move.view.notes_state === "unreadable" ? move.sioul.textWith("storage-notes-unreadable", "what", move.view.notes || "") : ((move.view.notes || "") !== "" ? move.sioul.text("storage-move-notes-short") : move.sioul.text("storage-move-no-notes"))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: move.view.notes_state === "unreadable" ? move.theme.warm : move.theme.text
-            }
-            Label {
-                visible: move.view.moved !== true
-                Layout.fillWidth: true
-                text: move.sioul.text("storage-move-kept")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: move.theme.muted
             }
             // How the lists travel afterwards: no sharing here, or its part "projects" off here.
             Label {
                 objectName: "storageMoveNoSharing"
                 visible: move.view.moved !== true && move.view.sharing !== true
                 Layout.fillWidth: true
-                text: move.sioul.text("storage-move-no-sharing")
+                text: move.sioul.text("storage-move-no-sharing-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: move.theme.warm
@@ -278,22 +279,13 @@ SafeDialog {
                 text: move.sioul.text("storage-move-carry")
                 onToggled: move.carry = checked
             }
-            Label {
-                visible: move.view.moved !== true && move.view.sharing === true && move.view.carries !== true
-                Layout.fillWidth: true
-                text: move.sioul.text("storage-move-carry-help")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: move.theme.muted
-            }
             // The letters' scans change part with the move: they stop travelling ("Papers" off
             // here), or start to, sealed.
             Label {
                 objectName: "storageMoveScans"
                 visible: move.view.moved !== true && (move.view.scans_part || "") !== ""
                 Layout.fillWidth: true
-                text: move.view.scans_part === "stop" ? move.sioul.text("storage-move-scans-stop") : move.sioul.textArgs("storage-move-scans-start", JSON.stringify({ count: move.view.letters_files || 0 }))
+                text: move.view.scans_part === "stop" ? move.sioul.text("storage-move-scans-stop-short") : move.sioul.textArgs("storage-move-scans-start", JSON.stringify({ count: move.view.letters_files || 0 }))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: move.view.scans_part === "stop" ? move.theme.warm : move.theme.muted

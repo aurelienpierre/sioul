@@ -211,13 +211,24 @@ ColumnLayout {
         text: block.view ? block.view.name : ""
         onEditingFinished: block.saveText("name", text)
     }
-    Label {
+    RowLayout {
         Layout.fillWidth: true
-        text: block.sioul.text("set-invoice-name-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 12
-        color: block.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: block.sioul.text("set-invoice-name-help-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: block.theme.muted
+        }
+        ManualButton {
+            sioul: block.sioul
+            theme: block.theme
+            about: block.sioul.text("set-invoice-name")
+            notes: [{ text: block.sioul.text("set-invoice-name-help") }]
+        }
     }
     Label {
         visible: block.view !== null && block.view.asks.length > 0
@@ -972,12 +983,23 @@ ColumnLayout {
         placeholderText: block.sioul.text("invoices-settings-platform-hint")
         onEditingFinished: block.saveText("platform", text)
     }
-    Label {
+    RowLayout {
         Layout.fillWidth: true
-        text: block.sioul.text("invoices-settings-platform-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 12
-        color: block.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: block.sioul.text("invoices-settings-platform-help-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: block.theme.muted
+        }
+        ManualButton {
+            sioul: block.sioul
+            theme: block.theme
+            about: block.sioul.text("invoices-settings-platform")
+            notes: [{ text: block.sioul.text("invoices-settings-platform-help") }]
+        }
     }
 }

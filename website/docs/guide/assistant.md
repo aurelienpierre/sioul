@@ -43,7 +43,7 @@ On Claude Opus 5.6, a short question costs about 0.16 $, a sort of the morning's
 
 - **With Claude or ChatGPT**, what you write here and what the assistant reads in Sioul to answer goes to the model's provider: Anthropic for Claude, OpenAI for ChatGPT. It reads only what Settings ▸ AI agents opens to it, your health included while it is open there; codes and passwords never go. The provider keeps the exchanges 30 days at most and does not train its models on them; an exchange its automatic checks flag may be kept longer. Nothing guarantees that its servers are in Europe.
 - **With a local model**, nothing leaves your devices: what you write and what it reads go to the program that runs the model, on this computer.
-- **Each request** is a line of the [connection log](privacy-security.md#the-connection-log): the provider, the model, the tokens and the cost, never the words.
+- **Each request** is a line of a log on your device: the provider, the model, the tokens and the cost, never the words.
 - **Its conversations** stay on the device that began them, sealed, until you turn on **The assistant's conversations** in Settings ▸ Sharing, on each device; then another device reads them, and **Continue here** begins a new one from a conversation's words.
 
 ## On a phone {#on-a-phone}

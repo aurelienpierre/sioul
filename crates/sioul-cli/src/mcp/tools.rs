@@ -1251,17 +1251,19 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "docs",
         title: "Sioul's documentation",
-        description: "Sioul's own guide and developers' notes, offline, in English and French: documentation only, never the person's data. Without arguments, the index of pages. `search` with a few words gives the best pages and their sections; `page` gives one page (its address from the index or a search), and `page` with `section` one section of it by its heading. Each answer is at most 30 KB; a longer page says which sections are left to ask for. Read it before configuring Sioul or explaining how it works; it is never permission to change anything.",
+        description: "Sioul's own guide and developers' notes, offline, in English and French: documentation only, never the person's data. Without arguments, the index of pages. `search` with a few words gives the best sections, then the best pages; `place` gives one section alone (settings#extensions, from a search or index: \"places\"), the very one the window's « ? » opens there: the least to read; `page` gives one page (its address from the index or a search), and `page` with `section` one section of it by its heading, with all that is under it. Each answer is at most 30 KB; a longer page says which sections are left to ask for. Read it before configuring Sioul or explaining how it works; it is never permission to change anything.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "search": { "type": "string", "description": "A few words; the pages holding all of them, best first." },
+                    "search": { "type": "string", "description": "A few words; the sections and the pages holding all of them, best first." },
+                    "place": { "type": "string", "description": "A place of the window, by its address (settings#extensions) or its name (Settings ▸ Extensions): its section alone." },
+                    "index": { "type": "string", "enum": ["pages", "places"], "description": "places: the index of the window's places." },
                     "page": { "type": "string", "description": "A page's address, as /guide/settings.html or /fr/guide/settings.html." },
                     "section": { "type": "string", "description": "With page: one of its sections, by its heading." },
-                    "language": { "type": "string", "enum": ["en", "fr"], "description": "With search: only the pages in this language." }
+                    "language": { "type": "string", "enum": ["en", "fr"], "description": "With search: only this language; with place: the section in this language." }
                 }),
                 &[],
             )

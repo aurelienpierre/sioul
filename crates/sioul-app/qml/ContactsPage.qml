@@ -447,6 +447,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "contacts#in-short"
+                manualAbout: page.sioul.text("ui-contacts")
                 filtersSet: page.filtersSet
                 selectable: !page.mapShown && page.shown.contacts.length > 0
                 onSearched: searching.restart()

@@ -333,6 +333,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "bookmarks#in-short"
+                manualAbout: page.sioul.text("ui-bookmarks")
                 searchText: page.words
                 filtersSet: page.categories.length > 0 ? 1 : 0
                 onSearched: words => page.words = words
@@ -387,13 +389,24 @@ Item {
                 }
             }
             // What goes here, and what goes in Papers and Letters: said while nothing is kept, and in the add form.
-            Label {
+            RowLayout {
                 visible: page.shown.bookmarks.length === 0 || page.shown.problem !== "" || page.line !== ""
                 Layout.fillWidth: true
-                text: page.line !== "" ? page.line : (page.shown.problem !== "" ? page.shown.problem : page.sioul.text("bookmarks-help"))
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: page.shown.problem !== "" ? page.theme.warm : page.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: page.line !== "" ? page.line : (page.shown.problem !== "" ? page.shown.problem : page.sioul.text("bookmarks-help-short"))
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: page.shown.problem !== "" ? page.theme.warm : page.theme.muted
+                }
+                ManualButton {
+                    sioul: page.sioul
+                    theme: page.theme
+                    about: page.sioul.text("ui-bookmarks")
+                    notes: [page.line === "" && page.shown.problem === "" ? { text: page.sioul.text("bookmarks-help") } : null]
+                }
             }
             ListView {
                 id: list

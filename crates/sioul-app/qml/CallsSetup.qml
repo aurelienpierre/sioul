@@ -61,13 +61,10 @@ ColumnLayout {
         }
     }
 
-    component Heading: Label {
-        Layout.fillWidth: true
+    component Heading: ManualHeading {
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        sioul: setup.sioul
+        theme: setup.theme
     }
     component Said: Label {
         Layout.fillWidth: true
@@ -86,24 +83,22 @@ ColumnLayout {
     // ---------------------------------------------------------------- what Sioul does
     Heading {
         text: setup.sioul.text("calls-setup-what-title")
+        manual: "calls#setting-it-up"
+        notes: [
+            { text: setup.sioul.text("calls-setup-what") },
+            { text: setup.sioul.text("calls-setup-never") }
+        ]
     }
     Said {
-        text: setup.sioul.text("calls-setup-what")
-    }
-    Said {
-        text: setup.sioul.text("calls-setup-never")
+        text: setup.sioul.text("calls-setup-short")
     }
     Heading {
         text: setup.sioul.text("calls-setup-always-title")
-    }
-    Said {
-        text: setup.sioul.text("calls-setup-always")
-    }
-    Note {
-        text: setup.sioul.text("calls-setup-emergency-doubt")
-    }
-    Note {
-        text: setup.sioul.text("calls-setup-dnd")
+        notes: [
+            { text: setup.sioul.text("calls-setup-always") },
+            { text: setup.sioul.text("calls-setup-emergency-doubt") },
+            { text: setup.sioul.text("calls-setup-dnd") }
+        ]
     }
 
     // Left out of Settings ▸ Devices' card (`inCard`): its checklist and its section Calls say it.
@@ -115,6 +110,12 @@ ColumnLayout {
         // ---------------------------------------------------------------- this phone
         Heading {
             text: setup.sioul.text("calls-setup-here")
+            notes: [
+                !setup.held && setup.available ? { text: setup.sioul.text("calls-setup-ask-help") } : null,
+                !setup.held && setup.available ? { text: setup.sioul.text("calls-setup-replaces") } : null,
+                setup.held ? { text: setup.sioul.text("calls-setup-android-block") } : null,
+                setup.held ? { text: setup.sioul.text("calls-setup-change-help") } : null
+            ]
         }
         Said {
             text: setup.sioul.text(setup.held ? "calls-setup-on" : setup.tooOld ? "calls-setup-too-old" : !setup.available ? "calls-setup-unavailable" : "calls-setup-off")
@@ -129,14 +130,6 @@ ColumnLayout {
             icon.name: "call-start"
             icon.color: setup.theme.text
             onClicked: setup.act("ask-role", {})
-        }
-        Note {
-            visible: !setup.held && setup.available
-            text: setup.sioul.text("calls-setup-ask-help")
-        }
-        Note {
-            visible: !setup.held && setup.available
-            text: setup.sioul.text("calls-setup-replaces")
         }
         // Without reading the contacts, Android does not ask Sioul about their calls.
         Said {
@@ -159,28 +152,22 @@ ColumnLayout {
             text: setup.sioul.text("calls-setup-history-allow")
             onClicked: setup.act("ask-history", {})
         }
-        Note {
-            visible: setup.held
-            text: setup.sioul.text("calls-setup-android-block")
-        }
         Button {
             visible: setup.held || (!setup.available && !setup.tooOld)
             flat: true
             text: setup.sioul.text("calls-setup-change")
             onClicked: setup.act("open-roles", {})
         }
-        Note {
-            visible: setup.held
-            text: setup.sioul.text("calls-setup-change-help")
-        }
     }
 
     // ---------------------------------------------------------------- the call screening, apart
     Heading {
         text: setup.screening.title || ""
-    }
-    Said {
-        text: setup.screening.intro || ""
+        notes: [
+            { text: setup.screening.intro || "" },
+            { text: setup.screening.expecting || "" },
+            { text: setup.screening.hears || "" }
+        ]
     }
     // Once this phone has its own calls line, every setting below is that line's (its switches in
     // the screening's rows' place, then its two rows): said in one line, first.
@@ -222,16 +209,12 @@ ColumnLayout {
             Layout.topMargin: 6
             spacing: 4
 
-            Label {
-                Layout.fillWidth: true
+            ManualHeading {
+                sioul: setup.sioul
+                theme: setup.theme
                 text: lineRow.modelData.label
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.weight: Font.DemiBold
-                color: setup.theme.text
-            }
-            Note {
-                text: lineRow.modelData.help || ""
+                minor: true
+                notes: [{ text: lineRow.modelData.help || "" }]
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -274,12 +257,6 @@ ColumnLayout {
             }
         }
     }
-    Note {
-        text: setup.screening.expecting || ""
-    }
-    Note {
-        text: setup.screening.hears || ""
-    }
 
     // Left out of Settings ▸ Devices' card (`inCard`): its checklist and its section Calls say it.
     ColumnLayout {
@@ -290,9 +267,7 @@ ColumnLayout {
         // ---------------------------------------------------------------- who may call when
         Heading {
             text: setup.sioul.text("calls-setup-when-title")
-        }
-        Said {
-            text: setup.sioul.text("calls-setup-when")
+            notes: [{ text: setup.sioul.text("calls-setup-when") }]
         }
         // Each phone's table in Settings ▸ Devices, and the Always through people.
         Flow {
@@ -317,9 +292,11 @@ ColumnLayout {
     // ---------------------------------------------------------------- where a declined call goes
     Heading {
         text: setup.sioul.text("calls-setup-voicemail-title")
-    }
-    Said {
-        text: setup.sioul.text("calls-setup-voicemail")
+        notes: [
+            { text: setup.sioul.text("calls-setup-voicemail") },
+            { text: setup.sioul.text("calls-setup-greeting") },
+            { text: setup.sioul.text("calls-setup-free") }
+        ]
     }
     Flow {
         Layout.fillWidth: true
@@ -339,12 +316,6 @@ ColumnLayout {
             }
         }
     }
-    Note {
-        text: setup.sioul.text("calls-setup-greeting")
-    }
-    Note {
-        text: setup.sioul.text("calls-setup-free")
-    }
     // Where the operator is named: Settings ▸ Words ▸ Voicemail by mail (docs/words.md).
     Button {
         flat: true
@@ -355,17 +326,14 @@ ColumnLayout {
     // ---------------------------------------------------------------- texts, and Android's own list
     Heading {
         text: setup.sioul.text("calls-setup-texts-title")
-    }
-    Said {
-        text: setup.sioul.text("calls-setup-texts")
+        notes: [
+            { text: setup.sioul.text("calls-setup-texts") },
+            { text: setup.sioul.text("calls-setup-try") }
+        ]
     }
     Button {
         flat: true
         text: setup.sioul.text("calls-open-blocked")
         onClicked: setup.act("open-blocked", {})
-    }
-    Note {
-        Layout.bottomMargin: 24
-        text: setup.sioul.text("calls-setup-try")
     }
 }

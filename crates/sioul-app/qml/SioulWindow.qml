@@ -47,6 +47,92 @@ ApplicationWindow {
     palette.link: root.theme.accent
     palette.linkVisited: root.theme.accent
 
+    // The manual (docs/manual.md): a « ? » opens its sheet over this window, made at the first ask.
+    readonly property alias manualSheet: manualLoader.item
+
+    function manualMade(): var {
+        manualLoader.active = true
+        return manualLoader.item
+    }
+
+    // Asked by a « ? » (ManualButton.qml): the same one again closes it.
+    function openManual(button) {
+        const sheet = root.manualMade()
+        if (sheet.opened && sheet.asker === button) {
+            sheet.close()
+            return
+        }
+        // Over a dialog that holds the window, the sheet holds it too (ManualSheet.qml).
+        sheet.overDialog = root.modalHolds(button)
+        sheet.openFor(button)
+    }
+
+    // The guide at one of its sections, or at its contents (address ""), no « ? » pressed.
+    function openManualAt(sioul, address) {
+        const sheet = root.manualMade()
+        sheet.overDialog = false
+        sheet.openAt(sioul, address)
+    }
+
+    // Whether an item is in a popup rather than in the window's own content.
+    function modalHolds(item): bool {
+        for (let at = item; at !== null; at = at.parent)
+            if (at === root.contentItem)
+                return false
+        return true
+    }
+
+    // F1: the « ? » nearest what holds the focus, by what holds it, else what the window says.
+    function manualHere(): bool {
+        const first = (item, left) => {
+            if (item === null || !item.visible || left <= 0)
+                return null
+            if (item.objectName === "manualButton")
+                return item
+            for (let i = 0; i < item.children.length; i++) {
+                const found = first(item.children[i], left - 1)
+                if (found !== null)
+                    return found
+            }
+            return null
+        }
+        let below = null
+        for (let at = root.activeFocusItem; at !== null; at = at.parent) {
+            const found = at !== below ? first(at, 24) : null
+            if (found !== null) {
+                found.open()
+                return true
+            }
+            below = at
+        }
+        const shown = first(root.contentItem, 40)
+        if (shown !== null)
+            shown.open()
+        return shown !== null
+    }
+
+    // Asked with F1 where no « ? » shows: the main window opens the guide's contents.
+    signal manualWanted
+
+    Shortcut {
+        sequences: [StandardKey.HelpContents]
+        onActivated: {
+            if (!root.manualHere())
+                root.manualWanted()
+        }
+    }
+
+    Loader {
+        id: manualLoader
+
+        active: false
+        sourceComponent: Component {
+            ManualSheet {
+                theme: root.theme
+            }
+        }
+    }
+
     // The keyboard's focus, kept in sight and never lost (docs/qt-quick.md, "The keyboard's
     // focus"; accessibility pass 1, December 2026). The item that takes it is scrolled into
     // view in whatever scrolls around it (a page, a card, a list). When the item that holds it

@@ -1232,6 +1232,13 @@ Item {
                     Accessible.name: page.sioul.text("ui-new-event")
                     onClicked: page.newEvent("")
                 }
+                ManualButton {
+                    visible: !page.narrow && !page.embedded
+                    sioul: page.sioul
+                    theme: page.theme
+                    about: page.sioul.text("ui-agenda")
+                    place: "agenda#in-short"
+                }
                 SettingsButton {
                     id: agendaSettings
 

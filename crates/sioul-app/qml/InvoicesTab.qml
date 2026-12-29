@@ -334,6 +334,8 @@ Item {
             Layout.fillWidth: true
             sioul: tab.sioul
             theme: tab.theme
+            manual: "time#invoices"
+            manualAbout: tab.sioul.text("money-tab-invoices")
             filtersSet: ["client", "year", "status"].filter(k => (tab.asked[k] || []).length > 0).length
             onSearched: words => typing.restart()
             onNewAsked: tab.window.showNewMenu(head.toolsLine)

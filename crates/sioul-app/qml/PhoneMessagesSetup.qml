@@ -46,28 +46,23 @@ ColumnLayout {
     spacing: 6
     Component.onCompleted: setup.act("setup", {})
 
-    Label {
-        Layout.fillWidth: true
+    ManualHeading {
         Layout.topMargin: 18
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("phonemsgs-setup-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        manual: "notifications#other-apps-on-a-phone"
+        notes: [
+            { text: setup.sioul.text("phonemsgs-setup-help") },
+            { text: setup.sioul.text("phonemsgs-setup-never") }
+        ]
     }
     Label {
         Layout.fillWidth: true
-        text: setup.sioul.text("phonemsgs-setup-help")
+        text: setup.sioul.text("phonemsgs-setup-short")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: setup.theme.text
-    }
-    Label {
-        Layout.fillWidth: true
-        text: setup.sioul.text("phonemsgs-setup-never")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
     }
     Label {
         visible: setup.shown.sharing !== true
@@ -96,17 +91,18 @@ ColumnLayout {
         color: setup.theme.muted
     }
 
-    Label {
-        Layout.fillWidth: true
+    ManualHeading {
         Layout.topMargin: 12
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("phonemsgs-setup-apps")
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.text
+        minor: true
+        notes: [{ text: setup.sioul.text("phonemsgs-setup-apps-help") }]
     }
     Label {
+        visible: setup.shown.apps.length === 0
         Layout.fillWidth: true
-        text: setup.sioul.text(setup.shown.apps.length > 0 ? "phonemsgs-setup-apps-help" : "phonemsgs-setup-none")
+        text: setup.sioul.text("phonemsgs-setup-none")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: setup.theme.muted

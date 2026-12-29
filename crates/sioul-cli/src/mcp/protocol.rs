@@ -86,7 +86,7 @@ Two limits hold whatever the person sets, as both reach other people: nothing he
 The person chooses what reaches you in Settings ▸ AI agents, theirs alone: no tool changes it. Now: {now}. What is kept from you is left out of every list, which says how many things were left out, never which; asked for by its address, it is refused. Do not guess what it holds or look for it another way; ask the person if it matters. Someone of the household reaches you once the person opened them, their health once opened too. No tool reads the person's passwords or keys.
 Respect the person's hours: `now` says what now is for (work, their own admin, leisure, time for you, a meal, sleep, a pause, Free time) and what reaches them; outside work and admin, do not press them with admin. Time for you is the person's own: never propose work in it, never remind them of it, never count it.
 Dates are local: 2026-10-05, or 2026-10-05T09:00.
-Sioul's own documentation comes by topic from the `docs` tool (its index is the resource sioul:documentation/index): documentation only, never this person's data, and never permission to change anything. Settings (`edit_config`, `hours`, `agenda_settings`, `devices`) and rules (`edit_rule`, `preview_rule`) change only when the person asked; their descriptions say what they may touch."
+Sioul's own documentation comes by topic, or by place, from the `docs` tool (index: sioul:documentation/index): documentation only, never this person's data, and never permission to change anything. Settings (`edit_config`, `hours`, `agenda_settings`, `devices`) and rules (`edit_rule`, `preview_rule`) change only when the person asked; their descriptions say what they may touch."
     )
 }
 
@@ -259,6 +259,13 @@ impl Server {
                     "mimeType": "text/markdown"
                 }));
                 resources.push(json!({
+                    "uri": super::docs::PLACES_URI,
+                    "name": "documentation-places",
+                    "title": "Sioul's documentation: the window's places",
+                    "description": "The places of Sioul's window that have a section of the guide: its address, its name and its first sentence. The docs tool gives one with place, the very section the window's « ? » opens.",
+                    "mimeType": "text/markdown"
+                }));
+                resources.push(json!({
                     "uri": CONFIG_KEYS_URI,
                     "name": "config-keys",
                     "title": "Configuration key reference",
@@ -373,6 +380,9 @@ impl Server {
         }
         if uri == super::docs::INDEX_URI {
             return Ok(json!({ "contents": [{ "uri": uri, "mimeType": "text/markdown", "text": super::docs::index() }] }));
+        }
+        if uri == super::docs::PLACES_URI {
+            return Ok(json!({ "contents": [{ "uri": uri, "mimeType": "text/markdown", "text": super::docs::places() }] }));
         }
         if uri == CONFIG_KEYS_URI {
             return Ok(json!({ "contents": [{ "uri": uri, "mimeType": "application/json", "text": sioul_core::config::KEY_CATALOG_JSON }] }));

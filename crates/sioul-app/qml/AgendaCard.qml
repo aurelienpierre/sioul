@@ -202,6 +202,8 @@ SafeDialog {
                 Layout.fillWidth: true
                 theme: card.setup.theme
                 title: card.setup.sioul.text("agenda-plan")
+                sioul: card.setup.sioul
+                notes: [{ text: card.setup.sioul.text("agenda-in-plan-help") }]
 
                 WrapCheckBox {
                     objectName: "agendaInPlan"
@@ -209,13 +211,6 @@ SafeDialog {
                     text: card.setup.sioul.text("agenda-in-plan")
                     checked: card.agenda.in_plan !== false
                     onToggled: card.setup.save(card.agendaId, "plan", checked ? "" : "no")
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: card.setup.sioul.text("agenda-in-plan-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: card.setup.theme.muted
                 }
             }
 

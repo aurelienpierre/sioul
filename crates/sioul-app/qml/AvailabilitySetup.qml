@@ -295,16 +295,26 @@ ColumnLayout {
                     font.pixelSize: 12
                     color: avail.theme.muted
                 }
-                Label {
-                    objectName: "availabilityNotBusyHelp"
+                RowLayout {
                     Layout.fillWidth: true
-                    // Wrapped to the card's width: its words never widen it.
-                    Layout.preferredWidth: 0
-                    text: avail.sioul.text("availability-not-busy-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: avail.theme.muted
+                    spacing: 4
+
+                    Label {
+                        objectName: "availabilityNotBusyHelp"
+                        Layout.fillWidth: true
+                        // Wrapped to the card's width: its words never widen it.
+                        Layout.preferredWidth: 0
+                        text: avail.sioul.text("availability-not-busy-help-short")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        color: avail.theme.muted
+                    }
+                    ManualButton {
+                        sioul: avail.sioul
+                        theme: avail.theme
+                        notes: [{ text: avail.sioul.text("availability-not-busy-help") }]
+                    }
                 }
                 Repeater {
                     model: card.editing ? (card.modelData.agendas || []) : []

@@ -37,6 +37,11 @@ Item {
     property var previous: null
     readonly property bool open: host.ref !== null
     readonly property string kind: host.open ? host.ref.card : ""
+    // The guide's section about the card open (docs/manual.md): on a phone, the window's bar's « ? ».
+    readonly property string manual: {
+        const place = { task: taskLoader, event: eventLoader, need: needLoader, dated: datedLoader, dose: doseLoader, thing: thingLoader, call: callLoader, text: textLoader }[host.kind]
+        return place && place.item && place.item.manual ? place.item.manual : ""
+    }
     // As wide as the card reads, one width for every kind (card-unity, the real profile's review of
     // 24 December 2026: 572 points for a task, 519 for an event or a paper): about seventy
     // characters of the body's font, as the task's card says (TaskPanel.qml, `naturalWidth`).

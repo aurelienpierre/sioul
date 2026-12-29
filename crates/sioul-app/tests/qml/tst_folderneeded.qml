@@ -132,10 +132,10 @@ Item {
             verify(!needed.visible)
             mock.notesFolder = JSON.stringify({ state: "unset" })
             verify(needed.visible)
-            compare(named("folderNeededSaid").text, "notes-folder-what")
+            compare(named("folderNeededSaid").text, "notes-folder-what-short")
             compare(named("folderNeededChoose").text, "notes-folder-choose")
             mock.notesFolder = JSON.stringify({ state: "unreadable", path: "/media/stand-in/Notes" })
-            compare(named("folderNeededSaid").text, "notes-folder-unreadable /media/stand-in/Notes")
+            compare(named("folderNeededSaid").text, "notes-folder-unreadable-short /media/stand-in/Notes")
             compare(named("folderNeededChoose").text, "notes-folder-choose-again")
         }
 

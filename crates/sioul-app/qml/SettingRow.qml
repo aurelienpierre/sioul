@@ -154,7 +154,13 @@ ColumnLayout {
 
     // Nothing drawn at all: the row that leaves the lists of the mail you called spam while
     // there are none (its panel then shows no frame for it, SettingsPanel.qml).
-    readonly property bool blank: field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0)
+    readonly property bool blank: field.theme.settingSilent(field.setting) || field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0)
+
+    // What is printed under its control (Theme.qml, `settingHint`); its whole sentence is its
+    // group's « ? » to say (`explained`: the page's Section holds it), else its own, beside its name.
+    readonly property string hint: field.theme.settingHint(field.setting)
+    property bool explained: false
+    readonly property var notes: field.explained ? [] : field.theme.settingNotes([field.setting])
 
     // Whether two values are the same, whatever the order of an object's keys (as
     // PendingSettings.qml's `same`: a window or a time for you built here holds its keys in
@@ -175,22 +181,42 @@ ColumnLayout {
 
     spacing: 3
 
-    Label {
-        // A block under a heading of its own (the panel's Section) says no title again.
-        visible: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch" && field.setting.kind !== "door"
+    // A block under a heading of its own (the panel's Section) says no title again.
+    readonly property bool titled: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch" && field.setting.kind !== "door"
+
+    RowLayout {
+        visible: field.titled || field.notes.length > 0 && !field.blank
         Layout.fillWidth: true
-        text: field.setting.label
-        textFormat: Text.PlainText
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: field.theme.text
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: field.titled ? field.setting.label : ""
+            textFormat: Text.PlainText
+            font.weight: Font.DemiBold
+            wrapMode: Text.Wrap
+            color: field.theme.text
+        }
+        Loader {
+            active: field.notes.length > 0
+            visible: active
+
+            sourceComponent: Component {
+                ManualButton {
+                    sioul: field.sioul
+                    theme: field.theme
+                    about: field.setting.label
+                    notes: field.notes
+                }
+            }
+        }
     }
 
     // Nothing to change: what a lane holds, then how mail lands there.
     Label {
-        visible: field.setting.kind === "note"
+        visible: field.setting.kind === "note" && !field.blank
         Layout.fillWidth: true
-        text: field.setting.label
+        text: field.setting.kind === "note" ? field.hint : ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         lineHeight: 1.25
@@ -440,7 +466,7 @@ ColumnLayout {
             SpamFilter {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -458,7 +484,7 @@ ColumnLayout {
             LeaveSpam {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
                 title: field.setting.group === "" ? field.sioul.text("unsubscribed-group") : ""
                 onEnded: field.changedElsewhere()
             }
@@ -476,7 +502,7 @@ ColumnLayout {
             NeedsSection {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -519,7 +545,7 @@ ColumnLayout {
             InvoiceSettings {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -536,7 +562,7 @@ ColumnLayout {
                 sioul: field.sioul
                 theme: field.theme
                 kind: field.value
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -551,7 +577,7 @@ ColumnLayout {
             TopicsSettings {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -567,7 +593,7 @@ ColumnLayout {
             AgendasSetup {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
                 onAvailabilityAsked: field.goTo("availability")
             }
         }
@@ -596,7 +622,7 @@ ColumnLayout {
             AddressBooksSetup {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -619,8 +645,9 @@ ColumnLayout {
                 spacing: 8
 
                 Label {
+                    visible: text !== ""
                     Layout.fillWidth: true
-                    text: field.setting.help
+                    text: field.hint
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: field.theme.text
@@ -694,7 +721,7 @@ ColumnLayout {
             AvailabilitySetup {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -707,7 +734,7 @@ ColumnLayout {
             ConflictMatrix {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -722,7 +749,7 @@ ColumnLayout {
             MailFilters {
                 sioul: field.sioul
                 theme: field.theme
-                about: field.setting.help
+                about: field.hint
             }
         }
     }
@@ -1687,7 +1714,7 @@ ColumnLayout {
         // The blocks say their sentence first themselves.
         visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
-        text: field.setting.kind === "note" ? field.setting.help.split("\n").filter(line => line !== "").map(line => "•  " + line).join("\n") : field.setting.help
+        text: field.setting.kind === "note" ? "" : field.hint
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.pixelSize: 13

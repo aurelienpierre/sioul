@@ -28,7 +28,7 @@ Sioul speaks English and French, as your system does, unless you choose otherwis
 
 Each icon's name, with its key, shows when the pointer rests on it, when the keyboard reaches it, or at a long press on a touch screen.
 
-**On each page**, the ⚙ at the end of the first row holds that page's own settings, each with a sentence on what it changes; they are saved at once. What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view.
+**On each page**, the ⚙ at the end of the first row holds that page's own settings; they are saved at once. The **?** beside it opens the manual at that page ([below](#the-manual)). What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view.
 
 **A card** shows one thing: a message, a note, a task, an appointment, a contact, a bookmark, a supply. It closes with the **✕** at its top right, or with Escape and Back. Its foot holds that thing's own actions only, and a card that has none gives its whole height to what it shows.
 
@@ -42,6 +42,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++ctrl+n++ | New ▾ |
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
 | ++ctrl+z++ | Undo, while it is offered |
+| ++f1++ | The manual, at the part of the window you are in ([below](#the-manual)) |
 | ++f5++ | Refresh everything |
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |
@@ -58,6 +59,17 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
 | the Menu key, or ++shift+f10++ | The row's menu |
 | ++escape++ | Closes what the row opened, and the focus comes back to the row |
+
+### The manual, in the window {#the-manual}
+
+This guide is built into Sioul, in English and in French, and opens beside what it explains, without the network. The window keeps short labels, and the explanations wait behind a **?**:
+
+- **The ? of a page** is beside its ⚙; on a phone, at the right end of the bar at the top. A card has its own beside its name (on a phone, in the same bar), and so have a group of settings, a form and a section that needs one.
+- **It opens a sheet**: on a computer, at the right of the window, the page still in use beside it; on a phone, from the bottom, over the page. First comes what concerns this very place, each setting by its name; then the guide's section about it, and the sections under it. A link opens in the sheet, and **‹** goes back.
+- **At its foot, a search** in the whole guide. **This page on the website ↗** shows the same page with its pictures.
+- **++f1++** opens it from the keyboard, at the part of the window you are in. Escape, the **✕**, or the same **?** again closes it.
+
+What must be read before you act stays in the window itself, in a sentence or two: what is sent and to whom, what cannot be undone, what a thing would lose.
 
 ### Copying {#copying}
 
@@ -127,7 +139,7 @@ Then, on the address's card in **Your accounts**, unfold **Settings for this add
 
 ### Your own domain at a host {#your-own-domain-at-a-host}
 
-An address at a domain of your own, whose mail a host keeps (OVH, your web host): Sioul looks for the host's server. It asks Thunderbird's list of providers about the servers that receive your domain's mail, then tries `imap.`, then `mail.`, followed by your domain, then reads your domain's own records. It offers a server only when it shows a certificate made for its very name, and says where the server came from, to check before you type your password. For OVH's hosting mailboxes it finds `ssl0.ovh.net` by itself. A host may run several mail offers, each with its own server: its help names the server for each, and the one Sioul finds may be another offer's.
+An address at a domain of your own, whose mail a host keeps (OVH, your web host): Sioul looks for the host's server. It asks Thunderbird's list of providers about the servers that receive your domain's mail, then tries `imap.`, then `mail.`, followed by your domain, then reads your domain's own records. It offers a server only when it shows a certificate made for its very name, and says where the server came from, to check before you type your password. For OVH's hosting mailboxes it finds `ssl0.ovh.net` by itself. A host may run several mail offers, each with its own server: its help pages name the server for each, and the one Sioul finds may be another offer's.
 
 Sioul no longer offers `imap.` followed by your domain unless that name works. At many hosts it is only an alias of the host's server, whose certificate names the host: no mail program can sign in through it safely, and Sioul used to offer it, then fail.
 

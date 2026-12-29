@@ -160,8 +160,8 @@ msgstr "**Avec un modèle local**, rien ne quitte vos appareils : ce que vous 
 
 #. item
 #: docs/guide/assistant.md:46
-msgid "**Each request** is a line of the [connection log](privacy-security.md#the-connection-log): the provider, the model, the tokens and the cost, never the words."
-msgstr "**Chaque demande** est une ligne du [journal des connexions](privacy-security.md#the-connection-log) : le fournisseur, le modèle, les jetons et le coût, jamais les mots."
+msgid "**Each request** is a line of a log on your device: the provider, the model, the tokens and the cost, never the words."
+msgstr "**Chaque demande** est une ligne d’un journal sur votre appareil : le fournisseur, le modèle, les jetons et le coût, jamais les mots."
 
 #. item
 #: docs/guide/assistant.md:47

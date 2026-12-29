@@ -1043,7 +1043,7 @@ Item {
             if (data.state === "unreadable")
                 verify(said.text.indexOf("/media/stand-in/Notes") >= 0, "the folder that does not read, by its path: " + said.text)
             else
-                compare(said.text, mock.text("notes-folder-what"))
+                compare(said.text, mock.text("notes-folder-what-short"))
             const choose = all(needed, i => i.objectName === "folderNeededChoose", [])[0]
             verify(choose.visible, "Choose a folder…")
             const right = choose.mapToItem(holder, choose.width, 0).x

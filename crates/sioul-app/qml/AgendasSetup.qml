@@ -603,15 +603,26 @@ ColumnLayout {
     }
 
     // "Counts as busy time", said once for every row's switch.
-    Label {
-        objectName: "agendaBusyLegend"
+    RowLayout {
         visible: (setup.view.agendas || []).length > 0
         Layout.fillWidth: true
-        Layout.maximumWidth: setup.theme.readable * 1.4
-        text: setup.sioul.text("agenda-busy-legend")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
+        spacing: 4
+
+        Label {
+            objectName: "agendaBusyLegend"
+            Layout.fillWidth: true
+            Layout.maximumWidth: setup.theme.readable * 1.4
+            text: setup.sioul.text("agenda-busy-legend-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: setup.theme.muted
+        }
+        ManualButton {
+            sioul: setup.sioul
+            theme: setup.theme
+            about: setup.sioul.text("agenda-busy-time")
+            notes: [{ text: setup.sioul.text("agenda-busy-legend") }]
+        }
     }
 
     // The table, its own width: wider than the page, it scrolls sideways rather than cut a value.

@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-app", "crates/sioul-learn"]
+members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-app", "crates/sioul-learn", "crates/sioul-manual"]
 # The window needs Qt's development files (docs/building.md); everything else builds without them.
 # sioul-learn (the spam filter's and the topics' training) builds on every system, phones included:
 # the window depends on it (crates/sioul-app/Cargo.toml), and every device trains its own filter.
-default-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-learn"]
+default-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-learn", "crates/sioul-manual"]
 
 [workspace.package]
 version = "0.6.0"
@@ -57,6 +57,29 @@ opt-level = 3
 # as long as real mail's (1,000 words), which takes minutes unoptimised.
 [profile.dev.package.fasttext]
 opt-level = 3
+
+# The tests' own (tools/fast-tests.sh, "Fast tests" on GitHub): between a debug build
+# and a release. Sioul's crates little optimised, so that they compile in
+# minutes; what they are made of well optimised, once, and kept.
+[profile.fast]
+inherits = "dev"
+opt-level = 1
+debug = false
+incremental = false
+[profile.fast.package."*"]
+opt-level = 2
+
+# To try the window by hand (docs/building.md, "Trying the window"): built as a
+# release is, but Sioul's crates little optimised and compiled again by parts,
+# so that a change is on the screen in minutes. Never published.
+[profile.trial]
+inherits = "release"
+opt-level = 1
+codegen-units = 256
+incremental = true
+[profile.trial.package."*"]
+opt-level = 3
+codegen-units = 16
 
 [workspace.dependencies]
 mail-parser = "0.11"

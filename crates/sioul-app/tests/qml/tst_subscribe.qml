@@ -18,6 +18,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "manualnotes.js" as ManualNotes
 
 Item {
     id: root
@@ -220,7 +221,7 @@ Item {
             verify(form.visible)
             verify(!root.one(setup, "agendaSubscribe").visible, "the button folds away while the form is open")
             compare(root.one(form, "subscribeWhereMoodle").text, "subscribe-where-moodle")
-            compare(root.one(form, "subscribeWherePronote").text, "subscribe-where-pronote")
+            compare(root.one(form, "subscribeWherePronote").text, "subscribe-where-pronote-short")
             // The person's country's official calendars: public holidays by territory, school holidays by zone.
             compare(root.one(form, "subscribeOfficial").text, "subscribe-official:France")
             verify(!root.one(form, "subscribeCountry").visible, "the person's country first, no list of countries")
@@ -403,8 +404,7 @@ Item {
             verify(busy.visible, "a calendar of events, as the form opens")
             verify(!busy.checked, "off unless ticked")
             compare(busy.text, "agenda-busy-time", "one sentence, the extension's switch's too")
-            verify(root.one(form, "subscribeBusyHelp").visible)
-            compare(root.one(form, "subscribeBusyHelp").text, "agenda-busy-time-help")
+            verify(ManualNotes.says(form, "agenda-busy-time-help"), "what it does, behind its « ? »")
             root.one(form, "subscribeAddress").text = "https://calendar.example.org/appointments.ics"
             mouseClick(busy)
             verify(busy.checked)

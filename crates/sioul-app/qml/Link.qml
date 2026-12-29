@@ -74,15 +74,21 @@ Label {
         enabled: link.enabled
         cursorShape: Qt.PointingHandCursor
     }
-    TapHandler {
-        id: tap
+    // The tap on an item of its own, over the words: a Text inside a Flickable (every page that
+    // scrolls) never gave its own TapHandler a mouse's press (Qt 6.11), a finger's only.
+    Item {
+        anchors.fill: parent
 
-        enabled: link.enabled
-        // The left button, a finger, a pen: a right click is for a menu the page may add.
-        acceptedButtons: Qt.LeftButton
-        gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: link.activated()
-        onLongPressed: link.held(tap.point.scenePosition)
+        TapHandler {
+            id: tap
+
+            enabled: link.enabled
+            // The left button, a finger, a pen: a right click is for a menu the page may add.
+            acceptedButtons: Qt.LeftButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: link.activated()
+            onLongPressed: link.held(tap.point.scenePosition)
+        }
     }
     // The keyboard's focus: a ring around its words, the focused fields' colour.
     Rectangle {

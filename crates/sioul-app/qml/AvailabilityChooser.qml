@@ -122,14 +122,24 @@ ColumnLayout {
         color: chooser.theme.text
     }
     // A booking tool can also read your calendars on their server itself: nothing to share from here.
-    Label {
-        objectName: "availabilityBookingDirect"
+    RowLayout {
         visible: chooser.audience === "booking"
         Layout.fillWidth: true
-        text: chooser.sioul.text("availability-booking-direct")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: chooser.theme.muted
+        spacing: 4
+
+        Label {
+            objectName: "availabilityBookingDirect"
+            Layout.fillWidth: true
+            text: chooser.sioul.text("availability-booking-direct-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: chooser.theme.muted
+        }
+        ManualButton {
+            sioul: chooser.sioul
+            theme: chooser.theme
+            notes: [{ text: chooser.sioul.text("availability-booking-direct") }]
+        }
     }
     Label {
         objectName: "availabilityCalendarAsk"

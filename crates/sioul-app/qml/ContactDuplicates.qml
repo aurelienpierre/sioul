@@ -457,14 +457,24 @@ Panel {
                     font.pixelSize: 13
                     color: view.theme.text
                 }
-                Label {
+                RowLayout {
                     visible: view.pair !== null
                     Layout.fillWidth: true
-                    text: view.sioul.text("dup-merge-what")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: view.theme.muted
+                    spacing: 4
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: view.sioul.text("dup-merge-what-short")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: view.theme.muted
+                    }
+                    ManualButton {
+                        sioul: view.sioul
+                        theme: view.theme
+                        notes: [{ text: view.sioul.text("dup-merge-what") }]
+                    }
                 }
                 Flow {
                     visible: view.pair !== null

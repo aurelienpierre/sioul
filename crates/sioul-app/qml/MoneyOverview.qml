@@ -83,6 +83,13 @@ ScrollView {
                     onHoursKept: overview.sioul.budgetAreasAsHours()
                 }
             }
+            ManualButton {
+                visible: !overview.window.compact
+                sioul: overview.sioul
+                theme: overview.theme
+                about: overview.sioul.text("ui-budgets")
+                place: "budgets#in-short"
+            }
             // New budget, in words: here on a computer; on a phone, the same button
             // under the title, beside the filter (one button moved, not two made: the
             // phone's page keeps within its budget of objects, tst_coming.qml).

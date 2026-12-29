@@ -743,22 +743,23 @@ SafeDialog {
             }
             // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the
             // same. A meeting with others keeps it in your own file, never in the meeting.
-            CheckBox {
-                id: forYouMark
+            RowLayout {
+                spacing: 4
 
-                objectName: "eventForYouMark"
-                text: dialog.sioul.text("event-for-you")
-                checked: dialog.forYou
-                onToggled: dialog.forYou = forYouMark.checked
-            }
-            Label {
-                visible: forYouMark.visible
-                Layout.fillWidth: true
-                text: dialog.sioul.text("event-for-you-help")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: dialog.theme.muted
+                CheckBox {
+                    id: forYouMark
+
+                    objectName: "eventForYouMark"
+                    text: dialog.sioul.text("event-for-you")
+                    checked: dialog.forYou
+                    onToggled: dialog.forYou = forYouMark.checked
+                }
+                ManualButton {
+                    sioul: dialog.sioul
+                    theme: dialog.theme
+                    about: dialog.sioul.text("event-for-you")
+                    notes: [forYouMark.visible ? { text: dialog.sioul.text("event-for-you-help") } : null]
+                }
             }
             GridLayout {
                 enabled: !dialog.withOthers
@@ -1335,12 +1336,22 @@ SafeDialog {
                             onToggled: dialog.pauses = checked ? dialog.pauses.filter(p => p !== modelData.id).concat([modelData.id]) : dialog.pauses.filter(p => p !== modelData.id)
                         }
                     }
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: dialog.sioul.text("event-pauses-help")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: dialog.theme.muted
+                        spacing: 4
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: dialog.sioul.text("event-pauses-help-short")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: dialog.theme.muted
+                        }
+                        ManualButton {
+                            sioul: dialog.sioul
+                            theme: dialog.theme
+                            notes: [{ text: dialog.sioul.text("event-pauses-help") }]
+                        }
                     }
                     // After a number of times: the number counts the dates in pauses too (F36).
                     Label {

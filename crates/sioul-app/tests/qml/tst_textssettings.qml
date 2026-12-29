@@ -75,7 +75,7 @@ Item {
             verify(mock.asked.indexOf("sending") >= 0, "what it holds asked of the texts")
             tryVerify(() => walk(block, i => i.objectName === "textsSendingLimit" && i.visible, []).length === 1, 2000, "its limit")
             verify(walk(block, i => i.visible && i.text === "SIM 1: 600 kB (Example Mobile)", []).length === 1, "the phone's word on its carrier")
-            compare(walk(panel.contentItem, i => i.visible && i.text === "texts-sending-title", []).length, 1, "its title once")
+            compare(walk(panel.contentItem, i => i.visible && i.font !== undefined && i.text === "texts-sending-title", []).length, 1, "its title once")
             panel.close()
         }
     }

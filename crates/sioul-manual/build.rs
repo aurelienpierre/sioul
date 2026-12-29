@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Bundle the website's Markdown pages into the offline documentation
-//! (`docs`, read by `sioul docs` and the MCP server): one entry per page, its route, language, title, one-line
-//! description and section headings computed here, its text included from
-//! the source file. The developers' research notes (`docs/research/`) are
+//! Bundle the website's Markdown pages into the offline documentation (read
+//! by the window's manual, `sioul docs` and the MCP server): one entry per
+//! page, its route, language, title, one-line description and section
+//! headings computed here, its text included from the source file. The developers' research notes (`docs/research/`) are
 //! left out: they are sources, not instructions, and alone weighed about
 //! 2 MB (review of 8 December 2026, S5). The website publishes the same
 //! pages one Markdown file each, beneath `/ai/` and `/fr/ai/`, with an index
@@ -162,7 +162,7 @@ fn po_files(root: &Path) -> Vec<PathBuf> {
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets the manifest directory"));
-    let project = manifest.parent().and_then(Path::parent).expect("sioul-cli is in crates/");
+    let project = manifest.parent().and_then(Path::parent).expect("sioul-manual is in crates/");
     let website = project.join("website");
     let mut pages = Vec::new();
 
@@ -190,9 +190,17 @@ fn main() {
     add_tree(&mut pages, &french_pages(&website), "Français", "/fr", "website/fr/docs", "");
     pages.sort_by(|a, b| a.language.cmp(b.language).then_with(|| a.route.cmp(&b.route)));
 
-    // One entry per page (`docs::Page`), its text included from its file.
+    // Two lists, so that the window carries the guide alone: the developers' notes are the command line's.
+    let (notes, guide): (Vec<Page>, Vec<Page>) = pages.into_iter().partition(|page| page.route.starts_with("/dev/"));
+    let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+    fs::write(out.join("guide-pages.rs"), listed(&guide)).expect("write the bundled guide's pages");
+    fs::write(out.join("notes-pages.rs"), listed(&notes)).expect("write the bundled notes' pages");
+}
+
+/// One entry per page (`Page`), its text included from its file.
+fn listed(pages: &[Page]) -> String {
     let mut code = String::from("&[\n");
-    for page in &pages {
+    for page in pages {
         let body = content_without_front_matter(page.content.clone());
         let title = front(&page.content, "title").or_else(|| body.lines().find_map(|l| heading(l, "# "))).unwrap_or_else(|| page.route.clone());
         let description = front(&page.content, "description").map(|d| if d.chars().count() > 140 { format!("{}…", d.chars().take(139).collect::<String>()) } else { d }).unwrap_or_else(|| first_sentence(&body));
@@ -204,6 +212,5 @@ fn main() {
         ));
     }
     code.push_str("]\n");
-    let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("docs-pages.rs");
-    fs::write(output, code).expect("write the bundled documentation's pages");
+    code
 }

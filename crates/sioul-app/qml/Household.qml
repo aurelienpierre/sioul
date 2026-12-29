@@ -23,7 +23,6 @@ ColumnLayout {
     property var shown: ({ persons: [], others: [], relations: [] })
     // The person whose page is open, to mark their chip.
     property string chosen: ""
-    property bool helpShown: false
 
     signal openPerson(string id)
     signal addPerson
@@ -85,25 +84,13 @@ ColumnLayout {
             font.weight: Font.DemiBold
             color: household.theme.muted
         }
-        ToolButton {
-            objectName: "householdHelp"
-            text: "?"
-            checkable: true
-            checked: household.helpShown
-            Accessible.name: household.sioul.text("persons-household")
-            ToolTip.visible: hovered && !household.helpShown
-            ToolTip.text: household.theme.plain(household.sioul.text("persons-household-help"))
-            ToolTip.delay: 300
-            onClicked: household.helpShown = !household.helpShown
+        ManualButton {
+            sioul: household.sioul
+            theme: household.theme
+            about: household.sioul.text("persons-household")
+            place: "contacts#household"
+            notes: [{ text: household.sioul.text("persons-household-help") }]
         }
-    }
-    Label {
-        visible: household.helpShown
-        Layout.fillWidth: true
-        text: household.sioul.text("persons-household-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: household.theme.muted
     }
     Flow {
         objectName: "householdChips"

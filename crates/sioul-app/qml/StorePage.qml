@@ -125,6 +125,12 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-now-title")
+        sioul: store.sioul
+        manual: "settings#sealing"
+        notes: [
+            store.page.lists_clear === true ? { text: store.sioul.text("store-lists-clear") } : null,
+            store.page.lost === true ? { text: store.sioul.text("store-phone-lost") } : null
+        ]
         body.spacing: 10
 
         Label {
@@ -169,7 +175,7 @@ ColumnLayout {
             objectName: "storeListsClear"
             visible: store.page.lists_clear === true
             Layout.fillWidth: true
-            text: store.sioul.text("store-lists-clear")
+            text: store.sioul.text("store-lists-clear-short")
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             color: store.theme.warm
@@ -252,7 +258,7 @@ ColumnLayout {
             objectName: "storeLost"
             visible: store.page.lost === true
             Layout.fillWidth: true
-            text: store.sioul.text("store-phone-lost")
+            text: store.sioul.text("store-phone-lost-short")
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             color: store.theme.text
@@ -354,15 +360,14 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-ways-title")
+        sioul: store.sioul
+        notes: [
+            { text: store.sioul.text("store-ways-help") },
+            { title: store.sioul.text("store-way-passphrase"), text: store.sioul.text("store-way-passphrase-help") },
+            { title: store.sioul.text("store-way-code"), text: store.sioul.text("store-way-code-help") }
+        ]
         body.spacing: 10
 
-        Label {
-            Layout.fillWidth: true
-            text: store.sioul.text("store-ways-help")
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: store.theme.text
-        }
 
         // The passphrase.
         Label {
@@ -528,6 +533,8 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-versions-title")
+        sioul: store.sioul
+        notes: [{ text: store.sioul.text("store-versions-help") }]
         body.spacing: 8
 
         RowLayout {
@@ -548,14 +555,6 @@ ColumnLayout {
                 onValueModified: store.sioul.setVersionsKept(value)
             }
         }
-        Label {
-            Layout.fillWidth: true
-            text: store.sioul.text("store-versions-help")
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            font.pixelSize: 13
-            color: store.theme.muted
-        }
     }
 
     // A copy in clear, in a folder you choose.
@@ -565,15 +564,10 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-copy-title")
+        sioul: store.sioul
+        notes: [{ text: store.sioul.text("store-copy-help") }]
         body.spacing: 8
 
-        Label {
-            Layout.fillWidth: true
-            text: store.sioul.text("store-copy-help")
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: store.theme.text
-        }
         Button {
             objectName: "storeCopyOpen"
             enabled: !store.busy
@@ -589,15 +583,10 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-check-title")
+        sioul: store.sioul
+        notes: [{ text: store.sioul.text("store-check-help") }]
         body.spacing: 8
 
-        Label {
-            Layout.fillWidth: true
-            text: store.sioul.text("store-check-help")
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: store.theme.text
-        }
         Flow {
             Layout.fillWidth: true
             spacing: 6
@@ -798,11 +787,17 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-seal-step-what")
+            sioul: store.sioul
+            notes: [
+                store.page.phone ? { text: store.sioul.text("store-phone-offer") } : null,
+                store.page.phone ? null : { text: store.sioul.text("store-first-what") },
+                store.page.phone ? null : { text: store.sioul.text("store-first-plain") }
+            ]
 
             Label {
                 Layout.fillWidth: true
                 // A phone's own paragraph: Android's keystore, and what stays under Android's encryption alone.
-                text: store.page.phone ? store.sioul.text("store-phone-offer") : store.sioul.text("store-first-what") + "\n\n" + store.sioul.text("store-first-plain")
+                text: store.sioul.text(store.page.phone ? "store-phone-offer-short" : "store-first-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -812,10 +807,12 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-seal-step-code")
+            sioul: store.sioul
+            notes: [{ text: store.sioul.text("store-way-code-help") }]
 
             Label {
                 Layout.fillWidth: true
-                text: store.sioul.text("store-way-code-help")
+                text: store.sioul.text("store-way-code-help-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -846,10 +843,12 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-seal-step-passphrase")
+            sioul: store.sioul
+            notes: [{ text: store.sioul.text("store-way-passphrase-help") }]
 
             Label {
                 Layout.fillWidth: true
-                text: store.sioul.text("store-way-passphrase-help")
+                text: store.sioul.text("store-way-passphrase-help-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -989,10 +988,12 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-passphrase-new-title")
+            sioul: store.sioul
+            notes: [{ text: store.sioul.text("store-way-passphrase-help") }]
 
             Label {
                 Layout.fillWidth: true
-                text: store.sioul.text("store-way-passphrase-help")
+                text: store.sioul.text("store-way-passphrase-help-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -1208,11 +1209,13 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-way-code")
+            sioul: store.sioul
+            notes: [{ text: store.sioul.text("store-way-code-help") }]
 
             Label {
                 objectName: "storeCodeOldStops"
                 Layout.fillWidth: true
-                text: store.sioul.text("store-way-code-help") + (store.hasCode ? "\n\n" + store.sioul.text("store-code-old-stops") : "")
+                text: store.sioul.text("store-way-code-help-short") + (store.hasCode ? "\n\n" + store.sioul.text("store-code-old-stops") : "")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -1287,11 +1290,16 @@ ColumnLayout {
             Layout.fillWidth: true
             theme: store.theme
             title: store.sioul.text("store-copy-where")
+            sioul: store.sioul
+            notes: [
+                { text: store.sioul.text("store-copy-warning") },
+                { text: store.sioul.text("store-copy-left-out") }
+            ]
 
             Label {
                 objectName: "storeCopyWarning"
                 Layout.fillWidth: true
-                text: store.sioul.text("store-copy-warning")
+                text: store.sioul.text("store-copy-warning-short")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.warm
@@ -1319,14 +1327,6 @@ ColumnLayout {
 
                 objectName: "storeCopyClients"
                 text: store.sioul.text("store-copy-clients")
-            }
-            Label {
-                Layout.fillWidth: true
-                text: store.sioul.text("store-copy-left-out")
-                textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
-                font.pixelSize: 13
-                color: store.theme.muted
             }
         }
         Label {

@@ -102,7 +102,7 @@ watched() {
     rm -f "$log.pid"
     return $status
 }
-crates=(sioul-core sioul-sync sioul-learn sioul-cli sioul-app)
+crates=(sioul-manual sioul-core sioul-sync sioul-learn sioul-cli sioul-app)
 failed=()
 skipped=()
 

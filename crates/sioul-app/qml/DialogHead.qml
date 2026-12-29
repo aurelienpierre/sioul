@@ -30,6 +30,10 @@ RowLayout {
     // The ✕ shown: a card not yet made (a new supply's form) keeps Cancel in its foot instead.
     property bool closes: true
 
+    // Its « ? » before the ✕ (ManualButton.qml): the guide's section about it, and what is said of it here.
+    property string manual: ""
+    property var notes: []
+
     // The ✕ pressed.
     signal closeAsked
 
@@ -46,6 +50,15 @@ RowLayout {
         font.bold: true
         padding: 12
         color: head.theme.text
+    }
+    ManualButton {
+        Layout.alignment: Qt.AlignTop
+        Layout.topMargin: 4
+        sioul: head.sioul
+        theme: head.theme
+        about: head.title
+        place: head.manual
+        notes: head.notes
     }
     CardClose {
         visible: head.closes

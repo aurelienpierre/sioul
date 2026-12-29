@@ -410,6 +410,13 @@ FocusScope {
                 text: page.sioul.text("chain-fit")
                 onClicked: page.fit()
             }
+            ManualButton {
+                visible: !page.theme.compact
+                sioul: page.sioul
+                theme: page.theme
+                about: page.sioul.text("ui-ties")
+                place: "ties#in-short"
+            }
         }
 
         // The drawing: one column per step from the entry point, the tie's words on each edge.

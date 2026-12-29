@@ -82,12 +82,22 @@ SafeDialog {
             spacing: 8
 
             // What a routine is, and what it is for.
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: routines.sioul.text("routines-what")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: routines.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: routines.sioul.text("routines-what-short")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: routines.theme.muted
+                }
+                ManualButton {
+                    sioul: routines.sioul
+                    theme: routines.theme
+                    notes: [{ text: routines.sioul.text("routines-what") }]
+                }
             }
 
             // The list.

@@ -36,6 +36,13 @@ ApplicationWindow {
     // The recovery code made in step 1, said kept.
     property bool codeKept: false
 
+    // Asked by a « ? » (ManualButton.qml): what the place says of itself, in the manual's sheet.
+    // The guide is not open yet: its sections and its search wait for the window.
+    function openManual(button) {
+        manualLoader.active = true
+        manualLoader.item.openFor(button)
+    }
+
     visible: true
     width: 560
     height: 640
@@ -56,6 +63,17 @@ ApplicationWindow {
     }
 
     Component.onCompleted: sioul.begin()
+
+    Loader {
+        id: manualLoader
+
+        active: false
+        sourceComponent: Component {
+            ManualSheet {
+                theme: gateTheme
+            }
+        }
+    }
 
     ScrollView {
         id: scroll
@@ -358,7 +376,7 @@ ApplicationWindow {
                 addOnly: true
                 Layout.fillWidth: true
                 sioul: window.gateObject
-                theme: theme
+                theme: gateTheme
             }
             Button {
                 objectName: "storeGateOpen"

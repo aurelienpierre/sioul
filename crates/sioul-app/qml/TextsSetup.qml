@@ -80,17 +80,19 @@ ColumnLayout {
         color: setup.theme.text
     }
 
-    Label {
-        Layout.fillWidth: true
+    ManualHeading {
         Layout.topMargin: 18
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("texts-setup-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        manual: "texts#setting-it-up"
+        notes: [
+            { text: setup.sioul.text("texts-setup-help") },
+            { text: setup.sioul.text("texts-page-never") }
+        ]
     }
     Line {
-        text: setup.sioul.text("texts-setup-help")
+        text: setup.sioul.text("texts-setup-short")
     }
     // Each permission and why, then whether Android gave it.
     Repeater {
@@ -171,10 +173,6 @@ ColumnLayout {
     Line {
         visible: (setup.shown.said || "") !== ""
         text: setup.shown.said || ""
-        color: setup.theme.muted
-    }
-    Line {
-        text: setup.sioul.text("texts-page-never")
         color: setup.theme.muted
     }
 }

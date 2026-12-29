@@ -89,12 +89,11 @@ ColumnLayout {
             font.pixelSize: 19
             color: section.theme.text
         }
-        ToolButton {
-            text: "?"
-            Accessible.name: section.sioul.text("coming-help")
-            ToolTip.visible: hovered || pressed
-            ToolTip.text: section.sioul.text("coming-help")
-            ToolTip.delay: 300
+        ManualButton {
+            sioul: section.sioul
+            theme: section.theme
+            about: section.view && section.view.coming_title ? section.view.coming_title : ""
+            notes: [{ text: section.sioul.text("coming-help") }]
         }
         Button {
             objectName: "comingMonth"

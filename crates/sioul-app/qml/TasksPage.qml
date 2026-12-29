@@ -500,6 +500,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "tasks#in-short"
+                manualAbout: page.sioul.text("ui-tasks")
                 tools: !page.door
                 searchText: page.query
                 filtersSet: [stateDrop, routineStateDrop, areaDrop, categoryDrop, projectDrop, listsDrop, assigneeDrop].filter(f => f.visible && f.isSet).length + (moreDrop.visible ? moreDrop.setCount : 0)

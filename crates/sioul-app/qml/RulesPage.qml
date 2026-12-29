@@ -77,14 +77,26 @@ Item {
             wide: true
             spacing: 8
 
-            Label {
-                objectName: "rulesPageTitle"
+            RowLayout {
                 Layout.fillWidth: true
-                text: page.sioul.text("ui-rules")
-                font.pixelSize: 22
-                elide: Text.ElideRight
-                color: page.theme.text
-                Accessible.role: Accessible.Heading
+                spacing: 4
+
+                Label {
+                    objectName: "rulesPageTitle"
+                    Layout.fillWidth: true
+                    text: page.sioul.text("ui-rules")
+                    font.pixelSize: 22
+                    elide: Text.ElideRight
+                    color: page.theme.text
+                    Accessible.role: Accessible.Heading
+                }
+                ManualButton {
+                    visible: !page.theme.compact
+                    sioul: page.sioul
+                    theme: page.theme
+                    about: page.sioul.text("ui-rules")
+                    place: "rules#in-short"
+                }
             }
             // One sentence saying what rules do (the table's first line), then the table.
             RulesTab {

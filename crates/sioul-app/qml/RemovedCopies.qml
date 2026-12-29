@@ -68,20 +68,13 @@ ColumnLayout {
         }
     }
 
-    Label {
-        Layout.fillWidth: true
+    ManualHeading {
         Layout.topMargin: copies.theme.gap
+        sioul: copies.sioul
+        theme: copies.theme
         text: copies.sioul.text("agenda-copies")
-        font.bold: true
-        color: copies.theme.text
-    }
-    Label {
-        Layout.fillWidth: true
-        Layout.maximumWidth: copies.theme.readable
-        text: copies.sioul.text("agenda-copies-about")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: copies.theme.muted
+        minor: true
+        notes: [{ text: copies.sioul.text("agenda-copies-about") }]
     }
 
     Repeater {

@@ -27,6 +27,8 @@ import QtQuick.Layouts
 CardFrame {
     id: card
 
+    manual: "agenda#a-dose-s-card"
+
     required property var window
     // Its day ("2026-12-14"), the doses' keys at that minute ("<medicine>@<Unix
     // seconds>"), and its time on the clock ("08:00"), said while the reading comes.

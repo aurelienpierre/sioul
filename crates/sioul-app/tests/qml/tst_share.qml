@@ -16,6 +16,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "manualnotes.js" as ManualNotes
 
 Item {
     id: root
@@ -610,7 +611,7 @@ Item {
             verify(sending !== null, "the switch to send beside the sync app")
             verify(sending.checked)
             verify(shown(said.sendLine) !== null)
-            verify(shown(mock.text("share-send-help")) !== null)
+            verify(ManualNotes.says(panel, mock.text("share-send-help")), "what sending does, behind its « ? »")
             save("share-" + data.language)
             // Switched off: said to Sioul.
             sending.toggle()
@@ -623,7 +624,7 @@ Item {
             compare(mock.again, 1)
             verify(shown(mock.text("share-send-again-sending")) !== null)
             tryVerify(() => shown(said.again) !== null, 8000, "what it did, said, as soon as it came")
-            verify(shown(mock.text("share-send-again-help")) !== null)
+            verify(ManualNotes.says(panel, mock.text("share-send-again-help")), "what it is for, behind its « ? »")
             save("share-again-" + data.language)
         }
     }

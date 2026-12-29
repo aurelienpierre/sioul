@@ -232,6 +232,8 @@ Item {
             Layout.fillWidth: true
             sioul: tab.sioul
             theme: tab.theme
+            manual: "budgets#movements"
+            manualAbout: tab.sioul.text("money-tab-movements")
             filtersSet: (tab.asked.account.length > 0 ? 1 : 0) + tab.moreSet + (areaDrop.visible && areaDrop.isSet ? 1 : 0)
             onSearched: typing.restart()
             onNewAsked: tab.window.showNewMenu(head.toolsLine)

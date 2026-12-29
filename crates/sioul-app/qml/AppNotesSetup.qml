@@ -81,51 +81,40 @@ ColumnLayout {
         }
     }
 
-    Label {
+    ManualHeading {
         visible: setup.part !== "lists"
-        text: setup.sioul.text("appnotes-title")
-        Layout.fillWidth: true
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        sioul: setup.sioul
+        theme: setup.theme
+        text: setup.sioul.text("appnotes-title")
+        manual: "notifications#other-apps-on-a-phone"
+        notes: [
+            !setup.shown.android && setup.part !== "lists" ? { text: setup.sioul.text("appnotes-computer") } : null,
+            setup.phonePart ? { text: setup.sioul.text("appnotes-does") } : null,
+            setup.phonePart ? { text: setup.sioul.text("appnotes-never") } : null,
+            setup.phonePart ? { text: setup.sioul.text("appnotes-always") } : null,
+            setup.phonePart ? { text: setup.sioul.text("appnotes-privacy") } : null
+        ]
     }
+
     Label {
-        visible: !setup.shown.android && setup.part !== "lists"
-        text: setup.sioul.text("appnotes-computer")
+        visible: setup.phonePart
         Layout.fillWidth: true
+        text: setup.sioul.text("appnotes-short")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: setup.theme.text
-    }
-    Label {
-        visible: setup.phonePart
-        text: setup.sioul.text("appnotes-does")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.text
-    }
-    Label {
-        visible: setup.phonePart
-        text: setup.sioul.text("appnotes-never")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
     }
 
     // ---------------------------------------------------------------- the access
-    Label {
+    ManualHeading {
         visible: setup.phonePart
         Layout.topMargin: 12
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text(setup.shown.access ? "appnotes-access-on" : "appnotes-access-off")
-        font.weight: Font.DemiBold
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.text
+        minor: true
+        notes: [{ text: setup.sioul.text("appnotes-step-narrow") }]
     }
     Label {
         visible: setup.phonePart && setup.shown.access && setup.shown.heard !== ""
@@ -154,14 +143,6 @@ ColumnLayout {
     Label {
         visible: setup.phonePart && !setup.shown.access
         text: setup.sioul.text("appnotes-step-access")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
-    }
-    Label {
-        visible: setup.phonePart
-        text: setup.sioul.text("appnotes-step-narrow")
         Layout.fillWidth: true
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -201,21 +182,13 @@ ColumnLayout {
     // ---------------------------------------------------------------- holding, and when
     // Holding, people's messages held too and the line in the shade are switched in Settings ▸ What
     // reaches you ▸ Other apps on your phones (the redesign of 24 November 2026), with the gathered times.
-    Label {
+    ManualHeading {
         visible: setup.phonePart
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.shown.times
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.text
-    }
-    Label {
-        visible: setup.phonePart
-        text: setup.sioul.text("appnotes-sound")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
+        minor: true
+        notes: [{ text: setup.sioul.text("appnotes-sound") }]
     }
     Label {
         visible: setup.phonePart && setup.shown.rang.length > 0
@@ -255,19 +228,20 @@ ColumnLayout {
     // ---------------------------------------------------------------- made silent by Sioul
     // Linked to your computer (Android's companion-device link), Sioul makes the gathered
     // apps' channels silent itself (appnotes.rs, `channels`); each app's sound given back here.
-    Label {
+    RowLayout {
         visible: setup.phonePart && setup.shown.link.available && !setup.silencing && !setup.shown.link.giving_back
-        Layout.topMargin: 6
-        text: setup.sioul.text("appnotes-link-help")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
-    }
-    Button {
-        visible: setup.phonePart && setup.shown.link.available && !setup.silencing && !setup.shown.link.giving_back
-        text: setup.sioul.text("appnotes-link")
-        onClicked: setup.act("link", {})
+        spacing: 4
+
+        Button {
+            text: setup.sioul.text("appnotes-link")
+            onClicked: setup.act("link", {})
+        }
+        ManualButton {
+            sioul: setup.sioul
+            theme: setup.theme
+            about: setup.sioul.text("appnotes-link")
+            notes: [{ text: setup.sioul.text("appnotes-link-help") }]
+        }
     }
     Label {
         visible: setup.phonePart && setup.silencing
@@ -339,15 +313,25 @@ ColumnLayout {
             }
         }
     }
-    Button {
+    RowLayout {
         visible: setup.phonePart && setup.silencing
-        flat: true
-        text: setup.sioul.text("appnotes-unlink")
-        onClicked: setup.act("unlink", {})
+        spacing: 4
+
+        Button {
+            flat: true
+            text: setup.sioul.text("appnotes-unlink")
+            onClicked: setup.act("unlink", {})
+        }
+        ManualButton {
+            sioul: setup.sioul
+            theme: setup.theme
+            about: setup.sioul.text("appnotes-unlink")
+            notes: [{ text: setup.sioul.text("appnotes-uninstall") }]
+        }
     }
     Label {
         visible: setup.phonePart && (setup.shown.link.linked || setup.shown.link.giving_back)
-        text: setup.sioul.text("appnotes-uninstall")
+        text: setup.sioul.text("appnotes-uninstall-short")
         Layout.fillWidth: true
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -359,23 +343,17 @@ ColumnLayout {
     // Each app and conversation a row of the matrix (attention.rs, its
     // sources' rows): a press on a mark opens its choices in words, saved at
     // once, the row whole ("attention.app.<package>").
-    Label {
+    ManualHeading {
         visible: setup.byTime
-        text: setup.sioul.text("appnotes-by-time")
-        Layout.fillWidth: true
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
-    }
-    Label {
-        visible: setup.byTime
-        text: setup.sioul.text(setup.computerPart ? "appnotes-by-time-computer" : "appnotes-by-time-help")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
+        sioul: setup.sioul
+        theme: setup.theme
+        text: setup.sioul.text("appnotes-by-time")
+        notes: [
+            { text: setup.sioul.text(setup.computerPart ? "appnotes-by-time-computer" : "appnotes-by-time-help") },
+            setup.listsPart ? { text: setup.sioul.text("appnotes-by-time-limits") } : null,
+            setup.listsPart && setup.shown.more === true ? { text: setup.sioul.text("appnotes-by-time-more") } : null
+        ]
     }
     AttentionGrid {
         visible: setup.byTime && setup.shown.grid.rows.length > 0
@@ -387,39 +365,19 @@ ColumnLayout {
         theme: setup.theme
         onSave: (key, value, shown) => setup.act("row", { key: key, words: value, shown: shown })
     }
-    Label {
-        visible: setup.listsPart && setup.shown.more === true
-        text: setup.sioul.text("appnotes-by-time-more")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: setup.theme.muted
-    }
-    Label {
-        visible: setup.listsPart
-        text: setup.sioul.text("appnotes-by-time-limits")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: setup.theme.muted
-    }
 
     // ---------------------------------------------------------------- apps, conversations, sites
-    Label {
+    ManualHeading {
         visible: setup.listsPart
-        text: setup.sioul.text("appnotes-apps")
-        Layout.fillWidth: true
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        sioul: setup.sioul
+        theme: setup.theme
+        text: setup.sioul.text("appnotes-apps")
+        notes: [{ text: setup.sioul.text("appnotes-apps-help") }]
     }
     Label {
-        visible: setup.listsPart
-        text: setup.sioul.text(setup.shown.apps.length === 0 ? "appnotes-apps-none" : "appnotes-apps-help")
+        visible: setup.listsPart && setup.shown.apps.length === 0
+        text: setup.sioul.text("appnotes-apps-none")
         Layout.fillWidth: true
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -468,23 +426,13 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    ManualHeading {
         visible: setup.listsPart && setup.shown.conversations.length > 0
-        text: setup.sioul.text("appnotes-conversations")
-        Layout.fillWidth: true
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
-    }
-    Label {
-        visible: setup.listsPart && setup.shown.conversations.length > 0
-        text: setup.sioul.text("appnotes-conversations-help")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
+        sioul: setup.sioul
+        theme: setup.theme
+        text: setup.sioul.text("appnotes-conversations")
+        notes: [{ text: setup.sioul.text("appnotes-conversations-help") }]
     }
     // Each conversation, its choice; Always through, a press to mark it Priority in Android,
     // without which the phone's own do-not-disturb (Sioul's modes) silences it.
@@ -525,15 +473,12 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    ManualHeading {
         visible: setup.listsPart && setup.shown.sites.length > 0
-        text: setup.sioul.text("appnotes-sites")
-        Layout.fillWidth: true
         Layout.topMargin: 18
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
+        sioul: setup.sioul
+        theme: setup.theme
+        text: setup.sioul.text("appnotes-sites")
     }
     Repeater {
         model: setup.listsPart ? setup.shown.sites : []
@@ -548,25 +493,5 @@ ColumnLayout {
             heldUntilWritten: false
             onSave: (key, value) => setup.act("set", { key: key, value: value })
         }
-    }
-
-    // ---------------------------------------------------------------- what always comes, what is kept
-    Label {
-        visible: setup.phonePart
-        Layout.topMargin: 12
-        text: setup.sioul.text("appnotes-always")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
-    }
-    Label {
-        visible: setup.phonePart
-        Layout.bottomMargin: 24
-        text: setup.sioul.text("appnotes-privacy")
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
     }
 }

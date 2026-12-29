@@ -231,6 +231,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "supplies#in-short"
+                manualAbout: page.sioul.text("ui-supplies")
                 tools: (page.tab === "all" || page.tab === "inventory") && page.shown.keeps
                 searchText: page.query
                 filtersSet: page.categories.length > 0 ? 1 : 0
@@ -300,12 +302,23 @@ Item {
                 }
             }
             // What the page is for, while nothing is kept yet.
-            Label {
+            RowLayout {
                 visible: !page.shown.keeps
                 Layout.fillWidth: true
-                text: page.shown.store ? page.sioul.text("supplies-help") : page.sioul.text("error-no-store")
-                wrapMode: Text.Wrap
-                color: page.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: page.shown.store ? page.sioul.text("supplies-help-short") : page.sioul.text("error-no-store")
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
+                ManualButton {
+                    sioul: page.sioul
+                    theme: page.theme
+                    about: page.sioul.text("ui-supplies")
+                    notes: [page.shown.store ? { text: page.sioul.text("supplies-help") } : null]
+                }
             }
             Label {
                 visible: page.shown.problem !== ""

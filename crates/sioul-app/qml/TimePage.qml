@@ -209,6 +209,8 @@ Item {
         anchors.margins: page.theme.gap
         sioul: page.sioul
         theme: page.theme
+        manual: "time#the-time-page"
+        manualAbout: page.sioul.text("ui-time")
         joinable: true
         searchable: false
         filtersSet: (page.project !== "" ? 1 : 0) + (areaDrop.visible && areaDrop.isSet ? 1 : 0)

@@ -128,15 +128,25 @@ Item {
                     onClicked: needed.settingsWanted()
                 }
             }
-            Label {
-                objectName: "folderNeededSaid"
-                Layout.fillWidth: true
+            RowLayout {
                 Layout.topMargin: needed.theme.gap
-                text: needed.folder.state === "unreadable" ? needed.sioul.textWith("notes-folder-unreadable", "path", needed.folder.path || "") : needed.sioul.text("notes-folder-what")
-                textFormat: Text.PlainText
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                lineHeight: 1.25
-                color: needed.theme.text
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    objectName: "folderNeededSaid"
+                    Layout.fillWidth: true
+                    text: needed.folder.state === "unreadable" ? needed.sioul.textWith("notes-folder-unreadable-short", "path", needed.folder.path || "") : needed.sioul.text("notes-folder-what-short")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    lineHeight: 1.25
+                    color: needed.theme.text
+                }
+                ManualButton {
+                    sioul: needed.sioul
+                    theme: needed.theme
+                    notes: [{ text: needed.folder.state === "unreadable" ? needed.sioul.textWith("notes-folder-unreadable", "path", needed.folder.path || "") : needed.sioul.text("notes-folder-what") }]
+                }
             }
             Button {
                 objectName: "folderNeededChoose"

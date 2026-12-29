@@ -15,6 +15,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "manualnotes.js" as ManualNotes
 
 Item {
     id: root
@@ -108,10 +109,13 @@ Item {
             tryVerify(() => move.opened)
             verify(move.width <= root.width - 16, "at a phone's width: " + move.width)
             verify(named("storageMoveWhat").visible)
-            compare(named("storageMoveWhat").text, "storage-move-what " + JSON.stringify({ lists: 9 }))
+            compare(named("storageMoveWhat").text, "storage-move-what-short " + JSON.stringify({ lists: 9 }))
             compare(named("storageMoveFolder:papers").text, "/stand-in/Documents/Papers")
             compare(named("storageMoveFolder:letters").text, "/stand-in/Documents/Letters")
-            compare(named("storageMoveNotes").text, "storage-move-notes /stand-in/Notes")
+            compare(named("storageMoveNotes").text, "storage-move-notes-short")
+            const explained = ManualNotes.all(move.header)
+            for (const said of ["storage-move-what " + JSON.stringify({ lists: 9 }), "storage-move-notes /stand-in/Notes", "storage-move-kept"])
+                verify(explained.indexOf(said) >= 0, "behind its « ? »: " + said + " in " + explained)
             verify(!named("storageMoveWaiting").visible && !named("storageMoveNoSharing").visible && !named("storageMoveCarry").visible)
             verify(named("storageMoveNow").visible && named("storageMoveNow").enabled)
             verify(!named("storageMoveLeft").visible, "nothing left aside")
@@ -173,7 +177,7 @@ Item {
             verify(!named("storageMoveScans").visible)
             mock.storageMove = root.view({ scans_part: "stop" })
             verify(named("storageMoveScans").visible)
-            compare(named("storageMoveScans").text, "storage-move-scans-stop")
+            compare(named("storageMoveScans").text, "storage-move-scans-stop-short")
             mock.storageMove = root.view({ scans_part: "start" })
             compare(named("storageMoveScans").text, "storage-move-scans-start " + JSON.stringify({ count: 2 }))
         }

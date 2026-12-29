@@ -141,7 +141,7 @@ msgstr "**Installé et piloté par USB** avec l’outil d’Android, adb : cha
 #. item
 #: docs/guide/testing.md:45
 msgid "**Its log read** with logcat, where Sioul writes under the tag `sioul`; with **Settings ▸ Devices ▸ Diagnosis** turned on, a computer may read Sioul's files on the phone for a diagnosis, until it is turned off."
-msgstr "**Son journal lu** avec logcat, où Sioul écrit sous l’étiquette `sioul` ; avec **Réglages ▸ Appareils ▸ Diagnostic** activé, un ordinateur peut lire les fichiers de Sioul sur le téléphone pour un diagnostic, jusqu’à ce qu’on le désactive."
+msgstr "**Son journal lu** avec logcat, où Sioul écrit sous l’étiquette `sioul` ; avec **Paramètres ▸ Appareils ▸ Diagnostic** activé, un ordinateur peut lire les fichiers de Sioul sur le téléphone pour un diagnostic, jusqu’à ce qu’on le désactive."
 
 #. item
 #: docs/guide/testing.md:46

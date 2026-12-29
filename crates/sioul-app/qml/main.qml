@@ -242,6 +242,9 @@ SioulWindow {
 
     // Each page's name, by its place in the pages' stack.
     readonly property var pageNames: ["ui-porch", "ui-tasks", "ui-mail", "ui-sites", "ui-agenda", "ui-contacts", "ui-notes", "ui-projects", "ui-time", "ui-budgets", "ui-health", "ui-accounts", "ui-parameters", "ui-papers", "texts-page-title", "ui-letters", "ui-ties", "ui-supplies", "ui-bookmarks", "ui-rules"]
+    // The guide's section about each page (docs/manual.md): the bar's « ? » on a phone, and F1 where no « ? » shows.
+    readonly property var pagePlaces: ["porch#in-short", "tasks#in-short", "mail#in-short", "sites#in-short", "agenda#in-short", "contacts#in-short", "notes#in-short", "projects#in-short", "time#the-time-page", "budgets#in-short", "health#in-short", "accounts#in-short", "settings#in-short", "papers#in-short", "texts#what-you-see", "papers#paper-letters", "ties#in-short", "supplies#in-short", "bookmarks#in-short", "rules#in-short"]
+    onManualWanted: window.openManualAt(sioul, cardHost.open && cardHost.manual !== "" ? cardHost.manual : window.pagePlaces[window.page] || "")
     // Each page is made when it is first shown, and let go once it has not shown for a while
     // (PageKeeper.qml: two minutes on a phone, fifteen on a computer), the page shown and the
     // one before it always kept: the window opens with its first page alone, and a page asked
@@ -9106,6 +9109,16 @@ SioulWindow {
                         Item {
                             visible: barTree.visible
                             Layout.fillWidth: true
+                        }
+                        // The page's « ? », or the open card's: last but a page's own ⚙.
+                        ManualButton {
+                            objectName: "barManual"
+                            Layout.preferredWidth: 48
+                            Layout.fillHeight: true
+                            sioul: sioul
+                            theme: theme
+                            about: cardHost.open ? "" : sioul.text(window.pageNames[window.page] || "ui-porch")
+                            place: cardHost.open ? cardHost.manual : window.shownPage !== null && window.shownPage.barManual ? window.shownPage.barManual : window.pagePlaces[window.page] || ""
                         }
                         // The page's ⚙, where the page gives its rows' whole width to its tabs (Money: `barSettings`).
                         ToolButton {

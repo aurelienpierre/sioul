@@ -170,6 +170,8 @@ Item {
     // On a phone, the note open takes the page; Back keeps it (saved) and
     // closes it (main.qml).
     readonly property bool canGoBack: page.noteShown
+    // The guide's section about what is open, for the window's bar's « ? » on a phone; the page's own while empty.
+    readonly property string barManual: page.noteShown ? "notes#reading-and-writing" : ""
     // On a phone, the ⚙ in the window's bar (main.qml) while the folder is asked for in the
     // page's place (FolderNeeded.qml): the page's head, which holds it otherwise, is hidden then.
     readonly property bool barSettings: page.window.compact === true && folderNeeded.shown
@@ -1122,12 +1124,23 @@ Item {
                         wrapMode: Text.Wrap
                         font.bold: true
                     }
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: page.sioul.text("notes-documents-what")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: page.theme.muted
+                        spacing: 4
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.sioul.text("notes-documents-what-short")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        ManualButton {
+                            sioul: page.sioul
+                            theme: page.theme
+                            about: page.sioul.text("notes-documents-title")
+                            notes: [{ text: page.sioul.text("notes-documents-what") }]
+                        }
                     }
                     Label {
                         objectName: "notesDocumentsProblem"
@@ -1169,6 +1182,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "notes#in-short"
+                manualAbout: page.sioul.text("ui-notes")
                 tools: !page.shown.missing
                 searchText: page.query
                 filtersSet: page.typed !== "all" ? 1 : 0

@@ -287,6 +287,26 @@ QtObject {
             "other": "insert-link"
         })
 
+    // The guide's section about a card, by its kind (CardFrame.qml's « ? »); a kind without one, none.
+    readonly property var cardPlaces: ({
+            "task": "tasks#a-task-open",
+            "event": "agenda#events",
+            "mail": "mail#reading",
+            "note": "notes#reading-and-writing",
+            "call": "calls#call-card",
+            "budget": "budgets#a-budget-open",
+            "movement": "budgets#movements",
+            "contract": "budgets#contracts-and-subscriptions",
+            "invoice": "time#an-issued-invoice",
+            "paper": "papers#papers",
+            "letter": "papers#the-card",
+            "site": "sites#a-site-open",
+            "project": "projects#a-projects-page",
+            "meal": "health#meals-rest-and-sleep",
+            "nap": "health#meals-rest-and-sleep",
+            "night": "health#meals-rest-and-sleep"
+        })
+
     // The chain of ties' families (ChainBadge.qml), each told by its shape
     // first and its colour after, never by colour alone: Paul Tol's "muted"
     // scheme (teal, indigo, rose, olive, cyan, purple), darker on light
@@ -345,6 +365,31 @@ QtObject {
             + " p, ul, ol, dl, blockquote, pre { margin-top: 0px; margin-bottom: " + gap + "px; }"
             + " li { margin-top: 0px; margin-bottom: 0px; }"
             + " .gap { margin-top: " + gap + "px; }</style>" + html
+    }
+
+    // What a setting prints under its control (docs/manual.md): the one line it says of itself
+    // as things stand or of what leaves the device (`Setting::line`), else its sentence when it is
+    // a short one; "" when its sentence is the manual's to say.
+    readonly property int hintLength: 90
+    function settingHint(setting): string {
+        const words = setting.kind === "note" ? setting.label : setting.help || ""
+        return setting.line ? setting.line : words.length <= theme.hintLength && !(setting.kind === "note" && setting.help) ? words : ""
+    }
+    // What the « ? » of a group of settings says (ManualButton.qml's `notes`): each setting by its
+    // name, then its sentence, those whose sentence does not show under them.
+    function settingNotes(settings): var {
+        const notes = []
+        for (const one of settings) {
+            if (!one || theme.settingHint(one) === (one.kind === "note" ? one.label : one.help || ""))
+                continue
+            const lines = one.kind === "note" ? (one.help || "").split("\n").filter(line => line !== "").map(line => "•  " + line) : []
+            notes.push(one.kind === "note" ? { title: "", text: [one.label].concat(lines).join("\n") } : { title: one.label, text: one.help })
+        }
+        return notes
+    }
+    // A setting that draws nothing: a sentence to read, said by its group's « ? ».
+    function settingSilent(setting): bool {
+        return setting.kind === "note" && theme.settingHint(setting) === ""
     }
 
     // Fixed-width type: "monospace" names a font on Linux only; Windows and macOS have their own.

@@ -1881,6 +1881,7 @@ pub(crate) fn setting(group: &str, section: &str, on: bool) -> sioul_core::setti
         kind: sioul_core::settings::Kind::Bool,
         label: tr().text("set-home-card-details", None),
         help: tr().text("set-home-card-details-help", None),
+        line: tr().text("set-home-card-details-printed", None),
         value: sioul_core::config::SettingValue::Bool(on),
         choices: Vec::new(),
         places: Vec::new(),

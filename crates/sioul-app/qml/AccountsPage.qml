@@ -408,11 +408,23 @@ Item {
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: page.sioul.text("ui-accounts")
-            font.pixelSize: 22
-            color: page.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.text("ui-accounts")
+                font.pixelSize: 22
+                color: page.theme.text
+            }
+            ManualButton {
+                visible: !page.theme.compact
+                sioul: page.sioul
+                theme: page.theme
+                about: page.sioul.text("ui-accounts")
+                place: "accounts#in-short"
+            }
         }
         // The tabs, across the page (Tabs.qml).
         Tabs {
@@ -1044,11 +1056,21 @@ Item {
                                         }
                                         // The sending server, when it is not the one Sioul would find:
                                         // folded; empty, it is found at the first message sent.
-                                        BareButton {
+                                        RowLayout {
                                             visible: !page.oauthFound
-                                            flat: true
-                                            text: (page.smtpServerShown ? "▾  " : "▸  ") + page.sioul.text("ui-smtp-server")
-                                            onClicked: page.smtpServerShown = !page.smtpServerShown
+                                            spacing: 4
+
+                                            BareButton {
+                                                flat: true
+                                                text: (page.smtpServerShown ? "▾  " : "▸  ") + page.sioul.text("ui-smtp-server")
+                                                onClicked: page.smtpServerShown = !page.smtpServerShown
+                                            }
+                                            ManualButton {
+                                                sioul: page.sioul
+                                                theme: page.theme
+                                                about: page.sioul.text("ui-smtp-server")
+                                                notes: [{ text: page.sioul.text("ui-smtp-server-note") }]
+                                            }
                                         }
                                         GridLayout {
                                             visible: !page.oauthFound && page.smtpServerShown
@@ -1057,13 +1079,6 @@ Item {
                                             columnSpacing: page.theme.gap
                                             rowSpacing: 8
 
-                                            Label {
-                                                Layout.columnSpan: 2
-                                                Layout.fillWidth: true
-                                                text: page.sioul.text("ui-smtp-server-note")
-                                                wrapMode: Text.Wrap
-                                                color: page.theme.muted
-                                            }
                                             Label {
                                                 text: page.sioul.text("ui-host")
                                                 color: page.theme.muted
@@ -1163,18 +1178,11 @@ Item {
                                     anchors.fill: parent
                                     spacing: 10
 
-                                    Label {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
+                                    ManualHeading {
+                                        sioul: page.sioul
+                                        theme: page.theme
                                         text: page.sioul.text("ui-add-dav")
-                                        font.pixelSize: 18
-                                        color: page.theme.text
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: page.sioul.text("ui-add-dav-note")
-                                        wrapMode: Text.Wrap
-                                        color: page.theme.muted
+                                        notes: [{ text: page.sioul.text("ui-add-dav-note") }]
                                     }
                                     GridLayout {
                                         Layout.fillWidth: true
@@ -1493,18 +1501,11 @@ Item {
                                     anchors.fill: parent
                                     spacing: 10
 
-                                    Label {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
+                                    ManualHeading {
+                                        sioul: page.sioul
+                                        theme: page.theme
                                         text: page.sioul.text("seckey-section")
-                                        font.pixelSize: 18
-                                        color: page.theme.text
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: page.sioul.text("seckey-intro")
-                                        wrapMode: Text.Wrap
-                                        color: page.theme.muted
+                                        notes: [{ text: page.sioul.text("seckey-intro") }]
                                     }
                                     // The keys Sioul knows: what each signs for, its touch, its certificate.
                                     Repeater {
@@ -1761,18 +1762,11 @@ Item {
                                     anchors.fill: parent
                                     spacing: 10
 
-                                    Label {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
+                                    ManualHeading {
+                                        sioul: page.sioul
+                                        theme: page.theme
                                         text: page.sioul.text("ui-encryption")
-                                        font.pixelSize: 18
-                                        color: page.theme.text
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: page.sioul.text("ui-encryption-note")
-                                        wrapMode: Text.Wrap
-                                        color: page.theme.muted
+                                        notes: [{ text: page.sioul.text("ui-encryption-note") }]
                                     }
                                     Repeater {
                                         model: page.keys.keys.filter(k => k.own)

@@ -270,6 +270,8 @@ Item {
             Layout.fillWidth: true
             sioul: list.sioul
             theme: list.theme
+            manual: "agenda#in-short"
+            manualAbout: list.sioul.text("ui-agenda")
             searchText: list.words
             filtersSet: [stateDrop, areaDrop, categoryDrop, projectDrop, agendasDrop].filter(f => f.visible && f.isSet).length + moreDrop.setCount
             selectable: list.found.length > 0

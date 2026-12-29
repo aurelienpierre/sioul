@@ -46,7 +46,7 @@ msgstr "La ligne d’état ne dit l’air que quand il est dégradé ou pire ;
 #. item
 #: docs/guide/weather.md:13
 msgid "**Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust** turns it all off, and stops asking for it."
-msgstr "**Réglages ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** éteint le tout, et cesse de le demander."
+msgstr "**Paramètres ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** éteint le tout, et cesse de le demander."
 
 #. heading
 #: docs/guide/weather.md:15
@@ -263,7 +263,7 @@ msgstr "Éteindre l’air"
 #. paragraph
 #: docs/guide/weather.md:59
 msgid "**Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust**: untick it, and the air, pollens and dust are no longer asked for nor shown, anywhere, and what was kept of them is removed. Tick it again to have them back. The setting travels with your other settings to your other devices."
-msgstr "**Réglages ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** : décochez-la, et l’air, les pollens et les poussières ne sont plus demandés ni affichés, nulle part, et ce qui en était gardé est effacé. Cochez-la de nouveau pour les retrouver. Le réglage voyage avec vos autres réglages vers vos autres appareils."
+msgstr "**Paramètres ▸ Affichage ▸ Météo ▸ Afficher la qualité de l’air, les pollens et les poussières** : décochez-la, et l’air, les pollens et les poussières ne sont plus demandés ni affichés, nulle part, et ce qui en était gardé est effacé. Cochez-la de nouveau pour les retrouver. Le réglage voyage avec vos autres réglages vers vos autres appareils."
 
 #. heading
 #: docs/guide/weather.md:61

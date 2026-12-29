@@ -88,6 +88,7 @@ pub(crate) fn files_row(on: bool, tr: &Translator) -> Value {
         "kind": "bool",
         "label": tr.text("phone-files-usb", None),
         "help": tr.text("phone-files-usb-help", None),
+        "line": tr.text("phone-files-usb-printed", None),
         "value": on,
         "choices": [],
     })
@@ -280,7 +281,8 @@ mod tests {
             assert_eq!(row["value"], on);
             assert_eq!(row["label"], tr().text("phone-files-usb", None));
             assert_eq!(row["help"], tr().text("phone-files-usb-help", None));
-            for key in ["label", "help"] {
+            assert_eq!(row["line"], tr().text("phone-files-usb-printed", None), "what it opens, printed under it");
+            for key in ["label", "help", "line"] {
                 let words = row[key].as_str().unwrap();
                 assert!(!words.is_empty() && !words.starts_with("phone-files-usb"), "{key}: {words}");
             }

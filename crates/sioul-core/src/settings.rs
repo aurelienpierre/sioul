@@ -186,6 +186,13 @@ pub struct Setting {
     pub label: String,
     /// What it changes, in a sentence.
     pub help: String,
+    /// The one line printed under its control (docs/manual.md): how things
+    /// stand (what the desktop says of the screen, agents last seen), or what
+    /// must be read before it is changed (what leaves the device, what cannot
+    /// be undone). Empty: the window prints `help` when it is short, else its
+    /// « ? » says it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub line: String,
     pub value: SettingValue,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<Choice>,
@@ -236,11 +243,13 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    /// `id` names the label (`set-<id>`) and the sentence (`set-<id>-help`).
+    /// `id` names the label (`set-<id>`), the sentence (`set-<id>-help`) and,
+    /// where one must be read before it is changed, the line (`set-<id>-printed`).
     fn push(&mut self, key: &str, id: &str, kind: Kind, value: SettingValue) -> &mut Setting {
         let label = self.tr.text(&format!("set-{id}"), None);
         let help = self.tr.text(&format!("set-{id}-help"), None);
-        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
+        let line = self.tr.own(&format!("set-{id}-printed")).unwrap_or_default();
+        self.out.push(Setting { key: key.to_string(), kind, label, help, line, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
         let last = self.out.len() - 1;
         &mut self.out[last]
     }
@@ -254,7 +263,7 @@ impl Builder<'_> {
 
     /// A row whose words are given rather than found by an id (the words tab's).
     fn said(&mut self, key: &str, kind: Kind, label: String, help: String, value: SettingValue) -> &mut Setting {
-        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
+        self.out.push(Setting { key: key.to_string(), kind, label, help, line: String::new(), value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
         let last = self.out.len() - 1;
         &mut self.out[last]
     }
@@ -269,7 +278,13 @@ impl Builder<'_> {
     /// A sentence to read, nothing to change.
     fn note(&mut self, about: String, lines: Vec<String>) {
         let key = format!("note.{}", self.out.len());
-        self.out.push(Setting { key, kind: Kind::Note, label: about, help: lines.join("\n"), value: SettingValue::Text(String::new()), choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
+        self.out.push(Setting { key, kind: Kind::Note, label: about, help: lines.join("\n"), line: String::new(), value: SettingValue::Text(String::new()), choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
+    }
+
+    /// A note that says how things stand: read where it is, whatever its length.
+    fn state(&mut self, about: String) {
+        self.note(about.clone(), Vec::new());
+        self.out.last_mut().expect("just added").line = about;
     }
 
     fn range(setting: &mut Setting, min: f64, max: f64, step: f64, unit: &str) {
@@ -308,6 +323,7 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     let choices = |words: &[(&str, &str)]| -> Vec<Choice> { words.iter().map(|(value, id)| Choice { value: SettingValue::Text((*value).to_string()), label: tr.text(id, None) }).collect() };
     b.group = tr.text("set-ai-agents-group", None);
     b.note(tr.text("set-ai-agents-note", None), Vec::new());
+    b.out.last_mut().expect("just added").line = tr.text("set-ai-agents-printed", None);
     if let Some(on) = agents::general_switch(config) {
         let s = b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
         // Each client's given name and its last connection, said in the row's own help, never a
@@ -315,6 +331,7 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
         let seen = agents::clients_said(tr, &agents::clients_seen(&agents::clients_path(&crate::config::state_dir())), &crate::zone::now().time_zone().clone());
         if !seen.is_empty() {
             s.help = format!("{} {seen}", s.help);
+            s.line = seen;
         }
     }
     // A row per type: as the person set it, the general switch aside.
@@ -371,6 +388,7 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
         // The list of people lost or unreadable here: said in the row's own help, never a row of its own.
         if persons.lost {
             s.help = tr.text("set-ai-own-health-lost", None);
+            s.line = s.help.clone();
         }
     }
     // The special permissions (rule 4 of 15 December 2026), each closed until opened.
@@ -504,7 +522,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // The AI's reading sends a message's text to Anthropic: not offered for a work or
             // school Microsoft account, whose mail its organisation must allow to go there.
             if account.shield && account.is_microsoft_work() {
-                b.note(tr.text("set-account-shield-ai-work", None), Vec::new());
+                b.state(tr.text("set-account-shield-ai-work", None));
             } else if account.shield {
                 b.push(&key("shield_ai"), "account-shield-ai", Kind::Bool, SettingValue::Bool(account.shield_ai));
             }
@@ -928,7 +946,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                 if crate::projects::only_old_in(&root) {
                     b.push("projects.rename", "projects-rename", Kind::Action, SettingValue::Bool(false));
                 } else if crate::projects::both_in(&root) {
-                    b.note(tr.text("set-projects-both", None), Vec::new());
+                    b.state(tr.text("set-projects-both", None));
                 }
             }
             b.push("notes_folder", "notes-folder", Kind::Text, SettingValue::Text(config.notes_folder.clone().unwrap_or_else(|| "notes".into())));
@@ -1006,7 +1024,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             if let crate::mapsearch::Service::At(address) = crate::mapsearch::service(&config.map)
                 && crate::mapsearch::waiting(&crate::config::state_dir(), crate::zone::now().date(), &address)
             {
-                b.note(tr.text("map-search-waiting", None), Vec::new());
+                b.state(tr.text("map-search-waiting", None));
             }
             // Public services' hours (France, decided 15 December 2026): the one switch of the rules' presets
             // H.1 to H.4, under its heading, its sentence saying what is sent and where.
@@ -1085,7 +1103,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                     // Before the lists left the notes folder, nothing goes plain (the letters' list
                     // and texts sit in it then): said, the sharing carrying them sealed meanwhile.
                     if !config.storage.is_moved() {
-                        b.note(tr.text("set-plain-not-moved", None), Vec::new());
+                        b.state(tr.text("set-plain-not-moved", None));
                     }
                     for kind in ["notes", "papers", "letters"] {
                         b.push(&format!("plain.{kind}"), &format!("plain-{kind}"), Kind::Text, SettingValue::Text(config.plain.place(kind).unwrap_or_default()));
@@ -1099,7 +1117,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                                 let mut args = crate::i18n::args();
                                 args.set("one", one.clone());
                                 args.set("other", other.clone());
-                                b.note(tr.text("set-plain-overlap", Some(&args)), Vec::new());
+                                b.state(tr.text("set-plain-overlap", Some(&args)));
                             }
                         }
                     }
@@ -1111,7 +1129,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                     let mut args = crate::i18n::args();
                     args.set("count", waiting["count"].as_u64().unwrap_or(0) as i64);
                     args.set("place", waiting["place"].as_str().unwrap_or_default().to_string());
-                    b.note(tr.text(&format!("set-plain-held-{side}"), Some(&args)), Vec::new());
+                    b.state(tr.text(&format!("set-plain-held-{side}"), Some(&args)));
                     if waiting["decided"].as_str().is_none_or(str::is_empty) {
                         for word in ["remove", "restore"] {
                             b.push(&format!("plain.held.{name}.{word}"), &format!("plain-held-{side}-{word}"), Kind::Action, SettingValue::Bool(false));
@@ -1222,7 +1240,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             }
             b.group = tr.text("set-pause-group", None);
             // Said once, where the pause is set up (P5).
-            b.note(tr.text("set-pause-about", None), Vec::new());
+            b.state(tr.text("set-pause-about", None));
             // What comes during a pause, doses included, is What reaches you's alone (the pause's card).
             b.push("pause.helps", "pause-helps", Kind::Words, SettingValue::Texts(config.pause.helps.clone()));
             b.push("pause.grounding", "pause-grounding", Kind::Text, SettingValue::Text(config.pause.grounding.clone()));

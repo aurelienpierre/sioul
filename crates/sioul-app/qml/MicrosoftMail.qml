@@ -82,11 +82,21 @@ ColumnLayout {
 
     spacing: 10
 
-    Label {
+    RowLayout {
         Layout.fillWidth: true
-        text: form.appKept ? form.sioul.text("ui-microsoft-app-kept") : form.sioul.text("ui-microsoft-sign-in-note")
-        wrapMode: Text.Wrap
-        color: form.theme.text
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: form.appKept ? form.sioul.text("ui-microsoft-app-kept-short") : form.sioul.text("ui-microsoft-sign-in-note-short")
+            wrapMode: Text.Wrap
+            color: form.theme.text
+        }
+        ManualButton {
+            sioul: form.sioul
+            theme: form.theme
+            notes: [{ text: form.appKept ? form.sioul.text("ui-microsoft-app-kept") : form.sioul.text("ui-microsoft-sign-in-note") }]
+        }
     }
     // What Sioul does with the mail, and its terms: within reach, as Microsoft's terms ask.
     Label {
@@ -105,11 +115,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: form.sioul.text("ui-microsoft-imap-switch")
-            wrapMode: Text.Wrap
-            color: form.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: form.sioul.text("ui-microsoft-imap-switch-short")
+                wrapMode: Text.Wrap
+                color: form.theme.text
+            }
+            ManualButton {
+                sioul: form.sioul
+                theme: form.theme
+                notes: [{ text: form.sioul.text("ui-microsoft-imap-switch") }]
+            }
         }
         Button {
             text: form.sioul.text("ui-microsoft-imap-how")
@@ -125,11 +145,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: form.sioul.text("ui-microsoft-work-note")
-            wrapMode: Text.Wrap
-            color: form.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: form.sioul.text("ui-microsoft-work-note-short")
+                wrapMode: Text.Wrap
+                color: form.theme.text
+            }
+            ManualButton {
+                sioul: form.sioul
+                theme: form.theme
+                notes: [{ text: form.sioul.text("ui-microsoft-work-note") }]
+            }
         }
         // Its sentence wraps: on one line, it was wider than a phone.
         BareButton {
@@ -208,12 +238,22 @@ ColumnLayout {
         checked: form.ownApp
         onToggled: form.ownApp = checked
     }
-    Label {
+    RowLayout {
         visible: !form.appKept && !form.builtIn
         Layout.fillWidth: true
-        text: form.sioul.text("ui-microsoft-no-app")
-        wrapMode: Text.Wrap
-        color: form.theme.text
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: form.sioul.text("ui-microsoft-no-app-short")
+            wrapMode: Text.Wrap
+            color: form.theme.text
+        }
+        ManualButton {
+            sioul: form.sioul
+            theme: form.theme
+            notes: [{ text: form.sioul.text("ui-microsoft-no-app") }]
+        }
     }
     BareButton {
         id: stepsButton

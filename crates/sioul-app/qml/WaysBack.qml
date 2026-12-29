@@ -73,15 +73,6 @@ ColumnLayout {
     spacing: 10
     Component.onCompleted: ways.reread()
 
-    Label {
-        visible: !ways.codeOnly && !ways.passphraseOnly
-        Layout.fillWidth: true
-        text: ways.sioul.text("store-ways-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        lineHeight: 1.25
-        color: ways.theme.text
-    }
     // None kept: what a lost keyring entry would cost, plainly.
     Label {
         objectName: "storeWaysNone"
@@ -95,18 +86,22 @@ ColumnLayout {
     }
 
     // A passphrase.
-    Label {
+    ManualHeading {
         visible: !ways.codeOnly
-        Layout.fillWidth: true
         Layout.topMargin: 6
+        sioul: ways.sioul
+        theme: ways.theme
         text: ways.sioul.text("store-way-passphrase") + (ways.has("passphrase") ? " · " + ways.sioul.text("store-way-kept") : "")
-        font.bold: true
-        color: ways.theme.text
+        minor: true
+        notes: [
+            { text: ways.sioul.text("store-ways-help") },
+            { text: ways.sioul.text("store-way-passphrase-help") }
+        ]
     }
     Label {
         visible: !ways.codeOnly
         Layout.fillWidth: true
-        text: ways.sioul.text("store-way-passphrase-help")
+        text: ways.sioul.text("store-way-passphrase-help-short")
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         color: ways.theme.text
@@ -154,18 +149,19 @@ ColumnLayout {
     }
 
     // A recovery code.
-    Label {
+    ManualHeading {
         visible: !ways.passphraseOnly
-        Layout.fillWidth: true
         Layout.topMargin: 6
+        sioul: ways.sioul
+        theme: ways.theme
         text: ways.sioul.text("store-way-code") + (ways.has("code") ? " · " + ways.sioul.text("store-way-kept") : "")
-        font.bold: true
-        color: ways.theme.text
+        minor: true
+        notes: [{ text: ways.sioul.text("store-way-code-help") }]
     }
     Label {
         visible: !ways.passphraseOnly && !ways.codeOnly
         Layout.fillWidth: true
-        text: ways.sioul.text("store-way-code-help")
+        text: ways.sioul.text("store-way-code-help-short")
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         color: ways.theme.text
@@ -243,21 +239,14 @@ ColumnLayout {
     }
 
     // A security key.
-    Label {
+    ManualHeading {
         visible: !ways.codeOnly && !ways.passphraseOnly
-        Layout.fillWidth: true
         Layout.topMargin: 6
+        sioul: ways.sioul
+        theme: ways.theme
         text: ways.sioul.text("store-way-card") + (ways.has("card") ? " · " + ways.sioul.text("store-way-kept") : "")
-        font.bold: true
-        color: ways.theme.text
-    }
-    Label {
-        visible: !ways.codeOnly && !ways.passphraseOnly
-        Layout.fillWidth: true
-        text: ways.sioul.text("store-way-card-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        color: ways.theme.text
+        minor: true
+        notes: [{ text: ways.sioul.text("store-way-card-help") }]
     }
     // Reset, or given a new encryption key since: its way opens nothing now.
     Label {

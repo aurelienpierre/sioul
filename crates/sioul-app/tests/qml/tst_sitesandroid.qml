@@ -196,7 +196,7 @@ Item {
             compare(shown.map(r => r.site.id), ["bank", "chat"], "the sites for these hours")
             compare(shown[0].where, "Opens in Sioul.")
             verify(texts(page).indexOf("site-later:1  ▸") >= 0, "the others folded: " + texts(page))
-            verify(texts(page).indexOf("site-android") >= 0, "the page says what Android does and does not")
+            verify(texts(page).indexOf("site-android-short") >= 0, "the page says what Android does and does not")
             list().laterShown = true
             wait(20)
             compare(rows().map(r => r.site.id), ["bank", "chat", "work"])

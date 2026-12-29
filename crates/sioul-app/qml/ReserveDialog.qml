@@ -139,13 +139,25 @@ SafeDialog {
                 to: 90
                 editable: true
             }
-            Label {
+            RowLayout {
                 Layout.columnSpan: 2
                 Layout.fillWidth: true
-                text: dialog.sioul.text("reserve-delay-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: dialog.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: dialog.sioul.text("reserve-delay-help-short")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: dialog.theme.muted
+                }
+                ManualButton {
+                    sioul: dialog.sioul
+                    theme: dialog.theme
+                    about: dialog.sioul.text("reserve-delay")
+                    place: "budgets#reserves"
+                    notes: [{ text: dialog.sioul.text("reserve-delay-help") }]
+                }
             }
             Label {
                 visible: dialog.problem !== ""

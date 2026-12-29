@@ -125,21 +125,14 @@ ColumnLayout {
     }
 
     // Nothing under way: the two ways to sign in.
-    Label {
+    ManualHeading {
         visible: join.step === ""
-        Layout.fillWidth: true
+        sioul: join.sioul
+        theme: join.theme
         text: join.sioul.text("join-title")
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: join.theme.text
-    }
-    Label {
-        visible: join.step === ""
-        Layout.fillWidth: true
-        text: join.sioul.text("join-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: join.theme.muted
+        minor: true
+        manual: "sharing#setting-it-up"
+        notes: [{ text: join.sioul.text("join-help") }]
     }
     Flow {
         visible: join.step === ""

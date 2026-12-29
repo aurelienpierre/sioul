@@ -150,6 +150,8 @@ Item {
     property string openId: ""
     // On a phone, the project open takes the page; Back closes it (main.qml).
     readonly property bool canGoBack: page.openId !== ""
+    // The guide's section about what is open, for the window's bar's « ? » on a phone; the page's own while empty.
+    readonly property string barManual: page.openId !== "" ? "projects#a-projects-page" : ""
     function back() {
         page.openId = ""
     }
@@ -426,6 +428,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "projects#in-short"
+                manualAbout: page.sioul.text("ui-projects")
                 searchText: page.query
                 filtersSet: (stateDrop.isSet ? 1 : 0) + (areaDrop.isSet ? 1 : 0)
                 onSearched: words => page.query = words

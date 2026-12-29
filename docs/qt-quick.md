@@ -326,7 +326,7 @@ Three families must never look alike: what you type or choose in, what you press
 **Sections.**
 
 12. Controls sit under a heading that says what they are for (`Section.qml`); no control stands between two sections; headings of one level look the same. In a card, the most useful first, its settings last and folded (`Fold.qml`).
-13. Help is one sentence under what it explains, lighter than it. Longer than two lines, it goes behind a "?" beside the heading, and never repeats the heading.
+13. **A label stands alone; the manual explains** (29 December 2026). A page is for doing: a control's label says what it does, and nothing stands under it but a short sentence that is needed to choose (90 characters at most), a state, or what protects (what is lost, sent, or cannot be undone: two sentences at most). Everything else is behind a « ? » (`ManualButton.qml`) at the end of the heading it explains, which opens the guide's section beside the page. No page prints a long text: `tests/long_texts.rs`. [The manual in the window](manual.md) says how a page does it.
 
 **Places.**
 

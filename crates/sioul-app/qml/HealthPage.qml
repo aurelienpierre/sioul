@@ -426,6 +426,13 @@ Item {
             WeekLink {
                 visible: !page.narrow
             }
+            ManualButton {
+                visible: !page.narrow
+                sioul: page.sioul
+                theme: page.theme
+                about: page.sioul.text("ui-health")
+                place: "health#in-short"
+            }
             SettingsGear {
                 visible: !page.narrow
             }

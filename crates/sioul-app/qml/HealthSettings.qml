@@ -107,12 +107,22 @@ SafePopup {
                     onClicked: panel.close()
                 }
             }
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: panel.sioul.text("health-local")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: panel.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("health-local-short")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: panel.theme.muted
+                }
+                ManualButton {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    notes: [{ text: panel.sioul.text("health-local") }]
+                }
             }
 
             // Where the pharmacy and the renewals go: a list your phone has.
@@ -177,12 +187,22 @@ SafePopup {
                         color: panel.theme.muted
                     }
                 }
-                Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: panel.sioul.text("health-moving-help")
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: panel.theme.muted
+                    spacing: 4
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: panel.sioul.text("health-moving-help-short")
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: panel.theme.muted
+                    }
+                    ManualButton {
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        notes: [{ text: panel.sioul.text("health-moving-help") }]
+                    }
                 }
             }
 

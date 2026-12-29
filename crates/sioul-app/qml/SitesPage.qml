@@ -1283,6 +1283,7 @@ Item {
             sioul: page.sioul
             theme: page.theme
             title: devicesDialog.title
+            notes: [{ text: page.sioul.text("site-devices-help") }]
             closes: false
         }
 
@@ -1296,13 +1297,6 @@ Item {
                 width: devicesDialogScroll.availableWidth
                 spacing: 8
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("site-devices-help")
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: page.theme.muted
-                }
                 Loader {
                     Layout.fillWidth: true
                     active: devicesDialog.visible
@@ -1338,18 +1332,12 @@ Item {
         contentItem: ColumnLayout {
             spacing: 8
 
-            Label {
-                Layout.fillWidth: true
+            ManualHeading {
+                sioul: page.sioul
+                theme: page.theme
                 text: page.sioul.text("site-call-devices")
-                font.bold: true
-                color: page.theme.text
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("site-devices-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: page.theme.muted
+                minor: true
+                notes: [{ text: page.sioul.text("site-devices-help") }]
             }
             Loader {
                 Layout.fillWidth: true

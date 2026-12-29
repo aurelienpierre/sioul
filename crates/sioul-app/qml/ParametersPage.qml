@@ -113,6 +113,24 @@ Item {
     function tabKey(section) {
         return "settings-tab-" + section
     }
+    // The guide's section about each (docs/manual.md).
+    readonly property var places: ({
+            "look": "settings#display",
+            "hours": "settings#hours",
+            "attention": "settings#what-reaches-you",
+            "words": "settings#words",
+            "reminders": "settings#reminders",
+            "pauses": "settings#pauses",
+            "files": "settings#your-folder-and-sharing",
+            "store": "settings#sealing",
+            "calls": "settings#calls",
+            "devices": "settings#devices",
+            "invoices": "settings#invoices",
+            "extensions": "settings#extensions",
+            "ai": "settings#ai-agents",
+            "features": "settings#features"
+        })
+    readonly property string barManual: page.listShown ? "" : page.places[page.section] || ""
     // What a section holds, in one line, for the phone's list: each key written out, so that the
     // messages' check finds every one in each language.
     function about(section) {
@@ -429,12 +447,25 @@ Item {
         spacing: 6
 
         // "Settings"; on a phone, the section open, under the bar's "Settings".
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: page.phone && !page.listShown ? page.sioul.text(page.tabKey(page.section)) : page.sioul.text("ui-parameters")
-            font.pixelSize: 22
-            wrapMode: Text.Wrap
-            color: page.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: page.phone && !page.listShown ? page.sioul.text(page.tabKey(page.section)) : page.sioul.text("ui-parameters")
+                font.pixelSize: 22
+                wrapMode: Text.Wrap
+                color: page.theme.text
+            }
+            // The section open; on a phone, the window's bar holds it (`barManual`).
+            ManualButton {
+                visible: !page.phone
+                sioul: page.sioul
+                theme: page.theme
+                about: page.sioul.text(page.tabKey(page.section))
+                place: page.places[page.section] || "settings#in-short"
+            }
         }
         // The sections, across the page (a computer's).
         Tabs {
@@ -598,6 +629,9 @@ Item {
                         Layout.topMargin: group.index === 0 ? 6 : 14
                         theme: page.theme
                         title: page.theme.plain(group.modelData.group)
+                        sioul: page.sioul
+                        notes: page.theme.settingNotes(group.modelData.rows)
+                        headingOnly: group.modelData.rows.every(row => page.theme.settingSilent(row))
                         body.spacing: 14
 
                         Repeater {
@@ -608,6 +642,8 @@ Item {
                                 readonly property string placeKey: modelData.key
 
                                 objectName: "setting:" + modelData.key
+                                explained: true
+                                visible: !page.theme.settingSilent(modelData)
                                 Layout.fillWidth: true
                                 setting: modelData
                                 pending: page.pendingSettings.values

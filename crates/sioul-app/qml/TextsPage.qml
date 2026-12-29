@@ -573,6 +573,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "texts#what-you-see"
+                manualAbout: page.sioul.text("texts-page-title")
                 tools: page.listed.can
                 searchText: page.query
                 filtersSet: page.archivedView ? 1 : 0

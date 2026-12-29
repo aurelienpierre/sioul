@@ -120,35 +120,14 @@ ColumnLayout {
     }
 
     // ---------------------------------------------------------------- the list
-    Label {
+    ManualHeading {
         visible: setup.listShown && setup.part === "all"
-        Layout.fillWidth: true
         Layout.topMargin: 18
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("dnd-setup-list")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: setup.theme.accent
-    }
-    // What the list does, an item per sentence rather than one paragraph (the pictures' review, point 6).
-    Repeater {
-        model: setup.listShown ? (setup.sioul.text("dnd-setup-list-help").match(/[^.!?]+[.!?]*/g) || []).map(t => t.trim()).filter(t => t !== "") : []
-
-        delegate: Label {
-            required property string modelData
-
-            Layout.fillWidth: true
-            leftPadding: 14
-            text: modelData
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: setup.theme.muted
-
-            Label {
-                text: "•"
-                color: setup.theme.muted
-            }
-        }
+        manual: "notifications#do-not-disturb-on-every-device"
+        notes: [{ text: setup.sioul.text("dnd-setup-list-help") }]
     }
     Label {
         visible: setup.listShown && (setup.shown.problem !== "" || setup.shown.said !== "")
@@ -427,15 +406,16 @@ ColumnLayout {
     }
 
     // ---------------------------------------------------------------- on a phone: starred, and in the background
-    Label {
+    ManualHeading {
         visible: setup.phoneShown
-        Layout.fillWidth: true
         Layout.topMargin: 18
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("dnd-stars-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        color: setup.theme.accent
+        notes: [
+            setup.phoneShown && setup.shown.stars !== undefined && setup.shown.stars.permission === true && setup.shown.stars.missing > 0 ? { text: setup.sioul.text("dnd-stars-why") } : null,
+            { text: setup.sioul.text("dnd-stars-repeat") }
+        ]
     }
     Label {
         visible: setup.phoneShown && setup.shown.stars !== undefined
@@ -444,14 +424,6 @@ ColumnLayout {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: setup.theme.text
-    }
-    Label {
-        visible: setup.phoneShown && setup.shown.stars !== undefined && setup.shown.stars.permission === true && setup.shown.stars.missing > 0
-        Layout.fillWidth: true
-        text: setup.sioul.text("dnd-stars-why")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
     }
     Button {
         visible: setup.phoneShown && setup.shown.stars !== undefined && setup.shown.stars.permission !== true
@@ -494,24 +466,17 @@ ColumnLayout {
         text: setup.sioul.text("dnd-stars-again")
         onClicked: setup.reload()
     }
-    Label {
-        visible: setup.phoneShown
-        Layout.fillWidth: true
-        text: setup.sioul.text("dnd-stars-repeat")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
-    }
 
-    Label {
+    ManualHeading {
         visible: setup.phoneShown
-        Layout.fillWidth: true
         Layout.topMargin: 18
+        sioul: setup.sioul
+        theme: setup.theme
         text: setup.sioul.text("dnd-steps-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        color: setup.theme.accent
+        notes: [
+            { title: setup.sioul.text("set-dnd-background"), text: setup.sioul.text("set-dnd-background-help") },
+            { title: setup.sioul.text("set-dnd-code-fetch"), text: setup.sioul.text("set-dnd-code-fetch-help") }
+        ]
     }
     WrapCheckBox {
         visible: setup.phoneShown
@@ -519,14 +484,6 @@ ColumnLayout {
         text: setup.sioul.text("set-dnd-background")
         checked: setup.shown.steps ? setup.shown.steps.on === true : false
         onToggled: setup.act("background", { on: checked })
-    }
-    Label {
-        visible: setup.phoneShown
-        Layout.fillWidth: true
-        text: setup.sioul.text("set-dnd-background-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: setup.theme.muted
     }
     // The faster fetch for codes after an unlock: this phone's own, off unless turned on (its cost said).
     WrapCheckBox {
@@ -539,7 +496,7 @@ ColumnLayout {
     Label {
         visible: setup.phoneShown
         Layout.fillWidth: true
-        text: setup.sioul.text("set-dnd-code-fetch-help")
+        text: setup.sioul.text("set-dnd-code-fetch-short")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: setup.theme.muted

@@ -139,13 +139,23 @@ Section {
     body.spacing: 8
 
     // No account set: one line, then its e-mail and its server, and Add.
-    Label {
-        objectName: "vaultCardNone"
+    RowLayout {
         visible: card.vault === "missing"
         Layout.fillWidth: true
-        text: card.sioul.text("vault-card-none")
-        wrapMode: Text.Wrap
-        color: card.theme.text
+        spacing: 4
+
+        Label {
+            objectName: "vaultCardNone"
+            Layout.fillWidth: true
+            text: card.sioul.text("vault-card-none-short")
+            wrapMode: Text.Wrap
+            color: card.theme.text
+        }
+        ManualButton {
+            sioul: card.sioul
+            theme: card.theme
+            notes: [{ text: card.sioul.text("vault-card-none") }]
+        }
     }
     GridLayout {
         visible: card.vault === "missing"
@@ -183,13 +193,23 @@ Section {
         }
     }
     // How the vault is read, as the account's row says it once set: only when asked, never kept.
-    Label {
+    RowLayout {
         visible: card.vault === "missing"
         Layout.fillWidth: true
-        text: card.sioul.text("set-bitwarden-email-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: card.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: card.sioul.text("set-bitwarden-email-help-short")
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: card.theme.muted
+        }
+        ManualButton {
+            sioul: card.sioul
+            theme: card.theme
+            notes: [{ text: card.sioul.text("set-bitwarden-email-help") }]
+        }
     }
     Label {
         visible: card.vault === "missing"

@@ -53,17 +53,15 @@ ColumnLayout {
         color: sending.theme.text
     }
 
-    Label {
-        Layout.fillWidth: true
+    ManualHeading {
         Layout.topMargin: 18
+        sioul: sending.sioul
+        theme: sending.theme
         text: sending.sioul.text("texts-sending-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: sending.theme.accent
+        notes: [{ text: sending.sioul.text("texts-sending-help") }]
     }
     Line {
-        text: sending.sioul.text("texts-sending-help")
+        text: sending.sioul.text("texts-sending-short")
     }
     SettingRow {
         objectName: "textsSendingLimit"

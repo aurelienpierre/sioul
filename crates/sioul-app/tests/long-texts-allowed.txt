@@ -1,0 +1,21 @@
+# The long messages a QML file may still name, each with its reason (tests/long_texts.rs): one
+# entry a line, four fields apart by " | ": the file, the message, how many times the file names
+# it, why. A count that differs fails, and so does an entry that matches nothing: this list only
+# shrinks.
+
+# Steps to follow at another service, folded until asked for: they are followed as they are read.
+qml/AccountsPage.qml | ui-google-steps-text | 1 | steps at Google, folded until asked for
+qml/GoogleMail.qml | ui-gmail-steps-text | 1 | steps at Google, folded until asked for
+qml/MicrosoftMail.qml | ui-microsoft-steps-text | 1 | steps at Microsoft, folded until asked for
+qml/main.qml | microsoft-admin-steps | 1 | what to ask an organisation's administrator, shown when Microsoft refused for want of it
+qml/AppNotesSetup.qml | appnotes-step-restricted | 1 | a step in Android's settings, shown on the phone that needs it alone
+
+# Shown only when asked for.
+qml/AgendaPage.qml | agenda-steps-filter-help | 2 | the filter's own « ? » says it (AreaFilter.qml)
+qml/PorchPage.qml | porch-about-phone | 2 | the lane's « ? » says it
+qml/PorchPage.qml | porch-about-agenda | 2 | the section's « ? » says it
+qml/PorchPage.qml | porch-about-money | 2 | the section's « ? » says it
+qml/StorePage.qml | store-opens-keyring-details | 1 | the card opened to read it
+qml/StorePage.qml | store-opens-keystore-details | 1 | the card opened to read it
+qml/TextsSetup.qml | share-part-texts-carries | 1 | a setting's sentence, given to SettingRow.qml, which leaves it to its « ? »
+qml/android/SitesPage.qml | site-android | 1 | the whole of the short line it prints, given to the page's « ? »

@@ -30,8 +30,8 @@ msgstr "Le mettre en place"
 
 #. item
 #: docs/guide/calls.md:11
-msgid "**Settings ▸ Devices**, this phone's card, under its **Details** (where each section opens when you press its name): its section **The call screening on this phone** says what Sioul does with calls, what it never does, and what always rings."
-msgstr "**Paramètres ▸ Appareils**, la carte de ce téléphone, dans ses **Détails** (où chaque section s’ouvre quand vous appuyez sur son nom) : sa section **Le filtrage des appels sur ce téléphone** dit ce que Sioul fait des appels, ce qu’il ne fait jamais, et ce qui sonne toujours."
+msgid "**Settings ▸ Devices**, this phone's card, under its **Details** (where each section opens when you press its name): its section **The call screening on this phone**; the **?** of its headings says what Sioul does with calls, what it never does, and what always rings."
+msgstr "**Paramètres ▸ Appareils**, la carte de ce téléphone, dans ses **Détails** (où chaque section s’ouvre quand vous appuyez sur son nom) : sa section **Le filtrage des appels sur ce téléphone** ; le **?** de ses titres dit ce que Sioul fait des appels, ce qu’il ne fait jamais, et ce qui sonne toujours."
 
 #. item
 #: docs/guide/calls.md:12

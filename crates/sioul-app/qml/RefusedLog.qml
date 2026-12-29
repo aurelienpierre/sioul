@@ -72,12 +72,22 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: log.theme.rowGap
 
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: log.sioul.text("refused-about")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: log.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: log.sioul.text("refused-about-short")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: log.theme.muted
+                }
+                ManualButton {
+                    sioul: log.sioul
+                    theme: log.theme
+                    notes: [{ text: log.sioul.text("refused-about") }]
+                }
             }
             Label {
                 objectName: "refusedEmpty"

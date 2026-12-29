@@ -813,6 +813,13 @@ Item {
                         font.pixelSize: 13
                         color: page.theme.muted
                     }
+                    ManualButton {
+                        visible: !page.theme.compact
+                        sioul: page.sioul
+                        theme: page.theme
+                        about: page.sioul.text("ui-porch")
+                        place: "porch#in-short"
+                    }
                     SettingsButton {
                         id: settingsButton
 
@@ -860,12 +867,23 @@ Item {
                             wrapMode: Text.Wrap
                             color: page.theme.text
                         }
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: page.sioul.text("join-card-why")
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 13
-                            color: page.theme.muted
+                            spacing: 4
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.sioul.text("join-card-why-short")
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 13
+                                color: page.theme.muted
+                            }
+                            ManualButton {
+                                sioul: page.sioul
+                                theme: page.theme
+                                about: page.sioul.text("join-title")
+                                notes: [{ text: page.sioul.text("join-card-why") }]
+                            }
                         }
                         Flow {
                             Layout.fillWidth: true
@@ -912,18 +930,21 @@ Item {
                         anchors.fill: parent
                         spacing: 6
 
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: hoursCard.missing.length === 2 ? page.sioul.text("porch-hours-none") : page.sioul.textWith("porch-hours-some", "which", hoursCard.missing.map(k => page.sioul.text(k[2])).join(", "))
-                            wrapMode: Text.Wrap
-                            color: page.theme.text
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.sioul.text("porch-hours-why")
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 13
-                            color: page.theme.muted
+                            spacing: 4
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: hoursCard.missing.length === 2 ? page.sioul.text("porch-hours-none") : page.sioul.textWith("porch-hours-some", "which", hoursCard.missing.map(k => page.sioul.text(k[2])).join(", "))
+                                wrapMode: Text.Wrap
+                                color: page.theme.text
+                            }
+                            ManualButton {
+                                sioul: page.sioul
+                                theme: page.theme
+                                notes: [{ text: page.sioul.text("porch-hours-why") }]
+                            }
                         }
                         RowLayout {
                             spacing: 8
@@ -961,18 +982,21 @@ Item {
                         anchors.fill: parent
                         spacing: 6
 
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: page.sioul.text("porch-night-none")
-                            wrapMode: Text.Wrap
-                            color: page.theme.text
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.sioul.text("porch-night-why")
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 13
-                            color: page.theme.muted
+                            spacing: 4
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.sioul.text("porch-night-none")
+                                wrapMode: Text.Wrap
+                                color: page.theme.text
+                            }
+                            ManualButton {
+                                sioul: page.sioul
+                                theme: page.theme
+                                notes: [{ text: page.sioul.text("porch-night-why") }]
+                            }
                         }
                         RowLayout {
                             spacing: 8

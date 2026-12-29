@@ -49,19 +49,13 @@ SafeDialog {
         sioul: card.sioul
         theme: card.theme
         title: card.title
+        notes: [{ text: card.sioul.text("extension-log-about") }]
         closes: false
     }
 
     contentItem: ColumnLayout {
         spacing: 8
 
-        Label {
-            Layout.fillWidth: true
-            text: card.sioul.text("extension-log-about")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.muted
-        }
         Label {
             objectName: "extensionLogEmpty"
             Layout.fillWidth: true

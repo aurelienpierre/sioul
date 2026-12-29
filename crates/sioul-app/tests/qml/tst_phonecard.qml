@@ -170,7 +170,7 @@ Item {
                 phone: true,
                 allow: [line("role", "given"), line("contacts", "given"), line("history", "not-given"), line("notifications", "not-given"), line("texts", "not-given"), line("dnd", "given"), line("alarms", "given"), line("battery", "unknown")],
                 webview: "Web view: Android System WebView 142.0.7444.90. Sites open in Sioul.",
-                files: { key: "files-usb", kind: "bool", label: "Let a computer read Sioul's files over USB (for diagnosis)", help: "While this is on, a computer you allowed to debug this phone can read the files Sioul keeps here.", value: mock.filesOn, choices: [] },
+                files: { key: "files-usb", kind: "bool", label: "Let a computer read Sioul's files over USB (for diagnosis)", help: "While this is on, a computer you allowed to debug this phone can read the files Sioul keeps here. Each such read is noted in the log of Android.", line: "While this is on, a computer you allowed to debug this phone can read the files Sioul keeps here.", value: mock.filesOn, choices: [] },
                 restricted: { intro: "Sioul was installed from a file.", steps: [{ step: "notice", said: "Let Android show its notice.", button: "Show Android's notice", done: mock.steps.notice }, { step: "info", said: "Open Sioul's page in Android.", button: "Open Sioul's page", done: mock.steps.info }, { step: "back", said: "Come back to Sioul.", button: "Ask again now", done: mock.steps.back }], works: mock.steps.back, cannot: "Sioul cannot see the setting itself." }
             })
         }
@@ -655,7 +655,7 @@ Item {
             wait(20)
             const row = named("filesUsb")
             verify(row !== null && showing(row) && within(row), "the switch, within the page")
-            const toggle = walk(row, i => i.checked !== undefined && i.toggled !== undefined && showing(i), [])[0]
+            const toggle = walk(row, i => i.checkable === true && showing(i), [])[0]
             verify(toggle !== undefined, "a switch")
             verify(!toggle.checked, "off by default")
             verify(walk(row, i => i.text !== undefined && String(i.text).indexOf("can read the files Sioul keeps here") >= 0 && showing(i), []).length > 0, "its line, what it opens")

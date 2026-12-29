@@ -104,11 +104,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: form.sioul.text("ui-gmail-app-password-guide")
-            wrapMode: Text.Wrap
-            color: form.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: form.sioul.text("ui-gmail-app-password-guide-short")
+                wrapMode: Text.Wrap
+                color: form.theme.text
+            }
+            ManualButton {
+                sioul: form.sioul
+                theme: form.theme
+                notes: [{ text: form.sioul.text("ui-gmail-app-password-guide") }]
+            }
         }
         // A Google Workspace address: Google may offer it no app password.
         Label {
@@ -184,11 +194,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: form.keyKept ? form.sioul.text("ui-gmail-sign-in-key-kept") : form.builtIn && !form.ownKey ? form.sioul.text("google-mail-built-in") : form.sioul.text("ui-gmail-sign-in-own-key")
-            wrapMode: Text.Wrap
-            color: form.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: form.keyKept ? form.sioul.text("ui-gmail-sign-in-key-kept-short") : form.builtIn && !form.ownKey ? form.sioul.text("google-mail-built-in-short") : form.sioul.text("ui-gmail-sign-in-own-key-short")
+                wrapMode: Text.Wrap
+                color: form.theme.text
+            }
+            ManualButton {
+                sioul: form.sioul
+                theme: form.theme
+                notes: [{ text: form.keyKept ? form.sioul.text("ui-gmail-sign-in-key-kept") : form.builtIn && !form.ownKey ? form.sioul.text("google-mail-built-in") : form.sioul.text("ui-gmail-sign-in-own-key") }]
+            }
         }
         // Sioul's own key in this build cannot read mail: yours, if you make one.
         WrapCheckBox {

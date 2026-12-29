@@ -372,13 +372,23 @@ SafeDialog {
                 color: unlock.theme.muted
             }
             // No key among the steps the account offers: why a YubiKey may be missing.
-            Label {
+            RowLayout {
                 visible: unlock.offered.length > 0 && unlock.offered.indexOf(7) < 0 && unlock.offered.indexOf(3) < 0 && unlock.provider !== 100
                 Layout.fillWidth: true
-                text: unlock.sioul.text("bitwarden-no-key")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: unlock.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: unlock.sioul.text("bitwarden-no-key-short")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: unlock.theme.muted
+                }
+                ManualButton {
+                    sioul: unlock.sioul
+                    theme: unlock.theme
+                    notes: [{ text: unlock.sioul.text("bitwarden-no-key") }]
+                }
             }
             // The security key, asked again (it is asked at once when its step comes).
             Button {

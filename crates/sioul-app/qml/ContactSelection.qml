@@ -425,13 +425,23 @@ ColumnLayout {
                             wrapMode: Text.Wrap
                             color: bar.theme.text
                         }
-                        Label {
+                        RowLayout {
                             visible: ask.action === "title" && (ask.plan.previews || []).length > 0
                             Layout.fillWidth: true
-                            text: bar.sioul.text("batch-title-sure-help")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: bar.theme.muted
+                            spacing: 4
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: bar.sioul.text("batch-title-sure-help-short")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: bar.theme.muted
+                            }
+                            ManualButton {
+                                sioul: bar.sioul
+                                theme: bar.theme
+                                notes: [{ text: bar.sioul.text("batch-title-sure-help") }]
+                            }
                         }
                         // Before and after, for every card whose title may move, each with its box.
                         Repeater {

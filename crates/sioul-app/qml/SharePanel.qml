@@ -226,18 +226,17 @@ ColumnLayout {
         onTriggered: panel.reload()
     }
 
-    Label {
+    ManualHeading {
         Layout.topMargin: 18
-        Layout.fillWidth: true
+        sioul: panel.sioul
+        theme: panel.theme
         text: panel.sioul.text("share-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        color: panel.theme.accent
+        manual: "sharing#how-it-works"
+        notes: [{ text: panel.sioul.text("share-help") }]
     }
     Label {
         Layout.fillWidth: true
-        text: panel.sioul.text("share-help")
+        text: panel.sioul.text("share-help-short")
         wrapMode: Text.Wrap
         font.pixelSize: 13
         color: panel.theme.muted
@@ -277,19 +276,12 @@ ColumnLayout {
         Layout.topMargin: 6
         spacing: 4
 
-        Label {
-            Layout.fillWidth: true
+        ManualHeading {
+            sioul: panel.sioul
+            theme: panel.theme
             text: panel.sioul.text("share-never-title")
-            font.bold: true
-            wrapMode: Text.Wrap
-            color: panel.theme.text
-        }
-        Label {
-            Layout.fillWidth: true
-            text: panel.sioul.text("share-never-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: panel.theme.muted
+            minor: true
+            notes: [{ text: panel.sioul.text("share-never-help") }]
         }
         Repeater {
             model: panel.status.never || []
@@ -446,20 +438,19 @@ ColumnLayout {
         }
     }
     // On a phone sharing while another phone shares: whether this one replaces it, asked once.
-    Label {
+    ManualHeading {
         visible: !!panel.status.replace
         Layout.topMargin: 6
-        Layout.fillWidth: true
+        sioul: panel.sioul
+        theme: panel.theme
         text: panel.status.replace ? panel.status.replace.ask : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.weight: Font.DemiBold
-        color: panel.theme.text
+        minor: true
+        notes: [panel.status.replace ? { text: panel.sioul.text("join-replace-help") } : null]
     }
     Label {
         visible: !!panel.status.replace
         Layout.fillWidth: true
-        text: panel.sioul.text("join-replace-help")
+        text: panel.sioul.text("join-replace-help-short")
         wrapMode: Text.Wrap
         font.pixelSize: 13
         color: panel.theme.muted
@@ -711,13 +702,24 @@ ColumnLayout {
         }
     }
     // What stopping does, then a word: nothing goes until it is said.
-    Label {
+    RowLayout {
         visible: panel.status.on && panel.stopping
         Layout.fillWidth: true
-        text: panel.sioul.text("share-stop-ask")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: panel.theme.text
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: panel.sioul.text("share-stop-ask-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: panel.theme.text
+        }
+        ManualButton {
+            sioul: panel.sioul
+            theme: panel.theme
+            about: panel.sioul.text("share-stop")
+            notes: [{ text: panel.sioul.text("share-stop-ask") }]
+        }
     }
     Flow {
         visible: panel.status.on && panel.stopping
@@ -852,18 +854,22 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 1
 
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: panel.sioul.text("share-backup-switch")
-                wrapMode: Text.Wrap
-                color: panel.theme.text
-            }
-            Label {
-                Layout.fillWidth: true
-                text: panel.sioul.text("share-backup-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: panel.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("share-backup-switch")
+                    wrapMode: Text.Wrap
+                    color: panel.theme.text
+                }
+                ManualButton {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    about: panel.sioul.text("share-backup-switch")
+                    notes: [{ text: panel.sioul.text("share-backup-help") }]
+                }
             }
             // From where, and since when; or why not, in words.
             Label {
@@ -939,19 +945,23 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 1
 
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: panel.backup.send_switch || ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: panel.theme.text
-            }
-            Label {
-                Layout.fillWidth: true
-                text: panel.sioul.text("share-send-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: panel.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.backup.send_switch || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: panel.theme.text
+                }
+                ManualButton {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    about: panel.backup.send_switch || ""
+                    notes: [{ text: panel.sioul.text("share-send-help") }]
+                }
             }
             Label {
                 visible: text !== ""
@@ -977,9 +987,15 @@ ColumnLayout {
             text: panel.sioul.text("share-send-again")
             onClicked: panel.sendAgain()
         }
+        ManualButton {
+            sioul: panel.sioul
+            theme: panel.theme
+            about: panel.sioul.text("share-send-again")
+            notes: [{ text: panel.sioul.text("share-send-again-help") }]
+        }
         Label {
             Layout.fillWidth: true
-            text: panel.sending ? panel.sioul.text("share-send-again-sending") : panel.sioul.text("share-send-again-help")
+            text: panel.sending ? panel.sioul.text("share-send-again-sending") : ""
             wrapMode: Text.Wrap
             font.pixelSize: 13
             color: panel.theme.muted
@@ -1013,20 +1029,16 @@ ColumnLayout {
         }
     }
     // What travels from this device: each part's switch, what it carries, when it last exchanged.
-    Label {
+    ManualHeading {
         Layout.topMargin: 12
-        Layout.fillWidth: true
+        sioul: panel.sioul
+        theme: panel.theme
         text: panel.sioul.text("share-parts")
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        color: panel.theme.text
-    }
-    Label {
-        Layout.fillWidth: true
-        text: panel.sioul.text("share-parts-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: panel.theme.muted
+        minor: true
+        notes: [
+            { text: panel.sioul.text("share-parts-help") },
+            { text: panel.sioul.text("share-not-shared") }
+        ]
     }
     Repeater {
         model: panel.status.parts || []
@@ -1361,24 +1373,27 @@ ColumnLayout {
             }
         }
     }
-    Label {
-        Layout.fillWidth: true
-        text: panel.sioul.text("share-not-shared")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: panel.theme.muted
-    }
 
     // Earlier versions: what a file held before another device's change was
     // written into it, kept on this device; part, then file, then its versions.
-    Button {
+    RowLayout {
         Layout.topMargin: 6
-        flat: true
-        text: panel.sioul.text(panel.showHistory ? "share-history-hide" : "share-history-show")
-        onClicked: {
-            panel.showHistory = !panel.showHistory
-            if (panel.showHistory)
-                panel.listHistory()
+        spacing: 4
+
+        Button {
+            flat: true
+            text: panel.sioul.text(panel.showHistory ? "share-history-hide" : "share-history-show")
+            onClicked: {
+                panel.showHistory = !panel.showHistory
+                if (panel.showHistory)
+                    panel.listHistory()
+            }
+        }
+        ManualButton {
+            sioul: panel.sioul
+            theme: panel.theme
+            about: panel.sioul.text("share-history-show")
+            notes: [{ text: panel.sioul.text("share-history-help") }]
         }
     }
     ColumnLayout {
@@ -1386,13 +1401,6 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
 
-        Label {
-            Layout.fillWidth: true
-            text: panel.sioul.text("share-history-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: panel.theme.muted
-        }
         // A part of a file's name: those that hold it.
         TextField {
             id: historyFilter

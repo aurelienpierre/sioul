@@ -47,6 +47,8 @@ Panel {
     // The type's word on the bar (`chain-kind-<kind>`: « Événement », « Appel », « SMS »…), the
     // cards' one frame (16 December 2026): what tells two open cards apart. "" for none.
     property string typeKind: ""
+    // The guide's section its « ? » opens (docs/manual.md).
+    property string manual: frame.theme.cardPlaces[frame.typeKind] || ""
     // Its word on the bar when it says more than the type (« Nouvel événement »).
     property string typeWord: ""
     property color dot: "transparent"
@@ -230,6 +232,7 @@ Panel {
             sioul: frame.sioul
             theme: frame.theme
             typeKind: frame.typeKind
+            manual: frame.manual
             typeWord: frame.typeWord
             iconName: frame.barIcon
             compact: frame.barCompact

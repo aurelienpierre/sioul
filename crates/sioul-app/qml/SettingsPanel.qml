@@ -279,6 +279,9 @@ SafePopup {
                     Layout.topMargin: group.index === 0 ? 6 : 12
                     theme: panel.theme
                     title: panel.theme.plain(group.modelData.group)
+                    sioul: panel.sioul
+                    notes: panel.theme.settingNotes(group.modelData.rows)
+                    headingOnly: group.modelData.rows.every(row => panel.theme.settingSilent(row))
                     body.spacing: 12
 
                     Repeater {
@@ -290,6 +293,8 @@ SafePopup {
                             required property var modelData
 
                             objectName: "setting:" + modelData.key
+                            explained: true
+                            visible: !panel.theme.settingSilent(modelData)
                             Layout.fillWidth: true
                             // Beside a table at a glance, a setting of one value keeps a readable width.
                             Layout.maximumWidth: panel.wide && ["agendas", "conflicts"].indexOf(modelData.kind) < 0 ? panel.theme.readable : -1

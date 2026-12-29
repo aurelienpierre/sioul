@@ -68,19 +68,13 @@ SafeDialog {
         sioul: dialog.sioul
         theme: dialog.theme
         title: dialog.title
+        notes: [{ text: dialog.sioul.text("bank-rules-help") }]
         closes: false
     }
 
     contentItem: ColumnLayout {
         spacing: 8
 
-        Label {
-            Layout.fillWidth: true
-            text: dialog.sioul.text("bank-rules-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: dialog.theme.muted
-        }
         ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true

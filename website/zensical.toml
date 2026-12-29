@@ -115,6 +115,7 @@ nav = [
       { "Qt Quick and QML" = "dev/qt-quick.md" },
       { "The bridge: CXX-Qt" = "dev/cxx-qt.md" },
       { "Strings: Fluent" = "dev/fluent.md" },
+      { "The manual in the window" = "dev/manual.md" },
       { "Translating the website" = "dev/translating.md" },
       { "Android, the basics" = "dev/android-basics.md" },
       { "A feature, end to end" = "dev/end-to-end.md" },

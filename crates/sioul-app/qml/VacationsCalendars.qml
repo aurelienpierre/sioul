@@ -61,14 +61,24 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: block.theme.text
     }
-    Label {
-        objectName: "vacationsCalendarsNone"
+    RowLayout {
         visible: block.view.calendars.length === 0
         Layout.fillWidth: true
-        text: block.sioul.text("vacations-calendars-none")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: block.theme.muted
+        spacing: 4
+
+        Label {
+            objectName: "vacationsCalendarsNone"
+            Layout.fillWidth: true
+            text: block.sioul.text("vacations-calendars-none-short")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: block.theme.muted
+        }
+        ManualButton {
+            sioul: block.sioul
+            theme: block.theme
+            notes: [{ text: block.sioul.text("vacations-calendars-none") }]
+        }
     }
     Repeater {
         model: block.view.calendars

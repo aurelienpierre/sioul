@@ -189,6 +189,8 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
+                manual: "papers#in-short"
+                manualAbout: page.sioul.text("ui-papers")
                 searchText: page.query
                 filtersSet: page.forIds.length > 0 ? 1 : 0
                 onSearched: words => page.query = words

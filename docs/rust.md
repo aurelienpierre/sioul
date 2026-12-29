@@ -10,10 +10,10 @@ The root `Cargo.toml` declares it:
 ```toml
 [workspace]
 resolver = "3"
-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-app", "crates/sioul-learn"]
+members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-app", "crates/sioul-learn", "crates/sioul-manual"]
 # The window needs Qt's development files (docs/building.md); everything else builds without them.
 # sioul-learn (the spam filter's training) is for desktops: the phone never builds it.
-default-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-learn"]
+default-members = ["crates/sioul-core", "crates/sioul-cli", "crates/sioul-sync", "crates/sioul-learn", "crates/sioul-manual"]
 
 [workspace.package]
 version = "0.0.5"

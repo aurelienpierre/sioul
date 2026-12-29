@@ -373,7 +373,6 @@ Item {
             const setup = createTemporaryObject(setupComponent, root, { part: "list" })
             tryVerify(() => setup.shown.people.length === 2)
             const seen = texts(setup, [])
-            verify(seen.indexOf("The same list on every device.") >= 0 && seen.indexOf("What reaches you is its row, above; the blocked never.") >= 0 && seen.indexOf("On a phone, their messages ring.") >= 0, seen)
             verify(seen.indexOf("Alice") >= 0, seen)
             verify(seen.indexOf("+33 1 99 00 12 34 · alice@example.org") >= 0, seen)
             verify(seen.indexOf("bob@example.org") >= 0, "a person without a name shows by their address")

@@ -40,12 +40,22 @@ Rectangle {
         anchors.margins: 8
         spacing: 6
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: question.sioul.text("standing-folder-ask")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: question.theme.text
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: question.sioul.text("standing-folder-ask-short")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: question.theme.text
+            }
+            ManualButton {
+                sioul: question.sioul
+                theme: question.theme
+                notes: [{ text: question.sioul.text("standing-folder-ask") }]
+            }
         }
         // One of its folders: a box of those that could hold usurped mail.
         RowLayout {

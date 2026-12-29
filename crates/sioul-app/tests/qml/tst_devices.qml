@@ -26,6 +26,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "manualnotes.js" as ManualNotes
 
 Item {
     id: root
@@ -447,7 +448,7 @@ Item {
             verify(showing(field))
             compare(field.text, "", "no name given yet")
             compare(field.placeholderText, "The phone (Moss)")
-            verify(shown(phone, "devices-rename-help") !== null)
+            verify(shown(phone, "devices-rename-help-short") !== null && ManualNotes.says(phone, "devices-rename-help"))
             field.text = "Pocket"
             button(phone, "ui-save").clicked()
             compare(mock.asked, ["say phone name Pocket"])
@@ -485,7 +486,7 @@ Item {
             verify(!showing(named(phone, "deviceNumberField")), "no field before the press")
             named(phone, "deviceNumberChange").clicked()
             const field = named(phone, "deviceNumberField")
-            verify(showing(field) && shown(phone, "devices-number-help") !== null)
+            verify(showing(field) && shown(phone, "devices-number-help-short") !== null && ManualNotes.says(phone, "devices-number-help"))
             compare(field.text, "", "none of yours yet: Android's is the placeholder")
             compare(field.placeholderText, "06 39 98 12 34")
             field.text = "01 99 00 12 34"
@@ -613,7 +614,7 @@ Item {
             button(card("laptop"), "share-device-forget").clicked()
             compare(mock.asked[1], "forget laptop")
             const phone = card("phone")
-            verify(shown(phone, "share-device-forget-now-help") !== null, "said first what forgetting it now changes")
+            verify(shown(phone, "share-device-forget-now-help-short") !== null && ManualNotes.says(phone, "share-device-forget-now-help"), "said first what forgetting it now changes")
             verify(button(phone, "share-device-forget") === null, "not silent a week")
             button(phone, "share-device-forget-now").clicked()
             compare(mock.asked[2], "forget phone")
@@ -686,7 +687,7 @@ Item {
             const matrix = named(tab, "deviceMatrix")
             verify(matrix !== null && showing(matrix), "one matrix under the devices")
             verify(walk(tab, i => i.objectName === "deviceCells", []).length === 0, "no lines in the cards of a wide window")
-            verify(shown(tab, "devices-grid-title") !== null && shown(tab, "devices-grid-help") !== null)
+            verify(shown(tab, "devices-grid-title") !== null && ManualNotes.says(tab, "devices-grid-help"))
             const cell = (id, time) => walk(matrix, i => i.objectName === "cell-" + id + "-" + time && showing(i), [])[0] || null
             const face = c => walk(c, i => i.objectName === "areaFilter", [])[0]
             compare(["work", "admin", "leisure", "meals", "sleep"].map(t => face(cell("desk", t)).text), ["Work", "Nothing", "Nothing", "Nothing", "Nothing"])

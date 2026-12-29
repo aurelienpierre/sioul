@@ -284,7 +284,7 @@ msgstr "**Retirer ce site** oublie aussi sa connexion sur cet appareil. Là où 
 #. item
 #: docs/guide/sites.md:88
 msgid "**In your browser, and why**: where the device's web view (Android's own engine for pages inside apps) is missing, older than version 120, or draws pages inside Sioul itself (where a page's crash would close Sioul), a site opens in your browser, as before, and its line says why. Settings ▸ Devices, this device's card, says the web view's version and what it cannot carry."
-msgstr "**Dans votre navigateur, et pourquoi** : là où la vue web de l’appareil (le moteur d’Android pour les pages dans les applications) manque, est antérieure à la version 120, ou dessine les pages dans Sioul lui-même (où le plantage d’une page fermerait Sioul), un site s’ouvre dans votre navigateur, comme avant, et sa ligne dit pourquoi. Réglages ▸ Appareils, la carte de cet appareil, dit la version de la vue web et ce qu’elle ne peut pas porter."
+msgstr "**Dans votre navigateur, et pourquoi** : là où la vue web de l’appareil (le moteur d’Android pour les pages dans les applications) manque, est antérieure à la version 120, ou dessine les pages dans Sioul lui-même (où le plantage d’une page fermerait Sioul), un site s’ouvre dans votre navigateur, comme avant, et sa ligne dit pourquoi. Paramètres ▸ Appareils, la carte de cet appareil, dit la version de la vue web et ce qu’elle ne peut pas porter."
 
 #. paragraph
 #: docs/guide/sites.md:90
@@ -468,8 +468,8 @@ msgstr "Un écran plus large que sRGB, comme en ont beaucoup d’ordinateurs por
 
 #. item
 #: docs/guide/sites.md:150
-msgid "**Colours for this screen**, in this page's ⚙ (under the list of sites, after **Usual sites**): on unless you turn it off. On Linux with X11, Sioul converts sites to the profile your desktop publishes for each screen (with colord, `xiccd` or KDE's colour service), and follows a window moving to another screen. Under Wayland and on macOS, your desktop adapts colours itself, and Sioul leaves it to it, so that nothing is converted twice. The sentence under the setting says which."
-msgstr "**Couleurs adaptées à l’écran**, dans le ⚙ de cette page (sous la liste des sites, après **Sites courants**) : activé tant que vous ne le désactivez pas. Sous Linux avec X11, Sioul convertit les sites vers le profil que votre bureau publie pour chaque écran (avec colord, `xiccd` ou le service de couleurs de KDE), et suit une fenêtre qui passe sur un autre écran. Sous Wayland et sous macOS, votre bureau adapte lui-même les couleurs, et Sioul le laisse faire, pour que rien ne soit converti deux fois. La phrase sous le réglage dit lequel."
+msgid "**Colours for this screen**, in this page's ⚙ (under the list of sites, after **Usual sites**): on unless you turn it off. On Linux with X11, Sioul converts sites to the profile your desktop publishes for each screen (with colord, `xiccd` or KDE's colour service), and follows a window moving to another screen. Under Wayland and on macOS, your desktop adapts colours itself, and Sioul leaves it to it, so that nothing is converted twice. The setting says which."
+msgstr "**Couleurs adaptées à l’écran**, dans le ⚙ de cette page (sous la liste des sites, après **Sites courants**) : activé tant que vous ne le désactivez pas. Sous Linux avec X11, Sioul convertit les sites vers le profil que votre bureau publie pour chaque écran (avec colord, `xiccd` ou le service de couleurs de KDE), et suit une fenêtre qui passe sur un autre écran. Sous Wayland et sous macOS, votre bureau adapte lui-même les couleurs, et Sioul le laisse faire, pour que rien ne soit converti deux fois. Le réglage dit lequel."
 
 #. item
 #: docs/guide/sites.md:151

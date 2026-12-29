@@ -40,6 +40,11 @@ name = "pdf"
 path = "tests/pdf.rs"
 harness = false
 
+[features]
+# To try the window by hand, never in a release (tools/try-window.sh): its QML
+# read from the folder SIOUL_QML names, so that a change to a page needs no build.
+qml-from-folder = []
+
 [dependencies]
 sioul-core = { path = "../sioul-core" }
 sioul-sync = { path = "../sioul-sync" }
@@ -56,6 +61,8 @@ zeroize = "1"
 # The spam filter's and the topics' training ("Train here" and "Train now" in
 # the mail settings): every device trains its own, phones included.
 sioul-learn = { path = "../sioul-learn" }
+# The guide, built in: the window's manual (manual.rs), the same text as `sioul docs`.
+sioul-manual = { path = "../sioul-manual" }
 
 # colour: Little CMS reads the screen's colour profile for the sites' colours
 # (colour.rs, docs/colour.md). Linux only, where Sioul converts (on X11); its

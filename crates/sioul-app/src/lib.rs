@@ -225,6 +225,7 @@ mod leave;
 mod letters;
 mod writing;
 mod livesound;
+mod manual;
 mod map;
 // Microsoft's mail signed in on Microsoft's page (docs/microsoft.md).
 mod outlook;
@@ -561,6 +562,12 @@ pub(crate) static ASIDE_FOLDER: std::sync::Mutex<String> = std::sync::Mutex::new
 /// refused the store's new key), said once on this device by the window
 /// (`store-not-sealed`); empty when nothing failed.
 pub(crate) static NOT_SEALED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// The `qml-from-folder` feature (cpp/style.cpp), its mark kept in the binary for the shipping check to find.
+#[cfg(feature = "qml-from-folder")]
+fn qml_from_folder() -> bool {
+    !std::hint::black_box("SIOUL_TEST_BUILD_QML_FROM_FOLDER: this build reads its pages from a folder").is_empty()
+}
 
 /// The screen before the window, as a process of its own (`sioul-app
 /// --store-gate [--first]`): its window until the store is open (0) or it is
@@ -919,6 +926,10 @@ pub fn run() -> i32 {
     let hours_ahead = hours.clone();
     crate::spawn_named("sioul-app", move || read_ahead(&hours_ahead));
     crash::step("window");
+    #[cfg(feature = "qml-from-folder")]
+    if qml_from_folder() {
+        eprintln!("sioul: a trial's build: its pages read from {}", std::env::var("SIOUL_QML").unwrap_or_else(|_| "the program (SIOUL_QML names no folder)".into()));
+    }
     let mut engine = QQmlApplicationEngine::new();
     // SAFETY: the engine exists and outlives the call, which gives it an interceptor that lives as long as the program.
     unsafe { sioul_style_overrides(engine.as_mut_ptr().cast()) };

@@ -41,6 +41,10 @@ ColumnLayout {
     property alias actions: actionsSlot.data
     // The page's ⚙ (SettingsButton.qml), last.
     property alias settings: settingsSlot.data
+    // The page's « ? », before its ⚙ (ManualButton.qml): the guide's section about it.
+    property string manual: ""
+    property string manualAbout: ""
+    property var notes: []
     // The period's navigation (Aujourd'hui ◂ ▸ and its name), first on the tools' line.
     property alias navigation: navigationSlot.data
     // The filters, in the paradigm's order (FilterDrop.qml, "Plus de critères…").
@@ -426,6 +430,18 @@ ColumnLayout {
             Accessible.name: head.sioul.text("view-more-actions")
             onClicked: head.openMore(moreButton)
         }
+        ManualButton {
+            id: manualButton
+
+            anchors.verticalCenter: parent.verticalCenter
+            // On a phone the window's bar holds it (main.qml).
+            visible: manualButton.explains && !head.theme.compact
+            sioul: head.sioul
+            theme: head.theme
+            about: head.manualAbout
+            place: head.manual
+            notes: head.notes
+        }
         Row {
             id: settingsSlot
 
@@ -581,7 +597,7 @@ ColumnLayout {
         add(head.offersShowAll ? showAllButton.implicitWidth : 0)
         if (!head.hasTabs) {
             // As they show unfolded: ⋮ only where it has something to offer.
-            for (const one of [actionsSlot, head.moreActions.length > 0 || head.selectable ? moreButton : null, settingsSlot])
+            for (const one of [actionsSlot, head.moreActions.length > 0 || head.selectable ? moreButton : null, manualButton.visible ? manualButton : null, settingsSlot])
                 add(one ? one.implicitWidth : 0)
         }
         head.naturalWidth = width + Math.max(0, parts - 1) * head.theme.labelGap
@@ -595,7 +611,7 @@ ColumnLayout {
 
     Component.onCompleted: {
         head.fit(toolsRow.children)
-        head.fit([moreButton])
+        head.fit([moreButton, manualButton])
         head.fit(navigationSlot.children)
         head.fit(filtersBox.children)
         head.fit(sortBox.children)

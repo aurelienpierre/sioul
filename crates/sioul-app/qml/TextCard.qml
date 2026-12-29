@@ -25,6 +25,7 @@ CardFrame {
     id: card
 
     objectName: "textCard"
+    manual: "texts#what-you-see"
 
     required property var window
     // The text's address, `sioul:text/<fingerprint>`.

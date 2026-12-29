@@ -24,6 +24,14 @@ ColumnLayout {
     property string title: ""
     // An icon before the heading, by its freedesktop name (a card's: the password manager's); none by default.
     property string iconName: ""
+    // Its « ? » (ManualButton.qml, docs/manual.md): the guide's section about it, and what is said
+    // of its controls; none without a backend to say them.
+    property var sioul: null
+    property string manual: ""
+    property var notes: []
+    readonly property bool explains: section.sioul !== null && (section.manual !== "" || (section.notes || []).length > 0)
+    // Holding nothing to see (a group whose sentences its « ? » says): its heading alone.
+    property bool headingOnly: false
     // What the frame holds, in a column.
     default property alias content: body.data
     // The column inside the frame, for its spacing.
@@ -35,7 +43,7 @@ ColumnLayout {
     spacing: section.theme.labelGap
 
     RowLayout {
-        visible: section.title !== ""
+        visible: section.title !== "" || section.explains
         Layout.fillWidth: true
         spacing: 8
 
@@ -60,10 +68,26 @@ ColumnLayout {
             Accessible.role: Accessible.Heading
             Accessible.name: section.title
         }
+        Loader {
+            active: section.explains
+            visible: active
+            Layout.alignment: Qt.AlignVCenter
+
+            sourceComponent: Component {
+                ManualButton {
+                    sioul: section.sioul
+                    theme: section.theme
+                    about: section.title
+                    place: section.manual
+                    notes: section.notes
+                }
+            }
+        }
     }
     Pane {
         id: frame
 
+        visible: !section.headingOnly
         Layout.fillWidth: true
         padding: section.framed ? section.theme.cardPadding : 0
 

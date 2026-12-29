@@ -127,12 +127,12 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
 
 **Work and school Microsoft accounts** are kept from agents whatever their projects, until you open them (**Settings ▸ AI agents**, **Work and school Microsoft accounts**, shown once you have one): Microsoft's terms let the organisation, not you alone, allow its mail to be used beyond syncing. Open them only if your organisation allows it.
 
-**The protections** are switches of their own, each said in a sentence on the page:
+**The protections** are switches of their own, explained by the **?** of their heading:
 - **One-time codes and passwords**: masked until you turn it on. Off, an agent sees `[code hidden]` where a code was, and a message that gives a password reaches it without its words.
 - **Account, card and social security numbers, and sign-in links**: masked until you turn it on. Off, an agent sees the last four characters of an account or a card, no social security number, and `[link hidden]` for a link that signs in, resets a password or confirms an address.
 - **Delete mail from the trash for good**: off until you turn it on. A message an agent puts in the trash stays there until you empty it.
 - **Calls**: their own switch, apart from your texts; until you set it, it follows the texts' row.
-- **Your own health**: your medicines, prescriptions, meals, naps and nights, the pharmacy and renewal errands Health makes, and your health papers. Open, an agent reads them with its `health` tool, as tasks and in the agenda; closed, they are left out and counted, never named. Until you set it, it follows **What you have not set yet**. Your doses are never given. If your list of people could not be read on this device, your health stays kept, and the switch's help says what brings the list back.
+- **Your own health**: your medicines, prescriptions, meals, naps and nights, the pharmacy and renewal errands Health makes, and your health papers. Open, an agent reads them with its `health` tool, as tasks and in the agenda; closed, they are left out and counted, never named. Until you set it, it follows **What you have not set yet**. Your doses are never given. If your list of people could not be read on this device, your health stays kept, and the line under the switch says what brings the list back.
 
 **The special permissions** are switches too, each off until you turn it on:
 - **Turn rules on**: an agent may turn on a rule when you ask, one of Sioul's own, one it wrote or one of yours, each said in the window with **Undo**. Off, it writes its rules turned off and you turn them on in the Rules page.
@@ -224,7 +224,7 @@ An agent can also look after your own spam filter, as you would from the termina
 
 Agents and scripts can also use the command line, as you can: `sioul tasks now`, `sioul tasks list`, `sioul links`, `sioul notes`, and more (`sioul --help`, in your session's language when Sioul has it, or with `--language fr`).
 
-An agent without MCP reads Sioul's documentation with `sioul docs`, offline, a piece at a time: `sioul docs` prints the index of pages, `sioul docs guide/settings` one page, `sioul docs guide/settings --section "In short"` one section of it, and `sioul docs --search do not disturb` the pages about a few words (`--lang fr` for the French pages). Each answer is plain Markdown of at most 30 KB; a longer page says which sections are left to ask for. An address that does not exist is said, with the closest ones. The same pages are on the website as Markdown files, listed in [/ai/llms.txt](https://sioul.aurelienpierre.com/ai/llms.txt).
+An agent without MCP reads Sioul's documentation with `sioul docs`, offline, a piece at a time: `sioul docs` prints the index of pages, `sioul docs guide/settings` one page, `sioul docs guide/settings --section "In short"` one section of it, `sioul docs --place settings#hours` the section that the window's **?** opens there (`sioul docs --places` lists them), and `sioul docs --search do not disturb` the pages about a few words (`--lang fr` for the French pages). Each answer is plain Markdown of at most 30 KB; a longer page says which sections are left to ask for. An address that does not exist is said, with the closest ones. The same pages are on the website as Markdown files, listed in [/ai/llms.txt](https://sioul.aurelienpierre.com/ai/llms.txt).
 
 `sioul tasks import plan.toml` takes a plan written as a file: tasks with their steps and what they wait for, the contacts of the offices involved, and drafts, which stay in Sioul and are never sent. Importing again updates what the file made, instead of adding it twice; `--dry-run` says what would change. The file's format: [Tasks, "Importing"](../dev/tasks.md#importing).
 

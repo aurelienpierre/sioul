@@ -559,13 +559,23 @@ ColumnLayout {
         Layout.topMargin: 10
         spacing: 4
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: filters.sioul.text("filter-ui-run-help")
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            lineHeight: 1.25
-            color: filters.theme.muted
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: filters.sioul.text("filter-ui-run-help-short")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                lineHeight: 1.25
+                color: filters.theme.muted
+            }
+            ManualButton {
+                sioul: filters.sioul
+                theme: filters.theme
+                notes: [{ text: filters.sioul.text("filter-ui-run-help") }]
+            }
         }
         Button {
             implicitWidth: implicitContentWidth + leftPadding + rightPadding

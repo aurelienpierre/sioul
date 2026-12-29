@@ -4,6 +4,7 @@
 # dialog's id ("-" when it has none), why. An entry that names a dialog on the frame now, or none
 # at all, fails the test: this list only shrinks.
 
+CareFolderAsk.qml | ask | a question whose three answers are its body, each with where the invoices go, and ✕ in its head (DialogHead): no act left for a foot
 DoseTaken.qml | dialog | the doses' code is frozen until the dose sync is redesigned
 LetterEditor.qml | editor | the letter's editor, a whole window: its head holds its title and its acts on as many lines as the width takes, and it has no foot
 MedicineDialog.qml | form | a dose dialog: the doses' code is frozen until the dose sync is redesigned

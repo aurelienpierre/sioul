@@ -37,6 +37,8 @@ ColumnLayout {
     property var settingsAbout: null
     // Said under the title (Android: where sites open, and what they cannot do there).
     property string note: ""
+    // The whole of it, behind its « ? ».
+    property string noteMore: ""
     // The ⚙, made on a computer alone (Android's page has none: review C2).
     readonly property var settingsButton: sitesSettings.item
     property alias presetsMenu: presetsMenu
@@ -168,14 +170,25 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    RowLayout {
         visible: list.note !== "" && !list.narrow
         Layout.fillWidth: true
-        text: list.note
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        color: list.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: list.note
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: list.theme.muted
+        }
+        ManualButton {
+            sioul: list.sioul
+            theme: list.theme
+            about: list.sioul.text("ui-sites")
+            notes: list.noteMore !== "" ? [{ text: list.noteMore }] : []
+        }
     }
     // The filters at work, in words, and a way out of them.
     RowLayout {
@@ -207,12 +220,22 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    RowLayout {
         visible: list.sites.length === 0 && !list.narrow
         Layout.fillWidth: true
-        text: list.sioul.text("site-none")
-        wrapMode: Text.Wrap
-        color: list.theme.muted
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            text: list.sioul.text("site-none-short")
+            wrapMode: Text.Wrap
+            color: list.theme.muted
+        }
+        ManualButton {
+            sioul: list.sioul
+            theme: list.theme
+            notes: [{ text: list.sioul.text("site-none") }]
+        }
     }
     // Many sites scroll; sorted by type, each type says its name once.
     ScrollView {
@@ -335,6 +358,13 @@ ColumnLayout {
                     color: list.theme.text
                 }
             }
+        }
+        ManualButton {
+            visible: list.settings && !list.narrow && !list.theme.compact
+            sioul: list.sioul
+            theme: list.theme
+            about: list.sioul.text("ui-sites")
+            place: "sites#in-short"
         }
         Loader {
             id: sitesSettings

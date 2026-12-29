@@ -179,13 +179,23 @@ LineButton {
                     onClicked: applet.play(recording.modelData.url, recording.modelData.title)
                 }
             }
-            Label {
+            RowLayout {
                 visible: applet.calm.length === 0
                 Layout.fillWidth: true
-                text: applet.sioul.text("sounds-calm-none")
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: applet.theme.muted
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: applet.sioul.text("sounds-calm-none-short")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: applet.theme.muted
+                }
+                ManualButton {
+                    sioul: applet.sioul
+                    theme: applet.theme
+                    notes: [{ text: applet.sioul.text("sounds-calm-none") }]
+                }
             }
             RowLayout {
                 Layout.topMargin: 6

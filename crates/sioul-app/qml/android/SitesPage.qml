@@ -123,7 +123,8 @@ Item {
             sioul: page.sioul
             theme: page.theme
             sites: page.sites
-            note: page.sioul.text("site-android")
+            note: page.sioul.text("site-android-short")
+            noteMore: page.sioul.text("site-android")
             onChosen: id => page.open(id)
             onMenuAsked: id => {
                 page.menuId = id

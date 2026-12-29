@@ -6,7 +6,7 @@
 // (sioul-sync's device_table, the same rows `sioul devices` prints). Each
 // card shows four things, nothing else: its name (and "This device"), what
 // it is, how it is now (in use, or when it was last opened), and what it is
-// for (three switches, nothing ticked being everything); on this phone, one
+// for (four switches, nothing ticked being everything); on this phone, one
 // line more while Android has not given an access, with its door. The rest
 // is one step away, under the card's Details (Fold.qml), closed until
 // opened at every width, and left as it was on this device (`viewFlag`,
@@ -380,22 +380,13 @@ ColumnLayout {
         }
     }
 
-    Label {
+    ManualHeading {
         Layout.topMargin: 12
-        Layout.fillWidth: true
+        sioul: tab.sioul
+        theme: tab.theme
         text: tab.sioul.text("devices-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        color: tab.theme.accent
-    }
-    Label {
-        Layout.fillWidth: true
-        text: tab.sioul.text("devices-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        lineHeight: 1.25
-        color: tab.theme.muted
+        manual: "settings#devices"
+        notes: [{ text: tab.sioul.text("devices-help") }]
     }
     Label {
         visible: tab.problem !== ""
@@ -584,7 +575,7 @@ ColumnLayout {
                             color: tab.theme.muted
                         }
                     }
-                    // What it is for: three switches; nothing ticked, everything comes here.
+                    // What it is for: four switches; nothing ticked, everything comes here.
                     Field {
                         host: tab
                         column: 3
@@ -706,12 +697,22 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 4
 
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: tab.sioul.text("devices-rename-help")
-                                        wrapMode: Text.Wrap
-                                        font.pixelSize: 13
-                                        color: tab.theme.muted
+                                        spacing: 4
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: tab.sioul.text("devices-rename-help-short")
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 13
+                                            color: tab.theme.muted
+                                        }
+                                        ManualButton {
+                                            sioul: tab.sioul
+                                            theme: tab.theme
+                                            notes: [{ text: tab.sioul.text("devices-rename-help") }]
+                                        }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -913,12 +914,22 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 4
 
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: tab.sioul.text("devices-number-help")
-                                        wrapMode: Text.Wrap
-                                        font.pixelSize: 13
-                                        color: tab.theme.muted
+                                        spacing: 4
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: tab.sioul.text("devices-number-help-short")
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 13
+                                            color: tab.theme.muted
+                                        }
+                                        ManualButton {
+                                            sioul: tab.sioul
+                                            theme: tab.theme
+                                            notes: [{ text: tab.sioul.text("devices-number-help") }]
+                                        }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -1028,13 +1039,23 @@ ColumnLayout {
 
                                 // Last, what can be done about another device. A phone silent a day, on a
                                 // computer: forgotten now, said first what it changes.
-                                Label {
+                                RowLayout {
                                     visible: device.row.forget_now === true
                                     Layout.fillWidth: true
-                                    text: tab.sioul.text("share-device-forget-now-help")
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 13
-                                    color: tab.theme.muted
+                                    spacing: 4
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: tab.sioul.text("share-device-forget-now-help-short")
+                                        wrapMode: Text.Wrap
+                                        font.pixelSize: 13
+                                        color: tab.theme.muted
+                                    }
+                                    ManualButton {
+                                        sioul: tab.sioul
+                                        theme: tab.theme
+                                        notes: [{ text: tab.sioul.text("share-device-forget-now-help") }]
+                                    }
                                 }
                                 Flow {
                                     visible: device.row.here !== true
@@ -1093,24 +1114,13 @@ ColumnLayout {
     }
 
     // What comes forward, and when: the grid, devices by times.
-    Label {
+    ManualHeading {
         visible: tab.grid.times.length > 0
         Layout.topMargin: 16
-        Layout.fillWidth: true
+        sioul: tab.sioul
+        theme: tab.theme
         text: tab.sioul.text("devices-grid-title")
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        color: tab.theme.accent
-    }
-    Label {
-        visible: tab.grid.times.length > 0
-        Layout.fillWidth: true
-        text: tab.sioul.text("devices-grid-help")
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        lineHeight: 1.25
-        color: tab.theme.muted
+        notes: [{ text: tab.sioul.text("devices-grid-help") }]
     }
     Loader {
         active: tab.wide && tab.grid.times.length > 0

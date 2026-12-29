@@ -248,12 +248,12 @@ pub fn set_name(path: &Path, id: &str, name: &str) -> Result<(), String> {
 }
 
 /// What the device `id` is for, written into the configuration in place:
-/// "work", "admin", "leisure", joined by "+"; "" takes it out (everything
+/// "work", "admin", "household", "leisure", joined by "+"; "" takes it out (everything
 /// again). Words that name no area are refused, nothing written.
 pub fn set_area(path: &Path, id: &str, area: &str) -> Result<(), String> {
     let area = match area.trim() {
         "" => None,
-        said => Some(Area::parse(said).ok_or_else(|| format!("{said}: work, admin, leisure, joined by +"))?.id()),
+        said => Some(Area::parse(said).ok_or_else(|| format!("{said}: work, admin, household, leisure, joined by +"))?.id()),
     };
     set(path, id, "area", area)
 }
