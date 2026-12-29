@@ -212,6 +212,9 @@ filler = [
     "via", "les", "des", "une", "pour", "par", "sur", "aux", "avec", "dans", "est", "pas", "que", "qui", "vos", "votre",
     "nos", "notre", "son", "ses", "leur", "chez", "sans", "entre", "prlv", "sepa", "vir", "virement", "prelevement",
     "paiement", "carte", "achat", "retrait", "debit", "credit", "ref", "reference", "rum", "ics",
+    # What banks write on every line of a kind (a card's mask is left out by the code itself).
+    "numero", "facture", "dab", "inst", "instantane", "emis", "recu", "web", "eur", "euro", "euros", "cheque", "visa",
+    "mastercard",
 ]
 # Statuses of rows left out: pending, refused, cancelled.
 skipped = ["en attente", "refuse", "annule", "echoue"]

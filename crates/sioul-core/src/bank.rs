@@ -692,7 +692,9 @@ pub struct Taken {
 const SAME_LINE_DAYS: i32 = 1;
 /// Days apart at most for two sources' lines whose labels share a word that
 /// names something (`words`, the bank's filler left out): a card payment
-/// booked days after it was made (review of the money R-MONEY-4).
+/// booked days after it was made (review of the money R-MONEY-4). Beyond
+/// `SAME_LINE_DAYS`, each must also be the only line of that amount on its
+/// side within these days (R103e-9).
 const SAME_LINE_DAYS_NAMED: i32 = 4;
 
 impl Bank {
@@ -856,10 +858,13 @@ impl Bank {
                 categories.extend(category.map(|c| (key, c)));
                 continue;
             }
-            // 2. Another source's line for the same days, of the same amount: the same day; up to
-            // four days apart when their labels share a word that names something; one day apart
-            // when each is the only line of that amount on its side. A withdrawal and a transfer of
-            // one amount a day apart, sharing no word, stay two (R-MONEY-4).
+            // 2. Another source's line for the same days, of the same amount: the same day; one day
+            // apart when their labels share a word that names something, or when each is the only
+            // line of that amount on its side; two to four days apart (a card payment booked days
+            // after it was made) only when their labels share such a word AND each is the only
+            // line of that amount on its side within those days, so that a purchase repeated at
+            // one price (bread, a ticket) is never merged into another day's. A withdrawal and a
+            // transfer of one amount a day apart, sharing no word, stay two (R-MONEY-4, R103e-9).
             let inside = other_span.is_some_and(|(first, last)| m.date >= first.checked_sub(SAME_LINE_DAYS_NAMED.days()).unwrap_or(first) && m.date <= last.checked_add(SAME_LINE_DAYS_NAMED.days()).unwrap_or(last));
             if origin != FROM_MAIL && inside {
                 let theirs = words(filler, &m.label);
@@ -869,16 +874,23 @@ impl Bank {
                     let mark = self.mark_of(old);
                     ours(&old.account) && mark.origin != origin && mark.origin != FROM_MAIL && old.amount == m.amount
                 };
-                // Each the only line of that amount on its side, a day apart at most.
-                let alone = |old: &Movement| {
-                    self.movements.iter().filter(|o| other_side(*o) && apart(*o) <= SAME_LINE_DAYS).count() == 1
-                        && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= SAME_LINE_DAYS).count() == 1
+                // A line of the other side still free: not paired already, now or at an earlier fetch.
+                let free = |at: usize, old: &Movement| other_side(old) && !paired_now.contains(&at) && self.mark_of(old).aliases.is_empty();
+                // A line of this statement known already by its id, or as an alias of one.
+                let known = |n: &Movement| !n.id.is_empty() && self.movements.iter().any(|old| ours(&old.account) && (old.id == n.id || self.marks.get(&(old.account.clone(), old.id.clone())).is_some_and(|k| k.aliases.contains(&n.id))));
+                // Each the only line of that amount on its side within `within` days, of those still to pair.
+                let alone = |old: &Movement, within: i32| {
+                    self.movements.iter().enumerate().filter(|(at, o)| apart(*o) <= within && free(*at, *o)).count() == 1
+                        && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= within && !known(*n)).count() == 1
                 };
                 let best = (0..self.movements.len())
                     .filter(|&at| {
                         let old = &self.movements[at];
                         let days = apart(old);
-                        other_side(old) && !paired_now.contains(&at) && self.mark_of(old).aliases.is_empty() && (days == 0 || (days <= SAME_LINE_DAYS_NAMED && shared(&old.label) > 0) || (days <= SAME_LINE_DAYS && alone(old)))
+                        free(at, old)
+                            && (days == 0
+                                || (days <= SAME_LINE_DAYS && (shared(&old.label) > 0 || alone(old, SAME_LINE_DAYS)))
+                                || (days <= SAME_LINE_DAYS_NAMED && shared(&old.label) > 0 && alone(old, SAME_LINE_DAYS_NAMED)))
                     })
                     .max_by_key(|&at| (shared(&self.movements[at].label), std::cmp::Reverse(apart(&self.movements[at])), std::cmp::Reverse(at)));
                 if let Some(at) = best {
@@ -1084,9 +1096,16 @@ pub(crate) fn words(filler: &[String], text: &str) -> Vec<String> {
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect::<String>()
         .split_whitespace()
-        .filter(|w| w.len() >= 3 && !w.chars().all(|c| c.is_ascii_digit()) && !filler.iter().any(|f| crate::words::folds_to(f, w)))
+        .filter(|w| w.len() >= 3 && !w.chars().all(|c| c.is_ascii_digit()) && !card_mask(w) && !filler.iter().any(|f| crate::words::folds_to(f, w)))
         .map(str::to_string)
         .collect()
+}
+
+/// A card's number as banks mask it in a label ("X1234", "XXXX1234",
+/// "4970XXXXXXXX1234"), folded: only x and digits, at least one of each.
+/// Every line of one card carries it: it names no shop (R103e-9).
+fn card_mask(word: &str) -> bool {
+    word.chars().all(|c| c == 'x' || c.is_ascii_digit()) && word.contains('x') && word.chars().any(|c| c.is_ascii_digit())
 }
 
 /// Whether a movement stands for a payment expected on `date`: a word of the
@@ -1130,6 +1149,11 @@ mod tests {
         assert_eq!(choir, vec!["choir".to_string(), "year".to_string(), "fee".to_string()]);
         assert!(!words("CB BAKERY OF THE PORT").iter().any(|w| choir.contains(w)));
         assert_eq!(words("PRLV SEPA EDF 4417"), vec!["edf".to_string()]);
+        // The banks' boilerplate and a card's mask name nothing either (R103e-9).
+        assert!(words("PAIEMENT PAR CARTE X1234 FACTURE NUMERO 4417 RETRAIT DAB VIR INST INSTANTANE EMIS RECU EUR").is_empty(), "{:?}", words("PAIEMENT PAR CARTE X1234 FACTURE NUMERO 4417 RETRAIT DAB VIR INST INSTANTANE EMIS RECU EUR"));
+        assert!(words("CARD XXXX1234 4970XXXXXXXX1234 POS VISA CONTACTLESS ATM WITHDRAWAL INSTANT TRANSACTION NUMBER").is_empty());
+        assert_eq!(words("CB X9876 BAKERY EXAMPLE"), vec!["bakery".to_string(), "example".to_string()], "a shop's own words stay");
+        assert_eq!(words("XYLOPHONE SHOP"), vec!["xylophone".to_string(), "shop".to_string()], "a word that is no mask");
     }
 
     fn day(text: &str) -> Date {
@@ -1422,6 +1446,31 @@ mod tests {
         let taken = bank.take(&feed, FROM_FEED, &|_| false, &filler());
         assert_eq!((taken.paired, taken.new.clone()), (1, vec![("main".to_string(), "F2".to_string())]), "the café shares only « CARTE » with the bakery");
         assert_eq!(bank.marks.get(&("main".into(), "E1".into())).map(|m| m.aliases.clone()), Some(vec!["F1".to_string()]));
+    }
+
+    /// Two to four days apart, a shared word is not enough (R103e-9): a
+    /// purchase repeated at one price (the bakery's bread) stays a line of
+    /// its own when the other side holds another such line in those days;
+    /// a card's mask shared by every line of one card names no shop.
+    #[test]
+    fn a_purchase_repeated_at_one_price_is_never_merged_into_another_day_s() {
+        let mut bank = Bank::default();
+        bank.import(&Statement {
+            account: "main".into(),
+            movements: vec![line("", "E1", "2026-12-15", -110, "CARTE X1234 15/12 BAKERY EXAMPLE"), line("", "E2", "2026-12-16", -110, "CARTE X1234 16/12 BAKERY EXAMPLE")],
+            ..Statement::default()
+        });
+        // The feed starts on the export's last day: Wednesday's bread, and Friday's, which the export cannot hold.
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-16", -110, "CB BAKERY EXAMPLE"), line("", "F2", "2026-12-18", -110, "CB BAKERY EXAMPLE")], ..Statement::default() };
+        let taken = bank.take(&feed, FROM_FEED, &|_| false, &filler());
+        assert_eq!((taken.paired, taken.new.clone()), (1, vec![("main".to_string(), "F2".to_string())]), "Friday's bread is a line of its own");
+        assert_eq!(bank.marks.get(&("main".into(), "E2".into())).map(|m| m.aliases.clone()), Some(vec!["F1".to_string()]));
+        assert_eq!(bank.marks.get(&("main".into(), "E1".into())).map(|m| m.aliases.clone()).unwrap_or_default(), Vec::<String>::new(), "Tuesday's untouched");
+        // Two card lines of one amount three days apart that share only the card's mask: two lines.
+        let mut bank = Bank::default();
+        bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-15", -2398, "CARTE X1234 15/12 BOOKSHOP")], ..Statement::default() });
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-18", -2398, "CB X1234 PHARMACY")], ..Statement::default() };
+        assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).paired, 0);
     }
 
     /// Two lines of one amount a day apart that share no word stay two (a

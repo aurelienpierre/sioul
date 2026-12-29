@@ -194,6 +194,9 @@ filler = [
     "the", "and", "for", "from", "with", "your", "our", "you", "its", "this", "that", "are", "was", "not", "but", "all",
     "any", "per", "via", "off", "out", "sepa", "payment", "transfer", "card", "purchase", "debit", "credit", "ref",
     "reference", "mandate",
+    # What banks write on every line of a kind (a card's mask is left out by the code itself).
+    "number", "invoice", "pos", "atm", "withdrawal", "instant", "received", "sent", "transaction", "visa", "mastercard",
+    "contactless", "eur", "gbp", "usd",
 ]
 # Statuses of rows left out: pending, refused, cancelled.
 skipped = ["pending", "denied", "cancel", "reversed", "failed", "reverted", "declined"]
