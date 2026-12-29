@@ -2001,7 +2001,7 @@ mod tests {
         assert!(sent.len() == 1 && sent[0].to[0].contains("bob@example.net") && lines == [say("invite-sent", &[("who", "Bob".into())])], "{lines:?} {sent:?}");
         let ics = sent[0].calendar.clone().unwrap();
         assert_eq!(sioul_core::organizer::top_sequence(&ics), sioul_core::organizer::top_sequence(&marked), "the version with Bob left to you");
-        assert!(ics.contains(&format!("DTSTAMP:{}", utc(now + 120))), "stamped when it leaves, after the mark's write: {ics}");
+        assert!(ics.contains(&format!("DTSTAMP:{}", utc(now + 120 + crate::outbox::AHEAD))), "stamped when it leaves, a minute ahead, after the mark's write: {ics}");
         assert!(drafts_of_uid("served-word-1").is_empty() && pass("served-word-1", now + 180, None).1.is_empty(), "never twice");
         // Cleo: her server spoke of the others and said nothing of her: never sent by silence.
         let marks = vdir::state_path(&calendar.account, Kind::Calendars, &calendar.id);

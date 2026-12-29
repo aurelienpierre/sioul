@@ -65,6 +65,11 @@ pub(crate) const DELAY: i64 = 12;
 pub(crate) const SERVER_WAIT: i64 = 10 * 60;
 /// Seconds before a message its account refused is tried again.
 const RETRY: i64 = 120;
+/// Seconds a message leaving is stamped ahead of this device's clock: a
+/// device running a little behind its server never stamps it older than the
+/// server's own message of the same change (a CANCEL answering the mark), and
+/// the guests' programs keep the later one (SEQUENCE, then DTSTAMP).
+pub(crate) const AHEAD: i64 = 60;
 
 fn now() -> i64 {
     sioul_core::zone::now().timestamp().as_second()
@@ -308,11 +313,16 @@ fn stamp(at: i64) -> String {
     jiff::Timestamp::from_second(at).map(|t| t.strftime("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default()
 }
 
+/// The stamp of a message leaving at `now`: a minute ahead (`AHEAD`).
+fn leaving_stamp(now: i64) -> String {
+    stamp(now + AHEAD)
+}
+
 /// Each message of the outbox due (its Undo over) claimed (`<id>.sending`:
 /// from then on no Undo, status or pass takes it; `Draft::by_id` no longer
 /// finds it, so whoever looks counts it heard), then sent from the account
-/// that sends from its organizer's address, stamped when it leaves
-/// (`organizer::stamped`). A take-over's message (`after_sync`) leaves only
+/// that sends from its organizer's address, stamped when it leaves, a
+/// minute ahead (`leaving_stamp`, `organizer::stamped`). A take-over's message (`after_sync`) leaves only
 /// once the server's copy holds every one of its guests left to you; a copy
 /// that came back without the mark discards it and that write is watched
 /// again. Sent, it leaves the outbox. No such account, or one that cannot
@@ -366,7 +376,7 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nud
             continue;
         };
         draft.account = account.id.clone();
-        draft.calendar = draft.calendar.as_deref().map(|ics| organizer::stamped(ics, &stamp(now)));
+        draft.calendar = draft.calendar.as_deref().map(|ics| organizer::stamped(ics, &leaving_stamp(now)));
         match send(&account, &draft) {
             Ok(()) => {
                 finished(&draft.id);
@@ -673,4 +683,21 @@ pub(crate) fn send_now(path: &Path) -> Result<String, String> {
     }
     wake();
     Ok(say("invite-send-now-done", &[("who", to.iter().map(Guest::said).collect::<Vec<_>>().join(", "))]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A message leaves stamped a minute ahead of this device's clock, so
+    /// that a device a little behind its server never stamps it older than
+    /// the server's own CANCEL of the same change.
+    #[test]
+    fn a_message_is_stamped_a_minute_ahead() {
+        assert_eq!(AHEAD, 60);
+        assert_eq!(leaving_stamp(4_102_444_800), "21000101T000100Z");
+        assert_eq!(stamp(4_102_444_800), "21000101T000000Z");
+        let ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:ahead-1\r\nDTSTAMP:20991101T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert!(organizer::stamped(ics, &leaving_stamp(4_102_444_800)).contains("DTSTAMP:21000101T000100Z"));
+    }
 }
