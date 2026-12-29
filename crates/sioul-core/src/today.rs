@@ -12,7 +12,8 @@
 //! Chen, Meng & Nie, CSCW 2026, and energy accounting). "Not now" puts a step
 //! back until after the day's other steps (`later`); "Not today" puts it off
 //! until tomorrow with its stream (`aside`). A new day starts clean: nothing
-//! carries over.
+//! of yesterday counts (the dated leaves `said` and `watch` stay in the file
+//! as they were, ignored by their day).
 
 use crate::config::{PlanningSettings, state_dir};
 use std::collections::BTreeMap;
@@ -246,7 +247,11 @@ impl Today {
             let until = saved.until.into_iter().filter(|(_, u)| u.day == saved.date).collect();
             Today { read, until, ..saved }
         } else {
-            Today { date: today.to_string(), read, ..Today::default() }
+            // A new day forgets yesterday's choices, but keeps the dated leaves as the file holds
+            // them (review R103e-5): ignored by their day, they are never taken out, so that the
+            // day's first save here never removes the word another device wrote today before the
+            // sharing brought it (a removal travels as a change, with this save's time).
+            Today { date: today.to_string(), said: saved.said, watch: saved.watch, read, ..Today::default() }
         }
     }
 
@@ -277,14 +282,24 @@ impl Today {
         self.said = format!("{} {}", self.date, weather.word());
     }
 
-    /// The day's weather: the person's own word, else the weather the
-    /// morning's reading set (preset J.4), else clear. An older Sioul's tap
-    /// is the person's word too (`tapped`): of another weather than clear, or
-    /// later than the word said here, it stands.
+    /// The day's weather: the person's own word of today (`said`) first, the
+    /// last one said on any device; else an older Sioul's tap of another
+    /// weather than clear (`tapped`); else the weather the morning's reading
+    /// set (preset J.4); else clear. The word of today wins over the tap
+    /// because the sharing merges leaf by leaf: a tap of the weather a device
+    /// already held changes nothing in `weather`, only in `said` (review
+    /// R103e-5). Its cost, with devices of mixed versions only: an older
+    /// Sioul's tap made after a word said here the same day is not seen here.
     pub fn weather_now(&self) -> Weather {
+        if let Some(word) = self.said_today() {
+            return word;
+        }
+        if self.tapped != Weather::Clear {
+            return self.tapped;
+        }
         match self.watch_today() {
-            Some((Some(gave), true)) if self.set_by_reading() => gave,
-            _ => self.tapped,
+            Some((Some(gave), true)) => gave,
+            _ => Weather::Clear,
         }
     }
 
@@ -618,6 +633,53 @@ mod tests {
         let both = Today::load(&path, day);
         assert_eq!((both.weather_now(), both.reading_note(&tr)), (Weather::Clear, None));
         assert!(both.chosen_by_person() && both.weighed());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Yesterday's file holding a word and a reading (review R103e-5). The
+    /// phone taps Clear; the computer, started with yesterday's file before
+    /// the sharing brought the tap, weighs a reading of fog and saves: its
+    /// first save of the day keeps the leaves it did not change, so the tap
+    /// stands and the day is clear. Two taps on two devices end on the last
+    /// one, even when the first changed the tap every version reads and the
+    /// last did not.
+    #[test]
+    fn the_day_s_first_save_never_removes_another_device_s_word() {
+        let tr = crate::i18n::Translator::new("en");
+        let path = std::env::temp_dir().join(format!("sioul-today-first-save-{}.toml", std::process::id()));
+        let yesterday_file = |path: &Path| {
+            let _ = std::fs::remove_file(path);
+            let mut yesterday = Today::load(path, "2026-12-28".parse().unwrap());
+            assert!(yesterday.lighten(Some(Weather::Fog), true));
+            yesterday.save(path).unwrap();
+            let mut yesterday = Today::load(path, "2026-12-28".parse().unwrap());
+            yesterday.choose(Weather::Clear);
+            yesterday.save(path).unwrap();
+            let text = std::fs::read_to_string(path).unwrap();
+            assert!(text.contains("2026-12-28 clear") && text.contains("2026-12-28 fog set"), "{text}");
+        };
+        let day: Date = "2026-12-29".parse().unwrap();
+        yesterday_file(&path);
+        let mut computer = Today::load(&path, day);
+        let mut phone = Today::load(&path, day);
+        phone.choose(Weather::Clear);
+        phone.save(&path).unwrap();
+        assert!(computer.lighten(Some(Weather::Fog), true), "the computer had not seen the tap");
+        computer.save(&path).unwrap();
+        let both = Today::load(&path, day);
+        assert_eq!((both.said.as_str(), both.watch.as_str()), ("2026-12-29 clear", "2026-12-29 fog set"), "each device's leaf kept");
+        assert_eq!((both.weather_now(), both.reading_note(&tr)), (Weather::Clear, None), "the day is the person's word");
+        // A taps Fog, then B, which had not seen it, taps Clear: the last word said wins.
+        yesterday_file(&path);
+        let mut a = Today::load(&path, day);
+        let mut b = Today::load(&path, day);
+        a.choose(Weather::Fog);
+        a.save(&path).unwrap();
+        b.choose(Weather::Clear);
+        b.save(&path).unwrap();
+        let both = Today::load(&path, day);
+        assert_eq!((both.tapped, both.said.as_str()), (Weather::Fog, "2026-12-29 clear"), "B's tap left the older key as it was");
+        assert_eq!(both.weather_now(), Weather::Clear);
         std::fs::remove_file(&path).unwrap();
     }
 
