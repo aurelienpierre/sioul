@@ -299,6 +299,17 @@ pub(crate) fn words(tr: &Translator) -> serde_json::Value {
     let mut args = sioul_core::i18n::args();
     args.set("name", "{name}");
     words.insert("from".into(), tr.text("site-screen-from", Some(&args)).into());
+    // A site that refuses the view, in a computer's words (docs/sites.md): the site's name, the
+    // answer, its status and the service that gave it filled by Java (SiteWeb.refusedLine).
+    let mut args = sioul_core::i18n::args();
+    args.set("site", "{site}");
+    args.set("answer", "{answer}");
+    words.insert("refused".into(), tr.text("site-refused", Some(&args)).into());
+    let mut args = sioul_core::i18n::args();
+    args.set("status", "{status}");
+    words.insert("answer".into(), tr.text("site-answer", Some(&args)).into());
+    args.set("service", "{service}");
+    words.insert("answer_by".into(), tr.text("site-answer-by", Some(&args)).into());
     words.into()
 }
 
@@ -548,6 +559,9 @@ mod tests {
         assert_eq!(words["place_choose"], "Un dossier que je choisis\u{2026}");
         assert_eq!(asked["places"], serde_json::json!(["downloads", "choose"]));
         assert!(words["from"].as_str().unwrap().contains("{name}") && words["from"].as_str().unwrap().starts_with("depuis"));
+        // A refused view: the computer's sentence, its marks for Java.
+        assert!(words["refused"].as_str().unwrap().contains("{site}") && words["refused"].as_str().unwrap().contains("{answer}") && words["refused"].as_str().unwrap().contains("refuse cette vue"));
+        assert!(words["answer"].as_str().unwrap().contains("{status}") && words["answer_by"].as_str().unwrap().contains("{service}"));
         assert_eq!(words["browser"], "Ouvrir dans le navigateur");
         assert_eq!((words["fill"].as_str(), words["choose_login"].as_str()), (Some("Remplir depuis Bitwarden"), Some("Choisir un identifiant\u{2026}")));
         assert!(words["fill_changed"].as_str().unwrap().contains("rien n\u{2019}a \u{e9}t\u{e9} rempli") && words["fill_https"].as_str().unwrap().contains("https"));

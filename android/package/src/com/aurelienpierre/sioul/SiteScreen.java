@@ -180,6 +180,8 @@ public final class SiteScreen extends Activity
     private long dialogGone;
     /** The page a refused navigation was said for: said once a page (review N5). */
     private String toldRefused;
+    /** The site's view refused by its protection service: said once a page (SiteWeb.Refusals). */
+    private final SiteWeb.Refusals refusals = new SiteWeb.Refusals();
     /** A file being fetched (SiteDownload), or null; its line under the bar. */
     private SiteDownload.Job fetching;
     private LinearLayout fetchRow;
@@ -1081,6 +1083,28 @@ public final class SiteScreen extends Activity
         public void onPageCommitVisible(WebView page, String url)
         {
             shownHost();
+        }
+
+        // A new page in the site's view: its refusals counted afresh (SiteWeb.Refusals).
+        @Override
+        public void onPageStarted(WebView page, String url, android.graphics.Bitmap icon)
+        {
+            if (page == view)
+                refusals.start();
+        }
+
+        // An answer of 400 or more, the page's or one of its own requests': a site its protection
+        // service refuses is said once a page, in a computer's words, the browser offered
+        // (docs/sites.md, "A site that refuses the view"). Only the status and the service's name
+        // are read; nothing of the request is kept or logged.
+        @Override
+        public void onReceivedHttpError(WebView page, WebResourceRequest request, WebResourceResponse response)
+        {
+            if (page != view || request == null || response == null)
+                return;
+            int status = response.getStatusCode();
+            if (refusals.heard(request.isForMainFrame(), status, android.os.SystemClock.elapsedRealtime()))
+                fetchSaid(SiteWeb.refusedLine(site, status, SiteWeb.serviceOf(response.getResponseHeaders())), true);
         }
 
         @Override

@@ -373,6 +373,33 @@ public final class SiteScreenCheck
         expect("an http page refused: encrypted pages only", SiteWeb.refusedWord("http://old.example.net/").equals("not_https") && SiteWeb.refusedWord("HTTP://old.example.net/").equals("not_https"));
         expect("another app's address refused: no other application", SiteWeb.refusedWord("intent://scan/#Intent;end").equals("no_app_link") && SiteWeb.refusedWord("market://details?id=x").equals("no_app_link") && SiteWeb.refusedWord(null).equals("no_app_link"));
 
+        // ------------------------------------------------ A site that refuses the view (docs/sites.md)
+        expect("403, 429 and 503 refuse the view; a missing page or a server's fault does not", SiteWeb.refuses(403) && SiteWeb.refuses(429) && SiteWeb.refuses(503) && !SiteWeb.refuses(404) && !SiteWeb.refuses(500) && !SiteWeb.refuses(200));
+        java.util.Map<String, String> answered = new java.util.HashMap<>();
+        answered.put("Server", "cloudflare");
+        expect("Cloudflare named by its server header", SiteWeb.serviceOf(answered).equals("Cloudflare"));
+        answered.clear();
+        answered.put("CF-Mitigated", "challenge");
+        expect("or by its challenge's mark", SiteWeb.serviceOf(answered).equals("Cloudflare"));
+        answered.clear();
+        answered.put("server", "nginx");
+        expect("another server left unnamed", SiteWeb.serviceOf(answered).isEmpty() && SiteWeb.serviceOf(null).isEmpty());
+        expect("the computer's sentence, the service named when known", SiteWeb.refusedLine(bank, 403, "Cloudflare").equals("My bank refuses this view (answer 403 from Cloudflare).") && SiteWeb.refusedLine(bank, 429, "").equals("My bank refuses this view (answer 429)."));
+        SiteWeb.Refusals refusals = new SiteWeb.Refusals();
+        expect("a page answered 403: said at once", refusals.heard(true, 403, 0));
+        expect("said once a page", !refusals.heard(true, 403, 1) && !refusals.heard(false, 403, 2));
+        refusals.start();
+        expect("a missing page is no refusal", !refusals.heard(true, 404, 0));
+        boolean early = false;
+        for (int i = 0; i < 4; i++)
+            early |= refusals.heard(false, 403, i * 1000);
+        expect("four of the page's requests refused are not enough", !early);
+        expect("those four past their ten seconds", !refusals.heard(false, 403, 15_000));
+        for (int i = 1; i < 4; i++)
+            early |= refusals.heard(false, 403, 15_000 + i * 500);
+        expect("four within ten seconds, still not enough", !early && !refusals.heard(false, 404, 17_000));
+        expect("the fifth within ten seconds marks the site", refusals.heard(false, 503, 17_500));
+
         // ------------------------------------------------ The web view's own engine (review V4)
         expect("the engine's version from its user agent", SiteWeb.engineOf("Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.179 Mobile Safari/537.36").equals("138"));
         expect("none said: nothing", SiteWeb.engineOf(null).isEmpty() && SiteWeb.engineOf("Mozilla/5.0 (Linux; Android 9)").isEmpty() && SiteWeb.engineOf("HeadlessChrome/120.0").isEmpty());
@@ -534,6 +561,11 @@ public final class SiteScreenCheck
         expect("Close this site always offered", dialogs.contains("dialog.setNeutralButton(site.word(\"close_site\"), (d, w) -> {") && dialogs.contains("finish();"));
         expect("the page's answer given exactly once", dialogs.contains("if (answered[0])") && dialogs.contains("shown.setOnDismissListener(d -> {\n            answer.accept(false);"));
         expect("a refused navigation said once a page, in its own words", body(screen, "public boolean shouldOverrideUrlLoading(", "        ").contains("!current.equals(toldRefused)") && body(screen, "public boolean shouldOverrideUrlLoading(", "        ").contains("say(site.word(SiteWeb.refusedWord(url)));"));
+        // A site its protection service refuses: SiteScreen's client hears the web view's HTTP errors, the site's view alone.
+        String httpError = body(screen, "public void onReceivedHttpError(", "        ");
+        expect("the HTTP errors heard, the site's view alone", httpError.contains("if (page != view || request == null || response == null)") && httpError.contains("refusals.heard(request.isForMainFrame(), status, android.os.SystemClock.elapsedRealtime())"));
+        expect("said once a page, the computer's sentence, the browser offered", httpError.contains("fetchSaid(SiteWeb.refusedLine(site, status, SiteWeb.serviceOf(response.getResponseHeaders())), true);"));
+        expect("a new page counts afresh", body(screen, "public void onPageStarted(", "        ").contains("refusals.start();"));
         // A drawing process that ends behind another app: nothing said over it, the page back at the return (review L2, L3).
         String ending = body(screen, "private void end()", "    ");
         expect("behind: nothing said, loaded again at the return", ending.indexOf("if (!inFront) {") >= 0 && ending.indexOf("if (!inFront) {") < ending.indexOf("say(site.word(\"ended\"));") && ending.contains("againAtReturn = true;"));

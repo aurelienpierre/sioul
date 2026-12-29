@@ -637,6 +637,112 @@ final class SiteWeb
         ENGLISH.put("choose_login", "Choose a login\u2026");
         ENGLISH.put("fill_changed", "The page changed meanwhile: nothing was filled.");
         ENGLISH.put("fill_https", "Sioul fills a login only into a page loaded over https: nothing was filled.");
+        ENGLISH.put("refused", "{site} refuses this view ({answer}).");
+        ENGLISH.put("answer", "answer {status}");
+        ENGLISH.put("answer_by", "answer {status} from {service}");
+    }
+
+    // ---------------------------------------------------------------- A site that refuses the view
+
+    /**
+     * Whether an answer refuses the view: forbidden, too many requests,
+     * unavailable (docs/sites.md, "A site that refuses the view").
+     *
+     * @param status the answer's HTTP status
+     * @return whether it is 403, 429 or 503
+     */
+    static boolean refuses(int status)
+    {
+        return status == 403 || status == 429 || status == 503;
+    }
+
+    /**
+     * The protection service an answer's headers name, as Rust's
+     * {@code sitecheck::service_of} names it: Cloudflare, by its server
+     * header or its cf-mitigated mark on a challenge; "" for any other,
+     * whose name stays unsaid rather than guessed.
+     *
+     * @param headers the answer's headers, or null
+     * @return "Cloudflare", or ""
+     */
+    static String serviceOf(Map<String, String> headers)
+    {
+        if (headers == null)
+            return "";
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            String name = header.getKey() == null ? "" : header.getKey().trim().toLowerCase(Locale.ROOT);
+            String value = header.getValue() == null ? "" : header.getValue().trim();
+            if (name.equals("cf-mitigated") || (name.equals("server") && value.equalsIgnoreCase("cloudflare")))
+                return "Cloudflare";
+        }
+        return "";
+    }
+
+    /**
+     * The sentence a computer says above a refused view, in Sioul's words:
+     * "Chat refuses this view (answer 403 from Cloudflare)."
+     *
+     * @param site the site of the screen
+     * @param status the refusing answer's status
+     * @param service the protection service that answered, or ""
+     * @return the line
+     */
+    static String refusedLine(Opening site, int status, String service)
+    {
+        String code = String.valueOf(status);
+        String answer = service == null || service.isEmpty() ? site.word("answer").replace("{status}", code) : site.word("answer_by").replace("{status}", code).replace("{service}", service);
+        return site.word("refused").replace("{site}", site.name).replace("{answer}", answer);
+    }
+
+    /**
+     * A site's view refused, said once a page: its page answered 403, 429
+     * or 503, or five of the page's own requests did within ten seconds, as
+     * on a computer (SiteRefusal.qml). Only their times are kept, never an
+     * address. One per screen, used on Android's main thread.
+     */
+    static final class Refusals
+    {
+        /** The page's own requests refused that mark the site: this many within this long. */
+        static final int PART_LIMIT = 5;
+        static final long PART_WINDOW = 10_000;
+
+        private final long[] times = new long[PART_LIMIT];
+        private int count;
+        private boolean said;
+
+        /** A new page started: nothing of the last one counts. */
+        void start()
+        {
+            count = 0;
+            said = false;
+        }
+
+        /**
+         * An answer of 400 or more, the page's or one of its requests'.
+         *
+         * @param mainFrame whether it answered the page itself
+         * @param status its HTTP status
+         * @param now the time, in milliseconds of a steady clock
+         * @return whether the site is now to be said refused: once a page
+         */
+        boolean heard(boolean mainFrame, int status, long now)
+        {
+            if (said || !refuses(status))
+                return false;
+            if (!mainFrame) {
+                int kept = 0;
+                for (int i = 0; i < count; i++) {
+                    if (now - times[i] < PART_WINDOW)
+                        times[kept++] = times[i];
+                }
+                count = kept;
+                times[count++] = now;
+                if (count < PART_LIMIT)
+                    return false;
+            }
+            said = true;
+            return true;
+        }
     }
 
     /** Whether a text holds a control character (a line break among them). */
