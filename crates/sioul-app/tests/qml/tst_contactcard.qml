@@ -850,7 +850,9 @@ Item {
                 tryVerify(() => menu.opened, 2000, "its menu")
                 compare([menu.itemAt(0).text, menu.itemAt(1).text, menu.itemAt(2).text], ["map-directions", "copy-one-line", "copy-block"])
                 menu.itemAt(0).triggered()
-                compare(went, ["geo:0,0?q=" + encodeURIComponent(root.jeanne.addresses[0].value)], "its words, none placed")
+                // A computer opens the page, never a geo: link (15eb); a phone, the app for geo: links.
+                const way = (point, os) => block.way.uris(point, root.jeanne.addresses[0].value, os)[os === "android" ? "geo" : "page"]
+                compare(went, [way(null, Qt.platform.os)], "its words, none placed")
                 menu.itemAt(1).triggered()
                 menu.itemAt(2).triggered()
                 compare(mock.copied, ["1 rue de l'Exemple, 99999 Exempleville", "1 rue de l'Exemple\n99999 Exempleville"])
@@ -859,7 +861,8 @@ Item {
                 mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5 }))
                 tryVerify(() => block.pin !== null, 2000)
                 block.directions(root.jeanne.addresses[0].value)
-                compare(went[1], "geo:45.5,4.5?q=" + encodeURIComponent(root.jeanne.addresses[0].value))
+                compare(went[1], way({ lat: 45.5, lon: 4.5 }, Qt.platform.os))
+                compare(way({ lat: 45.5, lon: 4.5 }, "linux"), "https://www.openstreetmap.org/directions?route=%3B45.5%2C4.5", "to its point")
                 menu.close()
                 // A book you only read: its address's acts all the same.
                 const readOnly = opened(kept)
@@ -871,21 +874,26 @@ Item {
             }
         }
 
-        // The way there with no app for geo: links (Directions.qml, asked at each press):
-        // OpenStreetMap's directions, Apple's maps on macOS, an app's link when there is one; an
-        // empty address opens nothing (tst_contactaddress's cases, gone with AddressLine.qml).
+        // The way there (Directions.qml): on a computer a page, never a geo: link, which a
+        // desktop's handler may turn into a search (15eb): OpenStreetMap's directions to the
+        // address encoded once, or to the point; Apple's maps on macOS; on a phone, the app for
+        // geo: links when one takes it, else the page; an empty address opens nothing
+        // (tst_contactaddress's cases, gone with AddressLine.qml).
         function test_an_address_s_way_there_without_an_app_for_geo_links() {
             const block = opened(root.jeanne).block()
             const went = []
             block.way.opener = url => { went.push(url); return mock.geo }
             mock.geo = false
             try {
-                block.directions("1 Example Road, Springfield")
-                compare(went, ["https://www.openstreetmap.org/directions?to=1%20Example%20Road%2C%20Springfield"])
+                compare(block.way.open(null, "1 Example Road, Springfield", "linux"), "https://www.openstreetmap.org/directions?to=1%20Example%20Road%2C%20Springfield")
                 compare(block.way.open(null, "1 Example Road", "osx"), "https://maps.apple.com/?daddr=1%20Example%20Road")
+                compare(block.way.open(null, "1 Example Road", "android"), "https://www.openstreetmap.org/directions?to=1%20Example%20Road", "no app took it: the page")
                 mock.geo = true
-                compare(block.way.open({ lat: 48.88, lon: 2.33 }, "3 rue de l'Exemple", "osx"), "geo:48.88,2.33?q=3%20rue%20de%20l'Exemple", "an app there: its link")
+                compare(block.way.open({ lat: 48.88, lon: 2.33 }, "3 rue de l'Exemple", "osx"), "https://maps.apple.com/?daddr=48.88,2.33", "a computer: the page, its point")
+                compare(block.way.open({ lat: 48.88, lon: 2.33 }, "3 rue de l'Exemple", "windows"), "https://www.openstreetmap.org/directions?route=%3B48.88%2C2.33")
+                compare(block.way.open({ lat: 48.88, lon: 2.33 }, "3 rue de l'Exemple", "android"), "geo:48.88,2.33?q=3%20rue%20de%20l'Exemple", "a phone's app: its link")
                 compare(block.way.open(null, " ", "linux"), "", "an empty address opens nothing")
+                verify(went.every(url => !url.startsWith("geo:") || url.indexOf("48.88") >= 0), JSON.stringify(went))
             } finally {
                 mock.geo = true
             }

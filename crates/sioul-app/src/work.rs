@@ -2564,7 +2564,9 @@ fn need_key(line: &sioul_core::supplyneeds::Line) -> String {
 /// A task's place as its pill shows it (places §3): one of the person's
 /// places by its word in « Vos coordonnées » (« Domicile »), a card's
 /// present name and address through its pointer, else the words; null when
-/// it has none. Read from what is loaded, never a file.
+/// it has none. With the card's point (`GEO`, "lat;lon", "" for none), which
+/// the card's way there opens (15dd, `Directions.qml`). Read from what is
+/// loaded, never a file.
 pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> serde_json::Value {
     if task.place.is_empty() && task.location.trim().is_empty() {
         return serde_json::Value::Null;
@@ -2573,11 +2575,12 @@ pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> se
         let found = task.place.mine.iter().find_map(|t| loaded.my_places.iter().find(|(own, _, _)| own == t));
         let (label, address) = found.map_or_else(|| (token.clone(), task.location.trim().to_string()), |(_, label, address)| (label.clone(), address.clone()));
         let name = crate::eventplace::label_said(&label, "place");
-        return serde_json::json!({ "name": name, "address": address, "card": "", "mine": true });
+        return serde_json::json!({ "name": name, "address": address, "card": "", "mine": true, "geo": "" });
     }
     let shown = sioul_core::location::shown(&task.location, &task.place, &loaded.contacts, None);
     let name = if shown.name.trim().is_empty() { shown.address.clone() } else { shown.name.clone() };
-    serde_json::json!({ "name": name, "address": shown.address, "card": shown.card, "mine": false })
+    let geo = (!shown.card.is_empty()).then(|| loaded.contacts.iter().find(|c| c.uid == shown.card).map(|c| c.geo.clone())).flatten().unwrap_or_default();
+    serde_json::json!({ "name": name, "address": shown.address, "card": shown.card, "mine": false, "geo": geo })
 }
 
 /// What the plan says once on a task's card of its place and its
@@ -6557,6 +6560,21 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A task's place gives its card's point beside its address (15dd): what
+    /// its « Itinéraire » opens; a place of yours or words alone give none.
+    #[test]
+    fn a_task_s_place_gives_its_card_s_point() {
+        let shop = sioul_core::contacts::Contact { uid: "shop-1".into(), name: "Corner Shop".into(), addresses: vec![sioul_core::contacts::Labeled { label: String::new(), value: "3 Market Lane\n99999 Exampletown".into() }], geo: "45.5;4.5".into(), ..Default::default() };
+        let loaded = sioul_core::links::Loaded { contacts: vec![shop], ..Default::default() };
+        let at_shop = Task { location: "Corner Shop".into(), place: sioul_core::location::Place { contact: "sioul:contact/shop-1".into(), ..Default::default() }, ..Task::default() };
+        let shown = place_shown(&at_shop, &loaded);
+        assert_eq!((shown["name"].as_str(), shown["card"].as_str(), shown["geo"].as_str()), (Some("Corner Shop"), Some("shop-1"), Some("45.5;4.5")), "{shown}");
+        assert!(shown["address"].as_str().is_some_and(|a| a.contains("3 Market Lane")), "{shown}");
+        let words = Task { location: "Somewhere".into(), ..Task::default() };
+        assert_eq!(place_shown(&words, &loaded)["geo"].as_str(), Some(""), "words alone: no point");
+        assert!(place_shown(&Task::default(), &loaded).is_null());
+    }
 
     /// A cooking's « Avant » line on its card (review 99 R99-12): today's meals
     /// still to end and tomorrow's, by their own names; each day's too for a

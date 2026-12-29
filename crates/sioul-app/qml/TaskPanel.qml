@@ -1782,6 +1782,18 @@ CardFrame {
     }
 
     // The pills, in one order: what files it, then its time; each edits itself.
+    // The way to its place (15dd), as an event's and a contact's (Directions.qml): its point
+    // from the place's card (its GEO) or the places kept (`eventPoint`), else its address.
+    readonly property Directions way: Directions {
+        sioul: panel.sioul
+    }
+    function directions() {
+        const place = panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown : null
+        if (!place || (place.address || "") === "")
+            return ""
+        return panel.way.open(JSON.parse(panel.sioul.eventPoint(place.geo || "", place.address) || "{}"), place.address)
+    }
+
     CardPills {
         id: pills
 
@@ -1993,6 +2005,33 @@ CardFrame {
                 onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
             }
         ]
+    }
+
+    // Its place's address and « Itinéraire » (15dd), under its pills: the card's address, your
+    // place's, or its words.
+    RowLayout {
+        objectName: "taskPlaceLine"
+        visible: panel.detail !== null && !!panel.detail.place_shown && (panel.detail.place_shown.address || "") !== ""
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            objectName: "taskPlaceAddress"
+            Layout.fillWidth: true
+            // The room left: its words wrap, never widening the card (a phone's 412 points).
+            Layout.preferredWidth: 0
+            text: panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.address || "" : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: panel.theme.muted
+        }
+        Button {
+            objectName: "taskDirections"
+            icon.name: "go-next"
+            icon.color: panel.theme.text
+            text: panel.sioul.text("map-directions")
+            onClicked: panel.directions()
+        }
     }
 
     // The appointment it prepares, with when to leave (composed tasks §7.2): opened by

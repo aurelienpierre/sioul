@@ -108,7 +108,8 @@ pub(crate) fn first_time(which: &str) -> bool {
 }
 
 /// Whether this system has an app for `geo:` links (RFC 5870), as it says
-/// now: Linux by `xdg-mime query default x-scheme-handler/geo`; Windows by
+/// now (no longer asked by `Directions.qml`, which opens a page on a computer
+/// and tries the link on Android, 15eb): Linux by `xdg-mime query default x-scheme-handler/geo`; Windows by
 /// the `geo` URL protocol's key (`HKEY_CLASSES_ROOT\geo`, "URL Protocol");
 /// macOS by LaunchServices (`NSWorkspace URLForApplicationToOpenURL:`, asked
 /// through `osascript`). Android tries the link itself, and an intent that

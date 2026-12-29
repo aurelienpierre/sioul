@@ -299,8 +299,8 @@ msgstr "**Carte** : sur un événement qui a un lieu, **Carte** dessine une pe
 
 #. item
 #: docs/guide/agenda.md:94
-msgid "**Directions**: opens the way there in your maps app, by a `geo:` link, when your system has an app for such links (Sioul checks each time); otherwise in a page: Apple's maps on a Mac, OpenStreetMap's directions elsewhere."
-msgstr "**Itinéraire** : ouvre le chemin dans votre application de cartes, par un lien `geo:`, quand votre système a une application pour ces liens (Sioul vérifie à chaque fois) ; sinon dans une page : les cartes d’Apple sur un Mac, l’itinéraire d’OpenStreetMap ailleurs."
+msgid "**Directions**: on a phone, opens the way there in your maps app, by a `geo:` link, when one takes it; on a computer, and on a phone with no such app, in a page: OpenStreetMap's directions to the point when Sioul knows it, else to the address, or Apple's maps on a Mac."
+msgstr "**Itinéraire** : sur un téléphone, ouvre le chemin dans votre application de cartes, par un lien `geo:`, quand une le prend ; sur un ordinateur, et sur un téléphone sans une telle application, dans une page : l’itinéraire d’OpenStreetMap jusqu’au point quand Sioul le connaît, sinon jusqu’à l’adresse, ou les cartes d’Apple sur un Mac."
 
 #. heading
 #: docs/guide/agenda.md:96

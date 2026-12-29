@@ -496,6 +496,13 @@ Item {
                 detail.place_said = "No dry or daylight slot before its date: laid on 24 December, at the least bad time."
                 return JSON.stringify(detail)
             }
+            if (uid === "t15") {
+                // A task at a shop's card that has its point (15dd).
+                const detail = mock.taskDetail(uid, "Buy the bread")
+                Object.assign(detail.edit, { location: "Corner Shop", place: { contact: "sioul:contact/shop", address: "" } })
+                detail.place_shown = { name: "Corner Shop", address: "3 Market Lane, 99999 Exampletown", card: "shop", mine: false, geo: "45.5;4.5" }
+                return JSON.stringify(detail)
+            }
             if (uid === "t10") {
                 // A call tied to an office whose card has hours, unticked: it does not follow them.
                 const detail = mock.taskDetail(uid, "Call the tax office")
@@ -1178,7 +1185,7 @@ Item {
             verify(part("eventCardMapView").active, "drawn")
             // The way there, by system.
             const point = { lat: 48.88, lon: 2.33 }
-            compare(JSON.stringify(card.directionsOf(point, "Rue Blanche", "linux")), JSON.stringify({ geo: "geo:48.88,2.33?q=Rue%20Blanche", page: "https://www.openstreetmap.org/directions?to=48.88,2.33" }))
+            compare(JSON.stringify(card.directionsOf(point, "Rue Blanche", "linux")), JSON.stringify({ geo: "geo:48.88,2.33?q=Rue%20Blanche", page: "https://www.openstreetmap.org/directions?route=%3B48.88%2C2.33" }))
             compare(card.directionsOf(point, "Rue Blanche", "osx").page, "https://maps.apple.com/?daddr=48.88,2.33")
             compare(JSON.stringify(card.directionsOf(null, "Rue Blanche", "windows")), JSON.stringify({ geo: "geo:0,0?q=Rue%20Blanche", page: "https://www.openstreetmap.org/directions?to=Rue%20Blanche" }))
             compare(card.directionsOf(null, "Rue Blanche", "android").geo, "geo:0,0?q=Rue%20Blanche")
@@ -2850,6 +2857,31 @@ Item {
             wait(50)
             verify(!root.find(host.taskPanel, "taskPlace").visible)
             verify(!root.find(host.taskPanel, "taskOfficeDetail").active)
+        }
+
+        // 15dd: a task with a place shows its address and « Itinéraire » under its pills, through
+        // the shared Directions.qml: its card's point when it has one; on a computer the page
+        // (never a geo: link, 15eb), the address encoded once; a task with no place shows neither.
+        function test_a_task_s_place_gives_its_way_there() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t15" })
+            wait(50)
+            const panel = host.taskPanel
+            verify(root.find(panel, "taskPlaceLine").visible)
+            compare(root.find(panel, "taskPlaceAddress").text, "3 Market Lane, 99999 Exampletown")
+            const went = []
+            panel.way.opener = url => { went.push(url); return true }
+            root.find(panel, "taskDirections").clicked()
+            compare(went, [panel.way.uris({ lat: 45.5, lon: 4.5 }, "3 Market Lane, 99999 Exampletown", Qt.platform.os === "android" ? "android" : Qt.platform.os)[Qt.platform.os === "android" ? "geo" : "page"]], "its card's point")
+            compare(panel.way.uris({ lat: 45.5, lon: 4.5 }, "x", "linux").page, "https://www.openstreetmap.org/directions?route=%3B45.5%2C4.5")
+            compare(panel.way.uris(null, "3 Market Lane, Exampletown", "windows").page, "https://www.openstreetmap.org/directions?to=3%20Market%20Lane%2C%20Exampletown", "the address encoded once")
+            compare(panel.way.open({ lat: 45.5, lon: 4.5 }, "3 Market Lane", "linux"), "https://www.openstreetmap.org/directions?route=%3B45.5%2C4.5", "a computer opens the page, never a geo: link")
+            compare(panel.way.open({ lat: 45.5, lon: 4.5 }, "3 Market Lane", "android"), "geo:45.5,4.5?q=3%20Market%20Lane", "a phone's app for geo: links")
+            panel.way.opener = url => { went.push(url); return false }
+            compare(panel.way.open(null, "3 Market Lane", "android"), "https://www.openstreetmap.org/directions?to=3%20Market%20Lane", "no app took it: the page")
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskPlaceLine").visible, "no place, no line")
         }
 
         // 16z: what was done in each round shows beside the round, under its own heading; a task
