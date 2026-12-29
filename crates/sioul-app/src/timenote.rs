@@ -436,7 +436,16 @@ pub unsafe extern "C" fn sioul_time_action(hours: *const std::ffi::c_void, actio
     let answer = std::panic::catch_unwind(|| {
         let window = WINDOW.lock().ok().and_then(|w| w.clone());
         let window = window.as_ref().map(|(qt, shared)| (qt, shared));
-        pressed_then_sent(|| act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false)), || crate::calls::timer_changed(&hours))
+        // "show" (the phone started, Sioul updated): an exchange only when a card may follow it, a
+        // session or a task in the background on disk, and never waiting long behind one running.
+        let show = action == "show";
+        let exchanges = !show || shows_something(&timelog::folder());
+        let exchange = || {
+            if exchanges {
+                drop(crate::share::exchange_here_within(&hours, false, show.then_some(SHOW_BUSY_MOST)));
+            }
+        };
+        pressed_then_sent(|| act(&action, window), || post(&hours, window), exchange, || crate::calls::timer_changed(&hours))
             .map(|note| crate::backend::json(&note))
             .unwrap_or_default()
     })
@@ -445,6 +454,16 @@ pub unsafe extern "C" fn sioul_time_action(hours: *const std::ffi::c_void, actio
         String::new()
     });
     crate::alarms::handed(answer)
+}
+
+/// How long "show" waits behind an exchange running before it lets the
+/// exchange go (the waking's own bound, `wake::BUSY_MOST`).
+const SHOW_BUSY_MOST: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Whether the time's folder `dir` holds what the card shows: a session
+/// (its file, read or not) or a task in the background.
+fn shows_something(dir: &std::path::Path) -> bool {
+    timelog::running_path(dir).exists() || !sioul_core::background::read_in(dir).held.is_empty()
 }
 
 /// A press's order (`sioul_time_action`): acted, the note put up at once,
@@ -632,6 +651,14 @@ mod tests {
         let order = std::cell::RefCell::new(Vec::new());
         pressed_then_sent(|| act("show", None), || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["post", "exchange", "post"], "put up at once, then as the other devices leave it; the calls' table untouched");
+        // An exchange only when a card may follow it: a session, or a task in the background.
+        assert!(shows_something(&dir), "a session left running");
+        timelog::keep_running_in(&dir, None).unwrap();
+        assert!(!shows_something(&dir), "nothing to show: no exchange at each boot");
+        let source = include_str!("timenote.rs");
+        let action = &source[source.find("pub unsafe extern \"C\" fn sioul_time_action(").unwrap()..];
+        let action = &action[..action.find("\n}\n").unwrap()];
+        assert!(action.contains("let exchanges = !show || shows_something(&timelog::folder());") && action.contains("show.then_some(SHOW_BUSY_MOST)"), "bounded, and only when a card may follow");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

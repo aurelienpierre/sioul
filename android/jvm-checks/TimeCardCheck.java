@@ -166,7 +166,7 @@ public final class TimeCardCheck
 
         String rust = code(read(root.resolve("crates/sioul-app/src/timenote.rs")));
         String action = body(rust, "pub unsafe extern \"C\" fn sioul_time_action(", "\n}\n");
-        expect("a press: acted, shown, then sent", action.contains("pressed_then_sent(|| act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false))"));
+        expect("a press: acted, shown, then sent", action.contains("pressed_then_sent(|| act(&action, window), || post(&hours, window), exchange,") && action.contains("drop(crate::share::exchange_here_within(&hours, false, show.then_some(SHOW_BUSY_MOST)));"));
         String order = body(rust, "fn pressed_then_sent<", "\n}\n");
         int posted = order.indexOf("post();");
         int exchanged = order.indexOf("exchange();");
