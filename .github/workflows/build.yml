@@ -44,6 +44,10 @@ on:
         description: "Also the sharing's long simulations, every seed (before a version is tagged)"
         type: boolean
         default: false
+      programs_only:
+        description: 'The programs alone, no test: a commit whose code passed, to install or to pack again'
+        type: boolean
+        default: false
       universal_mac:
         description: 'macOS: also build for Intel and join both into universal programs'
         type: boolean
@@ -381,6 +385,7 @@ jobs:
   tests:
     name: ${{ matrix.platform.name }} tests (${{ matrix.half }})
     needs: scope
+    if: ${{ !inputs.programs_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -501,6 +506,7 @@ jobs:
   app-tests:
     name: ${{ matrix.platform.name }} window tests
     needs: scope
+    if: ${{ !inputs.programs_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -602,6 +608,7 @@ jobs:
   qml-tests:
     name: QML tests
     needs: scope
+    if: ${{ !inputs.programs_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
