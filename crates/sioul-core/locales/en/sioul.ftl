@@ -12452,7 +12452,6 @@ rules-model-keep = Keep this model
 rules-model-this = This model of task
 rules-model-another = New model
 rules-model-estimate = First estimate, in minutes
-rules-model-supplies = Supplies
 rules-model-gone = This model is no longer among your rules.
 rules-model-no-name = A model of task needs a name.
 rules-preview-title = What it would have done in the last 30 days

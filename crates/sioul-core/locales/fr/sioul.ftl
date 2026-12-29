@@ -12917,7 +12917,6 @@ rules-model-keep = Garder ce modèle
 rules-model-this = Ce modèle de tâche
 rules-model-another = Nouveau modèle
 rules-model-estimate = Première estimation, en minutes
-rules-model-supplies = Fournitures
 rules-model-gone = Ce modèle n’est plus parmi vos règles.
 rules-model-no-name = Un modèle de tâche a besoin d’un nom.
 rules-preview-title = Ce qu’elle aurait fait ces 30 derniers jours

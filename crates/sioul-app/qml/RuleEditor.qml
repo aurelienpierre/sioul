@@ -1272,11 +1272,11 @@ SafeDialog {
                                     editable: true
                                     Accessible.name: form.sioul.text("rules-model-estimate")
                                 }
-                                // The supplies each task it makes plans to use, as the task's form has them.
+                                // The supplies each task it makes plans to use, named and drawn as the task's form has them.
                                 Label {
                                     visible: modelSupplies.visible
                                     Layout.alignment: Qt.AlignTop
-                                    text: form.sioul.text("rules-model-supplies")
+                                    text: form.sioul.text("supplies-section")
                                     color: form.theme.muted
                                 }
                                 SupplyLines {
