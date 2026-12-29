@@ -23,7 +23,8 @@ import org.json.JSONObject;
  * - Notices.requestCode: the tap and each button kept apart;
  * - ReminderOpener.opens: what a press may open, as Rust's `opened_of`,
  *   and what an older Sioul's notice opens;
- * - EventAlarms.isDay: no words kept for them (EventAlarms.fallback);
+ * - EventAlarms.isDay, rustAlone: no words said for them, nor for a wait
+ *   over (EventAlarms.fallback);
  * - EventAlarms.merged, asked, answered: fifteen minutes second by second,
  *   the end of work's entry listed past its time and held by a pause, Rust
  *   giving the list again every second (an event held): its alarm set a few
@@ -224,6 +225,11 @@ public final class DayNotesCheck
         expect("the day's", EventAlarms.isDay("day"), true);
         expect("an event's", EventAlarms.isDay("event"), false);
         expect("an older list", EventAlarms.isDay(""), false);
+        // Nor for a wait over: Rust says it when what holds lets it, or nothing.
+        expect("a wait's, Rust's alone", EventAlarms.rustAlone("wait"), true);
+        expect("the day's, Rust's alone", EventAlarms.rustAlone("day"), true);
+        expect("an event's, said from its words", EventAlarms.rustAlone("before"), false);
+        expect("an alarm's, said from its words", EventAlarms.rustAlone("alarm"), false);
         System.out.println(failed == 0 ? "all " + checked + " checks agree" : failed + " of " + checked + " failed");
         System.exit(failed == 0 ? 0 : 1);
     }

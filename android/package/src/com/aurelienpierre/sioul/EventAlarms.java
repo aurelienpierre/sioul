@@ -603,14 +603,16 @@ final class EventAlarms
     /**
      * The words given with the list, said when Rust cannot be asked at a
      * reminder's time: never nothing. Not the end of work's notice, the
-     * night's nor a meal's (kind "day"): said by Rust alone, or not at all,
-     * as on a computer (Rust's notice may not come: the day closed, a
-     * meeting, someone at a computer).
+     * night's nor a meal's (kind "day"), nor a wait over (kind "wait"): said
+     * by Rust alone, or not at all, as on a computer (Rust's notice may not
+     * come: the day closed, a meeting, someone at a computer; a wait's end
+     * never comes through sleep nor « Ne pas déranger », which Rust alone
+     * reads).
      */
     static void fallback(Context context, String key)
     {
         JSONObject reminder = kept(context, key);
-        if (reminder == null || isDay(reminder.optString("kind")))
+        if (reminder == null || rustAlone(reminder.optString("kind")))
             return;
         Notices.post(context, fallen(reminder, key, lasts(context), System.currentTimeMillis(), word(context, "open")));
     }
@@ -661,6 +663,16 @@ final class EventAlarms
     static boolean isDay(String kind)
     {
         return "day".equals(kind);
+    }
+
+    /**
+     * Whether a reminder of this kind is said by Rust alone, never from the
+     * words kept (`fallback`): the day's notices, and a wait over, which is
+     * worth no notice through sleep or « Ne pas déranger ».
+     */
+    static boolean rustAlone(String kind)
+    {
+        return isDay(kind) || "wait".equals(kind);
     }
 
     /** A reminder said for nothing (by the fallback) taken away. */
