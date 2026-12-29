@@ -41,7 +41,7 @@ fn a_rule_is_written_and_read_again() {
     assert_eq!(said, [crate::changes::Kind::Rules]);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.starts_with("# Your rules"), "{text}");
-    assert!(text.contains("version = 1") && text.contains("when.type = \"message\"") && text.contains("\n    { field = \"sender-domain\", test = \"is\", value = [\"impots.example\"] },"), "{text}");
+    assert!(text.contains("version = 2") && text.contains("when.type = \"message\"") && text.contains("\n    { field = \"sender-domain\", test = \"is\", value = [\"impots.example\"] },"), "{text}");
     let read = Rules::load(&path).unwrap();
     let rule = read.get(&id).unwrap();
     assert_eq!((rule.since, rule.on, rule.unknown.is_empty()), (1_795_000_000, true, true));
@@ -91,7 +91,7 @@ fn what_this_sioul_does_not_know_is_kept_byte_for_byte() {
     .unwrap();
     assert_eq!(refused, Err("rules-problem-unknown".to_string()), "an unknown rule is never edited here");
     let after = std::fs::read_to_string(&path).unwrap();
-    assert!(after.starts_with("# Mine.\nversion = 1\nlater = { kept = true }\n"), "{after}");
+    assert!(after.starts_with("# Mine.\nversion = 2\nlater = { kept = true }\n"), "{after}");
     assert!(after.contains(&newer.replace("on = true", "on = false")), "{after}");
     assert!(after.contains("[rule.when]\ntype = \"message\"\nevent = \"arrives\"\nif = [{ field = \"subject\", test = \"has-words\", value = [\"y\"] }]\n"), "{after}");
     assert!(after.contains("[rule.then]\ntype = \"message\"\naction = \"paint\"\n"), "{after}");
@@ -111,8 +111,8 @@ fn what_this_sioul_does_not_know_is_kept_byte_for_byte() {
 fn a_newer_format_is_read_only() {
     let dir = scratch("newer");
     let path = dir.join(FILE);
-    let text = "version = 2\n\n[[rule]]\nid = \"a\"\non = true\nwhen.type = \"message\"\nwhen.event = \"arrives\"\nwhen.if = [{ field = \"subject\", test = \"has-words\", value = [\"x\"] }]\nthen.type = \"none\"\nthen.action = \"tell\"\n";
-    std::fs::write(&path, text).unwrap();
+    let text = format!("version = {}\n\n[[rule]]\nid = \"a\"\non = true\nwhen.type = \"message\"\nwhen.event = \"arrives\"\nwhen.if = [{{ field = \"subject\", test = \"has-words\", value = [\"x\"] }}]\nthen.type = \"none\"\nthen.action = \"tell\"\n", FORMAT + 1);
+    std::fs::write(&path, &text).unwrap();
     let rules = Rules::load(&path).unwrap();
     assert!(rules.read_only() && rules.running().next().is_none());
     assert_eq!(Rules::change(&path, |rules| rules.remove("a")).unwrap_err(), "rules-newer-format");
@@ -495,10 +495,69 @@ fn a_model_saved_from_the_window_keeps_what_the_form_does_not_show() {
     let wax = rules.models.iter().find(|m| m.id == "wax").unwrap();
     assert_eq!((wax.estimate, wax.supplies[0].quantity), (Some(20), crate::supplies::Qty::of_f64(1.5).unwrap()));
     let after = std::fs::read_to_string(&path).unwrap();
-    assert!(after.starts_with("# Mine.\nversion = 1\n"), "{after}");
+    assert!(after.starts_with("# Mine.\nversion = 2\n"), "{after}");
     assert!(after.contains("[[model]]\nid = \"newer\"\nname = \"Newer\"\ncolour = \"blue\"\n"), "a newer Sioul's model byte for byte: {after}");
     // Its supplies under it, never under a model written before it in the file.
     assert_eq!(nails().supplies.len(), 2, "{after}");
     assert!(after.contains("quantity = 1.5") && !after.contains("[[model.supplies]]"), "written inline, in its model's table: {after}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A list an older Sioul wrote says format 1: read and run as it is, it says
+/// 2 from its next change, and at the engine's settling without one; nothing
+/// else of it changes, what a comment says beside the number included.
+#[test]
+fn a_rules_list_that_says_1_is_read_and_saved_as_2() {
+    let dir = scratch("format-1");
+    let path = dir.join(FILE);
+    Rules::change(&path, |rules| rules.put(tax_rule(), 1_795_000_000)).unwrap().unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    for (says, then) in [("version = 1   # mine", "version = 2   # mine"), ("", "version = 2")] {
+        let older = written.replacen("version = 2", says, 1);
+        std::fs::write(&path, &older).unwrap();
+        let rules = Rules::load(&path).unwrap();
+        assert!(!rules.read_only() && rules.running().count() == 1, "read and run as it is");
+        // A change saves it with the format said.
+        let id = rules.rules[0].id.clone();
+        Rules::change(&path, |rules| rules.set_on(&id, false, 1_795_100_000)).unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains(then));
+        // Without a change, the engine's settling says it, once, and no view is told.
+        std::fs::write(&path, &older).unwrap();
+        let rules = Rules::load(&path).unwrap();
+        let (wrote, said) = crate::changes::heard(|| rules.say_format());
+        assert_eq!((wrote, said), (Ok(true), vec![]));
+        let now = std::fs::read_to_string(&path).unwrap();
+        assert!(now.contains(then), "{now}");
+        let without = |text: &str| text.lines().filter(|l| !l.starts_with("version") && !l.trim().is_empty()).map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(without(&now), without(&older), "nothing else of it changed");
+        assert_eq!(rules.say_format(), Ok(false), "said already, by whoever wrote it meanwhile");
+        assert_eq!(Rules::load(&path).unwrap().say_format(), Ok(false));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_device_without_a_rules_list_writes_none() {
+    let dir = scratch("format-none");
+    let path = dir.join(FILE);
+    assert_eq!(Rules::load(&path).unwrap().say_format(), Ok(false));
+    assert!(!path.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The guard an older Sioul has against this one's list, this one has against
+/// the next's: shown, nothing of it run, nothing written.
+#[test]
+fn a_list_that_says_3_is_read_only() {
+    let dir = scratch("format-3");
+    let path = dir.join(FILE);
+    Rules::change(&path, |rules| rules.put(tax_rule(), 1_795_000_000)).unwrap().unwrap();
+    let newer = std::fs::read_to_string(&path).unwrap().replacen("version = 2", "version = 3", 1);
+    std::fs::write(&path, &newer).unwrap();
+    let rules = Rules::load(&path).unwrap();
+    assert!(rules.read_only() && rules.rules.len() == 1 && rules.running().next().is_none());
+    assert_eq!(rules.say_format(), Ok(false));
+    assert_eq!(Rules::change(&path, |rules| rules.rules.clear()), Err("rules-newer-format".to_string()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -7,7 +7,7 @@
 //! device says it knows it (sioul-sync's `share::RULES`).
 //!
 //! ```toml
-//! version = 1
+//! version = 2
 //!
 //! [[rule]]
 //! id = "0b6c…"
@@ -46,6 +46,8 @@
 //!   Sioul cannot read at all is kept the same way. A model likewise.
 //! - **A newer format** (`version` above `FORMAT`): the list is shown, and
 //!   nothing in it runs or is written here (`Rules::read_only`).
+//! - **An older format** (1): the same list, read as it is; it says 2 from
+//!   its next change, or the engine's next settling (`Rules::say_format`).
 //!
 //! Every other rule and model, and every other line of the file, stays as
 //! it was when one changes: only the changed entry's table is written anew.
@@ -70,8 +72,12 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 /// The file, in the data folder.
 pub const FILE: &str = "rules.toml";
 
-/// The format this Sioul reads and writes.
-pub const FORMAT: u32 = 1;
+/// The format this Sioul reads and writes. Format 2 is written as format 1:
+/// the number says that the record of what the rules did (`acts`) is kept, on
+/// a sealed profile, line by line, which no Sioul of format 1 reads (it would
+/// act again where a rule acted). Such a Sioul shows a list that says 2, and
+/// runs nothing of it (`Rules::read_only`).
+pub const FORMAT: u32 = 2;
 
 /// `Rule::by` of a rule an AI agent wrote.
 pub const BY_AGENT: &str = "agent";
@@ -448,6 +454,29 @@ impl Rules {
         })
     }
 
+    /// The list's file made to say this Sioul's format, when it is there and
+    /// says an older one or none (`FORMAT`): nothing else of it changes, and
+    /// no view is told. None there: none is written. Whether it was written.
+    pub fn say_format(&self) -> Result<bool, String> {
+        let older = |rules: &Rules| !rules.doc.as_table().is_empty() && !rules.read_only() && !rules.says_format();
+        if !older(self) {
+            return Ok(false);
+        }
+        crate::filelock::with_lock(&self.path, || {
+            let mut rules = Rules::load(&self.path)?;
+            if !older(&rules) {
+                return Ok(false);
+            }
+            rules.write()?;
+            Ok(true)
+        })
+    }
+
+    /// Whether the file itself says this Sioul's format.
+    fn says_format(&self) -> bool {
+        self.doc.get("version").and_then(Item::as_integer) == Some(i64::from(FORMAT))
+    }
+
     /// A newer Sioul's format: shown, nothing runs nor is written here.
     pub fn read_only(&self) -> bool {
         self.version > FORMAT
@@ -649,9 +678,8 @@ impl Rules {
     fn write(&mut self) -> Result<(), String> {
         let fail = |e: std::io::Error| format!("{}: {e}", self.path.display());
         let mut doc = if self.doc.as_table().is_empty() { format!("{HEADER}version = {FORMAT}\n").parse::<DocumentMut>().unwrap_or_default() } else { self.doc.clone() };
-        if doc.get("version").is_none() {
-            doc["version"] = toml_edit::value(i64::from(FORMAT));
-        }
+        // An older format's list, or one that says none, says this one's from here on (never a newer's: `change` refuses it).
+        patch(doc.as_table_mut(), "version", toml_edit::value(i64::from(FORMAT)));
         save_list(&mut doc, "rule", &self.rules, |rule, table| {
             match table {
                 Some(table) if !rule.changed() => {

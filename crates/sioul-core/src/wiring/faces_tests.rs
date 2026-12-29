@@ -353,8 +353,8 @@ fn the_fold_s_undo_is_too_late_without_the_file_or_with_a_newer_list() {
     assert!(!ledger_path.exists());
     // A newer Sioul's list: read-only here, nothing written anywhere.
     std::fs::write(&ledger_path, &file).unwrap();
-    assert!(list.contains("version = 1"), "{list}");
-    std::fs::write(&rules_path, list.replacen("version = 1", "version = 99", 1)).unwrap();
+    assert!(list.contains("version = 2"), "{list}");
+    std::fs::write(&rules_path, list.replacen("version = 2", "version = 99", 1)).unwrap();
     assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded), Err("rules-newer-format".to_string()));
     assert_eq!(std::fs::read_to_string(&ledger_path).unwrap(), file, "the budgets' file as it was");
     let _ = std::fs::remove_dir_all(&dir);

@@ -935,8 +935,13 @@ impl<'a> Engine<'a> {
     /// of the rules that run tried again; the mark "not checked" put back
     /// where an older Sioul dropped it (`restore_marks`); the papers kept
     /// unchecked read by this device's antivirus, those it refuses taken out.
+    /// First, a rules' list that says an older format says this one's
+    /// (`Rules::say_format`), before anything more is recorded.
     pub fn settle(&self, tr: &Translator) -> Outcome {
         let mut out = Outcome { problems: self.problems.clone(), ..Outcome::default() };
+        if let Err(e) = self.rules.say_format() {
+            out.problems.push(e);
+        }
         if let Err(e) = self.take_back() {
             out.problems.push(e);
         }
