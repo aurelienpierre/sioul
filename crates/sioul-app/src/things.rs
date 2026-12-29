@@ -1322,7 +1322,7 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     // Its Undo writes a list back whole only while it still says what this change wrote.
     let as_written = written.clone();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        // Written back by the forms' thread too: Undo runs on the window's.
+        // Written back by the forms' thread, in order with its other writes (the Undo's own worker hands it there).
         match &kept {
             Some(kept) => put_text_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), kept.clone()),
             None => put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone(), as_written.clone()),
@@ -1553,7 +1553,7 @@ fn row(qt: &QtThread, shared: &Arc<Shared>, id: &str, fields: &str, count: &str)
     let name = done["name"].as_str().unwrap_or_default().to_string();
     let line = say("supplies-row-written", &[("name", name.clone())]);
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
-        // Taken back by the forms' thread too: Undo runs on the window's.
+        // Taken back by the forms' thread, in order with its other writes (the Undo's own worker hands it there).
         let (done, name) = (done.clone(), name.clone());
         let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
         queue.put(
@@ -1617,7 +1617,7 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
     let person = kind == "person";
     let (kind, id) = (kind.to_string(), id.to_string());
     let back = move |qt: &QtThread, shared: &Arc<Shared>| {
-        // Put back by the forms' thread too: Undo runs on the window's.
+        // Put back by the forms' thread, in order with its other writes (the Undo's own worker hands it there).
         let (kind, id, kept) = (kind.clone(), id.clone(), kept.clone());
         let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
         queue.put(

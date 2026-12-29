@@ -839,11 +839,13 @@ pub(crate) fn delete_folder_now(places: &Places, state: &str, folder: &str) -> R
 /// folder), for its Undo (`undelete_folder_now`).
 fn delete_folder_placed(places: &Places, state: &str, folder: &str) -> Result<(String, Vec<(String, String)>), String> {
     let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
+    // The list written even when a letter could not move (its scan stays in the folder): the
+    // letters moved before it are where the list says, and what stopped it is said.
     let (out, left, placed) = Letters::try_change_at(places, |letters| {
         let inside = |f: &str| f == folder || f.starts_with(&format!("{folder}/"));
         let placed: Vec<(String, String)> = letters.list.iter().filter(|l| l.state == state && !l.linked).map(|l| (l.id.clone(), letters.folder_of(l))).filter(|(_, f)| inside(f)).collect();
-        letters.delete_folder(state, folder).map(|(out, left)| (out, left, placed))
-    })?;
+        Ok(letters.delete_folder(state, folder).map(|(out, left)| (out, left, placed)))
+    })??;
     let name = folder.rsplit('/').next().unwrap_or(folder).to_string();
     let said = if left > 0 {
         say("letters-folder-kept", &[("name", name)])
@@ -857,10 +859,12 @@ fn delete_folder_placed(places: &Places, state: &str, folder: &str) -> Result<(S
 
 /// The Undo of a folder taken out: made again, and each letter it took out
 /// filed back where it was, while it is still at its state's own level (one
-/// filed elsewhere since stays there).
+/// filed elsewhere since stays there). A letter that cannot go back stays
+/// where it is: the list is written with every other one filed back, and
+/// what stopped it is said.
 pub(crate) fn undelete_folder_now(places: &Places, state: &str, folder: &str, placed: &[(String, String)]) -> Result<(), String> {
     let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
-    Letters::try_change_at(places, |letters| {
+    let failed = Letters::try_change_at(places, |letters| {
         letters.make_folder(state, folder)?;
         let mut list = std::mem::take(&mut letters.list);
         let mut failed = None;
@@ -873,8 +877,9 @@ pub(crate) fn undelete_folder_now(places: &Places, state: &str, folder: &str, pl
             }
         }
         letters.list = list;
-        failed.map_or(Ok(()), Err)
-    })
+        Ok(failed)
+    })?;
+    failed.map_or(Ok(()), Err)
 }
 
 /// `move_folder_now` on a thread of its own, said in the status line with

@@ -148,31 +148,49 @@ fn folders(s: &Session, args: &Args) -> Result<Answer, String> {
 /// December 2026: an agent may move a note or a folder tied to a task): each
 /// task's links written over its file as it is now, sent at the next sync. A
 /// task of a list that can only be read keeps its link as it is. Only a
-/// link's address changes, whoever the task is open to. How many tasks followed.
-fn tasks_follow(loaded: &Loaded, moved: &[(String, String)]) -> Result<usize, String> {
+/// link's address changes, whoever the task is open to. Every task that can
+/// follow does; how many could not (their file not read again or not
+/// written), never which: a task an agent cannot see is never named.
+fn tasks_follow(loaded: &Loaded, moved: &[(String, String)]) -> usize {
     let pairs: Vec<(String, String)> = moved.iter().filter(|(from, to)| from != to).map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
     if pairs.is_empty() {
-        return Ok(0);
+        return 0;
     }
     let zone = sioul_core::zone::current();
-    let mut followed = 0;
+    let mut stuck = 0;
     for task in loaded.tasks.iter().filter(|t| !t.read_only && t.links.iter().any(|l| pairs.iter().any(|(from, _)| *from == l.uri))) {
         let path = std::path::Path::new(&task.key);
-        let Ok(text) = crate::files::read_to_string(path) else { continue };
-        let Some(now) = sioul_core::tasks::task_of_text(&text, &zone) else { continue };
+        let Some((text, now)) = crate::files::read_to_string(path).ok().and_then(|text| sioul_core::tasks::task_of_text(&text, &zone).map(|now| (text, now))) else {
+            stuck += 1;
+            continue;
+        };
         let mut edit = sioul_core::tasks::TaskEdit::of(&now);
         for link in edit.links.iter_mut() {
             if let Some((_, to)) = pairs.iter().find(|(from, _)| *from == link.uri) {
                 link.uri = to.clone();
             }
         }
-        let written = sioul_core::tasks::apply(&text, &edit, &zone, &sioul_core::zone::now())?;
-        if written != text {
-            sioul_core::vdir::write_item(path, &written)?;
-            followed += 1;
+        match sioul_core::tasks::apply(&text, &edit, &zone, &sioul_core::zone::now()) {
+            Ok(written) if written != text => {
+                if sioul_core::vdir::write_item(path, &written).is_err() {
+                    stuck += 1;
+                }
+            }
+            Ok(_) => {}
+            Err(_) => stuck += 1,
         }
     }
-    Ok(followed)
+    stuck
+}
+
+/// A move's sentence, with how many tasks could not follow it (`tasks_follow`): they keep their old link.
+fn said_with_stuck(s: &Session, said: String, stuck: usize) -> String {
+    if stuck == 0 {
+        return said;
+    }
+    let mut args = sioul_core::i18n::args();
+    args.set("n", stuck);
+    format!("{said} {}", s.tr.text("note-tasks-not-followed", Some(&args)))
 }
 
 /// Sioul's own ties to the notes moved, followed to their new paths.
@@ -261,15 +279,15 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
             let (new_path, moved) = notes::with_lock(|| notes::rename_folder(&vault, folder, name))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
-            tasks_follow(loaded, &moved)?;
-            Ok(s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]))
+            let stuck = tasks_follow(loaded, &moved);
+            Ok(said_with_stuck(s, s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]), stuck))
         }
         "move" => {
             let (new_path, moved) = notes::with_lock(|| notes::move_folder(&vault, folder, into))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
-            tasks_follow(loaded, &moved)?;
-            Ok(s.say("tree-folder-moved", &[("name", leaf(folder))]))
+            let stuck = tasks_follow(loaded, &moved);
+            Ok(said_with_stuck(s, s.say("tree-folder-moved", &[("name", leaf(folder))]), stuck))
         }
         _ => {
             // An empty folder goes; one that holds something goes to the notes' trash file by file, as in the window.
@@ -305,7 +323,8 @@ fn letters_act(s: &Session, act: &str, folder: &str, name: &str, into: &str, sta
             Ok(s.say("tree-folder-moved", &[("name", leaf(folder))]))
         }
         _ => {
-            let (out, left) = Letters::try_change_at(&places, |letters| letters.delete_folder(state, folder))?;
+            // Written even when a letter could not move: those moved before it are where the list says.
+            let (out, left) = Letters::try_change_at(&places, |letters| Ok(letters.delete_folder(state, folder)))??;
             Ok(if left > 0 {
                 s.say("letters-folder-kept", &[("name", leaf(folder))])
             } else if out.is_empty() {
@@ -369,8 +388,28 @@ fn move_note(s: &Session, args: &Args) -> Result<Answer, String> {
         plain_moved(&sioul_core::config::state_dir(), &root.join(&path), &root.join(&new_path));
     }
     ties_follow(&[(path.clone(), new_path.clone())]);
-    tasks_follow(&loaded, &[(path.clone(), new_path.clone())])?;
-    let said = s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]);
+    let stuck = tasks_follow(&loaded, &[(path.clone(), new_path.clone())]);
+    let said = said_with_stuck(s, s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]), stuck);
     say_in_window(said.clone(), Vec::new());
     Ok(Answer { text: format!("{said} <{}>", notes::uri_of(&new_path)), data: json!({ "uri": notes::uri_of(&new_path), "path": new_path, "changed": changed }) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A task that cannot follow a moved note (its file gone or not
+    /// written) is counted, never named, and the others still follow; a
+    /// task of a list only read keeps its link and counts for nothing; a
+    /// move to the same place follows nothing.
+    #[test]
+    fn a_task_that_cannot_follow_is_counted() {
+        let link = sioul_core::tasks::Link { uri: notes::uri_of("housing/lease.md"), label: String::new(), rel: String::new() };
+        let gone = std::env::temp_dir().join(format!("sioul-follow-gone-{}", std::process::id())).join("gone.ics");
+        let task = |key: &std::path::Path, read_only: bool| sioul_core::tasks::Task { key: key.display().to_string(), links: vec![link.clone()], read_only, ..sioul_core::tasks::Task::default() };
+        let loaded = Loaded { tasks: vec![task(&gone, false), task(&gone, true)], ..Loaded::default() };
+        let moved = [("housing/lease.md".to_string(), "housing/papers/lease.md".to_string())];
+        assert_eq!(tasks_follow(&loaded, &moved), 1, "the one whose file is gone; the read-only one keeps its link");
+        assert_eq!(tasks_follow(&loaded, &[("housing/lease.md".to_string(), "housing/lease.md".to_string())]), 0, "no move");
+    }
 }

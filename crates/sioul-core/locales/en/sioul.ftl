@@ -15316,6 +15316,10 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.
+note-tasks-not-followed = { $n ->
+    [one] One task still links to its old place: its file could not be written.
+   *[other] { $n } tasks still link to its old place: their files could not be written.
+}
 tree-folder-made = Folder “{ $name }” made.
 tree-name = Folder name
 tree-line-menu = What to do with this folder

@@ -15784,6 +15784,10 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent, sans dossier.
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
 note-moved = « { $title } » déplacée.
+note-tasks-not-followed = { $n ->
+    [one] Une tâche pointe encore vers son ancienne place : son fichier n’a pas pu être écrit.
+   *[other] { $n } tâches pointent encore vers son ancienne place : leurs fichiers n’ont pas pu être écrits.
+}
 tree-folder-made = Dossier « { $name } » créé.
 tree-name = Nom du dossier
 tree-line-menu = Que faire de ce dossier
