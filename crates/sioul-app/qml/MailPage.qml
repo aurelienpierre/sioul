@@ -346,12 +346,11 @@ Item {
     function restoreState(state) {
         if (!state)
             return
+        // The mailbox: as Mail opens anyway, once its addresses are read (`onAccountsChanged`).
         if (state.drafts)
             page.openDrafts()
         else if (state.account)
             page.openFolder(state.account, state.folder, false)
-        else
-            page.openBox(false)
         page.keptOpen = state.open || ""
         page.reopenKept()
     }

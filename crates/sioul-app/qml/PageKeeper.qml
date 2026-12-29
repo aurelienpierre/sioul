@@ -231,7 +231,7 @@ Item {
             return "its own"
         if (keeper.typedIn(index))
             return "typed words"
-        if (keeper.popupOpen(page))
+        if (keeper.anyPopupOpen() && keeper.popupOpen(page))
             return "a popup open"
         if ((keeper.waiting[index] || []).length > 0)
             return "calls waiting"
@@ -415,6 +415,19 @@ Item {
         })
         keeper.typed[index] = left
         return left.length > 0
+    }
+
+    // Any popup open over the window: the overlay shows something. Asked first, since looking
+    // through a page's every object takes time, and most often nothing is open.
+    function anyPopupOpen() {
+        const overlay = keeper.Overlay.overlay
+        if (!overlay)
+            return true
+        for (let i = 0; i < overlay.children.length; i++) {
+            if (overlay.children[i].visible)
+                return true
+        }
+        return false
     }
 
     // One of its popups open: a Popup among the objects the page holds, at any depth, those a
