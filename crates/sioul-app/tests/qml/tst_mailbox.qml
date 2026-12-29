@@ -1242,13 +1242,15 @@ Item {
             const subjects = shown("rowSubject")
             compare(subjects.length, 2)
             compare(subjects[0].mapToItem(list, 0, 0).x, subjects[1].mapToItem(list, 0, 0).x, "both subjects start at the same place")
+            // Where the subjects start with the room, read now: the same labels move once it goes.
+            const withRoom = subjects[0].mapToItem(list, 0, 0).x
             // Off: no room, and the subjects still in line.
             testTheme.rows = Object.assign({}, testTheme.rows, { category_icon: false })
             wait(50)
             compare(shown("rowTopicSlot").length, 0, "no room when the icons are off")
             const plain = shown("rowSubject")
             compare(plain[0].mapToItem(list, 0, 0).x, plain[1].mapToItem(list, 0, 0).x)
-            verify(plain[0].mapToItem(list, 0, 0).x < subjects[0].mapToItem(list, 0, 0).x, "the room taken back")
+            verify(plain[0].mapToItem(list, 0, 0).x < withRoom, "the room taken back")
             testTheme.tagLooks = ({})
             mock.mailFolder = ""
         }
