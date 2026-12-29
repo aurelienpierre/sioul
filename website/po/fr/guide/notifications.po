@@ -509,8 +509,8 @@ msgstr "**Les rappels avant un événement** : un quart d’heure avant un év
 
 #. item
 #: docs/guide/notifications.md:168
-msgid "**Dates asked, waits over, payments, papers and contracts to renew**: once each, on a computer, in waking times ([Settings](settings.md#reminders))."
-msgstr "**Les dates demandées, les attentes finies, les paiements, les papiers et contrats à renouveler** : une fois chacun, sur un ordinateur, pendant les moments éveillés ([Les paramètres](settings.md#reminders))."
+msgid "**Dates asked, waits over, payments, papers and contracts to renew**: once each, on a computer, in waking times; a wait over on a phone too, at its end ([Settings](settings.md#reminders))."
+msgstr "**Les dates demandées, les attentes finies, les paiements, les papiers et contrats à renouveler** : une fois chacun, sur un ordinateur, pendant les moments éveillés ; une attente finie sur un téléphone aussi, à sa fin ([Les paramètres](settings.md#reminders))."
 
 #. item
 #: docs/guide/notifications.md:169

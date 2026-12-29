@@ -5,9 +5,9 @@
 //! what is due becomes one quiet notification with "Open"; with the window
 //! closed, `sioul remind --watch` tells them, started with the session when
 //! asked on the Parameters page. Each is marked when told: told once, whichever runs.
-//! On a phone, the time to leave for an event only, through Android's
-//! notifications (`eventalarms`, whose alarms tell it while Sioul is away);
-//! the others wait for a computer. An event's own alarm rings in Android's
+//! On a phone, the time to leave for an event and a wait over only, through
+//! Android's notifications (`eventalarms`, whose alarms tell them while Sioul
+//! is away); the others wait for a computer. An event's own alarm rings in Android's
 //! calendar app where one rings it (the notifications' decision 3,
 //! `eventalarms::calendar_app`), else here, as on a computer.
 
@@ -38,14 +38,16 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
         // Android tells through its own notifications and alarm clock
         // (eventalarms.rs), whatever the device is: the system's way.
         let android = cfg!(target_os = "android");
-        // A phone, carried, tells the events' reminders alone; a tablet, as a
-        // computer, every kind (dates, waits, payments, papers, contracts, the
-        // money watch): what the device is, never its system (devicekind.rs).
+        // A phone, carried, tells the events' reminders and the waits over alone; a
+        // tablet, as a computer, every kind (dates, waits, payments, papers, contracts,
+        // the money watch): what the device is, never its system (devicekind.rs).
         let carried = crate::devicekind::kind().carried();
         // An event's own alarm: on Android, a calendar app's to ring where one does (a tablet's too).
         let rings = android && crate::eventalarms::calendar_app().is_some();
         if carried {
             all.retain(|r| crate::eventalarms::told_on_android(r.kind, rings));
+            // The first time it tells waits, those ended before marked told without a word (15dw).
+            reminders::settle_carried_waits(&all, &reminders::told_dir(), now.timestamp().as_second());
         }
         if rings {
             all.retain(|r| r.kind != Kind::Alarm);
@@ -55,15 +57,15 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
         let dir = reminders::told_dir();
         let log = log();
         let mut told = if android { reminders::to_tell(all, &dir, &log, now.timestamp().as_second(), &holds) } else { reminders::due(all, &dir, &log.read(), now.timestamp().as_second(), &holds) };
-        // Waits over in the same minute (the start of work after a weekend):
+        // Waits over in the same minute (the end of quiet hours, a pause):
         // one notice for them all, as new mail comes, never one each (the
-        // check of ef8c0ca, low 10).
-        let waits: Vec<reminders::Reminder> = if carried { Vec::new() } else { told.iter().filter(|r| r.kind == Kind::Wait).cloned().collect() };
+        // check of ef8c0ca, low 10); on a phone too (15dw).
+        let waits: Vec<reminders::Reminder> = told.iter().filter(|r| r.kind == Kind::Wait).cloned().collect();
         if waits.len() > 1 {
             told.retain(|r| r.kind != Kind::Wait);
             let tasks: Vec<String> = waits.iter().map(|r| format!("“{}”", r.title)).collect();
             let title = say("reminder-waits-over", &[("n", waits.len().to_string()), ("tasks", tasks.join(", "))]);
-            // A tablet's: in Android's notifications, a tap bringing Sioul up.
+            // A phone's or a tablet's: in Android's notifications, a tap bringing Sioul up.
             if android {
                 crate::eventalarms::show(&reminders::Reminder { title, body: String::new(), ..waits[0].clone() });
             } else {
@@ -552,6 +554,23 @@ fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 15dw (28 December 2026: a wait's end was never told on a phone): a
+    /// phone carried keeps the waits over among what it tells, settles those
+    /// ended before the first time (`settle_carried_waits`, before anything
+    /// is told), and gathers several over in one minute into one notice, as
+    /// a computer and a tablet do.
+    #[test]
+    fn a_phone_tells_the_waits_over_gathered() {
+        let source = include_str!("remind.rs");
+        let tick = &source[source.find("pub(crate) fn tick(").unwrap()..];
+        let tick = &tick[..tick.find("\n}\n").unwrap()];
+        let settled = tick.find("reminders::settle_carried_waits(&all, &reminders::told_dir(), now.timestamp().as_second());").expect("settled on a phone carried");
+        assert!(settled > tick.find("if carried {").unwrap() && settled < tick.find("reminders::to_tell(all,").unwrap(), "inside the phone's branch, before anything is told");
+        assert!(tick.contains("let waits: Vec<reminders::Reminder> = told.iter().filter(|r| r.kind == Kind::Wait).cloned().collect();"), "gathered on every device");
+        assert!(!tick.contains("if carried { Vec::new() }"), "never left out on a phone");
+        assert!(crate::eventalarms::told_on_android(Kind::Wait, true) && crate::eventalarms::told_on_android(Kind::Wait, false), "kept on a phone, given to its alarm clock");
+    }
 
     /// TODO §4 (10 November 2026): the watcher's entry starts it for the
     /// session (`--session`) and names its program, quoted, as

@@ -895,16 +895,22 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
     out
 }
 
-/// Everything to remind, told or not, from the events of the coming days, the
-/// tasks, and the payments planned; `personal` says which tasks are yours (they do not wait for work).
-pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence], tasks: &[Task], ledger: Option<&Ledger>, papers: &[crate::papers::Paper], contracts: &[crate::contracts::Contract], money: Option<&Money>, personal: impl Fn(&Task) -> bool) -> Vec<Reminder> {
+/// The waits after a step done, among `tasks`: once, when the task is free
+/// (every task it waits for done, `Status::Completed` as the plan takes it,
+/// or its turn done) and the longest of its waits is over, at that end,
+/// whatever the hour (15dw, 28 December 2026: a wash ending at 20:30 or on a
+/// Saturday waited for the next working morning). What holds a notice holds
+/// it as any other (`ready_in`: do-not-disturb, sleep, the quiet hours, a
+/// work task's wait while work rests), and it comes at the next minute it
+/// may. Never one the task, or what it waits for, was made after: told at
+/// once, it would be news of the past (docs/reminders.md; the check's low
+/// 11). `personal` says which tasks are yours (they do not wait for work).
+pub fn wait_reminders(config: &Config, tr: &Translator, now: &Zoned, tasks: &[Task], personal: impl Fn(&Task) -> bool) -> Vec<Reminder> {
+    let mut out = Vec::new();
+    if !config.reminders.waits {
+        return out;
+    }
     let zone = now.time_zone().clone();
-    let settings = &config.reminders;
-    let hours = hours(config);
-    let days_off = crate::vacations::DaysOff::of(config);
-    let at = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(zone.clone()));
-    let mut out = event_reminders(config, tr, now, events, tasks);
-
     // What each task waits for, read once a call, by the task that waits (the
     // check of ef8c0ca, low 16): written in the task that comes first (its
     // FINISHTOSTART or NEXT names the one that waits, RFC 9253 §4, as
@@ -924,6 +930,106 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             }
         }
     }
+    // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
+    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
+    for task in tasks.iter().filter(open) {
+        let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
+        // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
+        // turn done, after this task's previous turn, ends the wait as a task done does.
+        let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
+            if first.status == Status::Completed {
+                return gap.end_after(first.completed?, &zone);
+            }
+            crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
+        };
+        if !(waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some())) {
+            continue;
+        }
+        // The gap is the task file's: one too long to be a time waits for nothing; one in
+        // calendar months ends that many months on, at the same hour (`Gap::end_after`).
+        let ends: Option<Vec<(i64, &Task, crate::tasks::GapEnd)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first, gap.end))).collect();
+        // « Ne rien dire » on the wait that ends last (TODO 15at.1): the task is free, and nothing is said.
+        if let Some((end, last, _)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _, _)| *end)).filter(|(_, _, said)| *said != crate::tasks::GapEnd::Quiet)
+            && task.created <= end
+            && waits.iter().all(|(first, _)| first.created <= end)
+        {
+            let mut args = crate::i18n::args();
+            args.set("before", last.title.clone());
+            out.push(Reminder {
+                // The key as before 15dw: what was told is never told again.
+                key: format!("wait:{}:{}", task.uid, end),
+                kind: Kind::Wait,
+                at: end,
+                until: end + 7 * 86_400,
+                title: task.title.clone(),
+                body: tr.text("reminder-wait", Some(&args)),
+                target: crate::links::task_uri(&task.uid),
+                work: !personal(task),
+                starts: None,
+                names: Some(crate::links::task_uri(&last.uid)),
+                event: None,
+                ..Default::default()
+            });
+        }
+    }
+    out
+}
+
+/// The task files' text with its folded lines joined, cheaply: the folds
+/// taken out of the text as it is, never its lines made apart.
+fn unfolded(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains("\n ") || text.contains("\n\t") {
+        std::borrow::Cow::Owned(text.replace("\r\n ", "").replace("\r\n\t", "").replace("\n ", "").replace("\n\t", ""))
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+/// What `wait_reminders` needs of the tasks, from their files' text, for a
+/// phone's alarm clock (`gather_events`): the tasks whose file holds a wait
+/// (`;GAP=`, its lines unfolded) and the tasks those waits name (the one
+/// that waits, or the one it waits for, found by its `UID:`), made tasks
+/// by `parse`, each once; every other file left as it is, never parsed.
+fn wait_tasks(files: &[(PathBuf, crate::vdir::Collection, String)], parse: &dyn Fn(&Path, &crate::vdir::Collection, &str) -> Option<Task>) -> Vec<Task> {
+    let mut out: Vec<Task> = Vec::new();
+    let mut parsed: Vec<usize> = Vec::new();
+    for (at, (path, list, text)) in files.iter().enumerate() {
+        if unfolded(text).contains(";GAP=") {
+            out.extend(parse(path, list, text));
+            parsed.push(at);
+        }
+    }
+    let named: Vec<String> = out
+        .iter()
+        .flat_map(|t| t.relations.iter().filter(|r| matches!(r.kind.to_ascii_uppercase().as_str(), "FINISHTOSTART" | "NEXT" | "DEPENDS-ON")).map(|r| r.uid.clone()))
+        .filter(|uid| !uid.is_empty() && !out.iter().any(|t| t.uid == *uid))
+        .collect();
+    if named.is_empty() {
+        return out;
+    }
+    for (at, (path, list, text)) in files.iter().enumerate() {
+        if parsed.contains(&at) {
+            continue;
+        }
+        let flat = unfolded(text);
+        if named.iter().any(|uid| flat.contains(&format!("UID:{uid}")))
+            && let Some(task) = parse(path, list, text).filter(|t| named.contains(&t.uid) && !out.iter().any(|o| o.uid == t.uid))
+        {
+            out.push(task);
+        }
+    }
+    out
+}
+
+/// Everything to remind, told or not, from the events of the coming days, the
+/// tasks, and the payments planned; `personal` says which tasks are yours (they do not wait for work).
+pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence], tasks: &[Task], ledger: Option<&Ledger>, papers: &[crate::papers::Paper], contracts: &[crate::contracts::Contract], money: Option<&Money>, personal: impl Fn(&Task) -> bool) -> Vec<Reminder> {
+    let zone = now.time_zone().clone();
+    let settings = &config.reminders;
+    let hours = hours(config);
+    let days_off = crate::vacations::DaysOff::of(config);
+    let mut out = event_reminders(config, tr, now, events, tasks);
+
     // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
     let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
@@ -1009,51 +1115,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 ..Default::default()
             });
         }
-        // A wait after a step done: once, when the task is free (every task
-        // it waits for done, `Status::Completed` as the plan takes it) and the
-        // longest of its waits is over, when work is there (review of 36002ea,
-        // low 27; the check of ef8c0ca, low 12). Never one the task, or what it
-        // waits for, was made after: told at once, it would be news of the past
-        // (docs/reminders.md; the check's low 11).
-        let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
-        // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
-        // turn done, after this task's previous turn, ends the wait as a task done does.
-        let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
-            if first.status == Status::Completed {
-                return gap.end_after(first.completed?, &zone);
-            }
-            crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
-        };
-        if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some()) {
-            // The gap is the task file's: one too long to be a time waits for nothing; one in
-            // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-            let ends: Option<Vec<(i64, &Task, crate::tasks::GapEnd)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first, gap.end))).collect();
-            // « Ne rien dire » on the wait that ends last (TODO 15at.1): the task is free, and nothing is said.
-            if let Some((end, last, _)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _, _)| *end)).filter(|(_, _, said)| *said != crate::tasks::GapEnd::Quiet)
-                && task.created <= end
-                && waits.iter().all(|(first, _)| first.created <= end)
-                && let Some(over) = at(end)
-                && let Some(due) = work_from(&hours, &days_off, &over)
-            {
-                let mut args = crate::i18n::args();
-                args.set("before", last.title.clone());
-                out.push(Reminder {
-                    key: format!("wait:{}:{}", task.uid, end),
-                    kind: Kind::Wait,
-                    at: due.timestamp().as_second(),
-                    until: end + 7 * 86_400,
-                    title: task.title.clone(),
-                    body: tr.text("reminder-wait", Some(&args)),
-                    target: crate::links::task_uri(&task.uid),
-                    work: !personal(task),
-                    starts: None,
-                    names: Some(crate::links::task_uri(&last.uid)),
-                    event: None,
-                    ..Default::default()
-                });
-            }
-        }
     }
+    // A wait after a step done, at its end (`wait_reminders`).
+    out.extend(wait_reminders(config, tr, now, tasks, &personal));
 
     // Payments to make by hand (a bill, a tax, a planned line, a recurring
     // payment you pay yourself) and invoices to send, a few working days
@@ -1308,10 +1372,11 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     (reminders, holds)
 }
 
-/// The events' reminders alone (their alarms, Sioul's before them, the
-/// working day before), read from the files now, and what holds now: what a
-/// phone's alarm asks at its time (docs/android.md, "Events"), lighter than
-/// `gather`.
+/// The events' reminders (their alarms, Sioul's before them, the working
+/// day before) and the waits over (`wait_reminders`, 15dw), read from the
+/// files now, and what holds now: what a phone's alarm asks at its time
+/// (docs/android.md, "Events"), lighter than `gather`: of the tasks, only
+/// the outings' preparations and the tasks a wait ties are parsed.
 pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
     let pass = crate::files::Pass::new();
     let stamp = now.timestamp().as_second();
@@ -1324,8 +1389,18 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists_in(&pass).into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
     let zone = now.time_zone();
     let tasks = outing_tasks(&files, &events, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
-    let reminders = event_reminders(config, tr, now, &events, &tasks);
-    (reminders, Holds::of(config, &mode, &blocks, stamp))
+    let mut reminders = event_reminders(config, tr, now, &events, &tasks);
+    let mut holds = Holds::of(config, &mode, &blocks, stamp);
+    // The waits over, told at their end with Sioul away too, held as `gather` holds them: a work
+    // task's wait by what now is for, each task's for its own area on the devices for it.
+    let waiting = if config.reminders.waits { wait_tasks(&files, &|path, list, text| crate::tasks::of_file(path, text, list, zone)) } else { Vec::new() };
+    if !waiting.is_empty() {
+        let projects = config.records_root().as_deref().and_then(|root| crate::projects::ProjectStore::load(root).ok()).map(|s| s.projects).unwrap_or_default();
+        let situation = crate::quiet::Situation::now(config, &overrides, &blocks, now, tr, &projects, &crate::opening::Cards::default());
+        reminders.extend(wait_reminders(config, tr, now, &waiting, |t| situation.quiet_tasks.keeps(t)));
+        holds.areas = waiting.iter().flat_map(|t| [(crate::links::task_uri(&t.uid), situation.quiet_tasks.areas.of(t)), (format!("sioul:task/{}", t.uid), situation.quiet_tasks.areas.of(t))]).collect();
+    }
+    (reminders, holds)
 }
 
 /// What waits now (`Wait`), from what now is for: the pause first (its time
@@ -1524,7 +1599,7 @@ pub fn told_path(dir: &Path, key: &str) -> PathBuf {
 pub fn forget_old(dir: &Path) {
     let limit = std::time::SystemTime::now() - std::time::Duration::from_secs(60 * 86_400);
     for entry in crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok) {
-        if entry.file_name() != WAITS_SETTLED && entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < limit) {
+        if entry.file_name() != WAITS_SETTLED && entry.file_name() != WAITS_SETTLED_CARRIED && entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < limit) {
             let _ = crate::files::remove_file(entry.path());
         }
     }
@@ -1541,7 +1616,12 @@ const WAITS_SETTLED: &str = "waits-settled";
 /// come at once, each its own notice, at the first minute after the install
 /// (the check of ef8c0ca, must-fix 1). Only waits that end after it are told.
 fn settle_waits(reminders: &[Reminder], dir: &Path, now: i64) {
-    let mark = dir.join(WAITS_SETTLED);
+    settle_waits_under(reminders, dir, now, WAITS_SETTLED);
+}
+
+/// `settle_waits` under the mark named `mark`.
+fn settle_waits_under(reminders: &[Reminder], dir: &Path, now: i64, mark: &str) {
+    let mark = dir.join(mark);
     if mark.present() {
         return;
     }
@@ -1552,6 +1632,23 @@ fn settle_waits(reminders: &[Reminder], dir: &Path, now: i64) {
         let _ = claim(dir, &reminder.key);
     }
     let _ = crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n");
+}
+
+/// The mark, in the folder of reminders told, that the waits ended before
+/// this Sioul first told waits on a phone carried were marked told
+/// (`settle_carried_waits`).
+const WAITS_SETTLED_CARRIED: &str = "waits-settled-carried";
+
+/// The first time waits are told on a phone carried (15dw: until then a
+/// phone told none, and its first mark, `waits-settled`, was written while
+/// it saw no wait): every wait whose time has come already marked told here,
+/// without telling it, and the mark left, so that this runs once. What
+/// another device told is quiet through the shared log anyway; what no
+/// computer told yet would come at once, each its own notice, at the first
+/// minute after the update. Only on a phone carried: a computer or a tablet
+/// that held a wait (a weekend, the quiet hours) still tells it.
+pub fn settle_carried_waits(reminders: &[Reminder], dir: &Path, now: i64) {
+    settle_waits_under(reminders, dir, now, WAITS_SETTLED_CARRIED);
 }
 
 /// How long after the end of work the end-of-work notice may still come (seconds).
@@ -1871,6 +1968,107 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// 15dw (28 December 2026: a wash ending at 20:30 or on a Saturday was
+    /// told the next working morning): a wait's end is due at that end,
+    /// whatever the hour. A personal task's comes on a Saturday evening; a
+    /// work task's rests while work rests, as any work reminder, and comes
+    /// once work is there. Its key is the one before, so that nothing told
+    /// is told again.
+    #[test]
+    fn a_wait_over_outside_working_hours_is_due_at_its_end() {
+        let tr = Translator::new("en");
+        let config = config();
+        let now = at("2026-10-10T21:00"); // a Saturday
+        let end = at("2026-10-10T20:30").timestamp().as_second();
+        let mut wash = task("wash", "");
+        wash.status = Status::Completed;
+        wash.completed = Some(at("2026-10-10T19:00").timestamp().as_second());
+        wash.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "hang".into(), gap: 90, ..Default::default() }];
+        let tasks = [wash, task("hang", "")];
+        let wait = |personal: bool| all(&config, &tr, &now, &[], &tasks, None, &[], &[], None, |_| personal).into_iter().find(|r| r.kind == Kind::Wait).expect("its wait");
+        let mine = wait(true);
+        assert_eq!((mine.at, mine.key.as_str()), (end, format!("wait:hang:{end}").as_str()), "at its end, under the key it had");
+        assert!(mine.ready_in(end + 60, &Holds::usual(Wait::Work)), "a personal task's wait: told on a Saturday evening");
+        let work = wait(false);
+        assert_eq!(work.at, end);
+        assert!(!work.ready_in(end + 60, &Holds::usual(Wait::Work)), "a work task's wait rests while work rests");
+        assert!(work.ready_in(end + 60, &Holds::usual(Wait::Nothing)), "and comes once work is there");
+        // The same waits, alone: what a phone's alarm clock reads with Sioul away.
+        assert_eq!(wait_reminders(&config, &tr, &now, &tasks, |_| true), vec![mine]);
+        let off: Config = toml::from_str("[reminders]\nwaits = false\n").unwrap();
+        assert!(wait_reminders(&off, &tr, &now, &tasks, |_| true).is_empty(), "the switch holds");
+    }
+
+    /// 15dw: a phone's alarm clock tells the waits with Sioul away, and
+    /// reads of the tasks only what they need (`gather_events`): the files
+    /// that hold a wait (`;GAP=`, a folded line read whole) and the tasks
+    /// those waits name, first or waiting; every other file never parsed.
+    #[test]
+    fn the_events_reminders_parse_only_the_tasks_a_wait_ties() {
+        let zone = zone();
+        let list = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "tasks".into(), dir: PathBuf::from("/nonexistent"), name: "Tasks".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+        let now = at("2026-10-07T08:00");
+        let file = |uid: &str, extra: &str| {
+            let text = crate::tasks::new_task(&crate::tasks::TaskEdit { title: uid.into(), ..Default::default() }, uid, &zone, &now).unwrap();
+            let text = if extra.is_empty() { text } else { text.replacen("END:VTODO", &format!("{extra}\r\nEND:VTODO"), 1) };
+            (PathBuf::from(format!("/nonexistent/{uid}.ics")), list.clone(), text)
+        };
+        let files = vec![
+            // The first holds the wait, its line folded as a server may fold it.
+            file("wash", "RELATED-TO;RELTYPE=FINISHTOSTART;GA\r\n P=PT1H30M:hang"),
+            file("hang", ""),
+            // The one that waits names the first.
+            file("dough", ""),
+            file("bake", "RELATED-TO;RELTYPE=DEPENDS-ON;GAP=PT2H:dough"),
+            file("bank", ""),
+        ];
+        let parsed = std::cell::RefCell::new(Vec::new());
+        let parse = |path: &Path, list: &crate::vdir::Collection, text: &str| {
+            parsed.borrow_mut().push(path.file_stem().unwrap().to_string_lossy().to_string());
+            crate::tasks::of_file(path, text, list, &zone)
+        };
+        let tasks = wait_tasks(&files, &parse);
+        let mut uids: Vec<&str> = tasks.iter().map(|t| t.uid.as_str()).collect();
+        uids.sort_unstable();
+        assert_eq!(uids, ["bake", "dough", "hang", "wash"]);
+        assert!(tasks.iter().find(|t| t.uid == "wash").is_some_and(|t| t.relations.iter().any(|r| r.uid == "hang" && r.gap == 90)), "the folded wait read whole");
+        assert!(!parsed.borrow().iter().any(|p| p == "bank"), "a task no wait ties is never parsed: {:?}", parsed.borrow());
+        assert_eq!(parsed.borrow().len(), 4, "each once");
+    }
+
+    /// 15dw: the first time a phone carried tells waits, those ended before
+    /// are marked told without a word, under a mark of its own (its first
+    /// mark was written while it saw no wait); one ending after is told
+    /// once; the mark stays. A computer or a tablet never settles under it:
+    /// a wait it held (a weekend, the quiet hours) is still told.
+    #[test]
+    fn a_phone_settles_its_waits_once_under_its_own_mark() {
+        let dir = std::env::temp_dir().join(format!("sioul-waits-carried-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Its first mark, written when the phone saw no wait.
+        std::fs::write(dir.join(WAITS_SETTLED), "").unwrap();
+        let now = at("2026-10-26T15:00").timestamp().as_second();
+        let wait = |key: &str, at: i64| Reminder { key: key.into(), kind: Kind::Wait, at, until: at + 7 * 86_400, title: "Hang the wash".into(), target: crate::links::task_uri("hang"), ..Default::default() };
+        let all = vec![wait("wait:old:1", now - 3 * 86_400), wait("wait:new:1", now + 3600)];
+        // A computer: the old one is told, held as it was.
+        let computer = dir.join("computer");
+        std::fs::create_dir_all(&computer).unwrap();
+        std::fs::write(computer.join(WAITS_SETTLED), "").unwrap();
+        assert_eq!(to_tell(all.clone(), &computer, &test_log(&computer), now, &Holds::usual(Wait::Nothing)).len(), 1, "a computer tells the wait it held");
+        // The phone: settled once, under its own mark.
+        settle_carried_waits(&all, &dir, now);
+        assert!(dir.join(WAITS_SETTLED_CARRIED).exists(), "once");
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), now, &Holds::usual(Wait::Nothing)).is_empty(), "the old one marked, not told");
+        let told = to_tell(all.clone(), &dir, &test_log(&dir), now + 7200, &Holds::usual(Wait::Nothing));
+        assert_eq!(told.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["wait:new:1"], "the one ending after: told");
+        // The mark kept: a wait whose time came since is told, never settled again.
+        let later = vec![wait("wait:later:1", now + 7300)];
+        settle_carried_waits(&later, &dir, now + 7400);
+        assert_eq!(to_tell(later, &dir, &test_log(&dir), now + 7400, &Holds::usual(Wait::Nothing)).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// « À la fin : Ne rien dire » (TODO 15at.1): the wait that ends says
     /// nothing; « Sonner » is told as before until it rings (15at.7).
     #[test]
@@ -1965,7 +2163,7 @@ mod tests {
         let events = vec![event("dentist", "2026-10-12T09:00", vec![-3600])];
         // Asked for Thursday 8 October: two working days before, Tuesday at 9:00.
         let mut tasks = vec![task("form", "2026-10-08")];
-        // A letter sent on Friday 2 October at 11:00, its answer waited 2 days: Sunday 11:00 → Monday 9:00.
+        // A letter sent on Friday 2 October at 11:00, its answer waited 2 days: Sunday 11:00, at its end (15dw).
         let mut letter = task("letter", "");
         letter.status = Status::Completed;
         letter.completed = Some(at("2026-10-02T11:00").timestamp().as_second());
@@ -2012,7 +2210,7 @@ mod tests {
         assert_eq!(find("alarm:").at, at("2026-10-12T08:00").timestamp().as_second());
         assert_eq!(find("asked:").at, at("2026-10-06T09:00").timestamp().as_second());
         assert_eq!(find("asked:").title, "Asked for Thursday 8 October");
-        assert_eq!(find("wait:").at, at("2026-10-05T09:00").timestamp().as_second());
+        assert_eq!(find("wait:").at, at("2026-10-04T11:00").timestamp().as_second(), "at its end, a Sunday, not when work starts");
         assert_eq!(find("payment:").at, at("2026-10-13T09:00").timestamp().as_second());
         assert!(find("payment:").title.contains("Water bill") && find("payment:").title.contains("120.50"), "{}", find("payment:").title);
         assert_eq!(find("paper:").at, at("2026-10-01T09:00").timestamp().as_second());

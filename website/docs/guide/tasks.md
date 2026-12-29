@@ -112,6 +112,7 @@ The focus window stays on top while you work elsewhere (on a phone, it floats ov
 On a task's card, **Start** itself shows its timer while it runs: *Running · 12 min*, or *Paused · 12 min* (the time alone where a phone's width is short), and follows at once a press on the notification or on another device. Pressed then, it stops the timer, as the notification's **Stop** does, said on the status line with **Undo**; then one line, **What was done this time…**, waits at the top of the card if you want to say it: Enter keeps it beside that round, under **What was done**, and nothing typed keeps nothing. While another task's timer runs, **Start** stays as it is, and starts this one.
 
 - While it runs: **Pause** (**Go on** once paused), **Five more minutes** when the session has an end, and **Stop**.
+- Sioul updated, or the device restarted, while it runs: the timer goes on, its time counted, and on a phone its notification comes back without opening Sioul.
 - Two minutes before the end: "Two minutes left: time to find a stopping point."
 - At the end: **Keep going**, or **Stop here, it counts**.
 - Stopping offers two lines, each optional: **What was done this time…**, kept beside that round on the task's card (**What was done**), and **Next time, start by…**, shown when the task comes back.
@@ -367,7 +368,7 @@ A task tagged `joy` is offered under **If you want**, never proposed as the next
 - **Adaptive or steady**, in the Tasks ⚙, **How the plan follows changes**. *Adaptive*, unless you change it, is the plan above, made again at each change. *Steady* keeps today's order as it was first planned, on every device: a new task, a date that moves or a step running long change the days after, not today's order. Only a step that must start today for its date to hold comes before it; a step done, put off with **Not now**, or waiting leaves its place. Now then says "Today's order stays as it was first planned.", with **Plan again**, which plans today anew from now. Tomorrow starts afresh.
 - **When a date will not hold**, the date's pill on the task's card turns warm and its editor says so: "At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date." Near a date asked, Now says how much fits: "Until Wednesday 7 October: about 30 min of steps, 3 h of room."
 
-A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in Settings ▸ Reminders too, with a door in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
+A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in Settings ▸ Reminders too, with a door in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too. A phone tells a wait over, at its end, Sioul open or not; its card on the home screen lists the dates asked instead ([Settings](settings.md#reminders)).
 
 ### What a day holds {#what-a-day-holds}
 

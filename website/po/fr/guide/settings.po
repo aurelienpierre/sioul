@@ -242,8 +242,8 @@ msgstr "**Dates demandées : jours travaillés avant** : au début du travai
 
 #. item
 #: docs/guide/settings.md:79
-msgid "**A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off."
-msgstr "**Une attente finie** : quand une attente après une étape faite est finie (une réponse attendue), un rappel discret, une fois, quand le travail est là. Activé, sauf si vous le désactivez."
+msgid "**A wait over**: when a wait after a step done is over (an answer due, a wash), a quiet reminder, once, at its end, on a phone too; do-not-disturb, sleep and your quiet hours hold it as any notice. On unless you turn it off."
+msgstr "**Une attente finie** : quand une attente après une étape faite est finie (une réponse attendue, une lessive), un rappel discret, une fois, à sa fin, sur un téléphone aussi ; le mode Ne pas déranger, le sommeil et vos heures de calme le retiennent comme toute notification. Activé, sauf si vous le désactivez."
 
 #. item
 #: docs/guide/settings.md:80

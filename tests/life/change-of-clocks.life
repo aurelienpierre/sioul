@@ -1,7 +1,8 @@
 # Summer time starts in Paris on Sunday 29 March 2026 (02:00 becomes 03:00).
 # A daily task asked by 21:00 stays at 21:00 on the clock; a wait of a day
 # after a task done once ends a day later on the calendar, and its reminder
-# comes when work does, on Monday.
+# comes at that end, on Sunday (since 29 December 2026: no longer when work
+# does, on Monday).
 scenario: A change of clocks moves no turn and no wait
 zone: Europe/Paris
 start: 2026-03-28 08:00
@@ -26,7 +27,7 @@ task wipe: Wipe the door hinges
     cat: starts 2026-03-29
 next day 10:30
     wipe: free
-    wipe: reminded on 2026-03-30
+    wipe: reminded on 2026-03-29
 21:05 done cat
     cat: due 2026-03-30 21:00
     cat: starts 2026-03-30

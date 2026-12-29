@@ -153,16 +153,29 @@ fn informative_ms() -> i64 {
 /// notice to know lasts once seen; `words`.
 pub(crate) fn coming(hours: &crate::hours::Hours, now: &Zoned) -> String {
     let (all, holds) = reminders::gather_events(&load_config(), tr(), now);
+    settle_waits(&all, now.timestamp().as_second());
     listed(hours, &all, &crate::hours::with_layers(hours, holds), now)
 }
 
 /// Whether a reminder is one Android tells here, and its alarm clock is
 /// given: the time to leave for an event (Sioul's "before" it); an event's
 /// own alarm only where no calendar app rings it in Sioul's place
-/// (`calendar_rings`: `calendar_app`, the notifications' decision 3). The
+/// (`calendar_rings`: `calendar_app`, the notifications' decision 3); a
+/// wait over (a wash, a dough), at its end, on a phone too (15dw). The
 /// working day before is made no more (decision 3 too).
 pub(crate) fn told_on_android(kind: Kind, calendar_rings: bool) -> bool {
-    kind == Kind::Before || (kind == Kind::Alarm && !calendar_rings)
+    kind == Kind::Before || kind == Kind::Wait || (kind == Kind::Alarm && !calendar_rings)
+}
+
+/// On a phone carried, the first time it tells waits (15dw): those ended
+/// before, which no other device told, marked told without a word
+/// (`reminders::settle_carried_waits`), so that a week of waits never comes
+/// at once after the update. Never on a computer or a tablet, which held
+/// theirs and still tell them.
+pub(crate) fn settle_waits(all: &[Reminder], now: i64) {
+    if crate::devicekind::kind().carried() {
+        reminders::settle_carried_waits(all, &reminders::told_dir(), now);
+    }
 }
 
 /// The calendar app that rings an event's own alarms on this device in
@@ -470,6 +483,7 @@ fn decide(hours: &crate::hours::Hours, key: &str) -> String {
     }
     let stamp = now.timestamp().as_second();
     let (all, holds) = reminders::gather_events(&load_config(), tr(), &now);
+    settle_waits(&all, stamp);
     let holds = crate::hours::with_layers(hours, holds);
     let dir = reminders::told_dir();
     // An older build's alarm of an event's own, armed before the list changed: a calendar app rings it now.
@@ -803,7 +817,8 @@ mod tests {
         assert!(told_on_android(Of::Before, true) && told_on_android(Of::Before, false));
         assert!(!told_on_android(Of::Alarm, true), "a calendar app rings it");
         assert!(told_on_android(Of::Alarm, false), "none does: Sioul, as before");
-        for kind in [Of::Event, Of::Asked, Of::Wait, Of::Payment, Of::Paper, Of::Contract, Of::Money] {
+        assert!(told_on_android(Of::Wait, true) && told_on_android(Of::Wait, false), "a wait over, at its end (15dw)");
+        for kind in [Of::Event, Of::Asked, Of::Payment, Of::Paper, Of::Contract, Of::Money] {
             assert!(!told_on_android(kind, false) && !told_on_android(kind, true), "{kind:?}");
         }
         let calendar = ("org.example.calendar".to_string(), "Calendar".to_string());
@@ -820,6 +835,24 @@ mod tests {
         let note = posted(&alarm, 1_793_520_000).unwrap();
         assert_eq!((note["class"].as_str(), note["lasts_ms"].as_i64(), note["ends"].as_i64()), (Some("actionable"), Some(0), Some(1_793_520_900_000)));
         assert_eq!(listed_entry(&alarm, alarm.at)["ends"].as_i64(), Some(1_793_520_900_000));
+    }
+
+    /// 15dw: a wait over is given to a phone's alarm clock, rung at its end
+    /// with Sioul away; its notice lasts until the wait stops being worth
+    /// telling (`until`, a week), and one held now (you sleep) comes when the
+    /// hold ends.
+    #[test]
+    fn a_wait_is_told_on_a_phone() {
+        use sioul_core::reminders::{Kind as Of, Wait};
+        assert!(told_on_android(Of::Wait, false) && told_on_android(Of::Wait, true));
+        let end = 1_793_520_000;
+        let wait = Reminder { key: format!("wait:hang:{end}"), kind: Of::Wait, at: end, until: end + 7 * 86_400, title: "Hang the wash".into(), body: "After: Start the wash".into(), target: sioul_core::links::task_uri("hang"), ..Default::default() };
+        let entry = listed_entry(&wait, wait.at);
+        assert_eq!((entry["at"].as_i64(), entry["ends"].as_i64(), entry["kind"].as_str()), (Some(end * 1000), Some((end + 7 * 86_400) * 1000), Some("wait")), "{entry}");
+        assert_eq!(when(&wait, &Holds::usual(Wait::Nothing), end - 600), end, "at its end");
+        assert_eq!(when(&wait, &Holds::usual(Wait::Nothing), end + 60), end + 61, "past it, nothing holding: at once");
+        let night = Holds::usual(Wait::Sleep { from: end - 3600, until: end + 8 * 3600 });
+        assert!(when(&wait, &night, end + 60) >= end + 8 * 3600, "you sleep: when you wake");
     }
 
     /// The addresses EventOpenCheck.java holds ReminderOpener.isEventAddress
