@@ -917,6 +917,40 @@ fn a_place_s_unknown_key_is_refused_and_nothing_is_written() {
     let _ = std::fs::remove_file(&event_file);
 }
 
+/// `add_task`'s `after` is the same wait as `fields.waits_for`: a gap given
+/// in `fields` goes with it, by UID or by words of the title, written in the
+/// task waited for as the window writes it. It was refused (« speak of a
+/// task waited for (in “waits_for”) »). Both given at once is refused.
+#[test]
+fn add_task_s_after_takes_a_gap() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let first = call(&mut server, "add_task", json!({ "title": "Zz after, the starter refreshed" }));
+    assert_eq!(first["isError"], false, "{first}");
+    let uid = first["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let bread = call(&mut server, "add_task", json!({ "title": "Zz after, the bread baked", "after": [uid], "fields": { "wait_gaps": { &uid: 360 } } }));
+    assert_eq!(bread["isError"], false, "{bread}");
+    let read = record(&call(&mut server, "get_task", json!({ "task": bread["structuredContent"]["uri"] })), "task");
+    assert_eq!((read["waits_for"].clone(), read["wait_gaps"].clone()), (json!([uid]), json!({ &uid: 360 })), "{read:?}");
+    // By words of its title, a longest time beside the gap.
+    let rolls = call(&mut server, "add_task", json!({ "title": "Zz after, the rolls shaped", "after": ["starter refreshed"], "fields": { "wait_gaps": { &uid: 60 }, "wait_at_most": { &uid: 240 } } }));
+    assert_eq!(rolls["isError"], false, "{rolls}");
+    let read = record(&call(&mut server, "get_task", json!({ "task": rolls["structuredContent"]["uri"] })), "task");
+    assert_eq!((read["waits_for"].clone(), read["wait_gaps"].clone(), read["wait_at_most"].clone()), (json!([uid]), json!({ &uid: 60 }), json!({ &uid: 240 })), "{read:?}");
+    // `after` alone, no `fields`: the wait as before.
+    let plain = call(&mut server, "add_task", json!({ "title": "Zz after, the crumbs swept", "after": [uid] }));
+    assert_eq!(plain["isError"], false, "{plain}");
+    let read = record(&call(&mut server, "get_task", json!({ "task": plain["structuredContent"]["uri"] })), "task");
+    assert_eq!(read["waits_for"], json!([uid]), "{read:?}");
+    let twice = call(&mut server, "add_task", json!({ "title": "Zz after, never made", "after": [uid], "fields": { "waits_for": [uid] } }));
+    assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
+    for answer in [&bread, &rolls, &plain] {
+        let _ = std::fs::remove_file(task_file(answer["structuredContent"]["uid"].as_str().unwrap()));
+    }
+    let _ = std::fs::remove_file(task_file(&uid));
+}
+
 /// A tie made by an agent is said in the window with Undo, and `unlink`
 /// undoes one wherever it is written, said with Undo too (R9 of the field
 /// audit, 12 December 2026).

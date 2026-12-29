@@ -523,11 +523,36 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
+    // Only the tasks an agent may see are found: a step of one kept from agents is never made.
+    let open_tasks: Vec<tasks::Task> = loaded.tasks.iter().filter(|t| consent.allows(&links::task_uri(&t.uid))).cloned().collect();
+    // `after` is the same wait as `fields.waits_for`: its tasks found first, by UID or words of
+    // their titles, then given to `fields` as that field, so that a gap, a longest time or an end
+    // said there goes with it (`wait_gaps`, `wait_months`, `wait_at_most`, `wait_at_end`).
+    let mut after: Vec<String> = Vec::new();
+    for wanted in args.list("after")? {
+        let uid = read::find_named(s, &open_tasks, &loaded.tasks, &|uid| consent.allows(&links::task_uri(uid)), &wanted, "This task")?.uid.clone();
+        if !after.contains(&uid) {
+            after.push(uid);
+        }
+    }
+    let mut given = super::fields::given(args)?;
+    if let Some(given) = given.as_mut().filter(|_| !after.is_empty()) {
+        if given.contains_key("waits_for") {
+            return Err("“waits_for” is given twice, in “fields” and as “after”: give it once.".into());
+        }
+        given.insert("waits_for".into(), json!(after));
+    }
+    let mut without_after = args.joined(serde_json::Map::new());
+    without_after.remove("after");
+    let args = &Args::of(&without_after);
     // Every other field (`fields`), over what the arguments say; those with an argument of their own
     // (at, status, parent, list…) given as that argument. A field given both ways is refused.
-    let (more, asked) = match super::fields::given(args)? {
+    let (more, asked) = match given {
         Some(given) => super::fields::task_fields(s, &loaded, &consent, None, &given, args, &mut edit)?,
-        None => (serde_json::Map::new(), super::fields::TaskAsked::default()),
+        None => {
+            edit.waits_for = after;
+            (serde_json::Map::new(), super::fields::TaskAsked::default())
+        }
     };
     // Fields that mean nothing here are refused before anything is written (review 22 R22-24).
     super::fields::meaningful(&edit, &asked)?;
@@ -558,8 +583,6 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
             edit.projects.push(project);
         }
     }
-    // Only the tasks an agent may see are found: a step of one kept from agents is never made.
-    let open_tasks: Vec<tasks::Task> = loaded.tasks.iter().filter(|t| consent.allows(&links::task_uri(&t.uid))).cloned().collect();
     let mut projects = edit.projects.clone();
     if let Some(parent) = args.text("parent")? {
         let parent = read::find_named(s, &open_tasks, &loaded.tasks, &|uid| consent.allows(&links::task_uri(uid)), &parent, "This task")?;
@@ -571,9 +594,6 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.extend(consent.projects_of(&links::task_uri(&parent.uid)));
         // After the bigger task's other steps, as the window adds one.
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&loaded.tasks, &parent.uid), &sioul_core::zone::now()));
-    }
-    for wanted in args.list("after")? {
-        edit.waits_for.push(read::find_named(s, &open_tasks, &loaded.tasks, &|uid| consent.allows(&links::task_uri(uid)), &wanted, "This task")?.uid.clone());
     }
     edit.assigned_to = super::items::assignees(&loaded.contacts, &|uri| consent.allows(uri), &args.list("assigned_to")?)?;
     let world = loaded.world();

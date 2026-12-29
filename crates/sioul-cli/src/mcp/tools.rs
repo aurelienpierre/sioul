@@ -1633,7 +1633,7 @@ pub const TOOLS: &[Tool] = &[
                     "kind": { "type": "string", "description": "What doing it takes: call, write, online, out, read, think, make, or one of the person's own kinds." },
                     "projects": { "type": "array", "items": { "type": "string" }, "description": "Ids of its projects (list_projects)." },
                     "parent": { "type": "string", "description": "The bigger task it is a step of: its UID or words of its title." },
-                    "after": { "type": "array", "items": { "type": "string" }, "description": "Tasks it waits for: UIDs or words of their titles." },
+                    "after": { "type": "array", "items": { "type": "string" }, "description": "Tasks it waits for: UIDs or words of their titles; the same wait as fields.waits_for, so a gap in fields.wait_gaps (by their UIDs) goes with it." },
                     "list": { "type": "string", "description": "The task list, as account/id." },
                     "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses of what it is tied to: mid:…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:event/…, sioul:task/…, or a web address (https://…)." },
                     "source": { "type": "string", "description": "The address of what it was made from, usually a message (mid:…)." },

@@ -104,7 +104,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `demands` | read and written | |
 | `felt` | read and written | As today's rating, as the window's "How was it?". |
 | `parent` | read and written | As the window makes a step: into the bigger task's list with its steps; "" a task of its own again. |
-| `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. |
+| `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. `add_task`'s `after` is the same wait, its tasks found by UID or words of their titles: a gap, a longest time or an end given in `fields` goes with it (`wait_gaps`, `wait_months`, `wait_at_most`, `wait_at_end`, by the UIDs); `after` and `fields.waits_for` both given is refused. |
 | `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. A wait that would close a loop (a task it frees already waited for by it, directly or through others; likewise a `waits_for`) is refused, and `frees`, `appointment`, `waits_for` and an event's `before` are checked before anything of the call is written (`items::other_ends_checked`, `before_checked`): a refused call leaves every file as it was. |
 | `links` | read and written | |
 | `contacts` | read and written | |
