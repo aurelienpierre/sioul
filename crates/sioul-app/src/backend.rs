@@ -4817,6 +4817,11 @@ pub(crate) struct Shared {
     /// (`SyncError::is_lasting`: the warm dot on Accounts counts those). An
     /// account switched off says none (`forget_said`).
     pub(crate) statuses: Mutex<BTreeMap<String, (String, bool, bool)>>,
+    /// Per account and side ("mail", "dav": its calendars and contacts), the
+    /// line its last report said (`said_before`): what one side's report that
+    /// went through takes out of the title bar is its own side's problem,
+    /// never the other's (`problem_over`).
+    pub(crate) sync_lines: Mutex<BTreeMap<(String, &'static str), String>>,
     /// Per account, what its last sync of calendars said went wrong: the whole
     /// account, or some of its calendars alone (`busytime::DavSaid`, `pim::reported`).
     pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
@@ -6751,6 +6756,13 @@ pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String
     });
 }
 
+/// What `side` ("mail", "dav") of `account` said in its report before
+/// this one (`line`, kept in its place): the line `problem_over` may take
+/// away, its own side's alone.
+pub(crate) fn said_before(shared: &Shared, account: &str, side: &'static str, line: &str) -> Option<String> {
+    shared.sync_lines.lock().ok().and_then(|mut lines| lines.insert((account.to_string(), side), line.to_string()))
+}
+
 /// An account's sync went through (mail, calendars or contacts): its own
 /// problem's line (`was`, what its last report said), if the status line
 /// still says it as a background line, goes, its kind first, then the line,
@@ -7225,6 +7237,9 @@ pub(crate) fn forget_said(shared: &Shared, id: &str) {
     if let Ok(mut statuses) = shared.statuses.lock() {
         statuses.remove(id);
     }
+    if let Ok(mut lines) = shared.sync_lines.lock() {
+        lines.retain(|(account, _), _| account != id);
+    }
     if let Ok(mut said) = shared.dav_said.lock() {
         said.remove(id);
     }
@@ -7298,11 +7313,11 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         _ => line,
     };
     let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
-    let mut was = None;
     if let Ok(mut statuses) = shared.statuses.lock() {
-        was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);
+        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
-    // Gone through: its own problem's line leaves the title bar, if it still says it (15dg).
+    // Gone through: its mail's own problem's line leaves the title bar, if it still says it (15dg).
+    let was = said_before(shared, &account.id, "mail", &line);
     if result.is_ok() {
         problem_over(qt, was);
     }
@@ -14201,11 +14216,29 @@ mod tests {
         assert_eq!(helper.matches("qt.queue(").count(), 1, "one step");
         assert!(helper.find("set_status_background(QString::default())").unwrap() < helper.find("set_status(QString::default())").unwrap(), "the kind, then the line");
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(mail.contains("was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);"), "mail: its earlier line kept");
-        assert!(mail.contains("if result.is_ok() {\n        problem_over(qt, was);\n    }"), "mail: gone through, its problem goes");
+        assert!(mail.contains("let was = said_before(shared, &account.id, \"mail\", &line);\n    if result.is_ok() {\n        problem_over(qt, was);\n    }"), "mail: its own side's earlier line, gone through, goes");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(dav.contains("if result.is_ok() {\n        crate::backend::problem_over(qt, was);\n    }"), "calendars and contacts: the same");
+        assert!(dav.contains("let was = crate::backend::said_before(shared, &account.id, \"dav\", &line);\n    if result.is_ok() {\n        crate::backend::problem_over(qt, was);\n    }"), "calendars and contacts: the same, their own side");
+    }
+
+    /// An account that does mail and calendars: one side's report that goes
+    /// through takes out only its own side's problem, never the other's (the
+    /// mail still down while the calendars sync, and the reverse); an account
+    /// switched off forgets both sides.
+    #[test]
+    fn one_side_going_through_never_clears_the_other_s_problem() {
+        let shared = Shared::default();
+        let down = "home: the server cannot be reached (timed out).";
+        assert_eq!(said_before(&shared, "home", "mail", down), None, "its first report");
+        assert_eq!(said_before(&shared, "home", "dav", "Synced at 14:05"), None, "the other side's first");
+        assert_eq!(said_before(&shared, "home", "dav", "Synced at 14:20"), Some("Synced at 14:05".to_string()), "the calendars' own line");
+        assert_eq!(gone(said_before(&shared, "home", "dav", "Synced at 14:35").as_deref(), down, down), (false, false), "the calendars through: the mail's problem stays");
+        assert_eq!(said_before(&shared, "home", "mail", "Synced at 14:40").as_deref(), Some(down), "the mail through: its own problem");
+        assert_eq!(gone(Some(down), down, down), (true, true));
+        assert_eq!(said_before(&shared, "work", "mail", "x"), None, "another account apart");
+        forget_said(&shared, "home");
+        assert!(shared.sync_lines.lock().unwrap().keys().all(|(account, _)| account == "work"), "switched off: both sides forgotten");
     }
 
     /// The person's own answer is never taken for a background line (review 47, R47-1): an act

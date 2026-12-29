@@ -374,12 +374,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     };
     let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
     let mut before = None;
-    let mut was = None;
     if let Ok(mut statuses) = shared.statuses.lock() {
         before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));
-        was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);
+        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
-    // Gone through: its own problem's line leaves the title bar, if it still says it (15dg).
+    // Gone through: its calendars' and contacts' own problem's line leaves the title bar, if it still says it (15dg).
+    let was = crate::backend::said_before(shared, &account.id, "dav", &line);
     if result.is_ok() {
         crate::backend::problem_over(qt, was);
     }
