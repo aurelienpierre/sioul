@@ -663,11 +663,13 @@ sioul-core/src/mailmoved.rs	save	1	crate::files::remove_file(path)
 sioul-core/src/mailmoved.rs	save	1	crate::files::OpenOptions::new()
 sioul-core/src/mailmoved.rs	save	1	crate::files::rename(&beside, path)
 
-# sioul-core/src/mailcache.rs: each mail folder's index, a cache in the cache folder (written beside then renamed, or added to under its lock), and the older single index removed once: no item.
+# sioul-core/src/mailcache.rs: each mail folder's index, a cache in the cache folder (written whole, its new lines added beside it, under its lock), and the older single index removed once: no item.
 sioul-core/src/mailcache.rs	index_root_in	1	crate::files::remove_file(&older)
 sioul-core/src/mailcache.rs	write_whole	1	crate::files::write_whole(path, &beside, text)
-sioul-core/src/mailcache.rs	append	1	crate::files::OpenOptions::new()
-sioul-core/src/mailcache.rs	look	1	write_whole(&index, &header, &all)
+sioul-core/src/mailcache.rs	write_whole	1	crate::files::remove_file(more_path(path))
+sioul-core/src/mailcache.rs	add_beside	1	crate::files::append_lines(&more, &text)
+sioul-core/src/mailcache.rs	add_beside	1	crate::files::rewrite_lines(&more, &more.with_extension("more.new"), &text)
+sioul-core/src/mailcache.rs	look	2	write_whole(&index, &header, &all)
 
 # sioul-core/src/mailnote.rs: notes on mail: no item.
 sioul-core/src/mailnote.rs	save	1	crate::files::write_whole(path, &temporary, text)

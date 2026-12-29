@@ -19,16 +19,26 @@
 //!   file names say what is there, read or not, answered, flagged, junk or
 //!   not; the index gives only what the headers say.
 //! - **Each message is parsed once:** a name the index does not know is read
-//!   whole once and its line added at the end, under the file's own lock
+//!   whole once and its line added, under the file's own lock
 //!   (`filelock::with_lock`), so that the window, the phone's background step
 //!   and `sioul mcp` never add the same line twice.
-//! - **Lines whose files are gone** stay until they make half the file; it is
-//!   then written again beside and renamed over it, under the lock.
-//! - **A stop half-way** leaves, during an addition, at most a cut last line,
-//!   which does not read and is skipped (its message is read again and its
-//!   line added again); during a compaction, the old file whole until the
-//!   rename (a file left beside is written over by the next one); during a
-//!   rebuild, a file of the older format, made again at the next read.
+//! - **Its new lines are kept beside it**, in `<folder>.tsv.more`, a file of
+//!   lines (`files::append_lines`): a new message costs its line, never the
+//!   whole index written again, as adding to a sealed file does. The index
+//!   itself is only ever written whole. The first line of the file beside
+//!   names the very index it continues (its first line, its length, its time
+//!   and its number on the disk, its generation in the sealed store): beside
+//!   any other index (written whole since, a line forgotten, an older Sioul's
+//!   addition), its lines are passed over, their messages read again. The
+//!   index is written whole again, with its new lines, once they pass an
+//!   eighth of it; the file beside is then taken away, and counts for nothing
+//!   from the moment the index is written, whatever stops there.
+//! - **Lines whose files are gone** stay until they make half the lines; the
+//!   index is then written again whole, or not at all, under the lock.
+//! - **A stop half-way** leaves, during an addition, at most a cut last line
+//!   beside, which is no line (its message is read again and its line added
+//!   again); during a compaction, the old index whole; during a rebuild, a
+//!   file of the older format, made again at the next read.
 //!
 //! The first time this device makes the folder `mail-index/`, it removes the
 //! older single index (`mail-index.tsv`), which no part of this version
@@ -42,7 +52,6 @@ use crate::headers::RawHeaders;
 use crate::maildir;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 /// The format, as the first line names it, before its stamp.
@@ -399,10 +408,54 @@ fn files(dir: &Path) -> Vec<File> {
     out
 }
 
-/// The index's lines by unique part, and how many lines it holds; none when
-/// its first line is not this format with this stamp (made again then).
-fn read_index(path: &Path, header: &str) -> Option<(HashMap<String, Line>, usize)> {
-    let bytes = crate::files::read(path).ok()?;
+/// An index as read, with its lines beside it (`more_path`).
+struct Index {
+    /// Its lines by the unique part of their messages' names, those beside it over its own.
+    known: HashMap<String, Line>,
+    /// How many lines it holds, those beside it apart, one that does not read counted.
+    count: usize,
+    /// How many lines beside it continue it.
+    beside: usize,
+    /// The first line its file beside must begin with to continue it (`more_head`).
+    head: String,
+    /// Whether the file beside continues it: lines are added at its end; else it is made anew.
+    continued: bool,
+}
+
+/// Where an index's new lines are: beside it, `<folder>.tsv.more`.
+fn more_path(index: &Path) -> PathBuf {
+    let mut name = index.as_os_str().to_os_string();
+    name.push(".more");
+    PathBuf::from(name)
+}
+
+/// A file as its metadata says it: its length, when it was written, and its
+/// number on the disk (its generation in the sealed store; none on Windows).
+type Seen = (u64, std::time::SystemTime, u64);
+
+fn seen(meta: &crate::files::Metadata) -> Option<Seen> {
+    #[cfg(unix)]
+    let number = meta.ino();
+    #[cfg(not(unix))]
+    let number = 0;
+    Some((meta.len(), meta.modified().ok()?, number))
+}
+
+/// The first line of the file beside an index: the index's own first line,
+/// then its length, its time (nanoseconds) and its number: this very index,
+/// as it was written. Any write of the index names another.
+fn more_head(header: &str, meta: &crate::files::Metadata) -> Option<String> {
+    let (length, at, number) = seen(meta)?;
+    let at = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    Some(format!("{header}\t{length}\t{at}\t{number}"))
+}
+
+/// The index and the lines beside it; none when its first line is not this
+/// format with this stamp (made again then). The lines beside count only
+/// when their first line names this very index and all of them read: else
+/// their messages are read again, and the file beside made anew.
+fn read_index(path: &Path, header: &str) -> Option<Index> {
+    let (bytes, meta) = crate::files::read_with_metadata(path).ok()?;
     // A stop may cut the last line (and a character in it): every line written ends with a line end.
     let whole = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |end| end + 1);
     let cut = whole < bytes.len();
@@ -413,27 +466,31 @@ fn read_index(path: &Path, header: &str) -> Option<(HashMap<String, Line>, usize
     }
     let mut known = HashMap::new();
     let mut count = usize::from(cut);
-    for line in lines {
-        count += 1;
+    let mut keep = |line: &str| {
         if let Some(line) = Line::from_tsv(line) {
             known.insert(line.unique.clone(), line);
         }
+    };
+    for line in lines {
+        count += 1;
+        keep(line);
     }
-    Some((known, count))
-}
-
-/// `path` opened with `options`, made readable by you alone (0600) when it is made.
-fn private_file(path: &Path, options: &mut crate::files::OpenOptions) -> std::io::Result<crate::files::File> {
-    #[cfg(unix)]
-    {
-        options.mode(0o600);
+    let head = more_head(header, &meta).unwrap_or_default();
+    let beside = crate::files::read_lines(&more_path(path)).ok().flatten().filter(|more| !more.damaged && !head.is_empty() && more.lines.first() == Some(&head));
+    let continued = beside.is_some();
+    let mut added = 0;
+    for line in beside.iter().flat_map(|more| more.lines.iter().skip(1)) {
+        added += 1;
+        keep(line);
     }
-    options.open(path)
+    Some(Index { known, count, beside: added, head, continued })
 }
 
 /// `header` and `lines` written over `path`, whole or not at all, yours alone
 /// (`files::write_whole`): in clear beside, flushed, then put in its place; in
-/// the sealed store one sealed write in place, never sealed twice.
+/// the sealed store one sealed write in place, never sealed twice. What was
+/// beside it (`more_path`) names an index that is no more from then on: taken
+/// away after, as a tidy-up.
 fn write_whole(path: &Path, header: &str, lines: &[&Line]) -> std::io::Result<()> {
     let beside = path.with_extension("tsv.new");
     let mut text = String::with_capacity(lines.len() * 200 + header.len() + 1);
@@ -443,28 +500,26 @@ fn write_whole(path: &Path, header: &str, lines: &[&Line]) -> std::io::Result<()
         text.push_str(&line.to_tsv());
         text.push('\n');
     }
-    crate::files::write_whole(path, &beside, text)
+    crate::files::write_whole(path, &beside, text)?;
+    let _ = crate::files::remove_file(more_path(path));
+    Ok(())
 }
 
-/// Lines added at the end of `path`, after a line end if a stop cut the last one.
-fn append(path: &Path, lines: &[Line]) -> std::io::Result<()> {
-    let mut file = private_file(path, crate::files::OpenOptions::new().read(true).append(true).create(true))?;
-    let mut text = String::new();
-    let length = file.metadata()?.len();
-    if length > 0 {
-        let mut last = [0u8; 1];
-        use std::io::Seek;
-        file.seek(std::io::SeekFrom::Start(length - 1))?;
-        file.read_exact(&mut last)?;
-        if last[0] != b'\n' {
-            text.push('\n');
-        }
+/// Lines added beside the index at `path`, as `read_index` read it (`index`)
+/// under the same hold of its lock: at the end of the file beside when it
+/// continues this index, else in one made anew, whole or not at all.
+fn add_beside(path: &Path, index: &Index, lines: &[Line]) -> std::io::Result<()> {
+    let more = more_path(path);
+    let added: Vec<String> = lines.iter().map(Line::to_tsv).collect();
+    let mut text: Vec<&str> = added.iter().map(String::as_str).collect();
+    if index.continued {
+        return crate::files::append_lines(&more, &text);
     }
-    for line in lines {
-        text.push_str(&line.to_tsv());
-        text.push('\n');
+    if index.head.is_empty() {
+        return Err(std::io::Error::other("the index's time does not read"));
     }
-    file.write_all(text.as_bytes())
+    text.insert(0, &index.head);
+    crate::files::rewrite_lines(&more, &more.with_extension("more.new"), &text)
 }
 
 /// The messages of one folder of `account` (its Maildir `root`, the folder's
@@ -535,10 +590,9 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
     // A cache of what the messages' files say, written whole beside and
     // renamed: without its lock, a line lost is read again from its file.
     crate::filelock::with_lock_or_unlocked(&index, || {
-        let (known, count, fresh_file) = match read_index(&index, &header) {
-            Some((known, count)) => (known, count, false),
-            None => (HashMap::new(), 0, true),
-        };
+        let held = read_index(&index, &header);
+        let none = HashMap::new();
+        let (known, count) = held.as_ref().map_or((&none, 0), |held| (&held.known, held.count + held.beside));
         let mut out = Vec::with_capacity(files.len());
         let mut added: Vec<Line> = Vec::new();
         let mut waiting = Vec::new();
@@ -557,14 +611,26 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         let live: std::collections::HashSet<&str> = out.iter().map(|(_, line)| line.unique.as_str()).collect();
         let dead = known.keys().filter(|unique| !live.contains(unique.as_str())).count() + count.saturating_sub(known.len());
         let lines_after = count + added.len();
-        if fresh_file || (dead > 0 && dead * 2 >= lines_after) {
-            // Made again, or more dead than alive: written whole beside, then renamed.
-            let all: Vec<&Line> = out.iter().map(|(_, line)| line).collect();
-            make_folders();
-            let _ = write_whole(&index, &header, &all);
-        } else if !added.is_empty() {
-            make_folders();
-            let _ = append(&index, &added);
+        match &held {
+            Some(held) if dead == 0 || dead * 2 < lines_after => {
+                if added.is_empty() {
+                    // Nothing new: nothing written.
+                } else if (held.beside + added.len()) * 8 <= held.count {
+                    make_folders();
+                    let _ = add_beside(&index, held, &added);
+                } else {
+                    // Its lines beside past an eighth of it: written whole with them, the lines of files gone too (`line_of`).
+                    let all: Vec<&Line> = held.known.values().chain(&added).collect();
+                    make_folders();
+                    let _ = write_whole(&index, &header, &all);
+                }
+            }
+            // Made again, or more dead than alive: written whole, the lines of files there alone.
+            _ => {
+                let all: Vec<&Line> = out.iter().map(|(_, line)| line).collect();
+                make_folders();
+                let _ = write_whole(&index, &header, &all);
+            }
         }
         // Oldest first, as before: callers sort as they need.
         out.reverse();
@@ -581,13 +647,15 @@ const RACY: std::time::Duration = std::time::Duration::from_secs(2);
 /// What says a folder and its index are as a look left them: `cur/`'s and
 /// `new/`'s times (any file added, renamed by its flags or removed changes
 /// its directory's), the index's length, time and inode (another process
-/// adding to it, compacting it or making it again), and the stamp of the
-/// settings its lines depend on.
+/// compacting it or making it again) and those of its lines beside it
+/// (another process adding to them), and the stamp of the settings its lines
+/// depend on.
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Stamp {
     cur: Option<std::time::SystemTime>,
     new: Option<std::time::SystemTime>,
-    index: Option<(u64, std::time::SystemTime, u64)>,
+    index: Option<Seen>,
+    more: Option<Seen>,
     header: String,
 }
 
@@ -597,20 +665,17 @@ impl Stamp {
         (at("cur"), at("new"))
     }
 
+    /// The index and its lines beside it, now; none when there is no index.
     fn of_file(index: &Path, header: &str) -> Option<Stamp> {
-        let meta = crate::files::metadata(index).ok()?;
-        #[cfg(unix)]
-        let inode = meta.ino();
-        #[cfg(not(unix))]
-        let inode = 0;
-        Some(Stamp { cur: None, new: None, index: Some((meta.len(), meta.modified().ok()?, inode)), header: header.to_string() })
+        let at = |path: &Path| crate::files::metadata(path).ok().as_ref().and_then(seen);
+        Some(Stamp { cur: None, new: None, index: Some(at(index)?), more: at(&more_path(index)), header: header.to_string() })
     }
 
     /// The folder and its index now.
     fn now(dir: &Path, index: Option<&Path>, header: &str) -> Stamp {
         let (cur, new) = Stamp::of_dirs(dir);
-        let index = index.and_then(|i| Stamp::of_file(i, header)).and_then(|s| s.index);
-        Stamp { cur, new, index, header: header.to_string() }
+        let (index, more) = index.and_then(|i| Stamp::of_file(i, header)).map_or((None, None), |s| (s.index, s.more));
+        Stamp { cur, new, index, more, header: header.to_string() }
     }
 }
 
@@ -711,7 +776,8 @@ pub fn recent(account: &str, root: &Path, local: &str, since: i64, fill: usize) 
         && let Ok(mut kept) = KEPT.lock()
     {
         // The directories' times from before the listing, the index's from after this look's own write.
-        let stamp = Stamp { cur: before.cur, new: before.new, index: looked.index.and_then(|s| s.index), header };
+        let (index, more) = looked.index.map_or((None, None), |s| (s.index, s.more));
+        let stamp = Stamp { cur: before.cur, new: before.new, index, more, header };
         kept.get_or_insert_with(HashMap::new).insert(key, Kept { stamp, settled, since, lines: std::sync::Arc::clone(&lines), older, waiting });
     }
     Recent { lines, older, waiting, read }
@@ -779,7 +845,7 @@ pub fn forget(account: &str, local: &str, uniques: &[String]) {
     // The cache above: a line forgotten without the lock is at worst kept,
     // its file read again at the next look of the window.
     crate::filelock::with_lock_or_unlocked(&index, || {
-        let Some((mut known, _)) = read_index(&index, &header) else { return };
+        let Some(Index { mut known, .. }) = read_index(&index, &header) else { return };
         let before = known.len();
         for unique in uniques {
             known.remove(unique);
@@ -798,12 +864,13 @@ pub fn line_of(account: &str, local: &str, unique: &str) -> Option<Line> {
     let index = index_path(account, local)?;
     let header = format!("{FORMAT}\t{}", stamp(&crate::words::current()));
     // Read without the lock: a line being added shows cut at most, and is not taken.
-    read_index(&index, &header).and_then(|(mut known, _)| known.remove(unique))
+    read_index(&index, &header).and_then(|mut held| held.known.remove(unique))
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::io::Write as _;
 
     /// A stand-in folder of a stand-in account, under the test's own cache.
     struct Stand {
@@ -958,26 +1025,222 @@ pub(crate) mod tests {
         assert_eq!(maildir::parses(), 1);
     }
 
-    /// An index written whole on a sealed profile is one sealed write, in
-    /// place: until 29 December 2026 it was sealed beside, then sealed again
-    /// under its own name by the rename.
+    /// A folder of `n` messages read once: its index written whole, nothing beside it.
+    fn filled(name: &str, n: u32) -> Stand {
+        let stand = Stand::new(name);
+        for uid in 1..=n {
+            stand.put(uid, &format!("m{uid}@example.org"), &format!("Note {uid}"));
+        }
+        assert_eq!(stand.read().len(), n as usize);
+        assert!(!more_path(&stand.index()).exists(), "written whole: nothing beside");
+        stand
+    }
+
+    fn beside(stand: &Stand) -> String {
+        std::fs::read_to_string(more_path(&stand.index())).unwrap_or_default()
+    }
+
+    fn subjects(lines: &[(PathBuf, Line)]) -> std::collections::BTreeSet<String> {
+        lines.iter().map(|(_, l)| l.subject.clone()).collect()
+    }
+
+    /// A new message costs its line, added beside the index, which stays as
+    /// it is on the disk; the index is written whole with its new lines once
+    /// they pass an eighth of it, and the file beside goes.
     #[test]
-    fn an_index_written_whole_in_a_sealed_folder_is_sealed_once() {
-        use crate::sealed::{Counts, Folders, Options, RootKey, Store};
+    fn a_new_message_adds_one_line_beside_the_index() {
+        let stand = filled("beside", 16);
+        let index = || (std::fs::read(stand.index()).unwrap(), std::fs::metadata(stand.index()).unwrap().modified().unwrap());
+        let before = index();
+        maildir::parses_reset();
+        stand.put(17, "m17@example.org", "Note 17");
+        assert_eq!(stand.read().len(), 17);
+        assert_eq!(index(), before, "the index is not written");
+        let text = beside(&stand);
+        assert_eq!(text.lines().count(), 2, "the index it continues, then one line");
+        assert!(text.starts_with(&format!("{FORMAT}\t")) && text.lines().nth(1).unwrap().contains("Note 17"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(more_path(&stand.index())).unwrap().permissions().mode() & 0o777, 0o600, "yours alone");
+        }
+        stand.put(18, "m18@example.org", "Note 18");
+        assert_eq!(stand.read().len(), 18);
+        assert_eq!(beside(&stand).lines().count(), 3, "one line longer");
+        assert!(beside(&stand).starts_with(&text), "added at its end");
+        assert_eq!(index(), before);
+        assert_eq!(maildir::parses(), 2, "each new message read once");
+        assert_eq!(stand.read().len(), 18);
+        assert_eq!(maildir::parses(), 2, "read again: nothing parsed");
+        assert_eq!(line_of(&stand.account, "", "1777000000.U1-18.sioul").map(|l| l.subject).as_deref(), Some("Note 18"), "one line asked for finds it there too");
+        // Three lines beside sixteen: past an eighth, the index written whole.
+        stand.put(19, "m19@example.org", "Note 19");
+        assert_eq!(stand.read().len(), 19);
+        assert_eq!(std::fs::read_to_string(stand.index()).unwrap().lines().count(), 20, "the format and every line");
+        assert!(!more_path(&stand.index()).exists(), "nothing beside any more");
+        assert_eq!(stand.read().len(), 19);
+        assert_eq!(maildir::parses(), 3);
+        // A file gone keeps its line when the index takes the lines beside: it goes once such lines make half.
+        std::fs::remove_file(stand.root.join("cur").join(format!("1777000000.U1-2.sioul{}2,S", maildir::INFO))).unwrap();
+        for uid in 20..=22 {
+            stand.put(uid, &format!("m{uid}@example.org"), &format!("Note {uid}"));
+        }
+        assert_eq!(stand.read().len(), 21);
+        assert!(!more_path(&stand.index()).exists(), "written whole again");
+        assert_eq!(line_of(&stand.account, "", "1777000000.U1-2.sioul").map(|l| l.subject).as_deref(), Some("Note 2"));
+    }
+
+    /// The index written whole takes the lines beside it; from then on they
+    /// count for nothing, even left there by a stop before they were taken
+    /// away: the next look passes them over, and the next line beside starts
+    /// a file of its own.
+    #[test]
+    fn the_index_written_whole_takes_the_lines_beside_and_they_no_longer_apply() {
+        let stand = filled("beside-whole", 16);
+        stand.put(17, "m17@example.org", "Note 17");
+        stand.read();
+        // Told apart if they were ever read again.
+        let stale = beside(&stand).replace("Note 17", "Stale");
+        stand.put(18, "m18@example.org", "Note 18");
+        stand.put(19, "m19@example.org", "Note 19");
+        stand.read();
+        assert!(!more_path(&stand.index()).exists());
+        // The stop: written whole, the file beside not taken away yet.
+        std::fs::write(more_path(&stand.index()), &stale).unwrap();
+        maildir::parses_reset();
+        let lines = stand.read();
+        assert_eq!((lines.len(), maildir::parses()), (19, 0));
+        assert!(subjects(&lines).contains("Note 17") && !subjects(&lines).contains("Stale"));
+        stand.put(20, "m20@example.org", "Note 20");
+        let lines = stand.read();
+        assert_eq!((lines.len(), maildir::parses()), (20, 1));
+        assert!(!subjects(&lines).contains("Stale"));
+        assert_eq!(beside(&stand).lines().count(), 2, "made anew for this index: {}", beside(&stand));
+        assert!(!beside(&stand).contains("Stale"));
+    }
+
+    /// Without the lines beside it (an older Sioul reads the index alone, a
+    /// file taken away), those messages are read again, nothing else.
+    #[test]
+    fn an_index_read_without_its_lines_beside_reads_those_messages_again() {
+        let stand = filled("beside-gone", 16);
+        stand.put(17, "m17@example.org", "Note 17");
+        stand.read();
+        std::fs::remove_file(more_path(&stand.index())).unwrap();
+        maildir::parses_reset();
+        assert_eq!((stand.read().len(), maildir::parses()), (17, 1));
+        assert_eq!((stand.read().len(), maildir::parses()), (17, 1), "its line beside again");
+        // A line beside cut by a stop: no line, its message read again.
+        let text = beside(&stand);
+        std::fs::write(more_path(&stand.index()), &text[..text.len() - 3]).unwrap();
+        assert_eq!((stand.read().len(), maildir::parses()), (17, 2));
+        assert_eq!(beside(&stand), text, "the cut piece cut first, the line added again");
+    }
+
+    /// A look kept is looked at again once another process added a line
+    /// beside the index, which itself did not move.
+    #[test]
+    fn a_kept_look_is_not_trusted_once_the_lines_beside_grew() {
+        use std::sync::Arc;
+        let stand = filled("beside-kept", 16);
+        stand.put(17, "m17@example.org", "Note 17");
+        for sub in ["cur", "new"] {
+            set_dir_time(&stand.root.join(sub), std::time::SystemTime::now() - std::time::Duration::from_secs(600));
+        }
+        let look = || recent(&stand.account, &stand.root, "", 0, usize::MAX);
+        let one = look();
+        assert!(Arc::ptr_eq(&one.lines, &look().lines), "nothing changed: kept");
+        let last = beside(&stand).lines().last().unwrap().to_string();
+        std::fs::OpenOptions::new().append(true).open(more_path(&stand.index())).unwrap().write_all(format!("{last}\n").as_bytes()).unwrap();
+        let after = look();
+        assert!(!Arc::ptr_eq(&one.lines, &after.lines), "the lines beside grew: looked at again");
+        assert_eq!(after.lines.len(), 17);
+    }
+
+    /// A message's line forgotten (its file written again in place) never
+    /// comes back from the lines beside, even left there by a stop before
+    /// they were taken away: the message is read again.
+    #[test]
+    fn a_line_forgotten_does_not_come_back_from_the_lines_beside() {
+        let stand = filled("beside-forgotten", 16);
+        let path = stand.put(17, "m17@example.org", "Before");
+        stand.read();
+        let left = beside(&stand);
+        assert!(left.contains("Before"));
+        stand.put(17, "m17@example.org", "After");
+        assert!(subjects(&stand.read()).contains("Before"), "its name kept: its line still");
+        let unique = maildir::unique_part(&path.file_name().unwrap().to_string_lossy()).to_string();
+        forget(&stand.account, "", std::slice::from_ref(&unique));
+        assert_eq!(line_of(&stand.account, "", &unique), None);
+        std::fs::write(more_path(&stand.index()), left).unwrap();
+        assert_eq!(line_of(&stand.account, "", &unique), None, "left beside: not read");
+        let found = subjects(&stand.read());
+        assert!(found.contains("After") && !found.contains("Before"), "{found:?}");
+    }
+
+    /// Lines beside an index that changed meanwhile are passed over: added to
+    /// or written whole by an older Sioul, which knows the index alone.
+    #[test]
+    fn lines_beside_an_index_that_changed_meanwhile_are_passed_over() {
+        for added in [true, false] {
+            let stand = filled(&format!("beside-older-{added}"), 16);
+            stand.put(17, "m17@example.org", "Note 17");
+            stand.read();
+            let line = beside(&stand).lines().nth(1).unwrap().to_string();
+            std::fs::write(more_path(&stand.index()), beside(&stand).replace("Note 17", "Stale")).unwrap();
+            assert!(subjects(&stand.read()).contains("Stale"), "beside this very index: read");
+            if added {
+                std::fs::OpenOptions::new().append(true).open(stand.index()).unwrap().write_all(format!("{line}\n").as_bytes()).unwrap();
+            } else {
+                let next = stand.index().with_extension("tsv.new");
+                std::fs::write(&next, std::fs::read_to_string(stand.index()).unwrap() + &line + "\n").unwrap();
+                std::fs::rename(&next, stand.index()).unwrap();
+            }
+            maildir::parses_reset();
+            let found = subjects(&stand.read());
+            assert!(found.contains("Note 17") && !found.contains("Stale"), "added {added}: {found:?}");
+            assert_eq!(maildir::parses(), 0, "added {added}: its own line of it is there");
+        }
+    }
+
+    /// On a sealed profile: the index written whole is one sealed write, in
+    /// place (until 29 December 2026 sealed beside, then again under its own
+    /// name by the rename); a new message one sealed line beside it, the
+    /// index not written; a line beside that does not open leaves them all
+    /// out, their messages read again.
+    #[test]
+    fn a_new_message_on_a_sealed_profile_is_one_sealed_line() {
+        use crate::sealed::{Counts, Folders, Kind, LogicalPath, Options, RootKey, Store};
         let base = std::env::temp_dir().join(format!("sioul-mailcache-sealed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let store = std::sync::Arc::new(Store::create(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap());
-        let mounted = crate::sealed::files::mount(store);
+        let mounted = crate::sealed::files::mount(store.clone());
         let index = base.join("cache/mail-index/stand/INBOX.tsv");
-        let line = Line { unique: "1.U1-1.sioul".into(), subject: "One".into(), ..Line::default() };
+        let line = |n: u32| Line { unique: format!("{n}.U1-{n}.sioul"), subject: format!("Note {n}"), ..Line::default() };
         let counts = Counts::default();
         Counts::install(Some(counts.clone()));
-        write_whole(&index, "a header", &[&line]).unwrap();
-        Counts::install(None);
-        assert_eq!(counts.writes_in("cache/mail-index/stand"), 1);
-        assert_eq!(read_index(&index, "a header").map(|(known, count)| (known["1.U1-1.sioul"].subject.clone(), count)), Some(("One".to_string(), 1)));
+        write_whole(&index, "a header", &[&line(1), &line(2)]).unwrap();
+        assert_eq!(counts.writes_in("cache/mail-index/stand"), 1, "written whole: sealed once");
         assert!(!crate::files::exists(index.with_extension("tsv.new")), "nothing left beside");
+        let at = |name: &str| store.stat(&LogicalPath::new(&format!("cache/mail-index/stand/{name}")).unwrap()).unwrap();
+        let whole = at("INBOX.tsv").unwrap();
+        for n in [3, 4] {
+            let held = read_index(&index, "a header").unwrap();
+            assert_eq!((held.count, held.beside, held.continued), (2, n as usize - 3, n > 3));
+            add_beside(&index, &held, &[line(n)]).unwrap();
+        }
+        assert_eq!(counts.writes_in("cache/mail-index/stand"), 3, "one write for each line");
+        Counts::install(None);
+        assert_eq!(at("INBOX.tsv").unwrap(), whole, "the index is not written");
+        let more = at("INBOX.tsv.more").unwrap();
+        assert_eq!(more.kind, Kind::Lines);
+        let held = read_index(&index, "a header").unwrap();
+        assert_eq!((held.known.len(), held.count, held.beside), (4, 2, 2));
+        assert_eq!(held.known["4.U1-4.sioul"].subject, "Note 4");
+        write_whole(&index, "a header", &[&line(1)]).unwrap();
+        assert_eq!(at("INBOX.tsv.more"), None, "written whole: nothing beside");
+        assert_eq!(read_index(&index, "a header").unwrap().known.len(), 1);
         drop(mounted);
         let _ = std::fs::remove_dir_all(&base);
     }
