@@ -861,7 +861,8 @@ pub struct Task {
     /// `window::parse_ranges` reads them: "mo-fr 09:00-12:00, 14:00-17:00";
     /// "" for offices' usual hours.
     pub office_times: String,
-    /// What it is for (`X-SIOUL-AREA`): "work", "admin", "leisure", "personal";
+    /// What it is for (`X-SIOUL-AREA`): "work", "admin", "household",
+    /// "leisure", "personal" (admin and leisure), joined by "+";
     /// "" to go by its categories and projects (`areas::TaskAreas`).
     pub area: String,
     /// Its time billed or not (`X-SIOUL-BILLABLE`); None: as its project says
@@ -1732,12 +1733,13 @@ pub struct TaskEdit {
     /// Where it is done (LOCATION).
     #[serde(default)]
     pub location: String,
-    /// Where it is done, by pointer (places design §2.2): `mine`, the
-    /// person's places ("home", "work": whoever does it; `me/<id>`: one of
-    /// the person's own, by id), several of them alternatives; or `contact`,
-    /// one card (`sioul:contact/<UID>`), with `address`, its address's label.
-    /// Never both, and no other key. Left out (None), kept as the task has it; new words with the
-    /// same pointer drop the card's pointer (they name another place).
+    /// Where it is done (places §2.2): `mine`, the person's places ("home",
+    /// "work", `me/<id>`), several being alternatives; or `contact`, one card
+    /// (`sioul:contact/<UID>`) with `address`, its label; never both, no other
+    /// key. "home" and "work" are those of whoever does it; `me/<id>` one of
+    /// the person's own, by id. Left out (None), kept as the task has it; new
+    /// words with the same pointer drop the card's pointer (they name another
+    /// place).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::location::Place>,
     /// Done in daylight only (« De jour »): laid between sunrise and sunset
@@ -1789,7 +1791,10 @@ pub struct TaskEdit {
     /// Its office's opening hours: "mo-fr 09:00-17:00"; "" for the usual.
     #[serde(default)]
     pub office_times: String,
-    /// "work", "admin", "leisure", "personal"; "" to go by its categories.
+    /// "work", "admin", "household" (the home's chores, in « Ménage » hours;
+    /// any hours while none are set) or "leisure", each laid in its own hours,
+    /// or "personal" (admin and leisure), joined by "+"; "" goes by its
+    /// categories.
     #[serde(default)]
     pub area: String,
     /// Billed or not; None: as its project says.

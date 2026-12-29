@@ -69,6 +69,30 @@ fn a_task_s_categories_are_said_to_be_topics() {
     }
 }
 
+/// A task's `area` names household and says what each word does, in the
+/// field's description and in its refusal: an agent filing a chore found
+/// work, admin, leisure and personal alone, and « personal » is admin and
+/// leisure. A chore given « household » reads back so.
+#[test]
+fn a_task_s_area_names_household_and_what_each_word_does() {
+    for tool in ["add_task", "update_task"] {
+        let schema = (super::super::tools::find(tool).unwrap().schema)();
+        let words = schema["properties"]["fields"]["properties"]["area"]["description"].as_str().unwrap_or_else(|| panic!("{tool}: {schema}")).to_string();
+        assert!(words.contains("\"household\"") && words.contains("chores") && words.contains("\"personal\" (admin and leisure)"), "{tool}: {words}");
+    }
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_task", json!({ "title": "Zz area, the floor", "fields": { "area": "household" } }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(record(&call(&mut server, "get_task", json!({ "task": uid })), "task")["area"], "household");
+    let wrong = call(&mut server, "update_task", json!({ "task": uid, "fields": { "area": "chores" } }));
+    let said = text(&wrong);
+    assert!(wrong["isError"] == true && said.contains("household") && said.contains("« Ménage »") && said.contains("personal (admin and leisure)"), "{wrong}");
+    let _ = std::fs::remove_file(task_file(&uid));
+}
+
 /// A record read through MCP: `fields` of an answer, every field the table gives agents in it.
 fn record(answer: &Value, kind: &str) -> Map<String, Value> {
     assert_eq!(answer["isError"], false, "{answer}");

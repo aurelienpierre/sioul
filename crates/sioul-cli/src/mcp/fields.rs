@@ -513,6 +513,10 @@ fn turn_choice<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Resu
     Ok(Some((day, chosen)))
 }
 
+/// What a task's `area` says, each word with what it does: the hours the
+/// plan lays it in (`areas::Area::parse` reads them, French words too).
+const AREA_WORDS: &str = "work, admin, household or leisure, each laid in its own hours (household: the home's chores, in the « Ménage » hours; any hours while none are set), or personal (admin and leisure); several joined by +; or \"\" to go by its categories";
+
 /// The task fields written through an argument of their own, each by the argument's name.
 const TASK_ARGUMENTS: &[&str] = &["at", "block_minutes", "status", "parent", "list", "done_on"];
 
@@ -878,7 +882,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
                 }
             }
             "area" if !next.area.trim().is_empty() && sioul_core::areas::Area::parse(&next.area).is_none() => {
-                return Err(format!("“area” is work, admin, leisure or personal, or \"\" to go by its categories; not “{}”.", one_line(&next.area)));
+                return Err(format!("“area” is {AREA_WORDS}; not “{}”.", one_line(&next.area)));
             }
             "energy" if !matches!(next.energy.trim(), "" | "light" | "heavy" | "rest") => {
                 return Err(format!("“energy” is light, heavy, rest, or \"\" for the usual; not “{}”.", one_line(&next.energy)));

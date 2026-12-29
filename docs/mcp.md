@@ -96,7 +96,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `office_hours` | read and written | |
 | `office_times` | read and written | |
 | `non_negotiable` | read and written | Kept, with its steps in their order, on its date asked and before its hour, whatever the day holds (tasks.md, "Not negotiable"). |
-| `area` | read and written | |
+| `area` | read and written | What it is for, which decides the hours the plan lays it in: `work`, `admin`, `household` (the home's chores, laid in « Ménage » hours; any hours while none are set) or `leisure`, each in its own hours, or `personal` (admin and leisure), several joined by `+`; "" goes by its categories and projects. A step that says none takes its bigger task's (`parent_area`). |
 | `billable` | read and written | null: as its project says. |
 | `busy` | read and written | |
 | `energy` | read and written | Follows its costs once one is rated. |
