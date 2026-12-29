@@ -374,9 +374,14 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     };
     let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
     let mut before = None;
+    let mut was = None;
     if let Ok(mut statuses) = shared.statuses.lock() {
         before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));
-        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
+        was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);
+    }
+    // Gone through: its own problem's line leaves the title bar, if it still says it (15dg).
+    if result.is_ok() {
+        crate::backend::problem_over(qt, was);
     }
     let moved = card_moved(before, (problem, lasting));
     if let Ok(mut said) = shared.dav_said.lock() {
@@ -3023,7 +3028,7 @@ mod tests {
         let source = include_str!("pim.rs");
         let dav = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         let kept = dav.find("before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));").expect("the line before read");
-        assert!(kept < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "read before it is replaced");
+        assert!(kept < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting))").unwrap(), "read before it is replaced");
         assert!(dav.contains("let moved = card_moved(before, (problem, lasting));"));
         let sent = dav.split("} else if moved {").nth(1).expect("sent when nothing else made the views").split("\n    }\n").next().unwrap();
         assert!(sent.contains("crate::backend::accounts_view(shared)") && sent.contains("set_accounts(QString::from(&accounts))"), "the accounts' view sent");

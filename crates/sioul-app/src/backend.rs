@@ -6751,6 +6751,37 @@ pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String
     });
 }
 
+/// An account's sync went through (mail, calendars or contacts): its own
+/// problem's line (`was`, what its last report said), if the status line
+/// still says it as a background line, goes, its kind first, then the line,
+/// in one step, so that a phone raises no bar for the change and the title
+/// bar says what now is for again (15dg: « … le serveur est injoignable »
+/// stayed after the account synced fine). Compared by the line's words,
+/// never by whether it was a problem: a server's wait is a background line
+/// too. Another account's line, or a line of the person's, stays.
+pub(crate) fn problem_over(qt: &QtThread, was: Option<String>) {
+    let Some(was) = was.filter(|w| !w.is_empty()) else { return };
+    let _ = qt.queue(move |mut sioul| {
+        let (kind, line) = gone(Some(was.as_str()), &sioul.status_background().to_string(), &sioul.status().to_string());
+        if kind {
+            sioul.as_mut().set_status_background(QString::default());
+        }
+        if line {
+            sioul.as_mut().set_status(QString::default());
+        }
+    });
+}
+
+/// What `problem_over` clears: (the kind, the line). The kind only when the
+/// background line is the account's earlier line; the line only with it,
+/// when the status still says those words.
+fn gone(was: Option<&str>, background: &str, status: &str) -> (bool, bool) {
+    match was {
+        Some(was) if !was.is_empty() && background == was => (true, status == was),
+        _ => (false, false),
+    }
+}
+
 /// Whether a line was said through `tell` within `SAID_FOR`. Mostly the
 /// person's answers, but `tell` also says news nobody asked for: rules' lines
 /// as mail arrives, a calendar sync's news, what agents changed while the
@@ -7267,8 +7298,13 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         _ => line,
     };
     let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
+    let mut was = None;
     if let Ok(mut statuses) = shared.statuses.lock() {
-        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
+        was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);
+    }
+    // Gone through: its own problem's line leaves the title bar, if it still says it (15dg).
+    if result.is_ok() {
+        problem_over(qt, was);
     }
     want_password(shared, &account.id, result.as_ref().err());
     // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
@@ -14145,6 +14181,33 @@ mod tests {
         assert!(!dav.contains("set_status(qt, line)"), "never said without its kind");
     }
 
+    /// Regression (15dg, 28 December 2026: « … le serveur est injoignable » stayed in the
+    /// title bar after the account synced fine): a report that went through takes its own
+    /// account's background line away, the kind and the line together; another account's
+    /// line, or a line of the person's in other words, stays. Both reports, mail's and the
+    /// calendars' and contacts', call the one helper on a sync that went through.
+    #[test]
+    fn an_account_s_problem_goes_once_it_syncs_again() {
+        let down = "home: the server cannot be reached (timed out).";
+        assert_eq!(gone(Some(down), down, down), (true, true), "its line, still said: both go");
+        assert_eq!(gone(Some(down), "work: the server cannot be reached.", "work: the server cannot be reached."), (false, false), "another account's line stays");
+        assert_eq!(gone(Some(down), "", "Saved."), (false, false), "the kind already gone, a line of the person's: stays");
+        assert_eq!(gone(Some(down), down, "Saved."), (true, false), "its kind goes, the line said since stays");
+        assert_eq!(gone(Some("Synced at 14:05"), "", ""), (false, false), "nothing to take away");
+        assert_eq!(gone(None, down, down), (false, false), "its first report: nothing known before");
+        assert_eq!(gone(Some(""), "", ""), (false, false));
+        let source = include_str!("backend.rs");
+        let helper = source.split("\npub(crate) fn problem_over(qt: &QtThread, was: Option<String>) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
+        assert_eq!(helper.matches("qt.queue(").count(), 1, "one step");
+        assert!(helper.find("set_status_background(QString::default())").unwrap() < helper.find("set_status(QString::default())").unwrap(), "the kind, then the line");
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(mail.contains("was = statuses.insert(account.id.clone(), (line.clone(), problem, lasting)).map(|(line, _, _)| line);"), "mail: its earlier line kept");
+        assert!(mail.contains("if result.is_ok() {\n        problem_over(qt, was);\n    }"), "mail: gone through, its problem goes");
+        let pim = include_str!("pim.rs");
+        let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(dav.contains("if result.is_ok() {\n        crate::backend::problem_over(qt, was);\n    }"), "calendars and contacts: the same");
+    }
+
     /// The person's own answer is never taken for a background line (review 47, R47-1): an act
     /// on an account meets its watcher's problem (the same refusal, the same sentence), and a
     /// phone folded it, the flag gone back with nothing said. `set_status`, and so `tell`,
@@ -14290,10 +14353,10 @@ mod tests {
         }
         let lasting = "let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);";
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap();
-        assert!(mail.find(lasting).unwrap() < mail.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "mail");
+        assert!(mail.find(lasting).unwrap() < mail.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting))").unwrap(), "mail");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap();
-        assert!(dav.find(lasting).unwrap() < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "calendars");
+        assert!(dav.find(lasting).unwrap() < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting))").unwrap(), "calendars");
         assert!(SyncError::Login(String::new()).is_lasting() && !SyncError::Network(String::new()).is_lasting(), "a refusal lasts, an offline spell does not");
     }
 

@@ -511,6 +511,34 @@ Item {
             line.destroy()
         }
 
+        // 15dg (28 December 2026): « … le serveur est injoignable » stayed in the title bar after
+        // the account synced fine. A sync that goes through takes its own background line away,
+        // the kind and then the line in one step (backend.rs `problem_over`): a phone raises no bar
+        // for it, the page never moves, and the line says nothing any more, on a computer too.
+        function test_a_problem_gone_leaves_no_bar_and_no_line() {
+            for (const phone of [true, false]) {
+                const line = made(phone)
+                const unreachable = "home: the server cannot be reached (timed out)."
+                const jumps = createTemporaryObject(spyComponent, root, { target: line, signalName: "aboveRoomChanged" })
+                mock.statusBackground = unreachable
+                mock.status = unreachable
+                wait(50)
+                verify(line.backgroundSaid, (phone ? "phone" : "computer") + ": the problem said in the background")
+                compare(line.sentence, unreachable)
+                // The account synced again: the kind, then the line, in the same step.
+                mock.statusBackground = ""
+                mock.status = ""
+                wait(50)
+                compare(line.sentence, "", (phone ? "phone" : "computer") + ": the line says nothing of it")
+                verify(!line.backgroundSaid)
+                compare(line.aboveRoom, 0, "no bar for the change")
+                verify(!line.statusAbove && !line.statusFresh, "nothing fresh to say")
+                if (phone)
+                    compare(jumps.count, 0, "the page never moved")
+                line.destroy()
+            }
+        }
+
         // Review 45, R45-2: the warm dot counts what the person can act on, on accounts switched
         // on: a password wanted, a sign-in refused, a problem that lasts (a certificate, no
         // server). An account switched off with an old refusal, an offline spell (a network
