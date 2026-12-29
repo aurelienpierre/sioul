@@ -358,8 +358,8 @@ msgstr ":lucide-sunrise:{ .lg .middle } __Des heures fixées d’avance__"
 
 #. paragraph
 #: docs/guide/why.md:145
-msgid "Work, your own admin, leisure, meals and sleep, Free time and Pause. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses."
-msgstr "Le travail, vos démarches, les loisirs, les repas et le sommeil, le temps libre et la pause. Chaque adresse, chaque site, chaque budget et chaque tâche appartient à un ou plusieurs de ces moments ; le reste attend, hors de vue. Pendant le sommeil, seul ce que vous laissez passer dérange, comme vos médicaments."
+msgid "Work, your own admin, leisure, meals and sleep, Free time and Too much. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses."
+msgstr "Le travail, vos démarches, les loisirs, les repas et le sommeil, le temps libre et « C’est trop ». Chaque adresse, chaque site, chaque budget et chaque tâche appartient à un ou plusieurs de ces moments ; le reste attend, hors de vue. Pendant le sommeil, seul ce que vous laissez passer dérange, comme vos médicaments."
 
 #. paragraph
 #: docs/guide/why.md:147

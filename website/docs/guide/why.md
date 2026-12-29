@@ -142,7 +142,7 @@ People with a disability or a long-term health condition work for themselves mor
 
     ---
 
-    Work, your own admin, leisure, meals and sleep, Free time and Pause. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses.
+    Work, your own admin, leisure, meals and sleep, Free time and Too much. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses.
 
     [Hours](hours.md)
 

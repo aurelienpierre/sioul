@@ -72,7 +72,7 @@ Sioul names its places in words of its own, chosen to say what each is for. The 
 - the **Porch**: your inbox for everything that needs your attention;
 - **Now**: your next task, and why;
 - **What reaches you**: your notification and interruption rules;
-- **Free time**: time off, taken now; **Pause**: everything stopped for a while, for a moment that is too much;
+- **Free time**: time off, taken now; **Too much**: everything held for a while, for a moment that overwhelms;
 - **Ties**: the links between related things.
 
 All of them, with what each does: [Sioul's words](guide/glossary.md).

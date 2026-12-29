@@ -232,8 +232,8 @@ msgstr "**Ce qui vous joint** : vos règles de notifications et d’interrupti
 
 #. item
 #: docs/index.md:75
-msgid "**Free time**: time off, taken now; **Pause**: everything stopped for a while, for a moment that is too much;"
-msgstr "**Temps libre** : du temps pour vous, pris maintenant ; **Pause** : tout arrêté un moment, pour un moment de trop ;"
+msgid "**Free time**: time off, taken now; **Too much**: everything held for a while, for a moment that overwhelms;"
+msgstr "**Temps libre** : du temps pour vous, pris maintenant ; **C’est trop** : tout gardé en attente un moment, pour un moment qui submerge ;"
 
 #. item
 #: docs/index.md:76

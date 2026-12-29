@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/glossary.md:2
 msgctxt "front:description"
-msgid "Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Pause, Ties, hours, how the day is, Always through, Done for now, Work done, your people and sites - with what each does and the page that says the rest."
-msgstr "Les mots de Sioul, chacun à côté d’un mot ordinaire - le Porche, Maintenant, Ce qui vous joint, Temps libre, Pause, Liens, les heures, comment est la journée, Passent toujours, Terminé pour l’instant, Travail fini, vos proches et les sites - avec ce que chacun fait et la page qui dit le reste."
+msgid "Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Too much, Ties, hours, how the day is, Always through, Done for now, Work done for today, your people and sites - with what each does and the page that says the rest."
+msgstr "Les mots de Sioul, chacun à côté d’un mot ordinaire - le Porche, Maintenant, Ce qui vous joint, Temps libre, C’est trop, Liens, les heures, comment est la journée, Passent toujours, Terminé pour l’instant, Travail fini pour aujourd’hui, vos proches et les sites - avec ce que chacun fait et la page qui dit le reste."
 
 #. heading
 #: docs/guide/glossary.md:5
@@ -116,8 +116,8 @@ msgstr "Un bouton pour un bon moment : maintenant devient du loisir jusqu’à
 #. cell
 #: docs/guide/glossary.md:15
 msgctxt "column: Sioul's word"
-msgid "[**Pause**](pauses.md#pause)"
-msgstr "[**Pause**](pauses.md#pause)"
+msgid "[**Too much**](pauses.md#pause)"
+msgstr "[**C’est trop**](pauses.md#pause)"
 
 #. cell
 #: docs/guide/glossary.md:15
@@ -200,8 +200,8 @@ msgstr "vos contacts prioritaires"
 #. cell
 #: docs/guide/glossary.md:19
 msgctxt "column: What it does"
-msgid "The people whose calls and messages reach you always, through do-not-disturb, Free time and Pause."
-msgstr "Les personnes dont les appels et les messages vous joignent toujours, même pendant « Ne pas déranger », le temps libre et la pause."
+msgid "The people whose calls and messages reach you always, through do-not-disturb, Free time and Too much."
+msgstr "Les personnes dont les appels et les messages vous joignent toujours, même pendant « Ne pas déranger », le temps libre et « C’est trop »."
 
 #. cell
 #: docs/guide/glossary.md:20
@@ -224,8 +224,8 @@ msgstr "Ferme le Porche sur ce qu’il montrait ; ce qui est plus récent atte
 #. cell
 #: docs/guide/glossary.md:21
 msgctxt "column: Sioul's word"
-msgid "[**Work done**](tasks.md)"
-msgstr "[**Travail fini**](tasks.md)"
+msgid "[**Work done for today**](tasks.md)"
+msgstr "[**Travail fini pour aujourd’hui**](tasks.md)"
 
 #. cell
 #: docs/guide/glossary.md:21
