@@ -185,6 +185,95 @@ fn a_transfer_is_one_movement_with_two_sides() {
     assert_eq!(one(&all, "bank:paypal/P2").place, Place::Budget("work".into()));
 }
 
+/// A payment service's payout to the bank, its export not taken in: the
+/// line its message made (rule F.11) carries it, so the bank's credit is
+/// money between your accounts and the payment counts once; a second credit
+/// with no message left to carry it stays income, and a credit far past the
+/// fees the service takes carries nothing (review of the money R-MONEY-1).
+#[test]
+fn a_processor_s_payout_to_the_bank_is_not_counted_again() {
+    let ledger = ledger(&format!(
+        "{BUDGETS}\
+         [[bank_account]]\nid = 'main'\ntitle = 'My bank'\nfills = ['work']\nexports = ['0123456A']\n\
+         [[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n"
+    ));
+    let mut bank = Bank::default();
+    bank.movements = vec![
+        line("paypal", "7AB12345CD6789012", "2026-11-13", 2000, "Client Exemple"),
+        line("paypal", "8AB12345CD6789012", "2026-11-20", 10000, "Client Autre"),
+        line("0123456A", "B1", "2026-11-15", 1907, "VIREMENT DE PAYPAL EUROPE"),
+        line("0123456A", "B2", "2026-11-16", 1907, "VIREMENT DE PAYPAL EUROPE"),
+        line("0123456A", "B3", "2026-11-21", 5000, "VIREMENT DE PAYPAL EUROPE"),
+    ];
+    for id in ["7AB12345CD6789012", "8AB12345CD6789012"] {
+        bank.marks.insert(("paypal".into(), id.into()), crate::bank::LineMark { origin: crate::bank::FROM_MAIL.into(), ..Default::default() });
+    }
+    let all = derived(&ledger, &bank, &[], &[], &Store::default(), "2026-11-01", "2026-11-30", "2026-11-25");
+    let payout = one(&all, "bank:main/B1");
+    assert_eq!(payout.way, Way::Between, "{payout:#?}");
+    assert_eq!(one(&all, "bank:paypal/7AB12345CD6789012").place, Place::Budget("work".into()), "the payment, counted once");
+    assert_ne!(one(&all, "bank:main/B2").way, Way::Between, "its message used already: income, never a transfer on the name alone");
+    assert_ne!(one(&all, "bank:main/B3").way, Way::Between, "€50 out of €100 paid: no service's fees");
+}
+
+/// A processor's message of days its export covers already is never
+/// counted: the export holds its payment, or says it never completed, and a
+/// month closed stays as it is; one later than the export's last day is
+/// (review of the money R-MONEY-1).
+#[test]
+fn a_processor_s_mail_of_days_an_export_covers_is_not_counted() {
+    let root = folder("paypal-covered");
+    std::fs::write(root.join(crate::budget::LEDGER), format!("{BUDGETS}[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n")).unwrap();
+    let words = crate::words::Words::builtin();
+    let mut statement = crate::bank::Statement { account: "paypal".into(), ..crate::bank::Statement::default() };
+    statement.movements = vec![line("", "E1", "2026-10-01", 2000, "Client Exemple"), line("", "E2", "2026-10-20", 3000, "Client Autre")];
+    acts::take_in(&root, &statement, &words, day("2026-10-21"), "test").unwrap();
+    let told = |key: &str, on: &str, id: &str| {
+        let mut l = mail(key, on, PaymentKind::Received, 4200, "EUR", "Client Exemple");
+        l.sender_domain = Some("paypal.fr".into());
+        l.subject = "Vous avez reçu un paiement".into();
+        l.transaction = Some(id.into());
+        l.proven = true;
+        l
+    };
+    let closed = told("mid:september@paypal.example", "2026-09-14", "5AB12345CD6789012");
+    let inside = told("mid:october@paypal.example", "2026-10-20", "6AB12345CD6789012");
+    assert_eq!(acts::count_processor_mails(&root, &words, &[closed.clone(), inside.clone()], day("2026-11-20"), "test").unwrap(), 0);
+    let later = told("mid:november@paypal.example", "2026-11-14", "7AB12345CD6789012");
+    assert_eq!(acts::count_processor_mails(&root, &words, &[closed, inside, later], day("2026-11-20"), "test").unwrap(), 1);
+    let bank = Bank::load(&root).unwrap();
+    assert_eq!(bank.movements.iter().filter(|m| !bank.covers(m)).map(|m| m.id.as_str()).collect::<Vec<_>>(), ["7AB12345CD6789012"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A line a processor's message made, left out, then completed by the
+/// service's own export: the export's line is the payment itself, and
+/// counts again (review of the money R-MONEY-1, « Also »).
+#[test]
+fn a_line_left_out_then_completed_by_its_export_counts_again() {
+    let root = folder("paypal-left-out");
+    std::fs::write(root.join(crate::budget::LEDGER), format!("{BUDGETS}[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n")).unwrap();
+    let words = crate::words::Words::builtin();
+    let tr = crate::i18n::Translator::new("en");
+    let today = day("2026-11-20");
+    let mut l = mail("mid:left@paypal.example", "2026-11-14", PaymentKind::Received, 4200, "EUR", "Client Exemple");
+    l.sender_domain = Some("paypal.fr".into());
+    l.subject = "Vous avez reçu un paiement".into();
+    l.transaction = Some("7AB12345CD6789012".into());
+    l.proven = true;
+    assert_eq!(acts::count_processor_mails(&root, &words, &[l], today, "test").unwrap(), 1);
+    let key = "bank:paypal/7AB12345CD6789012";
+    acts::remove(&root, &words, &tr, &crate::links::movement_uri(key), today).unwrap();
+    let shown = |root: &std::path::Path| load(root, &words, day("2026-11-01"), day("2026-11-30"), today).list.iter().any(|m| m.has(key));
+    assert!(!shown(&root), "left out");
+    let mut statement = crate::bank::Statement { account: "paypal".into(), ..crate::bank::Statement::default() };
+    statement.movements = vec![line("", "7AB12345CD6789012", "2026-11-14", 4050, "Client Exemple · Paiement reçu")];
+    let taken = acts::take_in(&root, &statement, &words, today, "test").unwrap();
+    assert_eq!(taken.new, 0, "the same line, completed");
+    assert!(shown(&root), "the export's line counts again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The store says its format; what it says holds ("Not the same", a source
 /// joined by hand, a movement moved or in parts, the holds of one account);
 /// an entry keeps what a later Sioul wrote in it; a store of a later format

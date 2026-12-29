@@ -70,7 +70,8 @@ pub fn take_in(root: &Path, statement: &Statement, words: &crate::words::Words, 
 /// same card by the two-sources rule (`Bank::take`). A processor's message
 /// changes neither the account's holds nor the days its exports cover: it
 /// tells of its one payment. A line it told of first and an export or a feed
-/// now completes takes that statement's fees.
+/// now completes takes that statement's fees, and counts again if you had
+/// left it out (`Edit::back`): the export's line is the payment itself.
 pub fn take_in_from(root: &Path, statement: &Statement, origin: &str, words: &crate::words::Words, today: Date, device: &str) -> Result<TakenIn, String> {
     let account = if statement.account.is_empty() { "account".to_string() } else { statement.account.clone() };
     let ledger = Ledger::load(root).unwrap_or_default();
@@ -102,6 +103,12 @@ pub fn take_in_from(root: &Path, statement: &Statement, origin: &str, words: &cr
             }
             if !mail {
                 edit.import(&card, first, last);
+                // A line a processor's message made, which you left out, and which the service's
+                // own export or feed now completes: the service's line counts again. What was left
+                // out was the message's guess; this is the payment itself (R-MONEY-1, « Also »).
+                for (_, id) in &taken.completed {
+                    edit.back(&bank_key(&card, id));
+                }
             }
         })?;
     }
@@ -124,11 +131,16 @@ pub fn take_in_from(root: &Path, statement: &Statement, origin: &str, words: &cr
 /// A payment you made through a processor is left to the bank's line it
 /// pairs with: counted on the processor's account too, it would count twice
 /// beside the bank's debit that funded it. Each message joins its line at
-/// once, sure. Returns how many lines were counted.
+/// once, sure. Only a message later than the last day the card's exports or
+/// feed cover (`last_covered`): the export of those days holds its payment
+/// already, or says it never completed, and months closed stay as they are
+/// (review of the money R-MONEY-1). Returns how many lines were counted.
 pub fn count_processor_mails(root: &Path, words: &crate::words::Words, mail: &[MailLine], today: Date, device: &str) -> Result<usize, String> {
     let Ok(ledger) = Ledger::load(root) else { return Ok(0) };
     let processors = crate::processors::known();
     let store = Store::load(root).unwrap_or_default();
+    // A bank file that does not read: nothing counted, never every month again.
+    let Ok(bank) = crate::bank::Bank::load(root) else { return Ok(0) };
     let carried: BTreeSet<&str> = store.carried.iter().flat_map(|c| c.payments.iter().map(|p| p.source.as_str())).collect();
     let linked: BTreeSet<&str> = store.links.iter().map(|l| l.source.as_str()).collect();
     // By card: its lines, and each message with the line it tells of.
@@ -146,6 +158,9 @@ pub fn count_processor_mails(root: &Path, words: &crate::words::Words, mail: &[M
         let Some(processor) = l.sender_domain.as_deref().and_then(|d| processors.by_domain(d)) else { continue };
         let cards: Vec<&crate::budget::BankAccount> = ledger.bank_accounts.iter().filter(|a| a.kind() == processor.id).collect();
         let [card] = cards[..] else { continue };
+        if last_covered(&bank, card).is_some_and(|last| l.date <= last) {
+            continue;
+        }
         let label = if l.payment.party.trim().is_empty() { l.label.clone() } else { l.payment.party.clone() };
         let entry = by_card.entry(card.id.clone()).or_insert_with(|| (Statement { account: card.id.clone(), ..Statement::default() }, Vec::new()));
         if entry.0.movements.iter().any(|m| m.id == id) {
@@ -166,6 +181,12 @@ pub fn count_processor_mails(root: &Path, words: &crate::words::Words, mail: &[M
         })?;
     }
     Ok(counted)
+}
+
+/// The last day the card's exports or feed cover (`Bank::covers`: never a
+/// processor's message), none when nothing of theirs was taken in.
+pub fn last_covered(bank: &crate::bank::Bank, card: &crate::budget::BankAccount) -> Option<Date> {
+    bank.movements.iter().filter(|m| card.owns(&m.account) && bank.covers(m)).map(|m| m.date).max()
 }
 
 /// Each of the bank's lines `new` (an export's name of its account, the

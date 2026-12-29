@@ -83,6 +83,31 @@ fn folded(text: &str) -> String {
 }
 
 
+/// Whether money in `m`, naming the processor of `other` outside the days
+/// its exports cover, is that processor's payout: the lines its messages made
+/// (`told`, by account, not used yet), within the ten days up to `m`, oldest
+/// first, whose grosses carry `m`'s net with fees inside the processor's
+/// bounds (`matching::carried_prefix`, as a payout carries proposed
+/// messages). Those lines are then used: a second payout never takes them.
+fn paid_out(told: &mut BTreeMap<&str, Vec<(Date, Money, bool)>>, other: &BankAccount, m: &Movement, processors: &crate::processors::Processors) -> bool {
+    let Some(processor) = processors.by_id(other.kind()) else { return false };
+    let Some(lines) = told.get_mut(other.id.as_str()) else { return false };
+    let since = m.date.checked_sub(10.days()).unwrap_or(m.date);
+    let open: Vec<usize> = (0..lines.len()).filter(|&i| !lines[i].2 && lines[i].0 <= m.date && lines[i].0 >= since).collect();
+    // From the oldest open line, else from a later one: a payment kept on the service's balance
+    // does not stop the next payout from being found.
+    for start in 0..open.len() {
+        let grosses: Vec<Money> = open[start..].iter().map(|&i| lines[i].1).collect();
+        if let Some(k) = crate::matching::carried_prefix(m.amount, &grosses, &|gross, n| processor.bounds.of(gross, n)) {
+            for &i in &open[start..start + k] {
+                lines[i].2 = true;
+            }
+            return true;
+        }
+    }
+    false
+}
+
 /// What a bank movement could be the same payment as, for `place_with`'s
 /// test of "not the same": a line of the budget file (its place), or a
 /// preset's occurrence (the preset's place and its day).
@@ -119,6 +144,13 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
         let span = covered.entry(account.id.as_str()).or_insert((m.date, m.date));
         span.0 = span.0.min(m.date);
         span.1 = span.1.max(m.date);
+    }
+    // What a processor's messages told of, by its account (rule F.11's lines: money in, its one
+    // payment each, oldest first): a bank's credit naming the processor outside its exports' days
+    // is its payout when they carry it (step 3; review of the money R-MONEY-1). Each used once.
+    let mut told: BTreeMap<&str, Vec<(Date, Money, bool)>> = BTreeMap::new();
+    for (account, m) in movements.iter().filter(|(_, m)| !bank.covers(m) && !m.amount.is_negative()) {
+        told.entry(account.id.as_str()).or_default().push((m.date, m.amount, false));
     }
     let mut known_taken = vec![false; ledger.lines.len()];
     let mut preset_taken: std::collections::HashSet<(usize, Date)> = std::collections::HashSet::new();
@@ -163,16 +195,24 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
         // (presets/processors.json), when their own exports cover the day:
         // both sides read, it counts in no budget, whatever a rule says of it.
         let processors = crate::processors::known();
+        let names = |other: &BankAccount| match other.kind() {
+            "paypal" => label.contains("paypal"),
+            "stripe" => label.contains("stripe"),
+            kind if processors.by_id(kind).is_some_and(|p| p.named_in(&m.label)) => true,
+            _ => (matches!(account.kind(), "paypal" | "stripe") || (account.kind() != "bank" && processors.by_id(account.kind()).is_some())) && looked.accounts.between.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && label.contains(&w)),
+        };
         let partner = ledger.bank_accounts.iter().filter(|other| other.id != account.id).find(|other| {
-            let named = match other.kind() {
-                "paypal" => label.contains("paypal"),
-                "stripe" => label.contains("stripe"),
-                kind if processors.by_id(kind).is_some_and(|p| p.named_in(&m.label)) => true,
-                _ => (matches!(account.kind(), "paypal" | "stripe") || (account.kind() != "bank" && processors.by_id(account.kind()).is_some())) && looked.accounts.between.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && label.contains(&w)),
-            };
-            named && covered.get(other.id.as_str()).is_some_and(|(a, b)| m.date >= a.checked_sub(10.days()).unwrap_or(*a) && m.date <= b.checked_add(10.days()).unwrap_or(*b))
+            names(*other) && covered.get(other.id.as_str()).is_some_and(|(a, b)| m.date >= a.checked_sub(10.days()).unwrap_or(*a) && m.date <= b.checked_add(10.days()).unwrap_or(*b))
         });
         if let Some(other) = partner {
+            out.push(Placed { account: account.id.clone(), movement: m.clone(), place: Place::Transfer(other.id.clone()), why: Why::Between, occurrence: None });
+            continue;
+        }
+        // Outside them, money in naming the processor is its payout when the lines its messages
+        // made carry it (`paid_out`): the same money is never counted twice, once from the
+        // message and once at the bank. Never a transfer on the name alone (R-MONEY-1).
+        let payout = if m.amount.is_negative() { None } else { ledger.bank_accounts.iter().filter(|other| other.id != account.id && names(*other)).find(|other| paid_out(&mut told, *other, m, processors)) };
+        if let Some(other) = payout {
             out.push(Placed { account: account.id.clone(), movement: m.clone(), place: Place::Transfer(other.id.clone()), why: Why::Between, occurrence: None });
             continue;
         }
