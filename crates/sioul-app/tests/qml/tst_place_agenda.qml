@@ -226,6 +226,19 @@ Item {
                 .sort((a, b) => a.y - b.y)
         }
 
+        // Every row of the list's content, shown or not yet scrolled to, stands in the order of
+        // its day and its hour: none is being made.
+        function laidOut() {
+            const order = title => {
+                const parts = title.split(" ")
+                return Number(parts[1]) * 3 + ["Morning", "Noon", "Evening"].indexOf(parts[0])
+            }
+            const placed = root.all(list.contentItem, c => c.timeWidth !== undefined && c.known !== undefined && c.visible)
+                .map(r => ({ order: order(r.title), y: r.mapToItem(list.contentItem, 0, 0).y }))
+                .sort((a, b) => a.y - b.y)
+            return placed.length > 0 && placed.every((r, i) => i === 0 || placed[i - 1].order < r.order)
+        }
+
         function toMiddle() {
             list.contentY = (list.contentHeight - list.height) / 2
             frame()
@@ -302,6 +315,13 @@ Item {
         function test_the_arrows_move_between_appointments(data) {
             page.width = data.width
             wait(0)
+            list.positionViewAtBeginning()
+            frame()
+            // The list makes the days past its view over the next frames, and a day being made
+            // sits at the list's top until it is laid out (once seen as « Evening 9, Noon 9,
+            // Morning 9 » above « Morning 0 » on a busy computer): the keys wait for every row
+            // to be in its place, since Up and Down go by where the rows are.
+            tryVerify(() => laidOut(), 5000, "every row of the list in its place")
             list.positionViewAtBeginning()
             frame()
             const shown = rows()
