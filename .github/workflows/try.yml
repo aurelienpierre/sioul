@@ -1,0 +1,103 @@
+# The window to try by hand, on a computer and on a phone, with no test run and
+# no release build (docs/building.md, "Trying the window"): Linux's programs
+# and Android's app, compiled with the profile `trial` (Cargo.toml), Sioul's
+# crates little optimised and what they are made of kept from one run to the
+# next. At each push, beside the tests (fast.yml) and waiting for none, and by
+# hand. The run's artifacts, kept a week: never published.
+#
+# On a computer with this repository, tools/try-window.sh is sooner still: a
+# page's change opens with no build at all.
+
+name: Builds to try
+
+on:
+  push:
+    branches: [main, 'claude/**', 'batch-*', 'next-*']
+    paths:
+      - 'crates/**'
+      - 'android/**'
+      - 'third_party/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'website/docs/guide/**'
+      - 'website/po/**'
+      - '.github/workflows/try.yml'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run still going. A name of its
+# own: android.yml, called below, has the workflow's.
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  QT_VERSION: '6.11.*'
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: Linux packages
+        run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
+
+      - name: Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia qtlocation qtpdf qtimageformats
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+
+      - name: Tell CXX-Qt which Qt
+        run: echo "QMAKE=${QT_ROOT_DIR}/bin/qmake" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: trial-linux
+          cache-on-failure: true
+
+      # Built whole each time here, the crates beside aside: no part to compile again.
+      - name: Build the window and the command line
+        env:
+          CARGO_INCREMENTAL: 0
+        run: cargo build --profile trial --locked -p sioul-app -p sioul-cli
+
+      - name: No test build among the programs
+        run: sh tools/check-test-marks.sh target/trial/sioul-app target/trial/sioul
+
+      # They need Qt 6.11 on the computer. A tarball keeps their executable bit.
+      - name: Pack the programs
+        run: strip target/trial/sioul-app target/trial/sioul && tar -czf sioul-linux-to-try.tar.gz -C target/trial sioul-app sioul
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sioul-linux-to-try
+          path: sioul-linux-to-try.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  android:
+    name: Android
+    uses: ./.github/workflows/android.yml
+    with:
+      trial: true
+    # Sioul's signing key, so that it installs over the Sioul already on the phone.
+    secrets: inherit

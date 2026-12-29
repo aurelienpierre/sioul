@@ -20,7 +20,7 @@ tree, untracked files included), it says what it runs and why, then runs it
   crate by `crate::agenda`, `super::agenda` or `crate::{agenda, …}`, in the
   crates built on it by `sioul_core::agenda` or `sioul_core::{agenda, …}`,
   integration tests (`tests/*.rs`) included. One level: a module that
-  reaches the change through another one is the weekly full run's to see;
+  reaches the change through another one is the nightly full run's to see;
 - the crate's root (lib.rs, main.rs) runs the whole crate, and the modules of
   the crates built on it that name one of its root items;
 - a crate's Cargo.toml or build.rs runs that crate and every crate built on
@@ -44,15 +44,20 @@ tests by name. The four XDG folders are fresh stand-ins for each command
 (core `config::STAND_IN_MARK`). sioul-app's commands run on a D-Bus session
 of their own on Linux (below).
 
---ci keeps to what "Build on three systems" runs, and no QML test: with
+--ci keeps to what GitHub runs, and no QML test (fast.yml at each push, the
+tests that see the change; night.yml and build.yml, every one): with
 --part tests (its job "tests"), the unit tests of sioul-core, sioul-sync and
 the command line and their integration tests, every command over the same
-three packages and its own target selection, so that they share one compile;
+packages and its own target selection, so that they share one compile, and
+the manual's (sioul-manual), a command of its own;
 with --part app (its job "window tests"), the window's unit tests (`--lib`,
 filtered by module) and its icons, attach and idle tests, over sioul-app
-alone. --all runs that whole set (or, without --ci, every test of every
-crate). --check verifies that every Rust file of every crate maps to a
-module, and the mapping of a few known files; CI runs it.
+alone. --half core or sync cuts the part "tests" in two, a job each; --part
+window is the fast run's (fast.yml): the window's unit tests alone; --shard
+1/3 runs a third of each command's tests, for machines side by side. --all
+runs that whole set (or, without --ci, every test of every crate). --check
+verifies that every Rust file of every crate maps to a module, and the
+mapping of a few known files; CI runs it.
 
 On Linux, sioul-app's commands run inside `dbus-run-session`, so that no test
 reaches the session bus of whoever runs it; on CI its unit tests' command
@@ -66,40 +71,46 @@ Exits with 1 when a command failed, 2 on a usage error.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CRATES = ["sioul-core", "sioul-sync", "sioul-learn", "sioul-cli", "sioul-app"]
+CRATES = ["sioul-manual", "sioul-core", "sioul-sync", "sioul-learn", "sioul-cli", "sioul-app"]
 # Who is built on whom (each crate's [dependencies]); kept by --check against the manifests.
 DEPENDS = {
+    "sioul-manual": [],
     "sioul-core": [],
     "sioul-sync": ["sioul-core"],
     "sioul-learn": ["sioul-core", "sioul-sync"],
-    "sioul-cli": ["sioul-core", "sioul-sync", "sioul-learn"],
-    "sioul-app": ["sioul-core", "sioul-sync", "sioul-learn"],
+    "sioul-cli": ["sioul-core", "sioul-sync", "sioul-learn", "sioul-manual"],
+    "sioul-app": ["sioul-core", "sioul-sync", "sioul-learn", "sioul-manual"],
 }
 # What "Build on three systems" tests (--ci): the packages of its one test
 # command, and the window's two tests that need no display.
-CI_PACKAGES = ["sioul-core", "sioul-sync", "sioul-cli", "sioul-app"]
+CI_PACKAGES = ["sioul-core", "sioul-sync", "sioul-manual", "sioul-cli", "sioul-app"]
 CI_APP_TESTS = {"icons", "attach", "idle"}
 # A change here can reach every test: everything runs.
 EVERYTHING = [
     re.compile(r"^Cargo\.(toml|lock)$"),
     re.compile(r"^\.cargo/"),
     re.compile(r"^rust-toolchain(\.toml)?$"),
-    re.compile(r"^\.github/workflows/build\.yml$"),
+    re.compile(r"^\.github/workflows/fast\.yml$"),
     re.compile(r"^tools/affected-tests\.py$"),
 ]
 # The scenarios of a life (docs/building.md, "Scenarios of a life") and the
 # files both their runners share.
 LIFE = ("tests/life/", "crates/sioul-core/tests/life/")
+# The guide the window's manual is cut from (docs/manual.md): a section renamed
+# or taken out breaks a « ? », which sioul-manual's tests see.
+GUIDE = re.compile(r"^website/(docs/guide|po/[a-z-]+/guide)/")
 # Nothing of the code's tests reads these.
 NOTHING = [
     re.compile(r"^website/"),
@@ -477,6 +488,9 @@ def plan_for(files: list[str], index: Index, base: str | None, head: str | None)
                 if rel.startswith(QML_DIR) and (base is None or diff_mentions_icon(base, head, rel)):
                     plan.test("sioul-app", "icons", f"{rel}: its change names an icon")
                 continue
+        if GUIDE.search(rel):
+            plan.unit("sioul-manual", "lib", None, f"{rel}: the manual in the window is cut from it")
+            continue
         if rel.startswith(LIFE):
             # The scenarios of a life, their reader and their writer: played by the
             # core (tests/life.rs) and through MCP (mcp::tests::life), whose #[path]
@@ -553,16 +567,19 @@ def plan_for(files: list[str], index: Index, base: str | None, head: str | None)
     return plan
 
 
-def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str]) -> list[tuple[str, list[str]]]:
+def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str], half: str | None = None) -> list[tuple[str, list[str]]]:
     """(package, command) pairs.
 
     Without --ci, one package per command (each its own feature set, as
     builders run them). With --ci, part "tests": every command over the
-    same three packages as CI's test command (one feature set, one compile),
+    same packages as CI's test command (one feature set, one compile),
     each selecting its targets; part "app": the window's unit tests, then its
     icons, attach and idle tests, commands of their own over sioul-app alone
     (their package set is another compile, which CI makes in a job of its
-    own, the "window tests")."""
+    own, the "window tests"). With `half` too, part "tests" cut in two by
+    package, a job each: "core" (sioul-core and the command line) or "sync"
+    (sioul-sync, whose simulations are the longest), each compiling its own
+    tests alone."""
     out: list[tuple[str, list[str]]] = []
     def state(crate: str, target: str):
         """None: every test of it; a set: those filters; False: nothing."""
@@ -603,11 +620,48 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
         if tests:
             out.append(("sioul-app", base + [a for t in sorted(tests) for a in ("--test", t)]))
         return out
-    packages = [arg for name in ("sioul-core", "sioul-sync", "sioul-cli") for arg in ("-p", name)]
+    if part == "window":
+        # The fast run's: the unit tests alone (those that read the sources
+        # have tools/source-tests.sh, which compiles no window).
+        lib = state("sioul-app", "lib")
+        if lib is not False:
+            out.append(("sioul-app", ["cargo", "test", *cargo_args, "-p", "sioul-app", "--lib"] + (["--", *sorted(lib)] if lib else [])))
+        return out
+    if half == "sync":
+        # The feature the command line's tests ask of it when they are in the
+        # same command: no test reaches the person's keyring.
+        base = ["cargo", "test", *cargo_args, "-p", "sioul-sync", "--features", "no-keyring"]
+        if plan.everything or "sioul-sync" in plan.whole:
+            return [("sioul-sync", base)]
+        lib = state("sioul-sync", "lib")
+        if lib is not False:
+            out.append(("sioul-sync", base + ["--lib"] + (["--", *sorted(lib)] if lib else [])))
+        tests = integration("sioul-sync")
+        if tests:
+            out.append(("sioul-sync", base + [arg for test in sorted(tests) for arg in ("--test", test)]))
+        return out
+    if half == "core":
+        base = ["cargo", "test", *cargo_args, "-p", "sioul-core", "-p", "sioul-manual", "-p", "sioul-cli"]
+        if plan.everything:
+            return [("sioul-core, sioul-manual, sioul-cli", base)]
+        if state("sioul-manual", "lib") is not False:
+            out.append(("sioul-manual", ["cargo", "test", *cargo_args, "-p", "sioul-manual"]))
+        for crate, target, selector in (("sioul-core", "lib", ["--lib"]), ("sioul-cli", "bin:sioul", ["--bin", "sioul"])):
+            wanted = state(crate, target)
+            if wanted is not False:
+                out.append((crate, base + selector + (["--", *sorted(wanted)] if wanted else [])))
+        tests = integration("sioul-core") | integration("sioul-cli")
+        if tests:
+            out.append(("sioul-core, sioul-cli", base + [arg for test in sorted(tests) for arg in ("--test", test)]))
+        return out
+    packages = [arg for name in ("sioul-core", "sioul-sync", "sioul-manual", "sioul-cli") for arg in ("-p", name)]
     base = ["cargo", "test", *cargo_args, *packages]
     if plan.everything:
         # The whole: CI's one test command as it always was, doc tests included.
         return [("tests", base)]
+    if state("sioul-manual", "lib") is not False:
+        # Seconds, and built on nothing of Sioul's: a command of its own.
+        out.append(("tests", ["cargo", "test", *cargo_args, "-p", "sioul-manual"]))
     core, sync = state("sioul-core", "lib"), state("sioul-sync", "lib")
     if core is not False or sync is not False:
         # --lib runs both crates' unit tests with the same filters (a test's
@@ -629,6 +683,42 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
     if tests:
         out.append(("tests", base + [arg for test in sorted(tests) for arg in ("--test", test)]))
     return out
+
+
+def part_of(shard: str) -> tuple[int, int]:
+    """"2/3" → (2, 3)."""
+    one, _, of = shard.partition("/")
+    if not (one.isdigit() and of.isdigit() and 1 <= int(one) <= int(of)):
+        raise SystemExit(f"affected-tests: --shard {shard}: written 1/3, 2/3 or 3/3")
+    return int(one), int(of)
+
+
+def run_shard(command: list[str], shard: str, env: dict[str, str]) -> int:
+    """One machine's part of a cargo test command: the test programs built, their
+    tests listed, and every nth run, by name. Neighbours, often as long as each
+    other, fall on different machines; every test is on exactly one."""
+    one, of = part_of(shard)
+    cut = command.index("--") if "--" in command else len(command)
+    cargo, filters = command[:cut], command[cut + 1:]
+    built = subprocess.run([*cargo, "--no-run", "--message-format=json-render-diagnostics"], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
+    if built.returncode != 0:
+        return built.returncode
+    failed, ran, started = 0, 0, time.monotonic()
+    for line in built.stdout.splitlines():
+        message = json.loads(line) if line.startswith("{") else {}
+        if message.get("reason") != "compiler-artifact" or not message.get("executable") or not message["profile"]["test"]:
+            continue
+        program, folder = message["executable"], Path(message["manifest_path"]).parent
+        env = {**env, "CARGO_MANIFEST_DIR": str(folder)}
+        listed = subprocess.run([program, "--list", "--format", "terse", *filters], cwd=folder, env=env, stdout=subprocess.PIPE, text=True, check=True).stdout
+        names = sorted(name[:-len(": test")] for name in listed.splitlines() if name.endswith(": test"))
+        mine = names[one - 1::of]
+        print(f"affected-tests: {Path(program).name}: {len(mine)} of {len(names)} tests (part {shard})", flush=True)
+        if mine:
+            ran += len(mine)
+            failed += subprocess.run([program, "--exact", *mine], cwd=folder, env=env).returncode != 0
+    print(f"affected-tests: {ran} tests in this part, in {time.monotonic() - started:.0f} s once built", flush=True)
+    return 1 if failed else 0
 
 
 def stand_ins(where: Path) -> dict[str, str]:
@@ -684,9 +774,13 @@ def main() -> int:
     parser.add_argument("base", nargs="?", help="the commit to compare with")
     parser.add_argument("head", nargs="?", help="the commit compared (default: the working tree)")
     parser.add_argument("--dry-run", action="store_true", help="say what would run, run nothing")
-    parser.add_argument("--ci", action="store_true", help="only what Build on three systems runs, one feature set")
-    parser.add_argument("--part", choices=["tests", "app"], default="tests",
-                        help="with --ci: the core, sync and command line's tests, or the window's unit tests and its icons, attach and idle")
+    parser.add_argument("--ci", action="store_true", help="only what GitHub runs, one feature set")
+    parser.add_argument("--part", choices=["tests", "app", "window"], default="tests",
+                        help="with --ci: the core, sync and command line's tests, or the window's unit tests and its icons, attach and idle, "
+                             "or (the fast run) the window's unit tests alone")
+    parser.add_argument("--half", choices=["core", "sync"],
+                        help="with --ci --part tests: sioul-core and the command line's alone, or sioul-sync's alone (a job each)")
+    parser.add_argument("--shard", help="1/3, 2/3…: one part of each command's tests, for machines side by side")
     parser.add_argument("--all", action="store_true", help="every test (of the CI set with --ci)")
     parser.add_argument("--check", action="store_true", help="check the map, run nothing")
     parser.add_argument("--cargo-arg", action="append", default=[], help="passed to every cargo command (--release, --locked)")
@@ -694,7 +788,7 @@ def main() -> int:
     parser.add_argument("--no-locale-too", action="store_true",
                         help="run sioul-app's commands a second time with no locale (as CI)")
     parser.add_argument("--github-output", action="store_true",
-                        help="with --ci: write tests=, app= and full= (true or false) to $GITHUB_OUTPUT")
+                        help="with --ci: write tests=, core=, sync=, app=, window= and full= (true or false) to $GITHUB_OUTPUT")
     parser.add_argument("--files", nargs="*", help="these files instead of a diff (to try the map)")
     args = parser.parse_args()
 
@@ -724,10 +818,14 @@ def main() -> int:
 
     if args.github_output:
         tests = commands(plan, index, True, "tests", [])
+        core = commands(plan, index, True, "tests", [], "core")
+        sync = commands(plan, index, True, "tests", [], "sync")
+        window = commands(plan, index, True, "window", [])
         app = commands(plan, index, True, "app", [])
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"tests={'true' if tests else 'false'}\napp={'true' if app else 'false'}\nfull={'true' if plan.everything else 'false'}\n")
-    run = commands(plan, index, args.ci, args.part, args.cargo_arg)
+            out.write(f"tests={'true' if tests else 'false'}\napp={'true' if app else 'false'}\nfull={'true' if plan.everything else 'false'}\n"
+                      f"core={'true' if core else 'false'}\nsync={'true' if sync else 'false'}\nwindow={'true' if window else 'false'}\n")
+    run = commands(plan, index, args.ci, args.part, args.cargo_arg, args.half)
     qml = [] if (args.ci or args.no_qml) else (sorted(p.name for p in QML_TESTS.glob("tst_*.qml")) if plan.everything else sorted(plan.qml))
     checks = [] if args.ci else ([command for _, command in CHECKS] if plan.everything else plan.checks)
 
@@ -786,7 +884,7 @@ def main() -> int:
                     env.pop(name, None)
             full = ([dbus, "--"] if dbus and on_bus(crate, command) else []) + command
             print(f"affected-tests: {' '.join(full)}{' (no locale)' if round_ else ''}", flush=True)
-            if subprocess.run(full, cwd=ROOT, env=env).returncode != 0:
+            if (run_shard(full, args.shard, env) if args.shard else subprocess.run(full, cwd=ROOT, env=env).returncode) != 0:
                 failed.append(" ".join(command) + (" (no locale)" if round_ else ""))
     if qml:
         env = dict(os.environ)

@@ -1,10 +1,10 @@
 # Sioul for Android (docs/android.md): an APK for 64-bit ARM phones,
 # Android 9 and later, signed for sideloading.
 #
-# Runs on each push to main that touches the code or android/, and by hand:
-# Actions → "Android" → "Run workflow". The APK is the run's artifact. For a
-# version, release.yml calls it on the version's tag and puts the APK on the
-# release.
+# A release build, before a version alone: by hand (Actions → "Android" →
+# "Run workflow"), the APK the run's artifact; and release.yml calls it on the
+# version's tag and puts the APK on the release. try.yml calls it with `trial`
+# at each push: the same app, compiled much sooner, to try the window by hand.
 #
 # Versions checked on 4 October 2026: actions/setup-java v6.0.1,
 # jurplel/install-qt-action v4.4.1, Qt 6.11.3 for Android (built with NDK
@@ -13,15 +13,12 @@
 name: Android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
+    inputs:
+      trial:
+        description: 'To try by hand, compiled sooner (Cargo profile "trial"), never to publish'
+        type: boolean
+        default: false
   # From release.yml: the APK of a version, built from its tag.
   workflow_call:
     inputs:
@@ -29,6 +26,10 @@ on:
         description: 'The tag to build'
         type: string
         default: ''
+      trial:
+        description: 'To try by hand, compiled sooner (Cargo profile "trial"), never to publish'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,6 +81,7 @@ jobs:
       # The phone's Java against what Rust decides, run on the JVM: first, since it takes seconds.
       # Its javadoc is the website's to check (website/build.sh --strict --api).
       - name: The phone's Java, checked
+        if: ${{ !inputs.trial }}
         run: bash android/jvm-checks/run.sh --no-javadoc
 
       # Qt for Android, and the desktop Qt whose tools build for it (autodesktop).
@@ -170,20 +172,28 @@ jobs:
           key: ${{ steps.gradle.outputs.key }}
           restore-keys: gradle-android-
 
-      # The crates downloaded; the build itself lives in build-android/.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: android
-          cache-targets: false
-
       - name: Configure
+        id: configure
         run: |
           "$QT_ROOT_DIR/bin/qt-cmake" -S android -B build-android -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$QT_HOST_PATH" \
             -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+            -DSIOUL_PROFILE=${{ inputs.trial && 'trial' || 'release' }}
+          # Where Corrosion has Cargo build, for the cache.
+          target=$(grep -o -m1 -e '--target-dir [^ ]*' build-android/build.ninja | cut -d' ' -f2)
+          echo "target=$(realpath -m --relative-to=. "$target")" | tee -a "$GITHUB_OUTPUT"
+
+      # A release: the crates downloaded alone, all compiled anew. A trial: the
+      # crates Sioul is made of, compiled, kept from one run to the next.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: ${{ inputs.trial && 'trial-android' || 'android' }}
+          workspaces: ". -> ${{ steps.configure.outputs.target }}"
+          cache-targets: ${{ inputs.trial }}
+          cache-on-failure: true
 
       - name: Build the APK
         id: apk
@@ -273,6 +283,6 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: sioul-android-arm64
+          name: ${{ inputs.trial && 'sioul-android-to-try' || 'sioul-android-arm64' }}
           path: dist/*.apk
           if-no-files-found: error

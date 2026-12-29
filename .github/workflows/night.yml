@@ -1,0 +1,132 @@
+# Main's tests on Windows and macOS, each night, when main changed since the
+# last night that passed (docs/building.md, "The tests on GitHub"). They hold
+# nothing back: a change lands on main with Linux's (fast.yml), and what only
+# Windows or macOS shows is seen the next morning. macOS's machines may be long
+# to come: a second start, three hours later, takes what the first could not.
+#
+# The core, the guide, the command line, the sharing and the protocols, built
+# with the profile `fast`; the window on both systems is tested before a
+# version (build.yml), from its release build.
+
+name: Night tests
+
+on:
+  schedule:
+    - cron: '7 0 * * *'
+    - cron: '7 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, never cancelled: the second start waits for the first.
+concurrency:
+  group: night
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # tools/affected-tests.py prints file names as they are, on every system.
+  PYTHONUTF8: 1
+  SIOUL_SWEEP: one
+  MACOSX_DEPLOYMENT_TARGET: '13.0'
+
+jobs:
+  changed:
+    name: Is there anything new
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      new: ${{ steps.changed.outputs.new }}
+    steps:
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow night.yml --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          echo "last green night: ${last:-none}; main: $GITHUB_SHA"
+          if [ "$last" = "$GITHUB_SHA" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+  tests:
+    name: ${{ matrix.platform.name }} (${{ matrix.half }})
+    needs: changed
+    if: needs.changed.outputs.new == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [core, sync]
+        platform:
+          - { name: Windows, os: windows-2022 }
+          - { name: macOS, os: macos-15 }
+    runs-on: ${{ matrix.platform.os }}
+    timeout-minutes: 90
+    steps:
+      # Git on the Windows runners turns LF into CRLF at checkout.
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      # Windows: the build folder, the temporary folder and the tests' folders
+      # on a Dev Drive (ReFS, trusted: Defender scans it in performance mode).
+      # On the runner's NTFS drive, Defender scanning each file, the sharing's
+      # simulations (files written and read at every simulated minute) took
+      # three times as long as on Linux. The drive is mounted beside the
+      # checkout and the build folder is a folder of it, never its root: the
+      # root holds "System Volume Information", which nobody may list, and the
+      # cache's search of the checkout for its key files stops on it (run
+      # 47573790786, mounted at target/). And Rust's own linker, rust-lld, in
+      # place of Microsoft's link.exe.
+      - name: Dev Drive
+        if: runner.os == 'Windows'
+        uses: samypr100/setup-dev-drive@562171fe8df7401fdf582d766cd3b6ab80d5b1a0 # v4.1.0
+        with:
+          drive-size: 20GB
+          drive-format: ReFS
+          drive-type: Fixed
+          mount-path: ${{ github.workspace }}/../devdrive
+          trusted-dev-drive: true
+          env-mapping: |
+            CARGO_TARGET_DIR,{{ DEV_DRIVE }}/target
+            TMP,{{ DEV_DRIVE }}/tmp
+            TEMP,{{ DEV_DRIVE }}/tmp
+            TESTS_HOME,{{ DEV_DRIVE }}/xdg
+      - name: Rust's own linker on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$TMP"
+          echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld.exe" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: fast-${{ matrix.half }}
+          # Windows: the build folder on the Dev Drive (rust-cache joins it to the checkout's path).
+          workspaces: ${{ runner.os == 'Windows' && '. -> ../devdrive/target' || '.' }}
+          cache-on-failure: true
+
+      - name: Folders for the tests
+        shell: bash
+        run: |
+          temp="${TESTS_HOME:-$RUNNER_TEMP/xdg}"
+          temp="${temp//\\//}"
+          for folder in config data state cache; do
+            mkdir -p "$temp/$folder" && echo "A folder made for Sioul's tests." > "$temp/$folder/.sioul-stand-in"
+            echo "XDG_$(echo $folder | tr a-z A-Z)_HOME=$temp/$folder" >> "$GITHUB_ENV"
+          done
+
+      - name: Tests (${{ matrix.half }})
+        shell: bash
+        env:
+          HALF: ${{ matrix.half }}
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          $py tools/affected-tests.py --ci --part tests --half "$HALF" --cargo-arg=--profile=fast --cargo-arg=--locked --all

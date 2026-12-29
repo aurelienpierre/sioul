@@ -8,6 +8,7 @@ use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
     windows_details();
+    qml_as_bytecode();
     // Android has no Qt WebEngine and no Qt PDF: the pages made of them have
     // Android versions of the same names in qml/android/ (the module's qmldir
     // finds them there). Elsewhere Qt WebEngine is not linked either: the
@@ -422,6 +423,9 @@ fn main() {
         "qml/KeptScroll.qml",
         // The pages made and let go after a while unseen.
         "qml/PageKeeper.qml",
+        "qml/ManualButton.qml",
+        "qml/ManualHeading.qml",
+        "qml/ManualSheet.qml",
         "qml/Section.qml",
         "qml/BareButton.qml",
         // Sioul's overrides of the Basic style, which cpp/style.cpp gives in place of Basic's own.
@@ -502,6 +506,17 @@ fn main() {
     } else {
         builder
     };
+    // A trial's build: its QML read from a folder (cpp/style.cpp).
+    let builder = if std::env::var_os("CARGO_FEATURE_QML_FROM_FOLDER").is_some() {
+        // SAFETY: one definition added to CXX-Qt's own builder; none of its settings changed.
+        unsafe {
+            builder.cc_builder(|cc| {
+                cc.define("SIOUL_QML_FROM_FOLDER", None);
+            })
+        }
+    } else {
+        builder
+    };
     // Qt Widgets on computers only: Plasma's system tray makes its menu of widgets
     // (cpp/application.cpp). A phone has no tray, and its build never carries them.
     let builder = if android { builder } else { builder.qt_module("Widgets") };
@@ -522,6 +537,55 @@ fn main() {
     // After the window's C++, so that the linker finds ZXing's symbols for cpp/codereader.cpp.
     zxing();
 }
+
+/// Outside a release (`opt-level` 3), the QML goes into the program as bytecode
+/// alone, not as C++ too: qmlcachegen writes 90 MB of C++ from the pages, whose
+/// compiling is most of the window's build, and a test or a trial of the window
+/// needs none of it (Qt runs the bytecode, a little slower). CXX-Qt finds
+/// qmlcachegen by asking qmake where Qt's tools are, and passes it no option of
+/// ours: so qmake is asked through a script that answers with a folder of
+/// links to those tools, where qmlcachegen is called with `--only-bytecode`.
+/// Not on Windows, which has no such script; nothing changes there.
+#[cfg(unix)]
+fn qml_as_bytecode() {
+    use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
+    if std::env::var("OPT_LEVEL").as_deref() == Ok("3") {
+        return;
+    }
+    let ask = |qmake: &PathBuf, name: &str| {
+        let answer = Command::new(qmake).args(["-query", name]).env_clear().output().ok().filter(|o| o.status.success())?;
+        Some(PathBuf::from(String::from_utf8(answer.stdout).ok()?.trim()))
+    };
+    let asked = std::env::var_os("QMAKE").map(PathBuf::from);
+    let on_path = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
+    let Some(qmake) = asked.or_else(|| ["qmake6", "qmake-qt6", "qmake"].iter().find_map(|name| on_path.iter().map(|dir| dir.join(name)).find(|p| p.is_file() && ask(p, "QT_VERSION").is_some_and(|v| v.to_string_lossy().starts_with("6."))))) else {
+        return;
+    };
+    let Some(tools) = ["QT_HOST_LIBEXECS/get", "QT_HOST_LIBEXECS", "QT_INSTALL_LIBEXECS"].iter().find_map(|name| ask(&qmake, name).filter(|dir| dir.join("qmlcachegen").is_file())) else {
+        return;
+    };
+    let ours = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR")).join("qt-tools");
+    let _ = fs::remove_dir_all(&ours);
+    fs::create_dir_all(&ours).expect("the tools' folder in OUT_DIR");
+    for tool in fs::read_dir(&tools).expect("Qt's tools").flatten() {
+        if tool.file_name() != "qmlcachegen" {
+            std::os::unix::fs::symlink(tool.path(), ours.join(tool.file_name())).expect("a link to a tool of Qt's");
+        }
+    }
+    let script = |name: &str, text: String| {
+        let path = ours.join(name);
+        fs::write(&path, text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        path
+    };
+    script("qmlcachegen", format!("#!/bin/sh\nexec '{}' --only-bytecode \"$@\"\n", tools.join("qmlcachegen").display()));
+    let answering = script("sioul-qmake", format!("#!/bin/sh\ncase \"$1 $2\" in\n    \"-query QT_HOST_LIBEXECS\"*|\"-query QT_INSTALL_LIBEXECS\"*) echo '{}' ;;\n    *) exec '{}' \"$@\" ;;\nesac\n", ours.display(), qmake.display()));
+    // SAFETY: the build script has one thread, and this is its first act.
+    unsafe { std::env::set_var("QMAKE", answering) };
+}
+
+#[cfg(not(unix))]
+fn qml_as_bytecode() {}
 
 /// The window's C++ files, each header (moc reads it) copied into the build
 /// folder beside moc's output first. moc includes the header it read by a

@@ -1,17 +1,14 @@
 # Builds and tests Sioul on Linux, Windows and macOS (docs/building.md,
 # "The tests on GitHub").
 #
-# - A push to main that touches code (docs and website are skipped): the
-#   programs built on the three systems, and the tests that can see the
-#   change since the last green run of this workflow (tools/affected-tests.py
-#   --ci): everything when that base is unknown, or when Cargo.lock, a
-#   Cargo.toml, a build.rs, this workflow or the script changed.
-# - Once a week (Monday, 03:17 UTC), and by hand (Actions → "Build on three
-#   systems" → "Run workflow"): the whole sequence, every test, Linux with
-#   every seed of the sharing's sweep. The release recipe starts it on the
-#   commit to tag; release.yml stops a tag whose commit has no green whole
-#   run. By hand, the Windows folder and the macOS .dmg (Qt gathered beside
-#   the program) can be asked for.
+# - Before a version alone, by hand (Actions → "Build on three systems" →
+#   "Run workflow"): release builds, every test, on Linux and Windows, macOS
+#   too on main. The release recipe starts it on the commit to tag, with the
+#   sharing's long simulations (every seed); release.yml runs it all on the
+#   tag's commit, and stops a version whose tests fail. By hand, the Windows
+#   folder and the macOS .dmg (Qt gathered beside the program) can be asked for.
+# - A push is tested by fast.yml, on Linux, in minutes; main each night on
+#   Windows and macOS by night.yml; what is to try by hand is built by try.yml.
 # - Each system's programs and tests are jobs of their own, at once: the
 #   wall time is the longest, not the sum. rustdoc runs with the website
 #   (pages.yml), coverage weekly (coverage.yml).
@@ -23,18 +20,6 @@
 name: Build on three systems
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'website/**'
-      - 'docs/**'
-      - '**/*.md'
-      # Android's own files: android.yml builds them.
-      - 'android/**'
-      - '.github/workflows/android.yml'
-  schedule:
-    # The whole sequence once a week (decided on 5 December 2026).
-    - cron: '17 3 * * 1'
   # Called by release.yml on a version's tag: the whole sequence, every test
   # and the wide sweep, before the version is published (no step on a computer).
   workflow_call:
@@ -55,6 +40,10 @@ on:
         description: 'Gather Qt beside the program: a Windows folder, a macOS .dmg (big artifacts)'
         type: boolean
         default: true
+      long_tests:
+        description: "Also the sharing's long simulations, every seed (before a version is tagged)"
+        type: boolean
+        default: false
       universal_mac:
         description: 'macOS: also build for Intel and join both into universal programs'
         type: boolean
@@ -66,13 +55,6 @@ on:
 
 permissions:
   contents: read
-
-# A newer push to the same branch replaces the push's run still going (the
-# next one tests from the last green run, so nothing goes untested); a whole
-# run (weekly, by hand) is never replaced.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
-  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -86,30 +68,15 @@ env:
   MACOSX_DEPLOYMENT_TARGET: '13.0'
 
 jobs:
-  # What this run tests: from the last green run of this workflow on main
-  # (a cancelled or failed run's changes stay in the next one's diff), the
-  # tests that can see the change (tools/affected-tests.py --ci); the whole
-  # on the weekly and the hand-started runs. With the checks of the words and
-  # of the store's door, which read the sources alone.
+  # The checks that read the sources alone, before anything is built.
   scope:
-    name: What to test
+    name: The sources
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: read
-      # The last green run of this workflow, its commit the base of the diff.
-      actions: read
-    outputs:
-      base: ${{ steps.scope.outputs.base }}
-      full: ${{ steps.scope.outputs.full }}
-      tests: ${{ steps.scope.outputs.tests }}
-      app: ${{ steps.scope.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-          # The history back to the last green run, for the diff.
-          fetch-depth: 0
 
       # Every message the code asks for exists in each language (tools/check-messages.py).
       - name: Messages in every language
@@ -129,29 +96,13 @@ jobs:
       - name: Brand data
         run: python3 tools/brands/test_generate.py
 
-      # Every Rust file of every crate maps to a module (the scope's map).
+      # Every Rust file of every crate maps to a module (the fast tests' map).
       - name: The map of the tests
         run: python3 tools/affected-tests.py --check
 
-      - name: The tests that can see the change
-        id: scope
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ inputs.whole && 'whole' || github.event_name }}
-        run: |
-          base=
-          if [ "$EVENT" = push ]; then
-            for sha in $(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 30 --json headSha --jq '.[].headSha'); do
-              if git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2> /dev/null; then base=$sha; break; fi
-            done
-            [ -n "$base" ] || echo "::notice title=Whole run::No green run of this workflow is an ancestor of this commit: every test runs."
-          fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          if [ -n "$base" ]; then
-            python3 tools/affected-tests.py --ci --dry-run --github-output "$base" "$GITHUB_SHA"
-          else
-            python3 tools/affected-tests.py --ci --dry-run --github-output --all
-          fi
+      # The one frame of the cards and dialogs, no long text, the phone's safe area, the tours.
+      - name: Tests that read the sources
+        run: tools/source-tests.sh
 
   # The programs, built, checked and packed on each system, with nothing of
   # the tests' features in them.
@@ -160,10 +111,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS only on main, its tags, the weekly run and the whole runs (decided on
-        # 16 December 2026): its runners held branches' runs for hours. A branch is
-        # tested on Linux and Windows; main catches what only macOS shows.
-        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+        # macOS only on main and for a version's tag (decided on 16 December 2026):
+        # its runners held branches' runs for hours.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
     runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 90
     steps:
@@ -424,20 +374,20 @@ jobs:
 
 
   # The tests of the core, the sync and the command line, in one command (one
-  # feature set: docs/building.md, "One command, one set of features"), or
-  # the part of them that can see the change (job "scope"). In release, as
-  # they always ran: the sharing's simulations take minutes there.
+  # feature set: docs/building.md, "One command, one set of features"). In
+  # release, as they always ran: the sharing's simulations take minutes there.
+  # In two halves, a job each, side by side: the core and the command line's,
+  # and the sharing's, each compiling its own tests alone.
   tests:
-    name: ${{ matrix.platform.name }} tests
+    name: ${{ matrix.platform.name }} tests (${{ matrix.half }})
     needs: scope
-    if: needs.scope.outputs.tests == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # macOS only on main, its tags, the weekly run and the whole runs (decided on
-        # 16 December 2026): its runners held branches' runs for hours. A branch is
-        # tested on Linux and Windows; main catches what only macOS shows.
-        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+        half: [core, sync]
+        # macOS only on main and for a version's tag (decided on 16 December 2026):
+        # its runners held branches' runs for hours.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
     runs-on: ${{ matrix.platform.os }}
     # Windows runs the tests slowest: the sharing's simulations read and write
     # files at every simulated minute (docs/building.md, "The tests on
@@ -451,8 +401,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-          # The diff from the last green run (job "scope").
-          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -522,29 +470,21 @@ jobs:
             echo "XDG_$(echo $folder | tr a-z A-Z)_HOME=$temp/xdg/$folder" >> "$GITHUB_ENV"
           done
 
-      # The whole: `cargo test --release --locked -p sioul-core -p sioul-sync
-      # -p sioul-cli`, as before. A push: the same packages (the same compile),
-      # each command its own targets and filters. The sharing's simulations
-      # run every seed the reviews ran on Linux's whole run (SIOUL_SWEEP=wide),
-      # a few elsewhere and on a push (the seeds that once found a bug run
-      # everywhere).
-      - name: Tests (core, sync, command line)
+      # Every test of the half's packages in one command. The sharing's
+      # simulations run every seed the reviews ran (SIOUL_SWEEP=wide) on Linux:
+      # asked by hand (long_tests), and on the tag's commit; a few elsewhere
+      # (the seeds that once found a bug run everywhere).
+      - name: Tests (${{ matrix.half }})
         shell: bash
         env:
-          SIOUL_SWEEP: ${{ (runner.os == 'Linux' && (github.event_name != 'push' || inputs.whole)) && 'wide' || '' }}
-          BASE: ${{ needs.scope.outputs.base }}
+          SIOUL_SWEEP: ${{ (runner.os == 'Linux' && (inputs.long_tests || inputs.whole)) && 'wide' || '' }}
+          HALF: ${{ matrix.half }}
         run: |
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          if [ -n "$BASE" ]; then
-            $py tools/affected-tests.py --ci --part tests --cargo-arg=--release --cargo-arg=--locked "$BASE" "$GITHUB_SHA"
-          else
-            $py tools/affected-tests.py --ci --part tests --cargo-arg=--release --cargo-arg=--locked --all
-          fi
+          $py tools/affected-tests.py --ci --part tests --half "$HALF" --cargo-arg=--release --cargo-arg=--locked --all
 
   # The window's unit tests (every #[cfg(test)] module of
-  # crates/sioul-app/src: `cargo test -p sioul-app --lib`, filtered by module
-  # on a push, every one on a whole run; before 14 December 2026 CI never ran
-  # them), on Linux inside a D-Bus session of their own (dbus-run-session), as
+  # crates/sioul-app/src: `cargo test -p sioul-app --lib`), on Linux inside a D-Bus session of their own (dbus-run-session), as
   # on a computer. Then, with no bus as their bounds were measured, the window's three tests that need no display, with
   # each system's own Qt: every icon the window names is in its bundled
   # themes, as Qt reads them with no theme of the system's, and every bundled icon draws
@@ -561,14 +501,12 @@ jobs:
   app-tests:
     name: ${{ matrix.platform.name }} window tests
     needs: scope
-    if: needs.scope.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # macOS only on main, its tags, the weekly run and the whole runs (decided on
-        # 16 December 2026): its runners held branches' runs for hours. A branch is
-        # tested on Linux and Windows; main catches what only macOS shows.
-        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+        # macOS only on main and for a version's tag (decided on 16 December 2026):
+        # its runners held branches' runs for hours.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
     runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 90
     steps:
@@ -579,7 +517,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -655,22 +592,13 @@ jobs:
       # on Linux the unit tests inside dbus-run-session.
       - name: Unit tests, icons, attachments and rest
         shell: bash
-        env:
-          BASE: ${{ needs.scope.outputs.base }}
         run: |
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          if [ -n "$BASE" ]; then
-            $py tools/affected-tests.py --ci --part app --cargo-arg=--release --cargo-arg=--locked "$BASE" "$GITHUB_SHA"
-          else
-            $py tools/affected-tests.py --ci --part app --cargo-arg=--release --cargo-arg=--locked --all
-          fi
+          $py tools/affected-tests.py --ci --part app --cargo-arg=--release --cargo-arg=--locked --all
 
   # The window's QML tests (tools/qml-test.sh, docs/building.md): each part on
-  # a stand-in for Sioul, offscreen, with no program built. A push to main runs
-  # those that name a file changed since the last green run; a run by hand on
-  # another branch, those that name a file the branch changed since it left
-  # main; the weekly run and a run by hand on main, every one. The tests that
-  # name "qml-test: accessibility" run on a headless Weston.
+  # a stand-in for Sioul, offscreen, with no program built, three files at
+  # once. The tests that name "qml-test: accessibility" run on a headless Weston.
   qml-tests:
     name: QML tests
     needs: scope
@@ -680,7 +608,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-          fetch-depth: 0
 
       # Weston and a D-Bus session for the tests with an assistive tool listening;
       # the libraries Qt WebEngine and Qt Multimedia load with, for the pages that import them.
@@ -700,25 +627,7 @@ jobs:
           cache: true
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
 
-      - name: The QML tests that can see the change
+      - name: Every QML test
         env:
-          BASE: ${{ needs.scope.outputs.base }}
-          REF: ${{ github.ref }}
-        run: |
-          export QMLTESTRUNNER="$QT_ROOT_DIR/bin/qmltestrunner"
-          base=$BASE
-          if [ -z "$base" ] && [ "$REF" != refs/heads/main ] && [ "${{ github.event_name }}" = workflow_dispatch ]; then
-            git fetch --no-tags origin main
-            base=$(git merge-base origin/main HEAD)
-            echo "A branch: the QML tests that name what it changed since $base."
-          fi
-          if [ -z "$base" ]; then
-            bash tools/qml-test.sh
-            exit
-          fi
-          tests=$(python3 tools/affected-tests.py --dry-run "$base" HEAD | sed -n 's|^  run: tools/qml-test.sh ||p')
-          if [ -z "$tests" ]; then
-            echo "No QML test names what changed."
-            exit 0
-          fi
-          bash tools/qml-test.sh $tests
+          QML_TEST_JOBS: 3
+        run: QMLTESTRUNNER="$QT_ROOT_DIR/bin/qmltestrunner" bash tools/qml-test.sh

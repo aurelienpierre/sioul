@@ -1,0 +1,289 @@
+# The tests of each push, on Linux alone, in minutes (docs/building.md, "The
+# tests on GitHub"): what a change needs before it lands on main.
+#
+# - What can see the change since the last green run of this workflow on an
+#   ancestor of the commit, whatever its branch (tools/affected-tests.py):
+#   everything when there is none, or when Cargo.lock, a Cargo.toml, a
+#   build.rs, this workflow or the script changed.
+# - Built with the profile `fast` (Cargo.toml), no release build: those run
+#   before a version alone (build.yml, android.yml), with Windows, macOS and
+#   the sharing's long simulations. night.yml tests main on Windows and macOS
+#   each night, holding nothing back.
+# - The work is cut in parts side by side, the wall time the longest one's.
+#   The job "Green" is the one to read, or to ask for before a merge.
+#
+# Versions checked on 29 December 2026: actions/checkout v7.0.1,
+# jurplel/install-qt-action v4.4.1, Swatinem/rust-cache v2.9.2.
+
+name: Fast tests
+
+on:
+  push:
+    branches: [main, 'claude/**', 'batch-*', 'next-*']
+    paths:
+      - 'crates/**'
+      - 'tools/**'
+      - 'third_party/**'
+      - 'data/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      # The guide and its French are in the programs.
+      - 'website/docs/guide/**'
+      - 'website/po/**'
+      - 'website/i18n.py'
+      - '.github/workflows/fast.yml'
+  # Every test each night: the map follows a change one module far, no further.
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
+    inputs:
+      everything:
+        description: 'Every test, whatever changed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run still going: the next one
+# tests from the last green commit, so nothing goes untested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  QT_VERSION: '6.11.*'
+  # The sharing's simulations: the first seed of each, and those that once found a bug.
+  SIOUL_SWEEP: one
+
+jobs:
+  sources:
+    name: The sources, and what to test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The last green run of this workflow, its commit the base of the diff.
+      actions: read
+    outputs:
+      base: ${{ steps.scope.outputs.base }}
+      core: ${{ steps.scope.outputs.core }}
+      sync: ${{ steps.scope.outputs.sync }}
+      window: ${{ steps.scope.outputs.window }}
+      qml: ${{ steps.scope.outputs.qml }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # Those that read the files alone, in seconds: a word missing in a
+      # language, a file call outside the store's door, one person's words, a
+      # file the map of the tests does not know.
+      - name: Checks of the sources
+        run: |
+          failed=0
+          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check"; do
+            echo "== $check"
+            python3 tools/$check || failed=1
+          done
+          exit $failed
+
+      # The one frame of the cards and dialogs, no long text, the phone's safe area, the tours.
+      - name: Tests that read the sources
+        run: tools/source-tests.sh
+
+      - name: The tests that can see the change
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVERYTHING: ${{ inputs.everything || github.event_name == 'schedule' }}
+        run: |
+          base=
+          if [ "$EVERYTHING" != true ]; then
+            for sha in $(gh run list -R "$GITHUB_REPOSITORY" --workflow fast.yml --status success --limit 100 --json headSha --jq '.[].headSha'); do
+              if git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2> /dev/null; then base=$sha; break; fi
+            done
+            [ -n "$base" ] || echo "::notice title=Every test::No green run of this workflow is an ancestor of this commit."
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          python3 tools/affected-tests.py --ci --dry-run --github-output ${base:---all} ${base:+"$GITHUB_SHA"}
+          if [ -n "$base" ]; then
+            qml=$(python3 tools/affected-tests.py --dry-run "$base" "$GITHUB_SHA" | sed -n 's|^  run: tools/qml-test.sh ||p')
+          else
+            qml=$(cd crates/sioul-app/tests/qml && echo tst_*.qml)
+          fi
+          echo "$(echo $qml | wc -w) QML tests"
+          echo "qml=$qml" >> "$GITHUB_OUTPUT"
+
+  # The core, the guide and the command line, then the sharing and the
+  # protocols, whose simulations are cut in parts.
+  rust:
+    name: ${{ matrix.name }}
+    needs: sources
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Core and command line', half: core, shard: '' }
+          - { name: 'Sharing and protocols (1/3)', half: sync, shard: 1/3 }
+          - { name: 'Sharing and protocols (2/3)', half: sync, shard: 2/3 }
+          - { name: 'Sharing and protocols (3/3)', half: sync, shard: 3/3 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      WANTED: ${{ needs.sources.outputs[matrix.half] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.WANTED == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: env.WANTED == 'true'
+        with:
+          toolchain: stable
+
+      - name: Linux packages
+        if: env.WANTED == 'true'
+        run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev mold
+
+      # The crates Sioul is made of, compiled: saved from main, and from a
+      # branch once when main holds none for these versions yet.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: env.WANTED == 'true'
+        with:
+          shared-key: fast-${{ matrix.half }}
+          cache-on-failure: true
+
+      - name: Folders for the tests
+        if: env.WANTED == 'true'
+        run: |
+          for folder in config data state cache; do
+            mkdir -p "$RUNNER_TEMP/xdg/$folder" && echo "A folder made for Sioul's tests." > "$RUNNER_TEMP/xdg/$folder/.sioul-stand-in"
+            echo "XDG_$(echo $folder | tr a-z A-Z)_HOME=$RUNNER_TEMP/xdg/$folder" >> "$GITHUB_ENV"
+          done
+
+      - name: Tests
+        if: env.WANTED == 'true'
+        env:
+          BASE: ${{ needs.sources.outputs.base }}
+          HALF: ${{ matrix.half }}
+          SHARD: ${{ matrix.shard }}
+          RUSTFLAGS: -Clink-arg=-fuse-ld=mold
+        run: |
+          python3 tools/affected-tests.py --ci --part tests --half "$HALF" ${SHARD:+--shard "$SHARD"} \
+            --cargo-arg=--profile=fast --cargo-arg=--locked ${BASE:---all} ${BASE:+"$GITHUB_SHA"}
+
+  # The window's unit tests, in a D-Bus session of their own. Its QML goes in
+  # as bytecode (crates/sioul-app/build.rs, `qml_as_bytecode`), its C++ and
+  # its pages' being most of the compiling otherwise.
+  window:
+    name: The window's own tests
+    needs: sources
+    if: needs.sources.outputs.window == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: Linux packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld dbus libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
+
+      - name: Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia qtlocation qtpdf qtimageformats
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+
+      - name: Tell CXX-Qt which Qt
+        run: echo "QMAKE=${QT_ROOT_DIR}/bin/qmake" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: fast-window
+          cache-on-failure: true
+
+      - name: Folders for the tests
+        run: |
+          for folder in config data state cache; do
+            mkdir -p "$RUNNER_TEMP/xdg/$folder" && echo "A folder made for Sioul's tests." > "$RUNNER_TEMP/xdg/$folder/.sioul-stand-in"
+            echo "XDG_$(echo $folder | tr a-z A-Z)_HOME=$RUNNER_TEMP/xdg/$folder" >> "$GITHUB_ENV"
+          done
+
+      - name: Unit tests
+        env:
+          BASE: ${{ needs.sources.outputs.base }}
+        run: |
+          python3 tools/affected-tests.py --ci --part window \
+            --cargo-arg=--profile=fast --cargo-arg=--locked ${BASE:---all} ${BASE:+"$GITHUB_SHA"}
+
+  # The pages on stand-ins for Sioul, offscreen, nothing built: three files at
+  # once on each machine.
+  qml:
+    name: The pages (${{ matrix.part }}/2)
+    needs: sources
+    if: needs.sources.outputs.qml != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Linux packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends weston dbus libxkbcommon0 libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
+
+      - name: Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia qtlocation qtpdf qtimageformats
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+
+      - name: QML tests
+        env:
+          QML: ${{ needs.sources.outputs.qml }}
+          PART: ${{ matrix.part }}
+          QML_TEST_JOBS: 3
+        run: |
+          mine=$(echo $QML | tr ' ' '\n' | awk -v part="$PART" 'NR % 2 == part - 1')
+          if [ -z "$mine" ]; then echo "None in this part."; exit 0; fi
+          QMLTESTRUNNER="$QT_ROOT_DIR/bin/qmltestrunner" bash tools/qml-test.sh $mine
+
+  green:
+    name: Green
+    needs: [sources, rust, window, qml]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed, or had nothing to test
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *failure*|*cancelled*) exit 1 ;; esac

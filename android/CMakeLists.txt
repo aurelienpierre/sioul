@@ -47,8 +47,13 @@ FetchContent_Declare(Corrosion
     GIT_TAG v0.6.1)
 FetchContent_MakeAvailable(Corrosion)
 
+# Cargo's profile: `release` for what is published; `trial` to try the window
+# by hand sooner (Cargo.toml; docs/building.md, "Trying the window").
+set(SIOUL_PROFILE "release" CACHE STRING "Cargo's profile for Sioul's library: release, or trial")
+
 corrosion_import_crate(
     MANIFEST_PATH "${SIOUL_ROOT}/Cargo.toml"
+    PROFILE ${SIOUL_PROFILE}
     CRATES sioul-app
     # A static library, linked into the program below; made only here, as
     # desktop builds make the program alone (crates/sioul-app/Cargo.toml).

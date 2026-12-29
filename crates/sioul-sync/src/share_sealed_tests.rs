@@ -470,6 +470,8 @@ fn a_log_that_does_not_read_whole_takes_nothing_out() {
         assert_eq!(read(&pair.phone, &log_in(store)), text(&[1, 2]), "{store}");
     }
     // Received: the phone's copies damaged, a line that comes for them waits.
+    // A path as every system writes it: Windows parts the store's own name with a backslash.
+    let slashed = |path: &str| path.replace('\\', "/");
     let other = Pair::new("sealed-log-damaged-there", true);
     for store in APPENDED {
         sioul_core::calls::append_log(&other.desk.path(&log_in(store)), &text(&[1, 2])).unwrap();
@@ -484,7 +486,7 @@ fn a_log_that_does_not_read_whole_takes_nothing_out() {
     assert_eq!((phone.sent, phone.received), (0, 0), "{:?}", phone.problems);
     for store in APPENDED {
         let log = other.phone.path(&log_in(store));
-        assert!(phone.problems.iter().any(|p| p.starts_with("share-unreadable") && p.contains(&log.display().to_string())), "{store}: said: {:?}", phone.problems);
+        assert!(phone.problems.iter().any(|p| p.starts_with("share-unreadable") && slashed(p).contains(&slashed(&log.display().to_string()))), "{store}: said: {:?}", phone.problems);
         let read = files::read_lines(&log).unwrap().unwrap();
         assert_eq!((read.damaged, read.lines), (true, vec![line(1), line(3)]), "{store}: nothing written into it");
     }

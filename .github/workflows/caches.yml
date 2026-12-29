@@ -4,7 +4,7 @@
 # Cargo.lock and the toolchain: a change of either makes a new one beside the
 # last, which GitHub would only evict, oldest first, once all of them pass
 # 10 GB (5 December 2026: 10.5 GB in 20 caches, half of them stale). After
-# each run of "Build on three systems" on main, and once a week, this keeps
+# each run of "Fast tests" on main, and once a week, this keeps
 # the newest cache of each key and system, deletes the older ones, and
 # deletes the caches of keys no workflow uses any more. Gradle's cache of
 # android.yml ("gradle-android-<hash of its inputs>") follows the same rule,
@@ -15,7 +15,7 @@ name: Caches
 
 on:
   workflow_run:
-    workflows: ["Build on three systems"]
+    workflows: ["Fast tests"]
     types: [completed]
     branches: [main]
   schedule:

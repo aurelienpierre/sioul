@@ -15,6 +15,9 @@
 // every new page to remember. Given to the engine once, before the window's
 // first file is read.
 
+#ifdef SIOUL_QML_FROM_FOLDER
+#include <QFile>
+#endif
 #include <QQmlAbstractUrlInterceptor>
 #include <QQmlApplicationEngine>
 #include <QString>
@@ -31,6 +34,29 @@ public:
     {
         if (type != QmlFile)
             return url;
+        return fromFolder(overridden(url));
+    }
+
+private:
+    // A trial's build alone (the crate's feature `qml-from-folder`, tools/try-window.sh):
+    // the window's own QML read from the folder SIOUL_QML names, in place of the copy
+    // compiled into the program, so that a change to a page needs no build.
+    static QUrl fromFolder(const QUrl &url)
+    {
+#ifdef SIOUL_QML_FROM_FOLDER
+        static const QString folder = qEnvironmentVariable("SIOUL_QML");
+        static const QString own = QStringLiteral("/qt/qml/com/aurelienpierre/sioul/");
+        if (!folder.isEmpty() && url.scheme() == QLatin1String("qrc") && url.path().startsWith(own)) {
+            const QString file = folder + QLatin1Char('/') + url.path().mid(own.size());
+            if (QFile::exists(file))
+                return QUrl::fromLocalFile(file);
+        }
+#endif
+        return url;
+    }
+
+    static QUrl overridden(const QUrl &url)
+    {
         // From Qt's resources (qrc:/qt-project.org/imports/QtQuick/Controls/Basic/…)
         // or its folder of QML modules (…/qml/QtQuick/Controls/Basic/…).
         static const QString basic = QStringLiteral("/QtQuick/Controls/Basic/");
@@ -39,10 +65,10 @@ public:
         if (at < 0)
             return url;
         const QStringView name = QStringView(path).mid(at + basic.size());
-        static const QStringList overridden = { QStringLiteral("Button.qml"), QStringLiteral("ToolButton.qml"), QStringLiteral("TextField.qml"), QStringLiteral("TextArea.qml"),
-                                                QStringLiteral("CheckBox.qml"), QStringLiteral("RadioButton.qml"), QStringLiteral("SpinBox.qml"),
-                                                QStringLiteral("ItemDelegate.qml") };
-        if (!overridden.contains(name))
+        static const QStringList ours = { QStringLiteral("Button.qml"), QStringLiteral("ToolButton.qml"), QStringLiteral("TextField.qml"), QStringLiteral("TextArea.qml"),
+                                          QStringLiteral("CheckBox.qml"), QStringLiteral("RadioButton.qml"), QStringLiteral("SpinBox.qml"),
+                                          QStringLiteral("ItemDelegate.qml") };
+        if (!ours.contains(name))
             return url;
         return QUrl(QStringLiteral("qrc:/qt/qml/com/aurelienpierre/sioul/qml/style/Style") + name.toString());
     }

@@ -10,7 +10,7 @@ Sioul keeps your mail, your appointments, your money and your medicines. This pa
 
 Each change to Sioul's code is built and tested by GitHub on its own machines (`.github/workflows/`):
 
-- **Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and the tests that can see the change run, each system on folders made empty for the run. Every test runs once a week, by hand, and on the commit of each release, which is refused without that whole run. Before the build, three checks: every sentence exists in every language and reads, the sealed store is reached only through its door, and the word packs read. The developers' documentation is built with the website, its warnings counted as errors.
+- **Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and the tests that can see the change run, each system on folders made empty for the run. Every test runs once a week, by hand, and on the commit of each release, which is refused without that whole run; the sharing's longest simulations run before a release alone. Before the build, three checks: every sentence exists in every language and reads, the sealed store is reached only through its door, and the word packs read. The developers' documentation is built with the website, its warnings counted as errors.
 - **Android** ("Android"): the phone's package (an APK) is built and signed, checked for Android's 16 KB memory pages, and checked to hold no test build.
 - **Coverage**: a run of its own, once a week, measures which lines the tests reach, and SonarQube Cloud reads the code for bugs and weak spots.
 

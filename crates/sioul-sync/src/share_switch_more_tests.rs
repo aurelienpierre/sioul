@@ -260,12 +260,16 @@ fn a_split_naming_a_preset_by_place_ends_the_same_on_each_device() {
 /// The seeds a simulated sweep runs. On every system, the first `few` of
 /// `all`, and those of `kept`, which once found a bug. With SIOUL_SWEEP=wide,
 /// every seed of `all` (and of `kept`), as the reviews ran them. Linux's
-/// tests on GitHub run the wide sweep, which takes minutes there; Windows
-/// took about fifteen times as long for the same simulations, and runs the
-/// few (docs/building.md, "The tests on GitHub").
+/// tests on GitHub run the wide sweep before a version, half an hour there;
+/// the fast tests of each push, with SIOUL_SWEEP=one, take the first of `all`
+/// and those of `kept`; every other run takes the few (docs/building.md, "The
+/// tests on GitHub").
 pub(super) fn seeds(all: std::ops::RangeInclusive<u64>, few: usize, kept: &[u64]) -> Vec<u64> {
-    let wide = std::env::var("SIOUL_SWEEP").is_ok_and(|sweep| sweep == "wide");
-    let mut seeds: Vec<u64> = if wide { all.collect() } else { all.take(few).collect() };
+    let mut seeds: Vec<u64> = match std::env::var("SIOUL_SWEEP").as_deref() {
+        Ok("wide") => all.collect(),
+        Ok("one") => all.take(1).collect(),
+        _ => all.take(few).collect(),
+    };
     for seed in kept {
         if !seeds.contains(seed) {
             seeds.push(*seed);

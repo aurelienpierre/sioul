@@ -16,6 +16,7 @@ const MARKS: &[(&str, &str, &str)] = &[
     ("sioul-core", "stand-in-guard", "SIOUL_TEST_BUILD_STAND_IN_GUARD"),
     ("sioul-sync", "insecure-test-tls", "SIOUL_TEST_BUILD_INSECURE_TLS"),
     ("sioul-sync", "no-keyring", "SIOUL_TEST_BUILD_NO_KEYRING"),
+    ("sioul-app", "qml-from-folder", "SIOUL_TEST_BUILD_QML_FROM_FOLDER"),
 ];
 
 fn sources(dir: &Path, out: &mut Vec<String>) {

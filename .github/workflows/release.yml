@@ -460,7 +460,7 @@ jobs:
           path: Sioul-*.flatpak
           if-no-files-found: error
 
-  # The same workflow as each push's, on the version's tag; its secrets hold
+  # A release build of the app, on the version's tag; its secrets hold
   # Sioul's signing key.
   android:
     name: Android APK

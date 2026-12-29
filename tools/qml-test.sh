@@ -11,6 +11,10 @@
 # --, Qt's own options: `-- DndSetup::test_the_list_names_each_person` runs
 # one function, `-- -functions` lists them.
 #
+# QML_TEST_JOBS=3 runs three files at once, each file's lines printed whole at
+# its end, the longest wait being the longest file's; the one or two files that
+# name the stand-in web server keep to one at a time.
+#
 # Each test imports the window's QML folder by its relative path
 # (`import "../../qml"`), as the window's own files see each other: nothing is
 # copied, and no build is needed. The module the build generates would not do:
@@ -105,6 +109,32 @@ if [[ ${#names[@]} -eq 0 ]]; then
     for file in "$tests"/tst_*.qml; do
         names+=("$(basename "$file")")
     done
+fi
+
+# Several at once: this script again for each file, its output kept until it
+# ends. The files that need the stand-in web server's one port run after, alone.
+jobs=${QML_TEST_JOBS:-1}
+if [[ $jobs -gt 1 && ${#names[@]} -gt 1 ]]; then
+    logs=$(mktemp -d /tmp/sioul-qml-jobs.XXXXXX)
+    trap 'rm -rf "$logs"' EXIT
+    alone=()
+    beside=()
+    for name in "${names[@]}"; do
+        if grep -qs "qml-stand-in.py" "$tests/$name"; then alone+=("$name"); else beside+=("$name"); fi
+    done
+    export QML_TEST_JOBS=1 SIOUL_QML_LOGS=$logs SIOUL_QML_SCRIPT=$0
+    one='name=$1; shift; began=$(date +%s); status=0
+        bash "$SIOUL_QML_SCRIPT" "$name" -- "$@" > "$SIOUL_QML_LOGS/$name.log" 2>&1 || status=$?
+        [ $status = 0 ] || echo "$name" >> "$SIOUL_QML_LOGS/failed"
+        flock "$SIOUL_QML_LOGS" sh -c "cat \"\$1\"; echo \"(\$2 s)\"" sh "$SIOUL_QML_LOGS/$name.log" "$(($(date +%s) - began))"'
+    [[ ${#beside[@]} -eq 0 ]] || printf '%s\n' "${beside[@]}" | xargs -P "$jobs" -I{} sh -c "$one" sh {} "$@"
+    [[ ${#alone[@]} -eq 0 ]] || printf '%s\n' "${alone[@]}" | xargs -P 1 -I{} sh -c "$one" sh {} "$@"
+    if [[ -s "$logs/failed" ]]; then
+        echo "QML tests: $(wc -l < "$logs/failed") of ${#names[@]} files failed: $(sort "$logs/failed" | tr '\n' ' ')"
+        exit 1
+    fi
+    echo "QML tests: ${#names[@]} files, all passed"
+    exit 0
 fi
 
 # The stand-in web server, for a test that names it: started, and stopped after.
