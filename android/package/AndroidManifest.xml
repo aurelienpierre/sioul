@@ -330,10 +330,17 @@
         </receiver>
         <!-- The time running's buttons, Pause, Go on and Stop (package/src/
              com/aurelienpierre/sioul/TimeReceiver.java): sent by its
-             notification, by no other app. -->
+             notification, by no other app; and its card put back for a
+             session still running once the phone started or Sioul updated,
+             as Android took it away. -->
         <receiver
             android:name="com.aurelienpierre.sioul.TimeReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- The alarm at waking (package/src/com/aurelienpierre/sioul/
              Wake*.java): its ring, the question before it, Stop and 10 min
              later, sent by Android's alarm clock and its notification; the

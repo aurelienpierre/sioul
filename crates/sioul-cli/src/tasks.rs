@@ -1378,7 +1378,8 @@ pub(crate) fn focus(s: &Session, command: FocusCommand) -> Result<(), String> {
         FocusCommand::Start { task, minutes } => {
             let desk = Desk::read(s);
             let task = desk.find(s, &task)?;
-            if let Some(running) = timelog::running() {
+            // A session file that does not read stops the start, said (never written over).
+            if let Some(running) = timelog::running_read()? {
                 return Err(s.say("focus-already", &[("title", desk.find(s, &running.task).map(|t| t.title.clone()).unwrap_or(running.task))]));
             }
             // Busy while it runs when it, or its nearest bigger task, is marked busy (`availability::busy_for_timer`).

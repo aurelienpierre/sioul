@@ -411,7 +411,9 @@ fn act_on_background(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) ->
 
 /// A button of Android's notification, "pause", "resume" or "stop", pressed,
 /// Sioul's window running or not (CardPress.java, through
-/// `TimeReceiver.act`): done here first, as the window would, so that
+/// `TimeReceiver.act`); or "show", the phone started or Sioul updated
+/// (TimeReceiver's intent filter: Android took the card away), which changes
+/// nothing and puts the card up again for a session still running: done here first, as the window would, so that
 /// nothing slow can lose it (Android may stop Sioul a moment later); the
 /// notification then put up as it follows, at once, before anything that
 /// may wait (an exchange running, the sync app given twenty seconds); then
@@ -609,6 +611,28 @@ mod tests {
         order.borrow_mut().clear();
         pressed_then_sent(|| { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "post", "exchange", "post"], "a press that changed nothing still shows the card as it is");
+    }
+
+    /// Regression (15am, 29 December 2026: a timer running at an update came
+    /// back on the phone only once the window opened): "show", which the
+    /// phone sends once it started or Sioul updated, is no press and changes
+    /// nothing; the note is made again from the session left on disk, a
+    /// chronometer from its start, and put up before and after the exchange.
+    #[test]
+    fn a_fresh_process_puts_the_card_up_for_a_session_left_running() {
+        assert_eq!(timelog::Press::of("show"), None, "no press");
+        assert!(!act("show", None), "changes nothing");
+        let dir = std::env::temp_dir().join(format!("sioul-timenote-show-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (zone, tr) = (TimeZone::get("Europe/Paris").unwrap(), Translator::new("en"));
+        let start = at("2026-10-05T09:00");
+        timelog::keep_running_in(&dir, Some(&Running { task: "t1".into(), start, planned: 25, ..Running::default() })).unwrap();
+        let note = note_of(timelog::running_in(&dir).as_ref(), "Write to the bank", &[], start + 3600, &tr, &zone).unwrap();
+        assert_eq!((note.title.as_str(), note.paused, note.since), ("Write to the bank", false, start * 1000), "counted from its start, the update's minutes with it");
+        let order = std::cell::RefCell::new(Vec::new());
+        pressed_then_sent(|| act("show", None), || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        assert_eq!(*order.borrow(), ["post", "exchange", "post"], "put up at once, then as the other devices leave it; the calls' table untouched");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Regression (review S1, 15 December 2026): the cache of what was read

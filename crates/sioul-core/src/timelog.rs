@@ -447,13 +447,34 @@ pub fn running_path(dir: &Path) -> PathBuf {
     dir.join("running.toml")
 }
 
-/// The session running now, if any.
+/// The session running now, if any; a file that does not read counts as
+/// none here (what is shown), never where a Start would write over it
+/// (`running_read_in`).
 pub fn running_in(dir: &Path) -> Option<Running> {
-    crate::files::read_to_string(running_path(dir)).ok().and_then(|t| toml::from_str(&t).ok())
+    running_read_in(dir).ok().flatten()
 }
 
 pub fn running() -> Option<Running> {
     running_in(&folder())
+}
+
+/// The session running now, read strictly: none when there is no file; a
+/// file that cannot be read or does not parse is an error saying why, so that
+/// a Start never writes over a session it could not read (its time would be
+/// lost).
+pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
+    let path = running_path(dir);
+    let text = match crate::files::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("the time running could not be read, and is kept as it is: {}: {e}", path.display())),
+    };
+    toml::from_str(&text).map(Some).map_err(|e| format!("the time running does not read, and is kept as it is: {}: {e}", path.display()))
+}
+
+/// `running_read_in`, in Sioul's own folders.
+pub fn running_read() -> Result<Option<Running>, String> {
+    running_read_in(&folder())
 }
 
 /// Keeps the running session, or forgets it (None). A timer kept raises the
@@ -547,9 +568,11 @@ pub fn finish_with_note(now: i64, done: bool, note: &str) -> Result<Option<Sessi
 
 /// Starts `running` in `dir`: the session running before ends first, kept,
 /// with the line left at a pause of it (`stopped`), as Stop keeps it. When
-/// that one cannot be kept, nothing changes and why is said: a new start
-/// written over it would lose its time. Returns the session it ended.
+/// that one cannot be kept, or its file does not read, nothing changes and
+/// why is said: a new start written over it would lose its time. Returns the
+/// session it ended.
 pub fn start_in(dir: &Path, stopped: &Path, running: &Running, now: i64) -> Result<Option<Session>, String> {
+    running_read_in(dir)?;
     let ended = stop_in(dir, stopped, now, false, "")?;
     keep_running_in(dir, Some(running))?;
     Ok(ended)
@@ -598,7 +621,8 @@ fn one_line(text: &str) -> String {
 /// running again as it was, its pauses with it. Only while nothing else runs:
 /// a Start since keeps its own, and nothing is undone. Whether it was.
 pub fn unstop_in(dir: &Path, stopped: &Session, running: &Running) -> Result<bool, String> {
-    if running_in(dir).is_some() {
+    // A file there that does not read is a session too: never written over.
+    if running_read_in(dir)?.is_some() {
         return Ok(false);
     }
     if remove_in(dir, &[stopped.key()])? == 0 {
@@ -811,6 +835,35 @@ mod tests {
         let second = Running { task: "b".into(), start: start + 600, planned: 15, ..Running::default() };
         assert!(start_in(&dir, &stopped, &second, start + 600).is_err(), "said, not swallowed");
         assert_eq!(running_in(&dir), Some(first), "the first still runs");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A session file that does not read (half written, from a newer Sioul)
+    /// is never started over: the Start is refused saying why, the file kept
+    /// as it was; the Undo of a Stop never writes over it either. No file at
+    /// all is no session, and a Start goes through.
+    #[test]
+    fn a_session_that_does_not_read_is_never_started_over() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        assert_eq!(running_read_in(&dir), Ok(None), "no file: no session");
+        std::fs::create_dir_all(&dir).unwrap();
+        let broken = "task = \"a\"\nstart = \"half written";
+        std::fs::write(running_path(&dir), broken).unwrap();
+        assert!(running_read_in(&dir).is_err(), "said, never read as none");
+        assert_eq!(running_in(&dir), None, "shown as none");
+        let second = Running { task: "b".into(), start: start + 600, planned: 15, ..Running::default() };
+        let refused = start_in(&dir, &stopped, &second, start + 600).unwrap_err();
+        assert!(refused.contains("running.toml"), "the file named: {refused}");
+        assert_eq!(std::fs::read_to_string(running_path(&dir)).unwrap(), broken, "the file unchanged");
+        let session = Session { task: "c".into(), start, minutes: 5, ..Session::default() };
+        assert!(unstop_in(&dir, &session, &Running { task: "c".into(), start, ..Running::default() }).is_err());
+        assert_eq!(std::fs::read_to_string(running_path(&dir)).unwrap(), broken, "the file unchanged by an Undo");
+        std::fs::remove_file(running_path(&dir)).unwrap();
+        assert_eq!(start_in(&dir, &stopped, &second, start + 600), Ok(None), "no file: started");
+        assert_eq!(running_in(&dir), Some(second));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

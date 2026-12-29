@@ -21,7 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * behind changes nothing of it, then shows the note as it follows itself:
  * two buttons pressed in a row show in their order. Android gives a button's
  * broadcast ten seconds: past eight it is let go, and Rust's note comes when
- * it is done.
+ * it is done. The phone started, or Sioul updated: Android took the card
+ * away, and Rust puts it back for a session still running ("show"), Sioul's
+ * window closed (AndroidManifest.xml's intent filter).
  */
 public final class TimeReceiver extends BroadcastReceiver
 {
@@ -50,8 +52,8 @@ public final class TimeReceiver extends BroadcastReceiver
     }
 
     /**
-     * A button done by Rust (`action`: "pause", "resume", "stop", "done"), which
-     * shows the note as it follows. From CardPress since 0.5.5; from this
+     * A button done by Rust (`action`: "pause", "resume", "stop", "done"; "show" changes
+     * nothing and puts the card up again), which shows the note as it follows. From CardPress since 0.5.5; from this
      * receiver for a note an older Sioul posted. Blocks: never on Android's
      * main thread.
      */
@@ -67,9 +69,16 @@ public final class TimeReceiver extends BroadcastReceiver
         }
     }
 
-    /** The button's action as Rust reads it: "pause", "resume", "stop", "done", "background", "back"; "" for any other. */
+    /**
+     * The button's action as Rust reads it: "pause", "resume", "stop", "done", "background", "back";
+     * "show" for the phone started or Sioul updated; "" for any other.
+     */
     static String word(String action)
     {
+        // The card again, for a session still running: Android takes an app's notifications away
+        // at an update and at a restart, and nothing else puts it back until the window opens.
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))
+            return "show";
         if (TimeNote.PAUSE.equals(action))
             return "pause";
         if (TimeNote.RESUME.equals(action))

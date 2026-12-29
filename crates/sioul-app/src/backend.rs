@@ -8145,6 +8145,12 @@ impl qobject::Sioul {
             let qt = self.qt_thread();
             crate::spawn_named("backend", move || crate::remind::tell_once_since_whose(&qt));
         }
+        // A timer left running (an update, a restart) shown at once in the focus window and its
+        // notification, never only at the first plan or the minute's turn (15am).
+        {
+            let (qt, shared) = (self.qt_thread(), self.shared());
+            crate::spawn_named("time-note", move || crate::work::focus_said(&qt, &shared));
+        }
         // Nothing ends when a window starts or closes (decision 10): each state has its own end.
         // The configuration's migrations run first on a thread of their own, the views' jobs
         // started at their end (below, `migrate_at_start`).
@@ -14907,6 +14913,17 @@ mod tests {
         let jobs = body[spawned..].find("start_jobs(&later, &held)").expect("the jobs started at their end");
         assert!(jobs > migrated);
         assert_eq!(body.matches("start_jobs(").count(), 1, "the jobs started once, after the migrations");
+    }
+
+    /// Regression (15am, 29 December 2026): a timer left running at an update
+    /// or a restart is shown by the window's start, on a thread of its own,
+    /// never only by the first plan or the minute's turn (which waits 30 s).
+    #[test]
+    fn a_timer_left_running_is_shown_at_the_window_s_start() {
+        let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
+        let start = backend.find("    fn start(mut self: Pin<&mut Self>) {").unwrap();
+        let body = &backend[start..start + backend[start..].find("\n    }\n").unwrap()];
+        assert!(body.contains("crate::spawn_named(\"time-note\", move || crate::work::focus_said(&qt, &shared));"), "off the window's thread, at the start");
     }
 
     /// A budget's detail is made off the window's thread, from the

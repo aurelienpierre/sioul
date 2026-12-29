@@ -22,7 +22,8 @@ import java.util.Arrays;
  * (timelog::Press::of). Read from the sources: the card ongoing, its buttons
  * CardPress started (never a broadcast), a press shown on its card before
  * the exchange that follows it (timenote.rs), and Start shown at once in the
- * window and the card (work.rs's focus_said).
+ * window and the card (work.rs's focus_said); the card put back once the
+ * phone started or Sioul updated (the receiver's intent filter, "show").
  */
 public final class TimeCardCheck
 {
@@ -135,8 +136,21 @@ public final class TimeCardCheck
             expect(action + ": a word Rust reads (" + word + ")", !word.isEmpty() && timelog.contains("\"" + word + "\" => Some(Press::"));
         }
 
+        // The phone started or Sioul updated: Android took the card away; the receiver hears both
+        // and asks Rust to put it back ("show", which timelog::Press::of leaves alone).
+        for (String system : new String[] { android.content.Intent.ACTION_BOOT_COMPLETED, android.content.Intent.ACTION_MY_PACKAGE_REPLACED }) {
+            expect(system + ": the card put back", "show".equals(TimeReceiver.word(system)));
+        }
+        expect("\"show\" is no press", !timelog.contains("\"show\" => Some(Press::"));
+        expect("any other broadcast: nothing", TimeReceiver.word("android.intent.action.TIME_SET").isEmpty() && TimeReceiver.word(null).isEmpty());
+
         // Read from the sources.
         Path root = Paths.get(System.getProperty("sioul.root"));
+        String manifest = read(root.resolve("android/package/AndroidManifest.xml"));
+        String timeReceiver = body(manifest, "android:name=\"com.aurelienpierre.sioul.TimeReceiver\"", "</receiver>");
+        expect("the manifest: the receiver hears the phone started", timeReceiver.contains("android.intent.action.BOOT_COMPLETED"));
+        expect("the manifest: the receiver hears Sioul updated", timeReceiver.contains("android.intent.action.MY_PACKAGE_REPLACED"));
+        expect("the manifest: the receiver stays unexported", timeReceiver.contains("android:exported=\"false\""));
         String note = code(read(root.resolve("android/package/src/com/aurelienpierre/sioul/TimeNote.java")));
         String show = body(note, "static synchronized void show(", "\n    }\n");
         expect("the card is ongoing", show.contains(".setOngoing(true)"));
