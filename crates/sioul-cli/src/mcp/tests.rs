@@ -5571,6 +5571,31 @@ fn the_bins_are_set_up_through_their_form() {
     let _ = std::fs::remove_file(open);
 }
 
+/// Today's view gives a journey (a leg beside an appointment) as kind
+/// « journey », by its own UID, its appointment's as `leg_of`, never as a
+/// task carrying the appointment's UID; the appointment stays an event.
+#[test]
+fn today_gives_a_journey_by_its_own_uid() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let added = call(&mut server, "add_event", json!({ "title": "Zz optician", "start": format!("{today}T21:00"), "end": format!("{today}T21:30") }));
+    assert_eq!(added["isError"], false, "{added}");
+    let (uri, appointment) = (added["structuredContent"]["uri"].as_str().unwrap().to_string(), added["structuredContent"]["uid"].as_str().unwrap().to_string());
+    let leg = call(&mut server, "add_event", json!({ "title": "Zz tram", "start": format!("{today}T20:30"), "end": format!("{today}T20:50"), "anchor": uri, "way": "bus" }));
+    assert_eq!(leg["isError"], false, "{leg}");
+    let own = leg["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let day = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    let rows = day["structuredContent"]["blocks"].as_array().cloned().unwrap_or_else(|| panic!("{day}"));
+    let tram = rows.iter().find(|r| r["title"] == "Zz tram").unwrap_or_else(|| panic!("{day}"));
+    assert_eq!((tram["kind"].as_str(), tram["uid"].as_str(), tram["leg_of"].as_str()), (Some("journey"), Some(own.as_str()), Some(appointment.as_str())), "{tram}");
+    let optician = rows.iter().find(|r| r["title"] == "Zz optician").unwrap_or_else(|| panic!("{day}"));
+    assert_eq!(optician["kind"].as_str(), Some("event"), "{optician}");
+    assert!(optician.get("leg_of").is_none() && !text(&day).contains(&format!("[{appointment}]")), "{}", text(&day));
+    assert_eq!(call(&mut server, "delete_event", json!({ "event": uri }))["isError"], false);
+}
+
 /// Part E4: a leg added beside an appointment (never as a step's time yet),
 /// listed by get_event; moved with it by update_event (or kept where it is,
 /// asked), deleted with it by delete_event, each under the window's one Undo;

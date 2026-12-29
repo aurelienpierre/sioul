@@ -1113,9 +1113,16 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
             }
             (timeline::Kind::Step, timeline::Time::Day { .. }) => planned.push(json!({ "uid": item.owner, "title": item.title })),
             (kind, timeline::Time::Span { start, at, until, end }) => {
+                // A journey (a ride or a walk beside an appointment) by its own UID, its appointment's as
+                // `leg_of`: the timeline's item holds the appointment's as its owner.
+                let own_uid = match &item.source {
+                    timeline::Source::Calendar { uid, .. } => uid.as_str(),
+                    _ => "",
+                };
                 let (name, uid, energy) = match kind {
                     timeline::Kind::Event => ("event", "", ""),
                     timeline::Kind::Done => ("done", "", ""),
+                    timeline::Kind::Leg => ("journey", own_uid, ""),
                     _ => ("task", item.owner.as_str(), energy.get(&item.owner).map_or("", String::as_str)),
                 };
                 let place = location(item);
@@ -1124,7 +1131,11 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                 }
                 let tail = if name == "task" { format!("  [{uid}]") } else if place.is_empty() { String::new() } else { format!(" · {place}") };
                 let tail = if name == "event" { let (_, said, another) = theirs(item); format!("{tail}{}", whose_note(&said, another)) } else { tail };
-                blocks.push((at, row(name, item, at, until, uid, energy, &place), format!("  {}  {}{tail}", timeline::range(at, until, &zone), item.title)));
+                let mut shown = row(name, item, at, until, uid, energy, &place);
+                if name == "journey" {
+                    shown["leg_of"] = json!(item.owner);
+                }
+                blocks.push((at, shown, format!("  {}  {}{tail}", timeline::range(at, until, &zone), item.title)));
                 if until < end {
                     blocks.push((until, row("margin", item, until, end, "", "", ""), String::new()));
                 }
