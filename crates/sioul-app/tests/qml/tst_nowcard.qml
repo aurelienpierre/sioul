@@ -346,12 +346,12 @@ Item {
         }
 
         // Health in the plan: the moment's statements in the first row, as the core words them,
-        // each pressed says its action and its block; the rest nearest in time in « Vous pouvez dire ».
+        // each pressed says its action and its block; « Je dors » in « Vous pouvez dire » from its own list.
         function test_the_moment_s_statements_come_first() {
             const lunch = root.workHours()
             lunch.need = { key: "meal:1", kind: "meal", name: "Lunch", state: "time", said: false, line: "Lunch: it's time",
                 first: [{ action: "eat", text: "I'm eating" }, { action: "later", text: "Later" }, { action: "not-today", text: "Not today" }],
-                rest: [{ action: "nap", text: "I'm having a nap" }] }
+                rest: [{ action: "nap", text: "I'm having a nap" }], sleep: [{ action: "nap", text: "I'm having a nap" }] }
             shell.moment = lunch
             const line = made(1400, false)
             const card = cardOf(line)
@@ -365,7 +365,7 @@ Item {
             // A night said: only « Je me lève » and « Annuler », nothing besides.
             const night = root.workHours()
             night.need = { key: "sleep", kind: "sleep", name: "Night", state: "going-on", said: true, line: "Night since 01:30",
-                first: [{ action: "up", text: "I'm getting up" }, { action: "take-back", text: "Undo" }], rest: [] }
+                first: [{ action: "up", text: "I'm getting up" }, { action: "take-back", text: "Undo" }], rest: [], sleep: [] }
             shell.moment = night
             mock.said = []
             const again = cardOf(line)
@@ -391,7 +391,7 @@ Item {
         function test_tonight_s_waking_behind_the_rest() {
             const evening = root.leisure()
             evening.need = { key: "meal:2", kind: "meal", name: "Dinner", state: "coming", said: false, line: "",
-                first: [], rest: [{ action: "to-bed", text: "I'm going to bed" }], wake: "09:00" }
+                first: [], rest: [{ action: "to-bed", text: "I'm going to bed" }], sleep: [{ action: "to-bed", text: "I'm going to bed" }], wake: "09:00" }
             shell.moment = evening
             const line = made(1400, false)
             const card = cardOf(line)
@@ -421,6 +421,53 @@ Item {
             const again = cardOf(line)
             verify(!named(again.contentItem, "now-rest-other").visible)
             again.close()
+            mock.said = []
+        }
+
+        // « Je dors » is there whenever « Je mange » is, with no moment at all (`need.sleep`, never
+        // `rest`): by day the nap first, the night at ⇕; in the evening the night first; nothing
+        // while asleep; the night alone without any nap.
+        function test_je_dors_is_there_whenever_je_mange_is() {
+            const day = root.workHours()
+            day.need = { sleep: [{ action: "nap", text: "I'm having a nap", end: "nap, until 14:30" }, { action: "to-bed", text: "I'm going to bed", end: "night, until 7:00" }], wake: "07:00" }
+            shell.moment = day
+            const line = made(1400, false)
+            const card = cardOf(line)
+            verify(named(card.contentItem, "now-eat").visible, "« Je mange »")
+            const sleep = named(card.contentItem, "now-rest")
+            verify(sleep.visible, "« Je dors » beside it")
+            compare(sleep.text, "sleep-say", "« Je dors »")
+            compare(sleep.end, "nap, until 14:30")
+            verify(named(card.contentItem, "now-rest-other").visible, "the night at ⇕")
+            mouseClick(sleep)
+            compare(mock.said, ["need nap "])
+            card.close()
+            mock.said = []
+            // In the evening: the night first.
+            const evening = root.leisure()
+            evening.need = { sleep: [{ action: "to-bed", text: "I'm going to bed", end: "night, until 7:00" }, { action: "nap", text: "I'm having a nap", end: "nap, until 22:50" }], wake: "07:00" }
+            shell.moment = evening
+            const night = cardOf(line)
+            compare(named(night.contentItem, "now-rest").end, "night, until 7:00")
+            mouseClick(named(night.contentItem, "now-rest"))
+            compare(mock.said, ["need to-bed "])
+            mock.said = []
+            night.close()
+            // No nap in the settings, no night's waking: the night alone, no ⇕.
+            const alone = root.workHours()
+            alone.need = { sleep: [{ action: "to-bed", text: "I'm going to bed" }], wake: "" }
+            shell.moment = alone
+            const one = cardOf(line)
+            verify(named(one.contentItem, "now-rest").visible)
+            verify(!named(one.contentItem, "now-rest-other").visible)
+            one.close()
+            // Asleep: nothing of sleep to say.
+            const asleep = root.workHours()
+            asleep.need = { key: "nap:0", kind: "nap", name: "Nap", state: "going-on", said: true, line: "", first: [{ action: "up", text: "I'm getting up" }], rest: [], sleep: [] }
+            shell.moment = asleep
+            const resting = cardOf(line)
+            verify(!named(resting.contentItem, "now-rest").visible)
+            resting.close()
             mock.said = []
         }
 

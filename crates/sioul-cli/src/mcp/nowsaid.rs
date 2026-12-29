@@ -134,22 +134,36 @@ fn stopped_said(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// The moment of a meal, a nap or the night (health in the plan): its key,
 /// kind, state, whether the person said it, when it began and ends, and what
-/// `say_now` may say of it now (`say`). The person's own health: null while
-/// it is kept from agents, as the server's instructions say.
+/// `say_now` may say of it now (`say`), with « Je dors » as the card offers it
+/// (`sleep`). The person's own health: null while it is kept from agents, as
+/// the server's instructions say.
 fn need_of(s: &Session, blocks: &Blocks, mode: &Mode, now: &Zoned) -> Value {
     if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth) {
         return Value::Null;
     }
     let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
     let days = sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path());
-    let Some(moment) = needs.moment(&days, &blocks.kept, &[], now, mode.paused()) else { return Value::Null };
+    need_view(&needs, &days, &blocks.kept, now, mode.paused())
+}
+
+/// `need_of` from the needs, the days and the blocks laid around now: pure. Null during « It's
+/// too much », as on the card; with no moment, `sleep` alone (« Je dors » is always offered beside
+/// « Je mange », `Needs::sleep_words`: `nap` by day first, `to_bed` in the evening first, none
+/// while asleep).
+pub(super) fn need_view(needs: &sioul_core::needs::Needs, days: &sioul_core::needs::Days, kept: &[sioul_core::needs::Kept], now: &Zoned, paused: bool) -> Value {
+    if paused {
+        return Value::Null;
+    }
+    let moment = needs.moment(days, kept, &[], now, false);
+    let sleep: Vec<String> = needs.sleep_words(moment.as_ref(), kept, now).iter().map(|word| word.replace('-', "_")).collect();
+    let Some(moment) = moment else { return json!({ "sleep": sleep }) };
     // The card's words as `say_now`'s actions: "to-bed" is to_bed; « I'm eating » and « I've finished » are meal_now's.
     let say: Vec<String> = moment.first.iter().chain(moment.rest.iter()).map(|word| match *word {
         "eat" => "meal_now start".to_string(),
         "finished" => "meal_now end".to_string(),
         other => other.replace('-', "_"),
     }).collect();
-    json!({ "key": moment.key, "kind": moment.kind, "state": moment.state, "said": moment.said, "since": instant(moment.since, now), "until": instant(moment.until, now), "say": say })
+    json!({ "key": moment.key, "kind": moment.kind, "state": moment.state, "said": moment.said, "since": instant(moment.since, now), "until": instant(moment.until, now), "say": say, "sleep": sleep })
 }
 
 /// The card's offers in a sentence or two, for `now`'s text.

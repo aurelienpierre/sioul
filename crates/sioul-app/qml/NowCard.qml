@@ -41,7 +41,7 @@ Popup {
     readonly property var now: card.moment.now || ({ short: "", then: "", kind: "any", by_you: false, next: "", work: [], free: false, free_after: "", done: false, back: "", eat_until: "", everywhere: true })
     readonly property var meal: card.moment.meal || ({ offered: false, eating: false, choices: [] })
     // The moment of a meal, a nap or the night (health in the plan): what may be said first and besides.
-    readonly property var need: card.moment.need || ({ first: [], rest: [] })
+    readonly property var need: card.moment.need || ({ first: [], rest: [], sleep: [] })
     // Tonight's waking as planned ("09:00"), offered to change beside the rest (« Réveil à… »).
     readonly property bool wakeOffered: typeof card.need.wake === "string" && card.need.wake !== ""
     readonly property var pauses: card.window && card.window.pauses ? card.window.pauses : ({ nothing: false, usual_end: "", can_keep: false })
@@ -389,26 +389,27 @@ Popup {
                         }
                     }
                 }
-                // The rest nearest in time: « Je fais la sieste » by day, « Je vais me coucher » in the
-                // evening; the other at ⇕.
+                // « Je dors » beside « Je mange », always (`need.sleep`, `Needs::sleep_words`): by day
+                // « sieste, jusqu'à 14:30 », in the evening « nuit, jusqu'à 7:00 »; the other at ⇕
+                // (« Je fais la sieste », « Je vais me coucher »). Nothing while asleep.
                 RowLayout {
-                    visible: (card.need.rest || []).length > 0 && card.now.kind !== "hold"
+                    visible: (card.need.sleep || []).length > 0 && card.now.kind !== "hold"
                     Layout.fillWidth: true
                     spacing: 4
 
                     SayRow {
                         objectName: "now-rest"
                         theme: card.theme
-                        text: (card.need.rest || []).length > 0 ? card.need.rest[0].text : ""
-                        end: ""
-                        onClicked: card.sioul.sayNeed(card.need.rest[0].action, "")
+                        text: card.sioul.text("sleep-say")
+                        end: (card.need.sleep || []).length > 0 ? (card.need.sleep[0].end || "") : ""
+                        onClicked: card.sioul.sayNeed(card.need.sleep[0].action, "")
                     }
                     ToolButton {
                         objectName: "now-rest-other"
                         // The other rest, and tonight's waking (« Réveil à… », that night alone).
-                        visible: (card.need.rest || []).length > 1 || card.wakeOffered
+                        visible: (card.need.sleep || []).length > 1 || card.wakeOffered
                         text: "⇕"
-                        Accessible.name: visible ? card.theme.plain((card.need.rest || []).length > 1 ? card.need.rest[1].text : card.sioul.text("need-wake-menu")) : ""
+                        Accessible.name: visible ? card.theme.plain((card.need.sleep || []).length > 1 ? card.need.sleep[1].text : card.sioul.text("need-wake-menu")) : ""
                         ToolTip.visible: hovered
                         ToolTip.text: card.theme.plain(Accessible.name)
                         ToolTip.delay: 600
@@ -420,7 +421,7 @@ Popup {
                             objectName: "now-rest-menu"
 
                             Repeater {
-                                model: (card.need.rest || []).slice(1)
+                                model: (card.need.sleep || []).slice(1)
 
                                 delegate: MenuItem {
                                     required property var modelData

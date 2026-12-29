@@ -1277,12 +1277,15 @@ impl Needs {
             notices,
         };
         let mut usual = |kind: &'static str, on: bool, list: &[Block]| {
-            if !on {
-                return;
-            }
-            for (index, block) in list.iter().enumerate().filter(|(_, b)| b.on && b.days[weekday]) {
+            for (index, block) in list.iter().enumerate() {
                 let key = format!("{kind}:{index}");
                 let change = changes.and_then(|c| c.get(&key));
+                // A nap said that day (« Je fais la sieste », `nap_to_say`) is laid whatever the
+                // naps' switch and its weekdays say, as one added that day is.
+                let said = kind == "nap" && change.is_some_and(|c| c.taken);
+                if !said && !(on && block.on && block.days[weekday]) {
+                    continue;
+                }
                 if change.is_some_and(|c| c.off) {
                     continue;
                 }
@@ -2272,6 +2275,34 @@ impl Needs {
             }
             None => None,
         }
+    }
+
+    /// « Je dors » beside « Je mange » (the card « Maintenant »): what sleep may be said now,
+    /// the nearest in time first: `"to-bed"` first from `TO_BED_OFFERED_MIN` before tonight's
+    /// night and through its hours, else `"nap"` first; `"nap"` whenever the settings hold a nap
+    /// (`nap_to_say`), whatever the naps' switch and today's changes say; nothing while asleep
+    /// (a night or a nap said going on, `moment`). A list of its own: `NeedMoment::rest`, which
+    /// the phone's need card takes its buttons from, stays as it is.
+    pub fn sleep_words(&self, moment: Option<&NeedMoment>, kept: &[Kept], now: &Zoned) -> Vec<&'static str> {
+        if moment.is_some_and(|m| m.state == "going-on" && m.kind != "meal") {
+            return Vec::new();
+        }
+        let stamp = now.timestamp().as_second();
+        let evening = kept.iter().filter(|k| k.kind == "sleep" && k.end > stamp).map(|k| k.start).min().is_some_and(|start| stamp >= start - TO_BED_OFFERED_MIN * 60);
+        match (evening, !self.naps.is_empty()) {
+            (true, true) => vec!["to-bed", "nap"],
+            (false, true) => vec!["nap", "to-bed"],
+            (_, false) => vec!["to-bed"],
+        }
+    }
+
+    /// The nap « Je fais la sieste » starts now, when it names none: the nap laid today nearest
+    /// in time (`today`, the blocks laid, not over at `stamp`), else the settings' first
+    /// (`nap:0`), taken out of the day or not laid today (its « now » puts it back,
+    /// `change_day`, and a nap said is laid whatever the switches say); none without any nap
+    /// in the settings. The window and the agents' `say_now` say one thing.
+    pub fn nap_to_say(&self, today: &[Kept], stamp: i64) -> Option<String> {
+        today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).map(|k| k.key.clone()).or_else(|| (!self.naps.is_empty()).then(|| "nap:0".to_string()))
     }
 
     /// `key`'s usual block (Settings ▸ Hours) given the times one day keeps
@@ -3874,6 +3905,48 @@ mod tests {
         up.change(jiff::civil::date(2026, 10, 6), "sleep", |b| b.up = "09:40".into());
         let now = instant("2026-10-07T10:00");
         assert!(needs.moment(&up, &needs.kept_around(&now, &up, &[]), &[], &now, false).is_none_or(|m| m.kind != "sleep"));
+    }
+
+    /// « Je dors » is always offered beside « Je mange » (`sleep_words`): by day the nap first,
+    /// even when it was taken out of the day; in the evening the night first; nothing while
+    /// asleep; the night alone without any nap in the settings. A nap taken out of the day, or
+    /// with the naps switched off, can still be said (`nap_to_say`, then its « now »), and is
+    /// laid then; the moment's own `rest` is not widened.
+    #[test]
+    fn sleep_is_always_offered_a_nap_by_day_the_night_in_the_evening() {
+        let needs = usual();
+        let today = jiff::civil::date(2026, 10, 7);
+        let words = |needs: &Needs, days: &Days, text: &str| {
+            let now = instant(text);
+            let kept = needs.kept_around(&now, days, &[]);
+            let moment = needs.moment(days, &kept, &[], &now, false);
+            needs.sleep_words(moment.as_ref(), &kept, &now)
+        };
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "nap:0", "off", "2026-10-07T09:00"), Ok(()));
+        assert_eq!(words(&needs, &days, "2026-10-07T13:00"), vec!["nap", "to-bed"], "the nap taken out of the day still offered");
+        assert_eq!(words(&needs, &days, "2026-10-07T22:30"), vec!["to-bed", "nap"], "the night first in the evening");
+        let now = instant("2026-10-07T13:00");
+        let kept = needs.kept_around(&now, &days, &[]);
+        assert!(needs.moment(&days, &kept, &[], &now, false).is_none_or(|m| !m.rest.contains(&"nap")), "the moment's rest stays as it was");
+        let laid = needs.blocks_of(today, now.time_zone(), &days, &|_| 0);
+        assert!(laid.iter().all(|k| k.kind != "nap"), "taken out of the day");
+        assert_eq!(needs.nap_to_say(&laid, now.timestamp().as_second()).as_deref(), Some("nap:0"));
+        assert_eq!(say(&needs, &mut days, "nap:0", "now", "2026-10-07T13:00"), Ok(()));
+        assert!(needs.blocks_of(today, now.time_zone(), &days, &|_| 0).iter().any(|k| k.key == "nap:0" && k.taken), "said: laid again");
+        assert!(words(&needs, &days, "2026-10-07T13:05").is_empty(), "asleep: nothing to say of sleep");
+        // The naps switched off: offered and said all the same, and laid that day.
+        let off = Needs { naps_on: false, ..usual() };
+        let mut quiet = Days::default();
+        assert_eq!(words(&off, &quiet, "2026-10-07T13:00"), vec!["nap", "to-bed"]);
+        assert_eq!(off.nap_to_say(&off.blocks_of(today, now.time_zone(), &quiet, &|_| 0), now.timestamp().as_second()).as_deref(), Some("nap:0"));
+        assert_eq!(say(&off, &mut quiet, "nap:0", "now", "2026-10-07T13:00"), Ok(()));
+        assert!(off.blocks_of(today, now.time_zone(), &quiet, &|_| 0).iter().any(|k| k.key == "nap:0" && k.taken));
+        assert!(off.blocks_of(jiff::civil::date(2026, 10, 8), now.time_zone(), &quiet, &|_| 0).iter().all(|k| k.kind != "nap"), "the next day keeps the switch");
+        // No nap in the settings: the night alone, and no nap to say.
+        let none = Needs { naps: Vec::new(), ..usual() };
+        assert_eq!(words(&none, &Days::default(), "2026-10-07T13:00"), vec!["to-bed"]);
+        assert_eq!(none.nap_to_say(&[], now.timestamp().as_second()), None);
     }
 
     /// Over many days drawn at random (a fixed seed: the same days on every

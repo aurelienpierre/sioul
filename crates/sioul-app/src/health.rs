@@ -5362,7 +5362,7 @@ pub(crate) fn need_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: 
 /// The edit a statement asks (`need_said`), at `now`, among today's blocks
 /// as laid (`today`): none for an action this version does not know, or a
 /// nap asked with none set.
-fn statement_edit(action: &str, key: &str, today: &[Kept], stamp: i64) -> Option<DayEdit> {
+fn statement_edit(needs: &Needs, action: &str, key: &str, today: &[Kept], stamp: i64) -> Option<DayEdit> {
     let edit = |key: &str, action: &str| Some(DayEdit { key: key.to_string(), action: action.to_string(), ..DayEdit::default() });
     match action {
         "to-bed" => edit("sleep", "down"),
@@ -5371,7 +5371,9 @@ fn statement_edit(action: &str, key: &str, today: &[Kept], stamp: i64) -> Option
             None => edit("sleep", "up"),
         },
         "nap" if !key.is_empty() => edit(key, "now"),
-        "nap" => today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).and_then(|k| edit(&k.key, "now")),
+        // The nap laid today nearest in time, else the settings' first, even taken out of the day
+        // (`Needs::nap_to_say`, as the agents' `say_now` takes it).
+        "nap" => needs.nap_to_say(today, stamp).and_then(|key| edit(&key, "now")),
         "later" if !key.is_empty() => edit(key, "later"),
         // A way out of « no room » (`shorter_of`): "meal:2@22:15-22:30", eaten shorter in the gap left.
         "shorter" => {
@@ -5406,7 +5408,7 @@ fn need_written_said(qt: &QtThread, shared: &Arc<Shared>, action: &str, key: &st
     let now = Zoned::now();
     let needs = load().needs.with_chain(chain_rules());
     let today = blocks_now(&needs, &days(), now.date(), &now);
-    let Some(edit) = statement_edit(action, key, &today, now.timestamp().as_second()) else {
+    let Some(edit) = statement_edit(&needs, action, key, &today, now.timestamp().as_second()) else {
         return if action == "nap" { tr().text("need-no-nap", None) } else { problem_said(DayProblem::Unknown, action) };
     };
     let press = match statement_written(&Days::default_path(), &needs, &edit, &now, &held_on(now.date(), &now)) {
@@ -5454,7 +5456,7 @@ pub(crate) fn statement_away(action: &str, key: &str, now: &Zoned) -> Result<(),
         "take-back" => return taken_back_away(&path, &needs, key, now),
         _ => {
             let today = blocks_now(&needs, &days(), now.date(), now);
-            let edit = statement_edit(action, key, &today, now.timestamp().as_second()).ok_or_else(|| problem_said(DayProblem::Unknown, action))?;
+            let edit = statement_edit(&needs, action, key, &today, now.timestamp().as_second()).ok_or_else(|| problem_said(DayProblem::Unknown, action))?;
             statement_written(&path, &needs, &edit, now, &held)?
         }
     };
@@ -5559,9 +5561,41 @@ fn shorter_of(room: &sioul_core::needs::NoRoom, zone: &TimeZone) -> Option<(Stri
 
 /// `need_moment` from the needs, the days and the blocks laid around now (`rooms`: those with no room left): pure.
 fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core::needs::NoRoom], now: &Zoned, paused: bool) -> serde_json::Value {
+    // During « It's too much », nothing at all.
+    if paused {
+        return serde_json::json!({});
+    }
     let no_room: Vec<String> = rooms.iter().map(|n| n.key.clone()).collect();
-    let Some(moment) = needs.moment(days, kept, &no_room, now, paused) else { return serde_json::json!({}) };
+    let words = |list: &[&'static str]| list.iter().map(|action| serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None) })).collect::<Vec<_>>();
     let zone = now.time_zone().clone();
+    // Tonight's waking as planned (the night going on, else the next one), for « Réveil à… »
+    // beside the rest (B12); "" with no night set.
+    let wake = if needs.sleep_on { needs.night_times(needs.tonight(now, days), &zone, days).map(|k| clock(k.end, &zone)).unwrap_or_default() } else { String::new() };
+    let moment = needs.moment(days, kept, &no_room, now, paused);
+    // « Je dors » beside « Je mange », always (`Needs::sleep_words`): a list of its own, never
+    // `rest`, which the phone's need card takes its buttons from; each with its end, « sieste,
+    // jusqu'à 14:30 » (the nap said now, for its minutes) or « nuit, jusqu'à 7:00 » (tonight's
+    // waking, « nuit » alone with no night set).
+    let stamp = now.timestamp().as_second();
+    let nap_until = needs.nap_to_say(kept, stamp).map(|key| {
+        let usual = key.strip_prefix("nap:").and_then(|index| index.parse::<usize>().ok()).and_then(|index| needs.naps.get(index)).map(|nap| i64::from(nap.minutes));
+        let minutes = usual.or_else(|| kept.iter().find(|k| k.key == key).map(|k| (k.end - k.at) / 60)).unwrap_or(20);
+        clock(stamp + minutes * 60, &zone)
+    });
+    let sleep: Vec<serde_json::Value> = needs
+        .sleep_words(moment.as_ref(), kept, now)
+        .iter()
+        .map(|action| {
+            let end = match (*action, &nap_until) {
+                ("nap", Some(until)) => say("sleep-say-nap-until", &[("until", until.clone())]),
+                ("nap", None) => String::new(),
+                _ if !wake.is_empty() => say("sleep-say-night-until", &[("until", wake.clone())]),
+                _ => tr().text("sleep-say-night", None),
+            };
+            serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None), "end": end })
+        })
+        .collect();
+    let Some(moment) = moment else { return serde_json::json!({ "sleep": sleep, "wake": wake }) };
     let name = block_name(moment.kind, &moment.key, &moment.name);
     let night = moment.kind == "sleep";
     let line = match moment.state {
@@ -5573,7 +5607,6 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
         "no-room" => say("need-line-no-room", &[("name", name.clone())]),
         _ => String::new(),
     };
-    let words = |list: &[&'static str]| list.iter().map(|action| serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None) })).collect::<Vec<_>>();
     // No room: « Shorter » first, with its time, when the chain found a gap (design §7.2).
     let mut first = words(&moment.first);
     if moment.state == "no-room"
@@ -5581,9 +5614,6 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
     {
         first.insert(0, serde_json::json!({ "action": "shorter", "text": text, "key": key }));
     }
-    // Tonight's waking as planned (the night going on, else the next one), for « Réveil à… »
-    // beside the rest (B12); "" with no night set.
-    let wake = if needs.sleep_on { needs.night_times(needs.tonight(now, days), &zone, days).map(|k| clock(k.end, &zone)).unwrap_or_default() } else { String::new() };
     serde_json::json!({
         "key": moment.key,
         "kind": moment.kind,
@@ -5595,6 +5625,7 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
         "line": line,
         "first": first,
         "rest": words(&moment.rest),
+        "sleep": sleep,
         "wake": wake,
     })
 }
@@ -9398,6 +9429,18 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// « Je fais la sieste » with no nap laid today (taken out of the day, or the naps switched
+    /// off) still says one: the settings' first, now (`Needs::nap_to_say`); with no nap in the
+    /// settings, none, said by `need-no-nap`.
+    #[test]
+    fn a_nap_taken_out_of_the_day_can_still_be_said() {
+        let needs = Needs { meals_on: true, naps_on: true, sleep_on: true, ..Needs::default() };
+        let stamp = jiff::civil::date(2026, 10, 7).at(13, 0, 0, 0).to_zoned(TimeZone::get("Europe/Paris").unwrap()).unwrap().timestamp().as_second();
+        assert_eq!(statement_edit(&needs, "nap", "", &[], stamp), Some(DayEdit { key: "nap:0".into(), action: "now".into(), ..DayEdit::default() }));
+        let none = Needs { naps: Vec::new(), ..needs.clone() };
+        assert_eq!(statement_edit(&none, "nap", "", &[], stamp), None);
+    }
+
     /// Health in the plan: « I'm going to bed », « I'm having a nap » and
     /// « I'm getting up » written in the days' file (`statement_written`), each
     /// press with its day, the night's own, and its change before and after
@@ -9425,14 +9468,14 @@ mod tests {
         assert_eq!(Days::load(&path).get(up.date, "sleep").map(|b| (b.down.clone(), b.up.clone())), Some(("01:30".to_string(), String::new())));
         // A nap said now, then « I'm getting up » ends that nap, not the night.
         let laid = needs.blocks_of(jiff::civil::date(2026, 10, 7), &zone, &Days::load(&path), &|_| 0);
-        assert_eq!(statement_edit("nap", "", &laid, at(7, 14, 10).timestamp().as_second()), Some(edit("nap:0", "now")));
+        assert_eq!(statement_edit(&needs, "nap", "", &laid, at(7, 14, 10).timestamp().as_second()), Some(edit("nap:0", "now")));
         let nap = statement_written(&path, &needs, &edit("nap:0", "now"), &at(7, 14, 10), &[]).unwrap();
         assert!(nap.wrote.as_ref().is_some_and(|b| b.taken && b.down == "14:10"));
         let laid = needs.blocks_of(jiff::civil::date(2026, 10, 7), &zone, &Days::load(&path), &|_| 0);
-        assert_eq!(statement_edit("up", "", &laid, at(7, 14, 25).timestamp().as_second()), Some(edit("nap:0", "finished")));
-        assert_eq!(statement_edit("to-bed", "", &laid, 0), Some(edit("sleep", "down")));
-        assert_eq!(statement_edit("later", "", &laid, 0), None, "« Later » names its block");
-        assert_eq!(statement_edit("jump", "meal:1", &laid, 0), None);
+        assert_eq!(statement_edit(&needs, "up", "", &laid, at(7, 14, 25).timestamp().as_second()), Some(edit("nap:0", "finished")));
+        assert_eq!(statement_edit(&needs, "to-bed", "", &laid, 0), Some(edit("sleep", "down")));
+        assert_eq!(statement_edit(&needs, "later", "", &laid, 0), None, "« Later » names its block");
+        assert_eq!(statement_edit(&needs, "jump", "meal:1", &laid, 0), None);
         // Too early for tonight: refused, nothing written.
         let before = Days::load(&path);
         assert!(statement_written(&path, &needs, &edit("sleep", "down"), &at(7, 15, 0), &[]).is_err());
@@ -9446,6 +9489,20 @@ mod tests {
         assert_eq!(first, ["eat", "later", "not-today"]);
         assert_eq!(moment["first"][0]["text"], tr().text("need-say-eat", None));
         assert_eq!(moment["line"], say("need-line-time", &[("name", block_name("meal", "meal:1", ""))]));
+        // « Je dors » beside « Je mange », always, a list of its own: at noon the nap first.
+        let sleep = |moment: &serde_json::Value| moment["sleep"].as_array().map(|list| list.iter().filter_map(|w| w["action"].as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
+        assert_eq!(sleep(&moment), ["nap", "to-bed"]);
+        assert_eq!(moment["sleep"][0]["text"], tr().text("need-say-nap", None));
+        assert_eq!(moment["sleep"][0]["end"], say("sleep-say-nap-until", &[("until", "12:55".into())]), "said now, for its twenty minutes");
+        assert_eq!(moment["sleep"][1]["end"], say("sleep-say-night-until", &[("until", "07:00".into())]));
+        // Nothing else going on (no meals, the nap over, the night far): no moment, « Je dors » still there.
+        let no_meals = Needs { meals_on: false, ..needs.clone() };
+        let afternoon = at(7, 16, 0);
+        let quiet = need_moment_of(&no_meals, &Days::default(), &no_meals.kept_around(&afternoon, &Days::default(), &[]), &[], &afternoon, false);
+        assert!(quiet.get("key").is_none(), "{quiet}");
+        assert_eq!(sleep(&quiet), ["nap", "to-bed"]);
+        assert_eq!(quiet["sleep"][0]["end"], say("sleep-say-nap-until", &[("until", "16:20".into())]));
+        assert_eq!(quiet["wake"].as_str(), Some("07:00"));
         assert_eq!(need_moment_of(&needs, &Days::default(), &kept, &[], &noon, true), serde_json::json!({}), "nothing during « It's too much »");
         // Tonight's waking, for « Réveil à… » (B12): as usual, then as that night says.
         assert_eq!(moment["wake"].as_str(), Some("07:00"));
@@ -9507,8 +9564,8 @@ mod tests {
         let shorter = no_room_notice(&dinner, &gap, &now);
         assert_eq!(shorter.actions.iter().map(|a| a.act.clone()).collect::<Vec<_>>()[..2], [sioul_core::notice::Act::Verb("need:shorter:meal:2@22:15-22:30".into()), sioul_core::notice::Act::Verb("need:not-today:meal:2".into())]);
         assert_eq!(shorter.actions[0].label, say("need-way-shorter", &[("minutes", "15".into()), ("time", "22:15".into())]));
-        assert_eq!(statement_edit("shorter", "meal:2@22:15-22:30", &[], 0), Some(DayEdit { key: "meal:2".into(), action: "times".into(), from: "22:15".into(), to: "22:30".into(), before: Some(0), ..DayEdit::default() }));
-        assert_eq!(statement_edit("shorter", "meal:2", &[], 0), None);
+        assert_eq!(statement_edit(&Needs::default(), "shorter", "meal:2@22:15-22:30", &[], 0), Some(DayEdit { key: "meal:2".into(), action: "times".into(), from: "22:15".into(), to: "22:30".into(), before: Some(0), ..DayEdit::default() }));
+        assert_eq!(statement_edit(&Needs::default(), "shorter", "meal:2", &[], 0), None);
         let path = sioul_core::config::state_dir().join("no-room-told-test.toml");
         let _ = std::fs::remove_file(&path);
         assert!(told_once(&path, now.date(), "meal:2"), "the first device tells it");

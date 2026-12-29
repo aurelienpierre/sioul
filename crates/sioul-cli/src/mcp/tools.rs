@@ -1387,7 +1387,7 @@ pub const TOOLS: &[Tool] = &[
                     "text": { "type": "string", "description": "For stopped: the line on where the person stopped; \"\" takes it away." },
                     "length": { "type": ["string", "integer"], "description": "For work: this-time (the default), tonight, or a number of minutes (1 to 720)." },
                     "person_asked": { "type": "boolean", "description": "For too_much, back_from_too_much, to_bed, up, nap, later, not_today, take_back, wake_at and stopped: true only when the person asked you for exactly this." },
-                    "block": { "type": "string", "description": "For nap, later, not_today and take_back: the block's key as `now` gives it (meal:1, nap:0, sleep); none for the one the moment names." },
+                    "block": { "type": "string", "description": "For nap, later, not_today and take_back: the block's key as `now` gives it (meal:1, nap:0, sleep); none for the one the moment names (for nap: the nap laid nearest now, else the settings' first, even taken out of the day)." },
                     "at": { "type": "string", "description": "For to_bed and up: a time already past (\"01:30\"), said afterwards; none for now. For wake_at: tonight's waking to come (\"08:15\")." }
                 }),
                 &["action"],

@@ -225,6 +225,54 @@ fn an_agent_says_tomorrow_s_waking() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// `now`'s `card.need.sleep`: « Je dors » as the card offers it, always, even with no moment
+/// (`nowsaid::need_view`): the nap first by day, the night first in the evening, nothing while
+/// a nap said goes on; null during « It's too much ».
+#[test]
+fn now_gives_je_dors_whenever_the_card_offers_it() {
+    use crate::mcp::nowsaid::need_view;
+    let needs = Needs { meals_on: false, ..needs() };
+    let days = Days::default();
+    let view = |text: &str| {
+        let now: jiff::Zoned = format!("2026-10-07T{text}[Europe/Paris]").parse().unwrap();
+        need_view(&needs, &days, &needs.kept_around(&now, &days, &[]), &now, false)
+    };
+    let afternoon = view("16:00");
+    assert!(afternoon.get("key").is_none(), "no moment: {afternoon}");
+    assert_eq!(afternoon["sleep"], json!(["nap", "to_bed"]));
+    assert_eq!(view("22:30")["sleep"], json!(["to_bed", "nap"]));
+    let now: jiff::Zoned = "2026-10-07T16:00[Europe/Paris]".parse().unwrap();
+    assert_eq!(need_view(&needs, &days, &needs.kept_around(&now, &days, &[]), &now, true), serde_json::Value::Null, "during « It's too much »");
+    let mut napping = Days::default();
+    needs.change_day(&mut napping, now.date(), &DayEdit { key: "nap:0".into(), action: "now".into(), ..DayEdit::default() }, &now, &[]).unwrap();
+    let later: jiff::Zoned = "2026-10-07T16:05[Europe/Paris]".parse().unwrap();
+    assert_eq!(need_view(&needs, &napping, &needs.kept_around(&later, &napping, &[]), &later, false)["sleep"], json!([]), "asleep");
+}
+
+/// `say_now` `nap` with no block, the nap taken out of the day, as the window's « Je fais la
+/// sieste » (`Needs::nap_to_say`): the settings' first nap starts now, put back that day; with
+/// no nap in the settings, refused, nothing written.
+#[test]
+fn say_now_nap_with_the_nap_taken_out_goes_through() {
+    let _home = home_lock();
+    let s = session();
+    let path = home().root.join("data/sioul/need-nap-agent-test.toml");
+    let _ = std::fs::remove_file(&path);
+    let needs = needs();
+    let now: jiff::Zoned = "2026-10-07T13:00[Europe/Paris]".parse().unwrap();
+    let wednesday = jiff::civil::date(2026, 10, 7);
+    Days::change_file(&path, wednesday, |days| days.change(wednesday, "nap:0", |b| b.off = true)).unwrap();
+    let said = crate::mcp::health::need_written(&s, &path, &needs, "nap", "", "", &now, &[]);
+    assert!(said.is_ok(), "{said:?}");
+    let nap = Days::load(&path).get(wednesday, "nap:0").cloned().expect("the nap written");
+    assert!(nap.taken && !nap.off && nap.down == "13:00", "{nap:?}");
+    let none = Needs { naps: Vec::new(), ..needs.clone() };
+    let before = Days::load(&path);
+    assert!(crate::mcp::health::need_written(&s, &path, &none, "nap", "", "", &now, &[]).is_err(), "no nap in the settings: refused");
+    assert_eq!(Days::load(&path), before, "nothing written for a refusal");
+    let _ = std::fs::remove_file(&path);
+}
+
 /// B13 (29 December 2026: a light breakfast at 09:10 before leaving, the
 /// next morning, could only be written as a task): `need_day`'s `at` says a
 /// meal's own time on a coming day, its time to get it ready counted back:

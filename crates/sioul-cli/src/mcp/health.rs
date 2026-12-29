@@ -175,8 +175,10 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
                         _ => (night(false).unwrap_or(now.date()), edit("sleep".into(), "up")),
                     },
                     "nap" => {
-                        let nap = if block.is_empty() { today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).map(|k| k.key.clone()) } else { Some(block.to_string()) };
-                        (now.date(), DayEdit { from: String::new(), ..edit(nap.ok_or("No nap is set today: nothing was changed.")?, "now") })
+                        // The nap laid today nearest in time, else the settings' first, even taken
+                        // out of the day (`Needs::nap_to_say`, as the window's « Je fais la sieste »).
+                        let nap = if block.is_empty() { needs.nap_to_say(&today, stamp) } else { Some(block.to_string()) };
+                        (now.date(), DayEdit { from: String::new(), ..edit(nap.ok_or("No nap is set in the settings (Settings ▸ Hours): nothing was changed.")?, "now") })
                     }
                     // Tonight's waking (the night going on, else the next one), its alarm with it.
                     "wake_at" => {
