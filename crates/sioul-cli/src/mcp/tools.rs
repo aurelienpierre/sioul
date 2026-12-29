@@ -1399,7 +1399,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "need_day",
         title: "A day's meals, naps and night",
-        description: "Changes one day's meal, nap or night as the Health page does, that day only: `later` (by `minutes`), `move` (to start at `from`), `times` (`from`–`to`, the night's `bed`), `quiet` and `loud` (its notices), `off` and `on` (taken out that day, or put back), `usual`, `add` (a meal or a nap for that day, `kind`, `name`, `from`–`to`), `had` (had before its time), `now` and `finished` (started or ended now), the night's `down` and `up` (bedtime and waking said, now or at `from`), `no-alarm` and `alarm`, the night's `wake` (its waking to come at `to`, its alarm ringing then, that night alone). `key` names the block: meal:1, nap:0, sleep (the night starting that evening), an added one's key (`health` gives each day's changes, with `down`, `up` and `told`). Never moves the alarm by `down` or `up`. Said in Sioul's window with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you; the household's health is never reached here.",
+        description: "Changes one day's meal, nap or night as the Health page does, that day only: `later` (by `minutes`), `move` (to start at `from`), `times` (`from`–`to`, the night's `bed`), `quiet` and `loud` (its notices), `off` and `on` (taken out that day, or put back), `usual`, `add` (a meal or a nap for that day, `kind`, `name`, `from`–`to`), `had` (had before its time), `now` and `finished` (started or ended now), the night's `down` and `up` (bedtime and waking said, now or at `from`), `no-alarm` and `alarm`, the night's `wake` (its waking to come at `to`, its alarm ringing then, that night alone). `at` (a coming day too) says a meal's own time, eaten from then, for `move` and `add` (its time to get it ready counted back; for add, `minutes` its length): breakfast at 09:10 tomorrow is `date` tomorrow, `key` meal:0, `move`, `at` 09:10. `key` names the block: meal:1, nap:0, sleep (the night starting that evening), an added one's key (`health` gives each day's changes, with `down`, `up` and `told`). Never moves the alarm by `down` or `up`. Said in Sioul's window with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you; the household's health is never reached here.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1410,11 +1410,12 @@ pub const TOOLS: &[Tool] = &[
                     "key": { "type": "string", "description": "meal:1, nap:0, sleep, or an added one's key; none for add." },
                     "action": { "type": "string", "enum": ["later", "move", "times", "quiet", "loud", "off", "on", "usual", "add", "had", "now", "finished", "down", "up", "no-alarm", "alarm", "wake"], "description": "The change." },
                     "from": { "type": "string", "description": "A time, 12:10: where it starts (getting it ready, winding down), or the bedtime or waking said." },
+                    "at": { "type": "string", "description": "For move and add: the block's own time, 09:10 (a meal eaten from then, a nap lain down, the night's bedtime); its time to get it ready counted back from it. In place of from (and of to, with minutes, for add)." },
                     "to": { "type": "string", "description": "A time: its end (the night: waking; for wake, the waking to come)." },
                     "bed": { "type": "string", "description": "The night's bedtime, for times." },
                     "before": { "type": "integer", "description": "A meal's minutes to get it ready." },
                     "after": { "type": "integer", "description": "A nap's minutes to come back." },
-                    "minutes": { "type": "integer", "description": "For later: minutes; none for as many as “Later” moves by." },
+                    "minutes": { "type": "integer", "description": "For later: minutes; none for as many as “Later” moves by. For add with at: its length (30 for a meal, 20 for a nap when none)." },
                     "kind": { "type": "string", "enum": ["meal", "nap"], "description": "For add." },
                     "name": { "type": "string", "description": "For add: its name." },
                     "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }

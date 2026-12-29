@@ -225,6 +225,40 @@ fn an_agent_says_tomorrow_s_waking() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// B13 (29 December 2026: a light breakfast at 09:10 before leaving, the
+/// next morning, could only be written as a task): `need_day`'s `at` says a
+/// meal's own time on a coming day, its time to get it ready counted back:
+/// that day's breakfast moved to be eaten from 09:10, that day alone; a meal
+/// added for that day at 09:10 for its minutes, under an `added-…` key.
+/// `at` for another action, a time that does not read, or one whose getting
+/// ready falls on the day before: refused.
+#[test]
+fn a_meal_is_moved_or_added_at_its_hour_on_a_coming_day() {
+    use crate::mcp::health::at_as_times;
+    let needs = needs();
+    let (tomorrow, after) = (jiff::civil::date(2026, 10, 8), jiff::civil::date(2026, 10, 9));
+    let now: jiff::Zoned = "2026-10-07T21:00[Europe/Paris]".parse().unwrap();
+    let mut days = Days::default();
+    let mut moved = DayEdit { key: "meal:0".into(), action: "move".into(), ..DayEdit::default() };
+    at_as_times(&mut moved, "09:10", &needs, &days, tomorrow).unwrap();
+    assert_eq!(moved.from, "09:00", "its ten minutes to get it ready counted back");
+    needs.change_day(&mut days, tomorrow, &moved, &now, &[]).unwrap();
+    assert_eq!(days.get(tomorrow, "meal:0").map(|b| b.at.clone()), Some("09:10".to_string()), "eaten from 09:10");
+    assert!(days.get(after, "meal:0").is_none(), "that day alone");
+    let mut added = DayEdit { action: "add".into(), kind: "meal".into(), name: "Light breakfast".into(), minutes: 15, ..DayEdit::default() };
+    at_as_times(&mut added, "09:10", &needs, &days, tomorrow).unwrap();
+    assert_eq!((added.from.as_str(), added.to.as_str()), ("09:10", "09:25"));
+    needs.change_day(&mut days, tomorrow, &added, &now, &[]).unwrap();
+    let new = days.0[&tomorrow].iter().find(|(key, _)| key.starts_with("added-")).map(|(_, b)| b.clone()).expect("added that day");
+    assert_eq!((new.kind.as_str(), new.name.as_str(), new.at.as_str(), new.minutes), ("meal", "Light breakfast", "09:10", Some(15)));
+    let mut later = DayEdit { key: "meal:0".into(), action: "later".into(), ..DayEdit::default() };
+    assert!(at_as_times(&mut later, "09:10", &needs, &days, tomorrow).is_err(), "at is for move and add");
+    for wrong in ["25:10", "nine", "00:05"] {
+        let mut edit = DayEdit { key: "meal:0".into(), action: "move".into(), ..DayEdit::default() };
+        assert!(at_as_times(&mut edit, wrong, &needs, &days, tomorrow).is_err(), "{wrong}");
+    }
+}
+
 /// Review 35 R35-3: `need_day` changes the person's own day only on their word, as `say_now`'s
 /// statements: without `person_asked`, refused before anything is read or written (its gate,
 /// the person's own health, comes before it on the server; called here behind the gate).

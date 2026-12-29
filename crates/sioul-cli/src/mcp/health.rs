@@ -280,6 +280,11 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let needs = sioul_core::needs::Needs::read(&Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
     let held = held_today(&now);
     let path = Days::default_path();
+    let mut edit = edit;
+    // `at`: the block's own time that day (a meal eaten from then, a coming day's too: B13).
+    if let Some(at) = args.text("at")?.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
+        at_as_times(&mut edit, &at, &needs, &Days::load(&path), date)?;
+    }
     // A bedtime or a waking said goes to the record of sleep too (`sleep::said_between`), its
     // year files (the day's, and the evening before's) in the same Undo as the day's.
     let record = sioul_core::sleep::folder();
@@ -303,6 +308,41 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
         None => super::settings::told(said.clone()),
     };
     Ok(Answer { text, data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some(), "record_problem": problem }) })
+}
+
+/// `need_day`'s `at` (B13, 29 December 2026: a light breakfast at 09:10
+/// before leaving, the next morning, could only be written as a task): the
+/// block's own time that day, a meal eaten from then (a nap lain down, the
+/// night's bedtime), its time to get it ready (to wind down) counted back
+/// from it, as `move` and `add` read `from`. For `move`, that day's block
+/// starts so; for `add`, with `minutes` its length (else 30 for a meal, 20
+/// for a nap), and its `before` and `after`. Any other action: refused.
+pub(super) fn at_as_times(edit: &mut sioul_core::needs::DayEdit, at: &str, needs: &sioul_core::needs::Needs, days: &Days, date: jiff::civil::Date) -> Result<(), String> {
+    let minutes_of = |text: &str| -> Option<i64> {
+        let (h, m) = text.split_once(':')?;
+        let (h, m): (i64, i64) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
+        ((0..24).contains(&h) && (0..60).contains(&m)).then_some(h * 60 + m)
+    };
+    let clock = |minutes: i64| -> Result<String, String> {
+        if (0..24 * 60).contains(&minutes) { Ok(format!("{:02}:{:02}", minutes / 60, minutes % 60)) } else { Err("That time, with its time to get ready or its length, falls on another day: nothing was changed.".into()) }
+    };
+    let at = minutes_of(at).ok_or_else(|| format!("“at” is a time of day, 09:10; not “{}”. Nothing was changed.", one_line(at)))?;
+    match edit.action.as_str() {
+        "move" => {
+            let before = needs.lengths(date, &edit.key, days).map_or(0, |(_, before, _)| before);
+            edit.from = clock(at - i64::from(before))?;
+        }
+        "add" => {
+            let nap = edit.kind == "nap";
+            let length = if edit.minutes > 0 { edit.minutes } else if nap { 20 } else { 30 };
+            let before = if nap { 0 } else { edit.before.unwrap_or(0) };
+            let after = if nap { edit.after.unwrap_or(0) } else { 0 };
+            edit.from = clock(at - i64::from(before))?;
+            edit.to = clock(at + length + i64::from(after))?;
+        }
+        other => return Err(format!("“at” is for move and add; not for “{}”. Nothing was changed.", one_line(other))),
+    }
+    Ok(())
 }
 
 /// With Health switched off (Settings ▸ Features), its medicines and prescriptions left out;
