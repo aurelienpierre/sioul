@@ -757,6 +757,7 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
         if value.is_string() {
             return Err("A meeting with others takes its place as {\"mine\": [\"me/<id>\"]} (profile gives the ids) or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"}: a handle such as « @maison » is read for a task or an event of the person's own alone, as it writes the place's words, which a meeting's guests own.".into());
         }
+        super::fields::place_keys_known(value)?;
         let mut place: Option<sioul_core::location::Place> = if value.is_null() { None } else { Some(serde_json::from_value(value.clone()).map_err(|e| format!("“place”: {e}"))?) };
         let loaded = Loaded::read(&s.config);
         let consent = access::of(s, &loaded);

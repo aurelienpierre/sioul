@@ -1734,9 +1734,9 @@ pub struct TaskEdit {
     pub location: String,
     /// Where it is done, by pointer (places design §2.2): `mine`, the
     /// person's places ("home", "work": whoever does it; `me/<id>`: one of
-    /// the person's own, by id), alternatives; or `contact`, a card
-    /// (`sioul:contact/<UID>`), with `address`, its address's label. Never
-    /// both. Left out (None), kept as the task has it; new words with the
+    /// the person's own, by id), several of them alternatives; or `contact`,
+    /// one card (`sioul:contact/<UID>`), with `address`, its address's label.
+    /// Never both, and no other key. Left out (None), kept as the task has it; new words with the
     /// same pointer drop the card's pointer (they name another place).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::location::Place>,

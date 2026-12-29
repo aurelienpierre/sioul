@@ -855,6 +855,44 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     let _ = std::fs::remove_file(made["structuredContent"]["file"].as_str().unwrap());
 }
 
+/// A place given with a key a place has not (`alternatives`: two shops for
+/// one errand) is refused, saying that several places are the person's own
+/// only, in `mine`; nothing is written, on a new task or event or on one
+/// there. It was dropped without a word before.
+#[test]
+fn a_place_s_unknown_key_is_refused_and_nothing_is_written() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let anywhere = |title: &str| vdir::collections(Kind::Calendars).into_iter().flat_map(|c| c.items()).any(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(title)));
+    let two = json!({ "contact": "sioul:contact/zz-place-shop", "alternatives": [{ "contact": "sioul:contact/zz-place-other-shop" }] });
+    let said = |answer: &Value| answer["isError"] == true && text(answer).contains("takes no “alternatives”") && text(answer).contains("in “mine”");
+    let new_task = call(&mut server, "add_task", json!({ "title": "Zz place, two shops", "fields": { "place": two } }));
+    assert!(said(&new_task), "{new_task}");
+    assert!(!anywhere("Zz place, two shops"), "refused: no task written");
+    let made = call(&mut server, "add_task", json!({ "title": "Zz place, one shop" }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = task_file(&uid);
+    let bytes = std::fs::read(&file).unwrap();
+    let changed = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "mine": ["home"], "alternatives": [{ "mine": ["work"] }] } } }));
+    assert!(said(&changed), "{changed}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "refused: the task as it was");
+    let day = sioul_core::zone::now().date().checked_add(9.days()).unwrap();
+    let new_event = call(&mut server, "add_event", json!({ "title": "Zz place, the fair", "start": format!("{day}T14:00"), "end": format!("{day}T15:00"), "fields": { "place": two } }));
+    assert!(said(&new_event), "{new_event}");
+    assert!(!anywhere("Zz place, the fair"), "refused: no event written");
+    let event = call(&mut server, "add_event", json!({ "title": "Zz place, the market", "start": format!("{day}T16:00"), "end": format!("{day}T17:00"), "fields": { "status": "tentative" } }));
+    assert_eq!(event["isError"], false, "{event}");
+    let event_file = std::path::PathBuf::from(event["structuredContent"]["file"].as_str().unwrap());
+    let event_bytes = std::fs::read(&event_file).unwrap();
+    let moved = call(&mut server, "update_event", json!({ "event": event["structuredContent"]["uri"], "fields": { "place": { "mine": [], "alternatives": [] } } }));
+    assert!(said(&moved), "{moved}");
+    assert_eq!(std::fs::read(&event_file).unwrap(), event_bytes, "refused: the event as it was");
+    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_file(&event_file);
+}
+
 /// A tie made by an agent is said in the window with Undo, and `unlink`
 /// undoes one wherever it is written, said with Undo too (R9 of the field
 /// audit, 12 December 2026).

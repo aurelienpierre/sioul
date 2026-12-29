@@ -757,6 +757,11 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                     patch.insert("location".into(), Value::String(words));
                 }
             }
+            // A key a place has not (`alternatives`) refused, never dropped without a word.
+            "place" => {
+                place_keys_known(value)?;
+                patch.insert(key.clone(), value.clone());
+            }
             _ => {
                 patch.insert(key.clone(), value.clone());
             }
@@ -941,6 +946,26 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
     Ok(())
 }
 
+/// What a place is, as agents give it in `fields` (`location::Place`).
+const PLACE_SHAPE: &str = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
+
+/// The keys a place given as an object may hold: those of `location::Place`.
+const PLACE_KEYS: [&str; 3] = ["mine", "contact", "address"];
+
+/// A place given as an object, refused before anything is written when it
+/// holds a key a place has not (`alternatives`): read into
+/// `location::Place`, that key would be dropped without a word. Several
+/// places are the person's own only, in `mine`. The struct itself takes any
+/// key (no `deny_unknown_fields`): the window's forms and a later version's
+/// fields pass through it.
+pub(super) fn place_keys_known(value: &Value) -> Result<(), String> {
+    let Some(given) = value.as_object() else { return Ok(()) };
+    match given.keys().find(|key| !PLACE_KEYS.contains(&key.as_str())) {
+        Some(stray) => Err(format!("{PLACE_SHAPE}; it takes no “{}”: several places are the person's own only, in “mine”. Nothing was written.", one_line(stray))),
+        None => Ok(()),
+    }
+}
+
 /// A place given in `fields` (places design §8), checked before anything is
 /// written: the person's places each "home", "work" (a task's, whoever does
 /// it) or `me/<id>` (one of the person's, by its id: `profile` gives them;
@@ -959,7 +984,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 /// words, kept, named another place than the pointer).
 pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, location: &mut String, event: bool, words_given: bool) -> Result<(), String> {
     let Some(given) = place.as_ref() else { return Ok(()) };
-    let shape = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
+    let shape = PLACE_SHAPE;
     // A place is given whole, never merged over the one there: a part of one (an address's label
     // with no card) would take the place off and answer success (review 33 R33-1).
     if *given != sioul_core::location::Place::default() && given.tidy().is_empty() {
@@ -1464,6 +1489,11 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
                 if !changed.contains_key("location") {
                     patch.insert("location".into(), Value::String(words));
                 }
+            }
+            // A key a place has not refused, never dropped without a word.
+            "place" => {
+                place_keys_known(value)?;
+                patch.insert(key.clone(), value.clone());
             }
             _ => {
                 patch.insert(key.clone(), value.clone());
