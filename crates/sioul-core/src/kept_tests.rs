@@ -316,6 +316,8 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
 /// moved, it is read again, and the index names the person anew.
 #[test]
 fn a_store_of_the_index_changed_is_read_again() {
+    // The persons' file is shared: the other test that adds a person there waits.
+    let _people = crate::test_locks::people();
     let place = Place::new("stores");
     place.task("rent", "Pay the rent", None);
     let mut kept = away();
@@ -344,6 +346,9 @@ fn a_store_of_the_index_changed_is_read_again() {
 /// reading's index is updated, not handed back as it was.
 #[test]
 fn a_store_said_changed_updates_the_same_reading_s_index() {
+    // The persons' file is shared: a person added by the other test between the two
+    // indexes below would move its stamp, and the kept index would be made again.
+    let _people = crate::test_locks::people();
     let place = Place::new("said-store");
     place.task("rent", "Pay the rent", None);
     let mut kept = away();

@@ -29,6 +29,19 @@ pub(crate) fn moves_seen() -> MutexGuard<'static, ()> {
     take(&LOCK)
 }
 
+/// The persons of this device and its ties (`persons.toml` and `links.toml`
+/// in `$XDG_DATA_HOME/sioul`), one test at a time. The kept reading's tests
+/// each add a person of their own there and follow it into the tie index,
+/// whose kept copy is handed back only while the persons' stamp stays
+/// (`kept::tests::a_store_said_changed_updates_the_same_reading_s_index`):
+/// run beside each other, one's person, written between two steps of the
+/// other, moved that stamp (Windows, December 2026). Every test that names
+/// either file's place holds it.
+pub(crate) fn people() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    take(&LOCK)
+}
+
 /// The tests of this crate, as (file, name, body): the body from the test's
 /// `fn` to the brace that closes it at its own indentation.
 fn tests_in_sources() -> Vec<(String, String, String)> {
@@ -77,6 +90,20 @@ fn every_test_of_what_this_device_saw_holds_its_lock() {
     assert!(unlocked.is_empty(), "these tests write what this device saw without test_locks::moves_seen(): {unlocked:?}");
 }
 
+/// Every test that names the place of this device's persons or ties
+/// (`Persons::default_path()`, `LocalLinks::default_path()`) holds `people`.
+/// A new such test that forgets it fails here.
+#[test]
+fn every_test_of_the_persons_or_the_ties_holds_its_lock() {
+    const MARKS: [&str; 2] = ["Persons::default_path()", "LocalLinks::default_path()"];
+    let unlocked: Vec<String> = tests_in_sources()
+        .into_iter()
+        .filter(|(file, _, body)| !file.ends_with("test_locks_tests.rs") && MARKS.iter().any(|m| body.contains(m)) && !body.contains("test_locks::people()"))
+        .map(|(file, name, _)| format!("{file}: {name}"))
+        .collect();
+    assert!(unlocked.is_empty(), "these tests name the persons' or the ties' file without test_locks::people(): {unlocked:?}");
+}
+
 /// The guard finds the tests it looks for, at any indentation: a test of a
 /// `mod tests` and one of a `_tests.rs` file.
 #[test]
@@ -85,4 +112,6 @@ fn the_guard_reads_every_test() {
     let found = |file: &str, name: &str| tests.iter().any(|(f, n, body)| f.ends_with(file) && n == name && body.contains("assert"));
     assert!(found("moves.rs", "an_older_form_is_seen_afresh"));
     assert!(found("followed_tests.rs", "a_follow_half_done_is_tried_again_until_all_follows"));
+    let both = |name: &str| tests.iter().any(|(f, n, body)| f.ends_with("kept_tests.rs") && n == name && body.contains("Persons::default_path()"));
+    assert!(both("a_store_of_the_index_changed_is_read_again") && both("a_store_said_changed_updates_the_same_reading_s_index"), "the persons' tests found");
 }
