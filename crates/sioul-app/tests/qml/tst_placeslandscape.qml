@@ -95,7 +95,7 @@ Item {
             return all(places, i => i.text === words && i.lineCount !== undefined && i.visible)[0]
         }
 
-        // Her report of 28 December 2026: on the phone held sideways, on Health's page, the
+        // Reported on 28 December 2026: on the phone held sideways, on Health's page, the
         // place shown was half hidden under « Nouveau », and the two closings cut with « … ».
         function test_a_phone_held_sideways_shows_the_place_whole() {
             testTheme.touch = true
