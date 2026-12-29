@@ -157,5 +157,19 @@ Item {
             compare(walk(panel.contentItem, i => i.objectName === "healthNeedsLink" || i.text === "needs-title", []).length, 0, "no line about them")
             panel.close()
         }
+
+        // The watch's section shows only once the page says a reading came: the panel reads no
+        // readings file itself (review R-RL-5).
+        function test_the_watch_s_section_shows_once_the_page_says_a_reading_came() {
+            const panel = createTemporaryObject(healthSettingsComponent, root)
+            panel.open()
+            tryCompare(panel, "opened", true)
+            const sayOnly = walk(panel.contentItem, i => i.objectName === "healthReadingSayOnly", [])[0]
+            verify(sayOnly !== undefined, "the choice is there")
+            verify(!sayOnly.visible, "no reading: hidden")
+            panel.readingsAny = true
+            tryCompare(sayOnly, "visible", true)
+            panel.close()
+        }
     }
 }

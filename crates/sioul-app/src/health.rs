@@ -625,8 +625,6 @@ struct SettingsView {
     lists: Vec<serde_json::Value>,
     /// « Noter mes nuits et mes siestes » (`[sleep] noted`, the record of sleep).
     sleep_noted: bool,
-    /// A watch's reading came once: its section shows (a setting with nothing to set hides).
-    readings_any: bool,
     /// « Le dire seulement », the preset J.4's one choice (`readings::SAY_ONLY`).
     reading_say_only: bool,
 }
@@ -865,7 +863,6 @@ pub(crate) fn settings_view() -> String {
         errands_list: errands_list(&health).unwrap_or_default(),
         lists: sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "local": c.account == sioul_core::vdir::LOCAL, "kept": c.kept(&config, tr()) })).collect(),
         sleep_noted: config.sleep.noted(),
-        readings_any: !sioul_core::readings::all_in(&sioul_core::readings::folder()).is_empty(),
         reading_say_only: !sioul_core::readings::preset_of(&config).1,
     })
 }
@@ -10035,5 +10032,17 @@ mod tests {
         log_doubts("view", &[Doubt::Record { since: now - 60 }], &knows, now);
         log_doubts("reminder", &[Doubt::Record { since: now - 60 }], &knows, now);
         assert_eq!(knows.logged.lock().unwrap().len(), 2, "once a surface and a reading");
+    }
+
+    /// Health ⚙ reads no readings file on the window's thread (review
+    /// R-RL-5): the page's own view, made off it, says whether a reading
+    /// came (`watch`), and the panel is given it.
+    #[test]
+    fn health_settings_read_no_readings_file() {
+        let source = include_str!("health.rs");
+        let from = source.find("pub(crate) fn settings_view(").unwrap();
+        let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+        assert!(!body.contains("readings::all_in") && !body.contains("readings::folder"), "{body}");
+        assert!(include_str!("../qml/HealthPage.qml").contains("readingsAny: (page.shown.watch || \"\") !== \"\""), "the page hands its own view");
     }
 }

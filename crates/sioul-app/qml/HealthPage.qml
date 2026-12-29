@@ -1123,6 +1123,7 @@ Item {
             HealthSettings {
                 sioul: page.sioul
                 theme: page.theme
+                readingsAny: (page.shown.watch || "") !== ""
                 onChanged: page.reload()
             }
         }

@@ -25,6 +25,9 @@ SafePopup {
     required property var theme
     // As the backend gives it (`health::settings_view`).
     property var shown: ({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [], sleep_noted: true })
+    // A watch's reading came once, as the page's own view says it (its `watch` line, made off the
+    // window's thread): the watch's section shows. Never a readings file read here.
+    property bool readingsAny: false
 
     // Something changed that the page shows: it reads its days again.
     signal changed
@@ -269,7 +272,7 @@ SafePopup {
             // Your watch (preset J.4 « Votre montre allège la journée »), once a reading came: its one
             // choice, « Le dire seulement »; its switch is its row on the Rules page.
             Section {
-                visible: panel.shown.readings_any === true
+                visible: panel.readingsAny
                 Layout.fillWidth: true
                 Layout.topMargin: 12
                 theme: panel.theme
