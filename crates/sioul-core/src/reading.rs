@@ -407,7 +407,9 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
                 ("a", "href") => starts("http:") || starts("https:") || starts("mailto:"),
                 ("img", "src") => starts("http:") || starts("https:") || starts("cid:") || starts("data:image/"),
                 // A number, and a small one.
-                ("table", "border") | ("td" | "th", "colspan" | "rowspan") => (1..=3).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
+                // A span of two digits at most: a table of data is a few columns wide (`MOST_TABLE_COLUMNS`).
+                ("table", "border") => (1..=3).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
+                ("td" | "th", "colspan" | "rowspan") => (1..=2).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
                 _ => true,
             };
             fits.then_some(std::borrow::Cow::Borrowed(value))
@@ -428,6 +430,13 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
 
 /// The parts of a table of data that the reader keeps (`tables`, `spacing`).
 const TABLE_PARTS: &[&str] = &["table", "tr", "td", "th"];
+
+/// The widest row a table of data may have, its cells' spans added, and the
+/// cells it may hold, each counted by its spans (review 103, R103-3): past
+/// either, it reads as blocks, so that no sender's table of a million cells
+/// reaches Qt's text view, which makes one block of each.
+const MOST_TABLE_COLUMNS: u32 = 40;
+const MOST_TABLE_CELLS: u32 = 2000;
 
 /// A message's tables made plain to read (`clean_html`). A table of data, one
 /// that holds no other table and has header cells (`<th>`) or a visible
@@ -463,35 +472,54 @@ fn tables(html: &str) -> String {
     if tags.is_empty() {
         return html.to_string();
     }
-    // Each table, by its order: one of data or not. Those open: its number,
-    // whether it holds a table, whether it has a header cell.
+    // Each table, by its order: one of data or not. Those open (`Open`): its number, whether it
+    // holds a table, whether it has a header cell, its row's width so far, its widest row, its cells.
+    struct Open {
+        at: usize,
+        holds: bool,
+        headed: bool,
+        row: u32,
+        widest: u32,
+        cells: u32,
+    }
+    let kept = |data: &[bool], table: &Open| !table.holds && (table.headed || data[table.at]) && table.widest <= MOST_TABLE_COLUMNS && table.cells <= MOST_TABLE_CELLS;
     let mut data: Vec<bool> = Vec::new();
-    let mut open: Vec<(usize, bool, bool)> = Vec::new();
+    let mut open: Vec<Open> = Vec::new();
     for (start, end, name, closing) in &tags {
         match (name.as_str(), *closing) {
             ("table", false) => {
                 if let Some(outer) = open.last_mut() {
-                    outer.1 = true;
+                    outer.holds = true;
                 }
                 let border = attributes(&html[*start..*end]).into_iter().find(|(n, _)| n == "border").and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(0);
                 data.push(border > 0);
-                open.push((data.len() - 1, false, false));
+                open.push(Open { at: data.len() - 1, holds: false, headed: false, row: 0, widest: 0, cells: 0 });
             }
             ("table", true) => {
-                if let Some((at, holds, headed)) = open.pop() {
-                    data[at] = !holds && (headed || data[at]);
+                if let Some(table) = open.pop() {
+                    data[table.at] = kept(&data, &table);
                 }
             }
-            ("th", false) => {
+            ("tr", false) => {
                 if let Some(table) = open.last_mut() {
-                    table.2 = true;
+                    table.row = 0;
+                }
+            }
+            ("td" | "th", false) => {
+                if let Some(table) = open.last_mut() {
+                    table.headed |= name == "th";
+                    let span = |which: &str| attributes(&html[*start..*end]).into_iter().find(|(n, _)| n == which).and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
+                    let (columns, rows) = (span("colspan"), span("rowspan"));
+                    table.row = table.row.saturating_add(columns);
+                    table.widest = table.widest.max(table.row);
+                    table.cells = table.cells.saturating_add(columns.saturating_mul(rows));
                 }
             }
             _ => {}
         }
     }
-    for (at, holds, headed) in open {
-        data[at] = !holds && (headed || data[at]);
+    for table in open {
+        data[table.at] = kept(&data, &table);
     }
     let mut out = String::with_capacity(html.len());
     let mut copied = 0;
@@ -1584,6 +1612,24 @@ mod tests {
         // A span that is not a small number goes.
         let odd = clean_html("<table><tr><th colspan=\"x\" rowspan=\"9999\">A</th></tr></table>", &mut Pictures::none());
         assert!(odd.contains("<th>A</th>"), "{odd}");
+    }
+
+    /// A table too wide or too large to be one of data reads as blocks
+    /// (review 103, R103-3): a row whose spans pass `MOST_TABLE_COLUMNS`,
+    /// cells past `MOST_TABLE_CELLS`; a span of three digits is dropped; a
+    /// table of two hundred cells stays one.
+    #[test]
+    fn a_hostile_table_reads_as_blocks() {
+        let kept = "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">";
+        let wide = format!("<table border=\"1\"><tr>{}</tr></table>", "<td colspan=\"99\">x</td>".repeat(10));
+        let out = clean_html(&wide, &mut Pictures::none());
+        assert!(!out.contains(kept) && !out.contains("colspan"), "{}", &out[..out.len().min(200)]);
+        let many = format!("<table border=\"1\">{}</table>", "<tr><td>a</td><td>b</td><td>c</td></tr>".repeat(700));
+        assert!(!clean_html(&many, &mut Pictures::none()).contains(kept), "2100 cells: blocks");
+        let fine = format!("<table border=\"1\">{}</table>", "<tr><td>a</td><td>b</td></tr>".repeat(100));
+        assert!(clean_html(&fine, &mut Pictures::none()).contains(kept), "200 cells stay a table");
+        let three = clean_html("<table><tr><th colspan=\"100\">A</th></tr></table>", &mut Pictures::none());
+        assert!(three.contains("<th>A</th>"), "{three}");
     }
 
     /// A PNG's first bytes, enough for its type and size.
