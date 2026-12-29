@@ -879,8 +879,11 @@ impl Bank {
                 // A line of this statement known already by its id, or as an alias of one.
                 let known = |n: &Movement| !n.id.is_empty() && self.movements.iter().any(|old| ours(&old.account) && (old.id == n.id || self.marks.get(&(old.account.clone(), old.id.clone())).is_some_and(|k| k.aliases.contains(&n.id))));
                 // Each the only line of that amount on its side within `within` days, of those still to pair.
+                // A line of the other side paired already still counts when its label shares a word that
+                // names something with this one: the same purchase repeated (the bakery's bread on two
+                // days), never a sign that this line is that one booked later (R103e-9).
                 let alone = |old: &Movement, within: i32| {
-                    self.movements.iter().enumerate().filter(|(at, o)| apart(*o) <= within && free(*at, *o)).count() == 1
+                    self.movements.iter().enumerate().filter(|(at, o)| apart(*o) <= within && (free(*at, *o) || (other_side(*o) && shared(&o.label) > 0))).count() == 1
                         && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= within && !known(*n)).count() == 1
                 };
                 let best = (0..self.movements.len())
@@ -1471,6 +1474,18 @@ mod tests {
         bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-15", -2398, "CARTE X1234 15/12 BOOKSHOP")], ..Statement::default() });
         let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-18", -2398, "CB X1234 PHARMACY")], ..Statement::default() };
         assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).paired, 0);
+        // The export taken after the feed: the line paired already still says the bread repeats, so
+        // the three breads stay three lines, none lost.
+        let mut bank = Bank::default();
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-16", -110, "CB BAKERY EXAMPLE"), line("", "F2", "2026-12-18", -110, "CB BAKERY EXAMPLE")], ..Statement::default() };
+        assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).new.len(), 2);
+        let export = Statement {
+            account: "main".into(),
+            movements: vec![line("", "E1", "2026-12-15", -110, "CARTE X1234 15/12 BAKERY EXAMPLE"), line("", "E2", "2026-12-16", -110, "CARTE X1234 16/12 BAKERY EXAMPLE")],
+            ..Statement::default()
+        };
+        let taken = bank.take(&export, FROM_EXPORT, &|_| false, &filler());
+        assert_eq!((taken.paired, bank.movements.len()), (1, 3), "three breads, three lines");
     }
 
     /// Two lines of one amount a day apart that share no word stay two (a
