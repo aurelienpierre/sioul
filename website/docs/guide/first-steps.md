@@ -11,10 +11,10 @@ Sioul speaks English and French, as your system does, unless you choose otherwis
 ## The window
 
 <figure markdown="span">
-  [![Sioul's window: across the top, its title bar, the status line with the door that says what now is for, a line of news, the sound button, the weather, and apart at its end Too much, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places, the Porch first and marked as the one shown, and at the bottom, Work done and Day done, before sleep, then Accounts, Rules, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png "Open the picture at full size")
+  [![Sioul's window: across the top, its title bar, the status line with the door that says what now is for, a line of news, the sound button, the weather, and apart at its end Too much, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places, the Porch first and marked as the one shown, and at the bottom, Work done for today and Day done, before sleep, then Accounts, Rules, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png "Open the picture at full size")
 </figure>
 
-**At the top**, across the whole window, the status line is its title bar. It starts with one door that says what now is for and until when, and the meal, nap or night that follows: "Work until 12:30, then lunch". When what reaches you is not as usual, the door says that too: "Meal until 10:42 · Do not disturb until 11:00". A click on it opens the card **Now**, where you say what you are doing and what may reach you ([What you say about now](pauses.md#what-you-say-about-now)). After the door comes one sentence about what happened last; after anything is moved, deleted or sent, "Undo" waits there for ten seconds. A click on that sentence opens the last lines of the [connection log](privacy-security.md#the-connection-log). Once the day's hours are over, the line offers to close the work day, and in the evening the day. Further along are the keys, the sound button ([sounds to focus or rest by](tasks.md#sounds)), [the weather](weather.md) now at a place you choose, and apart at its end [**Too much**](pauses.md#pause).
+**At the top**, across the whole window, the status line is its title bar. It starts with one door that says what now is for and until when, and the meal, nap or night that follows: "Work until 12:30, then lunch". When what reaches you is not as usual, the door says that too: "Meal until 10:42 · Do not disturb until 11:00". A click on it opens the card **Now**, where you say what you are doing and what may reach you ([What you say about now](pauses.md#what-you-say-about-now)). After the door comes one sentence about what happened last; after anything is moved, deleted or sent, "Undo" waits there for ten seconds. Once the day's hours are over, the line offers to close the work day, and in the evening the day. Further along are the keys, the sound button ([sounds to focus or rest by](tasks.md#sounds)), [the weather](weather.md) now at a place you choose, and apart at its end [**Too much**](pauses.md#pause).
 
 - **Its left end**, over the places, is the button that shows the places' names beside their icons, in a wider column, or keeps their icons only (++f9++): the same choice as **Settings ▸ Display ▸ Show the places' names beside their icons**.
 - **The window's buttons**, minimize, maximize or restore, and close, are on the side your system puts them, in its order: KDE Plasma, GNOME and Xfce say where in their settings; on the left on a Mac, on the right on Windows.
@@ -23,65 +23,41 @@ Sioul speaks English and French, as your system does, unless you choose otherwis
 **On the left**, a narrow column of icons, from top to bottom:
 
 - **New ▾**, the **+**, makes something of any kind: a message, a task, an event, a contact, a note, a project, time spent, a budget movement, a paper, a paper letter (to write, its scan on a computer, or a PDF form to fill: [Letters](papers.md#paper-letters)). It holds things alone: a rule is added on the [Rules](rules.md#making-a-rule) page, and **Where I stopped…**, one line on where you were, is in the card that opens from now's words at the start of the bar ([Tasks](tasks.md#starting-and-stopping)).
-- **The places**, one icon each, in this order: Porch (an inbox tray), Health (a heart), Projects (a folder), Mail (an envelope), Conversations (a speech bubble), Agenda (a calendar), Tasks (a checklist), Contacts (a person and lines), Notes (a notepad), Papers (a card), Sites (a globe and its meridians), Bookmarks (a bookmark; on a computer), Letters (an open envelope, its letter showing), Time (a clock), Budgets (a wallet), Supplies (a parcel). Projects come third, since they hold what follows. The place shown is marked by a soft tint and a short bar.
-- **Apart at the bottom**: **Work done** (a ticked list) and, under it, **Day done, before sleep** (a moon), at any hour ([the end of the day](tasks.md#the-end-of-the-day)); then three icons, side by side when the names show: Accounts (a person), Settings (sliders), and Refresh everything, which fetches mail, the agenda, tasks and contacts again at once.
+- **The places**, one icon each, in this order: Porch (an inbox tray), Health (a heart), Projects (a folder), Mail (an envelope), Texts (a speech bubble), Agenda (a calendar), Tasks (a checklist), Contacts (a person and lines), Notes (a notepad), Papers (a card), Sites (a globe and its meridians), Bookmarks (a bookmark; on a computer), Letters (an open envelope, its letter showing), Time (a clock), Budgets (a wallet), Supplies (a parcel). Projects come third, since they hold what follows. The place shown is marked by a soft tint and a short bar.
+- **Apart at the bottom**: **Work done for today** (a ticked list) and, under it, **Day done, before sleep** (a moon), at any hour ([the end of the day](tasks.md#the-end-of-the-day)); then four icons, side by side when the names show: Accounts (a person), Rules, Settings (sliders), and Refresh everything, which fetches mail, the agenda, tasks and contacts again at once.
 
 Each icon's name, with its key, shows when the pointer rests on it, when the keyboard reaches it, or at a long press on a touch screen.
 
-**On each page**, the ⚙ at the end of the first row holds that page's own settings, each with a sentence on what it changes; they are saved at once. What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Devices, Invoices and AI agents. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view.
+**On each page**, the ⚙ at the end of the first row holds that page's own settings, each with a sentence on what it changes; they are saved at once. What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view.
 
 **A card** shows one thing: a message, a note, a task, an appointment, a contact, a bookmark, a supply. It closes with the **✕** at its top right, or with Escape and Back. Its foot holds that thing's own actions only, and a card that has none gives its whole height to what it shows.
 
 ### Keys {#keys}
 
-Everything works from the keyboard, and each key means one thing everywhere. No key that comes with Sioul is a letter, a digit or a punctuation key alone: each is where it is on any layout, BÉPO and AZERTY included. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included.
+Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included.
 
 | Keys | What they do |
 |---|---|
-| ++ctrl+k++ | The palette, in a field too: a few words find a place, a thing, a setting where it lives, or what can be done to the thing open, each line with its key ([The palette](#the-palette)) |
-| ++ctrl+1++ to ++ctrl+9++ | The places, in the column's order as it shows them, read by the key's place on the keyboard, Shift or not; ++ctrl+0++ opens Settings |
-| ++ctrl+page-up++ ++ctrl+page-down++ | The place above, the place below |
-| ++ctrl+tab++ ++ctrl+shift+tab++ | The page's next tab, the one before |
-| ++f6++ ++shift+f6++ | The next region, the one before: the places, the page's head, its list, the card, the status line |
-| ++ctrl+f++ | The page's search, or the palette where the page has none |
+| ++ctrl+1++ to ++ctrl+9++, ++ctrl+0++ | the first ten places, in the column's order: Porch, Health, Projects, Mail, Texts, Agenda, Tasks, Contacts, Notes, Papers (a place whose feature is turned off is left out, and those after it move up); each key shows with its place's name |
 | ++ctrl+n++ | New ▾ |
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
-| ++ctrl+z++ | Undo: a field's own typing while a field has the keyboard, else the status line's last act |
+| ++ctrl+z++ | Undo, while it is offered |
 | ++f5++ | Refresh everything |
-| ++f7++ | The [assistant](assistant.md), once a key is given on this device |
-| ++f8++ | The card **Now**, the keyboard on its first line; pressed again, it closes |
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
+| ++ctrl+enter++ | Send, in the writing window; in a note or a card's notes being written, back to reading them, saved |
 
-**The same keys everywhere**, in a list, a card, a form or a field:
+**In a list** (the Porch, Mail's messages, the Agenda's What comes, Tasks, Contacts, Notes), Tab reaches a row, then the row's own buttons. The arrows go from row to row without stopping on those buttons, a Porch section's title included, and a screen reader says each row in words as the focus lands on it (on the Porch: who, what and when). In these lists no letter or digit does anything, whatever the keyboard's layout.
 
-| Keys | What they do |
+| Keys, in a list | What they do |
 |---|---|
-| ++enter++ | Acts on the one thing the keyboard is on: opens the row, presses the button, takes the suggestion. In a one-line field it is done: saved, or in a form the next field, and the form's main action in its last field. In a text of several lines, a new line |
-| ++ctrl+enter++ | Finished: a text with a reading mode goes back to reading, saved (a note, a task's or an event's notes); a draft is sent, its seconds of **Undo** shown; a form does its main action from any field; a new task or event is made, its card staying open. On a row with a tick (a task, a step, a line to tick), it ticks it. It never leaves two levels at once: out of a task's notes, a second press neither ticks the task nor closes its card |
-| ++escape++ | One step back from where the keyboard is: a list of suggestions or a menu closes; a one-line field gets its earlier value back, a search is cleared; a text of several lines is left, kept and saved; a selection is let go; a form closes; the card goes back, then closes. It never loses a text |
-| ++tab++ ++shift+tab++ | The next control, the one before. Tab always leaves a field; in a Markdown text it first moves a list item in |
-| ++up++ ++down++ ++left++ ++right++ | Move the keyboard in a list, a grid, a tree, a row of tabs, a menu, and change nothing. On a group's title, ++right++ and ++left++ unfold and fold it; on a row, ++left++ goes to its group's title |
-| ++alt+up++ ++alt+down++ | Carry the thing itself one notch, with **Undo**: a task or a step up or down its list, an event five minutes earlier or later (++alt+shift++ moves its end) |
-| ++alt+left++ ++alt+right++ | The same sideways: a card to the next column of the board, an event a day earlier or later; in Tasks' list, ++alt+right++ makes a task a step of the one above and ++alt+left++ its own again. On a message, it opens **Move to…** on the folder used last, and Enter moves it |
-| ++ctrl+up++ ++ctrl+down++ | The group before, the group after: a lane of the Porch, a day of What comes, a project in Tasks, a conversation in Mail |
-| ++home++ ++end++ ++page-up++ ++page-down++ | The first row, the last, a screen up, a screen down. In the agenda, ++home++ is today and the Page keys turn the period shown |
-| ++space++ | Opens the row, presses the button, ticks the box the keyboard is on |
-| ++ctrl+space++ | Picks the row, or lets it go; ++shift+up++ and ++shift+down++ pick from row to row, ++ctrl+a++ all, ++escape++ none |
-| ++f2++ | Writes in place what the keyboard is on: notes, a title, a folder's name; ++ctrl+enter++ ends it |
-| the Menu key, or ++shift+f10++ | The menu of the thing the keyboard is on |
-| ++delete++ | The row the keyboard is on goes to the trash, with **Undo**; a thing that has no Undo asks first |
-
-In the table of rules, ++space++ turns a rule on or off, since its rows are switches, and ++enter++ opens it. A screen reader says each row as the keyboard lands on it, and says when a text is being written and when it is left. With a phone's or a tablet's keyboard, the same keys; Android's Back runs the same steps as ++escape++. Without a keyboard, nothing is added to the screen: the buttons that stand for these keys are there already (**Back to reading**, **Send**, **Save**).
-
-#### The palette {#the-palette}
-
-++ctrl+k++ opens a field at the top of the window; type a few words. It finds, in this order: what can be done to the thing open or under the keyboard, what the page can do, the places, your things by their words, the settings by their names (Enter opens a setting where it lives), and what you opened or did last. Each line shows its key, when it has one. An action that needs more opens the same dialog as its menu; nothing is sent from the palette, and it searches on this device only. ++escape++ closes it, the keyboard back where it was. A phone without a keyboard has no palette.
-
-#### Your own keys {#your-own-keys}
-
-**Settings ▸ Keys** lists every action, by where it acts (everywhere, a list of messages, a list of tasks, the agenda, a card), each with its key: **Change** (the next keys you press are recorded), **Remove**, **Back to the usual**. Some come without a key, yours to give: archive a message, mark it read, the next or the previous message, put a task off, start or stop the timer, a new step under a task, today, this page of the guide, **Read aloud**. A key you give may be a letter: it then acts only where the keyboard is in a list, never in a field. A key taken already is said in words, with **Give it** and **Keep it as it was**; the keys the system and the fields keep (Tab, Enter, Space, Escape, the arrows, copying and pasting) are refused. Your keys travel sealed with your settings to your other devices, the digit row by its place.
+| ++up++ ++down++ | The row above or below; on the first or the last row, the focus stays where it is |
+| ++home++ ++end++ | The first or the last row |
+| ++page-up++ ++page-down++ | About a screen up or down |
+| ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
+| the Menu key, or ++shift+f10++ | The row's menu |
+| ++escape++ | Closes what the row opened, and the focus comes back to the row |
 
 ### Copying {#copying}
 
@@ -254,7 +230,7 @@ On the **Sites** page, **Usual sites ▾** lists about 400 of them by country, o
 
 ## Keep Sioul open
 
-On a computer, Sioul opens maximized; ++f11++ shows it full screen, and back. Its icon in the system tray shows or hides the window: closing the window hides it there, and Sioul goes on behind it, mail, reminders and medicines included. **Quit Sioul** is in the icon's menu, or ++ctrl+q++; the menu also has **Work done** and **Day done, before sleep**. Without a system tray (GNOME without its extension), closing the window quits.
+On a computer, Sioul opens maximized; ++f11++ shows it full screen, and back. Its icon in the system tray shows or hides the window: closing the window hides it there, and Sioul goes on behind it, mail, reminders and medicines included. **Quit Sioul** is in the icon's menu, or ++ctrl+q++; the menu also has **Work done for today** and **Day done, before sleep**. Without a system tray (GNOME without its extension), closing the window quits.
 
 While its window is open, Sioul keeps each inbox open on the server: a code or a sign-in link you asked a site for reaches you within seconds, as one quiet notification, whatever the hour.
 
