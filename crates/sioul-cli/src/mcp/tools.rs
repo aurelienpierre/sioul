@@ -1748,7 +1748,7 @@ pub const TOOLS: &[Tool] = &[
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "weather": { "type": "string", "enum": ["clear", "haze", "fog"], "description": "How today is." }, "person_asked": { "type": "boolean", "description": "True only when the person asked you to say it." } }), &["weather", "person_asked"]),
+        schema: || object(json!({ "weather": { "type": "string", "enum": ["clear", "haze", "fog"], "description": "How today is." }, "person_asked": { "type": "boolean", "description": "True only when the person asked you to say it." } }), &["weather"]),
         run: write::day_weather,
     },
     Tool {

@@ -871,7 +871,7 @@ impl Bank {
                 };
                 // Each the only line of that amount on its side, a day apart at most.
                 let alone = |old: &Movement| {
-                    self.movements.iter().filter(|o| other_side(o) && apart(o) <= SAME_LINE_DAYS).count() == 1
+                    self.movements.iter().filter(|o| other_side(*o) && apart(*o) <= SAME_LINE_DAYS).count() == 1
                         && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= SAME_LINE_DAYS).count() == 1
                 };
                 let best = (0..self.movements.len())

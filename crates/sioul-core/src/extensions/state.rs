@@ -635,7 +635,7 @@ mod tests {
         let mut state = load(&path);
         assert_eq!((state.serial, state.manifest.as_str()), (floor + 1, "a"));
         // The main list's ids, kept with what was accepted, read back (R-RL-9); none written when there are none.
-        assert!(!std::fs::read_to_string(&path).unwrap().contains("listed"));
+        assert!(!std::fs::read_to_string(&path).unwrap().lines().any(|l| l.starts_with("listed")), "none written while there are none");
         change(&path, |state| state.listed = vec!["planity".into(), "timetable".into()]).unwrap();
         assert_eq!(load(&path).listed, vec!["planity".to_string(), "timetable".to_string()]);
         change(&path, |state| state.listed.clear()).unwrap();
