@@ -92,12 +92,14 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
 /// (the field `dealt-with`): verified for its From (`Trust::Verified`), and
 /// its domain one you dealt with (`spam::vouched::Dealings`: you wrote
 /// there, a card of yours, one of your sites, a contract, mail of theirs you
-/// kept or said Not spam to; at a domain millions share, the address
-/// itself), or its address one you let in through the screener
-/// (`Senders::known`). Nothing its sender writes makes it one: neither a
-/// list's headers nor an automatic sender's address nor a kind's words.
+/// said Not spam to; at a domain millions share, the address itself), or its
+/// address one you let in through the screener (`Senders::known`). Mail of
+/// theirs merely read or kept (`Dealing::Kept`) does not count. Nothing its
+/// sender writes makes it one: neither a list's headers nor an automatic
+/// sender's address nor a kind's words.
 pub fn dealt_with(judged: &Triaged, senders: &Senders, dealings: &crate::spam::vouched::Dealings) -> bool {
-    judged.trust == crate::trust::Trust::Verified && (crate::spam::vouched::vouched(&judged.card, judged.trust, dealings) || senders.known.knows(&judged.card))
+    let dealt = judged.card.from_address.as_deref().and_then(|from| dealings.of(from)).is_some_and(|how| how != crate::spam::vouched::Dealing::Kept);
+    judged.trust == crate::trust::Trust::Verified && (dealt || senders.known.knows(&judged.card))
 }
 
 /// Its projects, its home first: the Porch's lane, then every project a

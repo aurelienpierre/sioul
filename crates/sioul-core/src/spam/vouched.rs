@@ -111,11 +111,22 @@ impl Dealings {
         if self.shared.contains(&domain) { address_of(text) } else { Some(domain) }
     }
 
-    /// A dealing with `text` (an address, a host, a domain; `key_of`); the first kind kept.
+    /// A dealing with `text` (an address, a host, a domain; `key_of`); the
+    /// first kind kept, but mail merely kept (`Dealing::Kept`) gives way to
+    /// any other kind found after it, so that `of` never says « kept » of a
+    /// sender you also wrote to, keep a card of, or said Not spam to.
     pub fn with(&mut self, text: &str, how: Dealing) {
         let Some(key) = self.key_of(text) else { return };
         let kept = if key.contains('@') { &mut self.addresses } else { &mut self.domains };
-        kept.entry(key).or_insert(how);
+        match kept.entry(key) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(how);
+            }
+            std::collections::btree_map::Entry::Occupied(mut entry) if *entry.get() == Dealing::Kept => {
+                entry.insert(how);
+            }
+            std::collections::btree_map::Entry::Occupied(_) => {}
+        }
     }
 
     /// Your newest word on the mail of `text` (its domain, or the address at a shared one) said spam.
@@ -382,6 +393,22 @@ pub fn vouched_now(card: &Card, trust: Trust) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Mail merely kept gives way to any other dealing with the same
+    /// sender, whichever was found first; any other kind stays the first.
+    #[test]
+    fn mail_kept_gives_way_to_another_dealing() {
+        let mut dealings = Dealings::default();
+        dealings.with("news@kept.example", Dealing::Kept);
+        assert_eq!(dealings.of("other@kept.example"), Some(Dealing::Kept));
+        dealings.with("you-wrote@kept.example", Dealing::Sent);
+        assert_eq!(dealings.of("other@kept.example"), Some(Dealing::Sent), "written to: no longer « kept »");
+        dealings.with("again@kept.example", Dealing::Kept);
+        assert_eq!(dealings.of("other@kept.example"), Some(Dealing::Sent), "kept after: still written to");
+        dealings.with("shop@site.example", Dealing::Site);
+        dealings.with("shop@site.example", Dealing::Book);
+        assert_eq!(dealings.of("shop@site.example"), Some(Dealing::Site), "the first kind but « kept » stays");
+    }
 
     /// Your newest word on a domain decides, Spam refusing it, Not spam
     /// dealing with it; "It is forged" said later erases neither: it is a

@@ -990,10 +990,11 @@ fn the_suggested_presets_run_on_a_blank_profile() {
 }
 
 /// A refused payment makes its task and its mark only from a sender you
-/// deal with (hardening, 29 December 2026): a bulk message saying so,
-/// proven as its own unknown domain and filed with the newsletters, makes
-/// neither; the same from the domain of one of your sites, verified, makes
-/// both; from a sender let in through the screener, the task.
+/// deal with (29 December 2026): a bulk message saying so, proven as its
+/// own unknown domain and filed with the newsletters, makes neither, nor
+/// does it from a domain whose mail you only read; the same from the domain
+/// of one of your sites, verified, makes both; from a sender let in through
+/// the screener, the task.
 #[test]
 fn a_refused_payment_makes_a_task_only_from_a_sender_you_deal_with() {
     crate::config::stand_ins_only();
@@ -1016,6 +1017,14 @@ fn a_refused_payment_makes_a_task_only_from_a_sender_you_deal_with() {
     assert!(super::message::kinds_of(&judged[0], &engine.words).contains(&"payment-refused"));
     let out = engine.on_arrival(&judged, false, &tr);
     assert!(refused(&out).is_empty(), "{out:?}");
+    assert!(desk.tasks().is_empty());
+    // Its mail merely read before (kept in the inbox, Seen): still nobody you deal with.
+    let mut kept = crate::spam::vouched::Dealings::default();
+    kept.with("other.example", crate::spam::vouched::Dealing::Kept);
+    let engine = engine_with(kept);
+    let judged = engine.judge(&[raw_in(&desk, "", 34, "10:02", &bulk(34))]);
+    let out = engine.on_arrival(&judged, false, &tr);
+    assert!(refused(&out).is_empty(), "read once is no dealing: {out:?}");
     assert!(desk.tasks().is_empty());
     // The domain of one of your sites, verified: the task and the mark.
     let mut site = crate::spam::vouched::Dealings::default();
