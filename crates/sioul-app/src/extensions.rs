@@ -1952,7 +1952,7 @@ fn read_private_lists() {
         let host = lists::host_of(&address);
         let read = store::read_manifest(&address, &address).and_then(|manifest| {
             let current = state::load(&path);
-            let (stand, left_out) = lists::standing(&address, &manifest.offers, &claimed_ids(&current), &earlier, &current);
+            let (stand, left_out) = lists::standing(&address, &manifest.offers, claimed_ids(&current).as_ref(), &earlier, &current);
             for (id, why) in &left_out {
                 eprintln!("sioul: extensions: the private list of {host}: left out: {id}: {why}");
             }
@@ -2236,6 +2236,11 @@ fn apply_from(manifest: &Manifest, address: &str, list: &str) -> Result<Applied,
     let path = state::path();
     state::change(&path, |state| {
         state.accept_from(list, manifest.serial, &manifest.sha256)?;
+        // The main list's ids kept with what was accepted: what no private list may offer, even
+        // before the main list is read again after a start (R-RL-9).
+        if list.trim().is_empty() {
+            state.listed = listed_ids(manifest);
+        }
         let at = now();
         match state.lists.iter_mut().find(|l| !list.is_empty() && l.address == list) {
             Some(private) => private.answered = at,
@@ -2348,11 +2353,30 @@ fn listed_in(list: &str, id: &str) -> Option<Offer> {
     PRIVATE.lock().ok().and_then(|p| p.get(list).and_then(manifest_offer))
 }
 
-/// The ids the repository's list last read offers, less those installed here
-/// from a private list (their entry waits): what a private list may not offer.
-fn claimed_ids(state: &State) -> BTreeSet<String> {
-    let ids: BTreeSet<String> = LISTED.lock().ok().and_then(|l| l.as_ref().and_then(|l| l.manifest.as_ref()).map(|m| m.offers.iter().map(|o| o.id.clone()).collect())).unwrap_or_default();
-    ids.into_iter().filter(|id| lists::waits_for(state, id).is_none()).collect()
+/// Every id a main list holds, those of its entries this Sioul cannot use
+/// included, sorted, each once.
+fn listed_ids(manifest: &Manifest) -> Vec<String> {
+    let ids: BTreeSet<String> = manifest.offers.iter().map(|o| o.id.clone()).chain(manifest.left_out_ids.iter().cloned()).collect();
+    ids.into_iter().collect()
+}
+
+/// The ids the main list offers, as read in this run or as kept with what
+/// was last accepted here (`State::listed`), less those installed here from
+/// a private list (their entry waits): what a private list may not offer.
+/// None while neither is known: a private list then offers nothing new
+/// (`lists::standing`, review R-RL-9).
+fn claimed_ids(state: &State) -> Option<BTreeSet<String>> {
+    let read: Option<Vec<String>> = LISTED.lock().ok().and_then(|l| l.as_ref().and_then(|l| l.manifest.as_ref()).map(listed_ids));
+    claimed_from(read, state)
+}
+
+/// `claimed_ids` from what this run read of the main list (`read`) and what
+/// the state kept, both counted.
+fn claimed_from(read: Option<Vec<String>>, state: &State) -> Option<BTreeSet<String>> {
+    if read.is_none() && state.listed.is_empty() {
+        return None;
+    }
+    Some(read.into_iter().flatten().chain(state.listed.iter().cloned()).filter(|id| lists::waits_for(state, id).is_none()).collect())
 }
 
 // ---------------------------------------------------------------- the person's acts
@@ -4327,6 +4351,25 @@ mod tests {
         assert_eq!(due(&state, 1000 + 2 * EVERY, &started, &attempted), vec!["t".to_string()]);
         state.extensions[0].enabled = false;
         assert!(due(&state, 1000 + EVERY, &started, &never).is_empty());
+    }
+
+    /// The main list's ids are known before it is read again after a start
+    /// (review R-RL-9): kept with what was accepted, they count as the list
+    /// read does; neither known, none is known, and a private list offers
+    /// nothing new. An id installed here from a private list waits for it.
+    #[test]
+    fn the_main_list_s_ids_are_known_from_what_was_accepted() {
+        let mut state = State::default();
+        assert_eq!(claimed_from(None, &state), None, "unknown: nothing new taken");
+        assert_eq!(claimed_from(Some(Vec::new()), &state), Some(BTreeSet::new()), "read, and empty");
+        state.listed = vec!["planity".into(), "timetable".into()];
+        assert_eq!(claimed_from(None, &state), Some(["planity".to_string(), "timetable".to_string()].into()));
+        let offer = manifest_of(&[("timetable", "1", &["t.example.org"], None)]).offers.remove(0);
+        state.extensions.push(Installed::from_list(offer, "https://shop.example.org/list.toml"));
+        assert_eq!(claimed_from(Some(vec!["gift".into()]), &state), Some(["gift".to_string(), "planity".to_string()].into()));
+        // A main list's ids, its entries this Sioul cannot use included.
+        let read = sioul_core::extensions::manifest::parse("format = 1\nserial = 2\n[[extension]]\nid = \"broken\"\n").unwrap();
+        assert_eq!(listed_ids(&read), vec!["broken".to_string()]);
     }
 
     fn manifest_of(offers: &[(&str, &str, &[&str], Option<&str>)]) -> Manifest {

@@ -34,6 +34,15 @@ pub struct State {
     /// set, by its signature).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// The ids the main list (the repository's, or the address set in its
+    /// place) offered when it was last accepted here, its entries this Sioul
+    /// cannot use included, sorted: what no private list may offer, even
+    /// while the main list has not been read since Sioul started
+    /// (`lists::standing`, review R-RL-9). A Sioul before it drops the key at
+    /// its next write: this one then knows no id until the main list is read
+    /// again, and takes nothing new from a private list meanwhile.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed: Vec<String>,
     /// The private lists the person trusts on this device, beside the
     /// repository's (`[extensions] private_lists`, docs/extensions.md,
     /// "Private lists"), each with a serial of its own; in the order they
@@ -625,6 +634,11 @@ mod tests {
         .unwrap();
         let mut state = load(&path);
         assert_eq!((state.serial, state.manifest.as_str()), (floor + 1, "a"));
+        // The main list's ids, kept with what was accepted, read back (R-RL-9); none written when there are none.
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("listed"));
+        change(&path, |state| state.listed = vec!["planity".into(), "timetable".into()]).unwrap();
+        assert_eq!(load(&path).listed, vec!["planity".to_string(), "timetable".to_string()]);
+        change(&path, |state| state.listed.clear()).unwrap();
         assert!(state.get("timetable").unwrap().enabled);
         assert_eq!(state.get("timetable").unwrap().contacts, vec![clients], "a set of contacts kept as brought");
         assert!(state.accept(floor, "older").is_err(), "an older manifest");

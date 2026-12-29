@@ -29,6 +29,9 @@ use std::collections::BTreeSet;
 pub enum LeftOut {
     /// The repository's list offers its id.
     Repository,
+    /// The repository's list has not been read yet: no id is known to be
+    /// free, so nothing new is taken (installed ones stand).
+    RepositoryUnread,
     /// An earlier trusted list (its address) offers its id.
     Earlier(String),
     /// It is installed here from another list (its address, "" the repository's).
@@ -41,6 +44,7 @@ impl std::fmt::Display for LeftOut {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Repository => write!(f, "its id is one the repository's list offers"),
+            Self::RepositoryUnread => write!(f, "the repository's list has not been read yet"),
             Self::Earlier(list) => write!(f, "its id is one another private list offers ({})", host_of(list)),
             Self::InstalledFrom(list) if list.is_empty() => write!(f, "its id is installed here from the repository's list"),
             Self::InstalledFrom(list) => write!(f, "its id is installed here from another private list ({})", host_of(list)),
@@ -51,17 +55,21 @@ impl std::fmt::Display for LeftOut {
 
 /// The offers of the private list `list` that stand, and those left out
 /// with why. `claimed`: the ids the repository's list offers (as last read
-/// here); `earlier`: the ids the private lists trusted before this one
-/// offer (each with its list), in their order; `state`: what is installed
-/// here, and from which list.
-pub fn standing<'a>(list: &str, offers: &'a [Offer], claimed: &BTreeSet<String>, earlier: &[(String, String)], state: &State) -> (Vec<&'a Offer>, Vec<(String, LeftOut)>) {
+/// or accepted here), None while they are not known: then only what is
+/// installed here from this very list stands (R-RL-9); `earlier`: the ids
+/// the private lists trusted before this one offer (each with its list), in
+/// their order; `state`: what is installed here, and from which list.
+pub fn standing<'a>(list: &str, offers: &'a [Offer], claimed: Option<&BTreeSet<String>>, earlier: &[(String, String)], state: &State) -> (Vec<&'a Offer>, Vec<(String, LeftOut)>) {
     let list = list.trim();
     let mut stand = Vec::new();
     let mut out = Vec::new();
     for offer in offers {
         let installed_elsewhere = state.get(&offer.id).filter(|i| i.list != list).map(|i| i.list.clone());
-        let why = if claimed.contains(&offer.id) {
+        let ours = state.get(&offer.id).is_some_and(|i| i.list == list);
+        let why = if claimed.is_some_and(|c| c.contains(&offer.id)) {
             Some(LeftOut::Repository)
+        } else if claimed.is_none() && !ours {
+            Some(LeftOut::RepositoryUnread)
         } else if let Some((_, other)) = earlier.iter().find(|(id, other)| *id == offer.id && other != list) {
             Some(LeftOut::Earlier(other.clone()))
         } else if let Some(other) = installed_elsewhere {
@@ -142,18 +150,33 @@ mod tests {
         let earlier = vec![("passes".to_string(), "https://studio.example.org/list.toml".to_string())];
         let mut state = State::default();
         state.extensions.push(Installed::new(offer("timetable", "x.wasm")));
-        let (stand, out) = standing(SHOP, &offers, &claimed, &earlier, &state);
+        let (stand, out) = standing(SHOP, &offers, Some(&claimed), &earlier, &state);
         assert_eq!(stand.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), vec!["gift-cards"]);
         assert_eq!(out, vec![("planity".into(), LeftOut::Repository), ("passes".into(), LeftOut::Earlier("https://studio.example.org/list.toml".into())), ("timetable".into(), LeftOut::InstalledFrom(String::new()))]);
         assert_eq!(out[1].1.to_string(), "its id is one another private list offers (studio.example.org)");
         // Installed from this very list: it stands.
         let mut ours = State::default();
         ours.extensions.push(Installed::from_list(offer("gift-cards", "gift-cards.wasm"), SHOP));
-        let (stand, out) = standing(SHOP, &offers[..1], &BTreeSet::new(), &[], &ours);
+        let (stand, out) = standing(SHOP, &offers[..1], Some(&BTreeSet::new()), &[], &ours);
         assert_eq!((stand.len(), out.len()), (1, 0));
         // The repository's entry of that id waits for the private list.
         assert_eq!(waits_for(&ours, "gift-cards").as_deref(), Some(SHOP));
         assert_eq!(waits_for(&state, "timetable"), None, "installed from the repository's: it stands");
+    }
+
+    /// While the repository's list has not been read (offline at start, its
+    /// server down), no id is known to be free: a private list offers
+    /// nothing new, and what is installed here from it keeps standing
+    /// (review R-RL-9).
+    #[test]
+    fn a_private_list_offers_nothing_new_while_the_repository_s_list_is_unread() {
+        let offers = vec![offer("gift-cards", "gift-cards.wasm"), offer("planity", "planity.wasm")];
+        let mut ours = State::default();
+        ours.extensions.push(Installed::from_list(offer("gift-cards", "gift-cards.wasm"), SHOP));
+        let (stand, out) = standing(SHOP, &offers, None, &[], &ours);
+        assert_eq!(stand.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), vec!["gift-cards"]);
+        assert_eq!(out, vec![("planity".into(), LeftOut::RepositoryUnread)]);
+        assert_eq!(out[0].1.to_string(), "the repository's list has not been read yet");
     }
 
     /// A private list's files come from its own host: beside it, or at an
@@ -166,7 +189,7 @@ mod tests {
         assert!(!file_allowed(SHOP, "https://shop.example.org.example.net/x.wasm"));
         assert!(!file_allowed(SHOP, "http://shop.example.org/x.wasm"));
         let offers = [offer("gift-cards", "https://cdn.example.net/x.wasm")];
-        let (stand, out) = standing(SHOP, &offers, &BTreeSet::new(), &[], &State::default());
+        let (stand, out) = standing(SHOP, &offers, Some(&BTreeSet::new()), &[], &State::default());
         assert!(stand.is_empty() && out == vec![("gift-cards".into(), LeftOut::FileElsewhere)]);
         let here = if cfg!(windows) { r"C:\lists\manifest.toml" } else { "/home/x/lists/manifest.toml" };
         assert!(file_allowed(here, &manifest::file_address(here, "x.wasm")));

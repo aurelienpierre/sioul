@@ -349,6 +349,9 @@ pub struct Manifest {
     /// The entries this Sioul cannot use, each with its reason: left out
     /// alone, the rest of the list stands.
     pub left_out: Vec<String>,
+    /// The ids of those entries, when they give one: still this list's, so
+    /// that no other list may offer them (`lists::standing`).
+    pub left_out_ids: Vec<String>,
 }
 
 /// Fields this Sioul does not know are passed over: it grants only what it knows.
@@ -371,18 +374,21 @@ pub fn parse(text: &str) -> Result<Manifest, String> {
         return Err(format!("a manifest of form {} (this Sioul reads {FORMAT})", raw.format));
     }
     let mut seen = BTreeSet::new();
-    let (mut offers, mut left_out) = (Vec::new(), Vec::new());
+    let (mut offers, mut left_out, mut left_out_ids) = (Vec::new(), Vec::new(), Vec::new());
     for (n, entry) in raw.extensions.into_iter().enumerate() {
-        let named = entry.get("id").and_then(|id| id.as_str()).map(str::to_string).unwrap_or_else(|| format!("entry {}", n + 1));
+        let id = entry.get("id").and_then(|id| id.as_str()).map(str::to_string).filter(|id| !id.trim().is_empty());
+        let named = id.clone().unwrap_or_else(|| format!("entry {}", n + 1));
         let mut offer: Offer = match entry.try_into() {
             Ok(offer) => offer,
             Err(e) => {
                 left_out.push(format!("{named}: it does not read: {}", e.to_string().trim()));
+                left_out_ids.extend(id);
                 continue;
             }
         };
         if let Err(fault) = check(&offer) {
             left_out.push(fault);
+            left_out_ids.extend(id);
             continue;
         }
         if !seen.insert(offer.id.clone()) {
@@ -397,7 +403,7 @@ pub fn parse(text: &str) -> Result<Manifest, String> {
     }
     use sha2::Digest;
     let sha256 = sha2::Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
-    Ok(Manifest { serial: raw.serial, sha256, offers, left_out })
+    Ok(Manifest { serial: raw.serial, sha256, offers, left_out, left_out_ids })
 }
 
 /// An offer checked as the manifest's own are: also each offer this device
