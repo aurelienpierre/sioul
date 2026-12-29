@@ -110,11 +110,16 @@ pub fn pdf_path(invoice: &Invoice, folder_setting: &str, care_setting: &str, def
 
 /// An invoice's PDF's name: its number and its client, with nothing a system
 /// refuses in a name; an invoice that reveals care by its number alone
-/// (docs/clients.md, "What protects").
+/// (docs/clients.md, "What protects"), as one with no client's name:
+/// `<number>.pdf`, never a space before ".pdf" (`<number> .pdf` before 0.7.0).
 pub fn pdf_name(invoice: &Invoice) -> String {
     let client: String = if invoice.health { String::new() } else { invoice.client.first_line().chars().filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-').collect() };
     let number: String = invoice.number.chars().map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.') { c } else { '-' }).collect();
-    format!("{} {}.pdf", number.trim_matches('.'), client.trim()).trim().to_string()
+    let (number, client) = (number.trim_matches('.'), client.trim());
+    if client.is_empty() {
+        return format!("{}.pdf", number.trim_matches(['.', ' ']));
+    }
+    format!("{number} {client}.pdf").trim().to_string()
 }
 
 /// Drafts, in the invoices' folder: they travel with them.
@@ -593,6 +598,19 @@ mod tests {
             assert_eq!(pdf_path(&other, &folder, setting, "Invoices"), Some(invoices.join("2026-008 Ann Example.pdf")), "{setting}");
         }
         assert_eq!((CareFolder::of(" "), CareFolder::of("same"), CareFolder::of("none"), CareFolder::of("~/Care")), (CareFolder::Unset, CareFolder::Same, CareFolder::Nowhere, CareFolder::Folder("~/Care".into())));
+    }
+
+    /// A name with no client's name ends in "<number>.pdf", never with a
+    /// space before ".pdf": an invoice marked as care, one with no client.
+    #[test]
+    fn a_pdf_named_by_its_number_alone_has_no_space_before_its_extension() {
+        let mut care = Invoice { number: "2026-007".into(), health: true, ..Invoice::default() };
+        care.client.name = "Ann Example".into();
+        assert_eq!(pdf_name(&care), "2026-007.pdf");
+        assert_eq!(pdf_name(&Invoice { number: " 2026-009. ".into(), ..Invoice::default() }), "2026-009.pdf");
+        let mut other = Invoice { number: "F/2026-010".into(), ..Invoice::default() };
+        other.client.name = "Ann Example".into();
+        assert_eq!(pdf_name(&other), "F-2026-010 Ann Example.pdf");
     }
 
     /// A record that no longer reads still holds its number, and is never

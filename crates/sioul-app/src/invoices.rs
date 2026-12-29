@@ -1261,6 +1261,11 @@ pub(crate) fn write_mail(shared: &Shared, number: &str) -> String {
     let Some(found) = invoice::find_in(&folder, number) else { return refused(tr().text("invoice-gone", None)) };
     let attached = if found.file.is_empty() {
         let copy = printed_copy(&found);
+        // Printed before 0.7.0 under its older name, when it named no client.
+        let copy = match named_before(&copy) {
+            Some(before) if !copy.present_file() && before.present_file() => before,
+            _ => copy,
+        };
         if !copy.present_file() {
             return refused(say("invoices-mail-print-first", &[("path", copy.display().to_string())]));
         }
@@ -1360,13 +1365,23 @@ fn address_of(recipient: &str) -> String {
 }
 
 /// Whether a mail's attachments carry the invoice: its kept PDF by its
-/// hash; one from before November 2026 kept none, its printed copy by its path.
+/// hash; one from before November 2026 kept none, its printed copy by its
+/// path, also as it was named before 0.7.0 when it named no client
+/// (`<number> .pdf`, a space before ".pdf").
 fn carried(found: &Invoice, draft: &sioul_core::compose::Draft, attached: &[String]) -> bool {
     if found.file.is_empty() || found.file_sha256.is_empty() {
         let copy = printed_copy(found);
-        return draft.attachments.iter().any(|p| *p == copy);
+        let before = named_before(&copy);
+        return draft.attachments.iter().any(|p| *p == copy || before.as_ref() == Some(p));
     }
     attached.contains(&found.file_sha256)
+}
+
+/// A printed copy's name before 0.7.0, when it named no client: a space
+/// before ".pdf" (`<number> .pdf`); such a copy may still be there.
+fn named_before(copy: &std::path::Path) -> Option<std::path::PathBuf> {
+    let stem = copy.file_name()?.to_str()?.strip_suffix(".pdf")?;
+    Some(copy.with_file_name(format!("{stem} .pdf")))
 }
 
 /// Where the window printed an invoice from before November 2026, which kept
@@ -2137,6 +2152,15 @@ mod tests {
         let card = sioul_core::contacts::Contact { uid: "lumen-1".into(), name: "Studio Lumen".into(), emails: vec![sioul_core::contacts::Labeled { label: String::new(), value: "billing@example.org".into() }], ..Default::default() };
         let of_card = Invoice { client_ref: "sioul:contact/lumen-1".into(), ..unknown.clone() };
         assert!(sent(&of_card, &mail, &["ab12"], &[], std::slice::from_ref(&card)));
+    }
+
+    /// A copy printed before 0.7.0 with no client's name in its name kept
+    /// a space before ".pdf": it is still found by that name.
+    #[test]
+    fn a_copy_printed_before_0_7_0_is_found_by_its_older_name() {
+        let folder = std::path::Path::new("invoices");
+        assert_eq!(named_before(&folder.join("2026-007.pdf")), Some(folder.join("2026-007 .pdf")));
+        assert_eq!(named_before(&folder.join("2026-007")), None, "not a PDF");
     }
 
     /// A draft saved as it is typed reads no store again and keeps what
