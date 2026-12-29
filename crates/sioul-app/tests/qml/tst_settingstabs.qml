@@ -432,5 +432,16 @@ Item {
                 verify(tab.pending["reading.size"] === undefined, key + ": and what was let go")
             }
         }
+
+        // Settings is never let go (PageKeeper.qml) while a change asked here is on its way to the
+        // files: its refusal is said by this page. Written, it may go, read back or not.
+        function test_a_setting_on_its_way_keeps_settings() {
+            verify(!wide.keepMade(), "nothing asked")
+            wide.pendingSettings.asked("reading.size", 18)
+            verify(wide.keepMade(), "on its way to the files")
+            wide.pendingSettings.heard("reading.size", "")
+            verify(!wide.keepMade(), "written: nothing keeps the page")
+            wide.pendingSettings.forget("reading.size")
+        }
     }
 }

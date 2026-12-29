@@ -344,6 +344,11 @@ Item {
     // search: each such ask clears `keptOpen`; `openBox` does not, being the mailbox's own
     // restore); one a link brought, and a search, are not kept.
     property string keptOpen: ""
+    // Never let go while the window's opener looks for a message (its answer comes to this page)
+    // nor while a message the search found on its server is being brought here.
+    function keepMade() {
+        return (page.answer !== null && (page.answer.state === "opening" || page.answer.state === "asking")) || page.bringing !== ""
+    }
     function keptState() {
         return { account: page.boxShown ? "" : page.account, folder: page.boxShown ? "" : page.folder, drafts: page.draftsShown, open: page.fromLink ? "" : page.openKey }
     }

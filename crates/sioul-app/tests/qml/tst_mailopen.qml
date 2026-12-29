@@ -520,10 +520,13 @@ Item {
             const found = createTemporaryObject(mailComponent, root)
             found.restoreState({ account: "", folder: "", drafts: false, open: root.keptKey })
             compare(found.keptOpen, root.keptKey, "the mailbox's rows are not there yet")
+            verify(!found.keepMade(), "nothing asked: nothing keeps Mail")
             found.openFound(1)
             compare(found.keptOpen, "", "the opener's ask clears it")
+            verify(found.keepMade(), "the opener's answer comes to this page: Mail kept meanwhile")
             found.answered(1, { state: "here", file: root.askedKey, place: "", reused: false })
             compare(found.openKey, root.askedKey, "the message asked")
+            verify(!found.keepMade(), "answered: nothing keeps Mail")
             mock.mailAccounts = root.accountsJson
             tryCompare(found, "boxShown", true)
             root.boxOf([root.keptKey, root.askedKey])

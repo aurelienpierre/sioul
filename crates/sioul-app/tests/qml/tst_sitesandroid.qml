@@ -297,6 +297,7 @@ Item {
             verify(mock.asked.indexOf("remove bank") >= 0)
             verify(mock.removeToken !== "", "asked with a token of its own")
             compare(page.problem, "", "nothing said until its answer comes")
+            verify(page.keepMade, "the page kept until its answer comes (PageKeeper.qml)")
             // Another page's answer is not this one's.
             mock.thingWritten("another", JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "not mine" }))
             compare(page.problem, "")
@@ -304,6 +305,7 @@ Item {
             mock.thingWritten(mock.removeToken, JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "site-forget-cookies" }))
             compare(page.problem, "site-forget-cookies", "what stays said under the title")
             compare(page.removeToken, "", "answered once")
+            verify(!page.keepMade, "answered: nothing keeps the page")
             mock.thingWritten(mock.removeToken, JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "again" }))
             compare(page.problem, "site-forget-cookies", "a second answer of the same token is not taken")
         }

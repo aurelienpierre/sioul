@@ -177,7 +177,13 @@ Item {
     }
 
     // Let go after a while unseen (PageKeeper.qml): made again with the contact or the person's
-    // page that was open; words typed in its search keep the page (PageKeeper.qml's `typed`).
+    // page that was open; words typed in its search keep the page (PageKeeper.qml's `typed`);
+    // never while « What Sioul keeps about… » waits for its files (its PDF is written here on
+    // the answer) nor while « Ends… » waits for what it saved (said, the person read again).
+    function keepMade() {
+        const ending = endForm.item
+        return page.keepsAsked !== "" || (ending !== null && Object.keys(ending.pending || {}).length > 0)
+    }
     function keptState() {
         return page.personId !== "" || page.openKey !== "" ? { person: page.personId, open: page.openKey } : null
     }

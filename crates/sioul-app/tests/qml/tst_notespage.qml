@@ -724,6 +724,15 @@ Item {
             verify(page.keepMade, "a note being made keeps the page")
             page.making = false
             verify(!page.keepMade)
+            // A note asked made waits for its answer (one that fails is given back with its title);
+            // a folder to delete waits to learn what it holds.
+            page.noteAsked = { "note-9": { openIt: false, title: "Plan", held: [] } }
+            verify(page.keepMade, "a make asked keeps the page")
+            page.noteAsked = ({})
+            page.deleteAsked = { key: "note-folder-holds {}", path: "Projects" }
+            verify(page.keepMade, "a folder's delete asked keeps the page")
+            page.deleteAsked = null
+            verify(!page.keepMade)
         }
 
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {

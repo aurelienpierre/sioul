@@ -237,6 +237,8 @@ Item {
             fakeWindow.opened = []
             porch.openKey = ""
             porch.porchText = mock.porch
+            // An act asked by a test and never answered there keeps the Porch: none carried over.
+            porch.letterPending = ({})
         }
 
         // A letter row's task, appointment and Done are made by the forms' thread (`datedAct`,
@@ -361,6 +363,14 @@ Item {
             verify(porch.keepMade(), "words left in a reply")
             section.drafts["line-1"] = ""
             verify(!porch.keepMade(), "the words taken back")
+            // Acts asked and not answered: « Put them back », a letter's act.
+            porch.puttingBack = "notes"
+            verify(porch.keepMade(), "« Put them back » waiting")
+            porch.puttingBack = ""
+            porch.letterPending = { "letter-done l1 1": "letter-done l1" }
+            verify(porch.keepMade(), "a letter's act waiting")
+            porch.letterPending = ({})
+            verify(!porch.keepMade())
         }
 
         // A code's row: its message through the opener, by its address, its file a hint.

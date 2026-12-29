@@ -40,6 +40,12 @@ QtObject {
     // Written key → readings come since its write that did not hold the value asked.
     property var seen: ({})
 
+    // Whether a change asked is still on its way to the files (its `settingWritten` not heard):
+    // its host is kept made meanwhile (PageKeeper.qml), so that a refusal is said.
+    function onItsWay() {
+        return Object.keys(pending.counts).some(key => (pending.counts[key] || 0) > 0)
+    }
+
     function holds(key) {
         return Object.prototype.hasOwnProperty.call(pending.values, key)
     }

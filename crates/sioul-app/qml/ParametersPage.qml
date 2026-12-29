@@ -36,9 +36,20 @@ Item {
     readonly property var share: shareLoader.item
     // The devices' tab, while it is shown.
     readonly property var devices: devicesLoader.item
-    // Let go after a while unseen (PageKeeper.qml): never while this device joins your others or
-    // the sharing asks you something; made again, at the section that was shown.
-    readonly property bool keepMade: page.share !== null && (page.share.joining === true || page.share.asking !== "")
+    // Let go after a while unseen (PageKeeper.qml): never while this device joins your others,
+    // the sharing asks you something or one of its acts waits for its answer (a version put
+    // back, held notes put back, the server's start, « Send everything again », its acts off the
+    // window's thread, the devices' « Remove its files »), nor while a setting changed here is
+    // on its way to the files (its refusal is said by this page); made again, at the section that was shown.
+    function keepMade() {
+        const share = page.share
+        if (share !== null && (share.joining === true || share.asking !== "" || share.puttingBack === true || share.bringingBack !== ""
+                || share.starting === true || share.sending === true || share.shareActs.pending > 0))
+            return true
+        if (page.devices !== null && page.devices.shareActs.pending > 0)
+            return true
+        return page.pendingSettings.onItsWay()
+    }
     function keptState() {
         return { section: page.section, list: page.listShown }
     }

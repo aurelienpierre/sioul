@@ -33,6 +33,9 @@ Item {
     property string problem: ""
     // ⋮ ▸ Remove waiting for its answer (`removeSite`, by the forms' thread): its token, "" none.
     property string removeToken: ""
+    // Let go after a while unseen (PageKeeper.qml): never while Remove waits for its answer
+    // (what stays of the site's sign-in is said under the title).
+    readonly property bool keepMade: page.removeToken !== ""
     // The site the menu acts on: the one long-pressed.
     property string menuId: ""
     readonly property var menuSite: page.sites.find(s => s.id === page.menuId) || null

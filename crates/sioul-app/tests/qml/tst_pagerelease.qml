@@ -272,6 +272,54 @@ Item {
             compare(keeper.computerDelay, 15 * 60 * 1000, "a computer: fifteen")
         }
 
+        // A page's own text, read as the window's is.
+        function source(file) {
+            const request = new XMLHttpRequest()
+            request.open("GET", Qt.resolvedUrl("../../qml/" + file), false)
+            request.send()
+            return request.responseText
+        }
+
+        // What keeps a page (its `keepMade`, a property on one line or a function), as written.
+        function keepMadeOf(text) {
+            const property = text.search(/readonly property bool keepMade:/)
+            if (property >= 0)
+                return text.slice(property, text.indexOf("\n", property))
+            const fn = text.search(/function keepMade\(\)/)
+            return fn < 0 ? "" : text.slice(fn, text.indexOf("\n    }\n", fn))
+        }
+
+        // Every act a page asked and whose answer it works on or says keeps it until that answer
+        // (and every unsaved or playing thing the page alone holds): read in the pages' text, most
+        // of which need the whole window to be made. A page given a new act of that shape adds
+        // its term to its `keepMade` and its line here.
+        function test_acts_waiting_for_their_answer_keep_their_page() {
+            const waits = {
+                "ContactsPage.qml": ["keepsAsked", "pending"],
+                "PorchPage.qml": ["held", "conflictsAsked", "actsOff.waiting", "replyHeld()", "puttingBack", "letterPending", "shareActs.pending"],
+                "MailPage.qml": ["\"opening\"", "\"asking\"", "bringing"],
+                "NotesPage.qml": ["recording", "dirty", "making", "noteAsked", "deleteAsked"],
+                "ParametersPage.qml": ["joining", "asking", "puttingBack", "bringingBack", "starting", "sending", "shareActs.pending", "onItsWay()"],
+                "LettersPage.qml": ["datedPending", "forAsked"],
+                "TextsPage.qml": ["draft.text", "attaching"],
+                "android/SitesPage.qml": ["removeToken"],
+                "SitesPage.qml": ["true"],
+                "AccountsPage.qml": ["keySetup.state", "importing", "lookingFor", "publishing", "removing"],
+                "HealthPage.qml": ["fetchedPending"],
+                "PapersPage.qml": ["renewalPending"],
+                "ProjectsPage.qml": ["paidPending"],
+                "SuppliesPage.qml": ["codeAsked"],
+                "TasksPage.qml": ["taskActs.waiting"],
+                "BookmarksPage.qml": ["waiting"]
+            }
+            for (const file of Object.keys(waits)) {
+                const kept = keepMadeOf(source(file))
+                verify(kept !== "", file + " says what keeps it")
+                for (const term of waits[file])
+                    verify(kept.indexOf(term) >= 0, file + ": " + term + " keeps the page")
+            }
+        }
+
         // The window's text (main.qml is not made in a test): its pages go through the keeper.
         function test_the_window_makes_its_pages_through_the_keeper() {
             const request = new XMLHttpRequest()
