@@ -360,7 +360,7 @@ msgstr "**Une fois par courriel, sur chaque appareil** : deux de vos appareils
 #. item
 #: docs/guide/projects.md:108
 msgid "**Only mail the Porch lets in**: a forged \"[New sale]\" makes no task and plans no supplies; by its sender, only mail whose sender is proven ([above](#what-is-protected)). Mail you send yourself makes none."
-msgstr "**Seul le courrier que le Porche laisse entrer** : un faux « [New sale] » ne fait aucune tâche et ne prévoit aucun stock ; par l’expéditeur, seulement le courrier dont l’expéditeur est prouvé ([plus haut](#what-is-protected)). Le courrier que vous envoyez vous-même n’en fait aucune."
+msgstr "**Seuls les courriels que le Porche laisse entrer** : un faux « [New sale] » ne fait aucune tâche et ne prévoit aucun stock ; par l’expéditeur, seulement les courriels dont l’expéditeur est prouvé ([plus haut](#what-is-protected)). Les courriels que vous envoyez vous-même n’en font aucune."
 
 #. item
 #: docs/guide/projects.md:109
@@ -370,7 +370,7 @@ msgstr "**Les courriels déjà là ne font rien d’eux-mêmes** : sur la fich
 #. item
 #: docs/guide/projects.md:110
 msgid "Each task made is said once in the status line: \"“Gift card 50 €” is in Work, made from a message, asked for Wednesday 25 November.\" The rule is under **Tasks** on the Rules page, where you change it or turn it off; the block goes on filing mail."
-msgstr "Chaque tâche faite est dite une fois dans la ligne d’état : « « Gift card 50 € » est dans Travail, faite d’un courriel, demandée pour mercredi 25 novembre. » La règle est sous **Tâches** sur la page Règles, où vous la changez ou l’éteignez ; le bloc continue de ranger le courrier."
+msgstr "Chaque tâche faite est dite une fois dans la ligne d’état : « « Gift card 50 € » est dans Travail, faite d’un courriel, demandée pour mercredi 25 novembre. » La règle est sous **Tâches** sur la page Règles, où vous la changez ou l’éteignez ; le bloc continue de ranger les courriels."
 
 #. heading
 #: docs/guide/projects.md:112
@@ -435,7 +435,7 @@ msgstr "Pourquoi cela fonctionne ainsi"
 #. paragraph
 #: docs/guide/projects.md:132
 msgid "Filing mail by hand costs and fails: in 345 people's mail, finding a message by its folder took 59 seconds, by a search 17, and those who filed most found no more (Whittaker et al. 2011). So a project's mail comes to it by the routes you give it once, after Sioul checked who sent it, and you file nothing. Visual supports help many autistic people (Steinbrenner et al. 2020): a project's tasks can be drawn on a Gantt when that helps, and never must be."
-msgstr "Classer ses courriels à la main coûte et échoue : dans le courrier de 345 personnes, retrouver un courriel par son dossier prenait 59 secondes, par une recherche 17, et celles qui classaient le plus n’en retrouvaient pas davantage (Whittaker et al. 2011). Les courriels d’un projet y viennent donc par les règles que vous lui donnez une fois, après que Sioul a vérifié qui les envoie, et vous ne classez rien. Les supports visuels aident beaucoup de personnes autistes (Steinbrenner et al. 2020) : les tâches d’un projet peuvent se dessiner sur un Gantt quand cela aide, sans jamais y être obligées."
+msgstr "Classer ses courriels à la main coûte et échoue : dans les courriels de 345 personnes, retrouver un courriel par son dossier prenait 59 secondes, par une recherche 17, et celles qui classaient le plus n’en retrouvaient pas davantage (Whittaker et al. 2011). Les courriels d’un projet y viennent donc par les règles que vous lui donnez une fois, après que Sioul a vérifié qui les envoie, et vous ne classez rien. Les supports visuels aident beaucoup de personnes autistes (Steinbrenner et al. 2020) : les tâches d’un projet peuvent se dessiner sur un Gantt quand cela aide, sans jamais y être obligées."
 
 #. paragraph
 #: docs/guide/projects.md:134

@@ -589,19 +589,15 @@ pub fn origin(results: Option<&AuthResults>, sender_domain: Option<&str>) -> Ori
 /// your provider received the message is a sealer's you trust
 /// (`arc_voucher`: your provider's, when mail was forwarded inside it, or one
 /// of your own domains'): forwarding breaks SPF, and a forwarder that changes
-/// the message breaks DKIM, but anyone can seal a chain of their own, and
-/// your provider's own seal on arrival answers for nothing below it (review
-/// of 01ca9df, 1). "none" (nothing published to check) is no failure, nor is
-/// a softfail, nor an SPF pass for another domain; no results at all say
-/// nothing, and a late check keeps its passes alone, so it never makes both
-/// fail. DMARC failing under a policy is forged (`judge_sender`), set aside
-/// before this is asked. Mail that is not authenticated is not taken as
-/// coming from the address it shows (porch.rs: its sender is a stranger).
-/// The owner's choice of 28 December 2026, with its risk stated: from 27 to
-/// 28 December only a proof aligned with the From domain authenticated (the
-/// security audit's B-3), and that tightening was taken back; a From written
-/// at a domain without an enforcing DMARC policy, sent from a server whose
-/// SPF passes for its own domain, is taken for the address it shows.
+/// the message breaks DKIM, so a seal counts only from a sealer you trust and
+/// only when placed before your provider received the message. "none"
+/// (nothing published to check) is no failure, nor is a softfail, nor an SPF
+/// pass for another domain; no results at all say nothing, and a late check
+/// keeps its passes alone, so it never makes both fail. DMARC failing under a
+/// policy is forged (`judge_sender`), set aside before this is asked. Mail
+/// that is not authenticated is not taken as coming from the address it shows
+/// (porch.rs: its sender is a stranger). A pass of SPF or DKIM counts for
+/// whichever domain it names: it need not match the From domain.
 pub fn authenticated(results: Option<&AuthResults>, headers: &RawHeaders, sealers: &Sealers) -> bool {
     let Some(r) = results else { return true };
     if !(r.spf == Some(Outcome::Fail) && r.dkim == Some(Outcome::Fail)) || r.dmarc == Some(Outcome::Pass) {
