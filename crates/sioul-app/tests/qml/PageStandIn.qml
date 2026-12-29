@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// A page stood in for (tst_pagerelease.qml): a field to type in, a popup with a field of
-// its own, what it was asked (`heard`), and the hooks PageKeeper.qml calls (`keepMade`,
+// A page stood in for (tst_pagerelease.qml): two fields to type in, a button, a popup with a
+// field of its own, what it was asked (`heard`), and the hooks PageKeeper.qml calls (`keepMade`,
 // `leaving`, `keptState`, `restoreState`).
 
 import QtQuick
@@ -18,6 +18,8 @@ Item {
     // What it gives as it goes (null: it has no state of its own to give).
     property var state: null
     property alias field: field
+    property alias other: other
+    property alias button: button
     property alias popup: popup
     property alias popupField: popupField
     // A form made the first time it is asked (as Later.qml makes them), a popup.
@@ -48,6 +50,20 @@ Item {
 
         objectName: "standInField"
         width: 200
+    }
+
+    TextField {
+        id: other
+
+        y: 50
+        width: 200
+    }
+
+    Button {
+        id: button
+
+        y: 100
+        text: "Fill"
     }
 
     Loader {

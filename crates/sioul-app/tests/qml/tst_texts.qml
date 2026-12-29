@@ -37,6 +37,8 @@ Item {
 
         // What the page asked, in order: [verb, args].
         property var asked: []
+        // An AI agent's drafts for the conversation, made up; taken by « draft-use ».
+        property var agentDrafts: []
         // Made up: fiction numbers only.
         property var conversations: [{ id: "+33199001234", with: ["+33199001234"], title: "01 99 00 12 34", last: "Message 40", when: "09:40", at: 40, group: false, drafts: 0 }]
         property var thread: []
@@ -78,11 +80,16 @@ Item {
             if (verb === "view")
                 return JSON.stringify({ can: true, phone: { id: "p", name: "", shared: "09:58", said: "" }, conversations: mock.conversations, said: "", never: "", empty: "" })
             if (verb === "conversation")
-                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread, on_the_way: mock.onTheWay, drafts: [], can_write: true, group: false, attach: mock.attach, attach_said: mock.attach ? "" : "texts-attach-gate" })
+                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread, on_the_way: mock.onTheWay, drafts: mock.agentDrafts, can_write: true, group: false, attach: mock.attach, attach_said: mock.attach ? "" : "texts-attach-gate" })
             if (verb === "parts" && args.media)
                 return JSON.stringify({ parts: 1, said: "texts-parts-mms", over: mock.over, max: mock.max })
             if (verb === "parts")
                 return JSON.stringify({ parts: 1, said: "" })
+            if (verb === "draft-use") {
+                const used = mock.agentDrafts.find(d => d.id === args.id)
+                mock.agentDrafts = mock.agentDrafts.filter(d => d.id !== args.id)
+                return JSON.stringify({ body: used ? used.body : "" })
+            }
             if (verb === "send-mms")
                 return JSON.stringify({ said: "", shared: true })
             if (verb === "archive" || verb === "restore")
@@ -144,6 +151,7 @@ Item {
         }
 
         function init() {
+            mock.agentDrafts = []
             mock.conversations = [{ id: "+33199001234", with: ["+33199001234"], title: "01 99 00 12 34", last: "Message 40", when: "09:40", at: 40, group: false, drafts: 0 }]
             mock.thread = mock.grow(1, 40)
             mock.onTheWay = []
@@ -153,6 +161,23 @@ Item {
             page.select("+33199001234")
             wait(100)
             mock.asked = []
+        }
+
+        // An agent's draft taken into the box exists nowhere else (Rust removes it in the same
+        // call): the box's words keep the page, typed or not, as do files being made fit.
+        function test_an_agent_s_draft_taken_in_keeps_the_page() {
+            verify(!page.keepMade, "an empty box holds nothing")
+            mock.agentDrafts = [{ id: "d1", body: "Yes, Thursday works." }]
+            page.reload()
+            tryVerify(() => page.talk !== null && (page.talk.drafts || []).length === 1, 3000)
+            page.useDraft(0)
+            compare(draftBox().text, "Yes, Thursday works.")
+            verify(page.keepMade, "the draft's words keep the page")
+            draftBox().text = ""
+            verify(!page.keepMade)
+            page.attaching = true
+            verify(page.keepMade, "files being made fit")
+            page.attaching = false
         }
 
         // A text's web links open in the browser, never in Sioul; nothing else is a link;
@@ -443,6 +468,7 @@ Item {
         }
 
         function init() {
+            mock.agentDrafts = []
             mock.conversations = [{ id: "+33199001234", with: ["+33199001234"], title: "01 99 00 12 34", last: "Message 40", when: "09:40", at: 40, group: false, drafts: 0 }]
             mock.thread = mock.grow(1, 3)
             mock.attach = true

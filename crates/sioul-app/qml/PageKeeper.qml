@@ -10,8 +10,10 @@
 //
 // - the page shown and the one shown before it;
 // - a page holding words typed in it (`typed`): a field of the page whose text
-//   changed while it had the keyboard, as long as it exists and holds other
-//   words than before; a field of a popup opened over the page, while it shows;
+//   changed while it had the keyboard, or after, until another field took the
+//   keyboard (a paste from its own menu, a button that fills it), as long as it
+//   exists and holds other words than before; a field of a popup opened over
+//   the page, while it shows;
 // - a page with one of its popups open (a menu, a dialog, a sheet);
 // - a page that says it holds something it would lose (its `keepMade`, a
 //   property or a function: a voice memo recording, a site open in it, an act
@@ -68,7 +70,7 @@ Item {
     property var keptStates: ({})
     // The fields typed in, by place: {field, before, over} (`over`: a popup's, over the page).
     property var typed: ({})
-    // The field that has the keyboard now, watched for typing.
+    // The field that had the keyboard last, watched for typing until another field takes it.
     property var watched: null
     // How many pages were let go since the window opened (the log, the tests).
     property int released: 0
@@ -377,12 +379,17 @@ Item {
         keeper.watched = null
     }
 
+    // The keyboard gone to a field: that field watched, the last one no longer. Gone to anything
+    // else (a button, a field's own menu, nothing), the last field stays watched: what its menu
+    // pastes or a button puts in it is heard. Its page let go, it is no longer (`release`).
     function watchFocus() {
-        keeper.unwatch()
         const window = keeper.Window.window
         const field = window ? window.activeFocusItem : null
         if (!keeper.editable(field))
             return
+        if (keeper.watched !== null && keeper.watched.field === field)
+            return
+        keeper.unwatch()
         let index = keeper.pageOf(field)
         const over = index < 0 && keeper.inOverlay(field)
         if (over)

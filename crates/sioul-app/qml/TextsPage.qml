@@ -107,8 +107,10 @@ Item {
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
     // Let go after a while unseen (PageKeeper.qml): made again on the conversation that was open;
-    // words being written keep it (PageKeeper.qml's `typed`; what is attached goes as the page
-    // hides, `onVisibleChanged`).
+    // words in the box keep it, typed or not (an agent's draft taken in is no longer kept
+    // anywhere else, `useDraft`), and files being made fit; what is attached goes as the page
+    // hides, `onVisibleChanged`.
+    readonly property bool keepMade: draft.text !== "" || page.attaching
     function keptState() {
         return page.openId !== "" ? { open: page.openId } : null
     }

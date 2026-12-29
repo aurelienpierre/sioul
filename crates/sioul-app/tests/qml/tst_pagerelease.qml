@@ -163,6 +163,36 @@ Item {
             tryVerify(() => !keeper.isMade(1), 3000, "let go once nothing typed is left")
         }
 
+        // Words put in a field after the keyboard left it for something that is not a field (a
+        // paste from the field's own menu, a button that fills it): heard, the page kept; once
+        // another field took the keyboard, the first is no longer heard.
+        function test_words_put_in_a_field_the_keyboard_left_keep_its_page() {
+            root.page = 1
+            keeper.make(1)
+            const page = holders.itemAt(1).item
+            page.field.forceActiveFocus()
+            page.button.forceActiveFocus()
+            verify(!page.field.activeFocus && page.button.activeFocus, "the keyboard on the button")
+            page.field.text = "pasted"
+            verify(keeper.typedIn(1), "heard after the keyboard left it")
+            // Back to the same field: what it held before the paste still counts as before.
+            page.field.forceActiveFocus()
+            verify(keeper.typedIn(1), "still typed once the field has the keyboard again")
+            tour()
+            wait(600)
+            verify(keeper.isMade(1), "the page kept for its words")
+            holders.itemAt(1).item.field.text = ""
+            tryVerify(() => !keeper.isMade(1), 3000, "let go once the words are taken back")
+            // Another field takes the keyboard: the first one no longer heard.
+            root.page = 2
+            keeper.make(2)
+            const next = holders.itemAt(2).item
+            next.field.forceActiveFocus()
+            next.other.forceActiveFocus()
+            next.field.text = "set by the page itself"
+            verify(!keeper.typedIn(2), "a field the keyboard left for another is not heard")
+        }
+
         function test_a_popup_s_typed_words_hold_while_it_shows() {
             root.page = 1
             keeper.make(1)

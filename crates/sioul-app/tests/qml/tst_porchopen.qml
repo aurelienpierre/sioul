@@ -348,6 +348,21 @@ Item {
             compare(porch.openKey, "", "Back: nothing opens")
         }
 
+        // A reply to a phone's message, open or half-written, keeps the Porch: its words live in the
+        // section's `drafts`, whose fields are made again each minute (PhoneMessagesSection.qml).
+        function test_a_reply_half_written_keeps_the_porch() {
+            const section = all(porch, c => c.drafts !== undefined && c.replyingTo !== undefined && c.lineRows !== undefined)[0]
+            verify(section !== undefined, "the phone's messages")
+            verify(!porch.keepMade(), "nothing held")
+            section.replyingTo = "line-1"
+            verify(porch.keepMade(), "a reply box open")
+            section.drafts["line-1"] = "See you at"
+            section.replyingTo = ""
+            verify(porch.keepMade(), "words left in a reply")
+            section.drafts["line-1"] = ""
+            verify(!porch.keepMade(), "the words taken back")
+        }
+
         // A code's row: its message through the opener, by its address, its file a hint.
         function test_a_code_s_row_opens_its_message_by_its_address() {
             // The same row reached by two ways (an item's children and its contentItem): once.
