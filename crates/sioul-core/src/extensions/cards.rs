@@ -299,6 +299,10 @@ struct Held {
     made: bool,
     /// Sioul's lists judge it anything but a plain contact (`Trust::special`).
     special: bool,
+    /// Its whole numbers, keyed, and its e-mail addresses: what proves a
+    /// merged person's card is theirs (`take_among`).
+    phones: Vec<String>,
+    emails: Vec<String>,
 }
 
 /// A card of the chosen book that no person of the set holds yet: what a
@@ -370,10 +374,12 @@ fn scan(extension: &str, set: &str, chosen: &vdir::Collection, also: &[PathBuf],
             if !marks.is_empty() {
                 // Judged once, and only for a card the door did not make: the guard is for the person's own.
                 let special = marks.iter().any(|m| *m != uid) && trust.special(&path, &card);
+                let phones: Vec<String> = phone_keys(&card, region).into_iter().filter(|k| crate::phones::is_whole(k)).collect();
+                let emails = email_keys(&card);
                 for mark in marks {
                     let hash = hash_on(&card, &mark);
                     let made = mark == uid;
-                    found.held.entry(mark).or_insert_with(|| Held { path: path.clone(), writable: can_write, hash, made, special });
+                    found.held.entry(mark).or_insert_with(|| Held { path: path.clone(), writable: can_write, hash, made, special, phones: phones.clone(), emails: emails.clone() });
                 }
             } else if is_chosen {
                 let at = found.candidates.len();
@@ -419,6 +425,13 @@ fn proving_emails(person: &Person) -> Vec<String> {
     keys.sort();
     keys.dedup();
     keys
+}
+
+/// Whether a card bound to one of a person's former ids that the door did
+/// not make (the person's own card, bound earlier by proof) is still theirs:
+/// a whole number or an address of theirs is on it.
+fn merged_card_is_theirs(held: &Held, person: &Person, region: Option<&Region>) -> bool {
+    proving_phones(person, region).iter().any(|k| held.phones.contains(k)) || proving_emails(person).iter().any(|k| held.emails.contains(k))
 }
 
 /// How many people of a set hold each number and each address (keyed): one
@@ -715,6 +728,9 @@ enum Act {
     Unchanged,
     /// Their card is in an address book the person only reads now.
     Left,
+    /// A merged person's card (`Person::also`) in an address book the person
+    /// only reads: left where it is, found by its old mark.
+    LeftAt(PathBuf),
     /// Their card found, the person changed at the service.
     Update(PathBuf),
     /// A card of the chosen book found to be them (an index of `Found::candidates`).
@@ -780,6 +796,8 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
     let mut taken = BTreeSet::new();
     let mut moved: BTreeSet<PathBuf> = BTreeSet::new();
     let mut acts: Vec<(String, String, Act)> = Vec::with_capacity(set.people.len());
+    // The cards a person of this reply holds by their own mark: never taken for another's former id.
+    let live: BTreeSet<&Path> = set.people.iter().filter_map(|p| found.held.get(&super::person_mark(extension, &set.id, &p.id))).map(|h| h.path.as_path()).collect();
     for person in &set.people {
         let mark = super::person_mark(extension, &set.id, &person.id);
         let hash = person_hash(person);
@@ -799,10 +817,13 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
             } else {
                 Act::Update(there.path.clone())
             }
-        } else if let Some(there) = person.also.iter().map(|old| super::person_mark(extension, &set.id, old)).filter_map(|old| found.held.get(&old)).find(|h| !moved.contains(&h.path)) {
-            // A record the service merged into this person's: its card follows them, never a second one.
+        } else if let Some(there) = person.also.iter().map(|old| super::person_mark(extension, &set.id, old)).filter_map(|old| found.held.get(&old)).find(|h| !moved.contains(&h.path) && !live.contains(h.path.as_path()) && (h.made || merged_card_is_theirs(h, person, region))) {
+            // A record the service merged into this person's: its card follows them, never a
+            // second one. Only a card no person of this reply holds by their own mark, and, when
+            // the door did not make it, one a number or an address of theirs proves (R-RL-12):
+            // else a card of the person's own is found by proof or made, as for anyone.
             moved.insert(there.path.clone());
-            if !there.writable { Act::Left } else { Act::Moved(there.path.clone(), there.special && !there.made) }
+            if !there.writable { Act::LeftAt(there.path.clone()) } else { Act::Moved(there.path.clone(), there.special && !there.made) }
         } else if let Some(at) = pick(&found, &taken, person, region, &sharing) {
             taken.insert(at);
             if found.candidates[at].special { Act::MarkAlone(at) } else { Act::Bind(at) }
@@ -827,6 +848,7 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
     for ((mark, hash, act), person) in acts.into_iter().zip(&set.people) {
         let card = match &act {
             Act::Unchanged | Act::Left | Act::Recognised => found.held.get(&mark).map(|h| h.path.clone()),
+            Act::LeftAt(path) => Some(path.clone()),
             Act::MarkAlone(at) | Act::Bind(at) => Some(found.candidates[*at].path.clone()),
             Act::Make(path, ..) | Act::Update(path) | Act::Moved(path, _) => Some(path.clone()),
             Act::Clash | Act::LetGo => None,
@@ -837,7 +859,7 @@ pub fn take_among(extension: &str, set: &ContactSet, book: &vdir::Collection, al
                 done.unchanged += 1;
                 continue;
             }
-            Act::Left => {
+            Act::Left | Act::LeftAt(_) => {
                 done.left += 1;
                 continue;
             }
@@ -1185,6 +1207,53 @@ mod tests {
         forget(EXT);
     }
 
+    /// A former id bound to a card of the person's own (bound by proof, not
+    /// made): the person it was merged into, with another number, never
+    /// completes that card; they get one of their own (R-RL-12).
+    #[test]
+    fn a_merged_id_never_completes_the_person_s_own_card_of_another_number() {
+        const EXT: &str = "cards-merged-own";
+        forget(EXT);
+        let book = book("Cards merged own");
+        let mine = own(&book, "own-merged.vcf", &["UID:own-merged@example.org", "FN:Léa Exemple", "TEL:+33 6 98 77 01 01"]);
+        let before = set(json!([{ "id": "21", "name": "Léa Exemple", "phones": ["06 98 77 01 01"] }]));
+        assert_eq!(take(EXT, &before, &book, fr(), &plain()).unwrap().bound, 1);
+        let bytes = std::fs::read(&mine).unwrap();
+        let after = set(json!([{ "id": "50", "name": "Noa Autre", "phones": ["06 98 77 02 02"], "also": ["21"] }]));
+        let done = take(EXT, &after, &book, fr(), &plain()).unwrap();
+        assert_eq!((done.made, done.updated, done.refused), (1, 0, 0), "{done:?}");
+        assert_eq!(std::fs::read(&mine).unwrap(), bytes, "the person's own card byte for byte");
+        assert!(made_at(&book, EXT, "50").exists());
+        // With a number of theirs on it, it follows them as before.
+        let proven = set(json!([{ "id": "60", "name": "Léa Exemple", "phones": ["06 98 77 01 01"], "also": ["21"] }]));
+        let done = take(EXT, &proven, &book, fr(), &plain()).unwrap();
+        assert_eq!(done.made, 0, "{done:?}");
+        assert!(text_at(&mine).contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "60"))));
+        forget(EXT);
+    }
+
+    /// A card a person of the reply holds by their own mark is never taken
+    /// for another person's former id, even one it also carries and whose
+    /// number it shows (R-RL-12).
+    #[test]
+    fn a_merged_id_never_takes_a_card_a_live_person_holds() {
+        const EXT: &str = "cards-merged-live";
+        forget(EXT);
+        let book = book("Cards merged live");
+        let (live, old) = (person_mark(EXT, "clients", "31"), person_mark(EXT, "clients", "30"));
+        let shared = own(&book, "shared.vcf", &["UID:shared-live@example.org", "FN:Sam Exemple", "TEL:+33 6 98 77 03 03", format!("{MARK_LINE}:{live}").as_str(), format!("{MARK_LINE}:{old}").as_str()]);
+        let reply = set(json!([
+            { "id": "31", "name": "Sam Exemple", "phones": ["06 98 77 03 03"] },
+            { "id": "32", "name": "Tom Autre", "phones": ["06 98 77 03 03"], "also": ["30"] }
+        ]));
+        let done = take(EXT, &reply, &book, fr(), &plain()).unwrap();
+        assert_eq!(done.made, 1, "{done:?}");
+        assert!(made_at(&book, EXT, "32").exists(), "a card of their own");
+        assert!(!text_at(&shared).contains(&person_mark(EXT, "clients", "32")), "the live person's card never carries the other's mark");
+        assert_eq!(done.cards.iter().find(|(m, _)| *m == live).map(|(_, p)| p.clone()), Some(shared.clone()));
+        forget(EXT);
+    }
+
     /// A merged record's card in a book that can only be read (the merge of
     /// the clients across books with the former ids, 28 December 2026): it
     /// is left byte for byte, never moved nor written, and no second card is
@@ -1205,6 +1274,7 @@ mod tests {
         assert_eq!((done.made, done.left, done.refused), (0, 1, 0), "left where it is: {done:?}");
         assert_eq!(std::fs::read(&old).unwrap(), bytes, "never written");
         assert!(cards(&chosen.dir).is_empty(), "no second card");
+        assert_eq!(done.cards.iter().find(|(m, _)| *m == person_mark(EXT, "clients", "40")).map(|(_, p)| p.clone()), Some(old.clone()), "found where it was left (R-RL-13)");
         forget(EXT);
     }
 
