@@ -42,7 +42,7 @@ Measured on a Linux computer with 8 cores, with Sioul and every process it start
 | **Sioul alone**: an invented profile, no site open, over five minutes | about 80 MB at rest, 190 MB once every page has been opened, in a single process | close to nothing at rest (0.2 % of one core) |
 | **Sioul in daily use**: a real mailbox, notes and tasks, and three sites open in real time, over three minutes | about 1.15 GB in all: Sioul's own process 0.4 GB, the pages of the three sites 0.7 GB | under 1 % of one core most of the time (half of the time under 0.4 %), a few seconds at up to 40 % of one core now and then |
 
-- **What is not open costs nothing.** Each page of the window, each form and menu is made the first time you open it, the engine that shows websites starts with the first site you open, and what lists cameras and microphones with the first call. On 4 October, before this, Sioul alone took 280 MB, and 1.9 GB in daily use (its own process 0.7 GB).
+- **What is not open costs nothing.** Each page of the window, each form and menu is made the first time you open it, the engine that shows websites starts with the first site you open, and what lists cameras and microphones with the first call. A page not shown for a while is let go, after fifteen minutes on a computer and two on a phone, unless it holds words being typed, an open dialog or a sound playing, and comes back as you left it; the figures of this section were measured before that. On 4 October, before this, Sioul alone took 280 MB, and 1.9 GB in daily use (its own process 0.7 GB).
 - **The sites are the heavy part.** The engine that shows them takes about 75 MB in Sioul's own process, once, whatever their number. Each one kept open costs what a tab of a web browser costs, 150 to 350 MB, and the processor its page uses: a chat that keeps itself up to date is the busiest.
 - **Disk**: a few megabytes read and written in a few minutes.
 - **With the window closed**, the reminder watcher (Settings ▸ Reminders) takes 10 MB and almost no processor.
@@ -181,7 +181,7 @@ Install right after building. If you run Sioul's tests (`cargo test`) in between
 
 ### Updating
 
-In the `sioul` folder: `git pull`, then the two `cargo build` lines and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are.
+In the `sioul` folder: `git pull`, then the `cargo build` line and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are.
 
 ## Trying it on invented mail first
 

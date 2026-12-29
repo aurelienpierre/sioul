@@ -298,8 +298,8 @@ msgstr "moins de 1 % d’un cœur la plupart du temps (la moitié du temps moin
 
 #. item
 #: docs/guide/install.md:45
-msgid "**What is not open costs nothing.** Each page of the window, each form and menu is made the first time you open it, the engine that shows websites starts with the first site you open, and what lists cameras and microphones with the first call. On 4 October, before this, Sioul alone took 280 MB, and 1.9 GB in daily use (its own process 0.7 GB)."
-msgstr "**Ce qui n’est pas ouvert ne coûte rien.** Chaque page de la fenêtre, chaque formulaire et chaque menu est fait la première fois que vous l’ouvrez, le moteur qui affiche les sites démarre avec le premier site ouvert, et ce qui liste caméras et micros avec le premier appel. Le 4 octobre, avant cela, Sioul seul prenait 280 Mo, et 1,9 Go au quotidien (son propre processus 0,7 Go)."
+msgid "**What is not open costs nothing.** Each page of the window, each form and menu is made the first time you open it, the engine that shows websites starts with the first site you open, and what lists cameras and microphones with the first call. A page not shown for a while is let go, after fifteen minutes on a computer and two on a phone, unless it holds words being typed, an open dialog or a sound playing, and comes back as you left it; the figures of this section were measured before that. On 4 October, before this, Sioul alone took 280 MB, and 1.9 GB in daily use (its own process 0.7 GB)."
+msgstr "**Ce qui n’est pas ouvert ne coûte rien.** Chaque page de la fenêtre, chaque formulaire et chaque menu est fait la première fois que vous l’ouvrez, le moteur qui affiche les sites démarre avec le premier site ouvert, et ce qui liste caméras et micros avec le premier appel. Une page qui n’a pas été affichée depuis un moment est libérée, après quinze minutes sur un ordinateur et deux sur un téléphone, sauf si elle contient des mots en cours de saisie, une boîte de dialogue ouverte ou un son en lecture, et revient telle que vous l’avez laissée ; les chiffres de cette section ont été mesurés avant cela. Le 4 octobre, avant cela, Sioul seul prenait 280 Mo, et 1,9 Go au quotidien (son propre processus 0,7 Go)."
 
 #. item
 #: docs/guide/install.md:46
@@ -949,8 +949,8 @@ msgstr "Mettre à jour"
 
 #. paragraph
 #: docs/guide/install.md:184
-msgid "In the `sioul` folder: `git pull`, then the two `cargo build` lines and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are."
-msgstr "Dans le dossier `sioul` : `git pull`, puis à nouveau les deux lignes `cargo build` et les lignes de [Dans votre menu d’applications](#into-your-application-menu), ou `tools/install.sh`. Vos réglages et vos données sont gardés à part du programme, dans vos propres dossiers : ils restent tels quels."
+msgid "In the `sioul` folder: `git pull`, then the `cargo build` line and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are."
+msgstr "Dans le dossier `sioul` : `git pull`, puis à nouveau la ligne `cargo build` et les lignes de [Dans votre menu d’applications](#into-your-application-menu), ou `tools/install.sh`. Vos réglages et vos données sont gardés à part du programme, dans vos propres dossiers : ils restent tels quels."
 
 #. heading
 #: docs/guide/install.md:186
