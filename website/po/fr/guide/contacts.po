@@ -324,13 +324,13 @@ msgstr "Chercher un lieu"
 
 #. paragraph
 #: docs/guide/contacts.md:103
-msgid "A shop, a restaurant or an office you go to is a card like any other, made from the map in one press: **New ▸ A contact ▸ Look for a place…**, or the last line of a place's **@** list on a task or an appointment."
-msgstr "Une boutique, un restaurant ou un bureau où vous allez est une fiche comme une autre, créée depuis la carte en un appui : **Nouveau ▸ Un contact ▸ Chercher un lieu…**, ou la dernière ligne de la liste **@** d’un lieu sur une tâche ou un rendez-vous."
+msgid "A shop, a restaurant or an office you go to is a card like any other, made from the map in one press: **New ▸ A contact ▸ Look for a place…**, or, under a task's or an appointment's place, the last line of what is suggested as you type, **Look for \"…\" among shops**, which looks at once for what you typed."
+msgstr "Une boutique, un restaurant ou un bureau où vous allez est une fiche comme une autre, créée depuis la carte en un appui : **Nouveau ▸ Un contact ▸ Chercher un lieu…**, ou, sous le lieu d’une tâche ou d’un rendez-vous, la dernière ligne de ce qui est suggéré pendant que vous tapez, **Chercher « … » parmi les commerces**, qui cherche aussitôt ce que vous avez tapé."
 
 #. item
 #: docs/guide/contacts.md:105
-msgid "Two fields, **What** (a name, or \"bakery\") and **Where** (the town of your first place on the You page, never its street), and one line saying what goes and to whom. Nothing leaves before **Search**; then one question goes to the map's search service (OpenStreetMap's, or the one you chose in the Contacts settings), asking for places rather than streets."
-msgstr "Deux champs, **Quoi** (un nom, ou « boulangerie ») et **Où** (la ville de votre premier lieu de la page Vous, jamais sa rue), et une ligne qui dit ce qui part et vers qui. Rien ne part avant **Chercher** ; puis une seule question va au service de recherche de la carte (celui d’OpenStreetMap, ou celui que vous avez choisi dans les réglages des Contacts), qui cherche des lieux plutôt que des rues."
+msgid "Two fields, **What** (a name, or \"bakery\") and **Where** (the town of your first place on the You page, never its street), and one line saying what goes and to whom. Nothing leaves before **Search** (or that last line's press); then one question goes to the map's search service (OpenStreetMap's, or the one you chose in the Contacts settings), asking for places rather than streets."
+msgstr "Deux champs, **Quoi** (un nom, ou « boulangerie ») et **Où** (la ville de votre premier lieu de la page Vous, jamais sa rue), et une ligne qui dit ce qui part et vers qui. Rien ne part avant **Chercher** (ou l’appui sur cette dernière ligne) ; puis une seule question va au service de recherche de la carte (celui d’OpenStreetMap, ou celui que vous avez choisi dans les réglages des Contacts), qui cherche des lieux plutôt que des rues."
 
 #. item
 #: docs/guide/contacts.md:106

@@ -142,6 +142,33 @@ Item {
             verify(!search.visible)
         }
 
+        // Opened from a place's last row: asked at once, once « Où » is read, one search; while
+        // the map's service is off nothing leaves and nothing is kept to ask later; opened
+        // otherwise, it waits for « Chercher ».
+        function test_begin_asked_at_once_sends_one_search_and_none_while_the_map_is_off() {
+            search.begin("Zz Grand Magasin", true)
+            tryVerify(() => mock.asked.length === 1, 2000)
+            compare(mock.asked[0].what, "Zz Grand Magasin")
+            compare(mock.asked[0].where, "Exempleville")
+            compare(search.step, "asking")
+            wait(50)
+            compare(mock.asked.length, 1, "once")
+            search.close()
+            mock.map = "off"
+            mock.asked = []
+            search.begin("Zz Grand Magasin", true)
+            tryCompare(field("placeSearchSends"), "text", "hours-lookup-map-off")
+            wait(50)
+            compare(mock.asked.length, 0, "nothing while the map is off")
+            verify(!search.askNow, "the wish dropped: nothing asked later by itself")
+            search.close()
+            mock.map = ""
+            search.begin("boulangerie")
+            tryCompare(field("placeSearchWhere"), "text", "Exempleville")
+            wait(50)
+            compare(mock.asked.length, 0, "opened without the row: waits for « Chercher »")
+        }
+
         function test_nothing_is_asked_while_the_map_is_off() {
             mock.map = "off"
             search.begin("boulangerie")

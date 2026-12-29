@@ -15919,6 +15919,7 @@ place-search-pick = Choisir
 place-search-known = Déjà dans vos contacts
 place-search-made = Fiche créée : { $name }.
 place-search-line = Chercher un lieu sur OpenStreetMap…
+place-search-typed = Chercher « { $what } » parmi les commerces
 new-contact-card = Saisir une fiche
 new-contact-place = Chercher un lieu…
 

@@ -947,8 +947,8 @@ msgstr "le quoi et le où (une ville) tapés dans **Chercher un lieu**, une fois
 #. cell
 #: docs/guide/privacy-security.md:231
 msgctxt "column: When"
-msgid "only when you press **Search**, or **Look them up again…** on such a card; the same question answered from the day's kept answers; an AI agent at most 30 a day"
-msgstr "seulement quand vous appuyez sur **Chercher**, ou sur **Les chercher à nouveau…** sur une telle fiche ; la même question reçoit la réponse du jour gardée ; un agent d’IA 30 fois par jour au plus"
+msgid "only when you press **Search**, a place's last line **Look for \"…\" among shops**, or **Look them up again…** on such a card; the same question answered from the day's kept answers; an AI agent at most 30 a day"
+msgstr "seulement quand vous appuyez sur **Chercher**, sur la dernière ligne d’un lieu **Chercher « … » parmi les commerces**, ou sur **Les chercher à nouveau…** sur une telle fiche ; la même question reçoit la réponse du jour gardée ; un agent d’IA 30 fois par jour au plus"
 
 #. cell
 #: docs/guide/privacy-security.md:232

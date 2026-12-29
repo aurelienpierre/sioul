@@ -640,6 +640,12 @@ Item {
             mock.calls.push({ what: "placesNamed", word: word })
             return JSON.stringify("example bakery".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Example bakery · shop", address: "3 High Street", place: { contact: "sioul:contact/b1", address: "shop" } }, { typed: "@" + word, name: "Example bakery · stall", address: "Market square", place: { contact: "sioul:contact/b1", address: "stall" } }] : [])
         }
+        // « Chercher un lieu » (PlaceSearchDialog.qml) from a place's last row: « Où » read as the
+        // home's town, each search and each card made recorded; answers sent by the test.
+        signal placeSearchSaid(string said)
+        function placeSearchBegin() { Qt.callLater(() => mock.placeSearchSaid(JSON.stringify({ kind: "begin", where: "Exampletown", map: "", map_name: "OpenStreetMap", offline: false }))) }
+        function searchPlaces(asked) { mock.calls.push({ what: "searchPlaces", asked: JSON.parse(asked) }) }
+        function makePlaceCard(place, press) { mock.calls.push({ what: "makePlaceCard", place: JSON.parse(place), press: press }) }
         // The form's dates refused, as `work::save` says it.
         property bool refuseDates: false
         // Task t10 follows its office's hours (ticked "Needs an open office").
@@ -2841,7 +2847,8 @@ Item {
             wait(400)
             const editor = root.all(panel, c => c.objectName === "eventPlaceEditor")[0]
             const choices = root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
-            compare(choices.length, 2)
+            compare(choices.length, 3, "the card's two addresses, then the search")
+            verify(choices[2].modelData.search === true)
             mock.calls = []
             mouseClick(choices[1])
             wait(20)
@@ -2856,6 +2863,56 @@ Item {
             wait(50)
             verify(!root.find(host.taskPanel, "taskPlace").visible)
             verify(!root.find(host.taskPanel, "taskOfficeDetail").active)
+        }
+
+        // A shop's name typed in a place's field, without « @ »: the cards holding a place whose
+        // name it starts come first, then the addresses, each once; the last row looks for what
+        // is typed among shops, nothing sent while typing, one search on its press with the
+        // home's town; the place picked there becomes the task's place as its card.
+        function test_a_known_shop_comes_first_and_the_last_row_searches_once() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t14" })
+            wait(50)
+            const panel = host.taskPanel
+            mouseClick(root.find(panel, "taskPlace"))
+            wait(20)
+            const field = root.within(panel, "eventPlaceEditor", "eventPlace")
+            verify(field !== null && field.visible)
+            mock.calls = []
+            field.text = "Example"
+            field.textEdited()
+            tryVerify(() => mock.calls.some(c => c.what === "suggestAddresses" && c.typed === "Example"), 2000)
+            const editor = root.all(panel, c => c.objectName === "eventPlaceEditor")[0]
+            const rows = () => root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
+            tryVerify(() => rows().length === 5, 2000)
+            compare(rows().map(r => r.modelData.label), ["Example bakery · shop · 3 High Street", "Example bakery · stall · Market square", "Rue Blanche", "3 Rue des Exemples 99999 Exempleville", "place-search-typed:Example"], "the cards first, then the addresses each once, the search last")
+            compare(rows()[0].icon.name, "contact-new")
+            const last = rows()[4]
+            verify(last.modelData.search === true)
+            compare(last.icon.name, "edit-find")
+            compare(mock.calls.filter(c => c.what === "searchPlaces").length, 0, "nothing sent while typing")
+            mouseClick(last)
+            const dialog = root.all(editor.contentItem, c => c.objectName === "placeSearch")[0]
+            verify(dialog !== undefined && dialog.visible, "the search opened")
+            tryVerify(() => mock.calls.some(c => c.what === "searchPlaces"), 2000)
+            wait(50)
+            const asked = mock.calls.filter(c => c.what === "searchPlaces")
+            compare(asked.length, 1, "one search, on the press")
+            compare(asked[0].asked.what, "Example")
+            compare(asked[0].asked.where, "Exampletown")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "what was typed is no place")
+            const shop = { name: "Example bakery", address: "5 Station Road\n99999 Exampletown", hours: "", now: "", known: "", reference: "N7", lat: 45.6, lon: 4.6 }
+            mock.placeSearchSaid(JSON.stringify({ kind: "found", press: dialog.press, found: [shop], failed: [] }))
+            compare(dialog.step, "answered")
+            dialog.take(shop)
+            compare(mock.calls.filter(c => c.what === "makePlaceCard").length, 1)
+            mock.placeSearchSaid(JSON.stringify({ kind: "made", press: dialog.press, place: { contact: "sioul:contact/new-shop", address: "" }, words: "Example bakery, 5 Station Road, 99999 Exampletown", uid: "new-shop", key: "/book/new-shop.vcf" }))
+            wait(20)
+            verify(!dialog.visible)
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, "the place and its words in one save")
+            compare(saved[0].edit.place.contact, "sioul:contact/new-shop")
+            compare(saved[0].edit.location, "Example bakery, 5 Station Road, 99999 Exampletown")
         }
 
         // A task with a place shows its address and « Itinéraire » under its pills, through

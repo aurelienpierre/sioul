@@ -100,9 +100,9 @@ An office's hours are written once, on its card, beside the number you call, and
 
 ## Look for a place {#look-for-a-place}
 
-A shop, a restaurant or an office you go to is a card like any other, made from the map in one press: **New ▸ A contact ▸ Look for a place…**, or the last line of a place's **@** list on a task or an appointment.
+A shop, a restaurant or an office you go to is a card like any other, made from the map in one press: **New ▸ A contact ▸ Look for a place…**, or, under a task's or an appointment's place, the last line of what is suggested as you type, **Look for "…" among shops**, which looks at once for what you typed.
 
-- Two fields, **What** (a name, or "bakery") and **Where** (the town of your first place on the You page, never its street), and one line saying what goes and to whom. Nothing leaves before **Search**; then one question goes to the map's search service (OpenStreetMap's, or the one you chose in the Contacts settings), asking for places rather than streets.
+- Two fields, **What** (a name, or "bakery") and **Where** (the town of your first place on the You page, never its street), and one line saying what goes and to whom. Nothing leaves before **Search** (or that last line's press); then one question goes to the map's search service (OpenStreetMap's, or the one you chose in the Contacts settings), asking for places rather than streets.
 - Each place found shows its address and what is true now ("Open until 19:30"), or "No hours there.". A place you have already says **Already in your contacts**, and choosing it takes that card.
 - **Choose** makes its card in the book new contacts go into: an organisation's card with its name, address, number, site, its point on the map and its hours, "From OpenStreetMap (© OpenStreetMap contributors), checked on…", with **Undo**. Opened from a place's field, the same press makes it that task's or appointment's place.
 - A card made so is looked up again by OpenStreetMap's own reference of the place: **Look them up again…** asks for that one place alone, never by its words.

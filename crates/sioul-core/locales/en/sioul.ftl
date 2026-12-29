@@ -15451,6 +15451,7 @@ place-search-pick = Choose
 place-search-known = Already in your contacts
 place-search-made = Card made: { $name }.
 place-search-line = Look for a place on OpenStreetMap…
+place-search-typed = Look for “{ $what }” among shops
 new-contact-card = Type a card
 new-contact-place = Look for a place…
 

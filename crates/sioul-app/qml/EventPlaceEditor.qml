@@ -66,15 +66,18 @@ Popup {
     }
 
     function choose(found) {
-        // The last line of « @ »: the map asked, on its own dialog; its pick sets the place (places §4).
+        // The last line (typed words, or « @ »): the shops' search on its own dialog, asked at
+        // this press with what is typed and the home's town; its pick sets the place (places §4).
         if (found.search === true) {
             editor.suggestions = []
             const asked = field.text.trim().replace(/^@/, "")
-            // The « @ » typed is no place: closing writes nothing.
+            // Made while this editor is open: a dialog made inside a closed popup has no window
+            // to open over (its `Overlay.overlay` is null), and never showed.
+            const dialog = placeSearch.now() as PlaceSearchDialog
+            // What is typed for the search is no place: closing writes nothing.
             field.text = editor.location
             editor.close()
-            const dialog = placeSearch.now() as PlaceSearchDialog
-            dialog.begin(asked)
+            dialog.begin(asked, true)
             return
         }
         field.text = found.value || found.label
@@ -149,13 +152,19 @@ Popup {
                 target: editor.sioul
                 ignoreUnknownSignals: true
 
+                // Your cards that hold a place and whose name starts with what is typed (shops
+                // included; from what is loaded, nothing asked of a server), then your places, the
+                // places used before and the service's addresses, each once; last, the shops'
+                // search for what is typed, asked only on its press (places §2.3, §4).
                 function onAddressesSuggested(typed, suggested) {
                     if (!editor.visible || typed !== field.text.trim())
                         return
                     const read = JSON.parse(suggested || "{}")
-                    const all = (read.mine || []).map(m => ({ label: m.label, value: m.value })).concat((read.used || []).map(label => ({ label: label }))).concat(read.found || [])
+                    const cards = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed, editor.forEvent) || "[]").slice(0, 5).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place })) : []
+                    const all = cards.concat((read.mine || []).map(m => ({ label: m.label, value: m.value }))).concat((read.used || []).map(label => ({ label: label }))).concat(read.found || [])
                     const named = all.map(o => (o.value || o.label).toLowerCase())
-                    editor.suggestions = all.filter((o, i) => named.indexOf((o.value || o.label).toLowerCase()) === i).slice(0, 6)
+                    const search = editor.writable && typeof editor.sioul.searchPlaces === "function" ? [{ label: editor.sioul.textWith("place-search-typed", "what", typed), search: true }] : []
+                    editor.suggestions = all.filter((o, i) => named.indexOf((o.value || o.label).toLowerCase()) === i).slice(0, 6).concat(search)
                     editor.at = -1
                 }
             }
@@ -274,7 +283,7 @@ Popup {
         }
     }
 
-    // « Chercher un lieu » from the last line of « @ »: the place picked becomes this place (places §4).
+    // « Chercher un lieu » from the last line of the suggestions: the place picked becomes this place (places §4).
     Later {
         id: placeSearch
 

@@ -11,7 +11,8 @@
 // already, then gives the place to whoever opened the dialog
 // (`placeChosen`). Each press has its number: an earlier answer never fills
 // a later list. Ways in: « Nouveau ▸ Contact ▸ Chercher un lieu… », the last
-// line of a place's « @ » suggestions.
+// line of a place's suggestions (« Chercher « … » parmi les commerces », or
+// « @ »'s), which asks at once with what was typed.
 
 pragma ComponentBehavior: Bound
 
@@ -33,11 +34,16 @@ SafeDialog {
     property var failed: []
     property bool examples: false
     property string problem: ""
+    // Asked at once, once « Où » is read (`begin(what, true)`): the row pressed was the press.
+    property bool askNow: false
 
     // A place chosen: its pointer {contact, address}, its words, its card's key (which opens it).
     signal placeChosen(var place, string words, string key)
 
-    function begin(what) {
+    // Opened with « Quoi » typed; `now`: the search asked once « Où » is read, as « Chercher »
+    // would (nothing leaves while the map's service is off or waiting: `ask` refuses).
+    function begin(what, now) {
+        search.askNow = now === true
         search.step = "ask"
         search.found = []
         search.failed = []
@@ -83,6 +89,10 @@ SafeDialog {
                 search.shown = answer
                 if (whereField.text === "")
                     whereField.text = answer.where || ""
+                if (search.askNow) {
+                    search.askNow = false
+                    search.ask()
+                }
                 return
             }
             if (answer.press !== search.press)
