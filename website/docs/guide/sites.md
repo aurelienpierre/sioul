@@ -45,6 +45,16 @@ On Android, a site opens in Sioul too, in a screen of its own, or in your browse
 
 When a site is open, a row above it holds: back, reload, the site's name, **Real time** when the site is a chat (its notifications at once), the camera button while the site has a call ([Calls](#calls)), **Silence its sounds**, **Fill the login** (from Bitwarden, below), and the site's menu, ⋮.
 
+## When a site refuses Sioul {#when-a-site-refuses}
+
+Some sites' protection services refuse Sioul's browser while your usual browser gets in: the page fails, or a chat loads and then says it cannot connect. Sioul notices it and says it once, in a band above the site, with three steps:
+
+- **Reload without the cache**: loads the site afresh, without what it stored to start faster.
+- **Check from Sioul**: asks the site once from Sioul itself, without its browser. If the site answers, the band says that it refuses Sioul's web engine, not your connection, and how that engine is updated on your system: with the system's updates on Linux, with a newer Sioul on Windows, on macOS and in a Flatpak or an AppImage.
+- **Open in your browser**: opens the site there, and keeps opening it there on this device until Sioul's web engine changes; **Open it in Sioul** takes it back.
+
+The Sites page's settings (⚙) name the web engine. On a phone, the line under the bar says it, with **Open in the browser**.
+
 ## A site's menu
 
 The ⋮ of the site open, or a right click on any site of the list:
