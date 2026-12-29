@@ -73,9 +73,11 @@ const ASIDE: &str = "sealed-moving";
 
 /// The sharing's own state that is made again when lost, kept without
 /// earlier versions: what the sharing's memory keeps of notes, papers and
-/// logs of lines (`files.json`: lost, they join again as a new device's
-/// would), whose two earlier versions held three copies of a computer's
-/// 24 MB, 72 MB of its 87 MB of state (29 December 2026); and when the
+/// logs of lines (its files' part: lost, they join again as a new device's
+/// would), an older Sioul's `files.json`, whose two earlier versions held
+/// three copies of a computer's 24 MB, 72 MB of its 87 MB of state (29
+/// December 2026), and now its base and its changes (an earlier version of
+/// a base is never read: a base behind its memory is lost); and when the
 /// backup last ran (`remote-times.toml`: lost, the times in `remote.toml`
 /// count). `memory.json` and `remote.toml` keep theirs: small, and an
 /// earlier copy is what the store reads when the current one is damaged
@@ -84,7 +86,7 @@ const ASIDE: &str = "sealed-moving";
 /// keeps the folder itself). Versions cost room on the disk, never a write:
 /// the copy replaced stays where it is. Their removal, when sharing stops,
 /// is final.
-const SHARING_STATE: [&str; 2] = ["state/share/files.json", "state/share/remote-times.toml"];
+const SHARING_STATE: [&str; 4] = ["state/share/files.json", "state/share/files-base.jsonl", "state/share/files-changes.jsonl", "state/share/remote-times.toml"];
 
 /// How a moved file is written: a message (Maildir), a cache and the
 /// sharing's own state have no earlier versions (their source is the server,

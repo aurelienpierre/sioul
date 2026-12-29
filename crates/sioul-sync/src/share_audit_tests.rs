@@ -1399,8 +1399,8 @@ fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_se
     assert_eq!((language(b).as_deref(), topics(b)), (Some("fr"), ids(&["bank", "health"])));
     // Its memory lost, its file an older copy.
     let _ = Memory::load_all(&b.memory, &b.id);
-    for name in ["memory.json", "files.json", "journal.jsonl"] {
-        let _ = std::fs::remove_file(b.memory.with_file_name(name));
+    for file in memory_files(&b.memory) {
+        let _ = std::fs::remove_file(file);
     }
     // And what this process kept of it (the kept memory, its own lines, its quiet state).
     forget_held(&b.memory, &stores(&Config::default(), &b.roots));

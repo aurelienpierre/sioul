@@ -4807,17 +4807,38 @@ struct Memory {
     /// and kept with the list's floor at the switch (`Floor::removed`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     lists: BTreeMap<String, WholeList>,
-    /// What it remembers of files sealed apart, in `files.json` beside.
+    /// What it remembers of files sealed apart (its files' part), beside it:
+    /// a base and its changes (`share_files.rs`), or an older Sioul's
+    /// `files.json`.
     #[serde(skip)]
     sealed: Sealed,
+    /// Where the files' part was when this memory was saved: its base's
+    /// lineage and fold, and its changes' lines (`files_part::FilesAt`). A
+    /// files' part behind it is lost (`files_part::taken`). Written after the
+    /// files' part, so that it never names a place the disk does not hold yet.
+    /// An older Sioul passes it over and writes its memory without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    files_at: Option<files_part::FilesAt>,
+    /// The files' part as this process last saved it or read it whole, by key
+    /// (`files_part::Was`): what the next save compares the memory with, to
+    /// write the keys that differ in one line. None after a read of an older
+    /// `files.json`, of a lost part or of none, and while a save is made: the
+    /// next save folds (a new base). Its new value comes only from a commit
+    /// that succeeded (`SavePrepared::commit`). Never written.
+    #[serde(skip)]
+    files_was: Option<files_part::Was>,
+    /// The files' part was read from an older Sioul's `files.json`: the base
+    /// the next save makes says so (`from`), and that file is taken out.
+    #[serde(skip)]
+    files_older: bool,
     /// `memory.json` as `save` last wrote it, kept with the memory in this
     /// process (`Memory::keep`); never written itself.
     #[serde(skip)]
     saved: Vec<u8>,
-    /// What `files.json` holds, hashed (`sealed_digest`), when this process
-    /// wrote it or found it as it would write it: the next save writes it
-    /// only when the memory's part for it hashes otherwise. None for a memory
-    /// read from the files: that save writes it whenever its bytes differ.
+    /// The files' part hashed (`sealed_digest`), when this process wrote it
+    /// or read it whole as it would write it: the next save writes nothing of
+    /// it while the memory's part for it hashes the same. None for a memory
+    /// read from an older `files.json`, a lost part or none.
     #[serde(skip)]
     sealed_digest: Option<u128>,
     /// The same, part by part (`SEALED_PARTS`), for the save's line: which
@@ -4825,10 +4846,22 @@ struct Memory {
     /// read from the files.
     #[serde(skip)]
     sealed_parts: Option<SealedParts>,
-    /// Both files' stamps as the last save left them, taken under the lock
+    /// The files' stamps as the last save left them (`memory.json`'s, then
+    /// the files' part's three: `files_part::stamps`), taken under the lock
     /// that save held (`SavePrepared::commit`), for `keep`.
     #[serde(skip)]
-    written: Option<(Option<FileStamp>, Option<FileStamp>)>,
+    written: Option<MemoryStamps>,
+}
+
+/// The stamps of the memory's files: `memory.json`'s, then those of the
+/// three files its files' part can be in (`files_part::stamps`). A memory
+/// kept in a process, a quiet look, or a removal planned outside the lock
+/// counts only while they are all as it saw them.
+type MemoryStamps = (Option<FileStamp>, files_part::PartStamps);
+
+/// The memory's stamps now (`MemoryStamps`).
+fn memory_stamps(memory: &Path) -> MemoryStamps {
+    (stamp_at(memory), files_part::stamps(memory))
 }
 
 /// The parts of `files.json` as the save's line names them
@@ -4871,12 +4904,16 @@ const SEALED_PARTS: [&str; 28] = [
 type SealedParts = [u128; SEALED_PARTS.len()];
 
 /// What one save of the memory did, for its line (`sioul-perf: share: memory
-/// saved …`) and the tests: each file's bytes written, or none when it held
-/// them already; which parts of `files.json` moved since the last save in
-/// this process (none: not known, the memory read from its files).
+/// saved …`) and the tests: the files' part's bytes written (a line of its
+/// changes, or a base when `fold` says its fold), or none when it was the
+/// same; `memory.json`'s bytes written, or none when it held them already;
+/// which parts of the files' part moved since the last save in this process
+/// (none: not known, the memory read from its files).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Saved {
     pub(crate) sealed: Option<usize>,
+    /// The files' part written as a new base, of this fold; none for a line.
+    pub(crate) fold: Option<u64>,
     pub(crate) memory: Option<usize>,
     pub(crate) moved: Option<Vec<&'static str>>,
     /// The memory's files are in the sealed store: each written once, in place.
@@ -4884,23 +4921,29 @@ pub(crate) struct Saved {
 }
 
 impl Saved {
-    /// « sioul-perf: share: memory saved in 12 ms: files.json 24130412 bytes
-    /// written (sealed); moved: mine (times), named_at; memory.json same »:
-    /// counts and names of parts only, never a name of a file or a content.
+    /// « sioul-perf: share: memory saved in 12 ms: files' part: a line of
+    /// 1830 bytes (sealed); moved: mine (times), named_at; memory.json 171204
+    /// bytes written », « … files' part: a base of 24130412 bytes (fold 7) … »,
+    /// or « … files' part: same … »: counts and names of parts only, never a
+    /// name of a file or a content.
     pub(crate) fn line(&self, took: std::time::Duration) -> String {
         let sealed = match self.sealed {
             None => "same".to_string(),
             Some(bytes) => {
                 let moved = match &self.moved {
                     None => "not known (the memory read from its files)".to_string(),
-                    Some(moved) if moved.is_empty() => "nothing (the file was gone)".to_string(),
+                    Some(moved) if moved.is_empty() => "nothing (written again)".to_string(),
                     Some(moved) => moved.join(", "),
                 };
-                format!("{bytes} bytes written{}; moved: {moved}", if self.in_store { " (sealed)" } else { "" })
+                let what = match self.fold {
+                    Some(fold) => format!("a base of {bytes} bytes (fold {fold})"),
+                    None => format!("a line of {bytes} bytes"),
+                };
+                format!("{what}{}; moved: {moved}", if self.in_store { " (sealed)" } else { "" })
             }
         };
         let memory = self.memory.map_or_else(|| "same".to_string(), |bytes| format!("{bytes} bytes written"));
-        format!("sioul-perf: share: memory saved in {} ms: files.json {sealed}; memory.json {memory}", took.as_millis())
+        format!("sioul-perf: share: memory saved in {} ms: files' part: {sealed}; memory.json {memory}", took.as_millis())
     }
 }
 
@@ -5794,9 +5837,9 @@ impl Memory {
         if memory.computer == computer { memory } else { Memory { computer: computer.to_string(), round: 1, ..Memory::default() } }
     }
 
-    /// The whole memory, files sealed apart too (`files.json`), their entries
-    /// and changes among the others while an exchange runs: as the last
-    /// exchange in this process left it while both files are as it wrote
+    /// The whole memory, files sealed apart too (its files' part), their
+    /// entries and changes among the others while an exchange runs: as the
+    /// last exchange in this process left it while its files are as it wrote
     /// them (`Kept`), else read from them.
     fn load_all(path: &Path, computer: &str) -> Memory {
         if let Some(kept) = Memory::kept(path, computer) {
@@ -5805,25 +5848,47 @@ impl Memory {
         Memory::read_all(path, computer)
     }
 
-    /// The whole memory read from its two files, for a look that writes
-    /// nothing: the memory kept for the next exchange (`Kept`) stays kept,
-    /// where `load_all` would take it.
+    /// The whole memory read from its files, for a look that writes nothing:
+    /// the memory kept for the next exchange (`Kept`) stays kept, where
+    /// `load_all` would take it. `memory.json` first, then its files' part
+    /// (`files_part::read`): a writer writes the files' part before
+    /// `memory.json`, so that `memory.json` is never newer than the files'
+    /// part read after it. Lost (it does not read whole, or is behind what
+    /// `memory.json` says), not there, or not this computer's: the notes',
+    /// papers' and logs' stores join again, as a new device's would.
     fn read_all(path: &Path, computer: &str) -> Memory {
         // `memory.json`'s bytes kept with it (`saved`): the next save compares with them rather than reading it again.
         let text = crate::files::read(path).ok();
-        let mut memory = match text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).and_then(|t| serde_json::from_str::<Memory>(t).ok()) {
-            Some(memory) if memory.computer == computer => Memory { saved: text.unwrap_or_default(), ..memory },
-            _ => Memory { computer: computer.to_string(), round: 1, ..Memory::default() },
+        let (mut memory, said) = match text.as_deref().and_then(|t| std::str::from_utf8(t).ok()).and_then(|t| serde_json::from_str::<Memory>(t).ok()) {
+            Some(memory) if memory.computer == computer => {
+                let said = memory.files_at.clone().map_or(files_part::Said::Nothing, files_part::Said::At);
+                (Memory { saved: text.unwrap_or_default(), ..memory }, said)
+            }
+            _ => (Memory { computer: computer.to_string(), round: 1, ..Memory::default() }, files_part::Said::NoMemory),
         };
-        // Its stamp before it is read: what this device sealed, as read here, answers the send's
-        // ask (`own_sealed`) while the file is still this one, rather than a second read of it.
-        let sealed_stamp = stamp_at(&sealed_path(path));
-        match crate::files::read_to_string(sealed_path(path)).ok().and_then(|t| serde_json::from_str::<Sealed>(&t).ok()).filter(|s| s.computer == computer) {
+        // Its stamps before it is read: what this device sealed, as read here, answers the send's
+        // ask (`own_sealed`) while the files are still these, rather than a second read of them.
+        let stamps = files_part::stamps(path);
+        let mut was = None;
+        let read = match files_part::read(path, computer, &said) {
+            files_part::Read::Older(sealed) => {
+                memory.files_older = true;
+                Some(sealed)
+            }
+            files_part::Read::Taken(sealed, taken) => {
+                was = Some(taken);
+                Some(sealed)
+            }
+            files_part::Read::Lost(why) => {
+                eprintln!("sioul: share: the files' memory does not read ({why}): joined again");
+                None
+            }
+            files_part::Read::None => None,
+        };
+        match read {
             Some(sealed) => {
-                if sealed_stamp.is_some()
-                    && let Ok(mut mine) = MINE.lock()
-                {
-                    mine.insert(path.to_path_buf(), (sealed_stamp, computer.to_string(), sealed.mine.iter().map(|(name, (_, size))| (name.clone(), *size)).collect()));
+                if let Ok(mut mine) = MINE.lock() {
+                    mine.insert(path.to_path_buf(), (stamps, computer.to_string(), sealed.mine.iter().map(|(name, (_, size))| (name.clone(), *size)).collect()));
                 }
                 // An older Sioul's times, kept in this file then.
                 memory.checked = memory.checked.max(sealed.checked);
@@ -5838,41 +5903,80 @@ impl Memory {
         memory.entries.append(&mut memory.sealed.entries);
         memory.files.append(&mut memory.sealed.files);
         memory.pending.append(&mut memory.sealed.pending);
+        // Read whole from its base and changes: what is on the disk, by key and hashed, so that the
+        // next save writes only what differs, and nothing when nothing moved.
+        if let Some(mut was) = was {
+            let (digest, parts) = memory.sealed_digest_now();
+            was.parts = Some(parts);
+            memory.sealed_digest = Some(digest);
+            memory.files_was = Some(was);
+        }
         memory
     }
 
-    /// Both files written, each when it changed only (a phone's storage
-    /// wears), its bytes on the disk before its name changes. The calls'
-    /// entries go beside the notes': a log of lines names each entry by its
-    /// line, and `memory.json`, written at every exchange and read by the
-    /// doses' knowing, stays small.
+    /// The memory's files written, each when it changed only (a phone's
+    /// storage wears), its bytes on the disk before its name changes: its
+    /// files' part first, then `memory.json`. The calls' entries go beside the
+    /// notes': a log of lines names each entry by its line, and `memory.json`,
+    /// written at every exchange and read by the doses' knowing, stays small.
     fn save(&mut self, path: &Path) -> Result<(), String> {
-        self.written = Some(self.prepare_save(path)?.commit()?);
+        let committed = self.prepare_save(path)?.commit()?;
+        self.committed(committed);
         Ok(())
     }
 
-    /// What `save` writes, each file only when it changed. In clear:
-    /// written ahead under hidden names, synced and closed (on Windows, the
-    /// antivirus reads a file written whole at its close), put in place by
-    /// renames alone (`SavePrepared::commit`), which is all "Remove its
-    /// files" does under the exchanges' lock, however large the memory
-    /// (review of part 3, R-6; CI's Windows job of 20 October 2026: 0.79 s
-    /// under the lock). In the sealed store: its bytes held, and written
-    /// once, in place, at the commit (`files::write_whole`): written ahead
-    /// and renamed there, each file was sealed twice, the second time by
-    /// the rename under the lock all the same (each sealed file is bound to
-    /// its path), so that nothing was gained under the lock by writing ahead.
+    /// What a commit that succeeded left: the files' part as it is on the
+    /// disk now (`files_was`), and the files' stamps for `keep`. A save whose
+    /// commit failed sets neither: its memory is never kept (`keep` wants
+    /// `written`), and its `files_was` stays none, so that a save of it would
+    /// fold rather than trust what it knows of the disk.
+    fn committed(&mut self, committed: Committed) {
+        self.files_was = committed.was;
+        self.written = Some(committed.stamps);
+    }
+
+    /// What `save` writes, each file only when it changed, under the
+    /// exchanges' lock (or prepared outside it and committed under it only
+    /// while the memory's files are as they were: `remove_device_files`).
+    ///
+    /// The files' part (`share_files.rs`): nothing while its hash did not
+    /// move and its files are there; else, compared key by key with what is
+    /// on the disk (`files_was`), one line of what differs added to its
+    /// changes, or nothing when nothing does; a new base (a fold) when
+    /// nothing is known of the disk (a first save, an older `files.json`, a
+    /// lost part), when what is not kept by key moved, or once the changes
+    /// would pass an eighth of the base. A fold made from an older
+    /// `files.json` takes that file out, for good, before `memory.json`.
+    /// `memory.json` says where the files' part is once this save is made
+    /// (`files_at`): that place is known before anything is written.
+    ///
+    /// In clear, a whole file is written ahead under a hidden name, synced and
+    /// closed (on Windows, the antivirus reads a file written whole at its
+    /// close), and put in place by a rename alone (`SavePrepared::commit`),
+    /// however large the memory (review of part 3, R-6; CI's Windows job of 20
+    /// October 2026: 0.79 s under the lock). In the sealed store: its bytes
+    /// held, and written once, in place, at the commit (`files::write_whole`).
+    /// A line of changes is appended at the commit, or written with its head
+    /// as the changes anew when they continue another base (the first line
+    /// after a fold): whole or nothing (`files::rewrite_lines`).
     fn prepare_save(&mut self, path: &Path) -> Result<SavePrepared, String> {
         let began = std::time::Instant::now();
         self.sealed.computer = self.computer.clone();
-        // `files.json` as this process last wrote it or found it, and the
-        // memory's part for it the same (its hash): neither split off,
-        // serialized nor compared with the file. Kept between exchanges, the
-        // memory is taken only while both files are as it left them
-        // (`Memory::kept`, under the exchanges' lock, as this save is).
-        // `files.json` gone from under it (taken away from outside): written again now.
         let (digest, parts) = self.sealed_digest_now();
-        let sealed_same = self.sealed_digest == Some(digest) && sealed_path(path).present();
+        // What is known of the files' part on the disk, taken: none while this
+        // save is made, its new value from the commit alone.
+        let was = self.files_was.take();
+        let (base, changes, older) = (files_part::base_path(path), files_part::changes_path(path), sealed_path(path));
+        // An older Sioul's `files.json` there now, though this memory was not read from it: it
+        // wins (`files_part::read`), and nothing here may take it out. The save fails; the next
+        // exchange reads it.
+        if was.is_some() && older.present() {
+            return Err(format!("{}: written by another Sioul meanwhile", older.display()));
+        }
+        // The files' part as `was` says it: its base there, its changes too once they hold a
+        // line of it. Gone from under it (taken away from outside): a new base now.
+        let intact = was.as_ref().is_some_and(|was| base.present() && (was.at.n == 0 || changes.present()));
+        let sealed_same = self.sealed_digest == Some(digest) && intact;
         // Which parts moved since the last save in this process, for the line.
         let moved = self.sealed_parts.as_ref().map(|before| SEALED_PARTS.iter().zip(before.iter().zip(&parts)).filter(|(_, (was, is))| was != is).map(|(name, _)| *name).collect::<Vec<_>>());
         if !sealed_same {
@@ -5890,70 +5994,75 @@ impl Memory {
             self.sealed.pending.extend(sealed);
         }
         let in_store = crate::files::is_sealed(path);
-        let mut prepared = SavePrepared { path: path.to_path_buf(), puts: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };
-        // Each file written when its bytes differ from what it holds: `known`,
-        // the bytes this memory knows it holds, else read from it; `differs`,
-        // known to differ, written without a look. The bytes written, for the
-        // line; none when it held them already.
-        let mut write = |target: PathBuf, text: Vec<u8>, known: Option<&[u8]>, differs: bool| -> Result<Option<usize>, String> {
-            let same = !differs
-                && match known {
-                    Some(known) => known == text.as_slice(),
-                    None => {
-                        #[cfg(test)]
-                        if target.as_path() != path {
-                            SEALED_COMPARED.with(|n| n.set(n.get() + 1));
-                        }
-                        crate::files::read(&target).is_ok_and(|old| old == text)
-                    }
-                };
-            if same {
-                return Ok(None);
-            }
-            let size = text.len();
-            // In the sealed store: written once, in place, at the commit.
-            if crate::files::is_sealed(&target) {
-                prepared.puts.push(Put::InPlace(target, text));
-                return Ok(Some(size));
-            }
-            let fail = |e: std::io::Error| format!("{}: {e}", target.display());
-            if let Some(parent) = target.parent() {
-                private_dirs(parent).map_err(fail)?;
-            }
-            let temporary = temporary(&target);
-            let written = (|| {
-                let mut file = new_private(&temporary)?;
-                #[cfg(test)]
-                if SAVE_CUT.with(|cut| cut.borrow().as_deref() == Some(target.as_path())) {
-                    file.write_all(&text[..text.len() / 2])?;
-                    return Err(std::io::Error::other("cut short (a test's)"));
-                }
-                file.write_all(&text)?;
-                file.sync_all()
-            })();
-            if let Err(e) = written {
-                let _ = crate::files::remove_file(&temporary);
-                return Err(fail(e));
-            }
-            slow_memory_write();
-            prepared.puts.push(Put::Renamed(temporary, target));
-            Ok(Some(size))
+        let mut prepared = SavePrepared { path: path.to_path_buf(), puts: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began, was: None };
+        let plan = if sealed_same {
+            files_part::Plan::Same
+        } else if intact {
+            files_part::plan(&self.sealed, was.as_ref(), Some(&parts))
+        } else {
+            files_part::Plan::Fold
         };
-        let mut sealed_written = None;
-        if !sealed_same {
-            #[cfg(test)]
-            SEALED_MADE.with(|n| n.set(n.get() + 1));
-            // Its hash known and moved since this process wrote the file (or
-            // the file gone): it differs, and is written without reading it
-            // whole to compare (tens of megabytes, decrypted on a sealed
-            // profile). Read from its files, the memory's hash says nothing
-            // of the file: compared, so that the same bytes are not written again.
-            sealed_written = write(sealed_path(path), serde_json::to_vec(&self.sealed).map_err(|e| e.to_string())?, None, self.sealed_digest.is_some())?;
+        match plan {
+            files_part::Plan::Same => {
+                // Said in `memory.json` too when it was not (a part taken from an older file's first base).
+                if let Some(was) = &was {
+                    self.files_at = Some(was.at.clone());
+                }
+                prepared.was = was.map(|was| files_part::Was { parts: Some(parts), ..was });
+            }
+            files_part::Plan::Line(line, delta) => {
+                let was = was.ok_or("a line of changes with nothing it continues")?;
+                // The first line after a fold writes the changes anew, with their head: whole or nothing.
+                let written = if was.at.n == 0 {
+                    let head = files_part::Head::new(&was.at.id, was.at.fold, "").text();
+                    let written = head.len() + line.len() + 2;
+                    prepared.puts.push(Put::Lines(changes, vec![head, line.clone()]));
+                    written
+                } else {
+                    prepared.puts.push(Put::Line(changes, line.clone()));
+                    line.len() + 1
+                };
+                prepared.saved.sealed = Some(line.len());
+                let mut after = was.after(delta, written as u64);
+                after.parts = Some(parts);
+                self.files_at = Some(after.at.clone());
+                prepared.was = Some(after);
+            }
+            files_part::Plan::Fold => {
+                #[cfg(test)]
+                SEALED_MADE.with(|n| n.set(n.get() + 1));
+                // The lineage goes on; a new one when nothing is known of the disk, so that no
+                // line left from before can ever apply to this base.
+                let (id, fold, from) = match &was {
+                    Some(was) => (was.at.id.clone(), was.at.fold + 1, ""),
+                    None => (files_part::new_id(), 1, if self.files_older { files_part::FROM_OLDER } else { "" }),
+                };
+                let head = files_part::Head::new(&id, fold, from);
+                let text = files_part::base_text(&head, &self.sealed)?;
+                let at = files_part::FilesAt { id, fold, n: 0 };
+                let mut after = files_part::was_of(&self.sealed, at.clone(), text.len() as u64, 0);
+                after.parts = Some(parts);
+                prepared.saved.sealed = Some(text.len());
+                prepared.saved.fold = Some(fold);
+                put_whole(&mut prepared, base, text.into_bytes())?;
+                // The older single file, for good, after the base and before `memory.json`: an
+                // older Sioul then finds none and joins again; it never reads a stale one.
+                if older.present() {
+                    prepared.puts.push(Put::Purge(older));
+                }
+                self.files_at = Some(at);
+                self.files_older = false;
+                prepared.was = Some(after);
+            }
         }
         let text = serde_json::to_vec(&*self).map_err(|e| e.to_string())?;
-        let memory_written = write(path.to_path_buf(), text.clone(), (!self.saved.is_empty()).then_some(self.saved.as_slice()), false)?;
-        prepared.saved.sealed = sealed_written;
-        prepared.saved.memory = memory_written;
+        // `memory.json` written when its bytes differ from what it holds: the bytes this memory
+        // knows it holds, else read from it.
+        let same = if self.saved.is_empty() { crate::files::read(path).is_ok_and(|old| old == text) } else { self.saved == text };
+        if !same {
+            prepared.saved.memory = Some(text.len());
+            put_whole(&mut prepared, path.to_path_buf(), text.clone())?;
+        }
         prepared.saved.moved = moved;
         self.saved = text;
         self.sealed_digest = Some(digest);
@@ -6058,14 +6167,16 @@ impl Memory {
     }
 
     /// Kept in this process once saved, for the next exchange or send to take
-    /// rather than read both files again (`Kept`).
+    /// rather than read its files again (`Kept`), with what it knows of its
+    /// files' part on the disk (`files_was`).
     fn keep(mut self, path: &Path) {
         let text = std::mem::take(&mut self.saved);
         if text.is_empty() {
             return;
         }
         // The stamps the save left, under its lock: a file written since by
-        // another process is not this memory's. A memory not saved is not kept.
+        // another process is not this memory's. A memory not saved (or whose
+        // commit failed) is not kept.
         let Some((own, sealed)) = self.written.take() else { return };
         if let Ok(mut mine) = MINE.lock() {
             mine.insert(path.to_path_buf(), (sealed, self.computer.clone(), self.sealed.mine.iter().map(|(name, (_, size))| (name.clone(), *size)).collect()));
@@ -6083,14 +6194,17 @@ impl Memory {
     }
 
     /// The memory kept in this process (`keep`), taken, when it is this
-    /// computer's and both its files are still as it wrote them: `memory.json`
-    /// the same bytes, `files.json` the same file (its inode, size and time).
+    /// computer's and its files are still as it wrote them: `memory.json` the
+    /// same bytes, its files' part the same files (`files_part::stamps`: no
+    /// `files.json`, the same base, the same changes; in the sealed store a
+    /// file of lines' size moves at each line, so two lines in one millisecond
+    /// are told apart). Another process wrote since: read again, whole.
     fn kept(path: &Path, computer: &str) -> Option<Memory> {
         if !keeping() {
             return None;
         }
         let kept = KEPT.lock().ok()?.remove(path)?;
-        let same = kept.memory.computer == computer && kept.own.is_some() && kept.sealed.is_some() && stamp_at(path) == kept.own && stamp_at(&sealed_path(path)) == kept.sealed && crate::files::read(path).is_ok_and(|text| text == kept.text);
+        let same = kept.memory.computer == computer && kept.own.is_some() && kept.sealed[1].is_some() && memory_stamps(path) == (kept.own, kept.sealed) && crate::files::read(path).is_ok_and(|text| text == kept.text);
         // `memory.json`'s bytes, as on the disk: the next save compares with them rather than reading it.
         same.then(|| Memory { saved: kept.text, ..kept.memory })
     }
@@ -6102,7 +6216,9 @@ impl Memory {
     }
 }
 
-/// Where what this computer remembers of files sealed apart is kept: `files.json`, beside its memory.
+/// Where an older Sioul kept what this computer remembers of files sealed
+/// apart, beside its memory: `files.json`, read when it is there, then taken
+/// out by the first save (`share_files.rs`); never written by this Sioul.
 fn sealed_path(memory: &Path) -> PathBuf {
     memory.with_file_name("files.json")
 }
@@ -6129,16 +6245,17 @@ fn stamp_at(path: &Path) -> Option<FileStamp> {
 }
 
 /// The memory as the last exchange in this process saved it (`Memory::keep`),
-/// with `memory.json` as written and both files' stamps: the next exchange,
-/// or a send asking what this device sealed (`own_sealed`), takes it while
-/// neither file changed, rather than reading them again. A phone's background
-/// service exchanges every few minutes, and its `files.json` holds tens of
-/// thousands of entries (the texts' lines): megabytes read at each.
+/// with `memory.json` as written and its files' stamps (`MemoryStamps`): the
+/// next exchange, or a send asking what this device sealed (`own_sealed`),
+/// takes it while none of its files changed, rather than reading them again.
+/// A phone's background service exchanges every few minutes, and its files'
+/// part holds tens of thousands of entries (the texts' lines): megabytes read
+/// at each.
 struct Kept {
     memory: Memory,
     text: Vec<u8>,
     own: Option<FileStamp>,
-    sealed: Option<FileStamp>,
+    sealed: files_part::PartStamps,
 }
 
 #[cfg(test)]
@@ -6146,16 +6263,25 @@ thread_local! {
     /// Tests only: how long each file of the memory written takes more on
     /// this thread, as the antivirus' read at its close on Windows. Never in a build.
     pub(crate) static SLOW_MEMORY_WRITE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
-    /// Tests only: how many times this thread's saves made `files.json`'s bytes anew (`prepare_save`).
+    /// Tests only: how many times this thread's saves made a base of the files' part anew (a fold, `prepare_save`).
     pub(crate) static SEALED_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// Tests only: how many times this thread's saves read `files.json` to compare it (`prepare_save`).
-    pub(crate) static SEALED_COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Tests only: what this thread's last save of the memory wrote (`SavePrepared::commit`).
     pub(crate) static LAST_SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
-    /// Tests only: this thread's saves stop at this file, as a power cut
-    /// would: in clear, half its bytes written beside it, never renamed; in
-    /// the sealed store, before the store's write, which is whole or nothing.
+    /// Tests only: this thread's saves stop at this file, before it is put
+    /// in place, as a power cut would: a whole file in clear, half its bytes
+    /// written beside it, never renamed; a line of changes in clear, half of
+    /// it appended without its end; in the sealed store, and for the changes
+    /// written anew or the older file taken out, before the write, which is
+    /// whole or nothing.
     pub(crate) static SAVE_CUT: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    /// Tests only: this thread's saves stop right after this file is put in place.
+    pub(crate) static SAVE_CUT_AFTER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tests only: whether this thread's save stops at `target` (`SAVE_CUT`, before; `SAVE_CUT_AFTER`, after).
+#[cfg(test)]
+fn save_cut(cut: &'static std::thread::LocalKey<std::cell::RefCell<Option<PathBuf>>>, target: &Path) -> bool {
+    cut.with(|cut| cut.borrow().as_deref() == Some(target))
 }
 
 fn slow_memory_write() {
@@ -6163,10 +6289,11 @@ fn slow_memory_write() {
     std::thread::sleep(SLOW_MEMORY_WRITE.with(std::cell::Cell::get));
 }
 
-/// The memory's files to put in place (`Memory::prepare_save`), `files.json`
-/// first: in clear, written ahead, hidden, synced and closed, each beside the
-/// file it replaces, taken away unless put in place; in the sealed store,
-/// their bytes, written at the commit.
+/// The memory's files to put in place (`Memory::prepare_save`), its files'
+/// part first, `memory.json` last: a whole file in clear written ahead,
+/// hidden, synced and closed, beside the file it replaces, taken away unless
+/// put in place; in the sealed store, its bytes, written at the commit; a
+/// line of changes, written at the commit.
 struct SavePrepared {
     /// `memory.json`'s path.
     path: PathBuf,
@@ -6175,6 +6302,9 @@ struct SavePrepared {
     saved: Saved,
     /// When the save began (`Memory::prepare_save`).
     began: std::time::Instant,
+    /// The files' part as it is on the disk once this save is put in place:
+    /// the memory's `files_was` once the commit succeeded, never before.
+    was: Option<files_part::Was>,
 }
 
 /// One file of the memory, ready to be put in place.
@@ -6183,25 +6313,80 @@ enum Put {
     Renamed(PathBuf, PathBuf),
     /// In the sealed store: the file, and its bytes, written once in place.
     InPlace(PathBuf, Vec<u8>),
+    /// One line added to the files' part's changes (`files::append_lines`), flushed.
+    Line(PathBuf, String),
+    /// The changes written anew with these lines, their head first, whole or
+    /// nothing (`files::rewrite_lines`): the first line after a fold.
+    Lines(PathBuf, Vec<String>),
+    /// An older Sioul's `files.json` taken out for good (`files::purge`):
+    /// in the sealed store, every earlier version of it too. Not there is no
+    /// failure; any other failure fails the save, `memory.json` unwritten.
+    Purge(PathBuf),
+}
+
+/// What a commit that succeeded left (`SavePrepared::commit`, `Memory::committed`).
+struct Committed {
+    /// The memory's files' stamps, taken under the lock the commit was made under.
+    stamps: MemoryStamps,
+    /// The files' part as it is on the disk now.
+    was: Option<files_part::Was>,
+}
+
+/// A whole file of the memory made ready to put in place (`SavePrepared`):
+/// in the sealed store, its bytes held, written once in place at the commit;
+/// in clear, written ahead beside it under a hidden name, synced and closed,
+/// renamed over it at the commit.
+fn put_whole(prepared: &mut SavePrepared, target: PathBuf, text: Vec<u8>) -> Result<(), String> {
+    if crate::files::is_sealed(&target) {
+        prepared.puts.push(Put::InPlace(target, text));
+        return Ok(());
+    }
+    let fail = |e: std::io::Error| format!("{}: {e}", target.display());
+    if let Some(parent) = target.parent() {
+        private_dirs(parent).map_err(fail)?;
+    }
+    let temporary = temporary(&target);
+    let written = (|| {
+        let mut file = new_private(&temporary)?;
+        #[cfg(test)]
+        if save_cut(&SAVE_CUT, &target) {
+            file.write_all(&text[..text.len() / 2])?;
+            return Err(std::io::Error::other("cut short (a test's)"));
+        }
+        file.write_all(&text)?;
+        file.sync_all()
+    })();
+    if let Err(e) = written {
+        let _ = crate::files::remove_file(&temporary);
+        return Err(fail(e));
+    }
+    slow_memory_write();
+    prepared.puts.push(Put::Renamed(temporary, target));
+    Ok(())
 }
 
 impl SavePrepared {
-    /// Each put in place, `files.json` first: in clear by a rename alone, in
-    /// the sealed store by its one write; both files' stamps then
-    /// (`memory.json`'s, `files.json`'s), taken under the lock the commit is
-    /// made under (`Memory::written`). Said in the log, each save, as counts
-    /// (`Saved::line`): on a phone in logcat.
+    /// Each put in place, the files' part first: a whole file in clear by a
+    /// rename alone, in the sealed store by its one write; a line appended
+    /// and flushed; the changes written anew whole or nothing; the older
+    /// `files.json` taken out; `memory.json` last. Then the memory's stamps
+    /// (`MemoryStamps`), taken under the lock the commit is made under
+    /// (`Memory::written`), and the files' part as the disk now holds it.
+    /// Said in the log, each save, as counts (`Saved::line`): on a phone in
+    /// logcat.
     ///
-    /// Cut short, the old memory stays whole: a rename replaces a file whole;
-    /// the store writes a file whole or not at all, its new content sealed
-    /// under a generation of its own beside the current one, then made
-    /// current by one line of its folder's journal, so that a crash before
-    /// that line leaves the old content current and whole (sioul-core's
-    /// `sealed::tests`, a power cut at every step). Cut between the two
-    /// files, `files.json` is the newer one: the journal of what came
-    /// (`share_journal.rs`) covers it, as before
-    /// (`save_tests::a_save_cut_short_leaves_the_old_memory_whole`).
-    fn commit(mut self) -> Result<(Option<FileStamp>, Option<FileStamp>), String> {
+    /// Cut short, the memory reads as the old one or the new one, never a
+    /// mix: a rename replaces a file whole; the store writes a file whole or
+    /// not at all, its new content sealed under a generation of its own
+    /// beside the current one, then made current by one line of its folder's
+    /// journal (sioul-core's `sealed::tests`, a power cut at every step); a
+    /// line is one sealed message in the store, and in clear a line without
+    /// its end is no line. Cut between the files' part and `memory.json`, the
+    /// files' part is ahead of it, which is taken (`files_part::taken`): the
+    /// journal of what came (`share_journal.rs`) covers it, as before. A
+    /// files' part behind `memory.json` is never taken: it is lost, and the
+    /// stores join again.
+    fn commit(mut self) -> Result<Committed, String> {
         let mut puts = std::mem::take(&mut self.puts).into_iter();
         while let Some(put) = puts.next() {
             let (done, target) = match put {
@@ -6214,13 +6399,48 @@ impl SavePrepared {
                 }
                 Put::InPlace(target, bytes) => {
                     #[cfg(test)]
-                    let cut = SAVE_CUT.with(|cut| cut.borrow().as_deref() == Some(target.as_path()));
+                    let cut = save_cut(&SAVE_CUT, &target);
                     #[cfg(not(test))]
                     let cut = false;
                     let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::write_whole(&target, &temporary(&target), &bytes) };
                     (done, target)
                 }
+                Put::Line(target, line) => {
+                    #[cfg(test)]
+                    let cut = save_cut(&SAVE_CUT, &target);
+                    #[cfg(not(test))]
+                    let cut = false;
+                    #[cfg(test)]
+                    if cut && !crate::files::is_sealed(&target) {
+                        // In clear, a line cut while it is written: half of it, without its end.
+                        let _ = crate::files::OpenOptions::new().append(true).open(&target).and_then(|mut file| file.write_all(&line.as_bytes()[..line.len() / 2]));
+                    }
+                    let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::append_lines(&target, &[line.as_str()]) };
+                    (done, target)
+                }
+                Put::Lines(target, lines) => {
+                    #[cfg(test)]
+                    let cut = save_cut(&SAVE_CUT, &target);
+                    #[cfg(not(test))]
+                    let cut = false;
+                    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+                    let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::rewrite_lines(&target, &temporary(&target), &lines) };
+                    (done, target)
+                }
+                Put::Purge(target) => {
+                    #[cfg(test)]
+                    let cut = save_cut(&SAVE_CUT, &target);
+                    #[cfg(not(test))]
+                    let cut = false;
+                    let done = match if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::purge(&target) } {
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                        done => done,
+                    };
+                    (done, target)
+                }
             };
+            #[cfg(test)]
+            let done = done.and_then(|()| if save_cut(&SAVE_CUT_AFTER, &target) { Err(std::io::Error::other("cut short after it (a test's)")) } else { Ok(()) });
             if let Err(e) = done {
                 // Those not put in place yet, taken away (`Drop`).
                 self.puts = puts.collect();
@@ -6230,7 +6450,7 @@ impl SavePrepared {
         eprintln!("{}", self.saved.line(self.began.elapsed()));
         #[cfg(test)]
         LAST_SAVED.with(|last| *last.borrow_mut() = Some(self.saved.clone()));
-        Ok((stamp_at(&self.path), stamp_at(&sealed_path(&self.path))))
+        Ok(Committed { stamps: memory_stamps(&self.path), was: self.was.take() })
     }
 }
 
@@ -6274,6 +6494,48 @@ pub fn set_keeping(on: bool) {
     }
 }
 
+/// The memory's own files beside `memory.json`, `memory.json` last: an older
+/// Sioul's `files.json`, the files' part's base and changes, the journal of
+/// what an exchange wrote, the memory itself. Sharing stopped here removes
+/// them all, so that starting again reads the others first, as the first time.
+pub fn memory_files(memory: &Path) -> [PathBuf; 5] {
+    [sealed_path(memory), files_part::base_path(memory), files_part::changes_path(memory), journal::journal_path(memory), memory.to_path_buf()]
+}
+
+/// Tests only: the files' part beside `memory` as the sharing reads it
+/// (`memory.json` first, then `files.json`, or the base and its changes),
+/// for the computer `memory.json` names. Panics when it does not read.
+#[cfg(test)]
+pub(crate) fn read_files_part(memory: &Path) -> Sealed {
+    let computer = crate::files::read(memory).ok().and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok()).and_then(|value| value.get("computer").and_then(serde_json::Value::as_str).map(str::to_string)).expect("a memory.json that names its computer");
+    match files_part::read(memory, &computer, &files_part::said_by(memory, &computer)) {
+        files_part::Read::Older(sealed) | files_part::Read::Taken(sealed, _) => sealed,
+        files_part::Read::Lost(why) => panic!("the files' part is lost: {why}"),
+        files_part::Read::None => panic!("no files' part"),
+    }
+}
+
+/// Tests only: the files' part beside `memory` as JSON (`read_files_part`),
+/// to change as an older Sioul might have left it (`put_files_part_as_older`).
+#[cfg(test)]
+pub(crate) fn files_part_json(memory: &Path) -> serde_json::Value {
+    serde_json::to_value(read_files_part(memory)).unwrap()
+}
+
+/// Tests only: `part` written as an older Sioul's `files.json` beside
+/// `memory`, which the next read takes over the base and its changes.
+#[cfg(test)]
+pub(crate) fn put_files_part_as_older(memory: &Path, part: &serde_json::Value) {
+    crate::files::write(sealed_path(memory), serde_json::to_vec(part).unwrap()).unwrap();
+}
+
+/// Tests only: the files' part beside `memory` taken away (`files.json`, the
+/// base, its changes), as when it is lost: whether anything was there.
+#[cfg(test)]
+pub(crate) fn lose_files_part(memory: &Path) -> bool {
+    [sealed_path(memory), files_part::base_path(memory), files_part::changes_path(memory)].iter().fold(false, |any, file| crate::files::remove_file(file).is_ok() || any)
+}
+
 /// Sharing stopped here (`memory`, the memory's path; `stores`, what it
 /// shared): what this process held of it is let go, whether or not it keeps
 /// the memory between exchanges. The memory kept (`KEPT`), what this device
@@ -6315,9 +6577,10 @@ fn keeping() -> bool {
 }
 
 /// What this device sealed in the folder (`Sealed::mine`, by name, the size
-/// sealed), as `files.json` said it when last written or read in this process
-/// (its stamp, and whose it is): what each send asks first (`own_sealed`), a few names.
-type Mine = BTreeMap<PathBuf, (Option<FileStamp>, String, BTreeMap<String, u64>)>;
+/// sealed), as its files' part said it when last written or read in this
+/// process (its files' stamps, `files_part::stamps`, and whose it is): what
+/// each send asks first (`own_sealed`), a few names.
+type Mine = BTreeMap<PathBuf, (files_part::PartStamps, String, BTreeMap<String, u64>)>;
 static MINE: std::sync::Mutex<Mine> = std::sync::Mutex::new(BTreeMap::new());
 
 /// One line of a computer's file: its number in the round, its clock, the sealed change.
@@ -10686,7 +10949,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 (path, stamp)
             })
             .collect();
-        let quiet = Quiet { standing, at: now_ms, until, own: (stamp_at(sharing.memory), stamp_at(&sealed_path(sharing.memory))), round, own_size, wrote: outcome.wrote, pending: outcome.pending, watched };
+        let quiet = Quiet { standing, at: now_ms, until, own: memory_stamps(sharing.memory), round, own_size, wrote: outcome.wrote, pending: outcome.pending, watched };
         if let Ok(mut all) = QUIET.lock() {
             all.insert(sharing.memory.to_path_buf(), quiet);
         }
@@ -10807,7 +11070,7 @@ struct Quiet {
     standing: Standing,
     at: i64,
     until: i64,
-    own: (Option<FileStamp>, Option<FileStamp>),
+    own: MemoryStamps,
     round: u32,
     own_size: u64,
     wrote: Option<(u32, u64)>,
@@ -10835,7 +11098,7 @@ fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Opt
     let own_size = crate::files::metadata(round_file(sharing.folder, sharing.computer, quiet.round)).map_or(0, |m| m.len());
     let still = quiet.standing == *standing
         && (quiet.at..quiet.until).contains(&now_ms)
-        && (stamp_at(sharing.memory), stamp_at(&sealed_path(sharing.memory))) == quiet.own
+        && memory_stamps(sharing.memory) == quiet.own
         && own_size == quiet.own_size
         && quiet.watched.iter().all(|(path, stamp)| stamp_at(path) == *stamp);
     if !still {
@@ -12109,29 +12372,24 @@ fn full_round_after(sharing: &Sharing, memory: &mut Memory) -> u64 {
 /// The sealed files this computer put in the folder (`blobs/<name>`), by
 /// name, and the size it sealed each at: what it sends to the server itself
 /// beside the sync app (`remote::send`), whole, and nothing else of `blobs/`.
-/// Asked before each send: as this process last wrote or read `files.json`
-/// while it is still that file (`MINE`), else from that part of the file
-/// alone, the rest passed over, never built (on a phone, tens of thousands
-/// of the texts' entries).
+/// Asked before each send: as this process last wrote or read its files'
+/// part while its files are still those (`MINE`), else from that field of
+/// the files' part alone, the rest passed over, never built (on a phone, tens
+/// of thousands of the texts' entries), with no lock held
+/// (`files_part::read_small`). Lost, or not this computer's: none, so that no
+/// sealed file of this device's is sent until its next save.
 pub fn own_sealed(memory: &Path, computer: &str) -> BTreeMap<String, u64> {
-    let path = sealed_path(memory);
-    let stamp = stamp_at(&path);
-    if let Some((whose, mine)) = MINE.lock().ok().and_then(|all| all.get(memory).filter(|(was, _, _)| stamp.is_some() && *was == stamp).map(|(_, whose, mine)| (whose.clone(), mine.clone()))) {
+    let stamps = files_part::stamps(memory);
+    let there = stamps[0].is_some() || stamps[1].is_some();
+    if there && let Some((whose, mine)) = MINE.lock().ok().and_then(|all| all.get(memory).filter(|(was, _, _)| *was == stamps).map(|(_, whose, mine)| (whose.clone(), mine.clone()))) {
         return if whose == computer { mine } else { BTreeMap::new() };
     }
-    #[derive(Deserialize)]
-    struct Part {
-        #[serde(default)]
-        computer: String,
-        #[serde(default)]
-        mine: BTreeMap<String, (i64, u64)>,
-    }
-    let Some(read) = crate::files::read(&path).ok().and_then(|bytes| serde_json::from_slice::<Part>(&bytes).ok()) else { return BTreeMap::new() };
+    let Some(read) = files_part::read_small(memory, computer) else { return BTreeMap::new() };
     let mine: BTreeMap<String, u64> = read.mine.into_iter().map(|(name, (_, size))| (name, size)).collect();
     if let Ok(mut all) = MINE.lock() {
-        all.insert(memory.to_path_buf(), (stamp, read.computer.clone(), mine.clone()));
+        all.insert(memory.to_path_buf(), (stamps, computer.to_string(), mine.clone()));
     }
-    if read.computer == computer { mine } else { BTreeMap::new() }
+    mine
 }
 
 /// How far this computer wrote its records: its round and the number of the
@@ -13737,7 +13995,7 @@ pub fn remove_device_files(folder: &Path, key: &[u8; 32], memory: &Path, compute
     // meanwhile, all of it is done again outside the lock, a few times, then said busy.
     let mut tries = 0;
     let (files, going, state) = loop {
-        let read_from = (stamp_at(memory), stamp_at(&sealed_path(memory)));
+        let read_from = memory_stamps(memory);
         let mut state = Memory::load_all(memory, computer);
         let planned = plan_removal(&sharing, stores, &state, device, now_ms);
         let small_seen = small_seen();
@@ -13761,8 +14019,12 @@ pub fn remove_device_files(folder: &Path, key: &[u8; 32], memory: &Path, compute
         *floor = (*floor).max(files.last_round);
         let prepared = state.prepare_save(memory)?;
         let running = exchange_lock(memory, true)?;
-        if (stamp_at(memory), stamp_at(&sealed_path(memory))) == read_from {
-            state.written = Some(prepared.commit()?);
+        // Its files as the plan read them (`memory.json`, and the three of its files' part): the
+        // files' part this save continues is the one on the disk. A commit that fails returns
+        // here, and its memory is never kept (`Memory::committed`).
+        if memory_stamps(memory) == read_from {
+            let committed = prepared.commit()?;
+            state.committed(committed);
             drop(running);
             break (files, going, state);
         }
@@ -13793,18 +14055,12 @@ pub fn remove_device_files(folder: &Path, key: &[u8; 32], memory: &Path, compute
 /// Sioul keeping the folder itself: the sealed files its copy keeps though
 /// the server may no longer list them (`Sealed::needed`), by name, as the
 /// last exchange said them; for the pull, which has no key and lets go of
-/// the others (`remote`). None when the memory is not this computer's, or
-/// does not say it yet (an older Sioul's, before this one's first
-/// exchange): then nothing is let go.
+/// the others (`remote`). Read with no lock held (`files_part::read_small`,
+/// `memory.json` first). None when the memory is not this computer's, does
+/// not say it yet (an older Sioul's, before this one's first exchange), or
+/// its files' part is lost: then nothing is let go.
 pub fn needed_sealed(memory: &Path, computer: &str) -> Option<BTreeSet<String>> {
-    #[derive(Deserialize)]
-    struct Part {
-        #[serde(default)]
-        computer: String,
-        #[serde(default)]
-        needed: Option<BTreeSet<String>>,
-    }
-    crate::files::read(sealed_path(memory)).ok().and_then(|bytes| serde_json::from_slice::<Part>(&bytes).ok()).filter(|part| part.computer == computer).and_then(|part| part.needed)
+    files_part::read_small(memory, computer).and_then(|small| small.needed)
 }
 
 /// The devices whose files you removed here (`remove_device_files`), and
@@ -14043,7 +14299,7 @@ mod tests {
         MINE.lock().unwrap().remove(&memory);
         let _ = Memory::read_all(&memory, "desk");
         let known = MINE.lock().unwrap().get(&memory).cloned().expect("kept as read");
-        assert_eq!(known.0, stamp_at(&sealed_path(&memory)), "with the file's stamp");
+        assert_eq!(known.0, files_part::stamps(&memory), "with the files' stamps");
         assert_eq!(own_sealed(&memory, "desk"), [("0a".repeat(32), 42)].into_iter().collect());
         // Another device's memory: nothing of it said as this one's.
         MINE.lock().unwrap().remove(&memory);
@@ -16733,10 +16989,11 @@ mod tests {
         desk.exchange_with(&folder, &key, NOW, &dn, &["notes"]);
         let memory = std::fs::read_to_string(&desk.memory).unwrap();
         assert!(!memory.contains("files/notes/note-") && memory.contains("health-state"), "{memory}");
-        assert!(std::fs::read_to_string(sealed_path(&desk.memory)).unwrap().contains("files/notes/note-7.md"));
+        assert!(read_files_part(&desk.memory).entries.keys().any(|key| key.contains("files/notes/note-7.md")));
+        assert!(std::fs::read_to_string(files_part::base_path(&desk.memory)).unwrap().contains("files/notes/note-7.md"), "in its base");
         assert!(written(&desk.memory, &desk.id).is_some_and(|(_, n)| n > 50));
         // Its own file lost: notes and papers join again, nothing goes out as new, nothing copied beside.
-        std::fs::remove_file(sealed_path(&desk.memory)).unwrap();
+        assert!(lose_files_part(&desk.memory));
         let outcome = desk.exchange_with(&folder, &key, NOW + MINUTE, &dn, &["notes"]);
         assert_eq!(outcome.sent, 0, "{outcome:?}");
         assert_eq!(files_in(&dn).len(), 50);
@@ -17059,8 +17316,8 @@ mod tests {
             list_files(share, share, &[], &mut kept);
             assert!(kept.iter().all(|(name, _)| !name.contains("calls")), "{kept:?}");
         }
-        // files.json lost: the calls' stores join again, and nothing goes out again as new.
-        std::fs::remove_file(sealed_path(&desk.memory)).unwrap();
+        // The files' part lost: the calls' stores join again, and nothing goes out again as new.
+        assert!(lose_files_part(&desk.memory));
         let again = desk.exchange(&folder, &key, NOW + 5 * MINUTE);
         assert_eq!(again.sent, 0, "{again:?}");
         assert_eq!(calls::read_logs(&calls_of(&desk), NOW + 5 * MINUTE).len(), 1);
@@ -17298,8 +17555,8 @@ mod tests {
             list_files(share, share, &[], &mut kept);
             assert!(kept.iter().all(|(name, _)| !name.contains("phone-messages")), "{kept:?}");
         }
-        // files.json lost: nothing goes out again as new.
-        std::fs::remove_file(sealed_path(&desk.memory)).unwrap();
+        // The files' part lost: nothing goes out again as new.
+        assert!(lose_files_part(&desk.memory));
         let again = desk.exchange_with(&folder, &key, NOW + 5 * MINUTE, &notes, &on);
         assert_eq!(again.sent, 0, "{again:?}");
         let _ = std::fs::remove_dir_all(&base);
@@ -17362,8 +17619,8 @@ mod tests {
             }
         }
         assert!(seal.open(std::fs::read_to_string(calls::own_file(&messages_of(&phone), replies::ASK, &desk.id)).unwrap().lines().next().unwrap()).is_some());
-        // The phone's files.json lost: the request read again, decided once.
-        std::fs::remove_file(sealed_path(&phone.memory)).unwrap();
+        // The phone's files' part lost: the request read again, decided once.
+        assert!(lose_files_part(&phone.memory));
         phone.exchange_with(&folder, &key, NOW + 5 * MINUTE, &notes, &on);
         assert_eq!(decide(NOW + 5 * MINUTE), [replies::Verdict::Decided]);
         let _ = std::fs::remove_dir_all(&base);
@@ -17572,8 +17829,8 @@ mod tests {
             let small = Memory::load(&c.memory, &c.id);
             assert!(small.entries.keys().chain(small.files.keys()).all(|k| !calls_store(k)), "memory.json stays small");
         }
-        // The phone's files.json lost: the request read again, never sent again.
-        std::fs::remove_file(sealed_path(&phone.memory)).unwrap();
+        // The phone's files' part lost: the request read again, never sent again.
+        assert!(lose_files_part(&phone.memory));
         phone.exchange_with(&folder, &key, NOW + 4 * MINUTE, &notes, &on);
         assert!(phone_step(&phone, &ledger, &seal, NOW + 4 * MINUTE).is_empty());
         let _ = std::fs::remove_dir_all(&base);
@@ -17672,17 +17929,17 @@ mod tests {
         desk.exchange_with(&folder, &key, NOW + MINUTE, &notes, &on);
         desk.exchange_with(&folder, &key, NOW + 2 * MINUTE, &notes, &on);
         assert!(!Memory::load_all(&desk.memory, &desk.id).sealed.mine.is_empty(), "the desk sealed its table");
-        let sealed = sealed_path(&desk.memory);
+        let (sealed, changes) = (files_part::base_path(&desk.memory), files_part::changes_path(&desk.memory));
         let (size, memory_size) = (std::fs::metadata(&sealed).unwrap().len(), std::fs::metadata(&desk.memory).unwrap().len());
-        let stamp = |p: &Path| std::fs::metadata(p).unwrap().modified().unwrap();
-        let before = stamp(&sealed);
+        let stamp = |p: &Path| std::fs::metadata(p).ok().and_then(|m| m.modified().ok());
+        let before = (stamp(&sealed), stamp(&changes));
         std::thread::sleep(std::time::Duration::from_millis(20));
         // Half an hour without a change: the sealed files looked for, the history tidied, nothing of it written.
         for minute in 3..33 {
             desk.exchange_with(&folder, &key, NOW + minute * MINUTE, &notes, &on);
         }
-        eprintln!("ten thousand texts: files.json {size} bytes, memory.json {memory_size} bytes; the phone's log {} bytes", std::fs::metadata(&own).unwrap().len());
-        assert_eq!(stamp(&sealed), before, "files.json rewritten by idle exchanges");
+        eprintln!("ten thousand texts: the files' part's base {size} bytes, memory.json {memory_size} bytes; the phone's log {} bytes", std::fs::metadata(&own).unwrap().len());
+        assert_eq!((stamp(&sealed), stamp(&changes)), before, "the files' part written by idle exchanges");
         assert!(std::fs::metadata(&desk.memory).unwrap().len() < 64 << 10, "memory.json stays small");
         assert!(size < 2 * std::fs::metadata(&own).unwrap().len(), "the texts' lines not kept twice: {size}");
         let _ = std::fs::remove_dir_all(&base);

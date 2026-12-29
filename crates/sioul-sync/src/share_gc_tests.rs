@@ -379,13 +379,12 @@ fn contents_made_fresh_elsewhere_before_their_take_out_leave_once_every_device_r
     // Sealed here ten days ago (`Sealed::stamped`); a made fresh by the laptop six days ago, b now.
     let (now, day) = (std::time::SystemTime::now(), std::time::Duration::from_secs(86_400));
     let ten_days_ago = (now - 10 * day).duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
-    let files = desk.memory.with_file_name("files.json");
-    let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&files).unwrap()).unwrap();
+    let mut said = files_part_json(&desk.memory);
     assert!(said.get("stamped").is_some_and(|s| s.get(&a).is_some() && s.get(&b).is_some()), "this Sioul says when it wrote its own");
     for name in [&a, &b] {
         said["stamped"][name.as_str()] = serde_json::json!(ten_days_ago);
     }
-    std::fs::write(&files, serde_json::to_vec(&said).unwrap()).unwrap();
+    put_files_part_as_older(&desk.memory, &said);
     let dated = |name: &str, when: std::time::SystemTime| std::fs::File::options().write(true).open(folder.join("blobs").join(name)).unwrap().set_modified(when).unwrap();
     dated(&a, now - 6 * day);
     dated(&b, now);
@@ -918,12 +917,11 @@ fn put_back_keeps_its_care_and_dates_an_older_bulk_by_its_records() {
     std::fs::remove_dir_all(dn.join("trip")).unwrap();
     with_notes(&desk, &folder, &key, NOW + MINUTE, &dn);
     // As a Sioul up to 17 October 2026 left it: no date kept of the files held.
-    let sealed_path = desk.memory.with_file_name("files.json");
-    let mut files: serde_json::Value = serde_json::from_slice(&std::fs::read(&sealed_path).unwrap()).unwrap();
+    let mut files = files_part_json(&desk.memory);
     if let Some(stats) = files["files"].as_object_mut() {
         stats.retain(|name, _| !name.starts_with("files/notes/trip/"));
     }
-    std::fs::write(&sealed_path, serde_json::to_vec(&files).unwrap()).unwrap();
+    put_files_part_as_older(&desk.memory, &files);
     let stores = stores_with(&desk, &dn, false);
     // No room: nothing written, said.
     crate::disk::ROOM.with(|room| room.set(Some(0)));
@@ -1958,7 +1956,7 @@ fn a_crash_s_memory_written_ahead_is_swept_once_an_hour_old() {
     let dn = base.join("desk-notes");
     put(&dn, "today.md", b"# Today\n");
     with_notes(&desk, &folder, &key, NOW, &dn);
-    let (old, sealed_old, fresh) = (temporary(&desk.memory), temporary(&sealed_path(&desk.memory)), temporary(&desk.memory));
+    let (old, sealed_old, fresh) = (temporary(&desk.memory), temporary(&files_part::base_path(&desk.memory)), temporary(&desk.memory));
     for path in [&old, &sealed_old, &fresh] {
         std::fs::write(path, vec![b'{'; 64 * 1024]).unwrap();
     }
@@ -1968,7 +1966,7 @@ fn a_crash_s_memory_written_ahead_is_swept_once_an_hour_old() {
     with_notes(&desk, &folder, &key, NOW + MINUTE, &dn);
     assert!(!old.exists() && !sealed_old.exists(), "an hour old: the next exchange sweeps them");
     assert!(fresh.exists(), "a fresh one stays");
-    assert!(desk.memory.is_file() && sealed_path(&desk.memory).is_file(), "the memory itself stays");
+    assert!(desk.memory.is_file() && files_part::base_path(&desk.memory).is_file(), "the memory itself stays");
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -2437,10 +2435,9 @@ fn a_put_back_whose_record_comes_after_its_file_keeps_its_content() {
 #[test]
 fn a_put_back_dated_before_its_take_out_by_a_slow_clock_keeps_its_content() {
     put_back_on_an_edrive_phone("gc-edrive-skew", |desk, folder, a| {
-        let files = desk.memory.with_file_name("files.json");
-        let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&files).unwrap()).unwrap();
+        let mut said = files_part_json(&desk.memory);
         assert!(said.as_object_mut().unwrap().remove("stamped").is_some(), "this Sioul says when it wrote its own");
-        std::fs::write(&files, serde_json::to_vec(&said).unwrap()).unwrap();
+        put_files_part_as_older(&desk.memory, &said);
         let slow = std::time::SystemTime::now() - std::time::Duration::from_secs(180);
         std::fs::File::options().write(true).open(folder.join("blobs").join(a)).unwrap().set_modified(slow).unwrap();
     });
@@ -3412,8 +3409,8 @@ fn a_device_that_lost_its_memory_marks_its_own_never_take_outs_again() {
     let marked = |c: &Computer| Memory::load_all(&c.memory, &c.id).never_takes.contains("files/notes/archive/a.pdf#");
     assert!(marked(&desk));
     // Its memory lost: read again from the records, its own among them.
-    for name in ["memory.json", "files.json", "journal.jsonl"] {
-        let _ = std::fs::remove_file(desk.memory.with_file_name(name));
+    for file in memory_files(&desk.memory) {
+        let _ = std::fs::remove_file(file);
     }
     exchange_never(&desk, &folder, &key, NOW + 14 * MINUTE, &dn, &["archive"]);
     exchange_never(&desk, &folder, &key, NOW + 25 * MINUTE, &dn, &["archive"]);

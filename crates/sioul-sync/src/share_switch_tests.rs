@@ -132,7 +132,7 @@ fn a_memory_put_back_from_before_the_switch_never_doubles_a_line() {
     // A backup of the desk's memory, while it writes format 1.
     let backup = base.join("backup");
     std::fs::create_dir_all(&backup).unwrap();
-    for name in ["memory.json", "files.json"] {
+    for name in ["memory.json", "files.json", files_part::BASE, files_part::CHANGES] {
         let _ = std::fs::copy(desk.memory.with_file_name(name), backup.join(name));
     }
     assert!(writes(&desk) < 2);
@@ -146,8 +146,11 @@ fn a_memory_put_back_from_before_the_switch_never_doubles_a_line() {
     assert_eq!(count(&lines(&desk_notes), "Boulangerie"), 1);
     assert_eq!(count(&lines(&phone_notes), "Boulangerie"), 1);
     // The desk's memory put back.
-    for name in ["memory.json", "files.json"] {
-        let _ = std::fs::copy(backup.join(name), desk.memory.with_file_name(name));
+    // The whole copy: each of its files back, and those it did not hold taken away.
+    for name in ["memory.json", "files.json", files_part::BASE, files_part::CHANGES] {
+        if std::fs::copy(backup.join(name), desk.memory.with_file_name(name)).is_err() {
+            let _ = std::fs::remove_file(desk.memory.with_file_name(name));
+        }
     }
     let back = desk.exchange_notes(&folder, &key, now, &desk_notes);
     now += MINUTE;

@@ -101,3 +101,75 @@ fn a_sealed_device_and_one_in_clear_share_everything_and_lose_nothing() {
     assert!(plain_files(&out).iter().any(|f| f.starts_with("data/time/")), "{:?}", plain_files(&out));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The logical path of one of the memory's files in the store.
+fn share_file(name: &str) -> sioul_core::sealed::LogicalPath {
+    sioul_core::sealed::LogicalPath::new(&format!("state/share/{name}")).unwrap()
+}
+
+/// On a sealed profile, a save that changed something seals one line of the
+/// files' part and `memory.json`, and nothing else: the base is not written
+/// again (the store's count of writes in `state/share`, and the base's
+/// generation). Nothing of it lands in clear.
+#[test]
+fn a_sealed_profile_appends_one_sealed_line() {
+    let base = scratch("sealed-one-line");
+    let desk = Computer::new(&base, "desk");
+    std::fs::create_dir_all(base.join("desk").join("cache")).unwrap();
+    let store = Arc::new(Store::create(&Folders::under(&base.join("desk")), &RootKey::from_bytes([9; 32]), Options::default()).unwrap());
+    let _mounted = files::mount(store.clone());
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    memory.sealed.mine.insert("sealed-a".into(), (NOW, 1));
+    memory.save(&desk.memory).unwrap();
+    memory.sealed.mine.insert("sealed-b".into(), (NOW, 2));
+    memory.save(&desk.memory).unwrap();
+    let generation = store.stat(&share_file(files_part::BASE)).unwrap().expect("the base").generation;
+    let counts = sioul_core::sealed::Counts::default();
+    sioul_core::sealed::Counts::install(Some(counts.clone()));
+    memory.sealed.mine.insert("sealed-c".into(), (NOW, 3));
+    memory.save(&desk.memory).unwrap();
+    sioul_core::sealed::Counts::install(None);
+    assert_eq!(counts.writes_in("state/share"), 2, "one line appended and memory.json, no base");
+    assert_eq!(store.stat(&share_file(files_part::BASE)).unwrap().unwrap().generation, generation, "the base as it was");
+    let changes = store.stat(&share_file(files_part::CHANGES)).unwrap().expect("its changes");
+    assert_eq!(changes.kind, sioul_core::sealed::Kind::Lines, "sealed line by line");
+    assert_eq!(store.read_lines(&share_file(files_part::CHANGES)).unwrap().unwrap().lines.len(), 3, "its head and two lines");
+    assert!(plain_files(&base.join("desk")).iter().all(|file| !file.contains("files-") && !file.ends_with(".json")), "nothing of it in clear");
+    let back = Memory::read_all(&desk.memory, &desk.id);
+    assert!(["sealed-a", "sealed-b", "sealed-c"].iter().all(|name| back.sealed.mine.contains_key(*name)));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A profile in clear sealed between two saves (the move seals every file
+/// whole, the changes among them): its files' part reads as before, and the
+/// next line is appended to its changes, which become a file of lines.
+#[test]
+fn a_profile_sealed_between_two_saves_reads_its_changes_and_appends_to_them() {
+    let base = scratch("sealed-moved-part");
+    let desk = Computer::new(&base, "desk");
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    memory.save(&desk.memory).unwrap();
+    for name in ["sealed-a", "sealed-b"] {
+        memory.sealed.mine.insert(name.into(), (NOW, 1));
+        memory.save(&desk.memory).unwrap();
+    }
+    let before = serde_json::to_string(&read_files_part(&desk.memory)).unwrap();
+    // Sealed as the move does: each file whole, then gone from the clear folder.
+    std::fs::create_dir_all(base.join("desk").join("cache")).unwrap();
+    let store = Arc::new(Store::create(&Folders::under(&base.join("desk")), &RootKey::from_bytes([11; 32]), Options::default()).unwrap());
+    let share = desk.memory.parent().unwrap().to_path_buf();
+    for name in [files_part::BASE, files_part::CHANGES, "memory.json"] {
+        store.write(&share_file(name), &std::fs::read(share.join(name)).unwrap(), sioul_core::sealed::How::default()).unwrap();
+        std::fs::remove_file(share.join(name)).unwrap();
+    }
+    let _mounted = files::mount(store.clone());
+    assert_eq!(store.stat(&share_file(files_part::CHANGES)).unwrap().unwrap().kind, sioul_core::sealed::Kind::File, "written whole by the move");
+    assert_eq!(serde_json::to_string(&read_files_part(&desk.memory)).unwrap(), before, "read as before");
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    memory.sealed.mine.insert("sealed-c".into(), (NOW, 1));
+    memory.save(&desk.memory).unwrap();
+    assert_eq!(store.stat(&share_file(files_part::CHANGES)).unwrap().unwrap().kind, sioul_core::sealed::Kind::Lines, "a file of lines from then on");
+    let back = read_files_part(&desk.memory);
+    assert!(["sealed-a", "sealed-b", "sealed-c"].iter().all(|name| back.mine.contains_key(*name)));
+    let _ = std::fs::remove_dir_all(&base);
+}

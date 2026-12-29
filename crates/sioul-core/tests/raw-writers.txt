@@ -212,9 +212,7 @@ sioul-app/src/reviews.rs	mark_told	1	crate::files::write(told_path(), format!("w
 
 # sioul-app/src/share.rs: the sharing's memory and its copy of the server's folder, as you stop or start them: no item.
 sioul-app/src/share.rs	stop	1	crate::files::remove_dir_all(sioul_sync::remote::mirror_of(&memory))
-sioul-app/src/share.rs	stop	1	crate::files::remove_file(memory.with_file_name("files.json"))
-sioul-app/src/share.rs	stop	1	crate::files::remove_file(&memory)
-sioul-app/src/share.rs	stop	1	crate::files::remove_file(memory.with_file_name("journal.jsonl"))
+sioul-app/src/share.rs	stop	1	crate::files::remove_file(file)
 sioul-app/src/share.rs	begin_on_server	3	crate::files::remove_dir_all(&mirror)
 sioul-app/src/share.rs	begin_on_server	1	share::write_atomically(&mirror.join("seal.toml"), seal)
 
@@ -1112,7 +1110,9 @@ sioul-sync/src/notify.rs	what_shows_is_posted_again_on_a_server_started_anew	2	s
 sioul-sync/src/ocr.rs	text_of	2	crate::files::remove_dir_all(work)
 
 # sioul-sync/src/remote.rs: Sioul keeping the sharing folder itself: its copy of the server's folder and its state: no item.
-sioul-sync/src/remote.rs	write	1	crate::share::write_atomically(&state_path(memory), format!("# Sioul: the sharing folder fetched from its server too (docs/database.md). Never shared.\n{text}").as_bytes())
+sioul-sync/src/remote.rs	write_over	1	crate::share::write_atomically(&state_path(memory), format!("# Sioul: the sharing folder fetched from its server too (docs/database.md). Never shared.\n{text}").as_bytes())
+sioul-sync/src/remote.rs	write_over	1	crate::share::write_atomically(&times_path(memory), format!("# Sioul: when the backup of the sharing folder last ran, beside remote.toml (docs/database.md). Never shared.\n{text}").as_bytes())
+sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(times_path(memory))
 sioul-sync/src/remote.rs	forget	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(state_path(memory))
 sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(crate::blobs::Wanted::path(memory))
@@ -1173,7 +1173,8 @@ sioul-sync/src/share.rs	exchange_with	1	sioul_core::filelock::replace(&path, b""
 sioul-sync/src/share.rs	write_entries	1	sioul_core::health::write_witnessed(path, &bytes)
 sioul-sync/src/share.rs	write_entries	2	write_atomically(path, &bytes)
 sioul-sync/src/share.rs	write_entries	1	crate::files::remove_file(path)
-#   write_then_rename: the sharing's own writer, for its records and its files of entries.
+#   write_then_rename: the sharing's own writer, for its records and its files of entries (in the sealed store, written once in place).
+sioul-sync/src/share.rs	write_then_rename	1	crate::files::write_whole(path, &temporary, bytes)
 sioul-sync/src/share.rs	write_then_rename	1	crate::files::rename(&temporary, path)
 sioul-sync/src/share.rs	write_then_rename	1	crate::files::remove_file(&temporary)
 #   set_time: a file's time set, through a handle that cannot write it.
@@ -1189,10 +1190,14 @@ sioul-sync/src/share.rs	save	1	write_synced(&Here::path(state), toml::to_string(
 sioul-sync/src/share.rs	prune_tables	1	crate::files::remove_file(folder.join("blobs").join(&old))
 #   sweep_theirs: the sharing's sweep of a departed device's sealed files.
 sioul-sync/src/share.rs	sweep_theirs	1	crate::files::remove_file(&path)
-#   prepare_save: the sharing's memory, written ahead.
-sioul-sync/src/share.rs	prepare_save	1	crate::files::remove_file(&temporary)
+#   put_whole, commit: the sharing's memory (memory.json, the base of its files' part written ahead, a line of its changes, its changes written anew, an older files.json taken out for good): no item.
+sioul-sync/src/share.rs	put_whole	1	crate::files::remove_file(&temporary)
 sioul-sync/src/share.rs	commit	1	crate::files::rename(&temporary, &target)
 sioul-sync/src/share.rs	commit	1	crate::files::remove_file(&temporary)
+sioul-sync/src/share.rs	commit	1	crate::files::write_whole(&target, &temporary(&target), &bytes)
+sioul-sync/src/share.rs	commit	1	crate::files::append_lines(&target, &[line.as_str()])
+sioul-sync/src/share.rs	commit	1	crate::files::rewrite_lines(&target, &temporary(&target), &lines)
+sioul-sync/src/share.rs	commit	1	crate::files::purge(&target)
 sioul-sync/src/share.rs	drop	1	crate::files::remove_file(temporary)
 #   give_ids: ids given to the lines of a file of entries (money, sessions).
 sioul-sync/src/share.rs	give_ids	1	write_atomically(path, written.as_bytes())

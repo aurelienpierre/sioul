@@ -176,7 +176,7 @@ fn dump(base: &Path, out: &Path) {
             let name = entry.file_name().to_string_lossy().to_string();
             if entry.path().is_dir() {
                 std::fs::remove_dir_all(entry.path()).unwrap();
-            } else if !matches!(name.as_str(), "memory.json" | "files.json") {
+            } else if !matches!(name.as_str(), "memory.json" | "files.json" | files_part::BASE | files_part::CHANGES) {
                 std::fs::remove_file(entry.path()).unwrap();
             } else {
                 let text = std::fs::read_to_string(entry.path()).unwrap();

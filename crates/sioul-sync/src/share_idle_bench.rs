@@ -198,7 +198,7 @@ fn an_idle_exchange_on_a_phone_the_size_of_a_real_one() {
         phone.exchange(&folder, now);
     }
     let sizes = |name: &str| std::fs::metadata(phone.memory.with_file_name(name)).map_or(0, |m| m.len());
-    println!("files.json {:.1} MB, memory.json {:.1} kB, format {}", sizes("files.json") as f64 / 1e6, sizes("memory.json") as f64 / 1e3, Memory::load(&phone.memory, &phone.id).format);
+    println!("the files' part: its base {:.1} MB, its changes {:.1} kB; memory.json {:.1} kB, format {}", sizes(files_part::BASE) as f64 / 1e6, sizes(files_part::CHANGES) as f64 / 1e3, sizes("memory.json") as f64 / 1e3, Memory::load(&phone.memory, &phone.id).format);
 
     let mut cases = Vec::new();
     // A. Nothing changed anywhere: the phone's step every two minutes, the desk away.
@@ -361,7 +361,7 @@ fn window_idle_bench() {
         phone.exchange(&folder, now);
     }
     let sizes = |name: &str| std::fs::metadata(desk.memory.with_file_name(name)).map_or(0, |m| m.len());
-    println!("the desk's files.json {:.1} MB, memory.json {:.1} kB", sizes("files.json") as f64 / 1e6, sizes("memory.json") as f64 / 1e3);
+    println!("the desk's files' part: its base {:.1} MB, its changes {:.1} kB; memory.json {:.1} kB", sizes(files_part::BASE) as f64 / 1e6, sizes(files_part::CHANGES) as f64 / 1e3, sizes("memory.json") as f64 / 1e3);
 
     let mut cases = Vec::new();
     for (name, keep) in [("W. the window at rest, nothing kept between exchanges", false), ("K. the window at rest, its memory kept", true)] {
@@ -379,7 +379,7 @@ fn window_idle_bench() {
             desk.exported(&folder, &outcome, now);
             case.writes += written(&before, &listing(&folder));
         }
-        println!("{name}: files.json made {} times in {} exchanges", SEALED_MADE.with(std::cell::Cell::get) - made, case.cpu.len());
+        println!("{name}: a base of the files' part made {} times in {} exchanges", SEALED_MADE.with(std::cell::Cell::get) - made, case.cpu.len());
         cases.push(case);
     }
     let kept: usize = KEPT.lock().unwrap().get(&desk.memory).map_or(0, |k| {

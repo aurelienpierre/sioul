@@ -603,8 +603,8 @@ fn a_folder_s_time_from_its_parent_s_listing_is_the_folder_s_own() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The sharing's state made again when lost (`files.json`, `remote-times.toml`)
-/// keeps no earlier versions: written again and again, one copy stays, where
+/// The sharing's state made again when lost (`files.json`, the base of its
+/// files' part, `remote-times.toml`) keeps no earlier versions: written again and again, one copy stays, where
 /// its other state files keep their two (`memory.json`, `remote.toml`,
 /// `wanted.toml`). The earlier versions an older Sioul kept of `files.json`
 /// go at its next write (29 December 2026: three copies of a computer's
@@ -619,12 +619,12 @@ fn the_sharing_s_state_keeps_no_earlier_versions() {
         store.write(&logical("files.json"), format!("{{\"older\": {n}}}").as_bytes(), How::default()).unwrap();
     }
     assert_eq!(store.versions(&logical("files.json")).unwrap().len(), 3);
-    for name in ["files.json", "memory.json", "remote.toml", "remote-times.toml", "wanted.toml"] {
+    for name in ["files.json", "files-base.jsonl", "memory.json", "remote.toml", "remote-times.toml", "wanted.toml"] {
         let place = base.join("state/share").join(name);
         for n in 0..4 {
             files::write_whole(&place, &place.with_extension("new"), format!("{{\"n\": {n}}}")).unwrap();
         }
-        assert_eq!(store.versions(&logical(name)).unwrap().len(), if matches!(name, "files.json" | "remote-times.toml") { 1 } else { 3 }, "{name}");
+        assert_eq!(store.versions(&logical(name)).unwrap().len(), if matches!(name, "files.json" | "files-base.jsonl" | "remote-times.toml") { 1 } else { 3 }, "{name}");
         assert_eq!(files::read_to_string(&place).unwrap(), "{\"n\": 3}");
     }
     let _ = std::fs::remove_dir_all(&base);

@@ -7495,10 +7495,9 @@ mod tests {
         // memory says nothing of what it needs (an older Sioul's, until this
         // one's first exchange); then let go there too, nothing needing it.
         let _ = p.step(false, DUE + 50 + BLOBS_AGAIN, true);
-        let files = p.phone.memory.with_file_name("files.json");
-        let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&files).unwrap()).unwrap();
+        let mut said = crate::share::files_part_json(&p.phone.memory);
         assert!(said.as_object_mut().unwrap().remove("needed").is_some(), "said by each exchange of this Sioul");
-        std::fs::write(&files, serde_json::to_vec(&said).unwrap()).unwrap();
+        crate::share::put_files_part_as_older(&p.phone.memory, &said);
         let sealed = p.sealed(false, DUE + 50 + BLOBS_AGAIN);
         assert!(sealed.listed_bytes > 0 && sealed.let_go == 0 && p.phone_folder.join("blobs").join(&name).exists(), "listed, none let go: {sealed:?}");
         p.turn(false, DUE + 60 + BLOBS_AGAIN + CHECK_AGAIN);
@@ -10296,10 +10295,9 @@ mod tests {
             let mut state = State::load(&p.phone.memory);
             state.files.insert(format!("blobs/{needed}"), Fetched { etag: String::new(), size: 38 });
             state.save(&p.phone.memory).unwrap();
-            let files = p.phone.memory.with_file_name("files.json");
-            let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&files).unwrap()).unwrap();
+            let mut said = crate::share::files_part_json(&p.phone.memory);
             said["needed"].as_array_mut().expect("said by each exchange of this Sioul").push(serde_json::json!(needed));
-            std::fs::write(&files, serde_json::to_vec(&said).unwrap()).unwrap();
+            crate::share::put_files_part_as_older(&p.phone.memory, &said);
         }
         let later = now + BLOBS_AGAIN + 100;
         let stepped = p.step(false, later, true);

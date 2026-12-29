@@ -296,8 +296,10 @@ fn the_copy_kept_before_sharing_is_never_written_over() {
     let kept = desk.memory.parent().unwrap().join(format!("before-sharing-{day}")).join("config/safe-senders.txt");
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), "before@example.org\n");
     // Stop sharing (the memory forgotten), the file changed, sharing again the same day.
-    std::fs::remove_file(&desk.memory).unwrap();
-    let _ = std::fs::remove_file(desk.memory.with_file_name("files.json"));
+    assert!(desk.memory.is_file());
+    for file in memory_files(&desk.memory) {
+        let _ = std::fs::remove_file(file);
+    }
     desk.write("config/safe-senders.txt", "after@example.org\n");
     desk.exchange(&folder, &key, NOW + MINUTE);
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), "before@example.org\n", "as it was before sharing");

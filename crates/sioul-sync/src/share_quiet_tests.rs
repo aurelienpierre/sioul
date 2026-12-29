@@ -42,9 +42,9 @@ fn entry(c: &Computer, folder: &Path, key: &[u8; 32], f: impl FnOnce(&mut crate:
     .unwrap();
 }
 
-/// Its memory's two files, as they stand.
-fn memory_files(c: &Computer) -> (Option<FileStamp>, Option<FileStamp>) {
-    (stamp_at(&c.memory), stamp_at(&sealed_path(&c.memory)))
+/// Its memory's files, as they stand (`memory.json`, and its files' part's).
+fn memory_stamps_of(c: &Computer) -> MemoryStamps {
+    memory_stamps(&c.memory)
 }
 
 fn dated(path: &Path, ago: std::time::Duration) {
@@ -74,7 +74,7 @@ fn an_exchange_with_nothing_new_reads_nothing_and_says_the_same() {
     now += MINUTE;
     let settled = background(&phone, &folder, &key, now);
     assert_eq!((settled.sent, settled.received), (0, 0), "{settled:?}");
-    let (before, kept) = (quieted(), memory_files(&phone));
+    let (before, kept) = (quieted(), memory_stamps_of(&phone));
     let quiet = |now: i64| {
         let n = quieted();
         let outcome = background(&phone, &folder, &key, now);
@@ -85,7 +85,7 @@ fn an_exchange_with_nothing_new_reads_nothing_and_says_the_same() {
     assert!(was && quieted() == before + 1 && idle.quiet && !settled.quiet, "nothing new: nothing done");
     assert_eq!((idle.sent, idle.received, idle.pending, idle.wrote, idle.problems.len(), idle.written.len()), (0, 0, settled.pending, settled.wrote, 0, 0));
     assert!(idle.looked > 0, "its files looked at now: everything captured here is in its records");
-    assert_eq!(memory_files(&phone), kept, "its memory not written");
+    assert_eq!(memory_stamps_of(&phone), kept, "its memory not written");
     // The desk in use restates its entry at each of its exchanges: only times, nothing to do.
     entry(&desk, &folder, &key, |e| e.exported(now, None, now / 1000));
     now += 2 * MINUTE;
@@ -170,17 +170,14 @@ fn the_memory_kept_between_exchanges_is_never_older_than_its_files() {
     desk.write("config/safe-senders.txt", "a@example.org\n");
     background(&desk, &folder, &key, NOW);
     background(&phone, &folder, &key, NOW + MINUTE);
-    let parsed = |c: &Computer| -> BTreeMap<String, u64> {
-        let sealed: Sealed = serde_json::from_slice(&std::fs::read(sealed_path(&c.memory)).unwrap()).unwrap();
-        sealed.mine.into_iter().map(|(name, (_, size))| (name, size)).collect()
-    };
+    let parsed = |c: &Computer| -> BTreeMap<String, u64> { read_files_part(&c.memory).mine.into_iter().map(|(name, (_, size))| (name, size)).collect() };
     assert!(KEPT.lock().unwrap().contains_key(&phone.memory), "kept after its exchange");
     assert_eq!(own_sealed(&phone.memory, &phone.id), parsed(&phone));
-    // Another process seals a file of this device's and says so in `files.json`.
-    let mut sealed: Sealed = serde_json::from_slice(&std::fs::read(sealed_path(&phone.memory)).unwrap()).unwrap();
-    sealed.mine.insert("a-sealed-file".into(), (NOW + MINUTE, 42));
-    write_synced(&sealed_path(&phone.memory), serde_json::to_string(&sealed).unwrap().as_bytes()).unwrap();
-    assert_eq!(own_sealed(&phone.memory, &phone.id).get("a-sealed-file"), Some(&42), "read from the file, not the memory kept");
+    // Another process seals a file of this device's and says so: a line of its files' part.
+    let mut other = Memory::read_all(&phone.memory, &phone.id);
+    other.sealed.mine.insert("a-sealed-file".into(), (NOW + MINUTE, 42));
+    other.save(&phone.memory).unwrap();
+    assert_eq!(own_sealed(&phone.memory, &phone.id).get("a-sealed-file"), Some(&42), "read from the files, not the memory kept");
     assert_eq!(own_sealed(&phone.memory, "another-device"), BTreeMap::new(), "another device's memory says nothing of this one's");
     // The next exchange reads both files again, and keeps what the other process wrote.
     desk.write("config/safe-senders.txt", "a@example.org\nb@example.org\n");
@@ -199,10 +196,10 @@ fn the_memory_kept_between_exchanges_is_never_older_than_its_files() {
 }
 
 /// The window keeps its memory between its exchanges, each minute
-/// (`set_keeping`): `files.json` is made anew and written only when what it
-/// holds changed (its part of the memory hashed, `sealed_digest_now`), never
-/// at an exchange with nothing new, and `memory.json` holds what it held
-/// when both parts were split at each save.
+/// (`set_keeping`): its files' part is written only when what it holds
+/// changed (its part of the memory hashed, `sealed_digest_now`), and then as
+/// one line, never a base; never at an exchange with nothing new; and
+/// `memory.json` holds what it held when both parts were split at each save.
 #[test]
 fn the_window_writes_the_memory_s_files_part_only_when_it_changed() {
     let base = scratch("kept-window");
@@ -215,34 +212,34 @@ fn the_window_writes_the_memory_s_files_part_only_when_it_changed() {
     desk.exchange(&folder, &key, NOW);
     desk.exchange(&folder, &key, NOW + MINUTE);
     let made = || SEALED_MADE.with(std::cell::Cell::get);
-    let (before, files_json) = (made(), stamp_at(&sealed_path(&desk.memory)));
+    let (before, part) = (made(), files_part::stamps(&desk.memory));
     for n in 2..5 {
         std::thread::sleep(std::time::Duration::from_millis(2));
         desk.exchange(&folder, &key, NOW + n * MINUTE);
     }
-    assert_eq!(made(), before, "nothing new: files.json neither made nor written");
-    assert_eq!(stamp_at(&sealed_path(&desk.memory)), files_json);
+    assert_eq!(made(), before, "nothing new: no base made");
+    assert_eq!(files_part::stamps(&desk.memory), part, "nor a line written");
     let written: serde_json::Value = serde_json::from_slice(&std::fs::read(&desk.memory).unwrap()).unwrap();
-    assert!(written["entries"].as_object().unwrap().keys().all(|key| !apart(key)), "memory.json holds no entry of files.json's");
-    let sealed: Sealed = serde_json::from_slice(&std::fs::read(sealed_path(&desk.memory)).unwrap()).unwrap();
-    assert_eq!(sealed.entries.keys().filter(|key| key.starts_with(&log)).count(), 2, "the calls' entries in files.json");
-    // A call more: made and written once.
+    assert!(written["entries"].as_object().unwrap().keys().all(|key| !apart(key)), "memory.json holds no entry of the files' part's");
+    assert_eq!(read_files_part(&desk.memory).entries.keys().filter(|key| key.starts_with(&log)).count(), 2, "the calls' entries in the files' part");
+    // A call more: one line, the base as it was.
     desk.write(&log, "a call\nanother call\na third call\n");
     dated(&desk.path(&log), std::time::Duration::from_secs(30));
     desk.exchange(&folder, &key, NOW + 6 * MINUTE);
-    assert_eq!(made(), before + 1);
-    assert_ne!(stamp_at(&sealed_path(&desk.memory)), files_json);
-    let sealed: Sealed = serde_json::from_slice(&std::fs::read(sealed_path(&desk.memory)).unwrap()).unwrap();
-    assert_eq!(sealed.entries.keys().filter(|key| key.starts_with(&log)).count(), 3);
+    assert_eq!(made(), before, "a line, not a base");
+    let now = files_part::stamps(&desk.memory);
+    assert_eq!(now[1], part[1], "the base as it was");
+    assert_ne!(now[2], part[2], "its changes grew");
+    assert_eq!(read_files_part(&desk.memory).entries.keys().filter(|key| key.starts_with(&log)).count(), 3);
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The memory kept between exchanges is taken only while both its files are
-/// as this process left them (`Memory::kept`): written by another process
-/// (`files.json` alone, renamed into place), or `files.json` rewritten in
-/// place at the same size with its time set back (its inode's change time
-/// moved), the next exchange reads them again and keeps what the other
-/// wrote.
+/// The memory kept between exchanges is taken only while its files are as
+/// this process left them (`Memory::kept`): its files' part written by
+/// another process (a line, that process cut before its `memory.json`), or
+/// its changes rewritten in place at the same size with their time set back
+/// (their inode's change time moved), the next exchange reads them again and
+/// keeps what the other wrote.
 #[test]
 fn the_memory_kept_is_read_again_once_another_process_wrote_it() {
     let base = scratch("kept-other");
@@ -253,22 +250,24 @@ fn the_memory_kept_is_read_again_once_another_process_wrote_it() {
     desk.exchange(&folder, &key, NOW);
     desk.exchange(&folder, &key, NOW + MINUTE);
     assert!(KEPT.lock().unwrap().contains_key(&desk.memory), "kept after its exchange");
-    // Another process adds to files.json alone (memory.json's bytes stay).
+    // Another process adds a line to the files' part alone, cut before its memory.json (whose bytes stay).
     let other_memory = std::fs::read(&desk.memory).unwrap();
     let mut other = Memory::read_all(&desk.memory, &desk.id);
     other.sealed.adopted.insert("files/notes/from-another-process.md".into());
-    other.save(&desk.memory).unwrap();
+    SAVE_CUT_AFTER.with(|cut| *cut.borrow_mut() = Some(files_part::changes_path(&desk.memory)));
+    assert!(other.save(&desk.memory).is_err());
+    SAVE_CUT_AFTER.with(|cut| *cut.borrow_mut() = None);
     assert_eq!(std::fs::read(&desk.memory).unwrap(), other_memory, "memory.json as it was");
     let seen = Memory::load_all(&desk.memory, &desk.id);
     assert!(seen.sealed.adopted.contains("files/notes/from-another-process.md"), "read again, not the memory kept");
-    // Kept again once saved (nothing to write); then files.json rewritten in place, its time set back.
+    // Kept again once saved (nothing to write); then its changes rewritten in place, their time set back.
     let mut seen = seen;
     seen.save(&desk.memory).unwrap();
     seen.keep(&desk.memory);
     let mut again = Memory::kept(&desk.memory, &desk.id).expect("as left: taken");
     again.save(&desk.memory).unwrap();
     again.keep(&desk.memory);
-    let path = sealed_path(&desk.memory);
+    let path = files_part::changes_path(&desk.memory);
     let meta = std::fs::metadata(&path).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     let changed = text.replacen("from-another-process", "from-another-PROCESS", 1);
@@ -2780,11 +2779,12 @@ fn a_note_changed_at_the_same_size_and_time_is_read_through_again() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// `files.json` taken away from outside: the next save writes it again from
-/// the memory, though its part did not change, and a memory kept whose
-/// `files.json` has no stamp (gone when its save ended) is never taken.
+/// The base of the files' part taken away from outside: the next save
+/// writes it again from the memory (a fold), though its part did not change,
+/// and a memory kept whose base has no stamp (gone when its save ended) is
+/// never taken.
 #[test]
-fn a_memory_whose_files_json_is_gone_is_never_taken_and_writes_it_again() {
+fn a_memory_whose_base_is_gone_is_never_taken_and_writes_it_again() {
     let base = scratch("kept-gone");
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
@@ -2792,20 +2792,21 @@ fn a_memory_whose_files_json_is_gone_is_never_taken_and_writes_it_again() {
     desk.write("config/safe-senders.txt", "a@example.org\n");
     desk.exchange(&folder, &key, NOW);
     desk.exchange(&folder, &key, NOW + MINUTE);
-    let files_json = sealed_path(&desk.memory);
-    let written = std::fs::read(&files_json).unwrap();
+    let base_file = files_part::base_path(&desk.memory);
+    let written = serde_json::to_string(&read_files_part(&desk.memory)).unwrap();
     // Taken away between a load and a save: written again by that save.
     let mut memory = Memory::load_all(&desk.memory, &desk.id);
     assert!(memory.sealed_digest.is_some(), "the memory kept");
-    std::fs::remove_file(&files_json).unwrap();
+    std::fs::remove_file(&base_file).unwrap();
     memory.save(&desk.memory).unwrap();
-    assert_eq!(std::fs::read(&files_json).unwrap(), written, "written again, whole");
-    // Kept with no stamp for files.json (gone once its save ended): not taken.
-    std::fs::remove_file(&files_json).unwrap();
-    memory.written = Some((stamp_at(&desk.memory), None));
+    assert!(LAST_SAVED.with(|last| last.borrow().as_ref().is_some_and(|saved| saved.fold.is_some())), "a new base");
+    assert_eq!(serde_json::to_string(&read_files_part(&desk.memory)).unwrap(), written, "written again, whole");
+    // Kept with no stamp for the base (gone once its save ended): not taken.
+    std::fs::remove_file(&base_file).unwrap();
+    memory.written = Some((stamp_at(&desk.memory), [None, None, files_part::stamps(&desk.memory)[2]]));
     memory.keep(&desk.memory);
     assert!(KEPT.lock().unwrap().contains_key(&desk.memory));
-    assert!(Memory::kept(&desk.memory, &desk.id).is_none(), "no files.json: read from the disk");
+    assert!(Memory::kept(&desk.memory, &desk.id).is_none(), "no base: read from the disk");
     let _ = std::fs::remove_dir_all(&base);
 }
 

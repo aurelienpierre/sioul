@@ -1929,12 +1929,12 @@ pub(crate) fn stop(hours: &crate::hours::Hours) -> String {
         // What this process held of the sharing (its memory, the logs read, the files' stamps, the contents' names) let go.
         sioul_sync::share::forget_held(&memory_path(), &share::stores_of(&load_config(), &share::Roots::here(), &|_| true));
         here.folder = None;
-        // Starting again later reads the others first, as the first time.
-        let memory = memory_path();
-        let _ = crate::files::remove_file(memory.with_file_name("files.json"));
-        // What the last exchange wrote, noted (`share::journal`): of this sharing alone.
-        let _ = crate::files::remove_file(memory.with_file_name("journal.jsonl"));
-        let _ = crate::files::remove_file(&memory);
+        // Starting again later reads the others first, as the first time: the memory's files go,
+        // its files' part (an older Sioul's files.json, the base and its changes) and what the last
+        // exchange wrote, noted (`share::journal`), all of this sharing alone; the memory last.
+        for file in share::memory_files(&memory_path()) {
+            let _ = crate::files::remove_file(file);
+        }
         here.save(&state).err().unwrap_or_default()
     })
 }
@@ -4686,6 +4686,21 @@ fn say_of_device(hours: &crate::hours::Hours, id: &str, field: &str, value: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stopping the sharing takes its memory's files away, the base of its
+    /// files' part and its changes among them, the memory last: starting
+    /// again later reads the others first, and no line left from this
+    /// sharing ever applies to another.
+    #[test]
+    fn stopping_the_sharing_removes_the_base_and_its_changes() {
+        let memory = std::path::Path::new("state").join("share").join("memory.json");
+        let names: Vec<String> = share::memory_files(&memory).iter().map(|file| file.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(names, ["files.json", "files-base.jsonl", "files-changes.jsonl", "journal.jsonl", "memory.json"], "the memory last");
+        assert!(share::memory_files(&memory).iter().all(|file| file.parent() == memory.parent()), "beside the memory");
+        let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let body = source.split("pub(crate) fn stop(hours: &crate::hours::Hours) -> String {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(body.contains("for file in share::memory_files(&memory_path()) {\n            let _ = crate::files::remove_file(file);"), "each of them removed: {body}");
+    }
 
     /// Format-4 design §6.2 item 6: the days' file that does not read is said with its button,
     /// in the words of the running language, and left out of the plain problem lines; no other
