@@ -421,6 +421,34 @@ fn a_line_taken_out_rewrites_the_log_and_the_others_stay() {
     pair.settle();
 }
 
+/// A line received whose record was cut is added to the log again when it
+/// comes again. Taken out by its device, every copy goes here: one left
+/// would read as a line written here, and come back on every device.
+#[test]
+fn a_line_added_twice_and_taken_out_never_comes_back() {
+    let pair = Pair::new("sealed-log-twice", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[1, 2])).unwrap();
+    }
+    pair.settle();
+    for store in APPENDED {
+        files::append_lines(&pair.phone.path(&log_in(store)), &[&line(2)]).unwrap();
+    }
+    pair.settle();
+    for store in APPENDED {
+        assert_eq!(read(&pair.phone, &log_in(store)), text(&[1, 2, 2]), "{store}");
+        files::write(pair.desk.path(&log_in(store)), text(&[1])).unwrap();
+    }
+    pair.exchange(&pair.desk);
+    pair.exchange(&pair.phone);
+    pair.settle();
+    for store in APPENDED {
+        for device in [&pair.desk, &pair.phone] {
+            assert_eq!(read(device, &log_in(store)), text(&[1]), "{store}, {}", device.id);
+        }
+    }
+}
+
 /// A log with a line damaged on the disk is unknown to the sharing, on the
 /// device that writes it and on one that receives it: no line is taken out
 /// anywhere, nothing is written into the damaged one, and what comes for it

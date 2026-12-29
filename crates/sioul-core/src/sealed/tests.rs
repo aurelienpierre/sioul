@@ -4,6 +4,7 @@
 //! The sealed store's tests: invented data only, in folders of their own, the fixed test key.
 
 use super::disk::{CRASH, FULL_AFTER, ROOM, Step};
+use super::manifest::Rec;
 use super::*;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -625,6 +626,106 @@ fn lines_written_over_a_whole_file_replace_it() {
     let read = again(&base).read_lines(&path).unwrap().unwrap();
     assert_eq!(read.lines.iter().map(|(n, l)| (*n, l.as_str())).collect::<Vec<_>>(), [(1, "old 1"), (2, "old 2"), (3, "cut sh"), (4, "new 4")]);
     assert_eq!(store.stat(&path).unwrap().unwrap().size, 25);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The lines a log holds, in order.
+fn held(store: &Store, path: &LogicalPath) -> Vec<String> {
+    let read = store.read_lines(path).unwrap().unwrap();
+    assert!(read.damaged.is_empty(), "{read:?}");
+    read.lines.into_iter().map(|(_, line)| line).collect()
+}
+
+/// A trim cut before its record leaves a newer blob of the log beside it.
+/// Lines appended to the log since are never lost to it: not at a write, a
+/// collection, a repair, nor when the folder's list is made again.
+#[test]
+fn lines_appended_after_a_trim_cut_short_are_never_lost_to_it() {
+    let owned = |lines: &[&str]| lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+    // What takes a blob newer than its list, each in turn.
+    let mends: [(&str, fn(&Path, Store) -> Store); 4] = [
+        ("repair", |_, store| {
+            store.check(true).unwrap();
+            store
+        }),
+        ("collect", |_, store| {
+            store.collect().unwrap();
+            store
+        }),
+        ("list", |base, store| {
+            let folder = p("state/calls/log");
+            let places = [store.name(format::Role::Manifest, folder.as_str(), 0, 0), store.name(format::Role::Manifest, folder.as_str(), 0, 1), store.name(format::Role::Journal, folder.as_str(), 0, 0)].map(|name| format::place(&Folders::under(base).sealed(Root::State), &name));
+            drop(store);
+            for place in places {
+                let _ = std::fs::remove_file(place);
+            }
+            again(base)
+        }),
+        ("none", |_, store| store),
+    ];
+    for (mend, run) in mends {
+        // The trim's lines: some of the log's; or one more too, as the sharing writes what came with what goes.
+        for kept in [&["line 3"][..], &["line 3", "came"][..]] {
+            // Without its list nothing says when a line was appended: only a trim is told from it then.
+            if mend == "list" && kept.len() > 1 {
+                continue;
+            }
+            for back in [false, true] {
+                // The clock set back by the restart: only a trim is told from it then.
+                if back && kept.len() > 1 {
+                    continue;
+                }
+                let (base, store) = made(&format!("trim-cut-then-appended-{mend}-{}-{back}", kept.len()));
+                let path = p("state/calls/log/phone-a.jsonl");
+                store.append_lines(&path, &["line 1", "line 2", "line 3"], How::default()).unwrap();
+                CRASH.with(|c| c.set(Some((Step::BeforeJournal, 0))));
+                assert!(store.rewrite_lines(&path, &owned(kept), How::default()).is_err());
+                CRASH.with(|c| c.set(None));
+                drop(store);
+                let store = again(&base);
+                // Another file of the folder takes the generation the log's next write would have looked at.
+                store.write(&p("state/calls/log/phone-b.jsonl"), b"other\n", How::default()).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(3));
+                store.append_lines(&path, &["line 4", "line 5"], How::default()).unwrap();
+                if back {
+                    let folder = path.folder();
+                    let (_profile, _held, mut state) = store.change_folder(&folder).unwrap();
+                    let rec = Rec { t: 1, ..state.entries.get(path.file_name()).unwrap().clone() };
+                    store.record(&folder, &mut state, manifest::Op::P(path.file_name().to_string(), rec)).unwrap();
+                }
+                let store = run(&base, store);
+                assert_eq!(held(&store, &path), ["line 1", "line 2", "line 3", "line 4", "line 5"], "{mend}, {kept:?}, set back {back}");
+                // The trim done again, then a line: as if nothing had been cut.
+                store.rewrite_lines(&path, &owned(&["line 4", "line 5"]), How::default()).unwrap();
+                store.append_lines(&path, &["line 6"], How::default()).unwrap();
+                store.collect().unwrap();
+                assert_eq!(held(&again(&base), &path), ["line 4", "line 5", "line 6"], "{mend}, {kept:?}");
+                let _ = std::fs::remove_dir_all(&base);
+            }
+        }
+    }
+}
+
+/// A folder's list put back older than a log's last rewrite: the blob that
+/// holds the lines written since is taken, as the log's content.
+#[test]
+fn a_log_newer_than_a_list_put_back_older_is_taken() {
+    let (base, store) = made("lines-list-back");
+    let path = p("state/calls/log/phone-a.jsonl");
+    store.append_lines(&path, &["line 1", "line 2"], How::default()).unwrap();
+    let sealed = Folders::under(&base).sealed(Root::State);
+    let before = snapshot(&sealed);
+    std::thread::sleep(std::time::Duration::from_millis(3));
+    store.rewrite_lines(&path, &["line 2".to_string()], How::default()).unwrap();
+    store.append_lines(&path, &["line 3"], How::default()).unwrap();
+    drop(store);
+    // A backup laid over the folder: the older list and the older lines are back, the newer lines stay.
+    for (place, bytes) in before {
+        std::fs::write(place, bytes).unwrap();
+    }
+    let store = again(&base);
+    store.check(true).unwrap();
+    assert_eq!(held(&store, &path), ["line 2", "line 3"]);
     let _ = std::fs::remove_dir_all(&base);
 }
 

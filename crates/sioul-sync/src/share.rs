@@ -3636,7 +3636,7 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
         Shape::Files => Err(format!("{}: sealed apart", path.display())),
         Shape::Lines => {
             let text = text_to_write(path)?;
-            Ok(Some(lines_written(&text, changes).into_bytes()))
+            Ok(Some(lines_written(&text, changes, store.appended).into_bytes()))
         }
         Shape::Toml(rules) => {
             let text = text_to_write(path)?;
@@ -3649,7 +3649,10 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
 }
 
 /// A log of lines (`Shape::Lines`) once entries are written into it: a line
-/// taken out goes (its first copy, as it was found trimmed), a line added
+/// taken out goes (its first copy, as it was found trimmed; `every` copy in
+/// a log that grows, where a line added whose record was cut may have been
+/// added again: one left would read as a line written here, and go back to
+/// every device), a line added
 /// that is not there yet goes at the end, in the order of `changes`. Linear
 /// in the lines and the changes: until 15 December 2026 each change looked
 /// through every line and each removal moved every line after it, so
@@ -3657,7 +3660,7 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
 /// away) cost millions of comparisons under the file's lock: the likeliest
 /// loop of a phone's exchange that ran for minutes at full use of a core
 /// that day (share-spin).
-fn lines_written(text: &str, changes: &[(&str, Option<&str>)]) -> String {
+fn lines_written(text: &str, changes: &[(&str, Option<&str>)], every: bool) -> String {
     use std::collections::{HashMap, HashSet};
     let lines: Vec<&str> = text.lines().collect();
     // Each change names its entry once (`changes` comes from a map by key).
@@ -3671,9 +3674,9 @@ fn lines_written(text: &str, changes: &[(&str, Option<&str>)]) -> String {
     let mut present: HashSet<&str> = HashSet::with_capacity(lines.len() + changes.len());
     for line in lines {
         let trimmed = line.trim();
-        // The first copy of a line taken out goes; any other stays.
+        // The first copy of a line taken out goes; any other stays, but in a log that grows.
         if let Some(gone) = taking_out.get_mut(trimmed)
-            && !*gone
+            && (every || !*gone)
         {
             *gone = true;
             continue;

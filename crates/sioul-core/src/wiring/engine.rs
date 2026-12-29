@@ -939,7 +939,10 @@ impl<'a> Engine<'a> {
     /// (`Rules::say_format`), before anything more is recorded.
     pub fn settle(&self, tr: &Translator) -> Outcome {
         let mut out = Outcome { problems: self.problems.clone(), ..Outcome::default() };
-        if let Err(e) = self.rules.say_format() {
+        // A list that does not read is said already.
+        if let Err(e) = self.rules.say_format()
+            && !out.problems.contains(&e)
+        {
             out.problems.push(e);
         }
         if let Err(e) = self.take_back() {

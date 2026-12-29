@@ -393,7 +393,7 @@ impl Store {
     }
 
     /// A folder's state with its lock held exclusive (and the profile's shared), mended if it must be.
-    fn change_folder(&self, folder: &LogicalPath) -> Result<(ProfileLock, lock::Held, Folder), Error> {
+    pub(crate) fn change_folder(&self, folder: &LogicalPath) -> Result<(ProfileLock, lock::Held, Folder), Error> {
         let profile = self.hold()?;
         // Put back in clear meanwhile, by another process (`unseal_in_place`, which takes the
         // profile's lock exclusive): nothing lands in folders nobody reads any more, whose blobs
@@ -1780,8 +1780,10 @@ impl Store {
     /// count and size), then what it replaces taken out: an older generation
     /// of lines, or a file written whole, its twin and its earlier versions.
     /// A cut before the record leaves the old file current and whole, and the
-    /// new generation a blob newer than its list, taken as the file's content
-    /// by the next write or collection (`caught_up`, `adopt`), whole.
+    /// new generation a blob newer than its list: over a file written whole,
+    /// it is taken as the file's content by the next write or collection
+    /// (`caught_up`, `adopt`), whole; over lines, only when it holds what
+    /// they do not (`lines_stay`).
     fn lines_over_locked(&self, path: &LogicalPath, folder: &LogicalPath, state: &mut Folder, old: Option<Rec>, lines_now: &[String], how: How) -> Result<Written, Error> {
         let name = path.file_name().to_string();
         let generation = next_generation(state.top, old.as_ref());
@@ -1977,6 +1979,11 @@ impl Store {
     fn adopt_lines(&self, folder: &LogicalPath, state: &mut Folder, path: &LogicalPath, generation: u64) -> Result<bool, Error> {
         let bind = self.name(Role::Lines, path.as_str(), generation, 0);
         let Ok(scanned) = lines::scan(&self.blob_place(path, Role::Lines, generation, 0), &self.keys.lines, &|_, _| bind.clone(), Some((Role::Lines, generation))) else { return Ok(false) };
+        if let Some(old) = state.entries.get(path.file_name()).filter(|rec| rec.k == 1 && !rec.rm)
+            && self.lines_stay(path, old, &scanned)
+        {
+            return Ok(false);
+        }
         let count = scanned.lines.iter().filter(|(_, plain)| plain.is_some()).filter_map(|(number, _)| *number).max().unwrap_or(0);
         // Its size: the bytes of the lines that open, a line end each (`append_lines`).
         let size = scanned.lines.iter().filter_map(|(_, plain)| plain.as_ref()).map(|plain| plain.len() as u64 + 1).sum();
@@ -1986,6 +1993,35 @@ impl Store {
         let rec = Rec { g: generation, k: 1, s: size, t: written_ms, o: origin, tw: twin, lc: count, ..Rec::default() };
         self.record(folder, state, Op::P(path.file_name().to_string(), rec))?;
         Ok(true)
+    }
+
+    /// Whether a file of lines stays as it is over a newer blob of it,
+    /// `newer`, that no list names: a rewrite (a trim) cut before its record,
+    /// whose writer was never told it was done. Lines may have been appended
+    /// since to the file its record names, which every append writes to: the
+    /// blob taken then would lose them. So the file stays when it reads whole
+    /// and holds every line of the blob (nothing is lost; the trim is done
+    /// again), or was appended to after the blob was made. Else (the list put
+    /// back older, the blob appended to since) the blob is the file's content.
+    pub(crate) fn lines_stay(&self, path: &LogicalPath, old: &Rec, newer: &lines::Scanned) -> bool {
+        let Ok((held, damaged)) = self.lines_of(path, old) else { return false };
+        if !damaged.is_empty() {
+            return false;
+        }
+        if newer.head.as_ref().is_some_and(|head| old.t > head.written_ms) {
+            return true;
+        }
+        let mut copies: HashMap<&[u8], usize> = HashMap::new();
+        for (_, line) in &held {
+            *copies.entry(line.as_bytes()).or_default() += 1;
+        }
+        newer.lines.iter().filter_map(|(_, plain)| plain.as_deref()).all(|line| {
+            copies.get_mut(line).is_some_and(|left| {
+                let there = *left > 0;
+                *left = left.saturating_sub(1);
+                there
+            })
+        })
     }
 
     /// The whole collection, under the profile's lock held exclusive (writers

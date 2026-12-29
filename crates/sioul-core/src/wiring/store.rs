@@ -456,9 +456,13 @@ impl Rules {
 
     /// The list's file made to say this Sioul's format, when it is there and
     /// says an older one or none (`FORMAT`): nothing else of it changes, and
-    /// no view is told. None there: none is written. Whether it was written.
+    /// no view is told. None there: written on a sealed profile alone, with
+    /// no rule. Sioul's own rules (`engine::presets_from`) act without a list
+    /// too, and their record is then one an older Sioul on this very profile
+    /// reads as empty: only this number stops it (`read_only`). In clear it
+    /// reads the record, and none is written. Whether it was written.
     pub fn say_format(&self) -> Result<bool, String> {
-        let older = |rules: &Rules| !rules.doc.as_table().is_empty() && !rules.read_only() && !rules.says_format();
+        let older = |rules: &Rules| (!rules.doc.as_table().is_empty() || crate::files::is_sealed(&rules.path)) && !rules.read_only() && !rules.says_format();
         if !older(self) {
             return Ok(false);
         }

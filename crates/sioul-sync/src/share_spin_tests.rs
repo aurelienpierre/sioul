@@ -158,11 +158,13 @@ fn a_timer_started_here_while_another_waits_for_time_stays_and_goes_out() {
 #[test]
 fn a_log_of_lines_is_written_as_before() {
     let text = "a\n  b  \nc\nb\nd\n";
-    let written = lines_written(text, &[("b", None), ("e", Some("")), ("c", Some("")), ("d", None), ("a", Some("")), ("f", Some("")), ("x", None)]);
+    let written = lines_written(text, &[("b", None), ("e", Some("")), ("c", Some("")), ("d", None), ("a", Some("")), ("f", Some("")), ("x", None)], false);
     assert_eq!(written, "a\nc\nb\ne\nf\n");
-    assert_eq!(lines_written("", &[("a", None)]), "", "empty stays empty");
-    assert_eq!(lines_written("a\n", &[("a", None)]), "", "the last line gone: empty");
-    assert_eq!(lines_written("", &[("a", Some(""))]), "a\n");
+    assert_eq!(lines_written("", &[("a", None)], false), "", "empty stays empty");
+    assert_eq!(lines_written("a\n", &[("a", None)], false), "", "the last line gone: empty");
+    assert_eq!(lines_written("", &[("a", Some(""))], false), "a\n");
+    // In a log that grows, no copy of a line taken out stays.
+    assert_eq!(lines_written(text, &[("b", None), ("e", Some(""))], true), "a\nc\nd\ne\n");
 }
 
 /// Thousands of lines taken out and added at once: every one as said, in
@@ -175,7 +177,7 @@ fn a_log_of_thousands_of_lines_takes_thousands_of_changes() {
     let mut changes: Vec<(&str, Option<&str>)> = names.iter().step_by(2).map(|name| (name.as_str(), None)).collect();
     changes.extend(added.iter().map(|name| (name.as_str(), Some(""))));
     changes.extend(names.iter().skip(1).step_by(2).map(|name| (name.as_str(), Some(""))));
-    let written = lines_written(&text, &changes);
+    let written = lines_written(&text, &changes, false);
     let expected: Vec<&str> = names.iter().skip(1).step_by(2).chain(added.iter()).map(String::as_str).collect();
     assert_eq!(written.lines().collect::<Vec<_>>(), expected);
 }

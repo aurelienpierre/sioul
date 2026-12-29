@@ -846,10 +846,27 @@ impl Store {
             blobs.sort_by_key(|f| std::cmp::Reverse((f.header.generation, f.header.copy == 0)));
             let path = LogicalPath(format!("{folder}/{name}"));
             if blobs[0].header.role == Role::Lines {
+                // The record of a generation of its lines: its blob's, with the count, the size and the time a list still says.
+                let record = |blob: &Found| {
+                    let g = blob.header.generation;
+                    let was = said.get(&name).filter(|was| was.g == g && was.k == 1);
+                    let twin = blobs.iter().any(|f| f.header.generation == g && f.header.copy == 1);
+                    let made = blob.inner.written_ms;
+                    Rec { g, k: 1, t: was.map_or(made, |was| was.t.max(made)), o: blob.inner.origin.clone(), tw: twin, lc: was.map_or(0, |was| was.lc), s: was.map_or(0, |was| was.s), ..Rec::default() }
+                };
                 let newest = blobs[0].header.generation;
-                let twin = blobs.iter().any(|f| f.header.generation == newest && f.header.copy == 1);
-                let was = said.get(&name).filter(|was| was.g == newest);
-                entries.insert(name.clone(), Rec { g: newest, k: 1, t: blobs[0].inner.written_ms, o: blobs[0].inner.origin.clone(), tw: twin, lc: was.map_or(0, |was| was.lc), s: was.map_or(0, |was| was.s), ..Rec::default() });
+                let mut rec = record(&blobs[0]);
+                // A rewrite takes the older lines out once recorded: both there, it was cut, unless its list was put back older.
+                if !said.get(&name).is_some_and(|was| was.g == newest)
+                    && let Some(older) = blobs.iter().find(|f| f.header.role == Role::Lines && f.header.generation < newest)
+                {
+                    let bind = self.name(Role::Lines, path.as_str(), newest, 0);
+                    let old = record(older);
+                    if lines::scan(&self.blob_place(&path, Role::Lines, newest, 0), &self.keys.lines, &|_, _| bind.clone(), Some((Role::Lines, newest))).is_ok_and(|scanned| self.lines_stay(&path, &old, &scanned)) {
+                        rec = old;
+                    }
+                }
+                entries.insert(name.clone(), rec);
                 continue;
             }
             // Every blob opened whole: the newest that opens is the current one.

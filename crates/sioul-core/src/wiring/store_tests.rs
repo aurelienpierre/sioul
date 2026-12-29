@@ -545,6 +545,30 @@ fn a_device_without_a_rules_list_writes_none() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// On a sealed profile Sioul's own rules act without a list, and an older
+/// Sioul there reads their record as empty: a list with no rule says the
+/// format, once, so that it runs none of them a second time.
+#[test]
+fn a_sealed_profile_without_a_rules_list_says_the_format() {
+    use crate::sealed::{Folders, Options, RootKey, Store, files};
+    let dir = scratch("format-none-sealed");
+    let store = std::sync::Arc::new(Store::create(&Folders::under(&dir), &RootKey::test(), Options::default()).unwrap());
+    let mounted = files::mount(store);
+    let path = dir.join("data").join(FILE);
+    let rules = Rules::load(&path).unwrap();
+    let (wrote, said) = crate::changes::heard(|| rules.say_format());
+    assert_eq!((wrote, said), (Ok(true), vec![]));
+    let text = files::read_to_string(&path).unwrap();
+    let written: Vec<&str> = text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+    assert_eq!(written, ["version = 2"], "{text}");
+    assert_eq!(rules.say_format(), Ok(false), "said already");
+    let read = Rules::load(&path).unwrap();
+    assert!(read.rules.is_empty() && !read.read_only());
+    assert_eq!(read.say_format(), Ok(false));
+    drop(mounted);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The guard an older Sioul has against this one's list, this one has against
 /// the next's: shown, nothing of it run, nothing written.
 #[test]
