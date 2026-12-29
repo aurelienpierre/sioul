@@ -147,6 +147,8 @@ A processor's card says how what it receives reaches your bank: "What you receiv
 
 **Take in an export…**, on its card: the file your bank gives (OFX or QFX, CAMT.053, or its CSV), PayPal's activity download, Stripe's balance history, or Revolut's or Wise's statement; what each row says the payer paid and the fee kept is read too. Reading the same file twice adds nothing. Nothing is fetched from the bank itself: you download the file, Sioul reads it. Before any account is made, **Take in an export…** sits at the top of the section, and the file only feeds the watch ([What the movements found](#the-bank-watch)). A payment the file says is not final yet (a card hold) waits apart until the bank's line for it comes. Each movement then goes to a budget by your hand, your rules, or the payment it stands for, and says why ([Where each movement goes](#where-each-movement-goes)).
 
+An extension can bring an account's lines too: on its line in Settings ▸ [Extensions](settings.md#extensions), you choose the bank account of yours each of its accounts goes into. Its lines come after the last export you took in, and a line an export already gave is never counted twice.
+
 An account's card keeps its last movements folded: its line "Its last 35 movements" opens them. **Where it goes**, on a movement's row, offers every budget, whatever the hour. Moved, the movement says what it changes ("Home holds €12 more for October 2026.") and asks once whether that payee's next payments go there too; **Yes, from now on** writes a rule you find under **Rules…**. **⋮** beside it splits it between two budgets, says it is **Not the same payment** as the one Sioul joined it to, or **The same as…** another; each row says what else tells of it.
 
 ### Topped up in time {#topped-up-in-time}
@@ -161,7 +163,7 @@ A debit that stops does not say so. Sioul holds your bank's movements against th
 - **what changed**: "Electricity took €71.40 on 5 September, where €62 was expected.";
 - **what may not be held**: an account that would not hold a payment before its next income, with what covers it ([Topped up in time](#topped-up-in-time)), said whatever the hour.
 
-**Reminders**, each once, when work starts: two working days before (**Payments planned: working days before**, in Settings ▸ [Reminders](settings.md#reminders), with a door in the page's ⚙; 0 for none) a payment you make yourself (a planned bill, a tax, a letter's bill, a recurring payment ticked **You pay it yourself**) or an invoice you send (**You send its invoice**), saying whether the account will hold it; a week after a payment that did not leave; five working days before a day the account would not hold a payment, a direct debit too. A direct debit gets no reminder otherwise. They come from a computer or a tablet, never from a phone; on a computer, while Sioul is open or, if you ask, with its window closed (Settings ▸ [Reminders](settings.md#reminders); not on Windows yet).
+**Reminders**, each once, when work starts: two working days before (**Payments planned: working days before**, in Settings ▸ [Reminders](settings.md#reminders), with a door in the page's ⚙; 0 for none) a payment you make yourself (a planned bill, a tax, a letter's bill, a recurring payment marked `by_hand = true` in the budget file) or an invoice you send (the same mark, on money in), saying whether the account will hold it; a week after a payment that did not leave; five working days before a day the account would not hold a payment, a direct debit too. A direct debit gets no reminder otherwise. They come from a computer or a tablet, never from a phone; on a computer, while Sioul is open or, if you ask, with its window closed (Settings ▸ [Reminders](settings.md#reminders); not on Windows yet).
 
 ## Contracts and subscriptions {#contracts-and-subscriptions}
 
@@ -203,7 +205,7 @@ The budgets count each payment once. Sioul tells which payment a bank's line is,
 
 ### Daily spending {#daily-spending}
 
-**An estimate (food, cash), not a fixed amount**, on a recurring line, says it is spent little by little: a card payment that stands for nothing else is taken from it, the estimate with the most left first, and only spending beyond it counts more. Real spending is taken from the estimate, never added on top.
+A recurring payment marked `estimate = true` in the budget file (food, cash) is an estimate, not a fixed amount, spent little by little: a card payment that stands for nothing else is taken from it, the estimate with the most left first, and only spending beyond it counts more. Real spending is taken from the estimate, never added on top.
 
 ### Downloading your bank's file {#downloading-your-banks-file}
 
