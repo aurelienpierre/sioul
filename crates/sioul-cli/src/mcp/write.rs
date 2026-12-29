@@ -734,12 +734,31 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(path) => s.say("ui-saved", &[("path", path.clone())]),
         None => s.tr.text("task-saved", None),
     };
+    // An open task named nearly so already: said, never refused (the person may want both).
+    let similar: Vec<&tasks::Task> = named_nearly(&open_tasks, &edit.title);
+    for task in &similar {
+        said.push_str(&format!("\nAn open task has the same words in its name: “{}” <{}>.", one_line(&task.title), links::task_uri(&task.uid)));
+    }
     let text = format!("{saved}\n{}  [{uid}]  <{uri}>{said}", edit.title);
-    let mut data = json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "sent": false, "planned": planned });
+    let similar: Vec<String> = similar.iter().map(|t| links::task_uri(&t.uid)).collect();
+    let mut data = json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "sent": false, "planned": planned, "similar": similar });
     if let Some(file) = file {
         data["file"] = json!(file);
     }
     Ok(Answer { text, data })
+}
+
+/// The open tasks among `open` (those an agent may see) whose names have
+/// the same words as `title`, accents, case, order and punctuation aside
+/// (« Piano, 1 h au moins » and « piano 1 h au moins »), at most three: said
+/// beside a new task, never a refusal. An agent once made the same task twice.
+fn named_nearly<'a>(open: &'a [tasks::Task], title: &str) -> Vec<&'a tasks::Task> {
+    let words = |text: &str| -> std::collections::BTreeSet<String> { sioul_core::matching::plain_words(text).into_iter().collect() };
+    let wanted = words(title);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    open.iter().filter(|t| t.status.is_open() && words(&t.title) == wanted).take(3).collect()
 }
 
 /// A task's state as agents name it: needs-action, in-process, completed, cancelled.

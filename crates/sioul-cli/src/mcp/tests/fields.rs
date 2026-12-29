@@ -951,6 +951,34 @@ fn add_task_s_after_takes_a_gap() {
     let _ = std::fs::remove_file(task_file(&uid));
 }
 
+/// A new task whose name has the same words as an open one (accents, case,
+/// order and punctuation aside) is said beside it, with that task's address
+/// in `similar`, and made all the same; a task done, or other words, say
+/// nothing. An agent once made the same task twice without a word.
+#[test]
+fn a_task_nearly_named_as_an_open_one_is_said() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let first = call(&mut server, "add_task", json!({ "title": "Zz near, Répéter le solo, une heure" }));
+    assert_eq!(first["isError"], false, "{first}");
+    let first_uri = first["structuredContent"]["uri"].clone();
+    assert_eq!(first["structuredContent"]["similar"], json!([]), "{first}");
+    let again = call(&mut server, "add_task", json!({ "title": "zz near une heure : repeter LE solo" }));
+    assert_eq!(again["isError"], false, "made all the same: {again}");
+    assert_eq!(again["structuredContent"]["similar"], json!([first_uri]), "{again}");
+    assert!(text(&again).contains("same words") && text(&again).contains("Zz near, Répéter le solo, une heure"), "{}", text(&again));
+    let other = call(&mut server, "add_task", json!({ "title": "Zz near, répéter le duo, une heure" }));
+    assert_eq!(other["structuredContent"]["similar"], json!([]), "other words: {other}");
+    let done = call(&mut server, "add_task", json!({ "title": "Zz near, the old shelf", "status": "completed" }));
+    assert_eq!(done["isError"], false, "{done}");
+    let after_done = call(&mut server, "add_task", json!({ "title": "Zz near the old shelf" }));
+    assert_eq!(after_done["structuredContent"]["similar"], json!([]), "a task done is not open: {after_done}");
+    for answer in [&first, &again, &other, &done, &after_done] {
+        let _ = std::fs::remove_file(task_file(answer["structuredContent"]["uid"].as_str().unwrap()));
+    }
+}
+
 /// A tie made by an agent is said in the window with Undo, and `unlink`
 /// undoes one wherever it is written, said with Undo too (R9 of the field
 /// audit, 12 December 2026).
