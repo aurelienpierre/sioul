@@ -8318,7 +8318,9 @@ impl qobject::Sioul {
         }
         // The extensions too, each said to run at the person's word (`Asked::Person`): a bank's feed
         // reads past its own six hours then (the owner's choice of 28 December 2026).
-        crate::extensions::refresh_all(&qt);
+        // Off the window's thread: it reads the extensions' state before it starts each.
+        let extensions = qt.clone();
+        crate::spawn_named("extensions", move || crate::extensions::refresh_all(&extensions));
         let calendars = pim::start_dav_watchers(&qt, &shared);
         if start_watchers(&qt, &shared) == 0 && calendars == 0 {
             self.as_mut().set_status(QString::from(&tr().text("sync-nothing", None)));
@@ -12534,8 +12536,12 @@ impl qobject::Sioul {
         crate::projects::show_page(&self.qt_thread(), &shared);
     }
 
+    // The Extensions page's acts run on the page's own ordered line (`extension_choices`), never on
+    // the window's thread: each reads or writes files (the state, the settings, the lists), and a
+    // Trust then a Forget pressed in a breath are written as pressed.
     fn extensions_page(self: Pin<&mut Self>) {
-        crate::extensions::page(&self.qt_thread());
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        shared.extension_choices.ask(move || crate::extensions::page(&qt));
     }
 
     fn extension_enable(self: Pin<&mut Self>, id: &QString) {
@@ -12548,7 +12554,8 @@ impl qobject::Sioul {
     }
 
     fn extension_disable(self: Pin<&mut Self>, id: &QString) {
-        crate::extensions::disable(&self.qt_thread(), &id.to_string());
+        let (qt, shared, id) = (self.qt_thread(), self.shared(), id.to_string());
+        shared.extension_choices.ask(move || crate::extensions::disable(&qt, &id));
     }
 
     fn extension_remove(self: Pin<&mut Self>, id: &QString, keep_agendas: bool) {
@@ -12588,27 +12595,33 @@ impl qobject::Sioul {
     }
 
     fn extensions_read_list(self: Pin<&mut Self>) {
-        crate::extensions::read_again(&self.qt_thread());
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        shared.extension_choices.ask(move || crate::extensions::read_again(&qt));
     }
 
     fn extensions_trust_source(self: Pin<&mut Self>, address: &QString) {
-        crate::extensions::trust_source(&self.qt_thread(), &address.to_string());
+        let (qt, shared, address) = (self.qt_thread(), self.shared(), address.to_string());
+        shared.extension_choices.ask(move || crate::extensions::trust_source(&qt, &address));
     }
 
     fn extensions_list_preview(self: Pin<&mut Self>, address: &QString) {
-        crate::extensions::preview_list(&self.qt_thread(), &address.to_string());
+        let (qt, shared, address) = (self.qt_thread(), self.shared(), address.to_string());
+        shared.extension_choices.ask(move || crate::extensions::preview_list(&qt, &address));
     }
 
     fn extensions_list_cancel(self: Pin<&mut Self>) {
-        crate::extensions::cancel_preview(&self.qt_thread());
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        shared.extension_choices.ask(move || crate::extensions::cancel_preview(&qt));
     }
 
     fn extensions_list_trust(self: Pin<&mut Self>, address: &QString) {
-        crate::extensions::trust_list(&self.qt_thread(), &address.to_string());
+        let (qt, shared, address) = (self.qt_thread(), self.shared(), address.to_string());
+        shared.extension_choices.ask(move || crate::extensions::trust_list(&qt, &address));
     }
 
     fn extensions_list_forget(self: Pin<&mut Self>, address: &QString) {
-        crate::extensions::forget_list(&self.qt_thread(), &address.to_string());
+        let (qt, shared, address) = (self.qt_thread(), self.shared(), address.to_string());
+        shared.extension_choices.ask(move || crate::extensions::forget_list(&qt, &address));
     }
 
     fn extension_update(self: Pin<&mut Self>, id: &QString) {
@@ -15876,5 +15889,21 @@ mod tests {
                 assert!(line.contains("direct:"), "{name}: {door} on the window's thread: {line}");
             }
         }
+    }
+
+    /// The Extensions page's acts leave the window's thread (review R-RL-11,
+    /// R-MONEY-6): each runs on the page's ordered line, and none calls the
+    /// extensions' module directly; the sync's refresh of the extensions too.
+    #[test]
+    fn the_extensions_page_s_acts_leave_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        for act in ["fn extensions_page(", "fn extensions_read_list(", "fn extensions_trust_source(", "fn extensions_list_preview(", "fn extensions_list_cancel(", "fn extensions_list_trust(", "fn extensions_list_forget(", "fn extension_disable("] {
+            let from = source.find(&format!("    {act}self: Pin<&mut Self>")).unwrap_or_else(|| panic!("{act}"));
+            let body = &source[from..from + source[from..].find("\n    }\n").unwrap()];
+            let ask = body.find("shared.extension_choices.ask(move ||").unwrap_or_else(|| panic!("{act}: on the page's line: {body}"));
+            assert!(!body[..ask].contains("crate::extensions::"), "{act}: nothing of the module before the line: {body}");
+        }
+        let now = source.split("\n    fn sync_now(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(now.contains("crate::spawn_named(\"extensions\", move || crate::extensions::refresh_all(&extensions));"), "the sync's refresh off the window's thread");
     }
 }
