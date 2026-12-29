@@ -1222,7 +1222,7 @@ mod tests {
         const EXT: &str = "cards-merged-own";
         forget(EXT);
         let book = book("Cards merged own");
-        let mine = own(&book, "own-merged.vcf", &["UID:own-merged@example.org", "FN:Léa Exemple", "TEL:+33 6 39 98 71 01"]);
+        let mine = own(&book, "own-merged.vcf", &["UID:own-merged@example.org", "FN:Léa Exemple", "TEL:+262 639 98 71 01"]);
         let before = set(json!([{ "id": "21", "name": "Léa Exemple", "phones": ["06 39 98 71 01"] }]));
         assert_eq!(take(EXT, &before, &book, fr(), &plain()).unwrap().bound, 1);
         let bytes = std::fs::read(&mine).unwrap();
@@ -1248,7 +1248,7 @@ mod tests {
         forget(EXT);
         let book = book("Cards merged live");
         let (live, old) = (person_mark(EXT, "clients", "31"), person_mark(EXT, "clients", "30"));
-        let shared = own(&book, "shared.vcf", &["UID:shared-live@example.org", "FN:Sam Exemple", "TEL:+33 6 39 98 73 03", format!("{MARK_LINE}:{live}").as_str(), format!("{MARK_LINE}:{old}").as_str()]);
+        let shared = own(&book, "shared.vcf", &["UID:shared-live@example.org", "FN:Sam Exemple", "TEL:+262 639 98 73 03", format!("{MARK_LINE}:{live}").as_str(), format!("{MARK_LINE}:{old}").as_str()]);
         let reply = set(json!([
             { "id": "31", "name": "Sam Exemple", "phones": ["06 39 98 73 03"] },
             { "id": "32", "name": "Tom Autre", "phones": ["06 39 98 73 03"], "also": ["30"] }
@@ -1376,10 +1376,10 @@ mod tests {
         vdir::State { read_only: true, ..vdir::State::default() }.save(&closed.state_path()).unwrap();
         let closed = book_at(&format!("{LOCAL}/{}", closed.id)).unwrap();
         // Invented numbers no other test writes: the books of other tests are listed too.
-        let friend = own(&own_book, "friend.vcf", &["UID:friend@example.org", "FN:Claire Amie", "TEL:+33 6 39 98 61 01"]);
+        let friend = own(&own_book, "friend.vcf", &["UID:friend@example.org", "FN:Claire Amie", "TEL:+262 639 98 61 01"]);
         let from_booking = own(&booked, "booked.vcf", &["UID:booked@example.org", "FN:Paul Exemple", "EMAIL:paul.among@example.org", "X-SIOUL-EXTENSION:other.k1.k2@extensions.sioul"]);
-        let namesake = own(&own_book, "namesake.vcf", &["UID:namesake@example.org", "FN:Lou Exemple", "TEL:+33 6 39 98 62 02"]);
-        let unread = own(&closed, "unread.vcf", &["UID:unread@example.org", "FN:Ana Exemple", "TEL:+33 6 39 98 63 03"]);
+        let namesake = own(&own_book, "namesake.vcf", &["UID:namesake@example.org", "FN:Lou Exemple", "TEL:+262 639 98 62 02"]);
+        let unread = own(&closed, "unread.vcf", &["UID:unread@example.org", "FN:Ana Exemple", "TEL:+262 639 98 63 03"]);
         let before = |p: &Path| std::fs::read(p).unwrap();
         let (namesake_before, unread_before) = (before(&namesake), before(&unread));
         let reply = set(json!([
