@@ -7,9 +7,11 @@
 //! test key. Each test mounts a store of its own over its own folders.
 
 use super::disk::{CRASH, Step};
-use super::{Counts, Folders, LogicalPath, Options, RootKey, Store, files};
-use crate::calls;
-use std::path::PathBuf;
+use super::format::Role;
+use super::{Counts, Entry, Folders, Kind, LogicalPath, Options, RootKey, Store, files};
+use crate::wiring::acts;
+use crate::{calls, notices, phonemsgs, texts};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// A sealed profile of the test's own, reached through its paths.
@@ -99,4 +101,401 @@ fn a_trim_cut_short_leaves_the_log_whole() {
     #[cfg(unix)]
     assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&log).unwrap().permissions()) & 0o777, 0o600, "yours alone");
     let _ = std::fs::remove_dir_all(&base);
+}
+
+// Each log that travels a line at a time, through its own writer and its own reader.
+
+/// A stand-in for the texts' sealer: the line as it is.
+struct Plain;
+
+impl texts::Sealer for Plain {
+    fn seal(&self, plain: &str) -> String {
+        plain.to_string()
+    }
+    fn open(&self, sealed: &str) -> Option<String> {
+        Some(sealed.to_string())
+    }
+}
+
+/// Thursday 8 October 2026, 10:00 in Paris.
+const NOW: i64 = 1_791_446_400_000;
+const DAY_MS: i64 = 86_400_000;
+
+/// When the `n`th line was written (ms): a second apart, all before `NOW`.
+fn at(n: i64) -> i64 {
+    NOW - 3_600_000 + n * 1_000
+}
+
+/// One of the logs: its file, what writes its `n`th line and what counts
+/// those its reader gives, both given the profile's folder.
+struct Log {
+    name: &'static str,
+    path: &'static str,
+    write: fn(&Path, i64),
+    count: fn(&Path) -> usize,
+}
+
+fn text_of(n: i64) -> texts::Text {
+    texts::Text { id: format!("sms-{n}@{}", at(n)), at: at(n), direction: "in".into(), with: vec!["+33199001234".into()], body: format!("Texte {n}."), ..texts::Text::default() }
+}
+
+fn log_of_texts(base: &Path) -> PathBuf {
+    texts::own_file(&base.join("data/texts"), texts::LOG, "phone-a")
+}
+
+const LOGS: [Log; 8] = [
+    Log {
+        name: "the rules' acts",
+        path: "state/rules/acts/phone-a.jsonl",
+        write: |base, n| acts::append(&base.join("state/rules/acts/phone-a.jsonl"), &[acts::Act { at: at(n), rule: "rule".into(), object: format!("sioul:task/{n}"), act: "tell".into(), ..acts::Act::default() }]).unwrap(),
+        count: |base| acts::Acts::read(&base.join("state/rules/acts")).all.len(),
+    },
+    Log {
+        name: "the calls",
+        path: CALLS_LOG,
+        write: |base, n| {
+            let call = calls::Held { at: at(n), key: "+33199001234".into(), who: "neutral".into(), ..calls::Held::default() };
+            assert_eq!(calls::carry_into(&base.join(CALLS_LOG), &[call], None, NOW).unwrap(), 1);
+        },
+        count: |base| calls::read_held(&base.join(CALLS_LOG)).len(),
+    },
+    Log {
+        name: "the calls seen",
+        path: "state/calls/seen/phone-a.jsonl",
+        write: |base, n| {
+            calls::mark_seen(&base.join("state/calls"), "phone-a", &[format!("{}-hidden", at(n))], at(n)).unwrap();
+        },
+        count: |base| calls::read_seen(&base.join("state/calls")).seen.len(),
+    },
+    Log {
+        name: "the call history",
+        path: "state/calls/log/history/phone-a.jsonl",
+        write: |base, n| {
+            let row = calls::HistoryRow { at: at(n), seconds: 60, kind: 1, number: "+33199001234".into(), presentation: 1 };
+            let own = calls::own_file(&base.join("state/calls"), calls::HISTORY_FOLDER, "phone-a");
+            assert_eq!(calls::carry_history(&own, &[row], None, &|_| false, NOW).unwrap().len(), 1);
+        },
+        count: |base| calls::read_lines::<calls::Logged>(&base.join("state/calls/log/history/phone-a.jsonl")).len(),
+    },
+    Log {
+        name: "the phone's messages",
+        path: "state/phone-messages/log/phone-a.jsonl",
+        write: |base, n| {
+            let line = phonemsgs::Line { at: at(n), id: format!("{}-abc", at(n)), app: "org.example.chat".into(), kind: "chat".into(), who: "safe".into(), shows: at(n), ..phonemsgs::Line::default() };
+            assert_eq!(phonemsgs::carry_into(&base.join("state/phone-messages/log/phone-a.jsonl"), &[line], NOW).unwrap(), 1);
+        },
+        count: |base| phonemsgs::read_file(&base.join("state/phone-messages/log/phone-a.jsonl")).len(),
+    },
+    Log {
+        name: "the phone's messages seen",
+        path: "state/phone-messages/seen/phone-a.jsonl",
+        write: |base, n| notices::say_seen(&base.join("state/phone-messages"), "phone-a", &[format!("{}-abc", at(n))], notices::Mark::Dismissed, at(n)).unwrap(),
+        count: |base| calls::read_seen(&base.join("state/phone-messages")).seen.len(),
+    },
+    Log {
+        name: "the notices' words",
+        path: "state/notices/phone-a.jsonl",
+        write: |base, n| {
+            notices::say(&base.join("state/notices"), "phone-a", &[format!("letter:{n}")], notices::Mark::Dismissed, at(n)).unwrap();
+        },
+        count: |base| notices::States::read(&base.join("state/notices")).ids().count(),
+    },
+    Log {
+        name: "the texts",
+        path: "data/texts/log/phone-a.jsonl",
+        write: |base, n| assert_eq!(texts::append(&log_of_texts(base), &[text_of(n)], &Plain, Some(&|t: &texts::Text| t.id.clone())).unwrap(), 1),
+        count: |base| texts::read_file::<texts::Text>(&log_of_texts(base), &Plain).len(),
+    },
+];
+
+impl Sealed {
+    fn entry(&self, path: &str) -> Entry {
+        self.store.stat(&logical(path)).unwrap().unwrap_or_else(|| panic!("{path}: not there"))
+    }
+
+    /// Where a file of lines is on the disk, as it is now.
+    fn blob(&self, path: &str) -> PathBuf {
+        self.store.blob_place(&logical(path), Role::Lines, self.entry(path).generation, 0)
+    }
+
+    /// A log as an older Sioul leaves it: this text, sealed whole.
+    fn whole(&self, path: &str, text: &str) {
+        let _ = files::remove_file(self.at(path));
+        files::write(self.at(path), text).unwrap();
+        assert_eq!(self.entry(path).kind, Kind::File, "{path}: sealed whole");
+    }
+
+    /// One byte changed on the disk in a file's `n`th line (from 1).
+    fn damage(&self, path: &str, n: usize) {
+        let blob = self.blob(path);
+        let mut lines: Vec<String> = std::fs::read_to_string(&blob).unwrap().lines().map(str::to_string).collect();
+        // Before the first line: the blob's own line in clear, and its head.
+        let mut chars: Vec<char> = lines[n + 1].chars().collect();
+        let last = chars.len() - 2;
+        chars[last] = if chars[last] == 'A' { 'B' } else { 'A' };
+        lines[n + 1] = chars.into_iter().collect();
+        std::fs::write(&blob, lines.join("\n") + "\n").unwrap();
+    }
+}
+
+/// On a sealed profile, a line added by a log's own writer is one sealed line
+/// added at the end on the disk: what was there is not written again.
+#[test]
+fn a_line_added_to_a_sealed_log_is_one_line_written() {
+    let profile = Sealed::new("one-line");
+    for log in &LOGS {
+        (log.write)(&profile.base, 1);
+        (log.write)(&profile.base, 2);
+        let (before, blob) = (profile.entry(log.path), profile.blob(log.path));
+        assert_eq!(before.kind, Kind::Lines, "{}: sealed line by line", log.name);
+        let on_disk = std::fs::read(&blob).unwrap();
+        (log.write)(&profile.base, 3);
+        let after = profile.entry(log.path);
+        assert_eq!((after.kind, after.generation), (Kind::Lines, before.generation), "{}: the same file, grown", log.name);
+        let grown = std::fs::read(&blob).unwrap();
+        assert!(grown.starts_with(&on_disk), "{}: what was there is as it was", log.name);
+        assert_eq!(grown[on_disk.len()..].iter().filter(|b| **b == b'\n').count(), 1, "{}: one line more", log.name);
+        assert_eq!((log.count)(&profile.base), 3, "{}: all read", log.name);
+        assert_eq!(after.size, files::read(profile.at(log.path)).unwrap().len() as u64, "{}: its size is its text's", log.name);
+    }
+}
+
+/// A log an older Sioul sealed whole becomes a file of lines at the first
+/// line added: its own lines first, as they were, an odd one kept too, and
+/// its earlier versions gone; the next line is then added alone.
+#[test]
+fn a_log_written_whole_before_is_turned_once_and_reads_the_same() {
+    let profile = Sealed::new("turned");
+    for log in &LOGS {
+        (log.write)(&profile.base, 1);
+        (log.write)(&profile.base, 2);
+        let text = files::read_to_string(profile.at(log.path)).unwrap() + "\nnot a line of this log\n";
+        profile.whole(log.path, "");
+        files::write(profile.at(log.path), &text).unwrap();
+        assert_eq!((log.count)(&profile.base), 2, "{}: read whole as before", log.name);
+        (log.write)(&profile.base, 3);
+        let turned = profile.entry(log.path);
+        assert_eq!((turned.kind, turned.versions), (Kind::Lines, 0), "{}: a file of lines, no earlier version kept", log.name);
+        let now = files::read_to_string(profile.at(log.path)).unwrap();
+        assert!(now.starts_with(&text), "{}: its lines as they were, first", log.name);
+        assert_eq!(now.lines().count(), text.lines().count() + 1, "{}: and the new one", log.name);
+        assert_eq!((log.count)(&profile.base), 3, "{}", log.name);
+        (log.write)(&profile.base, 4);
+        assert_eq!(profile.entry(log.path).generation, turned.generation, "{}: turned once", log.name);
+        assert_eq!((log.count)(&profile.base), 4, "{}", log.name);
+    }
+}
+
+/// A line kept past its time leaves a sealed log, this device's own and
+/// another's; the others stay, and the log is still one of lines.
+#[test]
+fn a_trim_of_a_sealed_log_keeps_the_lines_it_should() {
+    let (calls_root, messages_root, words, texts_root) = ("state/calls", "state/phone-messages", "state/notices", "data/texts");
+    for own in [true, false] {
+        let profile = Sealed::new(&format!("trims-{own}"));
+        for log in &LOGS {
+            (1..=3).for_each(|n| (log.write)(&profile.base, n));
+        }
+        let here = if own { "phone-a" } else { "desk" };
+        // Just past the first line's time, the others' not.
+        let past = |days: i64| at(1) + days * DAY_MS + 1;
+        let late = |kept: i64, late: i64| past(if own { kept } else { kept + late });
+        let (root, now) = (profile.at(calls_root), late(calls::KEPT_DAYS, calls::LATE_DAYS));
+        assert_eq!(if own { calls::trim_own(&root, here, now) } else { calls::trim_others(&root, here, now) }.unwrap(), 3, "a line of each of the calls' three logs");
+        let (root, now) = (profile.at(messages_root), late(phonemsgs::KEPT_DAYS, phonemsgs::LATE_DAYS));
+        assert_eq!(if own { phonemsgs::trim_own(&root, here, now) } else { phonemsgs::trim_others(&root, here, now) }.unwrap(), 2);
+        let now = late(notices::KEPT_DAYS, notices::LATE_DAYS);
+        assert_eq!(notices::forget(&profile.at(words), here, &[notices::Kind::Letter], &|_| false, now).unwrap(), 1);
+        // The texts are an archive: only those hidden go, from their phone's own log.
+        let mut marks = texts::Marks::default();
+        marks.hidden.insert("+33199001234".into(), at(1));
+        assert_eq!(texts::drop_hidden(&log_of_texts(&profile.base), &marks, &Plain).unwrap(), 1);
+        assert_eq!(texts::trim_own(&profile.at(texts_root), here, &Plain, NOW + 1_000 * DAY_MS).unwrap(), 0);
+        for log in &LOGS {
+            // The rules' acts are never trimmed.
+            let left = if log.path.contains("/acts/") { 3 } else { 2 };
+            assert_eq!((log.count)(&profile.base), left, "{}", log.name);
+            assert_eq!(profile.entry(log.path).kind, Kind::Lines, "{}: still a file of lines", log.name);
+            (log.write)(&profile.base, 4);
+            assert_eq!((log.count)(&profile.base), left + 1, "{}: added to after", log.name);
+        }
+    }
+}
+
+/// On a profile in clear, each log is the text file it was: its lines added
+/// at its end in place, a last piece cut short cut back first, yours alone.
+#[test]
+fn a_log_in_a_clear_profile_is_written_as_before() {
+    let sealed = Sealed::new("beside-clear");
+    let base = std::env::temp_dir().join(format!("sioul-logs-clear-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    for log in &LOGS {
+        let path = base.join(log.path);
+        (1..=2).for_each(|n| (log.write)(&base, n));
+        let two = std::fs::read(&path).unwrap();
+        assert!(two.ends_with(b"\n"), "{}", log.name);
+        std::io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).open(&path).unwrap(), b"{\"at\":17").unwrap();
+        #[cfg(unix)]
+        let inode = std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap());
+        (log.write)(&base, 3);
+        let three = std::fs::read(&path).unwrap();
+        assert!(three.starts_with(&two), "{}: what was there is as it was, the piece cut short gone", log.name);
+        #[cfg(unix)]
+        {
+            let meta = std::fs::metadata(&path).unwrap();
+            assert_eq!(std::os::unix::fs::MetadataExt::ino(&meta), inode, "{}: the same file, appended to", log.name);
+            assert_eq!(std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o777, 0o600, "{}: yours alone", log.name);
+        }
+        assert_eq!((log.count)(&base), 3, "{}", log.name);
+        // A sealed profile's log reads as this very text.
+        (1..=3).for_each(|n| (log.write)(&sealed.base, n));
+        assert_eq!(files::read(sealed.at(log.path)).unwrap().iter().filter(|b| **b == b'\n').count(), three.iter().filter(|b| **b == b'\n').count(), "{}", log.name);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The texts' log, read on from where it was read as lines are added to it on
+/// a sealed profile: the new lines alone are opened. Written anew (a
+/// conversation taken out), it is read again whole; with a line that does not
+/// open, its others are given, and none twice once one more comes.
+#[test]
+fn the_texts_log_is_read_on_from_where_it_was_read() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Counted(AtomicUsize);
+    impl texts::Sealer for Counted {
+        fn seal(&self, plain: &str) -> String {
+            plain.to_string()
+        }
+        fn open(&self, sealed: &str) -> Option<String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Some(sealed.to_string())
+        }
+    }
+    let profile = Sealed::new("texts-read-on");
+    let (root, own) = (profile.at("data/texts"), log_of_texts(&profile.base));
+    let seal = Counted(AtomicUsize::new(0));
+    let add = |n: i64| assert_eq!(texts::append(&own, &[text_of(n)], &Plain, None).unwrap(), 1);
+    let ids = |logs: &texts::Logs| logs.texts().into_iter().map(|t| t.id).collect::<Vec<_>>();
+    let wanted = |all: &[i64]| all.iter().map(|n| text_of(*n).id).collect::<Vec<_>>();
+    let mut logs = texts::Logs::default();
+    (1..=3).for_each(add);
+    assert!(logs.refresh(&root, &seal));
+    assert_eq!(seal.0.swap(0, Ordering::Relaxed), 3);
+    for n in 4..=6 {
+        add(n);
+        assert!(logs.refresh(&root, &seal), "{n}: it grew");
+        assert_eq!(seal.0.swap(0, Ordering::Relaxed), 1, "{n}: the new line alone");
+        assert!(!logs.refresh(&root, &seal), "{n}: nothing changed since");
+    }
+    assert_eq!(ids(&logs), wanted(&[1, 2, 3, 4, 5, 6]));
+    let mut marks = texts::Marks::default();
+    marks.hidden.insert("+33199001234".into(), at(1));
+    assert_eq!(texts::drop_hidden(&own, &marks, &Plain).unwrap(), 1);
+    seal.0.store(0, Ordering::Relaxed);
+    assert!(logs.refresh(&root, &seal));
+    assert_eq!(seal.0.swap(0, Ordering::Relaxed), 5, "written anew: read again whole");
+    assert_eq!(ids(&logs), wanted(&[2, 3, 4, 5, 6]));
+    profile.damage("data/texts/log/phone-a.jsonl", 2);
+    add(7);
+    assert!(logs.refresh(&root, &seal));
+    assert_eq!(ids(&logs), wanted(&[2, 4, 5, 6, 7]), "its other lines are given");
+    assert!(!logs.refresh(&root, &seal), "not read again while it stays so");
+    add(8);
+    assert!(logs.refresh(&root, &seal));
+    assert_eq!(ids(&logs), wanted(&[2, 4, 5, 6, 7, 8]), "none twice");
+}
+
+/// A reader in the middle of appends never finds fewer lines than before: a
+/// line missing there would be read as one taken out.
+#[test]
+fn a_log_s_reader_never_sees_fewer_lines_while_another_appends() {
+    const MANY: usize = 1_000;
+    let profile = Sealed::new("while-appending");
+    // Sealed whole at first: turned into lines while it is read.
+    profile.whole(CALLS_LOG, "{\"at\":1}\n{\"at\":2}\n");
+    let log = profile.at(CALLS_LOG);
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            for n in 0..MANY {
+                crate::filelock::with_lock(&log, || calls::append_log(&log, &format!("{{\"at\":{}}}\n", n + 3))).unwrap();
+            }
+        });
+        let mut most = 2;
+        while !writer.is_finished() {
+            let text = files::read_to_string(&log).unwrap();
+            assert!(text.ends_with('\n'));
+            let count = text.lines().count();
+            assert!(count >= most, "{count} lines, after {most}");
+            most = count;
+        }
+    });
+    let text = files::read_to_string(&log).unwrap();
+    assert!(text.lines().enumerate().all(|(n, line)| line == format!("{{\"at\":{}}}", n + 1)), "every line once, in order");
+    assert_eq!(text.lines().count(), MANY + 2);
+}
+
+/// A sealed log with a line that does not open: its other lines are shown,
+/// it is added to all the same, and what still comes from elsewhere of the
+/// line lost is written once, never again at each look.
+#[test]
+fn a_log_with_a_damaged_line_shows_the_others_and_takes_the_lost_one_once() {
+    for log in &LOGS {
+        let profile = Sealed::new("damaged-line");
+        (1..=3).for_each(|n| (log.write)(&profile.base, n));
+        profile.damage(log.path, 2);
+        assert_eq!((log.count)(&profile.base), 2, "{}: the others are shown", log.name);
+        assert!(files::read(profile.at(log.path)).is_err(), "{}: its text is never given without it", log.name);
+        (log.write)(&profile.base, 4);
+        assert_eq!((log.count)(&profile.base), 3, "{}: added to", log.name);
+        // The writers that look for what is there already write the lost one, once.
+        (log.write)(&profile.base, 2);
+        assert_eq!((log.count)(&profile.base), 4, "{}: the lost one back", log.name);
+    }
+    let profile = Sealed::new("damaged-once");
+    let call = |n: i64| calls::Held { at: at(n), key: "+33199001234".into(), who: "neutral".into(), ..calls::Held::default() };
+    let own = profile.at(CALLS_LOG);
+    let all = [call(1), call(2), call(3)];
+    assert_eq!(calls::carry_into(&own, &all, None, NOW).unwrap(), 3);
+    profile.damage(CALLS_LOG, 2);
+    assert_eq!(calls::carry_into(&own, &all, None, NOW).unwrap(), 1, "the lost one");
+    assert_eq!(calls::carry_into(&own, &all, None, NOW).unwrap(), 0, "once");
+}
+
+/// A sealed log that does not read at all is an error for who would add to
+/// it what it lacks, never an empty log: nothing is written into it.
+#[test]
+fn a_log_that_does_not_read_at_all_is_never_taken_for_an_empty_one() {
+    let checked = ["the calls", "the call history", "the phone's messages", "the texts"];
+    for log in LOGS.iter().filter(|log| checked.contains(&log.name)) {
+        let profile = Sealed::new("unreadable");
+        (log.write)(&profile.base, 1);
+        let blob = profile.blob(log.path);
+        std::fs::write(&blob, b"").unwrap();
+        assert_eq!((log.count)(&profile.base), 0, "{}: nothing to show", log.name);
+        let own = profile.at(log.path);
+        let fails = match log.name {
+            "the calls" => calls::carry_into(&own, &[calls::Held { at: at(1), ..calls::Held::default() }], None, NOW).is_err(),
+            "the call history" => calls::carry_history(&own, &[calls::HistoryRow { at: at(1), kind: 3, ..calls::HistoryRow::default() }], None, &|_| false, NOW).is_err(),
+            "the phone's messages" => phonemsgs::carry_into(&own, &[phonemsgs::Line { at: at(1), id: "1-a".into(), ..phonemsgs::Line::default() }], NOW).is_err(),
+            _ => texts::append(&own, &[text_of(1)], &Plain, Some(&|t: &texts::Text| t.id.clone())).is_err(),
+        };
+        assert!(fails, "{}: said", log.name);
+        assert_eq!(std::fs::read(&blob).unwrap(), b"", "{}: nothing written into it", log.name);
+    }
+}
+
+/// The files beside those logs that an older Sioul shares, and that no
+/// line-by-line writer was made for, stay written whole on a sealed profile.
+#[test]
+fn the_files_beside_the_logs_stay_written_whole() {
+    let profile = Sealed::new("beside-the-logs");
+    let request = texts::own_file(&profile.at("data/texts"), texts::SEND, "phone-a");
+    for n in 1..=2 {
+        assert_eq!(texts::append(&request, &[text_of(n)], &Plain, None).unwrap(), 1);
+        calls::append_private(&profile.at("state/notices/told/phone-a.jsonl"), "{\"at\":1}\n").unwrap();
+        calls::append_private(&profile.at("state/rules/voicemails.jsonl"), "{\"at\":1}\n").unwrap();
+    }
+    for path in ["data/texts/send/phone-a.jsonl", "state/notices/told/phone-a.jsonl", "state/rules/voicemails.jsonl"] {
+        assert_eq!(profile.entry(path).kind, Kind::File, "{path}");
+    }
 }
