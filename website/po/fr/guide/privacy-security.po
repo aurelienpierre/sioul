@@ -466,10 +466,8 @@ msgstr "Lire sans risque"
 
 #. paragraph
 #: docs/guide/privacy-security.md:129
-#, fuzzy
-#| msgid "**HTML mail** is shown with its paragraphs, lists, bold text and links only: no images, no styles, no scripts, no forms. Nothing loads from the network, ever, and no setting makes it: no tracking image learns that you opened a message. Sioul never sends a read receipt either."
 msgid "**HTML mail** is shown with its paragraphs, lists, bold text, links and pictures, and nothing else: no styles, no scripts, no forms. The pictures a message carries show at once; those it would fetch from the network wait until you ask, for that message or for a verified sender, and a setting loads them always, or never ([Mail](mail.md#reading)). Pictures marked tiny or hidden, which only report the opening, never load. Sioul never sends a read receipt either."
-msgstr "**Les courriels HTML** sont montrés avec leurs paragraphes, leurs listes, leur texte en gras et leurs liens seulement : pas d’images, pas de styles, pas de scripts, pas de formulaires. Rien ne se charge depuis le réseau, jamais, et aucun réglage ne le permet : aucune image de pistage n’apprend que vous avez ouvert un courriel. Sioul n’envoie jamais d’accusé de lecture non plus."
+msgstr "**Les courriels HTML** sont montrés avec leurs paragraphes, leurs listes, leur texte en gras, leurs liens et leurs images, et rien d’autre : pas de styles, pas de scripts, pas de formulaires. Les images qu’un courriel transporte s’affichent tout de suite ; celles qu’il irait chercher sur le réseau attendent que vous le demandiez, pour ce courriel ou pour un expéditeur vérifié, et un réglage les charge toujours, ou jamais ([Courriels](mail.md#reading)). Les images marquées minuscules ou cachées, qui ne servent qu’à signaler l’ouverture, ne se chargent jamais. Sioul n’envoie jamais d’accusé de lecture non plus."
 
 #. paragraph
 #: docs/guide/privacy-security.md:131
@@ -1208,19 +1206,19 @@ msgstr "une fois par semaine au plus pour chaque expéditeur, quand une liste de
 #: docs/guide/privacy-security.md:246
 msgctxt "column: To"
 msgid "The servers a message's pictures come from"
-msgstr ""
+msgstr "Les serveurs d’où viennent les images d’un courriel"
 
 #. cell
 #: docs/guide/privacy-security.md:246
 msgctxt "column: What"
 msgid "a request for each picture, over an encrypted connection, with no cookie; that server learns your network address and when you opened the message"
-msgstr ""
+msgstr "une demande pour chaque image, par une connexion chiffrée, sans cookie ; ce serveur apprend votre adresse réseau et quand vous avez ouvert le courriel"
 
 #. cell
 #: docs/guide/privacy-security.md:246
 msgctxt "column: When"
 msgid "only when you press **Load them**, for a verified sender you chose **Always for this sender** for, or as **Pictures inside messages** says; never on their own for forged, spam or hostile mail, nor in Junk or Trash ([Mail](mail.md#reading))"
-msgstr ""
+msgstr "seulement quand vous appuyez sur **Les charger**, pour un expéditeur vérifié pour qui vous avez choisi **Toujours pour cet expéditeur**, ou comme le dit **Images dans les courriels** ; jamais d’elles-mêmes pour un courriel falsifié, indésirable ou hostile, ni dans les indésirables ou la corbeille ([Courriels](mail.md#reading))"
 
 #. cell
 #: docs/guide/privacy-security.md:247
@@ -1517,10 +1515,8 @@ msgstr "**Android a moins de protections.** Il n’y a pas d’antivirus que Sio
 
 #. item
 #: docs/guide/privacy-security.md:284
-#, fuzzy
-#| msgid "**Look-alike domains are not caught yet**, only borrowed names, and the list of brands is short: mostly French services and large platforms, to which you can add your own in **Settings ▸ Words**, under **Borrowed names**."
 msgid "**Look-alike domains are not caught**, only borrowed names, of about three hundred brands and public services of nearly forty countries, to which you can add your own in **Settings ▸ Words**, under **Borrowed names**."
-msgstr "**Les domaines qui en imitent d’autres ne sont pas encore repérés**, seulement les noms empruntés, et la liste des marques est courte : surtout des services français et de grandes plateformes, auxquels vous pouvez ajouter les vôtres dans **Paramètres ▸ Mots**, sous **Noms empruntés**."
+msgstr "**Les domaines qui en imitent d’autres ne sont pas repérés**, seulement les noms empruntés, d’environ trois cents marques et services publics de près de quarante pays, auxquels vous pouvez ajouter les vôtres dans **Paramètres ▸ Mots**, sous **Noms empruntés**."
 
 #. item
 #: docs/guide/privacy-security.md:285
@@ -1534,10 +1530,8 @@ msgstr "**La lecture par l’IA d’une adresse protégée envoie le début de c
 
 #. item
 #: docs/guide/privacy-security.md:287
-#, fuzzy
-#| msgid "**Some protections are not yet tried on real hardware**: the antivirus on Windows; security keys in the sites and for your Bitwarden vault; your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) ([For technical readers](#for-technical-readers))."
 msgid "**Some protections are not yet tried on real hardware**: the antivirus on Windows; security keys in the sites and for your Bitwarden vault on Windows and macOS (tried with a real key, a YubiKey 5, on Linux); your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) ([For technical readers](#for-technical-readers))."
-msgstr "**Certaines protections n’ont pas encore été essayées sur du vrai matériel** : l’antivirus sous Windows ; les clés de sécurité dans les sites et pour votre coffre Bitwarden ; votre clé OpenPGP sur une clé de sécurité sous Windows, sous macOS et sur Android (elle a été essayée avec une vraie clé sous Linux ; sur Android, avec une carte de remplacement) ([Côté technique](#for-technical-readers))."
+msgstr "**Certaines protections n’ont pas encore été essayées sur du vrai matériel** : l’antivirus sous Windows ; les clés de sécurité dans les sites et pour votre coffre Bitwarden sous Windows et macOS (essayées avec une vraie clé, une YubiKey 5, sous Linux) ; votre clé OpenPGP sur une clé de sécurité sous Windows, sous macOS et sur Android (elle a été essayée avec une vraie clé sous Linux ; sur Android, avec une carte de remplacement) ([Côté technique](#for-technical-readers))."
 
 #. item
 #: docs/guide/privacy-security.md:288
@@ -1747,12 +1741,9 @@ msgstr "Ce qui se synchronise entre vos appareils est chiffré de bout en bout"
 
 #. cell
 #: docs/guide/privacy-security.md:315
-#, fuzzy
-#| msgctxt "column: Proton"
-#| msgid "partly²⁰"
 msgctxt "column: Sioul"
 msgid "partly²⁷"
-msgstr "en partie²⁰"
+msgstr "en partie²⁷"
 
 #. cell
 #: docs/guide/privacy-security.md:315
@@ -1857,10 +1848,8 @@ msgstr "Un serveur Nextcloud vérifie les mises à jour par défaut, en envoyant
 
 #. item
 #: docs/guide/privacy-security.md:324
-#, fuzzy
-#| msgid "Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives, and says on every message whether it is verified, not verified or forged."
 msgid "Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives. On each open message, a shield says how far its origin is proven: the server, the domain, or the author's own key; a check that failed says \"Not confirmed\", and forged mail is set aside as usurped."
-msgstr "Sioul vérifie lui-même SPF, DKIM, DMARC, ARC et le DNS inverse, à l’arrivée de chaque courriel, et dit sur chaque courriel s’il est vérifié, non vérifié ou falsifié."
+msgstr "Sioul vérifie lui-même SPF, DKIM, DMARC, ARC et le DNS inverse, à l’arrivée de chaque courriel. Sur chaque courriel ouvert, un bouclier dit jusqu’où son origine est prouvée : le serveur, le domaine, ou la clé de l’auteur lui-même ; une vérification échouée dit « Non confirmé », et un courriel falsifié est mis de côté comme usurpé."
 
 #. item
 #: docs/guide/privacy-security.md:325
@@ -1884,10 +1873,8 @@ msgstr "Proton Mail : un avertissement sur les courriels qui échouent aux vé
 
 #. item
 #: docs/guide/privacy-security.md:329
-#, fuzzy
-#| msgid "Sioul: the names of about fifty brands and public services, and your own domains, even written with look-alike letters; look-alike domains are not caught yet."
 msgid "Sioul: the names of about three hundred brands and public services of nearly forty countries, of your mail host and of your own domains, even written with look-alike letters; look-alike domains are not caught."
-msgstr "Sioul : les noms d’une cinquantaine de marques et de services publics, et vos propres domaines, même écrits avec des lettres qui se ressemblent ; les domaines qui en imitent d’autres ne sont pas encore repérés."
+msgstr "Sioul : les noms d’environ trois cents marques et services publics de près de quarante pays, de votre hébergeur de courriel et de vos propres domaines, même écrits avec des lettres qui se ressemblent ; les domaines qui en imitent d’autres ne sont pas repérés."
 
 #. item
 #: docs/guide/privacy-security.md:330
@@ -1917,7 +1904,7 @@ msgstr "Nextcloud Mail : un expéditeur dont l’adresse diffère de celle de 
 #. item
 #: docs/guide/privacy-security.md:335
 msgid "Sioul: a message's pictures from the network wait until you ask, for that message or for a verified sender; a setting loads them always, or never. Pictures marked tiny or hidden never load, and nothing else in a message loads."
-msgstr ""
+msgstr "Sioul : les images qu’un courriel irait chercher sur le réseau attendent que vous le demandiez, pour ce courriel ou pour un expéditeur vérifié ; un réglage les charge toujours, ou jamais. Les images marquées minuscules ou cachées ne se chargent jamais, et rien d’autre d’un courriel ne se charge."
 
 #. item
 #: docs/guide/privacy-security.md:336
@@ -1966,10 +1953,8 @@ msgstr "Les fichiers déposés sur Nextcloud, avec son application antivirus ;
 
 #. item
 #: docs/guide/privacy-security.md:345
-#, fuzzy
-#| msgid "What Sioul carries between your devices, with no server of Sioul's; your mail, calendars, tasks and contacts travel through your own providers, as with any mail program."
 msgid "What Sioul's sharing carries between your devices, with no server of Sioul's. Not sealed: the notes, papers and letters that you have Sioul keep as plain files on your Nextcloud, and your mail, calendars, tasks and contacts, which travel through your own providers, as with any mail program."
-msgstr "Ce que Sioul transporte entre vos appareils, sans serveur de Sioul ; vos courriels, vos agendas, vos tâches et vos contacts passent par vos propres fournisseurs, comme avec n’importe quel logiciel de courriel."
+msgstr "Ce que le partage de Sioul transporte entre vos appareils, sans serveur de Sioul. Non scellés : les notes, papiers et courriers que vous faites garder par Sioul en fichiers ordinaires sur votre Nextcloud, et vos courriels, vos agendas, vos tâches et vos contacts, qui passent par vos propres fournisseurs, comme avec n’importe quel logiciel de courriel."
 
 #. item
 #: docs/guide/privacy-security.md:346
@@ -1998,10 +1983,8 @@ msgstr "Des dossiers vides choisis, depuis les applications de bureau et mobiles
 
 #. item
 #: docs/guide/privacy-security.md:351
-#, fuzzy
-#| msgid "In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail also at your provider; the sharing folder sealed, on the cloud you choose."
 msgid "In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail, calendars, tasks and contacts also at your providers; your notes, papers and letters also on your Nextcloud when you keep them there as plain files; the sharing folder sealed, on the cloud you choose."
-msgstr "Dans des fichiers ordinaires et des formats ouverts, ceux de Sioul scellés sur le disque d’un ordinateur, et sur un téléphone si vous l’activez ; vos courriels aussi chez votre fournisseur ; le dossier de partage scellé, dans le cloud que vous choisissez."
+msgstr "Dans des fichiers ordinaires et des formats ouverts, ceux de Sioul scellés sur le disque d’un ordinateur, et sur un téléphone si vous l’activez ; vos courriels, vos agendas, vos tâches et vos contacts aussi chez vos fournisseurs ; vos notes, papiers et courriers aussi sur votre Nextcloud quand vous les y gardez en fichiers ordinaires ; le dossier de partage scellé, dans le cloud que vous choisissez."
 
 #. item
 #: docs/guide/privacy-security.md:352
@@ -2176,10 +2159,8 @@ msgstr "Nextcloud : par l’extension de navigateur Mailvelope."
 
 #. item
 #: docs/guide/privacy-security.md:378
-#, fuzzy
-#| msgid "Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn and not yet tried with a real key; passkeys kept in a phone or in the system do not work on Linux and macOS."
 msgid "Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn; tried with a real key, a YubiKey 5, on Linux, for a Bitwarden vault and one site, not on Windows or macOS; passkeys kept in a phone or in the system do not work on Linux and macOS."
-msgstr "Sioul : les clés de sécurité, et les clés d’accès qu’elles gardent, dans les sites que vous gardez et pour ouvrir votre coffre Bitwarden, depuis la page Sites ou depuis Comptes ; sur les ordinateurs ; fondé sur le WebAuthn de Chromium et pas encore essayé avec une vraie clé ; les clés d’accès gardées dans un téléphone ou dans le système ne fonctionnent pas sous Linux et macOS."
+msgstr "Sioul : les clés de sécurité, et les clés d’accès qu’elles gardent, dans les sites que vous gardez et pour ouvrir votre coffre Bitwarden, depuis la page Sites ou depuis Comptes ; sur les ordinateurs ; fondé sur le WebAuthn de Chromium ; essayé avec une vraie clé, une YubiKey 5, sous Linux, pour un coffre Bitwarden et un site, pas sous Windows ni macOS ; les clés d’accès gardées dans un téléphone ou dans le système ne fonctionnent pas sous Linux et macOS."
 
 #. item
 #: docs/guide/privacy-security.md:379
@@ -2618,10 +2599,8 @@ msgstr "**La vérification des expéditeurs** : `mail-auth`, de Stalwart, à l
 
 #. item
 #: docs/guide/privacy-security.md:471
-#, fuzzy
-#| msgid "**Borrowed names**: Unicode confusable skeletons (UTS #39), against the brands and public services of **Settings ▸ Words** (about fifty for France and international ones) and your own domains."
 msgid "**Borrowed names**: Unicode confusable skeletons (UTS #39), against the brands and public services of **Settings ▸ Words** (about three hundred, of nearly forty countries) and your own domains."
-msgstr "**Les noms empruntés** : les squelettes de confusables d’Unicode (UTS #39), comparés aux marques et aux services publics de **Paramètres ▸ Mots** (une cinquantaine pour la France et les internationaux) et à vos propres domaines."
+msgstr "**Les noms empruntés** : les squelettes de confusables d’Unicode (UTS #39), comparés aux marques et aux services publics de **Paramètres ▸ Mots** (environ trois cents, de près de quarante pays) et à vos propres domaines."
 
 #. item
 #: docs/guide/privacy-security.md:472

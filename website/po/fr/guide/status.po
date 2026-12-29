@@ -1007,7 +1007,7 @@ msgstr "Les appels et les clés de sécurité dans les sites"
 #: docs/guide/status.md:125
 msgctxt "column: Tried for real"
 msgid "a security key, a YubiKey 5, on Linux, in one site and for a Bitwarden vault; no call"
-msgstr ""
+msgstr "une clé de sécurité, une YubiKey 5, sous Linux, dans un site et pour un coffre Bitwarden ; aucun appel"
 
 #. cell
 #: docs/guide/status.md:125

@@ -320,10 +320,8 @@ msgstr "Certaines vont plus loin que Sioul ne le peut. Le filtrage d’appels de
 
 #. paragraph
 #: docs/guide/calls.md:108
-#, fuzzy
-#| msgid "Truecaller and CallApp name callers from directories fed by their users' address books, which Sioul never does: it sends no number anywhere. Exodus Privacy finds 30 trackers in Truecaller's store build, 24 in CallApp's and 3 in Hiya's; its reports find tracker code and do not prove that it runs."
 msgid "Truecaller and CallApp name callers from directories fed by their users' address books, which Sioul never does: it looks no number up, and the list of screened calls travels only to your own devices, sealed. Exodus Privacy finds 30 trackers in Truecaller's store build, 24 in CallApp's and 3 in Hiya's; its reports find tracker code and do not prove that it runs."
-msgstr "Truecaller et CallApp nomment les appelants d’après des annuaires nourris par les carnets d’adresses de leurs utilisateurs, ce que Sioul ne fait jamais : il n’envoie aucun numéro nulle part. Exodus Privacy trouve 30 traqueurs dans la version de Truecaller sur le magasin d’applications, 24 dans celle de CallApp et 3 dans celle de Hiya ; ses rapports trouvent le code d’un traqueur, sans prouver qu’il tourne."
+msgstr "Truecaller et CallApp nomment les appelants d’après des annuaires nourris par les carnets d’adresses de leurs utilisateurs, ce que Sioul ne fait jamais : il ne recherche aucun numéro, et la liste des appels filtrés ne voyage que vers vos propres appareils, scellée. Exodus Privacy trouve 30 traqueurs dans la version de Truecaller sur le magasin d’applications, 24 dans celle de CallApp et 3 dans celle de Hiya ; ses rapports trouvent le code d’un traqueur, sans prouver qu’il tourne."
 
 #. paragraph
 #: docs/guide/calls.md:110

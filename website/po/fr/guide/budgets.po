@@ -1022,10 +1022,8 @@ msgstr "Par le Data Importer, installé à côté."
 
 #. item
 #: docs/guide/budgets.md:286
-#, fuzzy
-#| msgid "By choice: you download the file from your bank, and Sioul reads it on your device."
 msgid "You download the file from your bank, and Sioul reads it on your device. An extension can bring an account's lines; none is in Sioul's list."
-msgstr "Par choix : vous téléchargez le fichier de votre banque, et Sioul le lit sur votre appareil."
+msgstr "Vous téléchargez le fichier de votre banque, et Sioul le lit sur votre appareil. Une extension peut apporter les lignes d’un compte ; aucune n’est dans la liste de Sioul."
 
 #. item
 #: docs/guide/budgets.md:287

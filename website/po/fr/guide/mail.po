@@ -84,10 +84,8 @@ msgstr "**Votre propre filtre à indésirables**, entraîné sur chacun de vos a
 
 #. item
 #: docs/guide/mail.md:29
-#, fuzzy
-#| msgid "**Signed and encrypted mail** with OpenPGP, your key in your system's keyring or on a security key ([Signing and encrypting](#signing-and-encrypting))."
 msgid "**Signed and encrypted mail** with OpenPGP, your key on your device under a passphrase your system's keyring keeps, or on a security key ([Signing and encrypting](#signing-and-encrypting))."
-msgstr "**Les courriels signés et chiffrés** avec OpenPGP, votre clé dans le trousseau de votre système ou sur une clé de sécurité ([Signer et chiffrer](#signing-and-encrypting))."
+msgstr "**Les courriels signés et chiffrés** avec OpenPGP, votre clé sur votre appareil sous une phrase de passe que garde le trousseau de votre système, ou sur une clé de sécurité ([Signer et chiffrer](#signing-and-encrypting))."
 
 #. heading
 #: docs/guide/mail.md:31
@@ -434,10 +432,8 @@ msgstr "**Toujours <thème> pour cet expéditeur**, ou **Jamais…**, dans le m�
 
 #. item
 #: docs/guide/mail.md:139
-#, fuzzy
-#| msgid "**The Topic filter**, beside the filter by area, shows the mail of the topics you tick, a message in any one of them; **All topics** clears the ticks. The topic shows quietly after the subject, in **All addresses** and in each folder, and in the reader with why it has it."
 msgid "**The Topic filter**, beside the filter by area, shows the mail of the topics you tick, a message in any one of them; **All topics** clears the ticks. The topic's icon shows before the subject once you turn on **Category icon** (Settings ▸ Display), and the reader says the topic with why it has it."
-msgstr "**Le filtre par thème**, à côté du filtre par usage, montre le courrier des thèmes que vous cochez, un message dans l’un quelconque d’entre eux ; **Tous les thèmes** retire les coches. Le thème s’affiche discrètement après l’objet, dans **Toutes les adresses** comme dans chaque dossier, et dans la lecture avec ce qui le lui donne."
+msgstr "**Le filtre par thème**, à côté du filtre par usage, montre les courriels des thèmes que vous cochez, un courriel dans l’un quelconque d’entre eux ; **Tous les thèmes** retire les coches. L’icône du thème s’affiche avant l’objet une fois que vous activez **Icône de la catégorie** (Paramètres ▸ Affichage), et la lecture dit le thème avec ce qui le lui donne."
 
 #. item
 #: docs/guide/mail.md:140
@@ -1136,10 +1132,8 @@ msgstr "**Les images du réseau vous attendent.** Une image chargée depuis le s
 
 #. paragraph
 #: docs/guide/mail.md:368
-#, fuzzy
-#| msgid "**Encryption, so that letters come back.** Portals moved the work of following official mail onto people, and their stores were breached (Défenseur des droits 2022; CNIL 2025). Mail encrypted to your key, kept in your keyring or on a security key, is what lets those letters come back to your mailbox ([why](privacy-security.md#why-sioul-encrypts-mail))."
 msgid "**Encryption, so that letters come back.** Portals moved the work of following official mail onto people, and their stores were breached (Défenseur des droits 2022; CNIL 2025). Mail encrypted to your key, kept on your device or on a security key, is what lets those letters come back to your mailbox ([why](privacy-security.md#why-sioul-encrypts-mail))."
-msgstr "**Chiffrer, pour que les lettres reviennent.** Les portails ont reporté sur les personnes le travail de suivre le courrier officiel, et leurs bases ont été piratées (Défenseur des droits 2022 ; CNIL 2025). Le courrier chiffré pour votre clé, gardée dans votre trousseau ou sur une clé de sécurité, est ce qui permet à ces lettres de revenir dans votre boîte ([pourquoi](privacy-security.md#why-sioul-encrypts-mail))."
+msgstr "**Chiffrer, pour que les lettres reviennent.** Les portails ont reporté sur les personnes le travail de suivre le courrier officiel, et leurs bases ont été piratées (Défenseur des droits 2022 ; CNIL 2025). Les courriels chiffrés pour votre clé, gardée sur votre appareil ou sur une clé de sécurité, sont ce qui permet à ces lettres de revenir dans votre boîte ([pourquoi](privacy-security.md#why-sioul-encrypts-mail))."
 
 #. paragraph
 #: docs/guide/mail.md:370
@@ -1517,10 +1511,8 @@ msgstr "Proton Mail : un avertissement quand un courriel échoue aux vérifica
 
 #. item
 #: docs/guide/mail.md:408
-#, fuzzy
-#| msgid "Sioul: about fifty brands and public services, most of them French, and your own domains, compared through their lookalike letters; lookalike domain names are not checked yet."
 msgid "Sioul: about three hundred brands and public services of nearly forty countries, your mail host and your own domains, compared through their lookalike letters; a brand of another country than yours only marks the message; lookalike domain names are not checked."
-msgstr "Sioul : une cinquantaine de marques et de services publics, français pour la plupart, et vos propres domaines, comparés à travers leurs lettres qui se ressemblent ; les noms de domaine qui en imitent d’autres ne sont pas encore vérifiés."
+msgstr "Sioul : environ trois cents marques et services publics de près de quarante pays, votre hébergeur de courriel et vos propres domaines, comparés à travers leurs lettres qui se ressemblent ; une marque d’un autre pays que le vôtre signale seulement le courriel ; les noms de domaine qui en imitent d’autres ne sont pas vérifiés."
 
 #. item
 #: docs/guide/mail.md:409
@@ -1605,7 +1597,7 @@ msgstr "Apple Mail sur un Mac apprend de ce que vous marquez comme indésirable 
 #. item
 #: docs/guide/mail.md:425
 msgid "Sioul: a rule can also send an automatic reply; none forwards mail."
-msgstr ""
+msgstr "Sioul : une règle peut aussi envoyer une réponse automatique ; aucune ne transfère les courriels."
 
 #. item
 #: docs/guide/mail.md:426
@@ -1639,10 +1631,8 @@ msgstr "Proton Mail ne cherche dans le texte des courriels qu’après avoir con
 
 #. item
 #: docs/guide/mail.md:432
-#, fuzzy
-#| msgid "Sioul refuses it for forged mail, spam and borrowed names, so that it never confirms your address to a sender who lies."
 msgid "Sioul refuses it for forged mail, borrowed names, and spam whose sender is not verified, so that it never confirms your address to a sender who lies."
-msgstr "Sioul le refuse pour les courriels falsifiés, les indésirables et les noms empruntés, pour ne jamais confirmer votre adresse à un expéditeur qui ment."
+msgstr "Sioul le refuse pour les courriels falsifiés, les noms empruntés et les indésirables dont l’expéditeur n’est pas vérifié, pour ne jamais confirmer votre adresse à un expéditeur qui ment."
 
 #. item
 #: docs/guide/mail.md:433
@@ -1706,10 +1696,8 @@ msgstr "Proton Mail : des heures de votre choix avec les offres payantes."
 
 #. item
 #: docs/guide/mail.md:445
-#, fuzzy
-#| msgid "Sioul: OpenPGP, your key in your keyring or on a security key; the subject stays readable."
 msgid "Sioul: OpenPGP, your key on your device under a passphrase that your system's keyring keeps, or on a security key; the subject stays readable."
-msgstr "Sioul : OpenPGP, votre clé dans votre trousseau ou sur une clé de sécurité ; l’objet reste lisible."
+msgstr "Sioul : OpenPGP, votre clé sur votre appareil sous une phrase de passe que garde le trousseau de votre système, ou sur une clé de sécurité ; l’objet reste lisible."
 
 #. item
 #: docs/guide/mail.md:446
@@ -1753,10 +1741,8 @@ msgstr "Proton Mail : les adresses Proton ; un compte Gmail peut s’y relie
 
 #. item
 #: docs/guide/mail.md:454
-#, fuzzy
-#| msgid "Sioul: one topic per message, from your folders, your contacts' categories, the senders of a bank, a tax office or a health insurer it knows, and your own word on a message or a sender; a filter, a word on the row and a search condition."
 msgid "Sioul: one topic per message, from your folders, your contacts' categories, the senders of a bank, a tax office or a health insurer it knows, and your own word on a message or a sender; a filter, a search condition, and its icon on the row when you turn that on."
-msgstr "Sioul : un thème par courriel, d’après vos dossiers, les catégories de vos contacts, les expéditeurs d’une banque, des impôts ou d’une mutuelle qu’il connaît, et votre propre mot sur un courriel ou un expéditeur ; un filtre, un mot sur la ligne et une condition de recherche."
+msgstr "Sioul : un thème par courriel, d’après vos dossiers, les catégories de vos contacts, les expéditeurs d’une banque, des impôts ou d’une mutuelle qu’il connaît, et votre propre mot sur un courriel ou un expéditeur ; un filtre, une condition de recherche, et son icône sur la ligne quand vous l’activez."
 
 #. item
 #: docs/guide/mail.md:455
@@ -2069,10 +2055,8 @@ msgstr "Google dit que Gmail ne peut pas lire le contenu d’un courriel chiffr�
 
 #. item
 #: docs/guide/mail.md:506
-#, fuzzy
-#| msgid "Sioul: sent with each message once you have a key; read only from mail that is not forged."
 msgid "Sioul: sent with each message once you have a key; read only from mail whose sender is verified."
-msgstr "Sioul : envoyé avec chaque courriel dès que vous avez une clé ; lu seulement dans les courriels qui ne sont pas falsifiés."
+msgstr "Sioul : envoyé avec chaque courriel dès que vous avez une clé ; lu seulement dans les courriels dont l’expéditeur est vérifié."
 
 #. item
 #: docs/guide/mail.md:507
@@ -2801,10 +2785,8 @@ msgstr "**Non authentifié** : SPF et DKIM ont tous deux échoué, et ni DMARC
 
 #. paragraph
 #: docs/guide/mail.md:665
-#, fuzzy
-#| msgid "Hovering over the shield shows each check, its result, the domain it was for, and who made it: Sioul at arrival, or your provider. Your provider's spam verdict (SpamAssassin's or rspamd's headers) is read only from the lines it wrote itself, above the one where the message came in."
 msgid "Under **Why it is here**, in the message's full head, each check has its line: its result, the domain it was for, and who made it, Sioul at arrival or your provider. Your provider's spam verdict (SpamAssassin's or rspamd's headers) is read only from the lines it wrote itself, above the one where the message came in."
-msgstr "Survoler le bouclier montre chaque vérification, son résultat, le domaine concerné, et qui l’a faite : Sioul à l’arrivée, ou votre fournisseur. L’avis de votre fournisseur sur les indésirables (les en-têtes de SpamAssassin ou de rspamd) n’est lu que dans les lignes qu’il a écrites lui-même, au-dessus de celle où le courriel est entré."
+msgstr "Sous **Pourquoi il est ici**, dans l’en-tête complet du courriel, chaque vérification a sa ligne : son résultat, le domaine concerné, et qui l’a faite, Sioul à l’arrivée ou votre fournisseur. L’avis de votre fournisseur sur les indésirables (les en-têtes de SpamAssassin ou de rspamd) n’est lu que dans les lignes qu’il a écrites lui-même, au-dessus de celle où le courriel est entré."
 
 #. paragraph
 #: docs/guide/mail.md:667
@@ -2818,10 +2800,8 @@ msgstr "Les noms empruntés"
 
 #. paragraph
 #: docs/guide/mail.md:671
-#, fuzzy
-#| msgid "A signature proves a domain, not the name written before the address. Sioul compares the name shown with about fifty brands and public services, most of them French (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is forged mail ([The Porch](porch.md#forged-mail)); a sender you know, or let in, keeps the name they use. The name's words count written together too (\"ServiceExemple\"), as does a domain written in the name, the tag at the start of the subject (\"[Exemple] …\"), your mail host's name, and one of your own addresses used as a name. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet."
 msgid "A signature proves a domain, not the name written before the address. Sioul compares the name shown with about three hundred brands and public services of nearly forty countries, among them France's (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is forged mail ([The Porch](porch.md#forged-mail)); a sender you know, or let in, keeps the name they use. The name's words count written together too (\"ServiceExemple\"), as does a domain written in the name, the tag at the start of the subject (\"[Exemple] …\"), your mail host's name, and one of your own addresses used as a name. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet."
-msgstr "Une signature prouve un domaine, pas le nom écrit devant l’adresse. Sioul compare le nom affiché avec une cinquantaine de marques et de services publics, français pour la plupart (les impôts, l’assurance maladie, la CAF, l’ANTAI, France Travail, La Poste et les transporteurs de colis, les fournisseurs d’énergie, les opérateurs de téléphone, les banques) à côté de grandes plateformes (Amazon, PayPal, Netflix, Apple, Google, Microsoft), et avec vos propres domaines, après avoir réduit les deux à un squelette de lettres qui se ressemblent (la détection des confusables d’Unicode, UTS #39 : l pour I, 0 pour O, rn pour m, les lettres cyrilliques). Un nom qui en revendique un depuis une adresse hors de ses domaines est une usurpation ([Le Porche](porch.md#forged-mail)) ; un expéditeur que vous connaissez, ou que vous avez laissé entrer, garde le nom qu’il utilise. Les mots du nom comptent aussi écrits ensemble (« ServiceExemple »), de même qu’un domaine écrit dans le nom, l’étiquette au début de l’objet (« [Exemple] … »), le nom de votre hébergeur de courriel, et une de vos propres adresses prise comme nom. Les grands fournisseurs partagés, comme gmail.com, ne sont le domaine de personne. Les noms de domaine qui en imitent d’autres ne sont pas encore vérifiés."
+msgstr "Une signature prouve un domaine, pas le nom écrit devant l’adresse. Sioul compare le nom affiché avec environ trois cents marques et services publics de près de quarante pays, dont ceux de la France (les impôts, l’assurance maladie, la CAF, l’ANTAI, France Travail, La Poste et les transporteurs de colis, les fournisseurs d’énergie, les opérateurs de téléphone, les banques) à côté de grandes plateformes (Amazon, PayPal, Netflix, Apple, Google, Microsoft), et avec vos propres domaines, après avoir réduit les deux à un squelette de lettres qui se ressemblent (la détection des confusables d’Unicode, UTS #39 : l pour I, 0 pour O, rn pour m, les lettres cyrilliques). Un nom qui en revendique un depuis une adresse hors de ses domaines est une usurpation ([Le Porche](porch.md#forged-mail)) ; un expéditeur que vous connaissez, ou que vous avez laissé entrer, garde le nom qu’il utilise. Les mots du nom comptent aussi écrits ensemble (« ServiceExemple »), de même qu’un domaine écrit dans le nom, l’étiquette au début de l’objet (« [Exemple] … »), le nom de votre hébergeur de courriel, et une de vos propres adresses prise comme nom. Les grands fournisseurs partagés, comme gmail.com, ne sont le domaine de personne. Les noms de domaine qui en imitent d’autres ne sont pas encore vérifiés."
 
 #. heading
 #: docs/guide/mail.md:673
@@ -2850,10 +2830,8 @@ msgstr "OpenPGP"
 
 #. paragraph
 #: docs/guide/mail.md:683
-#, fuzzy
-#| msgid "Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, never from forged mail, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME."
 msgid "Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, only from mail whose sender is verified, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME."
-msgstr "Sioul utilise Sequoia (OpenPGP, RFC 9580) avec sa cryptographie en pur Rust et sa politique standard, la même sur chaque système. Les courriels partent en PGP/MIME (RFC 3156) : signés seuls en `multipart/signed`, sinon en `multipart/encrypted` avec la signature à l’intérieur, chiffrés pour chaque destinataire et pour vous, pour que vous puissiez les relire dans Envoyés. Le PGP en ligne est lu aussi. Un courriel déchiffré ne vit qu’en mémoire. Une clé créée dans Sioul est en Curve25519 (EdDSA pour signer, ECDH pour chiffrer), valable trois ans, sa phrase de passe tirée au hasard et gardée dans votre trousseau. Son certificat de révocation, qui déclare la clé hors d’usage si elle est un jour perdue ou volée, est gardé à côté d’elle, dans `pgp/own/` du dossier de données de Sioul (`~/.local/share/sioul/` sous Linux), lisible par vous seulement ; **Enregistrer le certificat de révocation**, à côté de la clé dans Comptes, en met une copie dans vos téléchargements, à garder en lieu sûr, ailleurs que sur votre appareil. Qui le détient peut révoquer votre clé. Sioul ne sait pas encore révoquer une clé : le certificat attend ce jour-là. Les clés des autres viennent de leurs courriels (Autocrypt, jamais d’un courriel falsifié, pour qu’un courriel falsifié ne puisse pas glisser une clé pour quelqu’un à qui vous écrivez), d’un fichier, ou, quand vous le demandez, du Web Key Directory de leur domaine, puis de keys.openpgp.org, en HTTPS. Vos propres clés restent sur l’appareil où elles ont été créées ou importées ; les clés publiques des autres voyagent vers vos autres appareils, scellées. Pas encore : les en-têtes protégés (l’objet reste lisible), révoquer ou prolonger une clé, S/MIME."
+msgstr "Sioul utilise Sequoia (OpenPGP, RFC 9580) avec sa cryptographie en pur Rust et sa politique standard, la même sur chaque système. Les courriels partent en PGP/MIME (RFC 3156) : signés seuls en `multipart/signed`, sinon en `multipart/encrypted` avec la signature à l’intérieur, chiffrés pour chaque destinataire et pour vous, pour que vous puissiez les relire dans Envoyés. Le PGP en ligne est lu aussi. Un courriel déchiffré ne vit qu’en mémoire. Une clé créée dans Sioul est en Curve25519 (EdDSA pour signer, ECDH pour chiffrer), valable trois ans, sa phrase de passe tirée au hasard et gardée dans votre trousseau. Son certificat de révocation, qui déclare la clé hors d’usage si elle est un jour perdue ou volée, est gardé à côté d’elle, dans `pgp/own/` du dossier de données de Sioul (`~/.local/share/sioul/` sous Linux), lisible par vous seulement ; **Enregistrer le certificat de révocation**, à côté de la clé dans Comptes, en met une copie dans vos téléchargements, à garder en lieu sûr, ailleurs que sur votre appareil. Qui le détient peut révoquer votre clé. Sioul ne sait pas encore révoquer une clé : le certificat attend ce jour-là. Les clés des autres viennent de leurs courriels (Autocrypt, seulement des courriels dont l’expéditeur est vérifié, pour qu’un courriel falsifié ne puisse pas glisser une clé pour quelqu’un à qui vous écrivez), d’un fichier, ou, quand vous le demandez, du Web Key Directory de leur domaine, puis de keys.openpgp.org, en HTTPS. Vos propres clés restent sur l’appareil où elles ont été créées ou importées ; les clés publiques des autres voyagent vers vos autres appareils, scellées. Pas encore : les en-têtes protégés (l’objet reste lisible), révoquer ou prolonger une clé, S/MIME."
 
 #. heading
 #: docs/guide/mail.md:685

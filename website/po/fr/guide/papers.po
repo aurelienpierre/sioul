@@ -65,10 +65,8 @@ msgstr "Les tâches faites à partir d’une lettre ou d’un renouvellement von
 
 #. item
 #: docs/guide/papers.md:20
-#, fuzzy
-#| msgid "An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, what it is, the amount, the date asked) and what each paper is, with its dates; it never opens a scan or a paper's file. A letter's whole text and a paper's file name reach it only while they are still in your notes folder (before Sioul's lists move, or until you take the old files out), the text with codes and account numbers masked. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do."
 msgid "An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, what it is, the amount, the date asked) and what each paper is, with its dates and where its file is; it never opens a scan or a paper's file. A letter's whole text reaches it only while it is still in your notes folder (before Sioul's lists move, or until you take the old files out), with codes and account numbers masked. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do."
-msgstr "Un agent d’IA, seulement si vous en connectez un, apprend ce que Sioul a lu de chaque lettre (qui a écrit, ce que c’est, le montant, la date demandée) et ce qu’est chaque papier, avec ses dates ; il n’ouvre jamais un scan ni le fichier d’un papier. Le texte entier d’une lettre et le nom du fichier d’un papier ne lui parviennent que tant qu’ils sont encore dans votre dossier de notes (avant le déplacement des listes de Sioul, ou jusqu’à ce que vous en retiriez les anciens fichiers), le texte avec les codes et les numéros de compte masqués. Les papiers d’une personne de vos proches ne lui parviennent qu’une fois cette personne ouverte, et jamais les papiers de santé de personne d’autre que vous."
+msgstr "Un agent d’IA, seulement si vous en connectez un, apprend ce que Sioul a lu de chaque lettre (qui a écrit, ce que c’est, le montant, la date demandée) et ce qu’est chaque papier, avec ses dates et l’endroit où est son fichier ; il n’ouvre jamais un scan ni le fichier d’un papier. Le texte entier d’une lettre ne lui parvient que tant qu’il est encore dans votre dossier de notes (avant le déplacement des listes de Sioul, ou jusqu’à ce que vous en retiriez les anciens fichiers), le texte avec les codes et les numéros de compte masqués. Les papiers d’une personne de vos proches ne lui parviennent qu’une fois cette personne ouverte, et jamais les papiers de santé de personne d’autre que vous."
 
 #. heading
 #: docs/guide/papers.md:22
@@ -1004,7 +1002,7 @@ msgstr "Une application Android envoie des fichiers."
 #. item
 #: docs/guide/papers.md:256
 msgid "Papers are found by name and person, and notes by the words inside them; no search reads the text of papers or letters."
-msgstr ""
+msgstr "Les papiers se trouvent par nom et par personne, et les notes par les mots qu’elles contiennent ; aucune recherche ne lit le texte des papiers ni des courriers."
 
 #. item
 #: docs/guide/papers.md:257
@@ -1306,17 +1304,13 @@ msgstr "**Pour qui est un papier.** Chaque personne pour qui est un papier est u
 
 #. paragraph
 #: docs/guide/papers.md:306
-#, fuzzy
-#| msgid "**An AI agent.** Its `letters` tool gives what was read of each letter, never its text. Its `read_note` tool reads the notes folder alone: text notes only (`.md`, `.txt`), masked; a PDF or a picture is named, never read; `sioul-papers.toml` is not a note. So a letter's text (`letters/<id>.txt`) and a paper's file name (`papers/…`) are within its reach only while they are in the notes folder. Its `papers` tool gives no file, and leaves out, and counts, the papers of a person not opened to agents and every health paper of anyone but you."
 msgid "**An AI agent.** Its `letters` tool gives what was read of each letter, never its text. Its `read_note` tool reads the notes folder alone: text notes only (`.md`, `.txt`), masked; a PDF or a picture is named, never read; `sioul-papers.toml` is not a note. So a letter's text (`letters/<id>.txt`) is within its reach only while it is in the notes folder. Its `papers` tool says where each paper's file is and opens none, and leaves out, and counts, the papers of a person not opened to agents and every health paper of anyone but you."
-msgstr "**Un agent d’IA.** Son outil `read_note` ne lit que le dossier de notes, et seulement les notes en texte (`.md`, `.txt`), masquées ; un PDF ou une image est nommé, jamais lu ; `sioul-papers.toml` n’est pas une note. Le texte d’une lettre (`letters/<id>.txt`) et le nom du fichier d’un papier (`papers/…`) ne sont donc à sa portée que tant qu’ils sont dans le dossier de notes. Son outil `letters` donne ce qui a été lu de chaque lettre, jamais son texte. Son outil `papers` ne donne aucun fichier, et laisse de côté, en les comptant, les papiers d’une personne qui ne lui est pas ouverte et tout papier de santé d’une autre personne que vous."
+msgstr "**Un agent d’IA.** Son outil `read_note` ne lit que le dossier de notes, et seulement les notes en texte (`.md`, `.txt`), masquées ; un PDF ou une image est nommé, jamais lu ; `sioul-papers.toml` n’est pas une note. Le texte d’une lettre (`letters/<id>.txt`) n’est donc à sa portée que tant qu’il est dans le dossier de notes. Son outil `letters` donne ce qui a été lu de chaque lettre, jamais son texte. Son outil `papers` dit où est le fichier de chaque papier et n’en ouvre aucun, et laisse de côté, en les comptant, les papiers d’une personne qui ne lui est pas ouverte et tout papier de santé d’une autre personne que vous."
 
 #. paragraph
 #: docs/guide/papers.md:308
-#, fuzzy
-#| msgid "**What is not built.** Searching inside every letter from the window (notes are searched by title, path and tags); reading scans on Android, which has no text-recognition programs; a check that a letter is genuine."
 msgid "**What is not built.** Searching inside every letter from the window (papers are found by name and person, and notes by the words inside them); reading scans on Android, which has no text-recognition programs; a check that a letter is genuine."
-msgstr "**Ce qui n’est pas fait.** Chercher dans toutes les lettres depuis la fenêtre (les notes se cherchent par titre, chemin et étiquettes) ; lire les scans sur Android, qui n’a pas de programmes de reconnaissance de texte ; vérifier qu’une lettre est authentique."
+msgstr "**Ce qui n’est pas fait.** Chercher dans toutes les lettres depuis la fenêtre (les papiers se trouvent par nom et par personne, et les notes par les mots qu’elles contiennent) ; lire les scans sur Android, qui n’a pas de programmes de reconnaissance de texte ; vérifier qu’une lettre est authentique."
 
 #~ msgid "Notes are searched by title, folder and tags."
 #~ msgstr "Les notes se cherchent par titre, dossier et étiquettes."

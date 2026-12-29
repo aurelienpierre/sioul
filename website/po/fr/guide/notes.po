@@ -55,10 +55,8 @@ msgstr "Quand le partage de Sioul transporte vos notes, chacune est scellée sur
 
 #. item
 #: docs/guide/notes.md:17
-#, fuzzy
-#| msgid "When another device's change replaces a note here, the note as it was is kept on this device, to be put back: **Settings ▸ Sharing ▸ Show earlier versions** ([Putting back an older version](sharing.md#putting-back-an-older-version))."
 msgid "When Sioul's sharing carries your notes and another device's change replaces a note here, the note as it was is kept on this device, to be put back: **Settings ▸ Sharing ▸ Show earlier versions** ([Putting back an older version](sharing.md#putting-back-an-older-version))."
-msgstr "Quand un changement venu d’un autre appareil remplace une note ici, la note telle qu’elle était est gardée sur cet appareil, pour être remise : **Paramètres ▸ Partage ▸ Voir les versions précédentes** ([Remettre une version précédente](sharing.md#putting-back-an-older-version))."
+msgstr "Quand le partage de Sioul transporte vos notes et qu’un changement venu d’un autre appareil remplace une note ici, la note telle qu’elle était est gardée sur cet appareil, pour être remise : **Paramètres ▸ Partage ▸ Voir les versions précédentes** ([Remettre une version précédente](sharing.md#putting-back-an-older-version))."
 
 #. heading
 #: docs/guide/notes.md:19
@@ -336,10 +334,8 @@ msgstr "**Les étiquettes avec une barre oblique** : `#démarches/courriers` s
 
 #. item
 #: docs/guide/notes.md:115
-#, fuzzy
-#| msgid "**Earlier versions**: before another device's change replaces or removes a note here, the note as it was is kept on this device. Most often it is kept as a pointer to its copy in the sharing folder, which keeps a replaced note two weeks: the pointer goes after 12 days, however few versions there are. A note whose copy has left the folder is copied here instead, as other files are: its last 20 copies, and every copy of the last 30 days. A note deleted on another device is kept as a copy too, moved here, which costs no room: its copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. Edits you make on this device do not make versions; your sync app or your server may keep its own (Nextcloud does)."
 msgid "**Earlier versions**: when Sioul's sharing carries your notes, before another device's change replaces or removes a note here, the note as it was is kept on this device. Most often it is kept as a pointer to its copy in the sharing folder, which keeps a replaced note two weeks: the pointer goes after 12 days, however few versions there are. A note whose copy has left the folder is copied here instead, as other files are: its last 20 copies, and every copy of the last 30 days. A note deleted on another device is kept as a copy too, moved here, which costs no room: its copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. Edits you make on this device do not make versions; your sync app or your server may keep its own (Nextcloud does)."
-msgstr "**Les versions précédentes** : avant qu’un changement venu d’un autre appareil remplace ou retire une note ici, la note telle qu’elle était est gardée sur cet appareil. Le plus souvent, elle l’est comme un renvoi vers sa copie dans le dossier de partage, qui garde une note remplacée deux semaines : le renvoi part au bout de 12 jours, si peu de versions qu’il y ait. Une note dont la copie a quitté le dossier est copiée ici à la place, comme les autres fichiers : ses 20 dernières copies, et toutes celles des 30 derniers jours. Une note effacée sur un autre appareil est gardée comme une copie elle aussi, déplacée ici, ce qui ne prend aucune place : sa copie dans le dossier de partage le quitte alors dès que chacun de vos appareils a lu qu’elle était effacée. Les modifications que vous faites sur cet appareil ne créent pas de version ; votre application de synchronisation ou votre serveur peuvent garder les leurs (Nextcloud le fait)."
+msgstr "**Les versions précédentes** : quand le partage de Sioul transporte vos notes, avant qu’un changement venu d’un autre appareil remplace ou retire une note ici, la note telle qu’elle était est gardée sur cet appareil. Le plus souvent, elle l’est comme un renvoi vers sa copie dans le dossier de partage, qui garde une note remplacée deux semaines : le renvoi part au bout de 12 jours, si peu de versions qu’il y ait. Une note dont la copie a quitté le dossier est copiée ici à la place, comme les autres fichiers : ses 20 dernières copies, et toutes celles des 30 derniers jours. Une note effacée sur un autre appareil est gardée comme une copie elle aussi, déplacée ici, ce qui ne prend aucune place : sa copie dans le dossier de partage le quitte alors dès que chacun de vos appareils a lu qu’elle était effacée. Les modifications que vous faites sur cet appareil ne créent pas de version ; votre application de synchronisation ou votre serveur peuvent garder les leurs (Nextcloud le fait)."
 
 #. item
 #: docs/guide/notes.md:116
@@ -353,10 +349,8 @@ msgstr "Comparé à d’autres applications"
 
 #. paragraph
 #: docs/guide/notes.md:120
-#, fuzzy
-#| msgid "**A folder that other programs read too.** Sioul's notes are there to sit beside your tasks, your mail and your days. Among these apps, only Sioul and Obsidian open an Obsidian vault where it is. Sioul ties a note to your tasks, mail and events, both ways, and makes a task of a line with a box; OneNote does part of this with Outlook, on Windows, and Joplin makes a note of a mail forwarded to its paid service. Its sealed sharing uses XChaCha20-Poly1305 and Argon2id, as Standard Notes does, through any sync app and with no account. Others do more elsewhere: Sioul does not search the words inside your notes, has no drawing, handwriting or text read in pictures, cannot share a note with other people, and keeps earlier versions only when another device's change replaces a note."
 msgid "**A folder that other programs read too.** Sioul's notes are there to sit beside your tasks, your mail and your days. Among these apps, only Sioul and Obsidian open an Obsidian vault where it is. Sioul ties a note to your tasks, mail and events, both ways, and makes a task of a line with a box; OneNote does part of this with Outlook, on Windows, and Joplin makes a note of a mail forwarded to its paid service. Its sealed sharing uses XChaCha20-Poly1305 and Argon2id, as Standard Notes does, through any sync app and with no account. Others do more elsewhere: Sioul has no drawing, handwriting or text read in pictures, cannot share a note with other people, and keeps earlier versions only when its sharing carries your notes and another device's change replaces one."
-msgstr "**Un dossier que d’autres programmes lisent aussi.** Les notes de Sioul sont là pour se tenir à côté de vos tâches, de vos courriels et de vos journées. Parmi ces applications, seuls Sioul et Obsidian ouvrent un coffre Obsidian là où il est. Sioul lie une note à vos tâches, à vos courriels et à vos événements, dans les deux sens, et fait une tâche d’une ligne avec une case ; OneNote en fait une partie avec Outlook, sous Windows, et Joplin fait une note d’un courriel transféré à son service payant. Son partage scellé emploie XChaCha20-Poly1305 et Argon2id, comme Standard Notes, à travers n’importe quelle application de synchronisation et sans compte. D’autres font plus ailleurs : Sioul ne cherche pas les mots à l’intérieur de vos notes, n’a ni dessin, ni écriture à la main, ni texte lu dans les images, ne peut pas partager une note avec d’autres personnes, et ne garde les versions précédentes que quand un changement venu d’un autre appareil remplace une note."
+msgstr "**Un dossier que d’autres programmes lisent aussi.** Les notes de Sioul sont là pour se tenir à côté de vos tâches, de vos courriels et de vos journées. Parmi ces applications, seuls Sioul et Obsidian ouvrent un coffre Obsidian là où il est. Sioul lie une note à vos tâches, à vos courriels et à vos événements, dans les deux sens, et fait une tâche d’une ligne avec une case ; OneNote en fait une partie avec Outlook, sous Windows, et Joplin fait une note d’un courriel transféré à son service payant. Son partage scellé emploie XChaCha20-Poly1305 et Argon2id, comme Standard Notes, à travers n’importe quelle application de synchronisation et sans compte. D’autres font plus ailleurs : Sioul n’a ni dessin, ni écriture à la main, ni texte lu dans les images, ne peut pas partager une note avec d’autres personnes, et ne garde les versions précédentes que quand son partage transporte vos notes et qu’un changement venu d’un autre appareil en remplace une."
 
 #. paragraph
 #: docs/guide/notes.md:122
@@ -670,10 +664,8 @@ msgstr "✓ AGPL-3.0"
 
 #. item
 #: docs/guide/notes.md:165
-#, fuzzy
-#| msgid "Your notes folder travels with your own sync app (Nextcloud, Dropbox, Syncthing…), or sealed with Sioul's sharing, through the folder of any sync app."
 msgid "Your notes folder travels with your own sync app (Nextcloud, Dropbox, Syncthing…); or Sioul keeps it in step with a folder of your Nextcloud, as plain files; or Sioul's sharing carries it sealed, through the folder of any sync app."
-msgstr "Votre dossier de notes voyage avec votre propre application de synchronisation (Nextcloud, Dropbox, Syncthing…), ou scellé avec le partage de Sioul, à travers le dossier de n’importe quelle application de synchronisation."
+msgstr "Votre dossier de notes voyage avec votre propre application de synchronisation (Nextcloud, Dropbox, Syncthing…) ; ou Sioul le tient à jour avec un dossier de votre Nextcloud, en fichiers ordinaires ; ou le partage de Sioul le transporte scellé, par le dossier de n’importe quelle application de synchronisation."
 
 #. item
 #: docs/guide/notes.md:166
@@ -697,10 +689,8 @@ msgstr "OneDrive ou SharePoint."
 
 #. item
 #: docs/guide/notes.md:170
-#, fuzzy
-#| msgid "When Sioul's sharing carries your notes: XChaCha20-Poly1305, its key made from your passphrase by Argon2id. A folder your own sync app carries is protected as that app protects it."
 msgid "When Sioul's sharing carries your notes: XChaCha20-Poly1305, its key made from your passphrase by Argon2id. Notes kept as plain files on your server, or in a folder your own sync app carries, are protected as that server or that app protects them."
-msgstr "Quand le partage de Sioul transporte vos notes : XChaCha20-Poly1305, sa clé faite à partir de votre phrase de passe par Argon2id. Un dossier que transporte votre propre application de synchronisation est protégé comme cette application le protège."
+msgstr "Quand le partage de Sioul transporte vos notes : XChaCha20-Poly1305, sa clé faite à partir de votre phrase de passe par Argon2id. Les notes gardées en fichiers ordinaires sur votre serveur, ou dans un dossier que transporte votre propre application de synchronisation, sont protégées comme ce serveur ou cette application les protège."
 
 #. item
 #: docs/guide/notes.md:171
@@ -734,10 +724,8 @@ msgstr "Son application web montre les deux versions et demande laquelle garder�
 
 #. item
 #: docs/guide/notes.md:177
-#, fuzzy
-#| msgid "On each device, when another device's change replaces a note: kept 12 days as a pointer to the sharing folder's copy, or, that copy gone, copied (the last 20, and all those of 30 days); a note deleted on another device, copied. Your own edits make none."
 msgid "When Sioul's sharing carries your notes: on each device, when another device's change replaces a note, the note is kept 12 days as a pointer to the sharing folder's copy, or, that copy gone, copied (the last 20, and all those of 30 days); a note deleted on another device, copied. Your own edits make none."
-msgstr "Sur chaque appareil, quand un changement venu d’un autre appareil remplace une note : gardée 12 jours comme un renvoi vers la copie du dossier de partage, ou, cette copie partie, copiée (les 20 dernières, et toutes celles de 30 jours) ; une note effacée sur un autre appareil, copiée. Vos propres modifications n’en créent pas."
+msgstr "Quand le partage de Sioul transporte vos notes : sur chaque appareil, quand un changement venu d’un autre appareil remplace une note, elle est gardée 12 jours comme un renvoi vers la copie du dossier de partage, ou, cette copie partie, copiée (les 20 dernières, et toutes celles de 30 jours) ; une note effacée sur un autre appareil, copiée. Vos propres modifications n’en créent pas."
 
 #. item
 #: docs/guide/notes.md:178

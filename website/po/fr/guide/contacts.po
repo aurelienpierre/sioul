@@ -779,10 +779,8 @@ msgstr "**Il fusionne les fiches elles-mêmes, sur le serveur qui les garde**, l
 
 #. item
 #: docs/guide/contacts.md:249
-#, fuzzy
-#| msgid "**It compares numbers by each country's numbering plan**, so that \"04 65 71 12 34\" and \"+33 4 65 71 12 34\" are one number, where GNOME Contacts compares their last seven digits."
 msgid "**It compares numbers by their country's numbering plan**, for the 34 countries and territories it knows, so that \"04 65 71 12 34\" and \"+33 4 65 71 12 34\" are one number, where GNOME Contacts compares their last seven digits."
-msgstr "**Il compare les numéros selon le plan de numérotation de chaque pays**, pour que « 04 65 71 12 34 » et « +33 4 65 71 12 34 » soient un seul numéro, là où GNOME Contacts compare leurs sept derniers chiffres."
+msgstr "**Il compare les numéros selon le plan de numérotation de leur pays**, pour les 34 pays et territoires qu’il connaît, pour que « 04 65 71 12 34 » et « +33 4 65 71 12 34 » soient un seul numéro, là où GNOME Contacts compare leurs sept derniers chiffres."
 
 #. item
 #: docs/guide/contacts.md:250
@@ -934,7 +932,7 @@ msgstr "Des groupes qui vous suivent sur vos autres appareils"
 #: docs/guide/contacts.md:265
 msgctxt "column: Sioul"
 msgid "✓, on CardDAV servers"
-msgstr ""
+msgstr "✓, sur les serveurs CardDAV"
 
 #. cell
 #: docs/guide/contacts.md:265
@@ -1235,10 +1233,8 @@ msgstr "**Annuler** pendant dix secondes après **Supprimer** ; les contacts s
 
 #. item
 #: docs/guide/contacts.md:306
-#, fuzzy
-#| msgid "vCard and CSV files are imported, those already here found by their identifier or their name and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer."
 msgid "vCard and CSV files are imported, those already here found by their identifier, or by their name with the same e-mail address or number, and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer."
-msgstr "Les fichiers vCard et CSV s’importent, ceux déjà là trouvés par leur identifiant ou leur nom et laissés tels quels sauf si vous demandez de les compléter ; un carnet ou une sélection s’exporte en un fichier vCard, sur un ordinateur."
+msgstr "Les fichiers vCard et CSV s’importent, ceux déjà là trouvés par leur identifiant, ou par leur nom avec la même adresse e-mail ou le même numéro, et laissés tels quels sauf si vous demandez de les compléter ; un carnet ou une sélection s’exporte en un fichier vCard, sur un ordinateur."
 
 #. item
 #: docs/guide/contacts.md:307

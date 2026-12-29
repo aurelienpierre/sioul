@@ -587,12 +587,9 @@ msgstr "Partagé avec d’autres personnes"
 
 #. cell
 #: docs/guide/projects.md:154
-#, fuzzy
-#| msgctxt "column: Notion"
-#| msgid "partly¹⁴"
 msgctxt "column: Sioul"
 msgid "partly¹⁶"
-msgstr "en partie¹⁴"
+msgstr "en partie¹⁶"
 
 #. cell
 #: docs/guide/projects.md:155
@@ -682,7 +679,7 @@ msgstr "Des relations entre tâches, aussi d’un projet à l’autre (« a su
 #. item
 #: docs/guide/projects.md:173
 msgid "Its tasks alone: they can sit in a list you share on your CalDAV server, each assigned to people ([Tasks given to others](tasks.md#tasks-given-to-others)). The project itself, with its mail, its notes, its time and its invoices, travels only between your own devices."
-msgstr ""
+msgstr "Ses tâches seulement : elles peuvent être dans une liste que vous partagez sur votre serveur CalDAV, chacune assignée à des personnes ([Tâches confiées à d’autres](tasks.md#tasks-given-to-others)). Le projet lui-même, avec ses courriels, ses notes, son temps et ses factures, ne voyage qu’entre vos propres appareils."
 
 #. item
 #: docs/guide/projects.md:174
@@ -696,10 +693,8 @@ msgstr "Un service hébergé, selon ses propres conditions ; aucune licence li
 
 #. paragraph
 #: docs/guide/projects.md:177
-#, fuzzy
-#| msgid "Others do more for working together: every other app here shares a project with other people, and Notion's and Asana's many views and automations, and Trello's and Asana's integrations, go well beyond Sioul's. What Sioul keeps in one place is the client's mail filed by itself, the time noted and the invoices made from it, with its tasks kept as standard CalDAV tasks."
 msgid "Others do more for working together: every other app here shares a whole project with other people, and Notion's and Asana's many views and automations, and Trello's and Asana's integrations, go well beyond Sioul's. What Sioul keeps in one place is the client's mail filed by itself, the time noted and the invoices made from it, with its tasks kept as standard CalDAV tasks."
-msgstr "D’autres en font plus pour le travail à plusieurs : chacune des autres applications ici partage un projet avec d’autres personnes, et les nombreuses vues et automatisations de Notion et d’Asana, comme les intégrations de Trello et d’Asana, vont bien au-delà de ce que fait Sioul. Ce que Sioul garde en un seul endroit, ce sont les courriels du client rangés tout seuls, le temps noté et les factures faites de ce temps, avec ses tâches gardées comme des tâches CalDAV standard."
+msgstr "D’autres en font plus pour le travail à plusieurs : chacune des autres applications ici partage un projet entier avec d’autres personnes, et les nombreuses vues et automatisations de Notion et d’Asana, comme les intégrations de Trello et d’Asana, vont bien au-delà de ce que fait Sioul. Ce que Sioul garde en un seul endroit, ce sont les courriels du client rangés tout seuls, le temps noté et les factures faites de ce temps, avec ses tâches gardées comme des tâches CalDAV standard."
 
 #. title
 #: docs/guide/projects.md:179

@@ -788,12 +788,9 @@ msgstr "Un historique des médicaments pris, et un rapport pour votre médecin"
 
 #. cell
 #: docs/guide/health.md:264
-#, fuzzy
-#| msgctxt "column: Bearable"
-#| msgid "partly¹²"
 msgctxt "column: Sioul"
 msgid "partly¹¹"
-msgstr "en partie¹²"
+msgstr "en partie¹¹"
 
 #. cell
 #: docs/guide/health.md:264
@@ -930,7 +927,7 @@ msgstr "Votre liste de médicaments peut être partagée avec un proche."
 #. item
 #: docs/guide/health.md:284
 msgid "No history, by choice: the page keeps no record of past doses. **Show to a doctor or pharmacist** fills the screen with the medicines you take now, each with its takes, how long you have taken it and who prescribed it."
-msgstr ""
+msgstr "Pas d’historique, par choix : la page ne garde aucun relevé des médicaments passés. **Montrer à un médecin ou un pharmacien** remplit l’écran des médicaments que vous prenez en ce moment, chacun avec ses prises, depuis combien de temps vous le prenez et qui l’a prescrit."
 
 #. item
 #: docs/guide/health.md:285
@@ -1046,7 +1043,7 @@ msgstr "Où vos données de santé sont gardées"
 #: docs/guide/health.md:310
 msgctxt "column: Sioul"
 msgid "your devices, in files only you can read; the pharmacy and doctor errands, as tasks, where your task list is"
-msgstr ""
+msgstr "vos appareils, dans des fichiers que vous seul pouvez lire ; les démarches de pharmacie et de médecin, en tâches, là où est votre liste de tâches"
 
 #. cell
 #: docs/guide/health.md:310
