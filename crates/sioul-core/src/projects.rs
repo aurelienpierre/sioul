@@ -1388,6 +1388,18 @@ impl ProjectStore {
             .collect()
     }
 
+    /// The project whose conversation `card` answers or cites, when it is
+    /// not that project's (`route` gave it none): the first current project
+    /// one of the messages it names is tied to. Said on its row
+    /// (`porch::Reason::CitesProject`), so that « Link to… » brings it in.
+    pub fn cited(&self, card: &Card) -> Option<&Project> {
+        let own = card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty());
+        crate::threads::ids_of(card)
+            .iter()
+            .filter(|id| own.as_deref() != Some(id.as_str()))
+            .find_map(|id| self.ties.get(id.as_str()).and_then(|project| self.get(project)).filter(|project| project.is_current()))
+    }
+
     /// Whether the sender of `card` belongs to the conversation of the tied
     /// message `id` of `project`: an address, proven (the caller gives none
     /// for a sender nothing proves), that the project's routes name, or that
@@ -2804,6 +2816,9 @@ mod tests {
         assert_eq!(project(&citing("You <you@home.example>", "q1@lumen.example.net")), thread, "you received it");
         assert_eq!(project(&citing("Bob <bob@partner.example>", "q1@lumen.example.net")), thread, "the routes name him");
         assert_eq!(project(&citing("Mallory <mallory@else.example>", "q1@lumen.example.net")), None, "a stranger citing it");
+        // What it cites all the same: said on its row (`porch::Reason::CitesProject`); never its own tie.
+        assert_eq!(store.cited(&citing("Mallory <mallory@else.example>", "q1@lumen.example.net")).map(|p| p.id.as_str()), Some("lumen"));
+        assert_eq!(store.cited(&citing("Mallory <mallory@else.example>", "nothing@else.example")).map(|p| p.id.as_str()), None, "no tied message cited");
         assert_eq!(project(&citing("Mallory <mallory@else.example>", "n7@lists.example.org")), None, "a message of the project this sender neither wrote nor received");
         assert_eq!(project(&citing("News <news@lists.example.org>", "n7@lists.example.org")), thread);
         let unproven = Card { from_address: None, ..citing("Jane <jane@lumen.example.net>", "q1@lumen.example.net") };
@@ -2811,6 +2826,7 @@ mod tests {
         let own = Card::from_bytes(b"From: Mallory <mallory@else.example>\r\nSubject: Hello\r\nMessage-ID: <m9@else.example>\r\n\r\nHi.\r\n").unwrap();
         store.ties.insert("m9@else.example".into(), "lumen".into());
         assert_eq!(store.route(&own).first().map(|r| r.project.id.as_str()), Some("lumen"), "tied itself");
+        assert!(store.cited(&own).is_none(), "its own tie is no citation");
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3, "each tied message asked once, cited or borne");
         assert_eq!(people_in(b"From: A <A@One.example>\r\nTo: b@two.example, C <c@three.example>\r\nCc: d@four.example\r\n\r\n"), ["a@one.example", "b@two.example", "c@three.example", "d@four.example"]);
     }

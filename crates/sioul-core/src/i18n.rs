@@ -241,6 +241,11 @@ impl Translator {
                 args.set("why", matched.iter().map(|m| self.route_match(m)).collect::<Vec<_>>().join(", "));
                 self.text("reason-project", Some(&args))
             }
+            Reason::CitesProject { project_id } => {
+                let mut args = FluentArgs::new();
+                args.set("title", project_title(project_id, projects));
+                self.text("reason-cites-project", Some(&args))
+            }
             Reason::Hostile => self.text("reason-hostile", None),
             Reason::Public(topic) => {
                 let mut args = FluentArgs::new();

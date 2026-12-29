@@ -8193,3 +8193,34 @@ fn now_says_where_do_not_disturb_comes_from() {
     let off = super::records::dnd_json(&everywhere::now(&DndSettings::default(), &Sources::default(), None, 2_000));
     assert_eq!((off["on"].as_bool(), off["holds"].as_array().map(Vec::len)), (Some(false), Some(0)), "{off}");
 }
+
+/// « cites a conversation of the project X » reaches an agent only for a
+/// project open to agents: a closed project's name never does
+/// (`read::cited_for_agents`, asked by `porch` and every reading of a
+/// message); every other reason stays.
+#[test]
+fn a_closed_project_is_never_named_as_cited() {
+    use sioul_core::porch::{Lane, Reason, Triaged};
+    let project = |id: &str, ai: bool| sioul_core::projects::Project { id: id.into(), title: format!("The {id} one"), ai, ..sioul_core::projects::Project::default() };
+    let projects = [project("open", true), project("shut", false)];
+    let consent = sioul_core::consent::Consent::new(&projects, false);
+    let card = sioul_core::card::Card::from_bytes(b"From: Anna <anna@else.example>\r\nSubject: Re: Quote\r\n\r\nHi.\r\n").unwrap();
+    let triaged = |id: &str| Triaged {
+        card: card.clone(),
+        lane: Lane::Screener,
+        trust: sioul_core::trust::Trust::Verified,
+        code: None,
+        reasons: vec![Reason::Trust(sioul_core::trust::Proof::NoResults), Reason::CitesProject { project_id: id.into() }, Reason::FirstMessage],
+        priority: sioul_core::config::Priority::Average,
+        checks: None,
+        assessment: None,
+    };
+    let mut open = triaged("open");
+    super::read::cited_for_agents(&mut open, &consent);
+    assert!(open.reasons.contains(&Reason::CitesProject { project_id: "open".into() }), "{:?}", open.reasons);
+    let mut shut = triaged("shut");
+    super::read::cited_for_agents(&mut shut, &consent);
+    assert_eq!(shut.reasons, vec![Reason::Trust(sioul_core::trust::Proof::NoResults), Reason::FirstMessage], "the closed one's name left out, the rest kept");
+    let tr = sioul_core::i18n::Translator::new("en");
+    assert_eq!(tr.reason(&Reason::CitesProject { project_id: "open".into() }, None), "cites a conversation of the project open", "said by its id when no list names it");
+}

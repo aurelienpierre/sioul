@@ -61,8 +61,11 @@ Item {
             { uri: "sioul:supply/stamps", kind: "supply", title: "Green stamps", detail: "Post", when: "", key: "", linked: false },
             { uri: "sioul:text/0123456789abcdef0123456789abcdef", kind: "text", title: "Noa Linden", detail: "The parcel waits at the shop", when: "Monday", key: "", linked: false }
         ]
+        // A project, found by its title alone.
+        readonly property var lumen: ({ uri: "sioul:project/lumen", kind: "project", title: "Studio Lumen", detail: "", when: "", key: "", linked: false })
         function searchThings(query, kind, from) {
-            return JSON.stringify(query === "" ? [] : mock.named.filter(r => kind === "" || r.kind === kind))
+            const rows = query === "" ? [] : query.indexOf("Lumen") >= 0 ? [mock.lumen] : mock.named
+            return JSON.stringify(rows.filter(r => kind === "" || r.kind === kind))
         }
         // The table's entries (`work::add_offers`), as sioul_core::adding gives them for a
         // message from an unknown sender with an attachment, and for a task; the words made up.
@@ -230,6 +233,21 @@ Item {
             verify(row.height >= 44, "a fingertip tall: " + row.height)
             mouseClick(row)
             compare(picker.kind, "text")
+            picker.close()
+        }
+
+        // A message citing a project's conversation opens the picker on that project, its
+        // title typed (main.qml's `linkFrom` with the source's `cites`); the next opening types nothing.
+        function test_link_to_opens_on_the_project_a_message_cites() {
+            const picker = createTemporaryObject(pickerComponent, root)
+            picker.show(source("mail"), "project", "Studio Lumen")
+            tryCompare(picker, "opened", true)
+            compare(picker.kind, "project")
+            compare(picker.found.map(r => r.uri), ["sioul:project/lumen"], "the project, at once")
+            picker.close()
+            picker.show(source("mail"), "")
+            compare(picker.kind, "")
+            compare(picker.found, [], "nothing typed")
             picker.close()
         }
 

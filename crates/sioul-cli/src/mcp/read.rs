@@ -188,6 +188,9 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
     let gathered = items.len();
     items.retain(|t| consent.allows_mail(t.card.message_id.as_deref(), Some(&t.card)));
     let closed = gathered - items.len();
+    for t in &mut items {
+        cited_for_agents(t, &consent);
+    }
     let shown = view::porch(&items, &s.config, store.as_ref(), &s.tr, &now, open);
     let by_key: HashMap<String, &Triaged> = items.iter().filter_map(|t| Some((t.card.path.as_ref()?.display().to_string(), t))).collect();
     let mut lines = Vec::new();
@@ -214,7 +217,7 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
             rows.push(json!({
                 "key": item.key, "account": item.account, "sender": item.sender, "address": if item.hidden { "" } else { item.address.as_str() },
                 "trust": item.trust_level, "subject": subject, "date": item.date, "preview": preview, "reasons": item.reasons,
-                "attachments": item.attachments, "screener": item.screener, "hidden": item.hidden,
+                "cites_project": item.cites_project, "attachments": item.attachments, "screener": item.screener, "hidden": item.hidden,
             }));
         }
         let more = lane.items.len().saturating_sub(limit);
@@ -528,7 +531,21 @@ pub(super) fn judged(s: &Session, path: &Path) -> Result<(Triaged, Option<Projec
     if t.lane != Lane::Hostile && Shield::of(&s.config).is_some_and(|sh| sh.hides(path)) {
         t.lane = Lane::Hostile;
     }
+    // Consent asked only of a message citing a project (it reads the mail's index).
+    if t.reasons.iter().any(|r| matches!(r, porch::Reason::CitesProject { .. })) {
+        cited_for_agents(&mut t, &mail_consent(s));
+    }
     Ok((t, store))
+}
+
+/// A message's reasons as an agent reads them: « cites a conversation of
+/// the project X » only for a project open to agents, never a closed one's
+/// name (`porch::Reason::CitesProject`).
+pub(super) fn cited_for_agents(t: &mut Triaged, consent: &Consent) {
+    t.reasons.retain(|r| match r {
+        porch::Reason::CitesProject { project_id } => consent.allows_projects([project_id.as_str()]),
+        _ => true,
+    });
 }
 
 fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>) -> Answer {
@@ -556,6 +573,11 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     let attachments: Vec<&reading::Attachment> = reading.as_ref().map(|r| r.attachments.iter().filter(|a| !a.mime.to_ascii_lowercase().starts_with("application/pgp")).collect()).unwrap_or_default();
     let lane = lane_title(s, &t, store);
     let reasons: Vec<String> = t.reasons.iter().map(|r| one_line(&s.tr.reason(r, store))).collect();
+    // The project whose conversation it cites without being its (`link` ties it there), "" for most.
+    let cites_project = t.reasons.iter().find_map(|r| match r {
+        porch::Reason::CitesProject { project_id } => Some(project_id.as_str()),
+        _ => None,
+    }).unwrap_or_default();
     // Its address: its Message-ID, else its digest in its account (`sioul:mail/…`).
     let uri = card.message_id.as_deref().map(links::mail_uri).or_else(|| s.config.account_of(path).and_then(|a| mailfind::address_of_file(&a.id, path))).unwrap_or_default();
     let date = card.date.and_then(|d| Timestamp::from_second(d).ok()).map_or_else(|| s.tr.text("no-date", None), |at| s.tr.date(&at.to_zoned(sioul_core::zone::current()), false));
@@ -592,7 +614,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
         "uri": uri, "key": path, "account": account, "folder": folder,
         "from": { "name": if hostile { sender.clone() } else { card.sender().to_string() }, "address": if hostile { "" } else { address.as_str() } },
         "to": to, "cc": cc, "date": card.date.map(instant), "subject": subject,
-        "trust": s.tr.trust(t.trust), "lane": lane, "reasons": reasons, "standing": standing.as_str(), "standing_by": standing_by.as_str(),
+        "trust": s.tr.trust(t.trust), "lane": lane, "reasons": reasons, "cites_project": cites_project, "standing": standing.as_str(), "standing_by": standing_by.as_str(),
         "attachments": attachments.iter().map(|a| json!({ "index": a.index, "name": a.name, "mime": a.mime, "size": a.size })).collect::<Vec<_>>(),
         "encrypted": encrypted, "hidden": hostile, "text": if hostile || encrypted { Value::Null } else { Value::String(text) },
     });

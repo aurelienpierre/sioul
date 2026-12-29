@@ -670,7 +670,7 @@ Item {
 
     // A message as AddMenu ties things to it.
     function sourceOf(item) {
-        return { uri: item.uri || page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.sender, address: item.hidden ? "" : item.address, known: !item.screener }
+        return { uri: item.uri || page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.sender, address: item.hidden ? "" : item.address, known: !item.screener, cites: item.cites_title || "" }
     }
 
     // A message's notice's row: its kind, its notice, the file Read marks.
@@ -2024,9 +2024,10 @@ Item {
                                                     message.modelData.attachments.length > 0 ? { icon: "mail-attachment", tip: page.sioul.text("mail-row-attachment") } : null,
                                                     message.modelData.flagged ? { icon: "mail-flag", tip: page.sioul.text("mail-row-flagged-tip") } : null].filter(m => m !== null) : []
                     // In words, quiet: an account ranked more important (no orange mark); a
-                    // public address's topic, a rude tone; your own filter's doubt ("maybe spam"), never why.
+                    // public address's topic, a rude tone; your own filter's doubt ("maybe spam"), never why;
+                    // the project whose conversation it cites without being its (« Link to… » opens on it).
                     chips: [message.modelData.important ? page.sioul.text("priority-above") : "", message.modelData.topic, message.modelData.tone === "rude" ? page.sioul.text("tone-rude") : "",
-                            message.modelData.spam_word || ""].filter(t => !!t)
+                            message.modelData.spam_word || "", message.modelData.cites_title ? page.sioul.textWith("reason-cites-project", "title", message.modelData.cites_title) : ""].filter(t => !!t)
                     note: message.modelData.summary || ""
                     source: page.sourceOf(message.modelData)
                     // Mail like this one, from now on: a rule made from it (docs/rules.md), the

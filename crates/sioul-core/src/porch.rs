@@ -94,6 +94,11 @@ pub enum Reason {
     /// new mail, its lane what a stranger's would be.
     OwnAddress,
     Project { project_id: String, matched: Vec<RouteMatch> },
+    /// It answers or cites a message of a project's conversation, from a
+    /// sender who neither wrote nor received that message
+    /// (`ProjectStore::cited`): it keeps its own lane, and « Link to… »
+    /// opens on that project to bring it in.
+    CitesProject { project_id: String },
     Newsletter,
     Automatic,
     FirstMessage,
@@ -128,6 +133,7 @@ enum ReasonKept {
     FromYourself,
     OwnAddress,
     Project { project_id: String, matched: Vec<RouteMatch> },
+    CitesProject { project_id: String },
     Newsletter,
     Automatic,
     FirstMessage,
@@ -156,6 +162,7 @@ impl From<ReasonKept> for Reason {
             ReasonKept::FromYourself => Reason::FromYourself,
             ReasonKept::OwnAddress => Reason::OwnAddress,
             ReasonKept::Project { project_id, matched } => Reason::Project { project_id, matched },
+            ReasonKept::CitesProject { project_id } => Reason::CitesProject { project_id },
             ReasonKept::Newsletter => Reason::Newsletter,
             ReasonKept::Automatic => Reason::Automatic,
             ReasonKept::FirstMessage => Reason::FirstMessage,
@@ -1770,6 +1777,13 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
     {
         reasons.push(Reason::UnverifiedCode(c.kind));
     }
+    // A message citing a project's conversation it does not belong to: said before its lane's
+    // reason, so that « Link to… » brings it in at one press (hostile mail keeps to itself).
+    if !matches!(lane, Lane::Project(_) | Lane::Hostile)
+        && let Some(project) = ctx.projects.and_then(|store| store.cited(&card))
+    {
+        reasons.insert(1.min(reasons.len()), Reason::CitesProject { project_id: project.id.clone() });
+    }
     Triaged { card, lane, trust, code, reasons, priority: ctx.priority, checks: auth, assessment }
 }
 
@@ -2675,6 +2689,8 @@ fn follow_conversations(items: &mut [Triaged]) {
         let flagged = item.lane == Lane::Review && !item.reasons.contains(&Reason::MovedToJunk);
         if flagged || matches!(item.lane, Lane::People | Lane::Screener | Lane::Filed | Lane::Low | Lane::Public(_)) {
             item.lane = Lane::Project(id.clone());
+            // In the project now: no longer a message that only cites it.
+            item.reasons.retain(|r| !matches!(r, Reason::CitesProject { .. }));
             let reason = Reason::Project { project_id: id.clone(), matched: vec![crate::projects::RouteMatch { field: crate::projects::RouteField::Thread, value: String::new() }] };
             match item.reasons.iter_mut().find(|r| !matches!(r, Reason::Trust(_) | Reason::UnverifiedCode(_) | Reason::NotAuthenticated)) {
                 Some(slot) => *slot = reason,
@@ -4015,10 +4031,17 @@ mod tests {
         let ctx = Context { projects: Some(&store), known: &none, senders: &senders, trusted_ids: &trusted, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
         let stranger = triage(mail(1, "Mallory <mallory@else.example>", ""), &ctx);
         assert_eq!(stranger.lane, Lane::Screener, "{:?}", stranger.reasons);
+        // Said beside its lane's reason, the lane's own still last: « cites a conversation of the project ».
+        let cites = Reason::CitesProject { project_id: "lumen".into() };
+        assert_eq!((stranger.reasons.get(1), stranger.reasons.last()), (Some(&cites), Some(&Reason::FirstMessage)), "{:?}", stranger.reasons);
+        assert_eq!(crate::i18n::Translator::new("en").reason(&cites, Some(&store)), "cites a conversation of the project Studio Lumen");
+        assert_eq!(crate::i18n::Translator::new("fr").reason(&cites, Some(&store)), "cite une conversation du projet Studio Lumen");
         let flagged = triage(mail(2, "Mallory <mallory@else.example>", "X-Spam-Flag: YES\r\n"), &ctx);
         assert_eq!(flagged.lane, Lane::SetAside, "no shelter: {:?}", flagged.reasons);
+        assert!(flagged.reasons.contains(&cites), "set aside, said too: {:?}", flagged.reasons);
         let jane = triage(mail(3, "Jane <jane@lumen.example.net>", "X-Spam-Flag: YES\r\n"), &ctx);
         assert_eq!(jane.lane, Lane::Project("lumen".into()), "{:?}", jane.reasons);
+        assert!(!jane.reasons.contains(&cites), "the project's own: nothing to say {:?}", jane.reasons);
         let failed = "Authentication-Results: mx.provider.example; spf=fail smtp.mailfrom=lumen.example.net; dkim=fail header.d=lumen.example.net\r\n";
         let unproven = triage(mail(4, "Jane <jane@lumen.example.net>", failed), &ctx);
         assert_ne!(unproven.lane, Lane::Project("lumen".into()), "{:?}", unproven.reasons);
@@ -4027,11 +4050,12 @@ mod tests {
         let mut items = vec![
             item("From: Jane <jane@lumen.example.net>\r\nTo: You <you@home.example>\r\nMessage-ID: <q1@lumen.example.net>\r\nSubject: Quote\r\n\r\nx\r\n", Lane::Project("lumen".into()), Trust::Verified, Vec::new()),
             item("From: Mallory <mallory@else.example>\r\nMessage-ID: <m1@else.example>\r\nReferences: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::Review, Trust::Verified, Vec::new()),
-            item("From: You <you@home.example>\r\nMessage-ID: <y1@home.example>\r\nIn-Reply-To: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::People, Trust::Verified, Vec::new()),
+            item("From: You <you@home.example>\r\nMessage-ID: <y1@home.example>\r\nIn-Reply-To: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::People, Trust::Verified, vec![Reason::CitesProject { project_id: "lumen".into() }, Reason::KnownPerson]),
             item("From: Jane <jane@lumen.example.net>\r\nMessage-ID: <j2@lumen.example.net>\r\nIn-Reply-To: <q1@lumen.example.net>\r\nSubject: Re: Quote\r\n\r\nx\r\n", Lane::Screener, Trust::Unverified, vec![Reason::NotAuthenticated]),
         ];
         follow_conversations(&mut items);
         assert_eq!(items.iter().map(|t| t.lane.clone()).collect::<Vec<_>>(), vec![Lane::Project("lumen".into()), Lane::Review, Lane::Project("lumen".into()), Lane::Screener]);
+        assert!(matches!(items[2].reasons.as_slice(), [Reason::Project { .. }]), "followed into the project, it no longer only cites it: {:?}", items[2].reasons);
         // A project's message nothing proves is never where its people come from: its Cc stays out.
         let mut items = vec![
             item("From: Jane <jane@lumen.example.net>\r\nCc: Mallory <mallory@else.example>\r\nMessage-ID: <q2@lumen.example.net>\r\nSubject: Plans\r\n\r\nx\r\n", Lane::Project("lumen".into()), Trust::Unverified, vec![Reason::NotAuthenticated]),

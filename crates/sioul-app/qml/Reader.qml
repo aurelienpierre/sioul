@@ -157,7 +157,9 @@ CardFrame {
             address: reader.reading && reader.reading.from_address ? reader.reading.from_address : "",
             known: reader.senderContact !== "",
             // How far its sender is proven: a payment from it says to check it first when not.
-            trust: reader.item ? reader.item.trust_level || "" : ""
+            trust: reader.item ? reader.item.trust_level || "" : "",
+            // The project whose conversation it cites without being its: « Link to… » opens on it.
+            cites: reader.item && reader.item.cites_title ? reader.item.cites_title : ""
         })
     // Read and flagged, as last done here: the server follows.
     property bool unread: false
@@ -172,6 +174,9 @@ CardFrame {
     property bool flagged: false
     // Why it is in its lane on the Porch, unfolded.
     property alias reasonsShown: reasonsFold.open
+    // Under the message: someone new to let in; a project whose conversation it cites without being its.
+    readonly property bool lettingIn: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
+    readonly property bool citesProject: reader.item !== null && !!reader.item.cites_title && reader.source.uri !== ""
     // Attachments stay folded until asked for.
     property bool attachmentsShown: false
     // The quoted history of an HTML message, folded.
@@ -696,23 +701,31 @@ CardFrame {
                 font.pixelSize: 12
             }
         },
-        // Letting in someone new; nothing else waits there, the row is gone and the
-        // message reaches the card's bottom. Spam and Not spam are the card's one control
+        // Letting in someone new, or into the project whose conversation it cites (« Link to… »
+        // opened on that project); nothing else waits there, the row is gone and the message
+        // reaches the card's bottom. Spam and Not spam are the card's one control
         // (StandingControl.qml).
         Flow {
             id: readerFoot
 
             objectName: "readerFoot"
-            visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
+            visible: reader.lettingIn || reader.citesProject
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             spacing: reader.theme.gap
 
             Button {
                 objectName: "act:let-in"
-                visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
+                visible: reader.lettingIn
                 text: reader.sioul.text("ui-let-in")
                 onClicked: reader.sioul.letIn(reader.item.address)
+            }
+            Button {
+                objectName: "act:cites-link"
+                visible: reader.citesProject
+                text: reader.sioul.text("ui-link-existing")
+                icon.name: "insert-link"
+                onClicked: reader.window.linkFrom(reader.source)
             }
         }
     ]

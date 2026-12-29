@@ -253,7 +253,10 @@ Item {
         }
         function copy(text) {
         }
+        // What "Link to…" was asked for, newest last.
+        property var linked: []
         function linkFrom(source) {
+            fakeWindow.linked = fakeWindow.linked.concat([source])
         }
         // What "For future mail like this one…" asked: the message's file.
         property var rules: []
@@ -502,6 +505,32 @@ Item {
             verify(held.acts.indexOf("act:rule") < 0 && held.made.indexOf("add:rule") < 0, "no rule: " + JSON.stringify({ acts: held.acts, made: held.made }))
             held.menu.close()
             tryVerify(() => !held.menu.visible)
+        }
+
+        // A message citing a project's conversation without being its: the project said on its
+        // row, in words, and its row's Link to… carries the project to open the picker on.
+        function test_a_message_citing_a_project_says_it_on_its_row() {
+            const citing = Object.assign(root.message(1, "Re: Quote"), { cites_project: "lumen", cites_title: "Studio Lumen" })
+            mock.porch = root.porchWith([citing, root.message(2, "Lunch")], [])
+            porch.porchText = mock.porch
+            wait(50)
+            tryVerify(() => all(porch, i => i.visible && i.text === "reason-cites-project:Studio Lumen").length === 1, 2000, "said once, on its own row")
+            fakeWindow.linked = []
+            const got = rowMenuActs("Ana 1")
+            const link = all(porch.Overlay.overlay, i => i.objectName === "act:link" && i.visible)[0]
+            verify(link !== undefined, JSON.stringify(got.acts))
+            link.triggered()
+            compare(fakeWindow.linked.length, 1)
+            compare(fakeWindow.linked[0].cites, "Studio Lumen", "opened on the project it cites")
+            if (got.menu.visible)
+                got.menu.close()
+            tryVerify(() => !got.menu.visible)
+            const other = rowMenuActs("Ana 2")
+            all(porch.Overlay.overlay, i => i.objectName === "act:link" && i.visible)[0].triggered()
+            compare(fakeWindow.linked[1].cites, "", "another message: every kind")
+            if (other.menu.visible)
+                other.menu.close()
+            tryVerify(() => !other.menu.visible)
         }
 
         // Where the Porch stands (« Open until 17:00. ») is no row of its own: its ⚙ says it, beside

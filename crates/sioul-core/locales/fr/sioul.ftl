@@ -91,6 +91,7 @@ spam-chip-ham = probablement pas indésirable
 reason-expires-soon = { $akind } qui expire bientôt
 reason-unverified-code = on dirait { $akind }, mais l’expéditeur n’est pas vérifié : ne vous en servez que si vous venez de le demander à ce site ; les faux codes sont une ruse d’hameçonnage
 reason-project = projet { $title } : { $why }
+reason-cites-project = cite une conversation du projet { $title }
 reason-newsletter = une infolettre ou une liste de diffusion
 reason-automatic = envoyé par une adresse automatique
 reason-not-authenticated = son expéditeur n’a pas pu être vérifié (SPF et DKIM en échec) : traité comme quelqu’un que vous ne connaissez pas

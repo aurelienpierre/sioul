@@ -39,11 +39,12 @@ SafeDialog {
     // A kind's row: a fingertip tall on a touch screen, a line's height with a mouse.
     readonly property int kindHeight: picker.theme.touch ? 44 : 32
 
-    // `kind`: what to look among first ("task", "event", "project"…), else all.
-    function show(source, kind) {
+    // `kind`: what to look among first ("task", "event", "project"…), else all;
+    // `words`: what is typed in its search to begin with ("" none).
+    function show(source, kind, words) {
         picker.source = source
         picker.kind = kind || ""
-        query.text = ""
+        query.text = words || ""
         picker.readAgendas()
         picker.search()
         picker.open()

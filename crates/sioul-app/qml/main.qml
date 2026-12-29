@@ -1074,13 +1074,15 @@ SioulWindow {
             mailPage.openSettings(true)
     }
 
-    // "Link to…": the picker, for `source`.
+    // "Link to…": the picker, for `source`. A message citing a project's conversation
+    // (`source.cites`, the project's title) opens it on that project, its title typed.
     function linkFrom(source, kind) {
         if (!source || !source.uri)
             return
         if (linkPicker.item === null)
             linkPicker.setSource("LinkPicker.qml", { sioul: sioul, theme: theme })
-        linkPicker.item.show(source, kind || "")
+        const cites = !kind && source.cites ? source.cites : ""
+        linkPicker.item.show(source, cites !== "" ? "project" : kind || "", cites)
     }
 
     // The types of the page shown, its own first (« Nouveau » hoists them, NewMenu.qml):

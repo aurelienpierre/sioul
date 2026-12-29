@@ -105,6 +105,11 @@ pub struct ItemView {
     pub preview: String,
     /// Every reason, in order; the last one chose the lane.
     pub reasons: Vec<String>,
+    /// The project whose conversation it cites without belonging to it
+    /// (`porch::Reason::CitesProject`), by its id and its title, for its
+    /// row's words and « Link to… » opened on it; "" for most.
+    pub cites_project: String,
+    pub cites_title: String,
     pub attachments: Vec<String>,
     /// From someone new: the sender can be let in.
     pub screener: bool,
@@ -550,6 +555,10 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
     // Sioul's own filter's word on it, in the review queue.
     let learned = t.reasons.iter().find_map(Reason::learned).filter(|_| t.lane == Lane::Review);
     let preview: String = t.card.excerpt.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(PREVIEW).collect();
+    let cites = t.reasons.iter().find_map(|r| match r {
+        Reason::CitesProject { project_id } => Some(project_id.clone()),
+        _ => None,
+    });
     let mut view = ItemView {
         key: key(&t.card),
         uri: t.card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty()).map(|id| crate::links::mail_uri(&id)).unwrap_or_default(),
@@ -568,6 +577,8 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
         date: date(tr, t.card.date),
         preview,
         reasons: t.reasons.iter().map(|r| tr.reason(r, store)).collect(),
+        cites_project: cites.clone().unwrap_or_default(),
+        cites_title: cites.as_deref().map(|id| store.and_then(|s| s.get(id)).map_or_else(|| id.to_string(), |p| p.title.clone())).unwrap_or_default(),
         attachments: t.card.attachments.clone(),
         screener: t.reasons.contains(&Reason::FirstMessage),
         spam: (t.lane == Lane::SetAside && t.reasons.iter().any(Reason::is_spam)) || t.lane == Lane::Review,
@@ -3088,6 +3099,25 @@ host = "imap.example.com"
         // or flagged as spam is struck; a doubt keeps its word and its ink.
         let flagged = item_view(&triaged(Lane::Review, vec![Reason::LearnedSpam { p: 0.97 }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((moved.standing, flagged.standing, wanted.standing), ("spam", "spam", "legitimate"));
+    }
+
+    /// A message citing a project's conversation without being its: its row
+    /// carries the project, by its id and its title, beside the reason said;
+    /// any other row carries none.
+    #[test]
+    fn a_row_carries_the_project_it_cites() {
+        let tr = Translator::new("en");
+        let card = Card::from_bytes(b"From: Anna <anna@else.example>\r\nSubject: Re: Quote\r\nReferences: <q1@lumen.example.net>\r\n\r\nHi.\r\n").unwrap();
+        let lumen = crate::projects::Project { id: "lumen".into(), title: "Studio Lumen".into(), ..crate::projects::Project::default() };
+        let store = ProjectStore { root: std::path::PathBuf::from("."), notes: std::path::PathBuf::from("."), projects: vec![lumen], ties: Default::default(), people: Default::default() };
+        let cites = Reason::CitesProject { project_id: "lumen".into() };
+        let t = Triaged { card, lane: Lane::Screener, trust: Trust::Unverified, code: None, reasons: vec![Reason::Trust(trust::Proof::NoResults), cites, Reason::FirstMessage], priority: Priority::Average, checks: None, assessment: None };
+        let row = item_view(&t, Some(&store), &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!((row.cites_project.as_str(), row.cites_title.as_str()), ("lumen", "Studio Lumen"));
+        assert_eq!(row.reasons.get(1).map(String::as_str), Some("cites a conversation of the project Studio Lumen"));
+        assert_eq!(row.reasons.last().map(String::as_str), Some(tr.text("reason-first-message", None).as_str()), "its lane's reason still last");
+        let plain = item_view(&Triaged { reasons: vec![Reason::FirstMessage], ..t }, Some(&store), &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!((plain.cites_project.as_str(), plain.cites_title.as_str()), ("", ""));
     }
 
     /// The Porch's one section « Indésirables » (decided 16 December 2026):

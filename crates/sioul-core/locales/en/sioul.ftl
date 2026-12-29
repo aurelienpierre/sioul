@@ -88,6 +88,7 @@ spam-chip-ham = probably not spam
 reason-expires-soon = { $akind } that expires soon
 reason-unverified-code = it looks like { $akind }, but the sender is not verified: use it only if you just asked this site for it; fake codes are a phishing trick
 reason-project = project { $title }: { $why }
+reason-cites-project = cites a conversation of the project { $title }
 reason-newsletter = a newsletter or a mailing list
 reason-automatic = sent by an automatic address
 reason-first-message = the first message from this sender

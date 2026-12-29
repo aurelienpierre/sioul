@@ -658,6 +658,32 @@ Item {
             verify(fakeWindow.linked[0].kind === undefined, "no kind: every kind")
         }
 
+        // A message citing a project's conversation without being its: « Link to… » under it,
+        // and every Link to… of the card, the toolbar's too, carries the project to open on
+        // (`source.cites`, which main.qml's `linkFrom` opens the picker on).
+        function test_a_message_citing_a_project_offers_to_link_it_there() {
+            mock.reading = JSON.stringify({ subject: "Re: Quote", from_name: "Anna", from_address: "anna@lumen.example.net", to: [], others: false, text: "Hi", attachments: [], uri: "mid:a1@lumen.example.net", flagged: false })
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/2"
+            tryCompare(shown, "opening", false)
+            const button = find(shown, "act:cites-link")
+            verify(!button.visible, "none for a message that cites no project")
+            compare(shown.source.cites, "")
+            shown.item = { reasons: ["reason-cites-project"], cites_project: "lumen", cites_title: "Studio Lumen", server: false }
+            tryVerify(() => button.visible, 2000, "Link to… under the message")
+            verify(find(shown, "readerFoot").visible)
+            compare(button.text, "ui-link-existing")
+            fakeWindow.linked = []
+            button.clicked()
+            compare(fakeWindow.linked.length, 1)
+            compare(fakeWindow.linked[0].source.cites, "Studio Lumen", "opened on the project it cites")
+            const link = find(shown, "thingLink")
+            tryVerify(() => link.enabled, 5000)
+            link.clicked()
+            compare(fakeWindow.linked[1].source.cites, "Studio Lumen", "the toolbar's Link to… too")
+            compare(CardCheck.problems(shown), [])
+        }
+
         // The Reader's Topic… ticks a topic given, never a guess said "maybe": a click on a
         // ticked topic takes it off (B81), so a guess ticked there would be taken off by the
         // click meant to give it (review of rules-crud, S3).
