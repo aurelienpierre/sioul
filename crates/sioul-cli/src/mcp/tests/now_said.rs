@@ -12,7 +12,8 @@
 //! while a meal the person started goes on, in work's hours); « C'est trop »
 //! never without the person's word, and its end.
 
-use super::{call, home, home_lock, server, text};
+use super::super::protocol::Server;
+use super::{call, home, home_lock, server, text, write_config_with};
 use crate::mcp::nowsaid::{card, now_written};
 use serde_json::json;
 use sioul_core::needs::{DayEdit, Days, Needs};
@@ -208,5 +209,49 @@ fn need_day_waits_for_the_person_s_word() {
         let refused = crate::mcp::health::need_day(&s, &crate::mcp::tools::Args::of(&map)).err().unwrap_or_default();
         assert!(refused.contains("person_asked"), "{arguments}: {refused}");
         assert_eq!(std::fs::read(&path).ok(), before, "nothing written");
+    }
+}
+
+/// « Où j'en suis » is the person's time (the sharing files it with the
+/// time): with the `time` row of Settings ▸ AI agents off, `now` gives no
+/// line and `say_now` `stopped` is refused; read only, the line is read and
+/// never written; nothing written either way. A line that names a task kept
+/// from agents (a closed project's) is not given, its words neither.
+#[test]
+fn the_line_on_where_the_person_stopped_follows_the_time_row() {
+    let _home = home_lock();
+    let home = home();
+    let path = sioul_core::stopped::Stopped::default_path();
+    let kept = std::fs::read_to_string(&path).ok();
+    sioul_core::stopped::Stopped::keep(&path, "the third page", "", 1_790_000_000).unwrap();
+    let written = std::fs::read_to_string(&path).ok();
+    for (reach, why) in [("off", "kept from agents"), ("read", "read only for agents")] {
+        let config = home.root.join(format!("config/sioul/stopped-time-{reach}.toml"));
+        write_config_with(&config, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.time", &format!("\"{reach}\""));
+        let mut server = Server::new(&config, "en");
+        let now = call(&mut server, "now", json!({}));
+        let line = &now["structuredContent"]["card"]["stopped"];
+        if reach == "off" {
+            assert!(line.is_null() && !now.to_string().contains("the third page"), "{now}");
+        } else {
+            assert_eq!(line["text"].as_str(), Some("the third page"), "{now}");
+        }
+        for text_given in ["", "the fourth page"] {
+            let refused = call(&mut server, "say_now", json!({ "action": "stopped", "text": text_given, "person_asked": true }));
+            assert!(refused["isError"] == true && text(&refused).contains(why), "time {reach}: {refused}");
+            assert_eq!(std::fs::read_to_string(&path).ok(), written, "nothing written, time {reach}");
+        }
+        drop(server);
+        let _ = std::fs::remove_file(config);
+    }
+    // A line about a task of a project the person keeps from agents.
+    sioul_core::stopped::Stopped::keep(&path, "the Zz fifth page", "zeugma-pay", 1_790_000_000).unwrap();
+    let now = call(&mut server(), "now", json!({}));
+    assert!(now["structuredContent"]["card"]["stopped"].is_null() && !now.to_string().contains("Zz fifth page"), "{now}");
+    match kept {
+        Some(before) => std::fs::write(&path, before).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
     }
 }

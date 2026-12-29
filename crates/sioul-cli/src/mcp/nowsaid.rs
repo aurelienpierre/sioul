@@ -88,9 +88,16 @@ pub(super) fn card(s: &Session, overrides: &Overrides, blocks: &Blocks, mode: &M
 /// The one line « Où j'en suis » the person left when something interrupted
 /// them (`stopped.toml`, shown on the Porch, the Tasks page and the focus
 /// window): its words, when it was left, the task it is about (an address,
-/// null for none). Null when there is none, or when it names a task kept
-/// from agents.
+/// null for none). Null when there is none, while the person keeps their
+/// time from agents (the `time` row of Settings ▸ AI agents: the line is
+/// time's, as the sharing files it), or when it names a task kept from
+/// agents. Only a line that names a task asks what decides whether that task
+/// reaches agents (its projects, the message a rule made it of, the
+/// household, health), which is read then and only then.
 fn stopped_of(s: &Session, now: &Zoned) -> Value {
+    if !sioul_core::agents::Access::of(&s.config).reach("time").reads() {
+        return Value::Null;
+    }
     let Some(line) = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()) else { return Value::Null };
     if !line.task.is_empty() && !super::access::of(s, &sioul_core::links::Loaded::read(&s.config)).allows(&sioul_core::links::task_uri(&line.task)) {
         return Value::Null;
@@ -101,9 +108,13 @@ fn stopped_of(s: &Session, now: &Zoned) -> Value {
 
 /// « Où j'en suis »: the one line on where the person stopped, written as the
 /// window's field writes it (`Stopped::keep`, about the task the timer runs
-/// for), `text` "" taking it away (done); only when the person asked, said in
-/// the window with Undo.
+/// for), `text` "" taking it away (done); only when the person asked and
+/// lets agents read and write their time (the `time` row), said in the
+/// window with Undo.
 fn stopped_said(s: &Session, args: &Args) -> Result<Answer, String> {
+    if let Some(refused) = super::reach::type_refusal("time", true, &sioul_core::agents::Access::of(&s.config)) {
+        return Err(refused);
+    }
     if !(args.has("person_asked") && args.flag("person_asked")?) {
         return Err("Where the person stopped is their own line: write it only when the person asked you to, with person_asked true. Nothing was changed.".into());
     }

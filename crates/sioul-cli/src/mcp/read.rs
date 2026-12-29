@@ -676,7 +676,10 @@ impl Desk {
         let today = Today::load(&Today::default_path(), now.date());
         let sessions = timelog::sessions();
         let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
-        let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
+        // Where the person stopped on each task (a stretch's note): time's, left out while the
+        // person keeps their time from agents (the `time` row).
+        let time_open = sioul_core::agents::Access::of(&s.config).reach("time").reads();
+        let stopped = sessions.iter().filter(|x| time_open && !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
         let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks);

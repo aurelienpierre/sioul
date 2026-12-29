@@ -225,6 +225,15 @@ fn the_timer_is_worked_and_read_through_mcp() {
     // « Où j'en étais » read as the task's own field, as its card says it.
     let read = call(&mut server, "get_task", json!({ "task": uid }));
     assert_eq!(read["structuredContent"]["fields"]["stopped"].as_str(), Some("up to the second page"), "{read}");
+    // The person's time kept from agents (the `time` row off): a stretch's note is time's, given nowhere.
+    let closed = home().root.join("config/sioul/timer-time-off.toml");
+    write_config_with(&closed, &std::fs::read_to_string(&home().config).unwrap(), "mcp.reach.time", "\"off\"");
+    let mut kept = super::super::protocol::Server::new(&closed, "en");
+    let read = call(&mut kept, "get_task", json!({ "task": uid }));
+    assert_eq!(read["structuredContent"]["fields"]["stopped"].as_str(), Some(""), "{read}");
+    assert!(!read.to_string().contains("up to the second page"), "{read}");
+    drop(kept);
+    let _ = std::fs::remove_file(closed);
     assert!(said_about("stopped the timer on “Zz kept, write the letter”").put_back(), "Undo");
     assert!(!running(&mut server).is_null(), "the timer back");
     assert!(!sioul_core::timelog::sessions().iter().any(|s| s.task == uid), "and the stretch gone");
