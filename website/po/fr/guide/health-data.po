@@ -144,7 +144,7 @@ msgid "**Sealing changes nothing.** « Le chiffrement n'a pas d'impact sur l'obl
 msgstr "**Sceller n’y change rien.** « Le chiffrement n’a pas d’impact sur l’obligation de certification. La nature de la donnée de santé à caractère personnel n’est pas modifiée » (Agence du numérique en santé, FAQ mise à jour le 21 avril 2026). Le scellement de Sioul protège vos patients d’une fuite ; il ne rend pas légal un hébergeur non certifié ([Ce que le scellement fait encore](#what-sealing-still-does))."
 
 #. paragraph
-#: docs/guide/health-data.md:48 docs/guide/health-data.md:178
+#: docs/guide/health-data.md:48 docs/guide/health-data.md:179
 msgid "Where you work, check the law."
 msgstr "Là où vous exercez, vérifiez la loi."
 
@@ -950,125 +950,130 @@ msgstr "**Les dossiers des clients : scellés partout où ils vont.** Le dossi
 
 #. item
 #: docs/guide/health-data.md:166
+msgid "**Invoices' PDFs: where you say.** An invoice is kept with Sioul's own files, sealed where they are, but its PDF's copy goes into an ordinary folder, and it names the patient. One for a client whose file holds a health mark is copied only where you said such invoices go, asked at the first one: a folder no uncertified cloud carries, the invoices' folder, or nowhere (shown from Sioul alone). Other invoices go into **Invoices go into** ([Settings ▸ Invoices](settings.md#invoices))."
+msgstr "**Les PDF des factures : là où vous le dites.** Une facture est gardée avec les fichiers de Sioul, scellés là où ils le sont, mais la copie de son PDF va dans un dossier ordinaire, et elle nomme le patient. Celle d’un client dont la fiche porte une mention de santé n’est copiée que là où vous avez dit que vont ces factures, ce que Sioul demande à la première : un dossier qu’aucun nuage non certifié ne porte, le dossier des factures, ou nulle part (vues depuis Sioul seulement). Les autres factures vont dans **Les factures vont dans** ([Paramètres ▸ Factures](settings.md#invoices))."
+
+#. item
+#: docs/guide/health-data.md:167
 msgid "**On the way: encrypted.** A host gives your Nextcloud an `https://` address, and Sioul reaches its calendars, contacts and files at that address, so what travels between your devices and the host is encrypted on the way, whatever it is."
 msgstr "**En chemin : chiffré.** Un hébergeur donne l’adresse de votre Nextcloud en `https://`, et Sioul y joint agendas, contacts et fichiers par cette adresse : ce qui circule entre vos appareils et l’hébergeur est chiffré en chemin, quoi que ce soit."
 
 #. item
-#: docs/guide/health-data.md:167
+#: docs/guide/health-data.md:168
 msgid "**Calendars and contacts: in clear at the host.** No interoperable way exists to encrypt the content of a CalDAV event or a CardDAV card: every calendar and contacts program reads them as plain text, so they stay readable at whatever server keeps them, and that server is where the certification matters most. Sealing each event's and card's words inside Sioul is not ruled out for later, but it would make them unreadable to every other program, your phone's calendar and your colleagues' among them."
 msgstr "**Agendas et contacts : en clair chez l’hébergeur.** Il n’existe aucune façon interopérable de chiffrer le contenu d’un événement CalDAV ou d’une fiche CardDAV : tous les programmes d’agenda et de contacts les lisent en texte simple, ils restent donc lisibles sur le serveur qui les garde, et c’est là que la certification compte le plus. Sceller les mots de chaque événement et de chaque fiche dans Sioul n’est pas exclu pour plus tard, mais ils deviendraient illisibles pour tout autre programme, l’agenda de votre téléphone et ceux de vos collègues compris."
 
 #. paragraph
-#: docs/guide/health-data.md:169
+#: docs/guide/health-data.md:170
 msgid "So, with a certified Nextcloud, what is left in clear anywhere is your agendas and your contacts at that host, which the law asks it to answer for; everything else Sioul sends off your devices is sealed before it leaves."
 msgstr "Ainsi, avec un Nextcloud certifié, ce qui reste en clair quelque part, ce sont vos agendas et vos contacts chez cet hébergeur, dont la loi lui demande de répondre ; tout le reste de ce que Sioul envoie hors de vos appareils est scellé avant de partir."
 
 #. paragraph
-#: docs/guide/health-data.md:171
+#: docs/guide/health-data.md:172
 msgid "**Mail.** Ordinary mail stays readable at your mail provider unless it is encrypted. Secure health messaging services exist because ordinary mail is not private ([Why Sioul encrypts mail](privacy-security.md#why-sioul-encrypts-mail)). If practitioners and patients could all send each other encrypted mail, much of what those services do would no longer need a separate place; Sioul's encrypted mail and security keys are built toward that ([A security plan you can live with](security-plan.md)). Today, where your profession must use secure health messaging (MSSanté in France), keep using it: Sioul does not replace it."
 msgstr "**Le courriel.** Un courriel ordinaire reste lisible chez votre fournisseur s’il n’est pas chiffré. Les messageries sécurisées de santé existent parce que le courriel ordinaire n’est pas privé ([Pourquoi Sioul chiffre les courriels](privacy-security.md#why-sioul-encrypts-mail)). Si soignants et patients pouvaient tous s’envoyer des courriels chiffrés, une bonne part de ce que font ces services n’aurait plus besoin d’un lieu à part ; le courriel chiffré et les clés de sécurité de Sioul vont dans ce sens ([Un plan de sécurité qu’on peut tenir](security-plan.md)). Aujourd’hui, là où votre profession doit passer par une messagerie sécurisée de santé (MSSanté en France), continuez de l’utiliser : Sioul ne la remplace pas."
 
 #. heading
-#: docs/guide/health-data.md:173
+#: docs/guide/health-data.md:174
 msgid "Without a host"
 msgstr "Sans hébergeur"
 
 #. item
-#: docs/guide/health-data.md:175
+#: docs/guide/health-data.md:176
 msgid "**A server you own and run yourself**, at home or at your practice, keeps your patients' data with no one else. A server you rent, a managed Nextcloud, a machine in someone's data centre or a backup at a provider puts them with a host: where you work, the law may ask that host to be certified for health data, even when the data are sealed (in France, CSP art. L. 1111-8). Keep your server updated, reached only through your own connection, and backed up to a disk you keep."
 msgstr "**Un serveur que vous possédez et faites tourner vous-même**, chez vous ou à votre cabinet, garde les données de vos patients sans personne d’autre. Un serveur loué, un Nextcloud géré, une machine dans le centre de données de quelqu’un ou une sauvegarde chez un prestataire les met chez un hébergeur : là où vous exercez, la loi peut demander que cet hébergeur soit certifié pour les données de santé, même scellées (en France, CSP art. L. 1111-8). Tenez votre serveur à jour, joignable seulement par votre propre connexion, et sauvegardé sur un disque que vous gardez."
 
 #. item
-#: docs/guide/health-data.md:176
+#: docs/guide/health-data.md:177
 msgid "**Your own devices only**: your patients' data kept on them are confided to no one, and no certification is asked. Sioul's sharing between your devices then goes through Syncthing, or a server of your own, never a provider."
 msgstr "**Vos seuls appareils** : les données de vos patients qui y restent ne sont confiées à personne, et aucune certification n’est demandée. Le partage de Sioul entre vos appareils passe alors par Syncthing, ou par un serveur à vous, jamais par un prestataire."
 
 #. heading
-#: docs/guide/health-data.md:180
+#: docs/guide/health-data.md:181
 msgid "What Sioul will not do for you"
 msgstr "Ce que Sioul ne fera pas pour vous"
 
 #. item
-#: docs/guide/health-data.md:182
+#: docs/guide/health-data.md:183
 msgid "**Be certified.** A program cannot be: the certificate is your host's."
 msgstr "**Être certifié.** Un programme ne peut pas l’être : le certificat est celui de votre hébergeur."
 
 #. item
-#: docs/guide/health-data.md:183
+#: docs/guide/health-data.md:184
 msgid "**Check your host.** Sioul does not read the list of certified hosts, nor your contract."
 msgstr "**Vérifier votre hébergeur.** Sioul ne lit pas la liste des hébergeurs certifiés, ni votre contrat."
 
 #. item
-#: docs/guide/health-data.md:184
+#: docs/guide/health-data.md:185
 msgid "**Replace a practice's software.** Sioul holds no patient identity (INS), no secure health messaging, no link to the health insurance; a profession that needs these keeps its professional software for them."
 msgstr "**Remplacer le logiciel d’un cabinet.** Sioul ne tient aucune identité de patient (INS), aucune messagerie sécurisée de santé, aucun lien avec l’Assurance maladie ; une profession qui en a besoin garde pour cela son logiciel professionnel."
 
 #. item
-#: docs/guide/health-data.md:185
+#: docs/guide/health-data.md:186
 msgid "**Connect to Doctolib.** You open it as a site in Sioul; its data stay at Doctolib, which is certified to host them ([Sites](sites.md))."
 msgstr "**Se connecter à Doctolib.** Vous l’ouvrez comme un site dans Sioul ; ses données restent chez Doctolib, certifié pour les héberger ([Sites](sites.md))."
 
 #. heading
-#: docs/guide/health-data.md:187
+#: docs/guide/health-data.md:188
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/health-data.md:189
+#: docs/guide/health-data.md:190
 msgid "Sioul seals what it keeps on your devices and what travels between them, so that a lost laptop, a stolen phone or a curious provider reveals nothing. The law asks something else: that whoever keeps health data for a professional answers for it, certified and under contract. One does not replace the other, so Sioul does both where it can and says plainly where it cannot: it seals, and it lets you put every server it uses at a host that answers for them."
 msgstr "Sioul scelle ce qu’il garde sur vos appareils et ce qui voyage entre eux, pour qu’un ordinateur perdu, un téléphone volé ou un prestataire curieux ne révèle rien. La loi demande autre chose : que celui qui garde des données de santé pour un professionnel en réponde, certifié et sous contrat. L’un ne remplace pas l’autre ; Sioul fait donc les deux là où il le peut, et dit simplement là où il ne le peut pas : il scelle, et il vous laisse mettre chaque serveur qu’il utilise chez un hébergeur qui en répond."
 
 #. paragraph
-#: docs/guide/health-data.md:191
+#: docs/guide/health-data.md:192
 msgid "Your notes, papers and letters stay plain because interoperability is Sioul's ground: they open in Nextcloud Notes, Obsidian and any file manager, with Sioul or without it. That holds only if they hold nothing of anyone else, so a client or a patient has one place, their file, sealed, which only Sioul reads."
 msgstr "Vos notes, vos papiers et vos courriers restent ordinaires parce que l’interopérabilité est le socle de Sioul : ils s’ouvrent dans Nextcloud Notes, Obsidian et tout gestionnaire de fichiers, avec Sioul ou sans lui. Cela ne tient que s’ils ne contiennent rien de personne d’autre : un client ou un patient a donc un seul endroit, son dossier, scellé, que seul Sioul lit."
 
 #. paragraph
-#: docs/guide/health-data.md:193
+#: docs/guide/health-data.md:194
 msgid "Nextcloud is the server for it because it is the one Sioul reaches for everything (calendars, contacts, the sharing folder, plain notes), with no sync app in between, and because it is free software that many hosts run, some of them certified."
 msgstr "Nextcloud est le serveur pour cela parce que c’est celui que Sioul atteint pour tout (agendas, contacts, dossier de partage, notes en fichiers ordinaires), sans application de synchronisation entre les deux, et parce que c’est un logiciel libre que beaucoup d’hébergeurs font tourner, certains certifiés."
 
 #. title
-#: docs/guide/health-data.md:195
+#: docs/guide/health-data.md:196
 msgid "Sources, read on 24 November and 3 December 2026"
 msgstr "Sources, lues les 24 novembre et 3 décembre 2026"
 
 #. paragraph
-#: docs/guide/health-data.md:196
+#: docs/guide/health-data.md:197
 msgid "The Code de la santé publique was read on Légifrance on 3 December 2026, each article in its version in force that day; the guides and the Court's ruling were read on 24 November 2026. The Agence du numérique en santé's own site could not be read on 3 December 2026: its list of certified hosts was not read for this page."
 msgstr "Le code de la santé publique a été lu sur Légifrance le 3 décembre 2026, chaque article dans sa version en vigueur ce jour-là ; les guides et l’arrêt de la Cour ont été lus le 24 novembre 2026. Le site de l’Agence du numérique en santé n’a pas pu être lu le 3 décembre 2026 : sa liste des hébergeurs certifiés n’a pas été lue pour cette page."
 
 #. item
-#: docs/guide/health-data.md:198
+#: docs/guide/health-data.md:199
 msgid "Code de la santé publique on Légifrance, 3 December 2026: art. L. 1111-8 (in force since 1 July 2025), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902>; art. R. 1111-8-8 (since 1 April 2018), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709>; art. R. 1111-9 (since 27 March 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790>; art. R. 1111-9-1 (since 26 September 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788>; art. R. 1111-10 and the section that holds them, <https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/>; art. R. 1111-11 (since 26 September 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795>. Art. R. 1111-9, R. 1111-9-1 and R. 1111-11 were rewritten or created by décret n° 2026-209 of 24 March 2026; art. R. 1111-10 dates from 2018. Art. L. 1110-4, <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798>, read on 24 November 2026."
 msgstr "Code de la santé publique sur Légifrance, 3 décembre 2026 : art. L. 1111-8 (en vigueur depuis le 1er juillet 2025), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902> ; art. R. 1111-8-8 (depuis le 1er avril 2018), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709> ; art. R. 1111-9 (depuis le 27 mars 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790> ; art. R. 1111-9-1 (depuis le 26 septembre 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788> ; art. R. 1111-10 et la section qui les contient, <https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/> ; art. R. 1111-11 (depuis le 26 septembre 2026), <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795>. Les art. R. 1111-9, R. 1111-9-1 et R. 1111-11 ont été réécrits ou créés par le décret n° 2026-209 du 24 mars 2026 ; l’art. R. 1111-10 date de 2018. Art. L. 1110-4, <https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798>, lu le 24 novembre 2026."
 
 #. item
-#: docs/guide/health-data.md:199
+#: docs/guide/health-data.md:200
 msgid "The arrêté of 26 April 2024 that approves the current référentiel of certification, published on 16 May 2024, <https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte>, 3 December 2026."
 msgstr "L’arrêté du 26 avril 2024 qui approuve le référentiel de certification actuel, publié le 16 mai 2024, <https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte>, 3 décembre 2026."
 
 #. item
-#: docs/guide/health-data.md:200
+#: docs/guide/health-data.md:201
 msgid "Agence du numérique en santé: its FAQ on encrypted data, updated 21 April 2026, read on 24 November 2026 through its copy of 13 May 2026 on web.archive.org, <https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds>; the same rule on its G_NIUS guide, 3 December 2026, <https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds>; its list of certified hosts, not read, <https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies>."
 msgstr "Agence du numérique en santé : sa FAQ sur les données chiffrées, mise à jour le 21 avril 2026, lue le 24 novembre 2026 par sa copie du 13 mai 2026 sur web.archive.org, <https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds> ; la même règle sur son guide G_NIUS, 3 décembre 2026, <https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds> ; sa liste des hébergeurs certifiés, non lue, <https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies>."
 
 #. item
-#: docs/guide/health-data.md:201
+#: docs/guide/health-data.md:202
 msgid "The GDPR, art. 4 and 34, on the CNIL's site: <https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1>, <https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4>."
 msgstr "Le RGPD, art. 4 et 34, sur le site de la CNIL : <https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1>, <https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4>."
 
 #. item
-#: docs/guide/health-data.md:202
+#: docs/guide/health-data.md:203
 msgid "CNOM and CNIL, the practical guide on personal data for doctors, June 2018, <https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf>; the CNIL's référentiel for medical and paramedical practices, <https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf>."
 msgstr "CNOM et CNIL, guide pratique sur la protection des données personnelles, juin 2018, <https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf> ; le référentiel de la CNIL pour les cabinets médicaux et paramédicaux, <https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf>."
 
 #. item
-#: docs/guide/health-data.md:203
+#: docs/guide/health-data.md:204
 msgid "Court of Justice of the European Union, *Lindenapotheke*, C-21/23, press release of 4 October 2024, <https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf>."
 msgstr "Cour de justice de l’Union européenne, *Lindenapotheke*, C-21/23, communiqué du 4 octobre 2024, <https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf>."
 
 #. item
-#: docs/guide/health-data.md:204
+#: docs/guide/health-data.md:205
 msgid "The hosts, read on 3 December 2026. Medical Cloud: its Nextcloud page, <https://www.medicalcloud.fr/nextcloud.html>; its prices, <https://www.medicalcloud.fr/tarifs.html>; its table of features, <https://medicalcloud.fr/table_fonctions.html>; its terms of sale, <https://www.medicalcloud.fr/cgv.html>; its legal notice, <https://www.medicalcloud.fr/mentions-legales.html>. AZNetwork: <https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/>, its guarantees, <https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/>, its certificate, <https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf>. Bretagne Telecom: its certificate, <https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf>. Axess: <https://www.axess.fr/integration-open-source/integrateur-nextcloud>, <https://www.axess.fr/certifications>, its certificate, <https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf>. Aqua Ray: <https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data>, <https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud>. Leviia: <https://www.leviia.com/en/leviia-next/>, <https://www.leviia.com/en/pricing-leviia-next/>. OVHcloud: <https://www.ovhcloud.com/fr/compliance/hds/>, and its documentation in its source repository, <https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md>, <https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md>. Scaleway: its certificate in BSI's directory, <https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731>, and its documentation in its source repository, <https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx>, <https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx>."
 msgstr "Les hébergeurs, lus le 3 décembre 2026. Medical Cloud : sa page Nextcloud, <https://www.medicalcloud.fr/nextcloud.html> ; ses tarifs, <https://www.medicalcloud.fr/tarifs.html> ; son tableau des fonctions, <https://medicalcloud.fr/table_fonctions.html> ; ses conditions générales de vente, <https://www.medicalcloud.fr/cgv.html> ; ses mentions légales, <https://www.medicalcloud.fr/mentions-legales.html>. AZNetwork : <https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/>, ses garanties, <https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/>, son certificat, <https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf>. Bretagne Telecom : son certificat, <https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf>. Axess : <https://www.axess.fr/integration-open-source/integrateur-nextcloud>, <https://www.axess.fr/certifications>, son certificat, <https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf>. Aqua Ray : <https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data>, <https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud>. Leviia : <https://www.leviia.com/en/leviia-next/>, <https://www.leviia.com/en/pricing-leviia-next/>. OVHcloud : <https://www.ovhcloud.com/fr/compliance/hds/>, et sa documentation dans son dépôt source, <https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md>, <https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md>. Scaleway : son certificat dans l’annuaire de BSI, <https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731>, et sa documentation dans son dépôt source, <https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx>, <https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx>."

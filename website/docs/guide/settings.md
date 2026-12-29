@@ -199,6 +199,7 @@ What your invoices print and how your books count, as your country asks. Your co
 Under the block, two more:
 
 - **Invoices go into**: the folder where a copy of each invoice's file goes when it is issued or printed again, `Invoices` in your documents folder when empty; the file itself is kept beside the invoice, and travels with it;
+- **Invoices marked for health go into**: where an invoice for a client whose file holds a health mark goes, since it names the person: a folder of yours, the invoices' folder as the others, or nowhere (shown from Sioul alone); asked at the first one, nothing copied before;
 - **An hour costs**: the rate when a project does not set its own.
 
 Since November 2026, an invoice is checked before it is issued against what your country's rules ask: a missing SIREN, a business client's address (a client without a profile is billed as a business), a client's country when their address leaves it unknown, or, for settings made before, your legal form, holds it back, with a sentence saying what to add. So do a line that charges VAT while your VAT scheme on the day of issue is the franchise, or none, since VAT shown on an invoice is owed; a line "VAT at a rate" without its rate; and a VAT scheme's day that does not read. The editor shows them before you press **Issue** ([The editor](time.md#the-editor)).
