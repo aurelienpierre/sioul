@@ -1141,6 +1141,22 @@ pub fn read_lines(path: &Path) -> io::Result<Option<LinesRead>> {
     })
 }
 
+/// How a file is kept: "clear", "lines" (sealed a line at a time) or "whole"
+/// (sealed whole). For a check on copies (branch of the check alone).
+pub fn form(path: &Path) -> io::Result<&'static str> {
+    again(path, |routed| match routed {
+        Route::Plain(_) => Ok("clear"),
+        Route::Sealed(store, logical) => match settle_then(&store, &logical).read_lines(&logical) {
+            Ok(Some(_)) => Ok("lines"),
+            Ok(None) => Err(not_found(path)),
+            Err(Error::Refused(_)) => Ok("whole"),
+            Err(e) => Err(io_error(e)),
+        },
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, "a folder")),
+        Route::Closed => Err(closed()),
+    })
+}
+
 /// A file of lines written anew with these lines, whole or nothing: in a
 /// store, a new generation of lines (`Store::rewrite_lines`), over a file
 /// written whole too; in clear, `write_whole` (written to `temporary`

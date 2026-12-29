@@ -524,3 +524,55 @@ fn in_a_clear_profile_what_comes_is_written_as_before() {
     }
     pair.settle();
 }
+
+/// `sioul share try-logs`, for the check on a copy: every log is kept whole
+/// on both devices, and the next exchanges take nothing out.
+#[test]
+fn the_check_of_the_logs_on_a_copy_keeps_every_line() {
+    let pair = Pair::new("sealed-try-logs", true);
+    for store in APPENDED {
+        // Sealed whole, as an older Sioul kept it.
+        files::write(pair.desk.path(&log_in(store)), format!("{}\n{}", text(&[1, 2]), line(3))).unwrap();
+    }
+    pair.settle();
+    let before = scratch("sealed-try-logs-before");
+    copy_all(&pair.folder, &before);
+    for device in [&pair.desk, &pair.phone] {
+        let folders: Vec<(&str, PathBuf)> = APPENDED.iter().map(|store| (*store, device.path(store))).collect();
+        let (said, good) = sioul_core::calls::try_logs(&folders);
+        for line in &said {
+            eprintln!("{line}");
+        }
+        assert!(good, "{said:?}");
+        assert!(said.len() == APPENDED.len() && said.iter().all(|l| l.contains("then lines, the same but for the line added")), "{said:?}");
+        let (said, good) = sioul_core::calls::try_logs(&folders);
+        assert!(good && said.iter().all(|l| l.contains("lines then lines")), "{said:?}");
+    }
+    for _ in 0..3 {
+        for device in [&pair.desk, &pair.phone] {
+            let done = pair.exchange(device);
+            eprintln!("{}: sent {}, received {}, {:?}", device.id, done.sent, done.received, done.problems);
+        }
+    }
+    let stores = stores_of(&Config::default(), &pair.desk.roots, &|_| true);
+    for line in crate::share::count_words(&before, &pair.folder, &pair.key, &stores) {
+        eprintln!("{line}");
+        assert!(!line.to_lowercase().contains("take-out") && !line.contains("ANOTHER"), "{line}");
+    }
+    for store in APPENDED {
+        for device in [&pair.desk, &pair.phone] {
+            let held: Vec<String> = read(device, &log_in(store)).lines().filter(|l| !l.is_empty()).map(str::to_string).collect();
+            assert_eq!(held[..3], [line(1), line(2), line(3)], "{store}, {}", device.id);
+            assert!(held.iter().all(|l| held[..3].contains(l)), "{store}, {}: {held:?}", device.id);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&before);
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let there = to.join(entry.file_name());
+        if entry.path().is_dir() { copy_all(&entry.path(), &there) } else { std::fs::copy(entry.path(), &there).map(|_| ()).unwrap() }
+    }
+}

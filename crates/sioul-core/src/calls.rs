@@ -1592,6 +1592,71 @@ pub fn append_log(path: &Path, text: &str) -> Result<(), String> {
     crate::files::append_lines(path, &lines).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// For a check on a copy of a profile, never on a profile in use (branch of
+/// the check alone): in each folder of logs, each log takes a second copy of
+/// its own last line, as a new call or text would be added (`append_log`),
+/// which turns a log sealed whole into a file of lines; then it is read again
+/// and compared with what it held. Counts and times alone, by folder.
+pub fn try_logs(folders: &[(&str, PathBuf)]) -> (Vec<String>, bool) {
+    let (mut out, mut good) = (Vec::new(), true);
+    for (name, folder) in folders {
+        let entries = match crate::files::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                out.push(format!("{name}: no folder"));
+                continue;
+            }
+            Err(e) => {
+                good = false;
+                out.push(format!("{name}: FAILED: the folder does not read ({:?})", e.kind()));
+                continue;
+            }
+        };
+        let mut logs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
+        logs.sort();
+        for (n, log) in logs.iter().enumerate() {
+            let tried = try_log(log);
+            good &= tried.is_ok();
+            out.push(match tried {
+                Ok(said) => format!("{name}, log {}: {said}", n + 1),
+                Err(why) => format!("{name}, log {}: FAILED: {why}", n + 1),
+            });
+        }
+    }
+    (out, good)
+}
+
+fn try_log(log: &Path) -> Result<String, String> {
+    let said = |what: &str, e: std::io::Error| format!("{what} ({:?})", e.kind());
+    let form = |log: &Path| crate::files::form(log).map_err(|e| said("its form does not read", e));
+    crate::filelock::with_lock(log, || {
+        let was = form(log)?;
+        let text = crate::files::read_to_string(log).map_err(|e| said("it does not read", e))?;
+        let before = crate::files::read_lines(log).map_err(|e| said("its lines do not read", e))?.ok_or("it went")?;
+        if before.damaged {
+            return Err("a line of it is damaged already".into());
+        }
+        let Some(last) = before.lines.last().cloned() else { return Ok(format!("empty, {was}")) };
+        let began = std::time::Instant::now();
+        append_log(log, &format!("{last}\n"))?;
+        let took = began.elapsed().as_millis();
+        let after = crate::files::read_lines(log).map_err(|e| said("its lines do not read once added to", e))?.ok_or("it went once added to")?;
+        let now = crate::files::read_to_string(log).map_err(|e| said("it does not read once added to", e))?;
+        if after.damaged {
+            return Err("a line of it is damaged once added to".into());
+        }
+        if after.lines.len() != before.lines.len() + 1 || after.lines[..before.lines.len()] != before.lines[..] || after.lines.last() != Some(&last) {
+            return Err(format!("its lines are not the same: {} before, {} after", before.lines.len(), after.lines.len()));
+        }
+        // As its readers read it: line by line, the empty ones passed over.
+        let held = |text: &str| text.lines().filter(|l| !l.is_empty()).map(str::to_string).collect::<Vec<_>>();
+        if held(&now) != held(&format!("{text}\n{last}")) {
+            return Err(format!("its text is not the same: {} bytes before, {} after", text.len(), now.len()));
+        }
+        Ok(format!("{} lines, {} bytes, {was} then {}, the same but for the line added, in {took} ms", before.lines.len(), text.len(), form(log)?))
+    })
+}
+
 /// Where a file's last whole line ends, when it does not end one: its end
 /// read back a piece at a time, never the file whole. None when it ends a
 /// line, or is empty or not there.

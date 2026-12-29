@@ -69,6 +69,12 @@ pub(crate) enum ShareCommand {
         #[arg(long)]
         devices: bool,
     },
+    /// On a copy of a profile alone: adds to each log of lines a second copy of its last line, and compares.
+    TryLogs {
+        /// The profile this opens is a copy: it is written to.
+        #[arg(long)]
+        this_is_a_copy: bool,
+    },
     /// Counts of what a run wrote in a copy of the sharing folder, by store: no name, no content.
     Count {
         /// The folder as it was before the run.
@@ -89,6 +95,27 @@ pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
 pub(crate) fn share(s: &Session, command: ShareCommand) -> Result<(), String> {
     match command {
         ShareCommand::Export { to, from, clients } => share_export(s, &to, from, clients),
+        ShareCommand::TryLogs { this_is_a_copy } => {
+            if !this_is_a_copy {
+                return Err("This writes in the profile: on a copy alone, with --this-is-a-copy.".into());
+            }
+            let (state, data) = (sioul_core::config::state_dir(), sioul_core::config::data_dir());
+            let folders = [
+                ("rules' acts", state.join("rules/acts")),
+                ("notices", state.join("notices")),
+                ("calls", state.join("calls/log")),
+                ("calls seen", state.join("calls/seen")),
+                ("phone's messages", state.join("phone-messages/log")),
+                ("phone's messages seen", state.join("phone-messages/seen")),
+                ("texts", data.join("texts/log")),
+            ];
+            let (lines, good) = sioul_core::calls::try_logs(&folders);
+            for line in lines {
+                println!("{line}");
+            }
+            println!("{}", if good { "every log kept whole" } else { "STOP: a log was not kept whole" });
+            Ok(())
+        }
         ShareCommand::Count { before, after } => {
             let stores = sioul_sync::share::stores_of(&s.config, &sioul_sync::share::Roots::here(), &|_| true);
             for line in sioul_sync::share::count_words(&before, &after, &sharing_key(s)?, &stores) {
