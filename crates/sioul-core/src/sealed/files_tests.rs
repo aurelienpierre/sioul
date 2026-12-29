@@ -729,9 +729,12 @@ fn a_whole_file_found_where_lines_are_kept_is_read_and_then_appended_to() {
             }
             None => std::fs::write(&path, b"a\nb\ncut sh").unwrap(),
         }
-        assert_eq!(read_back(&path), ["a", "b"], "sealed {sealed}: read whole and split, a last piece without its end dropped");
+        assert_eq!(read_back(&path), ["a", "b"], "sealed {sealed}: read whole and split, a last piece without its end left out");
         files::append_lines(&path, &["c"]).unwrap();
-        assert_eq!(read_back(&path), ["a", "b", "c"], "sealed {sealed}");
+        // In clear the append cuts that piece first (a write cut short); in a store, a file written whole becomes
+        // lines with every piece kept, the last one too: written by the move as it was, it is a line there.
+        let expected: &[&str] = if sealed { &["a", "b", "cut sh", "c"] } else { &["a", "b", "c"] };
+        assert_eq!(read_back(&path), expected, "sealed {sealed}");
         if let Some((store, _)) = &store {
             assert_eq!(store.stat(&changes_logical()).unwrap().unwrap().kind, Kind::Lines, "a file of lines from then on");
             // Written anew over a file written whole: the same.

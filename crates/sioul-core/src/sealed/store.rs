@@ -1469,8 +1469,8 @@ impl Store {
     /// before the record leaves lines that open, which count all the same
     /// (`lines_of`): the lines of one call are read all, or none that counts.
     /// A file written whole there (a profile sealed by the move, which seals
-    /// every file whole) is read, split at its line ends (a last piece
-    /// without one dropped), and written as a file of lines with these after
+    /// every file whole) is read, split at its line ends, every piece kept
+    /// (`split_whole_lines`), and written as a file of lines with these after
     /// them, in the same hold of its folder's lock: no other process writes
     /// in between. A blob of the generation its next write would take is
     /// taken first (`caught_up`), as for any write: lines appended to an older
@@ -1556,9 +1556,8 @@ impl Store {
     }
 
     /// A file written whole, as lines: its current content (or its twin),
-    /// split at its line ends, a last piece without one dropped (a line cut
-    /// while it was written in clear). Never an earlier version: lines made
-    /// from it would roll the file back unsaid.
+    /// split at its line ends, every piece kept (`split_whole_lines`). Never
+    /// an earlier version: lines made from it would roll the file back unsaid.
     fn whole_as_lines(&self, path: &LogicalPath, rec: &Rec) -> Result<Vec<String>, Error> {
         let mut failed = Vec::new();
         let opened = self.read_rec(path, rec, &mut failed)?;
@@ -2037,15 +2036,17 @@ struct Tidy {
     aside: Vec<(u64, u8)>,
 }
 
-/// A file's whole lines as text: split at its line ends, a last piece
-/// without one dropped (a line cut while it was written); `NotText` when a
-/// line is not UTF-8.
+/// A file written whole as its lines, nothing dropped: every piece between
+/// two line ends is a line, an empty one too, and a last piece without a
+/// line end is a line (it gains its end), so that its lines after it are its
+/// lines before it, one for one; a carriage return stays in its line. An
+/// empty file has none. `NotText` when a line is not UTF-8.
 fn split_whole_lines(bytes: &[u8]) -> Result<Vec<String>, Error> {
-    let whole = match bytes.iter().rposition(|&b| b == b'\n') {
-        Some(end) => &bytes[..end],
-        None => return Ok(Vec::new()),
-    };
-    whole.split(|&b| b == b'\n').map(|line| std::str::from_utf8(line).map(str::to_string).map_err(|_| Error::NotText)).collect()
+    if bytes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let body = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    body.split(|&b| b == b'\n').map(|line| std::str::from_utf8(line).map(str::to_string).map_err(|_| Error::NotText)).collect()
 }
 
 /// A new content's generation: past every one its folder ever gave, so that

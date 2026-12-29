@@ -618,15 +618,46 @@ fn lines_written_over_a_whole_file_replace_it() {
         assert!(collected == old || collected == new, "{step:?}: {collected:?}");
         let _ = std::fs::remove_dir_all(&base);
     }
-    // Appended to, a whole file becomes lines: its whole lines, a last piece without its end dropped, then the new ones.
+    // Appended to, a whole file becomes lines: each of its pieces a line, the last one too, then the new ones.
     let (base, store) = made("lines-append-over");
     let path = p("state/share/changes.jsonl");
     store.write(&path, b"old 1\nold 2\ncut sh", How::default()).unwrap();
-    assert_eq!(store.append_lines(&path, &["new 3"], How::default()).unwrap(), 3);
+    assert_eq!(store.append_lines(&path, &["new 4"], How::default()).unwrap(), 4);
     let read = again(&base).read_lines(&path).unwrap().unwrap();
-    assert_eq!(read.lines.iter().map(|(n, l)| (*n, l.as_str())).collect::<Vec<_>>(), [(1, "old 1"), (2, "old 2"), (3, "new 3")]);
-    assert_eq!(store.stat(&path).unwrap().unwrap().size, 18);
+    assert_eq!(read.lines.iter().map(|(n, l)| (*n, l.as_str())).collect::<Vec<_>>(), [(1, "old 1"), (2, "old 2"), (3, "cut sh"), (4, "new 4")]);
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, 25);
     let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_whole_file_turned_into_lines_keeps_every_piece_byte_for_byte() {
+    // An empty line, a carriage return, a last line without its end; then a file that ends its last line, and an empty one.
+    let cases: [(&[u8], &[&str]); 4] = [
+        (b"first\n\nwith a return\r\nlast without its end", &["first", "", "with a return\r", "last without its end"]),
+        (b"one\ntwo\n", &["one", "two"]),
+        (b"\n", &[""]),
+        (b"", &[]),
+    ];
+    for (n, (whole, pieces)) in cases.into_iter().enumerate() {
+        let (base, store) = made(&format!("lines-split-{n}"));
+        let path = p("state/share/changes.jsonl");
+        store.write(&path, whole, How::default()).unwrap();
+        assert_eq!(store.append_lines(&path, &["added"], How::default()).unwrap(), pieces.len() as u64 + 1, "case {n}");
+        let read = again(&base).read_lines(&path).unwrap().unwrap();
+        let lines: Vec<&str> = read.lines.iter().map(|(_, l)| l.as_str()).collect();
+        assert_eq!(&lines[..pieces.len()], pieces, "case {n}: every piece a line, none dropped");
+        assert_eq!(lines[pieces.len()], "added");
+        // Read back as text (a line end after each line, as the export and the way back write it): the bytes of
+        // the whole file, its last line given its end, then the new line.
+        let text: String = read.lines.iter().map(|(_, l)| format!("{l}\n")).collect();
+        let mut expected = whole.to_vec();
+        if !expected.is_empty() && !expected.ends_with(b"\n") {
+            expected.push(b'\n');
+        }
+        expected.extend_from_slice(b"added\n");
+        assert_eq!(text.as_bytes(), expected.as_slice(), "case {n}: byte for byte");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
 
 #[test]
