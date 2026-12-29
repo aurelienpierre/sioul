@@ -18,12 +18,12 @@ A failure on any of the four systems is fixed before anything else lands.
 
 ## Unit and integration tests {#tests}
 
-Sioul has some four thousand tests, written beside the code they check, in Rust. Most check one rule: a dose's doubt, an invoice's total, how a project's area is read. Others take a whole path: a message fetched, sorted onto the Porch and answered; a task made on one device and found on another; a sharing folder opened by a second device.
+Sioul has more than six thousand tests, written beside the code they check, in Rust. Most check one rule: a dose's doubt, an invoice's total, how a project's area is read. Others take a whole path: a message fetched, sorted onto the Porch and answered; a task made on one device and found on another; a sharing folder opened by a second device.
 
 - **Twice, side by side**, before a change lands: the tests of one part run at once, as many as the machine has threads, then run again over the folders the first run wrote. A test that leaves something behind, or that depends on another, fails the second run.
 - **In folders made for them**: a test that writes Sioul's files refuses to run in folders that do not carry the mark of folders made for tests. Your own files are never touched by a test run on your computer.
 - **In both languages**: the window's tests run in French and with no language set, and compare words in the running language, never English text.
-- **The window's pages**: 127 QML test files run each page and dialog on a stand-in for Sioul that records every call: a drag in the day view, a dose marked, a dialog's Back, nothing past a phone's edge. A test can run on the phone's own set of pages instead.
+- **The window's pages**: 203 QML test files run each page and dialog on a stand-in for Sioul that records every call: a drag in the day view, a dose marked, a dialog's Back, nothing past a phone's edge. A test can run on the phone's own set of pages instead.
 - **Before a version**: one script runs everything at once, on a fresh set of folders (`tools/final-pass.sh`), and the demo window is opened at a phone's size, in French, its pictures looked at.
 
 ## Stand-ins, never your accounts {#stand-ins}

@@ -20,7 +20,7 @@ What each part needs from a server or another program, feature by feature: [Work
 
 These changes are on `main` and come with the next version; each is covered by Sioul's tests, and whether each was tried for real is not on record.
 
-- **One card for everything.** Movements, sites, web bookmarks, contacts, your people and clients open on the one side card where you are, as tasks and events do, instead of forms of their own. A card read before another device changed it refuses the change and shows the field as it is now, so that nothing writes over a change made elsewhere ([Contacts](contacts.md)).
+- **One card for everything.** Movements, sites, web bookmarks, contacts, your people, clients and supplies open on the one side card where you are, as tasks and events do, instead of forms of their own. A card read before another device changed it refuses the change and shows the field as it is now, so that nothing writes over a change made elsewhere ([Contacts](contacts.md)).
 - **The window's font**: Settings ▸ Display ▸ **Font**, the system's, Atkinson Hyperlegible Next or OpenDyslexic, on each device ([Settings](settings.md#display)).
 - **Sleep noted**, shown to a doctor in large type, and **Cook…**, a cooking tied to its meal and laid in the time the meal keeps ([Health](health.md#sleep-noted), [Tasks](tasks.md#routines)).
 - **On a phone**, one quiet card among the notifications while a meal, a nap or the night is at its time, with **I'm eating**, **I'm having a nap**, **I'm going to bed** and **I'm getting up**; the last notice takes room of its own above the status line ([Health](health.md#going-to-bed-getting-up)).

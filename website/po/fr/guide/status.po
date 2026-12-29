@@ -70,8 +70,8 @@ msgstr "Ces changements sont dans `main` et viendront avec la prochaine version�
 
 #. item
 #: docs/guide/status.md:23
-msgid "**One card for everything.** Movements, sites, web bookmarks, contacts, your people and clients open on the one side card where you are, as tasks and events do, instead of forms of their own. A card read before another device changed it refuses the change and shows the field as it is now, so that nothing writes over a change made elsewhere ([Contacts](contacts.md))."
-msgstr "**Une seule fiche pour tout.** Les mouvements, les sites, les signets web, les contacts, vos proches et les clients s’ouvrent sur la seule fiche de côté là où vous êtes, comme les tâches et les événements, au lieu de formulaires à eux. Une fiche lue avant qu’un autre appareil ne la change refuse le changement et montre le champ tel qu’il est maintenant, pour que rien n’écrase un changement fait ailleurs ([Les contacts](contacts.md))."
+msgid "**One card for everything.** Movements, sites, web bookmarks, contacts, your people, clients and supplies open on the one side card where you are, as tasks and events do, instead of forms of their own. A card read before another device changed it refuses the change and shows the field as it is now, so that nothing writes over a change made elsewhere ([Contacts](contacts.md))."
+msgstr "**Une seule fiche pour tout.** Les mouvements, les sites, les signets web, les contacts, vos proches, les clients et les stocks s’ouvrent sur la seule fiche de côté là où vous êtes, comme les tâches et les événements, au lieu de formulaires à eux. Une fiche lue avant qu’un autre appareil ne la change refuse le changement et montre le champ tel qu’il est maintenant, pour que rien n’écrase un changement fait ailleurs ([Les contacts](contacts.md))."
 
 #. item
 #: docs/guide/status.md:24
