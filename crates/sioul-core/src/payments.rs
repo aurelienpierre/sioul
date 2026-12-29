@@ -93,7 +93,7 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
 /// text's top is never read for that veto: an order's confirmation often
 /// names its delivery. A bill read in the text alone, under a subject naming
 /// an order (`order_words`), is that order's invoice: an order, not a bill
-/// to pay.
+/// to pay; unless the text says money is still due (`bill_due`).
 fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
     let subject = Indexed::new(fold(&card.subject));
     if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
@@ -109,9 +109,13 @@ fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
         return None;
     }
     order_subject(words, &subject).or_else(|| {
-        let kind = kind_in(words, &Indexed::new(fold(start)))?;
+        let start = Indexed::new(fold(start));
+        let kind = kind_in(words, &start)?;
         let an_order = words.payments.order_words.iter().any(|w| find_word(&subject, w, 0).is_some());
-        Some(if kind == PaymentKind::Bill && an_order { PaymentKind::Order } else { kind })
+        // An order waiting for its payment (« Montant à régler … avant le 5 janvier ») stays a bill
+        // to pay: only an invoice's own words make it the order's invoice (review 101 R101-12).
+        let due = words.payments.bill_due.iter().any(|w| start.find(w, 0).is_some());
+        Some(if kind == PaymentKind::Bill && an_order && !due { PaymentKind::Order } else { kind })
     })
 }
 
@@ -492,6 +496,10 @@ mod tests {
         assert_eq!(kind("Your refund for order #4417 is on its way", "We have refunded €12.00 to your card."), Some(PaymentKind::Refund), "« order is on its way » in a refund");
         assert_eq!(kind("Le remboursement de votre commande n° 4114784 a été envoyé", "Montant remboursé : 12,00 €"), Some(PaymentKind::Refund), "« commande envoyée » in a refund");
         assert_eq!(kind("Invoice for your Premium package", "Amount due: €9.99"), Some(PaymentKind::Bill), "« your package » in a bill");
+        // Review 101 R101-12: an order waiting for its payment stays a bill to pay; an order's own invoice stays the order.
+        assert_eq!(kind("Votre commande n°123", "En attente de votre virement.\r\nMontant à régler : 59,90 € avant le 5 janvier"), Some(PaymentKind::Bill), "money still due");
+        assert_eq!(kind("Your order #123", "Your invoice is attached.\r\nAmount due: €59.90 by 5 January"), Some(PaymentKind::Bill), "money still due");
+        assert_eq!(kind("Votre commande n°4114784", "Retrouvez votre facture dans votre espace.\r\nTotal 59,90 €"), Some(PaymentKind::Order), "the order's own invoice");
     }
 
     #[test]

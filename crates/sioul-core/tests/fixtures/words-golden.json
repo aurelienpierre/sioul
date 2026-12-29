@@ -755,6 +755,18 @@
    "invoice",
    "your bill"
   ],
+  "payments.bill_due": [
+   "avis d'echeance",
+   "montant a regler",
+   "a regler avant",
+   "a payer avant",
+   "sera preleve",
+   "prochain prelevement",
+   "sera debite",
+   "amount due",
+   "payment due",
+   "balance due"
+  ],
   "payments.to": [
    "payment to",
    "paid to",

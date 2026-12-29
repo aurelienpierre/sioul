@@ -230,6 +230,11 @@ pub struct Payments {
     pub received: Vec<String>,
     pub order: Vec<String>,
     pub bill: Vec<String>,
+    /// Words of a bill that say money is still due ("montant à régler",
+    /// "amount due"): a bill read in a text under a subject naming an order
+    /// stays a bill to pay when one of them is there, never that order's
+    /// invoice (`payments::kind_of`).
+    pub bill_due: Vec<String>,
     /// The label above who was paid, in a receipt.
     pub to: Vec<String>,
     /// The label above who paid, in a receipt.

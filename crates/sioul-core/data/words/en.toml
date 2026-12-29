@@ -162,6 +162,8 @@ received = ["you received a payment", "payment received", "new donation", "payou
 order = ["order confirmed", "order confirmation", "thank you for your order", "thank you for your purchase"]
 # A bill to pay.
 bill = ["your invoice", "new invoice", "invoice", "your bill"]
+# Words of a bill that say money is still due: under a subject naming an order, the bill stays one to pay.
+bill_due = ["amount due", "payment due", "balance due"]
 # The label above who was paid, in a receipt.
 to = ["payment to", "paid to", "merchant", "seller"]
 # The label above who paid, in a receipt.
