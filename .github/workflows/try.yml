@@ -57,7 +57,7 @@ jobs:
           # and failed the update; nothing installed here comes from it.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld ccache
 
       - name: Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
@@ -75,11 +75,43 @@ jobs:
           shared-key: trial-linux
           cache-on-failure: true
 
+      # The window's C++ as the last run compiled it: rust-cache keeps nothing of
+      # Sioul's own crates (crates/sioul-app/build.rs, `through_ccache`).
+      - name: The window's C++, compiled before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-trial-linux-${{ github.run_id }}
+          restore-keys: ccache-trial-linux-
+
+      # Said here alone: rust-cache, above, reads every variable that begins with
+      # CC into its key.
+      - name: The window's C++ through ccache
+        run: |
+          {
+            echo "SIOUL_CCACHE=1"
+            echo "CCACHE_DIR=$HOME/.cache/ccache"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime"
+          } >> "$GITHUB_ENV"
+
       # Built whole each time here, the crates beside aside: no part to compile again.
       - name: Build the window and the command line
+        id: build
         env:
           CARGO_INCREMENTAL: 0
         run: cargo build --profile trial --locked -p sioul-app -p sioul-cli
+
+      - name: How much of the C++ was compiled before
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        run: ccache --show-stats && ccache --evict-older-than 7d && ccache --zero-stats
+
+      - name: The window's C++, kept for the next run
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-trial-linux-${{ github.run_id }}
 
       - name: No test build among the programs
         run: sh tools/check-test-marks.sh target/trial/sioul-app target/trial/sioul

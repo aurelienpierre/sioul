@@ -4,7 +4,7 @@
 # A release build, before a version alone: by hand (Actions → "Android" →
 # "Run workflow"), the APK the run's artifact; and release.yml calls it on the
 # version's tag and puts the APK on the release. try.yml calls it with `trial`
-# at each push: the same app, compiled much sooner, to try the window by hand.
+# for each batch: the same app, compiled much sooner, to try the window by hand.
 #
 # Versions checked on 4 October 2026: actions/setup-java v6.0.1,
 # jurplel/install-qt-action v4.4.1, Qt 6.11.3 for Android (built with NDK
@@ -195,6 +195,32 @@ jobs:
           cache-targets: ${{ inputs.trial }}
           cache-on-failure: true
 
+      - name: ccache, for a trial
+        if: inputs.trial
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache
+
+      # The window's C++ as the last run compiled it: rust-cache keeps nothing of
+      # Sioul's own crates (crates/sioul-app/build.rs, `through_ccache`).
+      - name: The window's C++, compiled before
+        if: inputs.trial
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-trial-android-${{ github.run_id }}
+          restore-keys: ccache-trial-android-
+
+      # Said here alone: rust-cache, above, reads every variable that begins with
+      # CC into its key.
+      - name: The window's C++ through ccache
+        if: inputs.trial
+        run: |
+          {
+            echo "SIOUL_CCACHE=1"
+            echo "CCACHE_DIR=$HOME/.cache/ccache"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime"
+          } >> "$GITHUB_ENV"
+
       - name: Build the APK
         id: apk
         # Sioul's own Microsoft application (docs/microsoft.md): an id, no
@@ -202,6 +228,17 @@ jobs:
         env:
           SIOUL_MICROSOFT_CLIENT_ID: ${{ secrets.SIOUL_MICROSOFT_CLIENT_ID }}
         run: cmake --build build-android --target apk
+
+      - name: How much of the C++ was compiled before
+        if: ${{ inputs.trial && !cancelled() && steps.apk.outcome != 'skipped' }}
+        run: ccache --show-stats && ccache --evict-older-than 7d && ccache --zero-stats
+
+      - name: The window's C++, kept for the next run
+        if: ${{ inputs.trial && !cancelled() && steps.apk.outcome != 'skipped' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-trial-android-${{ github.run_id }}
 
       # Saved once Gradle succeeded, even when a later step fails; never
       # after a failed Gradle, whose half-filled cache would take the key.

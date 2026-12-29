@@ -8,6 +8,7 @@ use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
     windows_details();
+    through_ccache();
     qml_as_bytecode();
     // Android has no Qt WebEngine and no Qt PDF: the pages made of them have
     // Android versions of the same names in qml/android/ (the module's qmldir
@@ -536,6 +537,29 @@ fn main() {
         .build();
     // After the window's C++, so that the linker finds ZXing's symbols for cpp/codereader.cpp.
     zxing();
+}
+
+/// With `SIOUL_CCACHE` set, the window's C++ goes through ccache: the tests' and
+/// the trials' builds on GitHub, which keep nothing else of Sioul's own crates
+/// from one run to the next (docs/building.md, "The tests on GitHub"). Told to
+/// the compilers this script calls and to no other, so that none of the crates
+/// Sioul is made of compiles again for it.
+fn through_ccache() {
+    println!("cargo::rerun-if-env-changed=SIOUL_CCACHE");
+    if std::env::var_os("SIOUL_CCACHE").is_none_or(|on| on.is_empty()) {
+        return;
+    }
+    let target = std::env::var("TARGET").unwrap_or_default();
+    for (kind, usual) in [("CC", "cc"), ("CXX", "c++")] {
+        // Where the crate `cc` looks for a compiler, in its order.
+        let names = [format!("{kind}_{target}"), format!("{kind}_{}", target.replace('-', "_")), kind.to_owned()];
+        let (name, compiler) = names.into_iter().find_map(|name| std::env::var(&name).ok().map(|compiler| (name, compiler))).unwrap_or_else(|| (kind.to_owned(), usual.to_owned()));
+        // SAFETY: this script has no other thread yet.
+        unsafe { std::env::set_var(name, format!("ccache {compiler}")) };
+    }
+    // rcc writes each file's date into its C++: a checkout's, new at each run.
+    // SAFETY: as above.
+    unsafe { std::env::set_var("QT_RCC_SOURCE_DATE_OVERRIDE", "1") };
 }
 
 /// Outside a release (`opt-level` 3), the QML goes into the program as bytecode

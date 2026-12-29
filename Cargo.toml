@@ -58,9 +58,10 @@ opt-level = 3
 [profile.dev.package.fasttext]
 opt-level = 3
 
-# The tests' own (tools/fast-tests.sh, "Fast tests" on GitHub): between a debug build
-# and a release. Sioul's crates little optimised, so that they compile in
-# minutes; what they are made of well optimised, once, and kept.
+# The tests' own ("Fast tests" on GitHub, tools/batch-ready.sh): between a debug
+# build and a release. Sioul's crates little optimised, so that they compile in
+# minutes, the window and the command line not at all: their tests take
+# seconds; what they are made of well optimised, once, and kept.
 [profile.fast]
 inherits = "dev"
 opt-level = 1
@@ -68,6 +69,10 @@ debug = false
 incremental = false
 [profile.fast.package."*"]
 opt-level = 2
+[profile.fast.package.sioul-app]
+opt-level = 0
+[profile.fast.package.sioul-cli]
+opt-level = 0
 
 # To try the window by hand (docs/building.md, "Trying the window"): built as a
 # release is, but Sioul's crates little optimised and compiled again by parts,

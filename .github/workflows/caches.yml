@@ -9,7 +9,8 @@
 # deletes the caches of keys no workflow uses any more. Gradle's cache of
 # android.yml ("gradle-android-<hash of its inputs>") follows the same rule,
 # and a branch's copy goes once main holds one, since every branch reads
-# main's. Qt's own caches (install-qt-action) are left as they are.
+# main's. So does the window's C++ kept by ccache ("ccache-<job>-<run>").
+# Qt's own caches (install-qt-action) are left as they are.
 
 name: Caches
 
@@ -45,13 +46,13 @@ jobs:
             --jq '.actions_caches[] | [.id, .key, .created_at, .size_in_bytes, .ref] | @tsv' > caches.tsv
           echo "$(wc -l < caches.tsv) caches, $(awk -F'\t' '{ s += $4 } END { printf "%.0f", s / 1048576 }' caches.tsv) MB"
           # rust-cache's keys end with "-<hash of the lock file and toolchain>",
-          # Gradle's with "-<hash of build.gradle and Qt's version>": the
-          # newest of each key without that hash stays.
-          awk -F'\t' '$5 == "refs/heads/main" && $2 ~ /^gradle-/ { sub(/-[^-]*$/, "", $2); print $2 }' caches.tsv > gradle-on-main.txt
+          # Gradle's with "-<hash of build.gradle and Qt's version>", ccache's
+          # with "-<run>": the newest of each key without that end stays.
+          awk -F'\t' '$5 == "refs/heads/main" && $2 ~ /^(gradle|ccache)-/ { sub(/-[^-]*$/, "", $2); print $2 }' caches.tsv > on-main.txt
           sort -t "$(printf '\t')" -k3,3r caches.tsv | while IFS="$(printf '\t')" read -r id key created size ref; do
-            case "$key" in v0-rust-*|gradle-*) ;; *) continue ;; esac
-            case "$key" in gradle-*)
-              if [ "$ref" != refs/heads/main ] && grep -qxF "${key%-*}" gradle-on-main.txt; then
+            case "$key" in v0-rust-*|gradle-*|ccache-*) ;; *) continue ;; esac
+            case "$key" in gradle-*|ccache-*)
+              if [ "$ref" != refs/heads/main ] && grep -qxF "${key%-*}" on-main.txt; then
                 echo "delete $key (on $ref; main's copy serves every branch)"
                 gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" > /dev/null || true
                 continue

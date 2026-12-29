@@ -15,7 +15,8 @@
 #   The job "Green" is the one to read, or to ask for before a merge.
 #
 # Versions checked on 29 December 2026: actions/checkout v7.0.1,
-# jurplel/install-qt-action v4.4.1, Swatinem/rust-cache v2.9.2.
+# jurplel/install-qt-action v4.4.1, Swatinem/rust-cache v2.9.2,
+# actions/cache v6.1.0.
 
 name: Fast tests
 
@@ -205,7 +206,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld dbus libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld ccache dbus libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
 
       - name: Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
@@ -223,6 +224,26 @@ jobs:
           shared-key: fast-window
           cache-on-failure: true
 
+      # The window's C++ as the last run compiled it: rust-cache keeps nothing of
+      # Sioul's own crates (crates/sioul-app/build.rs, `through_ccache`).
+      - name: The window's C++, compiled before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-fast-window-${{ github.run_id }}
+          restore-keys: ccache-fast-window-
+
+      # Said here alone: rust-cache, above, reads every variable that begins with
+      # CC into its key.
+      - name: The window's C++ through ccache
+        run: |
+          {
+            echo "SIOUL_CCACHE=1"
+            echo "CCACHE_DIR=$HOME/.cache/ccache"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime"
+          } >> "$GITHUB_ENV"
+
       - name: Folders for the tests
         run: |
           for folder in config data state cache; do
@@ -231,11 +252,23 @@ jobs:
           done
 
       - name: Unit tests
+        id: tests
         env:
           BASE: ${{ needs.sources.outputs.base }}
         run: |
           python3 tools/affected-tests.py --ci --part window \
             --cargo-arg=--profile=fast --cargo-arg=--locked ${BASE:---all} ${BASE:+"$GITHUB_SHA"}
+
+      - name: How much of the C++ was compiled before
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: ccache --show-stats && ccache --evict-older-than 7d && ccache --zero-stats
+
+      - name: The window's C++, kept for the next run
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-fast-window-${{ github.run_id }}
 
   # The pages on stand-ins for Sioul, offscreen, nothing built: three files at
   # once on each machine.
