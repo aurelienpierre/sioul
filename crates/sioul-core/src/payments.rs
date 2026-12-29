@@ -527,6 +527,10 @@ mod tests {
         assert_eq!(id("Numéro de transaction : 7ab12345cd6789012"), Some("7AB12345CD6789012".to_string()));
         assert_eq!(id("Détails\nNuméro de transaction\n7AB12345CD6789012\nDate : 1 oct. 2026"), Some("7AB12345CD6789012".to_string()));
         assert_eq!(id("Transaction ID: 1XY23456AB7890123 (completed)"), Some("1XY23456AB7890123".to_string()));
+        // « N° de transaction », as a payment service also writes it, its sign one way or the other (R-MONEY-3).
+        assert_eq!(id("N° de transaction\n8Y0123456E345678T"), Some("8Y0123456E345678T".to_string()));
+        assert_eq!(id("N°\u{a0}de transaction : 8Y0123456E345678T"), Some("8Y0123456E345678T".to_string()));
+        assert_eq!(id("Nº de transaction : 8Y0123456E345678T"), Some("8Y0123456E345678T".to_string()));
         assert_eq!(id("Frais de transaction : 0,35 €\nNuméro de commande 12345678"), None);
         assert_eq!(id("Numéro de transaction : 12,50 €\n01/10/2026"), None);
         assert_eq!(id("Vous avez reçu 52,00 € EUR."), None);

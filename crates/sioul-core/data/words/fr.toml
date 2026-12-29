@@ -201,7 +201,7 @@ net = ["montant net", "net", "vous recevrez", "montant verse", "somme versee"]
 # Words in an attachment's name that make it look like an invoice (moneyindex.rs).
 attachments = ["facture", "recu", "quittance", "avoir", "releve", "echeancier"]
 # The label of a processor's transaction number: the id its export gives the same payment (payments.rs).
-transaction = ["numero de transaction", "id de transaction", "identifiant de transaction"]
+transaction = ["numero de transaction", "id de transaction", "identifiant de transaction", "n° de transaction", "nº de transaction", "no de transaction"]
 
 # Bank and payment-processor exports (bank.rs).
 [bank]
