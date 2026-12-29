@@ -128,6 +128,9 @@ fn an_agent_leaves_the_line_on_where_the_person_stopped_at_their_word() {
     let refused = call(&mut server, "say_now", json!({ "action": "stopped", "text": "the second page" }));
     assert!(refused["isError"] == true && text(&refused).contains("person_asked"), "{refused}");
     assert_eq!(std::fs::read_to_string(&path).ok(), kept, "nothing written");
+    let missing = call(&mut server, "say_now", json!({ "action": "stopped", "person_asked": true }));
+    assert!(missing["isError"] == true && text(&missing).contains("takes it away"), "no text given is refused: {missing}");
+    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "nothing written");
     let said = call(&mut server, "say_now", json!({ "action": "stopped", "text": "the second page", "person_asked": true }));
     assert_eq!(said["isError"], false, "{said}");
     let now = call(&mut server, "now", json!({}));

@@ -107,7 +107,11 @@ fn stopped_said(s: &Session, args: &Args) -> Result<Answer, String> {
     if !(args.has("person_asked") && args.flag("person_asked")?) {
         return Err("Where the person stopped is their own line: write it only when the person asked you to, with person_asked true. Nothing was changed.".into());
     }
-    let text = args.text("text")?.ok_or("“text” is the line on where the person stopped; \"\" takes it away. Nothing was changed.")?;
+    // Given empty is not the same as not given: "" takes the line away.
+    if !args.has("text") {
+        return Err("“text” is the line on where the person stopped; \"\" takes it away. Nothing was changed.".into());
+    }
+    let text = args.text("text")?.unwrap_or_default();
     let path = sioul_core::stopped::Stopped::default_path();
     let before = crate::files::read_to_string(&path).ok();
     let task = sioul_core::timelog::running().map(|r| r.task).unwrap_or_default();
