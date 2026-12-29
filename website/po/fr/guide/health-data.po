@@ -945,8 +945,8 @@ msgstr "**Sur un ordinateur : scellé sur le disque.** Les fichiers propres à
 
 #. item
 #: docs/guide/health-data.md:165
-msgid "**Clients' files: sealed everywhere they go.** A client's or a patient's file is sealed on each computer's disk and in the folder between your devices, so neither a stolen laptop nor the host of the sharing folder reveals it. Phones do not keep clients' files yet: they will, sealed, once Sioul seals its files on phones."
-msgstr "**Les dossiers des clients : scellés partout où ils vont.** Le dossier d’un client ou d’un patient est scellé sur le disque de chaque ordinateur et dans le dossier entre vos appareils : ni un ordinateur volé ni l’hébergeur du dossier de partage ne le révèlent. Les téléphones ne gardent pas encore les dossiers des clients : ils les garderont, scellés, quand Sioul scellera ses fichiers sur les téléphones."
+msgid "**Clients' files: sealed everywhere they go.** A client's or a patient's file is sealed on each computer's disk and in the folder between your devices, so neither a stolen laptop nor the host of the sharing folder reveals it. A phone keeps clients' files only once Sioul's files are sealed there."
+msgstr "**Les dossiers des clients : scellés partout où ils vont.** Le dossier d’un client ou d’un patient est scellé sur le disque de chaque ordinateur et dans le dossier entre vos appareils : ni un ordinateur volé ni l’hébergeur du dossier de partage ne le révèlent. Un téléphone ne garde les dossiers des clients qu’une fois les fichiers de Sioul scellés sur ce téléphone."
 
 #. item
 #: docs/guide/health-data.md:166
