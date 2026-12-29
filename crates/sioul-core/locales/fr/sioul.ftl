@@ -15926,6 +15926,8 @@ mail-asks-check = Paiement : à vérifier
 mail-asks-use = Code : à utiliser
 mail-row-flagged-tip = Suivi : vous l’avez marqué
 mail-row-waits = peut attendre
+# A conversation's other row, for a screen reader: the conversation it is in, by its first row's subject.
+mail-row-in-conversation = Dans la conversation « { $subject } »
 
 # The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
 reader-head-full = Afficher l’en-tête complet

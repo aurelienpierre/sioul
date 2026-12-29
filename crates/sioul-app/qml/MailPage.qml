@@ -925,6 +925,17 @@ Item {
         return false
     }
 
+    // A press on a phone's row at `x`, inside its conversation's column, on the conversation's first
+    // row: it unfolds or folds the conversation rather than open the message. Found by the press's
+    // place, as `onUndelivered`, so that the row keeps to its objects and its one press (in the window's
+    // tests, a handler inside the row never had a click: the row took it and opened the message).
+    function onConversation(row, from, x) {
+        if (!row || row.size <= 1 || !page.leadShown)
+            return false
+        const lead = page.findNamed(from, "conversation")
+        return lead !== null && lead.visible && lead.mapFromItem(from, x, 0).x <= lead.width + 3
+    }
+
     // The delivery report a sent message's mark opens.
     function openUndelivered(row) {
         page.window.openThing({ kind: "mail", uri: row.undelivered })
@@ -2580,6 +2591,52 @@ Item {
     function whoWidth(available) {
         return Math.round(Math.min(220, Math.max(140, available * 0.24)))
     }
+
+    // ---- A conversation drawn as a tree (29 December 2026) ----
+    // While the list shows conversations (« Par conversation »), every row starts with one column
+    // of the same width: a conversation's first row holds its arrow and how many it holds, each of
+    // its other rows the tree's mark (`TreeLine`: a line down from that arrow, a branch to its
+    // face), any other message nothing. Each cell before who is as wide on every row, whatever it
+    // holds, so that who and the subject each start at one place. Off, no column.
+    readonly property bool leadShown: page.threadsOn
+    // The column: room for the arrow and two digits in the rows' font, narrower on a phone.
+    readonly property real leadWidth: page.leadShown ? Math.ceil(leadMetrics.advanceWidth) + (page.window.compact ? 4 : 10) : 0
+    // How far right of its first row's face a conversation's other face sits; taken out of who's
+    // width on every row, so that the subjects stay where they were. None with the pictures hidden.
+    readonly property real treeStep: page.leadShown && page.rowPictures ? (page.window.compact ? 10 : 16) : 0
+
+    TextMetrics {
+        id: leadMetrics
+
+        font.family: page.theme.windowFamily !== "" ? page.theme.windowFamily : Qt.application.font.family
+        font.pixelSize: 12
+        text: "▾ 99"
+    }
+
+    // Whether the row at `index` of a list's `rows` (a folder's array, or the mailbox's ListModel)
+    // is the last of its conversation: the row after it is none of its conversation's others. Rust
+    // gives a conversation's rows together, its first row then the others (`mailbox::by_conversation`,
+    // `view::conversations`), and a page never cuts one.
+    function closesConversation(rows, index) {
+        if (!rows)
+            return true
+        // The ListView gives a folder's array back as a list of its own, which is no Array: a ListModel is known by `get`.
+        const listModel = typeof rows.get === "function"
+        const count = listModel ? rows.count : rows.length
+        if (!(index + 1 < count))
+            return true
+        const next = listModel ? rows.get(index + 1) : rows[index + 1]
+        return !next || next.member !== true
+    }
+
+    // A conversation's other row, for a screen reader: in which conversation, by its first row's subject.
+    function conversationWords(row) {
+        if (!row || !row.member || !row.thread)
+            return ""
+        const first = page.listItems.find(r => r.thread === row.thread && r.member !== true)
+        return first ? page.sioul.textWith("mail-row-in-conversation", "subject", first.subject || "") : ""
+    }
+
     // Its sign in the picture's place: "usurped", "spam", or "" (a failed check and a filter's doubt have none).
     function signOf(row) {
         return row.standing === "usurped" ? "usurped" : row.standing === "spam" ? "spam" : ""
@@ -2724,6 +2781,8 @@ Item {
             // Narrow (the list beside an open message): who and the time on its first
             // line, the subject under them, as a phone's row, each readable.
             readonly property bool narrow: boxRow.width < 560
+            // The last row of its conversation: its tree's line ends at its face.
+            readonly property bool closing: boxRow.item.member && page.closesConversation(boxRow.ListView.view ? boxRow.ListView.view.model : null, boxRow.index)
 
             objectName: "mailboxRow:" + boxRow.item.subject
             // Folded inside its conversation: no room taken.
@@ -2732,16 +2791,16 @@ Item {
             width: boxRow.ListView.view ? boxRow.ListView.view.width - 12 : 0
             highlighted: page.sameMessage(page.openKey, boxRow.item.key) || boxRow.chosen
             Accessible.name: page.boxRowWords(boxRow.item)
-            // The start of its text for a screen reader too, asked when the row takes the
-            // keyboard's focus, as its tooltip is when the subject is hovered.
-            Accessible.description: page.startOf(boxRow.item)
+            // A conversation's other row: in which conversation it is. Then the start of its text,
+            // asked when the row takes the keyboard's focus, as its tooltip is when the subject is hovered.
+            Accessible.description: [page.conversationWords(boxRow.item), page.startOf(boxRow.item)].filter(t => t !== "").join("\n")
             onActiveFocusChanged: {
                 if (boxRow.activeFocus)
                     page.askStart(boxRow.item)
             }
             padding: 6
-            // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.coded ? 12 : 8) + (boxRow.item.member ? 20 : 0)
+            // The same on every row: a conversation's others are drawn as its tree, in the first column.
+            leftPadding: page.coded ? 12 : 8
             rightPadding: 8
             topInset: 1
             bottomInset: 1
@@ -2819,41 +2878,81 @@ Item {
             contentItem: ColumnLayout {
                 spacing: 3
 
-                // [the picture or the sign] [the dot] [who] [the category's icon, the subject] [its one word]
-                // [answered, attachment, followed] [what it asks] [the hour] [⋮]: what the row means
-                // first, then the message's own marks (the owner's word of 16 December 2026).
+                // [the conversation's column] [the picture or the sign] [the dot] [who] [the category's
+                // icon, the subject] [its one word] [answered, attachment, followed] [what it asks]
+                // [the hour] [⋮]: what the row means first, then the message's own marks (the owner's
+                // word of 16 December 2026). Every cell before the subject as wide on every row.
                 RowLayout {
+                    id: wideLine
+
                     Layout.fillWidth: true
                     spacing: 8
 
-                    ConversationButton {
-                        Layout.preferredHeight: 22
-                        Layout.preferredWidth: implicitContentWidth + 10
-                        thread: boxRow.item.thread
-                        size: boxRow.item.size
+                    // The conversations' column (`leadShown`): a conversation's first row, its arrow
+                    // and size; its other rows, the tree's mark; any other row, nothing.
+                    Item {
+                        id: wideLead
+
+                        objectName: "rowLead"
+                        visible: page.leadShown
+                        Layout.preferredWidth: page.leadWidth
+                        Layout.fillHeight: true
+
+                        ConversationButton {
+                            id: wideConversation
+
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: 22
+                            thread: boxRow.item.thread
+                            size: boxRow.item.size
+                        }
+                        TreeLine {
+                            column: wideLead.width
+                            rowTop: -boxRow.topPadding
+                            rowHeight: boxRow.height
+                            middle: wideLead.height / 2
+                            reach: wideLead.width + wideLine.spacing + page.treeStep - 2
+                            from: wideConversation.y + wideConversation.height
+                            first: boxRow.item.size > 1 && page.threadsOpen[boxRow.item.thread] === true
+                            member: boxRow.item.member
+                            closing: boxRow.closing
+                        }
                     }
                     // The first place: the picture, in colour or in black and white at the chosen
-                    // opacity; usurped or unwanted mail, its sign. The pictures hidden: nothing.
-                    Face {
-                        objectName: "rowFace"
-                        visible: page.rowPictures && page.signOf(boxRow.item) === ""
-                        theme: page.theme
-                        size: 24
-                        grey: page.theme.rows.pictures === "grey"
-                        opacity: page.theme.rows.opacity
-                        source: boxRow.item.face
-                        name: page.faceName(boxRow.item)
-                    }
-                    RowSign {
-                        id: wideSign
+                    // opacity; usurped or unwanted mail, its sign; a conversation's other message's
+                    // a step to the right (`treeStep`), in a cell as wide on every row. The pictures
+                    // hidden: nothing.
+                    Item {
+                        objectName: "rowPicture"
+                        visible: page.rowPictures
+                        Layout.preferredWidth: 24 + page.treeStep
+                        Layout.preferredHeight: 24
 
-                        visible: page.rowPictures && kind !== ""
-                        theme: page.theme
-                        size: 24
-                        kind: page.signOf(boxRow.item)
+                        Face {
+                            objectName: "rowFace"
+                            x: boxRow.item.member ? page.treeStep : 0
+                            visible: page.rowPictures && page.signOf(boxRow.item) === ""
+                            theme: page.theme
+                            size: 24
+                            grey: page.theme.rows.pictures === "grey"
+                            opacity: page.theme.rows.opacity
+                            source: boxRow.item.face
+                            name: page.faceName(boxRow.item)
+                        }
+                        RowSign {
+                            id: wideSign
 
-                        HoverHandler {
-                            onHoveredChanged: hovered ? rowTip.ask(wideSign, page.signTip(boxRow.item)) : rowTip.leave(wideSign)
+                            x: boxRow.item.member ? page.treeStep : 0
+                            visible: page.rowPictures && kind !== ""
+                            theme: page.theme
+                            size: 24
+                            kind: page.signOf(boxRow.item)
+
+                            HoverHandler {
+                                onHoveredChanged: hovered ? rowTip.ask(wideSign, page.signTip(boxRow.item)) : rowTip.leave(wideSign)
+                            }
                         }
                     }
                     // The addresses a message reached are said by the row's left edge and, for
@@ -2872,7 +2971,8 @@ Item {
 
                         objectName: "rowWho"
                         Layout.fillWidth: boxRow.narrow
-                        Layout.preferredWidth: boxRow.narrow ? 0 : page.whoWidth(boxRow.availableWidth)
+                        // Less the tree's step the picture's cell took: the subject stays in its place.
+                        Layout.preferredWidth: boxRow.narrow ? 0 : page.whoWidth(boxRow.availableWidth) - page.treeStep
                         text: boxRow.item.who
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -3040,12 +3140,12 @@ Item {
                         onClicked: rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
                     }
                 }
-                // Narrow: the subject on a line of its own, its one word after it; made only then.
+                // Narrow: the subject on a line of its own under who, its one word after it; made only then.
                 Loader {
                     active: boxRow.narrow
                     visible: active
                     Layout.fillWidth: true
-                    Layout.leftMargin: (page.rowPictures ? 24 + 8 : 0) + 7 + 8
+                    Layout.leftMargin: (page.leadShown ? page.leadWidth + wideLine.spacing : 0) + (page.rowPictures ? 24 + page.treeStep + wideLine.spacing : 0) + 7 + wideLine.spacing
 
                     sourceComponent: Component {
                         ColumnLayout {
@@ -3108,6 +3208,8 @@ Item {
             required property int index
             readonly property var item: page.rowItemOf(phoneRow.model)
             readonly property bool chosen: page.selected[phoneRow.item.key] === true
+            // The last row of its conversation: its tree's line ends at its face.
+            readonly property bool closing: phoneRow.item.member && page.closesConversation(phoneRow.ListView.view ? phoneRow.ListView.view.model : null, phoneRow.index)
 
             objectName: "mailboxRow:" + phoneRow.item.subject
             // Folded inside its conversation: no room taken.
@@ -3116,15 +3218,19 @@ Item {
             width: phoneRow.ListView.view ? phoneRow.ListView.view.width : 0
             highlighted: page.sameMessage(page.openKey, phoneRow.item.key) || phoneRow.chosen
             Accessible.name: page.boxRowWords(phoneRow.item)
+            // A conversation's other row: in which conversation it is.
+            Accessible.description: page.conversationWords(phoneRow.item)
             padding: 6
-            // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.coded ? 12 : 8) + (phoneRow.item.member ? 20 : 0)
+            // The same on every row: a conversation's others are drawn as its tree, in the first column.
+            leftPadding: page.coded ? 12 : 8
             rightPadding: 8
             topInset: 1
             bottomInset: 1
             onClicked: {
                 if (!page.choosing && page.onUndelivered(phoneRow.item, phoneRow, phoneRow.pressX, phoneRow.pressY, ["phoneRowWord"]))
                     page.openUndelivered(phoneRow.item)
+                else if (!page.choosing && page.onConversation(phoneRow.item, phoneRow, phoneRow.pressX))
+                    page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.item.thread, page.threadsOpen[phoneRow.item.thread] !== true)
                 else
                     page.clickRow(phoneRow.index, phoneRow.item.key, 0)
             }
@@ -3180,21 +3286,60 @@ Item {
                 }
             }
 
-            // Two lines whatever it holds (the mail rows' design, 16 December 2026): the picture or the
-            // sign, the dot, who, what it asks and the hour; then the subject, its one word, its marks
-            // and its category's icon. The pictures hidden: who starts at the edge, a usurped row's
-            // name and a spam row's subject struck through.
+            // Two lines whatever it holds (the mail rows' design, 16 December 2026): the conversation's
+            // column while the list shows conversations, the picture or the sign, the dot, who, what it
+            // asks and the hour; then the subject, under who, its one word, its marks and its category's
+            // icon. Every place before who as wide on every row, so that who and the subject start at one
+            // place. The pictures hidden: who starts after the dot, a usurped row's name and a spam row's
+            // subject struck through.
             contentItem: Item {
-                readonly property real start: page.rowPictures ? 36 + 8 : 0
+                // Where the picture goes, after the conversations' column; where the dot goes.
+                readonly property real lead: page.leadShown ? page.leadWidth + 6 : 0
+                readonly property real start: lead + (page.rowPictures ? 36 + page.treeStep + 8 : 0)
 
                 implicitHeight: Math.max(page.rowPictures ? 36 + 4 : 0, phoneWho.implicitHeight + phoneSubject.implicitHeight + 3)
 
+                // The conversations' column (`leadShown`): a conversation's first row, its arrow and how
+                // many it holds, a tap in the column unfolding it (the row's own press, `onConversation`);
+                // its other rows, the tree's mark (`TreeLine`).
+                Label {
+                    id: phoneLead
+
+                    readonly property bool open: page.threadsOpen[phoneRow.item.thread] === true
+
+                    objectName: "conversation"
+                    visible: page.leadShown && phoneRow.item.size > 1
+                    anchors.left: parent.left
+                    anchors.verticalCenter: phoneWho.verticalCenter
+                    width: page.leadWidth
+                    horizontalAlignment: Text.AlignHCenter
+                    text: (phoneLead.open ? "▾ " : "▸ ") + phoneRow.item.size
+                    textFormat: Text.PlainText
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                    color: page.theme.accent
+                    Accessible.role: Accessible.Button
+                    Accessible.name: page.sioul.textWith("ui-conversation", "n", String(phoneRow.item.size))
+                    Accessible.onPressAction: page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.item.thread, !phoneLead.open)
+                }
+                TreeLine {
+                    column: page.leadWidth
+                    rowTop: -phoneRow.topPadding
+                    rowHeight: phoneRow.height
+                    middle: page.rowPictures ? 2 + 18 : phoneWho.y + phoneWho.height / 2
+                    reach: (page.rowPictures ? parent.lead + page.treeStep : parent.start) - 2
+                    from: phoneLead.y + phoneLead.height + 2
+                    first: phoneRow.item.size > 1 && phoneLead.open
+                    member: phoneRow.item.member
+                    closing: phoneRow.closing
+                }
                 Face {
                     id: phoneFace
 
                     objectName: "rowFace"
                     visible: page.rowPictures && page.signOf(phoneRow.item) === ""
                     anchors.left: parent.left
+                    anchors.leftMargin: parent.lead + (phoneRow.item.member ? page.treeStep : 0)
                     anchors.top: parent.top
                     anchors.topMargin: 2
                     theme: page.theme
@@ -3209,6 +3354,7 @@ Item {
                     active: page.rowPictures && page.signOf(phoneRow.item) !== ""
                     visible: active
                     anchors.left: parent.left
+                    anchors.leftMargin: phoneFace.anchors.leftMargin
                     anchors.top: parent.top
                     anchors.topMargin: 2
                     sourceComponent: Component {
@@ -3219,7 +3365,8 @@ Item {
                         }
                     }
                 }
-                // Unread, and its time has come: a dot before who, as on a computer.
+                // Unread, and its time has come: a dot before who, as on a computer; its place kept
+                // on every row, so that who starts at one place.
                 Rectangle {
                     id: phoneDot
 
@@ -3227,17 +3374,18 @@ Item {
                     anchors.left: parent.left
                     anchors.leftMargin: parent.start
                     anchors.verticalCenter: phoneWho.verticalCenter
-                    width: phoneRow.item.unread ? 7 : 0
+                    width: 7
                     height: 7
                     radius: 3.5
-                    color: page.theme.accent
+                    color: phoneRow.item.unread ? page.theme.accent : "transparent"
                 }
                 // A message's own words are plain text: a "<" opens no tag, loads nothing.
                 Label {
                     id: phoneWho
 
+                    objectName: "rowWho"
                     anchors.left: phoneDot.right
-                    anchors.leftMargin: phoneRow.item.unread ? 6 : 0
+                    anchors.leftMargin: 6
                     anchors.right: phoneAsks.left
                     anchors.rightMargin: 6
                     anchors.top: parent.top
@@ -3263,30 +3411,20 @@ Item {
                 Label {
                     id: phoneTime
 
-                    readonly property bool conversation: phoneRow.item.size > 1
-                    readonly property bool open: page.threadsOpen[phoneRow.item.thread] === true
-
                     objectName: "phoneTime"
                     anchors.right: parent.right
                     anchors.verticalCenter: phoneWho.verticalCenter
-                    // A conversation's first row: how many it holds before the time; a tap on them unfolds it.
-                    text: (phoneTime.conversation ? (phoneTime.open ? "▾ " : "▸ ") + phoneRow.item.size + "  ·  " : "") + phoneRow.item.time
+                    text: phoneRow.item.time
                     textFormat: Text.PlainText
                     font.pixelSize: 13
                     font.features: { "tnum": 1 }
-                    color: phoneTime.conversation ? page.theme.accent : page.theme.muted
-
-                    TapHandler {
-                        enabled: phoneTime.conversation
-                        margin: 14
-                        onTapped: page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.item.thread, !phoneTime.open)
-                    }
+                    color: page.theme.muted
                 }
                 Label {
                     id: phoneSubject
 
-                    anchors.left: parent.left
-                    anchors.leftMargin: parent.start
+                    objectName: "rowSubject"
+                    anchors.left: phoneWho.left
                     anchors.right: phoneWord.left
                     anchors.rightMargin: phoneWord.text !== "" ? 6 : 0
                     anchors.top: phoneWho.bottom
@@ -3422,6 +3560,46 @@ Item {
         ToolTip.text: page.theme.plain(page.sioul.textWith("ui-conversation", "n", String(conversation.size)))
         ToolTip.delay: 400
         onClicked: page.threadsOpen = page.toggle(page.threadsOpen, conversation.thread, !conversation.open)
+    }
+
+    // A conversation's tree in the first column of its rows (`leadShown`): on its first row, while
+    // it is open, a line down from under its arrow to the row's foot; on each of its other rows, the
+    // line from the row's top to its foot and a branch to the row's face (`reach`); on its last row,
+    // the line ends at that branch. Drawn past the column, to the row's edges, so that the lines of
+    // the rows meet. Two objects, the line and its branch: a phone's row keeps to its budget.
+    component TreeLine: Rectangle {
+        id: tree
+
+        // The column's width; the row's top and height and the face's middle, in the column's own
+        // place; where the branch ends; where the first row's line starts, under its arrow.
+        property real column: 0
+        property real rowTop: 0
+        property real rowHeight: 0
+        property real middle: 0
+        property real reach: 0
+        property real from: 0
+        // What the row is in its conversation: its first row, open; one of the others; the last of them.
+        property bool first: false
+        property bool member: false
+        property bool closing: false
+
+        objectName: "treeLine"
+        visible: tree.first || tree.member
+        x: Math.round(tree.column / 2)
+        y: tree.first ? tree.from : tree.rowTop
+        width: 1
+        height: tree.first ? tree.rowTop + tree.rowHeight - tree.from : tree.closing ? Math.round(tree.middle) + 1 - tree.rowTop : tree.rowHeight
+        color: Qt.alpha(page.theme.muted, 0.6)
+        Accessible.ignored: true
+
+        Rectangle {
+            objectName: "treeBranch"
+            visible: tree.member
+            y: Math.round(tree.middle) - tree.y
+            width: Math.max(0, tree.reach - tree.x)
+            height: 1
+            color: tree.color
+        }
     }
 
     component AccountEdge: Rectangle {

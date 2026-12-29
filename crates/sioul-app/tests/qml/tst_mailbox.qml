@@ -15,7 +15,9 @@
 // (part 5), two lines a row within their objects, a long press, Select,
 // Back, the other folders asked for, the filter in the folders' sheet within
 // 412 points; a row's menu offering each act once, every act it offered
-// before 13 December 2026 still there. Run by tools/qml-test.sh.
+// before 13 December 2026 still there; by conversation, a conversation drawn
+// as a tree, who and the subject each at one place on every row. Run by
+// tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -1428,13 +1430,15 @@ Item {
             // shield before who wrote, the shared row's (11 December 2026, one row for both lists).
             // The mail rows' design (16 December 2026): the shield gone; the dot back before who
             // (no ring), the sign's place (an empty Loader on most rows) and the mark of what it asks: 17.
+            // A conversation drawn as a tree (29 December 2026): its arrow and size in the first
+            // column, moved there from the hour, and the tree's line and branch: 20.
             for (const one of rows)
-                verify(count(one) <= 17, one.objectName + ": " + count(one))
-            // The page less its rows (seventeen objects each at most since the mail rows' design,
-            // 16 December 2026): 230 at most since the views' one head (16 December 2026), whose
+                verify(count(one) <= 20, one.objectName + ": " + count(one))
+            // The page less its rows (twenty objects each at most since the conversation's tree,
+            // 29 December 2026): 230 at most since the views' one head (16 December 2026), whose
             // drop-downs stay made when folded; how many rows are made follows the list's height,
             // which the shorter head gave back.
-            const beside = () => count(page) - 17 * all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length
+            const beside = () => count(page) - 20 * all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length
             verify(beside() <= 230, "the page beside its rows: " + beside())
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
@@ -1723,7 +1727,7 @@ Item {
         // Your answers among the messages, by conversation (9 December
         // 2026): the switch in the title's menu, kept for this list
         // and asked of Rust; the conversation's first row says its size, the
-        // rest folded until its arrow opens them, a step to the right.
+        // rest folded until its arrow opens them, their faces a step to the right.
         function test_conversations_fold_under_their_first() {
             const page = made()
             mock.threadsSwitched = []
@@ -1738,24 +1742,182 @@ Item {
             verify(button && button.visible && button.text.indexOf("3") > 0)
             mouseClick(button)
             tryVerify(() => rowItem(page, "Plans") !== null && rowItem(page, "Re: Plans (yours)") !== null)
-            verify(rowItem(page, "Plans").leftPadding > head.leftPadding, "a step to the right")
+            const faceX = row => find(row, "rowFace").mapToItem(boxList(page), 0, 0).x
+            verify(faceX(rowItem(page, "Plans")) > faceX(head), "a step to the right")
             mouseClick(button)
             tryVerify(() => rowItem(page, "Plans") === null)
             // Off again, flat.
             page.chooseView({ kind: "threads" })
             compare(mock.threadsSwitched, ["mailbox:true", "mailbox:false"])
             verify(lastAsk().threads === false)
-            // On a phone, the size before the time unfolds it.
+            // On a phone, its arrow and size in the first column unfold it; the hour says the hour alone.
             fakeWindow.compact = true
             const phone = made()
             phone.width = 412
+            phone.chooseView({ kind: "threads" })
             conversationPage(phone)
             tryVerify(() => rowItem(phone, "Re: Plans") !== null)
-            const time = find(rowItem(phone, "Re: Plans"), "phoneTime")
-            verify(time.text.indexOf("3") >= 0 && time.text.indexOf("09:41") > 0, time.text)
-            phone.threadsOpen = phone.toggle(phone.threadsOpen, "mid:m41@example.org", true)
+            const size = find(rowItem(phone, "Re: Plans"), "conversation")
+            verify(size.visible && size.text.indexOf("3") > 0, size.text)
+            compare(find(rowItem(phone, "Re: Plans"), "phoneTime").text, "09:41")
+            mouseClick(size)
             tryVerify(() => rowItem(phone, "Plans") !== null)
+            verify(!phone.reading, "a tap on its size unfolds it, and opens no message")
+            phone.chooseView({ kind: "threads" })
             fakeWindow.compact = false
+        }
+
+        // A conversation of three, a plain message and one with its category's icon, as Rust gives
+        // them by conversation: the first row, then its two others, oldest first.
+        function treePage(page) {
+            const head = root.outOf(root.rowOf(51, "Today", "work", "Re: Budget", { unread: true, read: false }))
+            const older = root.outOf(root.rowOf(52, "Today", "work", "Budget"))
+            const mine = root.outOf(root.rowOf(53, "Today", "work", "Re: Budget (yours)", { kinds: ["sent"], who: "To Ana", trust_level: "own", trust: "" }))
+            Object.assign(head, { thread: "mid:m51@example.org", size: 3 })
+            Object.assign(older, { thread: "mid:m51@example.org", member: true })
+            Object.assign(mine, { thread: "mid:m51@example.org", member: true })
+            const plain = root.outOf(root.rowOf(54, "Today", "home", "Alone", { who: "Ben" }))
+            const tagged = root.outOf(root.rowOf(55, "Today", "work", "Your statement", { who: "A bank" }))
+            Object.assign(tagged, { topic: "Taxes", topic_id: "tax", topic_why: "yours" })
+            const pages = root.pagesFor({ chip: "all", rows: 60, query: "" })
+            page.applyBoxPage(JSON.stringify(Object.assign({}, pages[0], { start: 0, more: false, rows: [head, older, mine, plain, tagged] })))
+        }
+
+        // A conversation drawn as a tree (29 December 2026), the list by conversation, the
+        // category's icons on: one first column on every row, as wide, the first row's arrow in
+        // it, a line down from it to each other row's face, the last one's ending there; each
+        // other face a step right of its first row's; who and the subject each at one place on
+        // every row, whatever comes before them (the column, the tree, the picture, the dot, the
+        // category's icon); a screen reader told which conversation an other row is in. Off: no
+        // column, no step. On a computer, and at a phone's 412 points.
+        function test_a_conversation_is_drawn_as_a_tree_data() {
+            return [{ tag: "computer", compact: false, width: 1100 }, { tag: "phone", compact: true, width: 412 }]
+        }
+
+        function test_a_conversation_is_drawn_as_a_tree(data) {
+            fakeWindow.compact = data.compact
+            testTheme.tagLooks = { topic: { tax: { icon: "love", colour: "", coloured: false } } }
+            testTheme.rows = Object.assign({}, testTheme.rows, { category_icon: true })
+            const page = made()
+            page.width = data.width
+            page.height = 800
+            page.chooseView({ kind: "threads" })
+            verify(page.threadsOn && page.leadWidth > 0 && page.treeStep > 0)
+            treePage(page)
+            tryVerify(() => rowItem(page, "Re: Budget") !== null)
+            verify(rowItem(page, "Budget") === null, "folded")
+            page.threadsOpen = page.toggle(page.threadsOpen, "mid:m51@example.org", true)
+            const subjects = ["Re: Budget", "Budget", "Re: Budget (yours)", "Alone", "Your statement"]
+            tryVerify(() => subjects.every(s => rowItem(page, s) !== null))
+            wait(50)
+            const list = boxList(page)
+            const rows = subjects.map(s => rowItem(page, s))
+            const head = rows[0], older = rows[1], mine = rows[2], plain = rows[3], tagged = rows[4]
+            const shown = (row, name) => all(row, i => i.objectName === name && i.visible)
+            const one = (row, name) => {
+                const found = shown(row, name)
+                verify(found.length === 1, row.objectName + ": " + name + " " + found.length)
+                return found[0]
+            }
+            const xOf = (row, name) => one(row, name).mapToItem(list, 0, 0).x
+            const yOf = item => item.mapToItem(list, 0, 0).y
+            // Who and the subject: one place each, on every row.
+            for (const row of rows) {
+                compare(xOf(row, "rowSubject"), xOf(head, "rowSubject"), row.objectName + ": its subject")
+                compare(xOf(row, "rowWho"), xOf(head, "rowWho"), row.objectName + ": who")
+            }
+            verify(shown(tagged, "rowTopicIcon").length === 1 || data.compact, "the category's icon shown")
+            // The faces: the first row's and a plain row's at one place, the others' a step right.
+            compare(xOf(plain, "rowFace"), xOf(head, "rowFace"))
+            compare(xOf(tagged, "rowFace"), xOf(head, "rowFace"))
+            for (const row of [older, mine])
+                verify(xOf(row, "rowFace") > xOf(head, "rowFace"), row.objectName + ": a step right of its first row's face")
+            compare(xOf(older, "rowFace") - xOf(head, "rowFace"), page.treeStep)
+            // The column: the arrow and the size on the first row, in it; nothing on a plain row.
+            const arrow = one(head, "conversation")
+            verify(arrow.text.indexOf("3") > 0, arrow.text)
+            verify(arrow.mapToItem(list, 0, 0).x + arrow.width <= xOf(head, "rowFace"), "the arrow before the face")
+            compare(arrow.width, page.leadWidth)
+            for (const row of [plain, tagged])
+                verify(shown(row, "conversation").length === 0 && shown(row, "treeLine").length === 0, row.objectName + ": nothing in the column")
+            if (!data.compact)
+                for (const row of rows)
+                    compare(one(row, "rowLead").width, page.leadWidth, row.objectName + ": the column as wide")
+            // The tree: a line down from under the arrow to the first row's foot; on the next, from
+            // its top to its foot; on the last, from its top to its face's middle; a branch to each face.
+            const headLine = one(head, "treeLine")
+            verify(yOf(headLine) >= yOf(arrow) + arrow.height - 0.5, "the line starts under the arrow")
+            compare(Math.round(yOf(headLine) + headLine.height), Math.round(yOf(head) + head.height))
+            const middleLine = one(older, "treeLine")
+            compare(Math.round(yOf(middleLine)), Math.round(yOf(older)), "from the row's top")
+            compare(Math.round(yOf(middleLine) + middleLine.height), Math.round(yOf(older) + older.height), "to its foot")
+            const lastLine = one(mine, "treeLine")
+            compare(Math.round(yOf(lastLine)), Math.round(yOf(mine)))
+            verify(yOf(lastLine) + lastLine.height < yOf(mine) + mine.height - 2, "the last line ends at its face")
+            for (const row of [older, mine]) {
+                const line = one(row, "treeLine")
+                const branch = one(row, "treeBranch")
+                const face = one(row, "rowFace")
+                compare(line.mapToItem(list, 0, 0).x, headLine.mapToItem(list, 0, 0).x, "one line down")
+                verify(Math.abs((yOf(branch) + 0.5) - (yOf(face) + face.height / 2)) <= 1, row.objectName + ": the branch at the face's middle")
+                const end = branch.mapToItem(list, 0, 0).x + branch.width
+                verify(end <= face.mapToItem(list, 0, 0).x && end >= face.mapToItem(list, 0, 0).x - 3, row.objectName + ": the branch reaches the face: " + end)
+                compare(Math.round(yOf(lastLine) + lastLine.height - 1), Math.round(yOf(one(mine, "treeBranch"))), "the last line ends at its branch")
+            }
+            // Screen readers: an other row says which conversation it is in; the others say nothing of it.
+            for (const row of [older, mine])
+                compare(row.Accessible.description, "mail-row-in-conversation:Re: Budget")
+            for (const row of [head, plain, tagged])
+                verify(row.Accessible.description.indexOf("mail-row-in-conversation") < 0, row.objectName)
+            compare(names.unnamed(page), [])
+            // Folded: its others hidden, no line under the arrow.
+            page.threadsOpen = page.toggle(page.threadsOpen, "mid:m51@example.org", false)
+            tryVerify(() => rowItem(page, "Budget") === null)
+            verify(shown(head, "treeLine").length === 0)
+            // Off: no column, no step, who and the subject still each at one place.
+            const plainFace = xOf(plain, "rowFace")
+            page.chooseView({ kind: "threads" })
+            verify(!page.threadsOn && page.leadWidth === 0 && page.treeStep === 0)
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null && rowItem(page, "On both lists") !== null)
+            wait(50)
+            const flat = all(list.contentItem, i => i.objectName.indexOf("mailboxRow:") === 0 && i.visible)
+            verify(flat.length > 1)
+            for (const row of flat) {
+                verify(shown(row, "rowLead").length === 0 && shown(row, "conversation").length === 0 && shown(row, "treeLine").length === 0, row.objectName + ": no column")
+                compare(xOf(row, "rowWho"), xOf(flat[0], "rowWho"), row.objectName + ": who")
+                compare(xOf(row, "rowSubject"), xOf(flat[0], "rowSubject"), row.objectName + ": its subject")
+            }
+            verify(xOf(flat[0], "rowFace") < plainFace, "the column's room taken back")
+            testTheme.tagLooks = ({})
+            fakeWindow.compact = false
+        }
+
+        // A folder's list by conversation draws the same tree from its array of rows: the last of
+        // a conversation's others is known by the row after it.
+        function test_a_folder_s_conversation_is_drawn_as_a_tree() {
+            const page = made()
+            compare(page.closesConversation(null, 0), true)
+            const rows = [{ member: false }, { member: true }, { member: true }, { member: false }]
+            compare([1, 2].map(i => page.closesConversation(rows, i)), [false, true])
+            compare(page.closesConversation(rows.slice(0, 3), 2), true, "the list's last row")
+            const row = (n, extra) => Object.assign({ key: "/stand-in/mail/work/cur/1775" + (1000 + n) + ".U7-" + n + ".sioul:2,S", uri: "mid:f" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Folder " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false }, extra || {})
+            const thread = "/stand-in/mail/work/cur/17751001.U7-1.sioul:2,S"
+            mock.mailFolder = JSON.stringify({ items: [row(1, { thread: thread, size: 3 }), row(2, { thread: thread, member: true }), row(3, { thread: thread, member: true }), row(4)], title: "Inbox", sentence: "", role: "inbox", more: false })
+            page.openFolder("work", "INBOX")
+            page.listThreads = Object.assign({}, page.listThreads, { folder: true })
+            verify(page.threadsOn)
+            const list = find(page, "folderList")
+            tryCompare(list, "count", 4)
+            page.threadsOpen = page.toggle(page.threadsOpen, thread, true)
+            tryVerify(() => rowItem(page, "Folder 3") !== null)
+            wait(50)
+            const lineOf = n => all(rowItem(page, "Folder " + n), i => i.objectName === "treeLine" && i.visible)[0]
+            verify(lineOf(2).height > lineOf(3).height, "the last line ends at its face")
+            compare(lineOf(4), undefined, "a message alone: no line")
+            compare(rowItem(page, "Folder 3").Accessible.description, "mail-row-in-conversation:Folder 1")
+            const subjects = [1, 2, 3, 4].map(n => find(rowItem(page, "Folder " + n), "rowSubject").mapToItem(list, 0, 0).x)
+            verify(subjects.every(x => x === subjects[0]), String(subjects))
+            mock.mailFolder = ""
         }
 
         // Each address's accent on its rows' left edge where several mix, its

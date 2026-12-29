@@ -15458,6 +15458,8 @@ mail-asks-check = Payment: to check
 mail-asks-use = Code: to use
 mail-row-flagged-tip = Followed: you marked it
 mail-row-waits = can wait
+# A conversation's other row, for a screen reader: the conversation it is in, by its first row's subject.
+mail-row-in-conversation = In the conversation “{ $subject }”
 
 # The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
 reader-head-full = Show the full head
