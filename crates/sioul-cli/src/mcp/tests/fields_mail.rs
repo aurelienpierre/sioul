@@ -287,6 +287,28 @@ fn every_field_of_a_message_is_asked_of_the_window() {
 /// `update_draft`, read back as written, put back by Undo; each refusal
 /// writes nothing; a message of the outbox never changed; a draft deleted
 /// through the window.
+/// A draft's « From » changed through MCP, its words not: the new
+/// address's signature takes the old one's place below the text, even when
+/// the text holds its words (review 103, R103-7), as in the window.
+#[test]
+fn a_draft_s_signature_follows_its_address_through_mcp() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    // This file's configuration, each address with its signature: the home's long, this one's short.
+    let signed = config.with_file_name("fields-mail-signed.toml");
+    let source = std::fs::read_to_string(&config).unwrap().replacen("[[account]]\nid = \"home\"\n", "[[account]]\nid = \"home\"\nsignature = \"Jane Doe\\nArchitect\"\n", 1).replacen(&format!("id = \"{ACCOUNT}\"\n"), &format!("id = \"{ACCOUNT}\"\nsignature = \"Jane\"\n"), 1);
+    std::fs::write(&signed, source).unwrap();
+    let mut server = Server::new(&signed, "en");
+    let made = call(&mut server, "draft_message", json!({ "to": ["Lena <lena@fields.example>"], "subject": "Signed draft", "body": "Hello, Jane here.\n\n-- \nJane Doe\nArchitect", "account": "home" }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uri = format!("sioul:draft/{}", made["structuredContent"]["id"].as_str().unwrap());
+    let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": ACCOUNT } }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let after = record(&call(&mut server, "get_draft", json!({ "draft": uri })), "draft");
+    assert_eq!(after["body"].as_str(), Some("Hello, Jane here.\n\n-- \nJane"), "{after:?}");
+    let _ = call(&mut server, "delete_draft", json!({ "draft": uri }));
+}
+
 #[test]
 fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     let _home = home_lock();

@@ -302,13 +302,21 @@ impl Draft {
         if before == after {
             return body.to_string();
         }
-        let mut draft = Draft { body: body.to_string(), ..Draft::new("") };
-        if let Some(before) = before {
-            let Some(rest) = body.trim_end().strip_suffix(&format!("{SIGNATURE_LINE}\n{before}")) else { return body.to_string() };
-            draft.body = rest.trim_end().to_string();
+        let rest = match before {
+            Some(before) => match body.trim_end().strip_suffix(&format!("{SIGNATURE_LINE}\n{before}")) {
+                Some(rest) => rest.trim_end(),
+                None => return body.to_string(),
+            },
+            None => body,
+        };
+        let Some(after) = after else { return rest.to_string() };
+        // Signed so already (a text that had no signature of the address before): as it is.
+        if rest.trim_end().ends_with(&format!("{SIGNATURE_LINE}\n{after}")) {
+            return rest.to_string();
         }
-        draft.add_signature(after.as_deref());
-        draft.body
+        // Written below the text whatever its words hold (review 103, R103-7: « Jane » in « Jane
+        // here. » once kept the home address's signature « Jane » out, the message unsigned).
+        format!("{}\n\n{SIGNATURE_LINE}\n{after}", rest.trim_end())
     }
 
     /// Whether anything was written: an untouched draft is not worth keeping.
@@ -1898,6 +1906,13 @@ mod tests {
         let after = format!("{}\n\nP.S. See you.", draft.body);
         assert_eq!(Draft::signature_swapped(&after, Some("Jane\nArchitect"), Some("Jane")), after);
         assert_eq!(Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some(" Jane\nArchitect ")), draft.body);
+        // The text holds the new signature's words: the new signature is written all the same (R103-7).
+        let mut signed = Draft::new("work");
+        signed.body = "Hello, Jane here.".into();
+        signed.add_signature(Some("Jane Doe\nArchitect"));
+        assert_eq!(Draft::signature_swapped(&signed.body, Some("Jane Doe\nArchitect"), Some("Jane")), "Hello, Jane here.\n\n-- \nJane");
+        // A text signed so already, by hand, is not signed twice.
+        assert_eq!(Draft::signature_swapped("Hello.\n\n-- \nJane", None, Some("Jane")), "Hello.\n\n-- \nJane");
     }
 
     #[test]

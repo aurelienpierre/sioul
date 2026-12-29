@@ -117,6 +117,22 @@ Item {
     // Saved off the window's thread (the drafts' writer): "Saved at 14:02" and what can be
     // signed and encrypted come once written (`onDraftWritten`); only a text that cannot be
     // read is said at once.
+    // The text made `wanted` by changing only what differs at its end (the signature that
+    // follows « From »): the words typed before it, the cursor and the field's own undo kept
+    // (review 103, R103-7: setting the whole text emptied the undo and moved the cursor).
+    function replaceTail(wanted) {
+        const now = body.text
+        let same = 0
+        while (same < now.length && same < wanted.length && now[same] === wanted[same])
+            same += 1
+        const cursor = body.cursorPosition
+        if (same < now.length)
+            body.remove(same, now.length)
+        if (same < wanted.length)
+            body.insert(same, wanted.slice(same))
+        body.cursorPosition = Math.min(cursor, same)
+    }
+
     function save() {
         autosave.stop()
         const refused = compose.sioul.saveDraft(compose.edit())
@@ -406,6 +422,7 @@ Item {
                 PlainComboBox {
                     id: from
 
+                    objectName: "composeFrom"
                     visible: compose.draft !== null && compose.draft.accounts.length > 1
                     Layout.fillWidth: true
                     model: compose.draft ? compose.draft.accounts.map(a => Object.assign({}, a, { label: compose.theme.plain(a.label) })) : []
@@ -421,7 +438,7 @@ Item {
                         const signature = account => (compose.draft.accounts.find(a => a.id === account) || { signature: "" }).signature
                         const swapped = compose.sioul.signatureSwapped(body.text, signature(before), signature(from.currentValue))
                         if (swapped !== body.text)
-                            body.text = swapped
+                            compose.replaceTail(swapped)
                         from.sentFrom = from.currentValue
                         autosave.restart()
                     }
@@ -527,6 +544,7 @@ Item {
                     TextArea {
                         id: body
 
+                        objectName: "composeBody"
                         text: compose.draft ? compose.draft.body : ""
                         Accessible.name: compose.sioul.text("compose-body")
                         wrapMode: TextArea.Wrap
