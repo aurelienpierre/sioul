@@ -11,7 +11,7 @@ description: Sioul's settings - one place for what belongs to Sioul as a whole, 
 The Settings page has a tab for each of the sections below, from **Display** to **Features**, across the top of the page. What sets a phone up is on its card in **Devices**. **Words**, after **What reaches you**, holds the words Sioul recognises things by ([further down](#words)). The arrow keys move from one tab to the next once the row of tabs has the focus. In a window too narrow for every name, the row scrolls sideways: its cut end fades, and the arrow at that end brings the next tab into view.
 
 <figure markdown="span">
-  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features; under Display, "Language and appearance" with Language (English), Colours (The system's), Font (The system's), Show the places' names beside their icons and Show passwords as you type, both off, each with its sentence; then the heading "How text reads".](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png "Open the picture at full size")
+  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features; under Display, "Language and appearance" with Language (English), Colours (The system's), Font (The system's), Show the places' names beside their icons and Show passwords as you type, both off; then "How text reads", with its own Font.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png "Open the picture at full size")
   <figcaption>A tab for each section, across the top.</figcaption>
 </figure>
 
@@ -46,7 +46,7 @@ On a phone, and in a window as narrow, Settings opens on the list of its section
 ## Hours
 
 <figure markdown="span">
-  [![The Hours tab of Settings: first Time zone, "Follow this device", with what it decides; then "Working hours and quiet time": "Working hours", each day of the week ticked or not (Monday to Friday ticked), with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00), each with its ×, and + to add one, with a sentence on what they do; then "Hours for your admin", set the same way (Monday, 17:00–18:30).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
+  [![The Hours tab of Settings: first Time zone, "Follow this device"; then "Working hours and quiet time": "Working hours", each day of the week ticked or not (Monday to Friday ticked), with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00), each with its ×, and + to add one; then "Hours for your admin", set the same way (17:00–18:30, two evenings).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png "Open the picture at full size")
   <figcaption>Two weeks: work, your admin.</figcaption>
 </figure>
 
@@ -66,7 +66,7 @@ One page for when each thing reaches you: Sioul decides what gets through, and w
 
 - **The usual rule**: a sentence per circle (Always through, Your people, Safe, Your contacts, Restricted, Everyone else, Blocked), with how many each holds, and **Start from**: **As Sioul does now**, **Quieter** or **More reachable**.
 - **Your exceptions**: what differs from the usual rule, a sentence each, with **Edit** and **✕**; **Add an exception…** opens one card: **What**, **From whom**, **Where**, **When it reaches you** ([Your exceptions](notifications.md#your-exceptions)).
-- **Do not disturb comes on by itself**: while you sleep, during the pauses, while busy, and Free time's **Nothing at all**.
+- **Do not disturb comes on by itself**: while you sleep, during the pauses, while busy, and **Nothing at all in free time**.
 - **Other apps on this phone** (on a computer, **Notifications on this computer**): on a phone, its switches for other apps; **Gathered at** (09:00, 13:00 and 18:00 unless you set others; [The gathered times](notifications.md#the-gathered-times)) and, on a computer, **Informative notices last** (5 minutes unless you change it).
 - Folded: **Who is in which circle**, Always through beside the lists Safe, Restricted and Blocked; **What comes when, worked out**, every row at every time, read-only, a press saying which line decides a cell.
 
@@ -89,7 +89,7 @@ When each reminder may come, and new mail, is in [What reaches you](#what-reache
 
 ## Pauses
 
-Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered (the **?** of its heading names the categories that count as movement, whose words are in **Words**); for the pause, what helps you, your line, the folder of your notes whose recordings it offers (empty: a folder named "sounds"), the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the screen “Everything is on hold”**; **Forget the last pause**, once there was one. Free time's **Nothing at all** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md).
+Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered (the **?** of its heading names the categories that count as movement, whose words are in **Words**); for the pause, what helps you, your line, the folder of your notes whose recordings it offers (empty: a folder named "sounds"), the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the screen “Everything is on hold”**; **Forget the last pause**, once there was one. **Nothing at all in free time** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md).
 
 ## A phone's card {#this-phone}
 
@@ -161,7 +161,7 @@ While this device does not share, it is the only one listed. See [Your devices](
 What your invoices print and how your books count, as your country asks. Your country comes first, then what it requires; the rest is folded under **More** and **The books**. Each value is saved when you leave its field, a choice at once, as everywhere in Settings.
 
 <figure markdown="span">
-  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; "VAT today: Small-business exemption (franchise)."; then More and The books, folded, and the heading Your e-invoicing platform.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png "Open the picture at full size")
+  [![Settings ▸ Invoices: Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; "VAT today: Small-business exemption (franchise)."; then More and The books, folded, and the heading Your e-invoicing platform.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png "Open the picture at full size")
   <figcaption>Your country first, then what it asks.</figcaption>
 </figure>
 

@@ -24,7 +24,7 @@ What is about you goes here; knowledge about the world (a public list, a norm's 
 The same papers are asked again and again: an identity card, the last tax notice, bank details, rent receipts less than three months old, a health insurance attestation. An expired one blocks what depends on it: a lease, a cover, a trip. Remembering that a passport ends in March is the kind of remembering that fails most (Landsiedel, Williams & Abbot-Smith 2017). So Sioul keeps your papers, says where each one stands, and reminds you when renewing should start.
 
 <figure markdown="span">
-  [![The Papers page: Search, the filter Person and the page's settings; papers grouped by family (Identity, Health, Home, then the heading Money), each with its name, whose it is when it is someone else's ("Identity card · Léa"), and where it stands in words, such as "valid until Friday 26 February 2027: time to renew it" in a warm ink; Plan the renewal beside the two to renew, and Open beside each.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png "Open the picture at full size")
+  [![The Papers page: Search, the filter Person and the page's settings; papers grouped by family (Identity, Health, Home, then the heading Money), each with its name, whose it is when it is someone else's ("Identity card · Léa"), and where it stands in words, such as "valid until Saturday 27 February 2027: time to renew it" in a warm ink; Plan the renewal beside the two to renew, and Open beside each.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png "Open the picture at full size")
   <figcaption>The papers, by family, each with where it stands.</figcaption>
 </figure>
 

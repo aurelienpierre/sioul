@@ -36,10 +36,10 @@ msgstr "La page Paramètres a un onglet pour chacune des sections ci-dessous, d�
 #. paragraph
 #: docs/guide/settings.md:14
 msgid ""
-"  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features; under Display, \"Language and appearance\" with Language (English), Colours (The system's), Font (The system's), Show the places' names beside their icons and Show passwords as you type, both off, each with its sentence; then the heading \"How text reads\".](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Open the picture at full size\")\n"
+"  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Sealing, Calls, Devices, Invoices, Extensions, AI agents and Features; under Display, \"Language and appearance\" with Language (English), Colours (The system's), Font (The system's), Show the places' names beside their icons and Show passwords as you type, both off; then \"How text reads\", with its own Font.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Open the picture at full size\")\n"
 "  <figcaption>A tab for each section, across the top.</figcaption>"
 msgstr ""
-"  [![Les Paramètres sur un ordinateur, sur leur premier onglet : en haut, les onglets Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Scellement, Appels, Appareils, Factures, Extensions, Agents d’IA et Fonctionnalités ; sous Affichage, « Langue et apparence » avec Langue, Couleurs, Police, Afficher le nom des lieux à côté de leur icône et Afficher les mots de passe pendant la saisie, ces deux-là éteints, chacun avec sa phrase ; puis l’intitulé « Lecture du texte ».](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Ouvrir l’image en grand\")\n"
+"  [![Les Paramètres sur un ordinateur, sur leur premier onglet : en haut, les onglets Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Scellement, Appels, Appareils, Factures, Extensions, Agents d’IA et Fonctionnalités ; sous Affichage, « Langue et apparence » avec Langue, Couleurs, Police, Afficher le nom des lieux à côté de leur icône et Afficher les mots de passe pendant la saisie, ces deux-là éteints ; puis « Lecture du texte », avec sa propre Police.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Un onglet par section, en haut.</figcaption>"
 
 #. paragraph
@@ -149,10 +149,10 @@ msgstr "Heures"
 #. paragraph
 #: docs/guide/settings.md:49
 msgid ""
-"  [![The Hours tab of Settings: first Time zone, \"Follow this device\", with what it decides; then \"Working hours and quiet time\": \"Working hours\", each day of the week ticked or not (Monday to Friday ticked), with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00), each with its ×, and + to add one, with a sentence on what they do; then \"Hours for your admin\", set the same way (Monday, 17:00–18:30).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
+"  [![The Hours tab of Settings: first Time zone, \"Follow this device\"; then \"Working hours and quiet time\": \"Working hours\", each day of the week ticked or not (Monday to Friday ticked), with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00), each with its ×, and + to add one; then \"Hours for your admin\", set the same way (17:00–18:30, two evenings).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
 "  <figcaption>Two weeks: work, your admin.</figcaption>"
 msgstr ""
-"  [![L’onglet Heures des Paramètres : d’abord Fuseau horaire, « Suivre cet appareil », avec ce qu’il décide ; puis « Heures de travail et calme » : « Heures de travail », chaque jour de la semaine coché ou non (du lundi au vendredi cochés), avec ses plages horaires (deux en semaine : 09:00–12:00 et 14:00–17:00), chacune avec sa ×, et + pour en ajouter une, et une phrase sur ce qu’elles font ; puis « Heures pour vos démarches », réglées de la même façon (lundi, 17:00–18:30).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
+"  [![L’onglet Heures des Paramètres : d’abord Fuseau horaire, « Suivre cet appareil » ; puis « Heures de travail et calme » : « Heures de travail », chaque jour de la semaine coché ou non (du lundi au vendredi cochés), avec ses plages horaires (deux en semaine : 09:00–12:00 et 14:00–17:00), chacune avec sa ×, et + pour en ajouter une ; puis « Heures pour vos démarches », réglées de la même façon (17:00–18:30, deux soirs).](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Deux semaines : travail, vos démarches.</figcaption>"
 
 #. item
@@ -217,8 +217,8 @@ msgstr "**Vos exceptions** : ce qui diffère de la règle habituelle, une phra
 
 #. item
 #: docs/guide/settings.md:69
-msgid "**Do not disturb comes on by itself**: while you sleep, during the pauses, while busy, and Free time's **Nothing at all**."
-msgstr "**« Ne pas déranger » se met tout seul** : pendant le sommeil, pendant les pauses, pendant une indisponibilité, et **Rien du tout** pour le temps libre."
+msgid "**Do not disturb comes on by itself**: while you sleep, during the pauses, while busy, and **Nothing at all in free time**."
+msgstr "**« Ne pas déranger » se met tout seul** : pendant le sommeil, pendant les pauses, pendant une indisponibilité, et **Rien du tout en temps libre**."
 
 #. item
 #: docs/guide/settings.md:70
@@ -292,8 +292,8 @@ msgstr "Pauses"
 
 #. paragraph
 #: docs/guide/settings.md:92
-msgid "Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered (the **?** of its heading names the categories that count as movement, whose words are in **Words**); for the pause, what helps you, your line, the folder of your notes whose recordings it offers (empty: a folder named \"sounds\"), the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the screen “Everything is on hold”**; **Forget the last pause**, once there was one. Free time's **Nothing at all** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md)."
-msgstr "Le temps libre et la pause, préparés un jour calme : jusqu’où la fin du travail peut se décaler, si le mouvement est proposé (le **?** de son titre nomme les catégories qui comptent comme du mouvement, dont les mots sont dans **Mots**) ; pour la pause, ce qui vous aide, votre ligne, le dossier de vos notes dont elle propose les enregistrements (vide : un dossier nommé « sons »), le guide de respiration, ce que tient le reste de la journée ensuite, de quel pays sont les numéros ; **Essayer l’écran « Tout est en attente »** ; **Oublier la dernière pause**, une fois qu’il y en a eu une. **Rien du tout**, pour le temps libre, est dans [Ce qui vous joint](#what-reaches-you), sous **« Ne pas déranger » se met tout seul**. Voir [Les pauses](pauses.md)."
+msgid "Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered (the **?** of its heading names the categories that count as movement, whose words are in **Words**); for the pause, what helps you, your line, the folder of your notes whose recordings it offers (empty: a folder named \"sounds\"), the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the screen “Everything is on hold”**; **Forget the last pause**, once there was one. **Nothing at all in free time** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md)."
+msgstr "Le temps libre et la pause, préparés un jour calme : jusqu’où la fin du travail peut se décaler, si le mouvement est proposé (le **?** de son titre nomme les catégories qui comptent comme du mouvement, dont les mots sont dans **Mots**) ; pour la pause, ce qui vous aide, votre ligne, le dossier de vos notes dont elle propose les enregistrements (vide : un dossier nommé « sons »), le guide de respiration, ce que tient le reste de la journée ensuite, de quel pays sont les numéros ; **Essayer l’écran « Tout est en attente »** ; **Oublier la dernière pause**, une fois qu’il y en a eu une. **Rien du tout en temps libre** est dans [Ce qui vous joint](#what-reaches-you), sous **« Ne pas déranger » se met tout seul**. Voir [Les pauses](pauses.md)."
 
 #. heading
 #: docs/guide/settings.md:94
@@ -543,10 +543,10 @@ msgstr "Ce qu’impriment vos factures et comment comptent vos livres, comme vot
 #. paragraph
 #: docs/guide/settings.md:164
 msgid ""
-"  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; \"VAT today: Small-business exemption (franchise).\"; then More and The books, folded, and the heading Your e-invoicing platform.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Open the picture at full size\")\n"
+"  [![Settings ▸ Invoices: Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; \"VAT today: Small-business exemption (franchise).\"; then More and The books, folded, and the heading Your e-invoicing platform.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Open the picture at full size\")\n"
 "  <figcaption>Your country first, then what it asks.</figcaption>"
 msgstr ""
-"  [![Paramètres ▸ Factures : sa phrase en haut ; Les règles de votre pays, France ; Forme juridique ; Votre nom ou raison sociale ; ce que votre pays demande avant qu’une facture soit émise ; Vos identifiants, un SIRET, imprimé ; « TVA aujourd’hui : Franchise en base de TVA. » ; puis Plus et Les livres, repliés, et l’intitulé Votre plateforme de facturation électronique.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Ouvrir l’image en grand\")\n"
+"  [![Paramètres ▸ Factures : Les règles de votre pays, France ; Forme juridique ; Votre nom ou raison sociale ; ce que votre pays demande avant qu’une facture soit émise ; Vos identifiants, un SIRET, imprimé ; « TVA aujourd’hui : Franchise en base de TVA. » ; puis Plus et Les livres, repliés, et l’intitulé Votre plateforme de facturation électronique.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Votre pays d’abord, puis ce qu’il demande.</figcaption>"
 
 #. item

@@ -114,7 +114,7 @@ Changing a circle's rule is an exception too ("Safe: always"): there is no secon
 ### Who is in which circle {#who-is-on-which-list}
 
 <figure markdown="span">
-  [![What reaches you, Who is in which circle unfolded: "Everyone in your address books is among your contacts, with nothing to set."; Always through, four lines on what it does, the switch Starred contacts are Always through, both ways, off, and its list, Camille, Hugo and Maud Ferrand and Dr Elena Varga, each with Change and Take off the list, then Add your safe senders, Add someone by hand and the field Add a contact…; Your people, Léa (no card linked yet, with Link a card…) and Maud; then the lists Safe (three addresses and *@choir.example.org) and Restricted (*@shiny-gadgets.example.com), each with its field to add an address, a number or @domain.](../assets/screens/attention-circles.png){ loading=lazy }](../assets/screens/attention-circles.png "Open the picture at full size")
+  [![What reaches you, Who is in which circle unfolded: Always through and its ?, the switch Starred contacts are Always through, both ways, off, and its list, Camille, Hugo and Maud Ferrand and Dr Elena Varga, each with Change and Take off the list, then Add your safe senders, Add someone by hand and the field Add a contact…; Your people, Léa (no card linked yet, with Link a card…) and Maud; then the lists Safe (three addresses and *@choir.example.org), Restricted (*@shiny-gadgets.example.com) and Blocked, each with its ? and its field to add an address, a number or @domain; One address, number or domain you named as a contact, folded.](../assets/screens/attention-circles.png){ loading=lazy }](../assets/screens/attention-circles.png "Open the picture at full size")
   <figcaption>Who is in which circle, folded under the exceptions.</figcaption>
 </figure>
 
@@ -332,7 +332,7 @@ Each changed in its own place, on the thing itself:
 ## In the bar, and in the card Now {#the-button-and-its-card}
 
 <figure markdown="span">
-  [![The card Now, on a phone: Now, "Work until 12:00, as planned.", "Next: leisure until 12:10, then lunch.", and I'm getting up; You can say: I'm eating (breakfast, until 10:19, to choose), Free time (until you come back), Work done for today and Where I stopped…; then What reaches you: "Now: work, until 12:00."; "Mail from everyone comes at once."; three buttons side by side, Reachable, As usual (the state now, in the accent) and Do not disturb; Let everything through for 15 minutes; Let everything through until I stop it; Let what your phone holds through; the switch Mail every minute, off; Sounds…; at the foot, "This device does not share the time: what you say here holds for it alone.", with its ?.](../assets/screens/reach-card.png){ loading=lazy }](../assets/screens/reach-card.png "Open the picture at full size")
+  [![The card Now, on a phone: Now, "Work until 17:00, as planned.", "Next: admin until 18:30."; You can say: I'm eating (lunch, until 14:39, to choose), I'm sleeping (nap, until 14:29, to choose), Free time (until you come back), Work done for today and Where I stopped…; then What reaches you: "Mail from everyone comes at once."; three buttons side by side, Reachable, As usual (the state now, in the accent) and Do not disturb; Let everything through for 15 minutes; Let everything through until I stop it; Show the phone's held notifications; the switch Fetch mail every minute, off; Sounds…; at the foot, "This device does not share the time: what you say here holds for it alone.", with its ?.](../assets/screens/reach-card.png){ loading=lazy }](../assets/screens/reach-card.png "Open the picture at full size")
   <figcaption>What reaches you now: the state, and how to change it.</figcaption>
 </figure>
 
@@ -350,7 +350,7 @@ A right click, or a long press, on the door opens a short menu: **Reachable for 
 ### Reachable {#reachable}
 
 <figure markdown="span">
-  [![The same card once Reachable is chosen, its button outlined: under the three, How long, then 30 min, 1 h, 2 h, Until 12:00, Until tonight and Until I turn it off, in rows that wrap; below them, Let everything through for 15 minutes, Let everything through until I stop it, Let what your phone holds through and the switch Mail every minute.](../assets/screens/reach-card-lengths.png){ loading=lazy }](../assets/screens/reach-card-lengths.png "Open the picture at full size")
+  [![The same card once Reachable is chosen, its button outlined: under the three, How long, then 30 min, 1 h, 2 h, Until 17:00, Until tonight and Until I turn it off, in rows that wrap; below them, Let everything through for 15 minutes, Let everything through until I stop it, Show the phone's held notifications, the switch Fetch mail every minute and Sounds….](../assets/screens/reach-card-lengths.png){ loading=lazy }](../assets/screens/reach-card-lengths.png "Open the picture at full size")
   <figcaption>Reachable, and how long.</figcaption>
 </figure>
 
@@ -367,7 +367,7 @@ When something must reach you now, a bank's confirmation app asking you to appro
 ## Do not disturb on every device {#do-not-disturb-on-every-device}
 
 <figure markdown="span">
-  [![What reaches you, Do not disturb comes on by itself: a switch each for while I sleep, during the pauses, while busy and the switch in the status line, and Free time's Nothing at all; then Notifications on this computer: the gathered times and how long a notice to know stays.](../assets/screens/attention-dnd.png){ loading=lazy }](../assets/screens/attention-dnd.png "Open the picture at full size")
+  [![What reaches you, Do not disturb comes on by itself: a switch each for while I sleep, during the pauses, while busy and the switch in the status line, and Nothing at all in free time; then Notifications on this computer: the gathered times and how long a notice to know stays.](../assets/screens/attention-dnd.png){ loading=lazy }](../assets/screens/attention-dnd.png "Open the picture at full size")
   <figcaption>Do not disturb comes on by itself, and the gathered times.</figcaption>
 </figure>
 
@@ -496,7 +496,7 @@ On an Android phone, call screening is apart from do-not-disturb ([Calls](calls.
 
 ## Where to change each thing {#where-to-change-each-thing}
 
-- **Settings ▸ What reaches you**: the usual rule (**Start from**), your exceptions (a circle, a group, a person, an app, a conversation, calls on one phone, one of Sioul's own notices: new mail and newsletters among them), what turns do-not-disturb on (**While busy** among them, Free time's **Nothing at all**), other apps on this phone (holding, people's messages, the line in the shade) and **Gathered at**, on a computer **Informative notices last**; folded, who is in which circle (Always through, your lists) and What comes when, worked out, read-only.
+- **Settings ▸ What reaches you**: the usual rule (**Start from**), your exceptions (a circle, a group, a person, an app, a conversation, calls on one phone, one of Sioul's own notices: new mail and newsletters among them), what turns do-not-disturb on (**While busy** among them, **Nothing at all in free time**), other apps on this phone (holding, people's messages, the line in the shade) and **Gathered at**, on a computer **Informative notices last**; folded, who is in which circle (Always through, your lists) and What comes when, worked out, read-only.
 - **Settings ▸ Reminders**: **Before an event**, **Dates asked: working days before**, **A wait over**, **Payments planned: working days before**, **With Sioul's window closed** ([Settings](settings.md#reminders)); the Agenda's, the Tasks' and the Budgets page's ⚙ keep a door to theirs. What is said of a reminder on one device, told or marked done by an AI agent, holds on your other devices.
 - **Settings ▸ Devices**, each phone's card, under its **Details**: **Calls**, its own table of who rings, set from any device. On the phone itself, the card also has **What Android must allow** (each access, notification access, Do Not Disturb access and exact alarms among them), **Android's restricted settings**, **Other apps' notifications**, **Each app, conversation and site, by time**, **Messages on your computers**, **The call screening on this phone** and **Do not disturb on this phone** (who is starred, keeping in step in the background) ([Settings](settings.md#this-phone)).
 - **A person's sheet**, from their card or a message: their list, Always through ([above](#a-persons-sheet)).

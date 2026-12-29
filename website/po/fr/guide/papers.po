@@ -81,10 +81,10 @@ msgstr "Les mêmes papiers sont demandés encore et encore : une carte d’ide
 #. paragraph
 #: docs/guide/papers.md:27
 msgid ""
-"  [![The Papers page: Search, the filter Person and the page's settings; papers grouped by family (Identity, Health, Home, then the heading Money), each with its name, whose it is when it is someone else's (\"Identity card · Léa\"), and where it stands in words, such as \"valid until Friday 26 February 2027: time to renew it\" in a warm ink; Plan the renewal beside the two to renew, and Open beside each.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png \"Open the picture at full size\")\n"
+"  [![The Papers page: Search, the filter Person and the page's settings; papers grouped by family (Identity, Health, Home, then the heading Money), each with its name, whose it is when it is someone else's (\"Identity card · Léa\"), and where it stands in words, such as \"valid until Saturday 27 February 2027: time to renew it\" in a warm ink; Plan the renewal beside the two to renew, and Open beside each.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png \"Open the picture at full size\")\n"
 "  <figcaption>The papers, by family, each with where it stands.</figcaption>"
 msgstr ""
-"  [![La page Papiers : Chercher, le filtre Personne et les réglages de la page ; les papiers groupés par famille (Identité, Santé, Logement), chacun avec son nom, à qui il est quand c’est à quelqu’un d’autre (« Carte d’identité · Léa »), et où il en est en mots, comme « valable jusqu’au vendredi 26 février 2027 : le moment de le renouveler » d’une encre chaude ; Prévoir le renouvellement à côté des deux à renouveler, et Ouvrir à côté de chacun.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png \"Ouvrir l’image en grand\")\n"
+"  [![La page Papiers : Chercher, le filtre Personne et les réglages de la page ; les papiers groupés par famille (Identité, Santé, Logement), chacun avec son nom, à qui il est quand c’est à quelqu’un d’autre (« Carte d’identité · Léa »), et où il en est en mots, comme « valable jusqu’au samedi 27 février 2027 : le moment de le renouveler » d’une encre chaude ; Prévoir le renouvellement à côté des deux à renouveler, et Ouvrir à côté de chacun.](../assets/screens/papers.png){ loading=lazy }](../assets/screens/papers.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Les papiers, par famille, chacun avec où il en est.</figcaption>"
 
 #. heading

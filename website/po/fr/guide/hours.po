@@ -940,10 +940,10 @@ msgstr "Vous joindre est une autre affaire :"
 #. paragraph
 #: docs/guide/hours.md:187
 msgid ""
-"  [![The Porch while Reachable: in the title bar, the door says \"Work until 12:00 · Reachable until 10:54\"; the Porch open until 12:00, Show all mail here, now at its top, then what came: Right now, a project's mail, From yourself and From people you know, three messages there.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Open the picture at full size\")\n"
+"  [![The Porch while Reachable: in the title bar, the door says \"Work until 17:00 · Reachable until 15:04\"; the Porch open until 17:00, Show all mail here, now at its top, then what came: Right now, a project's mail, From yourself and From people you know, three messages there.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Open the picture at full size\")\n"
 "  <figcaption>Reachable for a while: the button says until when.</figcaption>"
 msgstr ""
-"  [![Le Porche pendant Joignable : dans la barre de titre, la porte dit « Travail jusqu’à 12:00 · Joignable jusqu’à 10:54 » ; le Porche ouvert jusqu’à 12:00, Montrer tous les courriels ici, maintenant en haut, puis ce qui est arrivé : Tout de suite, les courriels d’un projet, De vous-même et De personnes que vous connaissez, trois courriels là.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Ouvrir l’image en grand\")\n"
+"  [![Le Porche pendant Joignable : dans la barre de titre, la porte dit « Travail jusqu’à 17:00 · Joignable jusqu’à 15:06 » ; le Porche ouvert jusqu’à 17:00, Montrer tous les courriels ici, maintenant en haut, puis ce qui est arrivé : Tout de suite, les courriels d’un projet, De vous-même et De personnes que vous connaissez, trois courriels là.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Ouvrir l’image en grand\")\n"
 "  <figcaption>Joignable un moment : le bouton dit jusqu’à quand.</figcaption>"
 
 #. item
