@@ -114,9 +114,30 @@ fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
         let an_order = words.payments.order_words.iter().any(|w| find_word(&subject, w, 0).is_some());
         // An order waiting for its payment (« Montant à régler … avant le 5 janvier ») stays a bill
         // to pay: only an invoice's own words make it the order's invoice (review 101 R101-12).
-        let due = words.payments.bill_due.iter().any(|w| start.find(w, 0).is_some());
+        // A zero right after the words (« Montant à régler : 0,00 € », "Balance due: $0.00") is an
+        // order paid already: nothing due (review R103e-14).
+        let due = words.payments.bill_due.iter().any(|w| start.find(w, 0).is_some_and(|(_, end)| !zero_after(&start, end)));
         Some(if kind == PaymentKind::Bill && an_order && !due { PaymentKind::Order } else { kind })
     })
+}
+
+/// Whether the amount that follows `end` in a folded text, past spaces, a
+/// colon and a currency sign, is zero ("€0.00", "0,00 €", "0"). False when
+/// a word comes before any digit, or when none follows.
+fn zero_after(text: &[char], end: usize) -> bool {
+    let mut digits = String::new();
+    for &c in text.iter().skip(end).take(24) {
+        if c.is_ascii_digit() {
+            digits.push(c);
+        } else if digits.is_empty() && (c == ' ' || c == ':' || c == '\u{a0}' || c == '\u{202f}' || matches!(c, '€' | '$' | '£')) {
+            continue;
+        } else if !digits.is_empty() && matches!(c, ',' | '.' | ' ' | '\u{a0}' | '\u{202f}') {
+            continue;
+        } else {
+            break;
+        }
+    }
+    !digits.is_empty() && digits.chars().all(|c| c == '0')
 }
 
 /// The kind alone of a list's message about money, read as `detect` reads
@@ -506,6 +527,10 @@ mod tests {
         // Review 101 R101-12: an order waiting for its payment stays a bill to pay; an order's own invoice stays the order.
         assert_eq!(kind("Votre commande n°123", "En attente de votre virement.\r\nMontant à régler : 59,90 € avant le 5 janvier"), Some(PaymentKind::Bill), "money still due");
         assert_eq!(kind("Your order #123", "Your invoice is attached.\r\nAmount due: €59.90 by 5 January"), Some(PaymentKind::Bill), "money still due");
+        // Nothing due on an order paid already (review R103e-14): the order, not a bill to pay.
+        assert_eq!(kind("Your order #123", "Your invoice is attached.\r\nAmount due: €0.00\r\nTotal €59.90"), Some(PaymentKind::Order), "nothing due");
+        assert_eq!(kind("Votre commande n°123", "Votre facture est jointe.\r\nMontant à régler\u{202f}: 0,00\u{a0}€\r\nTotal 59,90 €"), Some(PaymentKind::Order), "rien à régler");
+        assert_eq!(kind("Your order #123", "Your invoice is attached.\r\nBalance due: €10.00"), Some(PaymentKind::Bill), "ten is not zero");
         assert_eq!(kind("Votre commande n°4114784", "Retrouvez votre facture dans votre espace.\r\nTotal 59,90 €"), Some(PaymentKind::Order), "the order's own invoice");
     }
 
