@@ -441,9 +441,15 @@ pub const KINDS: &[Choice] = &[
     Choice { id: "parcel", phase: 2 },
     Choice { id: "bounce", phase: 2 },
     Choice { id: "renewal", phase: 2 },
-    // A reply to something you sent: read once the sent mail is indexed (phase 3).
-    Choice { id: "reply", phase: 3 },
+    // A reply to something you sent: no reader gives it yet (it waits for the sent mail read
+    // against what arrives): shown « later », never offered, a rule on it kept and never run.
+    Choice { id: "reply", phase: NOT_READ_YET },
 ];
+
+/// The phase of a choice no reader gives yet, above every phase: the editor
+/// shows it greyed, « later », and a rule that asks it is kept and never
+/// run, since it could never match (`store::Rule::needed`).
+pub const NOT_READ_YET: u8 = u8::MAX;
 
 /// How a rule's notice reaches you: now (a notice to know, as the moment
 /// allows: never in a pause or a do-not-disturb, waiting while nobody is
@@ -3115,6 +3121,22 @@ pub fn choices(config: &crate::config::Config, store: Option<&crate::projects::P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every kind of message the rules' editor offers is one a message is read
+    /// as (`message::kinds_in` gives it); a kind no reader gives yet (a reply
+    /// to something you sent) is shown « later », never offered, since a rule
+    /// on it would never match.
+    #[test]
+    fn every_kind_offered_is_one_a_message_is_read_as() {
+        let source = include_str!("message.rs");
+        let body = source.split("pub fn kinds_in(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for kind in KINDS {
+            let read = body.contains(&format!("\"{}\"", kind.id));
+            assert_eq!(available(kind.phase), read, "{}: offered {}, read {read}", kind.id, available(kind.phase));
+        }
+        let reply = KINDS.iter().find(|k| k.id == "reply").expect("declared");
+        assert!(!available(reply.phase), "shown « later »");
+    }
 
     /// Journeys-chores M1: « Ménage » is a domain a rule may name, from phase 20 (a Sioul of before
     /// keeps such a rule and never runs it), with its words in both languages.
