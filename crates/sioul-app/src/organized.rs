@@ -2281,11 +2281,13 @@ mod tests {
         assert_eq!(crate::outbox::send_now_with(&path, &second_refused), failed);
         assert_eq!(calls.get(), 2, "two messages: Anne's and Bob's");
         assert_eq!(in_outbox(), 0, "the one kept taken back");
-        assert!(Draft::by_id(&old.id).is_some(), "its draft of before still in Mail");
-        // Kept: only then its draft of before goes.
+        assert!(Draft::by_id(&old.id).is_some_and(|d| !d.outbox), "its draft of before still in Mail");
+        // Kept: only then its draft of before goes. Anne's new message says what the draft of before
+        // said, so it carries its id (`organizer::draft_id`): out of Mail, in the outbox.
         assert_eq!(crate::outbox::send_now(&path), Ok(say("invite-send-now-done", &[("who", "Anne, Bob".into())])));
         assert_eq!(in_outbox(), 2);
-        assert!(Draft::by_id(&old.id).is_none(), "its draft of before taken out");
+        assert!(Draft::all().iter().all(|d| d.id != old.id), "its draft of before taken out of Mail");
+        assert!(Draft::by_id(&old.id).is_none_or(|d| d.outbox), "only the new message left under its id");
         drafts_of_uid("now-kept-1").iter().for_each(Draft::discard);
     }
 

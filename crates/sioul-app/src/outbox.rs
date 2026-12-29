@@ -180,8 +180,14 @@ fn is_request(ics: &str) -> bool {
 /// in Mail's Drafts (Sioul left them there for you to send): carried to
 /// your other devices by the sharing, and gone from all of them once sent
 /// or taken out, so that every device says the same of it.
+/// A message of the outbox made for the same guests carries the same id as
+/// the draft of before (`organizer::draft_id`): each draft of Mail once, so
+/// that "Send the invitation now" takes it out once, never twice.
 fn left_in_drafts(uid: &str, own: &[String]) -> Vec<Draft> {
-    organizer::pending_of(uid, own).into_iter().filter_map(|p| Draft::by_id(&p.id)).filter(|d| !d.outbox && d.calendar.as_deref().is_some_and(is_request)).collect()
+    let mut ids: Vec<String> = organizer::pending_of(uid, own).into_iter().map(|p| p.id).collect();
+    ids.sort();
+    ids.dedup();
+    ids.iter().filter_map(|id| Draft::by_id(id)).filter(|d| !d.outbox && d.calendar.as_deref().is_some_and(is_request)).collect()
 }
 
 // ---------------------------------------------------------------- sending
@@ -757,5 +763,30 @@ mod tests {
         assert_eq!(stamp(4_102_444_800), "21000101T000000Z");
         let ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:ahead-1\r\nDTSTAMP:20991101T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         assert!(organizer::stamped(ics, &leaving_stamp(4_102_444_800)).contains("DTSTAMP:21000101T000100Z"));
+    }
+
+    /// A message of the outbox that says what the draft of before said
+    /// carries its id (`organizer::draft_id`): the draft of Mail is listed
+    /// once, so that "Send the invitation now" takes it out once, never
+    /// twice (a second time would forget where its server copies were).
+    #[test]
+    fn a_draft_of_before_is_listed_once_beside_the_outbox_message_of_its_id() {
+        sioul_core::config::stand_ins_only();
+        agenda::own_addresses_here(Some(&["camille.twin@example.org"]));
+        let ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:twin-1\r\nDTSTAMP:20991101T090000Z\r\nORGANIZER:mailto:camille.twin@example.org\r\nATTENDEE:mailto:anne@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let mut old = Draft::new("twin");
+        old.id = "itiptwin1".into();
+        old.to = vec!["anne@example.net".into()];
+        old.calendar = Some(ics.into());
+        old.save().unwrap();
+        let new = queued(old.clone());
+        new.save().unwrap();
+        let own = agenda::own_addresses();
+        assert_eq!(organizer::pending_of("twin-1", &own).len(), 2, "both found by their meeting");
+        let left = left_in_drafts("twin-1", &own);
+        assert_eq!(left.iter().map(|d| (d.id.as_str(), d.outbox)).collect::<Vec<_>>(), [("itiptwin1", false)]);
+        new.discard();
+        old.discard();
+        agenda::own_addresses_here(None);
     }
 }
