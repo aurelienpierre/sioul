@@ -65,8 +65,8 @@ fn nextcloud_at(host: &str) -> Option<Nextcloud> {
 
 /// A Nextcloud's capabilities, asked with a login and password: the apps it
 /// has. As every request carrying a login (`hostclock`): never sent while the
-/// host asks to wait or refused that password before; a refusal kept, a
-/// request to wait kept, an answer clearing both.
+/// host asks to wait or refused that password before; a request to wait
+/// kept, an answer clearing both (`kept`).
 fn nextcloud_apps(server: &str, login: &str, password: &str) -> Vec<String> {
     use base64::Engine;
     let host = crate::hostclock::of_url(server);
@@ -76,14 +76,8 @@ fn nextcloud_apps(server: &str, login: &str, password: &str) -> Vec<String> {
     let url = format!("{server}/ocs/v2.php/cloud/capabilities?format=json");
     let authorization = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{login}:{password}")));
     let Ok(mut answer) = agent().get(&url).header("User-Agent", "Sioul").header("OCS-APIRequest", "true").header("Authorization", &authorization).call() else { return Vec::new() };
-    match answer.status().as_u16() {
-        401 => crate::hostclock::refused(&host, login, "401"),
-        429 | 503 => {
-            let retry_after = answer.headers().get("Retry-After").and_then(|v| v.to_str().ok()).map(str::to_string);
-            crate::hostclock::asked_to_wait(&host, retry_after.as_deref());
-        }
-        _ => crate::hostclock::answered(&host, Some(login)),
-    }
+    let retry_after = answer.headers().get("Retry-After").and_then(|v| v.to_str().ok()).map(str::to_string);
+    kept(&host, login, answer.status().as_u16(), retry_after.as_deref());
     if !answer.status().is_success() {
         return Vec::new();
     }
@@ -91,6 +85,22 @@ fn nextcloud_apps(server: &str, login: &str, password: &str) -> Vec<String> {
     let mut apps: Vec<String> = body.pointer("/ocs/data/capabilities").and_then(|c| c.as_object()).map(|c| c.keys().cloned().collect()).unwrap_or_default();
     apps.sort();
     apps
+}
+
+/// What an answer of a Nextcloud's capabilities page says to the clock of
+/// requests carrying a login (`hostclock`): asked to wait (429, 503), kept;
+/// answered (2xx), the host's waits and that login's refusal over. A refusal
+/// there (401, 403) is not the calendars' own: that page may be guarded
+/// apart from them, so the calendars' login is neither refused nor cleared
+/// by it; nor by any other answer.
+fn kept(host: &str, login: &str, status: u16, retry_after: Option<&str>) {
+    match status {
+        429 | 503 => {
+            crate::hostclock::asked_to_wait(host, retry_after);
+        }
+        200..=299 => crate::hostclock::answered(host, Some(login)),
+        _ => {}
+    }
 }
 
 /// What the server of `address` offers: its mail's settings, a DAV server
@@ -145,6 +155,23 @@ mod tests {
         assert!(nextcloud_apps(&server, "ann", "a password").is_empty());
         assert!(listener.accept().is_err(), "nothing reached the host");
         crate::hostclock::forgive_login(&host, "ann");
+    }
+
+    /// What the capabilities page answers, kept for the login's host: a
+    /// refusal there says nothing of the calendars' login (it may be guarded
+    /// apart), a request to wait is kept, an answer clears it.
+    #[test]
+    fn the_capabilities_page_s_answers_are_kept_as_they_say() {
+        let host = format!("scout-{}.example:443", std::process::id());
+        kept(&host, "ann", 401, None);
+        assert!(crate::hostclock::may_ask(&host, Some("ann")).is_ok(), "a 401 there refuses no calendars' login");
+        assert!(!crate::hostclock::logins_refused().iter().any(|(h, _)| *h == host));
+        kept(&host, "ann", 404, None);
+        assert!(crate::hostclock::may_ask(&host, Some("ann")).is_ok());
+        kept(&host, "ann", 429, Some("120"));
+        assert!(crate::hostclock::may_ask(&host, Some("ann")).is_err(), "asked to wait: kept");
+        kept(&host, "ann", 200, None);
+        assert!(crate::hostclock::may_ask(&host, Some("ann")).is_ok(), "answered: the wait is over");
     }
 
     #[test]
