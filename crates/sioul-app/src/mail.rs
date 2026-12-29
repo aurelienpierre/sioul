@@ -4250,7 +4250,9 @@ mod tests {
         let handled = put(&junk, 7, notice, "pass", "S", now - hour);
         let state = sioul_core::spam::labels::state();
         let back = sioul_core::spam::labels::Back { at: now, account: id.clone(), folder: "Junk".into(), uidvalidity: 7, uid: 7, message_id: Some("m7@notif.post.example".into()), back: sioul_core::spam::labels::BackKind::Brought };
-        sioul_core::spam::labels::append_to(&sioul_core::spam::labels::own_moved_log(&state, "phone"), &back).unwrap();
+        // Another device's log of this test's own: the other tests' logs beside it are left as they are.
+        let phone_log = sioul_core::spam::labels::own_moved_log(&state, &format!("{id}-phone"));
+        sioul_core::spam::labels::append_to(&phone_log, &back).unwrap();
         let dealings = Arc::new(sioul_core::spam::vouched::Dealings::gather(&config));
         assert!(dealings.of("notification@notif.post.example").is_some(), "read in the inbox: dealt with");
         let all = [fresh.clone(), old, said_junk, unproven, stranger, handled];
@@ -4275,7 +4277,9 @@ mod tests {
         drop(dealings);
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_file(sioul_core::folders::saved_path(&id));
-        let _ = std::fs::remove_dir_all(state.join(sioul_core::spam::labels::MOVED));
+        // Its own log alone: the folder of every device's logs holds the other tests' too, which
+        // read their lines back (its Undo's line in this device's log names its own account).
+        let _ = std::fs::remove_file(&phone_log);
         if let Some(dir) = sioul_core::mailcache::account_dir(&id) {
             let _ = std::fs::remove_dir_all(dir);
         }

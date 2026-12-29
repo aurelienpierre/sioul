@@ -5205,7 +5205,16 @@ fn config_parsed() -> (Config, bool) {
         }
     };
     // The words this program looks for, said once each time the file is read (`words::current`).
-    sioul_core::words::set_current(sioul_core::words::Words::of(&config));
+    // Never by a test's own configuration (`TEST_CONFIG`, its thread's alone): said for the
+    // whole process, its words changed the stamp every mail index of the other tests is read
+    // by, and an index read as stale gave no message (`mail::tests::proven_mail_is_brought_back_as_the_row_says`).
+    #[cfg(test)]
+    let process_s_own = TEST_CONFIG.with(|own| own.borrow().is_none());
+    #[cfg(not(test))]
+    let process_s_own = true;
+    if process_s_own {
+        sioul_core::words::set_current(sioul_core::words::Words::of(&config));
+    }
     if let Ok(mut last) = LAST_READ.lock() {
         last.insert(path.clone(), config.clone());
     }
@@ -14883,6 +14892,24 @@ mod tests {
         std::fs::write(&path, account("home") + &account("work")).unwrap();
         assert_eq!(ids(), ["home", "work"], "read again at the next ask");
         assert!(config_read().is_some());
+        TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A test's own settings (`TEST_CONFIG`) are read on its thread alone: the
+    /// words they make never become the words of the whole process
+    /// (`words::current`), which every other test's mail index is stamped with.
+    #[test]
+    fn a_test_s_own_settings_leave_the_process_s_words_as_they_were() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("settings-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"en\"\n\n[words.codes.code]\nadd = [\"zorvexcode\"]\n").unwrap();
+        TEST_CONFIG.with(|own| *own.borrow_mut() = Some(path.clone()));
+        let config = load_config();
+        assert!(sioul_core::words::Words::of(&config).codes.code.iter().any(|w| w == "zorvexcode"), "read on this thread");
+        assert!(!sioul_core::words::current().codes.code.iter().any(|w| w == "zorvexcode"), "never the process's words");
         TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
     }
