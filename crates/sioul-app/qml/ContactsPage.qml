@@ -176,8 +176,9 @@ Item {
             page.open("")
     }
 
-    // Let go after a while unseen (PageKeeper.qml): made again with the contact or the person's
-    // page that was open; words typed in its search keep the page (PageKeeper.qml's `typed`);
+    // Let go after a while unseen (PageKeeper.qml): made again with what it showed, held in the
+    // keeper's memory (never written): the contact or the person's page open, the duplicates or
+    // the map, its search words, the selection and the place in the list (its filter is Rust's);
     // never while « What Sioul keeps about… » waits for its files (its PDF is written here on
     // the answer) nor while « Ends… » waits for what it saved (said, the person read again).
     function keepMade() {
@@ -185,15 +186,38 @@ Item {
         return page.keepsAsked !== "" || (ending !== null && Object.keys(ending.pending || {}).length > 0)
     }
     function keptState() {
-        return page.personId !== "" || page.openKey !== "" ? { person: page.personId, open: page.openKey } : null
+        return { person: page.personId, open: page.openKey, duplicates: page.duplicatesShown, map: page.mapShown, query: listHead.searchText, selecting: page.selecting, selected: page.selectedKeys, list: listScroll.place() }
     }
     function restoreState(state) {
         if (!state)
             return
+        if (state.query) {
+            listHead.searchText = state.query
+            page.sioul.searchContacts(state.query)
+        }
+        if (state.map)
+            page.mapShown = true
         if (state.person)
             page.openPerson(state.person)
         else if (state.open)
             page.open(state.open)
+        else if (state.duplicates)
+            page.showDuplicates()
+        if (state.selecting || (state.selected || []).length > 0) {
+            const chosen = {}
+            for (const key of state.selected || [])
+                chosen[key] = true
+            page.selected = chosen
+            page.selecting = state.selecting === true
+        }
+        listScroll.restore(state.list)
+    }
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: list
     }
 
     // A person's page, in the place of a card ("" closes it).

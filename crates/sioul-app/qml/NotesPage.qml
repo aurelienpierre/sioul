@@ -643,15 +643,50 @@ Item {
     // Let go after a while unseen (PageKeeper.qml): never while a memo records, a note is being
     // made or its text holds words not yet saved, a note asked made waits for its answer (one
     // that fails is given back with its title), or a folder to delete waits to learn what it
-    // holds, or a sound note is playing; made again, the note that was open opens.
+    // holds, or a sound note is playing. Made again, it gives back what it showed, held in the
+    // keeper's memory (never written): its search words, the note that was open, at its place
+    // and in the editor if it was, and the place in the list of notes.
     readonly property bool keepMade: page.recording || page.dirty || page.making || Object.keys(page.noteAsked).length > 0 || page.deleteAsked !== null || page.soundPlaying
     readonly property bool soundPlaying: soundLoader.item !== null && soundLoader.item.playing === true
     function keptState() {
-        return page.note !== null && page.path !== "" ? { path: page.path } : null
+        const open = page.note !== null && page.path !== ""
+        return { path: open ? page.path : "", editing: open && page.editing, reading: open ? readScroll.place() : 0, query: page.query, list: listScroll.place() }
     }
     function restoreState(state) {
-        if (state && state.path)
+        if (!state)
+            return
+        if (state.query)
+            page.searchFor(state.query)
+        if (state.path) {
             page.open(state.path)
+            if (state.editing)
+                page.editing = true
+            else
+                readScroll.restore(state.reading)
+        }
+        listScroll.restore(state.list)
+    }
+    // The places in the list of notes and in the note read, given back as above.
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: list
+    }
+    KeptScroll {
+        id: readScroll
+
+        sioul: page.sioul
+        writes: false
+        view: readList
+    }
+    // Words searched, as typed and left a moment: the notes' names at once, their texts next.
+    function searchFor(words) {
+        notesHead.searchText = words
+        page.query = words
+        page.sioul.searchNotes(words)
+        textPause.restart()
     }
 
     function openFirst() {

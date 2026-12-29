@@ -196,7 +196,11 @@ Item {
             return false
         }
         function setViewFlag(name, on) {}
-        function searchNotes(query) {}
+        // The names searched last (`searchNotes`), "" none.
+        property string searched: ""
+        function searchNotes(query) {
+            mock.searched = query
+        }
         function searchNoteTexts() {}
         function setNotesView(show, kind) {}
         function uriOf(kind, key) {
@@ -711,12 +715,23 @@ Item {
             fakeWindow.compact = false
             openAt(1600)
             const state = page.keptState()
-            compare(state, { path: "Projects/Fernhill Library.md" }, "the note open given")
+            compare([state.path, state.editing, state.query], ["Projects/Fernhill Library.md", false, ""], "the note open given")
             verify(!page.keepMade, "nothing to keep")
             page.open("")
-            compare(page.keptState(), null, "no note open: nothing given")
+            compare(page.keptState().path, "", "no note open: none given")
             page.restoreState(state)
             tryVerify(() => page.note !== null && page.path === "Projects/Fernhill Library.md", 2000, "opened again")
+            // Its search words and its editor given back; then asked another note, it opens that.
+            page.open("")
+            page.restoreState(Object.assign({}, state, { query: "library", editing: true }))
+            compare([page.query, mock.searched], ["library", "library"], "the search given back and asked")
+            tryVerify(() => page.path === "Projects/Fernhill Library.md" && page.editing, 2000, "in the editor again")
+            page.editing = false
+            page.open("")
+            compare(page.path, "", "asked something after: done")
+            page.restoreState({ path: "", editing: false, reading: 0, query: "", list: 0 })
+            page.open("Projects/Fernhill Library.md")
+            compare(page.path, "Projects/Fernhill Library.md")
             page.dirty = true
             verify(page.keepMade, "words not saved keep the page")
             page.dirty = false

@@ -253,6 +253,27 @@ Item {
             compare(rows()[0].name, "Person 10")
         }
 
+        // Let go after a while unseen (PageKeeper.qml), Contacts made again gives back its search
+        // words, the selection and the place in the list; asked a contact then, it opens it.
+        function test_contacts_made_again_give_back_their_search_selection_and_place() {
+            const top = toMiddle()
+            page.selecting = true
+            page.select("/books/p5.vcf", true)
+            const state = page.keptState()
+            compare([state.selecting, JSON.stringify(state.selected), state.query], [true, JSON.stringify(["/books/p5.vcf"]), ""])
+            verify(state.list > 1, "a place in the list")
+            const again = createTemporaryObject(pageComponent, root)
+            again.restoreState(Object.assign({}, state, { query: "Person" }))
+            compare(mock.search, "Person", "its search asked again")
+            again.takeShown()
+            const shown = root.all(again, c => c.reuseItems !== undefined && c.cacheBuffer !== undefined && c.visible)[0]
+            tryVerify(() => Math.abs(Math.round(shown.contentY - shown.originY) - (state.list - 1)) < 2, 3000, "the place in the list")
+            compare([again.selecting, again.selectedKeys], [true, ["/books/p5.vcf"]], "the selection")
+            again.open("/books/p7.vcf")
+            compare(again.openKey, "/books/p7.vcf", "asked a contact: opened")
+            mock.search = ""
+        }
+
         // Every control the Contacts page shows says what it is to a screen reader (NameCheck.qml;
         // accessibility pass 1, December 2026).
         function test_every_control_named() {
