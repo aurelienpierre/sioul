@@ -14,7 +14,7 @@ Your notes are a folder of Markdown files that stays yours. It can be your Obsid
 - Opening a note fetches nothing from the internet. A picture from the web shows as a link to it, so nobody learns that you read the note. Nothing written in a note can run: HTML shows as the text it is, apart from simple marks such as bold and italics.
 - A link in a note opens a web page, a mail address, a phone number or a file of this device. A program, a script or an installer is never started from a note: its folder opens instead. A link to a shared network folder is not followed.
 - When Sioul's sharing carries your notes, each one is sealed on your device before it leaves it. The server of the shared folder sees how big each sealed file is, never its name nor what it says.
-- When another device's change replaces a note here, the note as it was is kept on this device, to be put back: **Settings ▸ Sharing ▸ Show earlier versions** ([Putting back an older version](sharing.md#putting-back-an-older-version)).
+- When Sioul's sharing carries your notes and another device's change replaces a note here, the note as it was is kept on this device, to be put back: **Settings ▸ Sharing ▸ Show earlier versions** ([Putting back an older version](sharing.md#putting-back-an-older-version)).
 
 ## The same folder as Obsidian and Nextcloud Notes
 
@@ -112,12 +112,12 @@ A linked note that has not arrived yet shows faded, with "Not on this device yet
 - **Ties written in the note**: when you tie a note to something, Sioul writes its address at the top of the note, between two `---` lines, under `links:` (or `task:`, `event:`, `mail:`, `contact:`). You can write them there yourself, or remove them; the addresses are under [For technical readers](#for-technical-readers).
 - **Links with a heading or other words**: `[[Plan#Budget]]`, which names a heading of the note as Obsidian writes it, opens the note at that heading (its words, capitals aside, or as a web page writes them, `#budget-2026`; a heading not found opens the note at its top), and `[[Plan|the plan]]` shows other words for the link, as in Obsidian.
 - **Tags with a slash**: `#admin/letters` is read as one tag, as Obsidian writes its nested tags; searching "admin" finds it.
-- **Earlier versions**: before another device's change replaces or removes a note here, the note as it was is kept on this device. Most often it is kept as a pointer to its copy in the sharing folder, which keeps a replaced note two weeks: the pointer goes after 12 days, however few versions there are. A note whose copy has left the folder is copied here instead, as other files are: its last 20 copies, and every copy of the last 30 days. A note deleted on another device is kept as a copy too, moved here, which costs no room: its copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. Edits you make on this device do not make versions; your sync app or your server may keep its own (Nextcloud does).
+- **Earlier versions**: when Sioul's sharing carries your notes, before another device's change replaces or removes a note here, the note as it was is kept on this device. Most often it is kept as a pointer to its copy in the sharing folder, which keeps a replaced note two weeks: the pointer goes after 12 days, however few versions there are. A note whose copy has left the folder is copied here instead, as other files are: its last 20 copies, and every copy of the last 30 days. A note deleted on another device is kept as a copy too, moved here, which costs no room: its copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. Edits you make on this device do not make versions; your sync app or your server may keep its own (Nextcloud does).
 - **Sounds to work by**: sounds you put in a `sounds` folder of your notes (or `sons`, its French name) are offered by the sounds button while you work ([Tasks](tasks.md#sounds)).
 
 ## Compared with other apps {#compared-with-other-apps}
 
-**A folder that other programs read too.** Sioul's notes are there to sit beside your tasks, your mail and your days. Among these apps, only Sioul and Obsidian open an Obsidian vault where it is. Sioul ties a note to your tasks, mail and events, both ways, and makes a task of a line with a box; OneNote does part of this with Outlook, on Windows, and Joplin makes a note of a mail forwarded to its paid service. Its sealed sharing uses XChaCha20-Poly1305 and Argon2id, as Standard Notes does, through any sync app and with no account. Others do more elsewhere: Sioul does not search the words inside your notes, has no drawing, handwriting or text read in pictures, cannot share a note with other people, and keeps earlier versions only when another device's change replaces a note.
+**A folder that other programs read too.** Sioul's notes are there to sit beside your tasks, your mail and your days. Among these apps, only Sioul and Obsidian open an Obsidian vault where it is. Sioul ties a note to your tasks, mail and events, both ways, and makes a task of a line with a box; OneNote does part of this with Outlook, on Windows, and Joplin makes a note of a mail forwarded to its paid service. Its sealed sharing uses XChaCha20-Poly1305 and Argon2id, as Standard Notes does, through any sync app and with no account. Others do more elsewhere: Sioul has no drawing, handwriting or text read in pictures, cannot share a note with other people, and keeps earlier versions only when its sharing carries your notes and another device's change replaces one.
 
 As of October 2026, from each app's own documentation.
 
@@ -162,19 +162,19 @@ As of October 2026, from each app's own documentation.
     | Earlier versions kept, to put back | partly¹³ | ✓¹⁴ | ✓¹⁵ | ✓¹⁶ | ✓¹⁷ | ? |
     | Free software | ✓ GPL-3.0+ | ✗¹⁸ | ✓ AGPL-3.0+ | ✓ AGPL-3.0+ | ✓ AGPL-3.0 | ✗ |
 
-    1. Your notes folder travels with your own sync app (Nextcloud, Dropbox, Syncthing…), or sealed with Sioul's sharing, through the folder of any sync app.
+    1. Your notes folder travels with your own sync app (Nextcloud, Dropbox, Syncthing…); or Sioul keeps it in step with a folder of your Nextcloud, as plain files; or Sioul's sharing carries it sealed, through the folder of any sync app.
     2. Nextcloud, WebDAV, Dropbox, OneDrive, S3 or a folder, always in Joplin's own format, which other programs do not read as notes.
     3. Nextcloud only, on your own server or a provider's.
     4. Its own server, free, or one you run yourself.
     5. OneDrive or SharePoint.
-    6. When Sioul's sharing carries your notes: XChaCha20-Poly1305, its key made from your passphrase by Argon2id. A folder your own sync app carries is protected as that app protects it.
+    6. When Sioul's sharing carries your notes: XChaCha20-Poly1305, its key made from your passphrase by Argon2id. Notes kept as plain files on your server, or in a folder your own sync app carries, are protected as that server or that app protects them.
     7. With Obsidian Sync, paid: AES-256-GCM, its key made by scrypt.
     8. When you turn it on: AES-256-GCM, its key made by PBKDF2-HMAC-SHA512.
     9. Always on, free: XChaCha20-Poly1305, its key made by Argon2id.
     10. A password on a section, in the desktop app; the cipher is not stated.
     11. With Obsidian Sync: merged, or kept as a conflicted copy.
     12. Its web app shows both versions and asks which to keep; its Android app keeps the last one written.
-    13. On each device, when another device's change replaces a note: kept 12 days as a pointer to the sharing folder's copy, or, that copy gone, copied (the last 20, and all those of 30 days); a note deleted on another device, copied. Your own edits make none.
+    13. When Sioul's sharing carries your notes: on each device, when another device's change replaces a note, the note is kept 12 days as a pointer to the sharing folder's copy, or, that copy gone, copied (the last 20, and all those of 30 days); a note deleted on another device, copied. Your own edits make none.
     14. On each device every 5 minutes, kept 7 days, free (File recovery); on the server with Obsidian Sync, paid.
     15. Every 10 minutes, kept 90 days, on every device, free.
     16. On the server, as Nextcloud keeps every file's versions.

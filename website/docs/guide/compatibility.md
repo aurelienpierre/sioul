@@ -187,7 +187,7 @@ Sites run in Qt WebEngine, the engine of Chromium, in a profile of their own, ap
 | Staying logged in | the site's cookies and storage, kept; each page closed as a browser closes its tabs when Sioul quits | a test page that keeps its login as Discord does | most sites | Sioul killed (a crash, the power cut) loses what its pages held |
 | Notifications | the site's own | — | any site that notifies | kept for your hours ([Sites](sites.md#notifications-at-your-pace)) |
 | Calls | the microphone, the camera and the speaker, allowed per site; sharing a screen, a window or nothing, chosen in Sioul's dialog | sharing the screen: a test page, on a screen nobody sees | the calls of chats and video sites that work in Chrome | full screen is not available |
-| Security keys (FIDO2, WebAuthn) | a USB key such as a YubiKey; on Linux, Qt WebEngine built with udev (Fedora's is) | — | GitHub, Google, Proton, Bitwarden | passkeys kept in a phone or in the system: not on Linux and macOS. On Windows, Windows' own dialog asks. A plain touch shows nothing in Sioul |
+| Security keys (FIDO2, WebAuthn) | a USB key such as a YubiKey; on Linux, Qt WebEngine built with udev (Fedora's is) | a YubiKey 5, on Linux, in one site and for a Bitwarden vault | GitHub, Google, Proton, Bitwarden | passkeys kept in a phone or in the system: not on Linux and macOS. On Windows, Windows' own dialog asks. A plain touch shows nothing in Sioul |
 | Downloads and PDFs | — | — | — | downloads go to your downloads folder; a PDF opens in the site's view |
 | Logins from Bitwarden | see [Logins and keys](#logins-and-keys) | | | |
 | On Android | Android's web engine (Android System WebView), version 120 or later | — | — | a site opens in a screen of Sioul's own, logged in once, or in your browser where the engine cannot carry it; no notifications gathered, no camera, microphone, location, security key or passkey ([Sites](sites.md#on-a-phone-or-a-tablet)) |
@@ -292,7 +292,7 @@ Worth trying, and welcome in [GitHub issues](https://github.com/aurelienpierre/s
 - Sharing an agenda and your availability on a real Nextcloud (two users, and a second Nextcloud) and at Google, Google's public free/busy link included.
 - A child's event taken: its copy at Google and on Nextcloud, and the invitation answered from Google Calendar, Outlook and Nextcloud.
 - Google itself, and GitHub itself (through its extension).
-- A security key on GitHub, Google and Proton in Sites; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows.
+- A security key in more sites (GitHub, Google), and on Windows and macOS; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows.
 - A site that keeps its login inside its page, such as Discord, staying logged in after Sioul quits.
 - Bitwarden on your own server or Vaultwarden.
 - macOS, run by a person; Windows beyond the extensions.

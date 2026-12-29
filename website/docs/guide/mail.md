@@ -26,7 +26,7 @@ Without any setting:
 Once you set them up:
 
 - **Your own spam filter**, trained on each of your devices from your mail; your mail goes to no filtering service ([Your own spam filter](#your-own-spam-filter)).
-- **Signed and encrypted mail** with OpenPGP, your key in your system's keyring or on a security key ([Signing and encrypting](#signing-and-encrypting)).
+- **Signed and encrypted mail** with OpenPGP, your key on your device under a passphrase your system's keyring keeps, or on a security key ([Signing and encrypting](#signing-and-encrypting)).
 
 ## All addresses {#all-addresses}
 
@@ -136,7 +136,7 @@ A topic is a quiet word on a message, such as Health, Tax or Choir: a way to loo
 
 - In the reader, the small tag button at the end of the topic's line (**Choose a topic** when it has none), and **Topic…** in a message's menu or in the bar above a selection, give a topic to one message or to several at once, change it or take it off, in **All addresses** and in each address's folders alike. Choose several with Ctrl and Shift, or on a touch screen with **Select** in a row's menu (a long press), then a tap on each. The topic they share is ticked; a click on the ticked topic takes it off. **New topic…** makes it and gives it in one act. The topics themselves are renamed and removed in the page's ⚙, under **Topics** ([Settings](#settings)).
 - **Always <topic> for this sender**, or **Never…**, in the same menu: the sender's mail takes it, or never does. A reply takes the topic you gave its conversation.
-- **The Topic filter**, beside the filter by area, shows the mail of the topics you tick, a message in any one of them; **All topics** clears the ticks. The topic shows quietly after the subject, in **All addresses** and in each folder, and in the reader with why it has it.
+- **The Topic filter**, beside the filter by area, shows the mail of the topics you tick, a message in any one of them; **All topics** clears the ticks. The topic's icon shows before the subject once you turn on **Category icon** (Settings ▸ Display), and the reader says the topic with why it has it.
 - Each act says what it did, with **Undo**. In the Mail page's ⚙, **Topics** lists them, renames and removes them, and on a computer or a tablet **Groups Sioul noticed** gathers mail no topic names yet, by its words, when you press **Look for groups**: **Name it** gives the whole group a topic, once a thousand messages are kept here, named when a topic preset or a kind of site holds most of it, and, once two hundred messages are kept here, **Always a topic…** files all the mail of a sender who writes to you a lot, and that no topic names yet, under the topic you name (three such senders at most, here only, never on the Porch).
 
 **To start**, Sioul knows some topics (Bank, Taxes, Health, Phone and internet…) by their senders, those it can prove: once enough mail is here, those that find five messages or more start by themselves, said once on the Porch; the others wait in **Topics**, one tap each. Started, a topic is yours: renamed or removed like any other. Two of them also read a message's subject when nothing else names it, its sender proven: **Sign-in and security** (codes, password resets, new sign-ins) and **Orders and deliveries** (orders, parcels, receipts). A topic of yours named alike, such as "Passwords", takes Sign-in and security's words as they are, its name kept.
@@ -365,7 +365,7 @@ What it does with each verdict and the thresholds travel to your other devices w
 
 **Pictures from the network wait for you.** A picture fetched from the sender's server tells that server when the message was opened, from which network address, and often by which person, since its address can carry yours; that is what a tracking picture is for. So the pictures a message would fetch wait until you ask, for that message or for a sender you trust, and the choice is a setting, explained, rather than a lock. Pictures a message marks as tiny (one or two pixels across) or hides by their own style exist only to report the opening, and are skipped, even when you load every picture. A tracking picture that does not say its size, or that an element around it hides, cannot be told apart before it is fetched: it comes when you load the pictures, or under *Always*, and is then not shown. Pictures are fetched over an encrypted connection, at most 48 per message, and never on their own for forged, spam or hostile mail or for mail in Junk or Trash: there you ask for that message, as Sioul never asks the web for the sender's picture of such mail either.
 
-**Encryption, so that letters come back.** Portals moved the work of following official mail onto people, and their stores were breached (Défenseur des droits 2022; CNIL 2025). Mail encrypted to your key, kept in your keyring or on a security key, is what lets those letters come back to your mailbox ([why](privacy-security.md#why-sioul-encrypts-mail)).
+**Encryption, so that letters come back.** Portals moved the work of following official mail onto people, and their stores were breached (Défenseur des droits 2022; CNIL 2025). Mail encrypted to your key, kept on your device or on a security key, is what lets those letters come back to your mailbox ([why](privacy-security.md#why-sioul-encrypts-mail)).
 
 **You write Markdown; Sioul makes the HTML.** A rich-text editor rewrites your text in its own HTML, a web editor does not exist on a phone, and a draft kept as HTML would no longer read in other programs; MailMate makes the same choice, and quotes the original's HTML without letting it be edited. What leaves is built for other mail programs, as caniemail.com's tests show them: Gmail and Outlook on Windows show no picture written into the HTML itself, so pictures travel as parts of the message; Outlook on Windows draws mail with Word's engine, so the look is tables and inline styles. A reply's pictures wait for your switch because spam filters count against a short HTML message that holds a picture (SpamAssassin's `HTML_IMAGE_ONLY` rules, 0.3 to 2.8 of the 5 points that make spam), and a one-line reply is that shape.
 
@@ -405,7 +405,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     3. Outlook: a "?" in the sender's picture when it cannot verify the sender, and "via" when the real sender differs.
     4. Apple Mail shows nothing; iCloud Mail checks SPF and DKIM, and applies DMARC, on Apple's servers.
     5. Proton Mail: a warning when a message fails its domain's checks; nothing is said when it passes.
-    6. Sioul: about fifty brands and public services, most of them French, and your own domains, compared through their lookalike letters; lookalike domain names are not checked yet.
+    6. Sioul: about three hundred brands and public services of nearly forty countries, your mail host and your own domains, compared through their lookalike letters; a brand of another country than yours only marks the message; lookalike domain names are not checked.
     7. Thunderbird's scam detection checks links (a text naming another site than the link's), not names.
     8. Gmail: an address "very similar to the email address of a known sender" is one reason for spam; a banner warns of a scam sent from one of your contacts.
     9. Outlook: only with Defender for Office 365, for businesses.
@@ -422,14 +422,14 @@ Thunderbird is the free-software mail program for computers, with an Android app
     20. Proton Mail: on its servers, for mail that is not end-to-end encrypted.
     21. Sioul trains on each device, the phone too, when you ask and by itself once a week while it charges, the first time included.
     22. Apple Mail on a Mac learns from what you mark as junk or not; on an iPhone, iCloud's servers filter iCloud mail.
-    23. Sioul's filters do not forward or answer mail.
+    23. Sioul: a rule can also send an automatic reply; none forwards mail.
     24. Gmail's filters are made on a computer.
     25. New Outlook runs no rules for Gmail, Yahoo or iCloud accounts.
     26. Apple Mail: rules on a Mac; on an iPhone, only iCloud's own rules, for iCloud addresses.
     27. Proton Mail: one active filter on the free plan; Sieve filters too.
     28. Apple Mail searches every mailbox; searching on the server is not in its documentation.
     29. Proton Mail searches the text of messages only after building a local index, in a browser.
-    30. Sioul refuses it for forged mail, spam and borrowed names, so that it never confirms your address to a sender who lies.
+    30. Sioul refuses it for forged mail, borrowed names, and spam whose sender is not verified, so that it never confirms your address to a sender who lies.
     31. Thunderbird: a menu entry writes the message the list asks for; no one click.
     32. Outlook: the Subscriptions page of Outlook.com.
     33. Apple Mail: a banner on a Mac; on an iPhone, iCloud Mail Cleanup, for iCloud addresses.
@@ -442,7 +442,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     40. Thunderbird: Send Later keeps the message in the Outbox until you send it; no snooze.
     41. Outlook: scheduled sending does not work for IMAP or POP accounts.
     42. Proton Mail: times of your own on paid plans.
-    43. Sioul: OpenPGP, your key in your keyring or on a security key; the subject stays readable.
+    43. Sioul: OpenPGP, your key on your device under a passphrase that your system's keyring keeps, or on a security key; the subject stays readable.
     44. Thunderbird: OpenPGP and S/MIME.
     45. Gmail: S/MIME and client-side encryption on some Workspace plans; no OpenPGP.
     46. Outlook: S/MIME with a certificate, usually from your organisation, and "Encrypt" for Microsoft 365 Personal and Family subscribers; no OpenPGP.
@@ -451,7 +451,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     49. Sioul: signed in on Microsoft's own page; not yet tried with a real Microsoft account. A work or school address may need its organisation's approval.
     50. Gmail: in its phone apps; Gmail on the web stops reading other accounts in January 2027.
     51. Proton Mail: Proton addresses; a Gmail account can be connected.
-    52. Sioul: one topic per message, from your folders, your contacts' categories, the senders of a bank, a tax office or a health insurer it knows, and your own word on a message or a sender; a filter, a word on the row and a search condition.
+    52. Sioul: one topic per message, from your folders, your contacts' categories, the senders of a bank, a tax office or a health insurer it knows, and your own word on a message or a sender; a filter, a search condition, and its icon on the row when you turn that on.
     53. Thunderbird: tags you give by hand, on a computer; they reach your other devices as IMAP keywords only where the server keeps them; none on Android.
     54. Gmail: five fixed tabs (Primary, Promotions, Social, Updates, Forums), sorted on Google's servers ("You can't create custom categories"); labels by hand or by filter.
     55. Outlook: Focused and Other, sorted on Microsoft's servers; categories by hand, for Exchange accounts.
@@ -503,7 +503,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     14. Thunderbird: built in since version 78.
     15. FairEmail: through the OpenKeychain app.
     16. Google says Gmail cannot read the content of PGP-encrypted mail.
-    17. Sioul: sent with each message once you have a key; read only from mail that is not forged.
+    17. Sioul: sent with each message once you have a key; read only from mail whose sender is verified.
     18. Thunderbird: sent when your key is attached, or always if you choose; keys can be imported from it; Autocrypt Gossip since 115.7.
     19. FairEmail: sent with signed or encrypted mail; the keys it reads go to OpenKeychain.
     20. Sioul: when you press **Look for their keys**, then keys.openpgp.org.
@@ -662,13 +662,13 @@ The results are written on top of the stored message as an `Authentication-Resul
 - **Forged**: DMARC fails, and the domain asks receivers to act on it (`p=quarantine` or `p=reject`). With `p=none`, or through a mailing list, which rewrites what it relays, the sender is only not verified; a list counts only when someone answers for it: a seal of your provider's or of one of your own domains, put on the way before your provider received it (your provider's own seal on arrival answers for nothing), or the list's own signature, since anyone can write list headers. The reason line says who answered: "lists.example.org signed it". No list relays your codes: a code that fails DMARC under a policy is forged, list headers or not.
 - **Not authenticated**: SPF and DKIM both failed, and neither DMARC nor an ARC chain sealed by your provider or one of your domains vouches for it. Nothing proves it comes from the address it shows, so its sender counts as a stranger for every rule of the Porch: screened, judged by spam filters, no project lane by address. Anything less is no failure: mail whose SPF passes for another domain's server, or whose domain publishes nothing to check, is taken as coming from the address it shows, though it is never verified.
 
-Hovering over the shield shows each check, its result, the domain it was for, and who made it: Sioul at arrival, or your provider. Your provider's spam verdict (SpamAssassin's or rspamd's headers) is read only from the lines it wrote itself, above the one where the message came in.
+Under **Why it is here**, in the message's full head, each check has its line: its result, the domain it was for, and who made it, Sioul at arrival or your provider. Your provider's spam verdict (SpamAssassin's or rspamd's headers) is read only from the lines it wrote itself, above the one where the message came in.
 
 **Your provider's mark in the subject**: a provider's spam filter that writes its mark at the start of the subject ("\*\*\*SPAM\*\*\*", "[SPAM]") breaks the sender's signature. When a filter of your provider's marked a message and its signature fails, Sioul takes the mark off, found by its shape (between stars, brackets, braces or parentheses, or a word before a colon), and checks again: if the signature then holds, the sender is verified, DMARC is judged again from it, and you see the subject as the sender wrote it, with one quiet mark, "Your provider marked it as spam." Otherwise the check fails, as it should. When your provider attaches the original to its own report, Sioul checks the original. Mail stored before this was checked again once, in the background.
 
 ### Borrowed names {#borrowed-names}
 
-A signature proves a domain, not the name written before the address. Sioul compares the name shown with about fifty brands and public services, most of them French (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is forged mail ([The Porch](porch.md#forged-mail)); a sender you know, or let in, keeps the name they use. The name's words count written together too ("ServiceExemple"), as does a domain written in the name, the tag at the start of the subject ("[Exemple] …"), your mail host's name, and one of your own addresses used as a name. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet.
+A signature proves a domain, not the name written before the address. Sioul compares the name shown with about three hundred brands and public services of nearly forty countries, among them France's (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is forged mail ([The Porch](porch.md#forged-mail)); a sender you know, or let in, keeps the name they use. The name's words count written together too ("ServiceExemple"), as does a domain written in the name, the tag at the start of the subject ("[Exemple] …"), your mail host's name, and one of your own addresses used as a name. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet.
 
 ### Mail shown safely {#mail-shown-safely}
 
@@ -680,7 +680,7 @@ On Windows, Sioul asks the antivirus Windows runs (Microsoft Defender by default
 
 ### OpenPGP {#openpgp}
 
-Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, never from forged mail, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME.
+Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, only from mail whose sender is verified, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME.
 
 ### Security keys {#security-keys}
 

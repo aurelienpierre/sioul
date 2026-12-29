@@ -141,7 +141,7 @@ Its card's control says **Usurped** ([Mail, Legitimate, usurped or spam](mail.md
 
 A message opens on the right. Before its text:
 
-- **who sent it**, and how far that is verified: *verified*, *not verified*, or *forged*. Hovering over the shield beside it shows each check ([how a sender is checked](mail.md#how-a-sender-is-checked));
+- **who sent it**, and how far its origin is proven: the shield after the name ([how a sender is checked](mail.md#how-a-sender-is-checked));
 - **to whom**, copied to whom, when, the subject;
 - **why it is here**, folded until you ask.
 
@@ -331,7 +331,7 @@ HEY holds the closest idea on who may enter, its Screener and Imbox; Gmail, Outl
 40. HEY: spam and screened-out mail deleted after 90 days.
 41. Spam deleted after 30 days (Outlook.com: between 10 and 30 days; Apple: in iCloud Mail).
 42. They let you block or screen out a sender once you have read them; none holds mail back by its tone.
-43. Sioul: any IMAP and SMTP server; Gmail with a Google app of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account.
+43. Sioul: any IMAP and SMTP server; Gmail with a Google key of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account.
 44. HEY: HEY addresses only; other mail can be forwarded in.
 45. Gmail: other accounts in its phone apps; on the web, until January 2027.
 46. Superhuman: Gmail and Microsoft 365 accounts only.

@@ -283,7 +283,7 @@ As of November 2026, from each app's own documentation.
 9. A notification before an overdraft, and the end-of-month forecast.
 10. On the web and on an iPad, not on phones.
 11. Through the Data Importer, installed beside it.
-12. By choice: you download the file from your bank, and Sioul reads it on your device.
+12. You download the file from your bank, and Sioul reads it on your device. An extension can bring an account's lines; none is in Sioul's list.
 13. German banks through HBCI/FinTS, and banks that speak OFX.
 14. Each budget's balance by days, weeks, months or years, and the balance ahead until the next income.
 15. Budget history, and this month against last month, in Bankin' Plus.

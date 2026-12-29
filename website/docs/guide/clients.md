@@ -93,7 +93,7 @@ More in [what the research says](../dev/research.md), findings 31 and 44.
 
 ## Compared with other apps {#compared-with-other-apps}
 
-Toggl Track, Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps).
+Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul's invoices carry their Factur-X; you upload them to your approved platform yourself. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps).
 
 ## Yours {#yours}
 

@@ -534,7 +534,9 @@ msgstr "Comparé à d’autres applications"
 
 #. paragraph
 #: docs/guide/accounts.md:183
-msgid "**Your passwords and your keys, kept by your system and your security key.** Sioul keeps account passwords in your system's keyring, where Thunderbird keeps its own store. It lets Bitwarden give an account its password, which no other mail app here describes. It uses OpenPGP keys straight from a security key, without GnuPG, where Thunderbird needs GnuPG and a hidden setting and calls it experimental. Others do more elsewhere: Sioul has no S/MIME, needs a Google app of your own, or an app password, for Gmail's mail, and has not yet tried its Microsoft sign-in with a real Microsoft account; its OpenPGP security key has been tried with a real key on Linux only, and on Android only against a stand-in card."
+#, fuzzy
+#| msgid "**Your passwords and your keys, kept by your system and your security key.** Sioul keeps account passwords in your system's keyring, where Thunderbird keeps its own store. It lets Bitwarden give an account its password, which no other mail app here describes. It uses OpenPGP keys straight from a security key, without GnuPG, where Thunderbird needs GnuPG and a hidden setting and calls it experimental. Others do more elsewhere: Sioul has no S/MIME, needs a Google app of your own, or an app password, for Gmail's mail, and has not yet tried its Microsoft sign-in with a real Microsoft account; its OpenPGP security key has been tried with a real key on Linux only, and on Android only against a stand-in card."
+msgid "**Your passwords and your keys, kept by your system and your security key.** Sioul keeps account passwords in your system's keyring, where Thunderbird keeps its own store. It lets Bitwarden give an account its password, which no other mail app here describes. It uses OpenPGP keys straight from a security key, without GnuPG, where Thunderbird needs GnuPG and a hidden setting and calls it experimental. Others do more elsewhere: Sioul has no S/MIME, needs a Google key of your own, or an app password, for Gmail's mail, and has not yet tried its Microsoft sign-in with a real Microsoft account; its OpenPGP security key has been tried with a real key on Linux only, and on Android only against a stand-in card."
 msgstr "**Vos mots de passe et vos clés, gardés par votre système et votre clé de sécurité.** Sioul garde les mots de passe des comptes dans le trousseau de votre système, là où Thunderbird garde sa propre réserve. Il laisse Bitwarden donner son mot de passe à un compte, ce qu’aucun autre logiciel de courriel ici ne décrit. Il se sert des clés OpenPGP directement depuis une clé de sécurité, sans GnuPG, là où Thunderbird a besoin de GnuPG et d’un réglage caché, et qualifie cela d’expérimental. D’autres font plus ailleurs : Sioul n’a pas S/MIME, a besoin d’une application Google à vous, ou d’un mot de passe d’application, pour les courriels de Gmail, et n’a pas encore essayé sa connexion Microsoft avec un vrai compte Microsoft ; sa clé de sécurité OpenPGP n’a été essayée avec une vraie clé que sous Linux, et sur Android qu’avec une carte de remplacement."
 
 #. paragraph
@@ -628,7 +630,9 @@ msgstr "en partie⁵"
 
 #. item
 #: docs/guide/accounts.md:198
-msgid "Google's page opens in your browser. Gmail's mail needs a Google app of your own (a free Google Cloud project, about fifteen minutes, once) or an app password; calendars need a Google app of your own too, in a copy of Sioul built without its own key."
+#, fuzzy
+#| msgid "Google's page opens in your browser. Gmail's mail needs a Google app of your own (a free Google Cloud project, about fifteen minutes, once) or an app password; calendars need a Google app of your own too, in a copy of Sioul built without its own key."
+msgid "Google's page opens in your browser. Gmail's mail needs a Google key of your own (a free Google Cloud project, about fifteen minutes, once) or an app password; calendars need a Google key of your own too, in a copy of Sioul built without its own key."
 msgstr "La page de Google s’ouvre dans votre navigateur. Les courriels de Gmail demandent une application Google à vous (un projet Google Cloud gratuit, environ un quart d’heure, une fois) ou un mot de passe d’application ; les agendas demandent aussi une application Google à vous, dans une copie de Sioul construite sans clé à elle."
 
 #. item

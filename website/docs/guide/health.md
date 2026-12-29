@@ -261,7 +261,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 | Reminds again until the dose is logged | ✗² | ✗ | partly³ | ✓⁴ | — | ✗ |
 | A dose marked on one device is known on your others | ✓⁵ | ✓⁶ | ✗ | ✓ | — | partly⁷ |
 | Someone who helps you is told about your doses | ✗⁸ | ✓⁹ | ✗ | partly¹⁰ | — | ✗ |
-| A history of doses, and a report for your doctor | ✗¹¹ | ✓ | ✓ | ✓ | — | partly¹² |
+| A history of doses, and a report for your doctor | partly¹¹ | ✓ | ✓ | ✓ | — | partly¹² |
 | Refills and prescription renewals | ✓¹³ | ✓ | ✓ | ✗ | — | ✗ |
 | Warns of drug interactions | ✗ | ✓ | ✗ | ✓¹⁴ | — | ✗ |
 | Meals, naps and the night kept free in your day's plan | ✓ | ✗ | ✗ | partly¹⁵ | ✗ | ✗ |
@@ -281,7 +281,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 8. By choice: nothing about your doses goes to anyone.
 9. Medfriend, "a family member or loved one who gets notified if you miss a dose".
 10. Your list of medications can be shared with a loved one.
-11. By choice: the page keeps no record of past doses.
+11. No history, by choice: the page keeps no record of past doses. **Show to a doctor or pharmacist** fills the screen with the medicines you take now, each with its takes, how long you have taken it and who prescribed it.
 12. What you entered can be exported.
 13. As tasks: the pharmacy two days before the medicines run out, the doctor two weeks before the prescription ends.
 14. In the U.S. only, including factors such as alcohol.
@@ -307,7 +307,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 | | Sioul | Medisafe | MyTherapy | Apple Health | Visible | Bearable |
 |---|---|---|---|---|---|---|
 | Says when it cannot know whether a dose was taken on another device | ✓ | ✗ | ✗ | ✗ | — | ✗ |
-| Where your health data is kept | your devices, in files only you can read | Medisafe's servers, with an account | not stated | your devices; iCloud if you sync | Visible's servers, "an encrypted database" | Bearable's servers, encrypted before backup |
+| Where your health data is kept | your devices, in files only you can read; the pharmacy and doctor errands, as tasks, where your task list is | Medisafe's servers, with an account | not stated | your devices; iCloud if you sync | Visible's servers, "an encrypted database" | Bearable's servers, encrypted before backup |
 | Encrypted end to end between your devices | ✓¹ | ✗² | ✗ | ✓³ | ✗ | ✓⁴ |
 | Free software | ✓ GPL-3.0+ | ✗ | ✗ | ✗ | ✗ | ✗ |
 

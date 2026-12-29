@@ -126,7 +126,7 @@ The results are kept with the message, under a name only your copy of Sioul uses
 
 ### Reading safely {#reading-safely}
 
-**HTML mail** is shown with its paragraphs, lists, bold text and links only: no images, no styles, no scripts, no forms. Nothing loads from the network, ever, and no setting makes it: no tracking image learns that you opened a message. Sioul never sends a read receipt either.
+**HTML mail** is shown with its paragraphs, lists, bold text, links and pictures, and nothing else: no styles, no scripts, no forms. The pictures a message carries show at once; those it would fetch from the network wait until you ask, for that message or for a verified sender, and a setting loads them always, or never ([Mail](mail.md#reading)). Pictures marked tiny or hidden, which only report the opening, never load. Sioul never sends a read receipt either.
 
 **Names and titles** that come with your mail and your calendars (a sender's name, a subject, an event's title from a shared calendar or an invitation, a contact's or a folder's name) are shown as plain words wherever they appear: a picture's tag hidden in one shows as it is written, and loads nothing. A message, however large or strangely built, opens on its own, the window saying so meanwhile, and never holds the window.
 
@@ -243,6 +243,7 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | The address of each calendar you subscribe to; for France's ready-made holidays, Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft); for the United Kingdom's, GOV.UK | a request for the calendar's file, with nothing of yours | once you subscribe to it (Agenda ⚙): then when Sioul opens and every three hours on a computer, a few times a day on a phone; a calendar of holidays once a day |
 | The server a contact's card names for its photo | a request for the picture, with nothing of yours | only when you press **Load the photo** on that card, once |
 | Gravatar | the SHA-256 hash of a sender's address | once a week at most for each sender, while a list of mail shows it; never for spam, forged or hostile mail, nor Junk or Trash ([Mail](mail.md)) |
+| The servers a message's pictures come from | a request for each picture, over an encrypted connection, with no cookie; that server learns your network address and when you opened the message | only when you press **Load them**, for a verified sender you chose **Always for this sender** for, or as **Pictures inside messages** says; never on their own for forged, spam or hostile mail, nor in Junk or Trash ([Mail](mail.md#reading)) |
 | A sender's company's site; when it gives none, the site its home leads to, then for a verified sender the site its message's links point to most | a request for its icon, with nothing of your mail | once a week at most for each site, on the same terms |
 | Anthropic | the subject and the first 4,000 characters of the text of each message in an address you protect, codes and account numbers masked | only with **Let the AI read it first**, and your own key |
 | The AI agent you connect, and its provider | what it reads | only if you connect one ([Using an AI agent](ai-agent.md)) |
@@ -280,10 +281,10 @@ Saying where protection stops is part of it:
 - **Attachments, crashes and swap.** An attachment you open is written to Sioul's cache for the program that opens it, decrypted when its message was encrypted; Sioul overwrites it when it goes: at once when you save it, the next day when a program opened it. A crash leaves no copy of Sioul's memory on the disk, where your system would keep one (`SIOUL_CORE_DUMP=1` allows one, to debug it). Your system may still write memory to its swap, or all of it when a laptop hibernates: your disk encryption covers that when the swap is on the encrypted disk, as encrypted installs set it up ([Technical details](../dev/client.md#what-a-disk-keeps)).
 - **The folder between your devices tells a little.** Its server sees which device wrote, when and how much ([details](sharing.md#what-it-protects-and-what-it-cannot-hide)).
 - **Android has fewer protections.** There is no antivirus Sioul can call to check attachments, sites get no security key or passkey inside Sioul, what Sioul keeps is sealed on a phone only once you choose it, the doses' alarms, the wake-up list and the call screening's table staying outside, and a security key serves your encrypted mail alone, not your Bitwarden vault.
-- **Look-alike domains are not caught yet**, only borrowed names, and the list of brands is short: mostly French services and large platforms, to which you can add your own in **Settings ▸ Words**, under **Borrowed names**.
+- **Look-alike domains are not caught**, only borrowed names, of about three hundred brands and public services of nearly forty countries, to which you can add your own in **Settings ▸ Words**, under **Borrowed names**.
 - **An AI agent you connect reads what you open to it** on that device (the projects and the people you open, and things in no project only if you open them), never passwords, codes, account numbers, medicines and doses, and the company behind it receives what it reads. It cannot send mail or texts, make payments or issue invoices; any changes or deletions of your events, tasks or financial records need your request and can be undone.
 - **The AI reading of a protected address sends each message's start to Anthropic**: its subject and first 4,000 characters, codes, sign-in links and account and card numbers masked, the rest of its words as they are.
-- **Some protections are not yet tried on real hardware**: the antivirus on Windows; security keys in the sites and for your Bitwarden vault; your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) ([For technical readers](#for-technical-readers)).
+- **Some protections are not yet tried on real hardware**: the antivirus on Windows; security keys in the sites and for your Bitwarden vault on Windows and macOS (tried with a real key, a YubiKey 5, on Linux); your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) ([For technical readers](#for-technical-readers)).
 - **The Windows and macOS packages are not signed yet**: your system warns the first time ([Install](install.md)).
 
 ## This website {#this-website}
@@ -311,7 +312,7 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
     | Borrowed names and look-alike domains caught | partly¹¹ | ✗¹² | partly¹³ | partly¹⁴ | partly¹⁵ | partly¹⁶ |
     | Remote content blocked by default | ✓¹⁷ | ✓ | partly¹⁸ | partly¹⁹ | partly²⁰ | ✓ |
     | Attachments checked for malware | ✓²¹ | partly²² | ✓²³ | ✓²⁴ | partly²⁵ | partly²⁶ |
-    | What syncs between your devices is end-to-end encrypted | ✓²⁷ | partly²⁸ | partly²⁹ | partly³⁰ | ✓³¹ | partly³² |
+    | What syncs between your devices is end-to-end encrypted | partly²⁷ | partly²⁸ | partly²⁹ | partly³⁰ | ✓³¹ | partly³² |
     | Where your data lives | your devices³³ | your computer³⁴ | Google | Microsoft³⁵ | Proton³⁶ | your server³⁷ |
     | Open source | ✓ | ✓ | ✗³⁸ | ✗ | partly³⁹ | ✓ |
 
@@ -320,18 +321,18 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
     3. Microsoft 365 sends optional diagnostic data until an administrator changes it, and required service data always.
     4. Proton Mail, Drive, Calendar and Bridge share usage diagnostics until you turn them off.
     5. A Nextcloud server checks for updates by default, sending its version; the usage survey is a separate app.
-    6. Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives, and says on every message whether it is verified, not verified or forged.
+    6. Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives. On each open message, a shield says how far its origin is proven: the server, the domain, or the author's own key; a check that failed says "Not confirmed", and forged mail is set aside as usurped.
     7. Thunderbird: only through an add-on.
     8. Gmail: a question mark on mail that is not authenticated; "Mailed by" and "Signed by" in a message's details, on a computer and on Android.
     9. Outlook: a "?" when it cannot verify the sender, and "via" when the real sender differs.
     10. Proton Mail: a warning on mail that fails its domain's checks; nothing is said when it passes.
-    11. Sioul: the names of about fifty brands and public services, and your own domains, even written with look-alike letters; look-alike domains are not caught yet.
+    11. Sioul: the names of about three hundred brands and public services of nearly forty countries, of your mail host and of your own domains, even written with look-alike letters; look-alike domains are not caught.
     12. Thunderbird flags deceptive links, not borrowed names.
     13. In Workspace, set by the administrator: domains that look like the company's, and its people's names; in Gmail, a look-alike of a known sender's address is one reason for spam.
     14. In Defender for Office 365, for the people and domains an administrator lists.
     15. Proton Mail: PhishGuard flags potentially spoofed addresses; link confirmation warns of look-alike letters in links.
     16. Nextcloud Mail: a sender whose address differs from the one in your address book, a Reply-To that differs, a link that leads elsewhere than its text.
-    17. Never loaded: no setting loads it.
+    17. Sioul: a message's pictures from the network wait until you ask, for that message or for a verified sender; a setting loads them always, or never. Pictures marked tiny or hidden never load, and nothing else in a message loads.
     18. Gmail: shown at once, through Google's servers, which hide your device and location; a setting makes it ask first.
     19. Classic Outlook blocks pictures by default; Outlook.com loads them through Microsoft's proxy.
     20. Proton Mail: trackers removed and images loaded through Proton's proxy, shown at once.
@@ -341,13 +342,13 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
     24. On by default for every mailbox; detonation in Defender for Office 365.
     25. Proton Mail: on its servers, for mail that is not end-to-end encrypted; Proton Drive checks files against a list of known malicious ones.
     26. Files uploaded to Nextcloud, with its antivirus app; not mail attachments.
-    27. What Sioul carries between your devices, with no server of Sioul's; your mail, calendars, tasks and contacts travel through your own providers, as with any mail program.
+    27. What Sioul's sharing carries between your devices, with no server of Sioul's. Not sealed: the notes, papers and letters that you have Sioul keep as plain files on your Nextcloud, and your mail, calendars, tasks and contacts, which travel through your own providers, as with any mail program.
     28. Firefox Sync is end to end; Thunderbird has no sync of its own.
     29. Not Gmail or Drive; client-side encryption in Enterprise Plus, Education Standard and Plus, Frontline Plus; passwords once on-device encryption is set up.
     30. Microsoft holds the keys, except with Double Key Encryption (Microsoft 365 E5); Edge encrypts passwords before syncing them.
     31. Mail, calendar, Drive and Pass; subjects and addresses are not end to end.
     32. Chosen empty folders, from the desktop and mobile apps; not calendars, contacts or mail.
-    33. In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail also at your provider; the sharing folder sealed, on the cloud you choose.
+    33. In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail, calendars, tasks and contacts also at your providers; your notes, papers and letters also on your Nextcloud when you keep them there as plain files; the sharing folder sealed, on the cloud you choose.
     34. Thunderbird's profile; your mail at your provider; Firefox Sync's data at Mozilla, encrypted.
     35. The EU Data Boundary for organisations signed up in the EU or EFTA.
     36. Proton AG, in Switzerland.
@@ -374,7 +375,7 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
     6. Sioul: with Autocrypt (keys taken from verified mail only) and the Web Key Directory.
     7. Thunderbird: keys found by WKD and keys.openpgp.org; Autocrypt in part.
     8. Nextcloud: through the Mailvelope browser extension.
-    9. Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn and not yet tried with a real key; passkeys kept in a phone or in the system do not work on Linux and macOS.
+    9. Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn; tried with a real key, a YubiKey 5, on Linux, for a Bitwarden vault and one site, not on Windows or macOS; passkeys kept in a phone or in the system do not work on Linux and macOS.
     10. Firefox: USB keys with their PIN, and passkeys; the Mozilla account itself takes authenticator codes.
     11. Google: passkeys, security keys, and Advanced Protection.
     12. Proton: security keys as the account's second step; passkeys saved in Proton Pass.
@@ -467,7 +468,7 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
 ## For technical readers {#for-technical-readers}
 
 - **Sender checks**: Stalwart's `mail-auth`, at arrival, through the system's resolver: SPF (RFC 7208) on the hop where the message entered your provider, DKIM (RFC 6376), DMARC (RFC 7489), ARC (RFC 8617), iprev. Results are prepended as `Authentication-Results` (RFC 8601) under an authserv-id unique to the installation (`sioul-….invalid`); a provider's own results count only under its id, learned from its mail. Verified: DMARC pass, else a valid DKIM signature of the From domain. Forged: DMARC fail, unless the domain's policy is `p=none` or a mailing list that rewrites what it relays answers for it. Not authenticated: SPF and DKIM fail, no DMARC pass, no ARC sealed by your provider or your domains; such a sender is a stranger for every rule of the Porch. More: [Mail, how a sender is checked](mail.md#how-a-sender-is-checked).
-- **Borrowed names**: Unicode confusable skeletons (UTS #39), against the brands and public services of **Settings ▸ Words** (about fifty for France and international ones) and your own domains.
+- **Borrowed names**: Unicode confusable skeletons (UTS #39), against the brands and public services of **Settings ▸ Words** (about three hundred, of nearly forty countries) and your own domains.
 - **HTML**: an ammonia allow-list of text tags; `href` the only attribute; http, https and mailto the only schemes; relative links refused; no `<img>`, no style, no script. A link's site is read after any `name@` put before it to mislead.
 - **Attachments**: ClamAV (`clamdscan --fdpass`, else `clamscan`; signatures refreshed daily with `freshclam` when the system keeps none), or on Windows AMSI, then the attachment service (`IAttachmentExecute::Save`), neither linked at start, with Windows Security Center saying which antivirus is there; programs only saved; names cleaned of folders, and on Windows of device names and streams; the Mark of the Web (`Zone.Identifier`, ZoneId=3) and `com.apple.quarantine` on what is opened or saved.
 - **The connection log**: `connections/connections.jsonl` in Sioul's state folder, one JSON line per round or request, sealed with the store where the profile is sealed, mode 0600, written by one network door per kind (HTTP, IMAP, SMTP, DNS, the window's own network, the sign-in windows); a test fails on any network client made outside these doors.

@@ -122,7 +122,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 | Part | In main | In 0.6.0 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Sites](sites.md) on a computer, logged in once | yes | yes | Proton Mail's web app, in use | a test page that keeps its login |
-| Calls and security keys inside sites | yes | yes | no | sharing a screen, on a test page |
+| Calls and security keys inside sites | yes | yes | a security key, a YubiKey 5, on Linux, in one site and for a Bitwarden vault; no call | sharing a screen, on a test page |
 | Sites on a phone, in a screen of Sioul's own or in your browser | yes | yes | unknown | — |
 | Logins from Bitwarden, on a computer | yes | yes | a real vault, in daily use (6 October 2026) | Bitwarden's own test values |
 | Bitwarden unlocked with a security key on a phone | no | no | — | — |

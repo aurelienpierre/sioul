@@ -788,6 +788,15 @@ msgstr "Un historique des médicaments pris, et un rapport pour votre médecin"
 
 #. cell
 #: docs/guide/health.md:264
+#, fuzzy
+#| msgctxt "column: Bearable"
+#| msgid "partly¹²"
+msgctxt "column: Sioul"
+msgid "partly¹¹"
+msgstr "en partie¹²"
+
+#. cell
+#: docs/guide/health.md:264
 msgctxt "column: Bearable"
 msgid "partly¹²"
 msgstr "en partie¹²"
@@ -920,8 +929,8 @@ msgstr "Votre liste de médicaments peut être partagée avec un proche."
 
 #. item
 #: docs/guide/health.md:284
-msgid "By choice: the page keeps no record of past doses."
-msgstr "Par choix : la page ne garde aucun relevé des médicaments passés."
+msgid "No history, by choice: the page keeps no record of past doses. **Show to a doctor or pharmacist** fills the screen with the medicines you take now, each with its takes, how long you have taken it and who prescribed it."
+msgstr ""
 
 #. item
 #: docs/guide/health.md:285
@@ -1036,8 +1045,8 @@ msgstr "Où vos données de santé sont gardées"
 #. cell
 #: docs/guide/health.md:310
 msgctxt "column: Sioul"
-msgid "your devices, in files only you can read"
-msgstr "vos appareils, dans des fichiers que vous seul pouvez lire"
+msgid "your devices, in files only you can read; the pharmacy and doctor errands, as tasks, where your task list is"
+msgstr ""
 
 #. cell
 #: docs/guide/health.md:310
@@ -1194,6 +1203,13 @@ msgstr "**Des journées égales.** Le plan est fait une première fois pour voir
 #: docs/guide/health.md:348
 msgid "**What leaves the device.** Health asks the network for two public lists only, fetched whole, nothing of yours in the request: France's medicines (the ANSM's files on data.gouv.fr, monthly, read by their columns' names) and the ANSM's recalls of batches. A box's square code is a GS1 Data Matrix: its GTIN holds the CIP13 (`3400…`), then its expiry, its batch and its serial. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health and the errands only while **Your own health** is open, and never your doses; `now` says that now is a meal, a nap or sleep, and until when."
 msgstr "**Ce qui quitte l’appareil.** La page Santé ne demande au réseau que deux listes publiques, téléchargées en entier, sans rien de vous dans la requête : les médicaments de France (les fichiers de l’ANSM sur data.gouv.fr, chaque mois, lus par les noms de leurs colonnes) et les rappels de lots de l’ANSM. Le code carré d’une boîte est un Data Matrix GS1 : son GTIN porte le CIP13 (`3400…`), puis sa date de péremption, son lot et son numéro de série. Ce qui quitte l’appareil, c’est le dossier de partage, transporté par votre propre application de synchronisation, et les démarches, qui sont des tâches et vont là où votre liste de tâches est gardée. Les outils d’un agent d’IA (`sioul mcp`) ne lisent la santé et les démarches que tant que **Votre propre santé** est ouverte, et jamais ce que vous avez pris de vos médicaments ; `now` dit que le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."
+
+#~ msgid "By choice: the page keeps no record of past doses."
+#~ msgstr "Par choix : la page ne garde aucun relevé des médicaments passés."
+
+#~ msgctxt "column: Sioul"
+#~ msgid "your devices, in files only you can read"
+#~ msgstr "vos appareils, dans des fichiers que vous seul pouvez lire"
 
 #~ msgid "Then Sioul makes the errands, once each:"
 #~ msgstr "Sioul crée alors les démarches, une fois chacune :"

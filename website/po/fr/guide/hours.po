@@ -488,7 +488,9 @@ msgstr "À quoi sert chaque appareil"
 
 #. paragraph
 #: docs/guide/hours.md:85
-msgid "A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, three switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for."
+#, fuzzy
+#| msgid "A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, three switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for."
+msgid "A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, four switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Household**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for."
 msgstr "Un ordinateur pour le travail, un téléphone pour vos démarches et vos amis, une tablette sur le canapé : dans **Paramètres ▸ Appareils**, trois interrupteurs sur la ligne de chaque appareil (sa fiche, sur un écran étroit) disent **Pour** quoi il est fait : **Travail**, **Vos démarches**, **Loisirs**, plusieurs à la fois si vous voulez. Vous pouvez le dire de n’importe quel appareil, depuis celui que vous avez en main. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela. Sans rien de coché, tout y arrive, comme avant : rien ne change sur aucun appareil tant que vous n’avez pas dit à quoi l’un d’eux sert."
 
 #. paragraph
@@ -799,7 +801,9 @@ msgstr "Une notification va à l’appareil que vous utilisez"
 
 #. item
 #: docs/guide/hours.md:144
-msgid "Sioul: three areas, work, your admin and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time."
+#, fuzzy
+#| msgid "Sioul: three areas, work, your admin and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time."
+msgid "Sioul: four areas, work, your admin, household and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time."
 msgstr "Sioul : trois usages, le travail, vos démarches et les loisirs, pour chaque adresse, site, tâche, agenda et budget, et pour chaque appareil ; par heures, et par une grille des appareils et des moments."
 
 #. item

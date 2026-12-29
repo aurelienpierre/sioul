@@ -105,6 +105,6 @@ More in [what the research says](../dev/research.md), finding 34, and in [Screen
 
 Some go further than Sioul can. Google's Call Screen, on Pixel phones, answers a caller with a voice; in France only when you tap "Screen call", and it saves the screening audio unless you change that. Apple's Live Voicemail writes out what a caller says on the iPhone, and iOS 26 can ask an unknown caller why they call before the phone rings. Android keeps answering with a voice to the system's own phone app, so Sioul sends a call to voicemail and never answers it.
 
-Truecaller and CallApp name callers from directories fed by their users' address books, which Sioul never does: it sends no number anywhere. Exodus Privacy finds 30 trackers in Truecaller's store build, 24 in CallApp's and 3 in Hiya's; its reports find tracker code and do not prove that it runs.
+Truecaller and CallApp name callers from directories fed by their users' address books, which Sioul never does: it looks no number up, and the list of screened calls travels only to your own devices, sealed. Exodus Privacy finds 30 trackers in Truecaller's store build, 24 in CallApp's and 3 in Hiya's; its reports find tracker code and do not prove that it runs.
 
 As of October 2026, from each app's own documentation and Exodus Privacy's reports ([the research](../dev/research/call-screening.md), §4.4 and §5.2).

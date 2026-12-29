@@ -82,7 +82,7 @@ The status line (the window's title bar on a computer, the line at the bottom on
 
 ## What each device is for {#what-each-device-is-for}
 
-A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, three switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for.
+A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, four switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Household**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for.
 
 Under the devices, a grid says **what comes forward, and when**: for each device, what comes at each time your week has (no admin column while admin has no hours of its own, no meals column while none is set).
 
@@ -141,7 +141,7 @@ As of 17 November 2026, from Google's and Slack's own help pages. Other tools we
 | You say what each of your devices is for, and each brings only that | ✓ | ✗⁴ | ✗ |
 | A notice goes to the device you are using | ✓⁵ | ✗ | ✓⁶ |
 
-1. Sioul: three areas, work, your admin and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time.
+1. Sioul: four areas, work, your admin, household and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time.
 2. Android: work apps live in a part of the phone that can be paused, by hand or on a schedule of hours and days: "When your Work Profile is paused, work apps won't run, generate notifications, or consume data and battery life." It is one phone in two parts, set up through an employer's management, and its schedule cannot pause work over consecutive days, such as a weekend (Google, Android Enterprise Help, "Pause or turn on your Work Profile").
 3. Slack: a notification schedule by hours and days, and separate preferences for its mobile app; for Slack's own notifications (Slack Help Center, "Configure your Slack notifications").
 4. One device with a work part, not a word on each of your devices.

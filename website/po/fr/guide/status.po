@@ -356,7 +356,6 @@ msgstr "Outlook.com et Microsoft 365, connectés sur la page de Microsoft"
 #. cell
 #: docs/guide/status.md:48 docs/guide/status.md:50 docs/guide/status.md:55
 #: docs/guide/status.md:69 docs/guide/status.md:117 docs/guide/status.md:118
-#: docs/guide/status.md:125
 msgctxt "column: Tried for real"
 msgid "no"
 msgstr "non"
@@ -1003,6 +1002,12 @@ msgstr "une page de test qui garde sa connexion"
 msgctxt "column: Part"
 msgid "Calls and security keys inside sites"
 msgstr "Les appels et les clés de sécurité dans les sites"
+
+#. cell
+#: docs/guide/status.md:125
+msgctxt "column: Tried for real"
+msgid "a security key, a YubiKey 5, on Linux, in one site and for a Bitwarden vault; no call"
+msgstr ""
 
 #. cell
 #: docs/guide/status.md:125

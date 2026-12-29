@@ -273,7 +273,9 @@ msgstr "Comparé à d’autres applications"
 
 #. paragraph
 #: docs/guide/clients.md:96
-msgid "Toggl Track, Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps)."
+#, fuzzy
+#| msgid "Toggl Track, Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps)."
+msgid "Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul's invoices carry their Factur-X; you upload them to your approved platform yourself. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps)."
 msgstr "Toggl Track, Clockify, Harvest, Kimai et Freebe en font plus pour les devis et les frais, et Freebe fait déjà les factures électroniques que la France va demander. Sioul garde toute la boucle, des courriels du client à la facture payée, dans une seule fenêtre et dans des fichiers sur vos appareils. Les tableaux, en octobre 2026 : [Le temps et les factures](time.md#compared-with-other-apps) et [Les projets](projects.md#compared-with-other-apps)."
 
 #. heading

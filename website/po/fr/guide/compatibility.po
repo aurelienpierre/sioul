@@ -2199,6 +2199,12 @@ msgstr "une clé USB comme une YubiKey ; sur Linux, un Qt WebEngine construit 
 
 #. cell
 #: docs/guide/compatibility.md:190
+msgctxt "column: Tested with"
+msgid "a YubiKey 5, on Linux, in one site and for a Bitwarden vault"
+msgstr ""
+
+#. cell
+#: docs/guide/compatibility.md:190
 msgctxt "column: Expected with"
 msgid "GitHub, Google, Proton, Bitwarden"
 msgstr "GitHub, Google, Proton, Bitwarden"
@@ -3059,7 +3065,9 @@ msgstr "Google lui-même, et GitHub lui-même (par son extension)."
 
 #. item
 #: docs/guide/compatibility.md:295
-msgid "A security key on GitHub, Google and Proton in Sites; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows."
+#, fuzzy
+#| msgid "A security key on GitHub, Google and Proton in Sites; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows."
+msgid "A security key in more sites (GitHub, Google), and on Windows and macOS; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows."
 msgstr "Une clé de sécurité sur GitHub, Google et Proton dans les sites ; un appel avec le micro et la caméra, et leur changement pendant un vrai appel sur Jitsi, Google Meet ou Teams ; un PDF montré par un site."
 
 #. item

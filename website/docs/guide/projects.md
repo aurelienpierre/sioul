@@ -151,7 +151,7 @@ As of October 2026, from each app's own documentation.
 | Time spent, noted on the project | ✓ | ✗¹⁰ | ✓¹² | ✗¹⁰ | ✗⁷ | partly¹³ |
 | Invoices made from the project's time | ✓ | ✗¹⁰ | ✗¹⁰ | ✗¹⁰ | ✗⁷ | ✗¹⁰ |
 | Links both ways to notes, people and events | ✓ | ? | ? | partly¹⁴ | ? | partly¹⁵ |
-| Shared with other people | ✗¹⁶ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Shared with other people | partly¹⁶ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Tasks other apps can read (CalDAV) | ✓ | ✗¹⁰ | ✗¹⁰ | ✗¹⁰ | partly⁹ | ✓¹⁷ |
 | Free software, on your own device or server | ✓ | ✗¹⁸ | ✗¹⁸ | ✗¹⁸ | ✓ | ✓ |
 
@@ -170,11 +170,11 @@ As of October 2026, from each app's own documentation.
 13. A Pro feature for self-hosted instances, "in private beta", not in Vikunja's cloud.
 14. Two-way relations between databases.
 15. Relations between tasks, also across projects ("a subtask or blocking task").
-16. Your projects are yours: they travel only between your own devices. Sioul has no team features.
+16. Its tasks alone: they can sit in a list you share on your CalDAV server, each assigned to people ([Tasks given to others](tasks.md#tasks-given-to-others)). The project itself, with its mail, its notes, its time and its invoices, travels only between your own devices.
 17. Vikunja describes its CalDAV as "in an early alpha stage"; over CalDAV it writes only parent and child relations, not its blocking ones.
 18. A hosted service under its own terms; no free-software licence is published for it.
 
-Others do more for working together: every other app here shares a project with other people, and Notion's and Asana's many views and automations, and Trello's and Asana's integrations, go well beyond Sioul's. What Sioul keeps in one place is the client's mail filed by itself, the time noted and the invoices made from it, with its tasks kept as standard CalDAV tasks.
+Others do more for working together: every other app here shares a whole project with other people, and Notion's and Asana's many views and automations, and Trello's and Asana's integrations, go well beyond Sioul's. What Sioul keeps in one place is the client's mail filed by itself, the time noted and the invoices made from it, with its tasks kept as standard CalDAV tasks.
 
 ??? info "Sources"
     All read on 8 October 2026.

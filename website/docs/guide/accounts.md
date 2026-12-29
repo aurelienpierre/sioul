@@ -180,7 +180,7 @@ More in [what the research says](../dev/research.md), finding 37.
 
 ## Compared with other apps {#compared-with-other-apps}
 
-**Your passwords and your keys, kept by your system and your security key.** Sioul keeps account passwords in your system's keyring, where Thunderbird keeps its own store. It lets Bitwarden give an account its password, which no other mail app here describes. It uses OpenPGP keys straight from a security key, without GnuPG, where Thunderbird needs GnuPG and a hidden setting and calls it experimental. Others do more elsewhere: Sioul has no S/MIME, needs a Google app of your own, or an app password, for Gmail's mail, and has not yet tried its Microsoft sign-in with a real Microsoft account; its OpenPGP security key has been tried with a real key on Linux only, and on Android only against a stand-in card.
+**Your passwords and your keys, kept by your system and your security key.** Sioul keeps account passwords in your system's keyring, where Thunderbird keeps its own store. It lets Bitwarden give an account its password, which no other mail app here describes. It uses OpenPGP keys straight from a security key, without GnuPG, where Thunderbird needs GnuPG and a hidden setting and calls it experimental. Others do more elsewhere: Sioul has no S/MIME, needs a Google key of your own, or an app password, for Gmail's mail, and has not yet tried its Microsoft sign-in with a real Microsoft account; its OpenPGP security key has been tried with a real key on Linux only, and on Android only against a stand-in card.
 
 As of October 2026, from each app's own documentation.
 
@@ -195,7 +195,7 @@ As of October 2026, from each app's own documentation.
     | A password manager gives an account its password | ✓⁴ | ✗ | ✗ | ✗ | ? | ✗ |
     | One service of an account switched off, its settings kept | ✓ | partly⁵ | — | ? | ✓ | ✓ |
 
-    1. Google's page opens in your browser. Gmail's mail needs a Google app of your own (a free Google Cloud project, about fifteen minutes, once) or an app password; calendars need a Google app of your own too, in a copy of Sioul built without its own key.
+    1. Google's page opens in your browser. Gmail's mail needs a Google key of your own (a free Google Cloud project, about fifteen minutes, once) or an app password; calendars need a Google key of your own too, in a copy of Sioul built without its own key.
     2. Microsoft's page opens in your browser. Not yet tried with a real Microsoft account. In a copy of Sioul built without its own Microsoft application, an application of your own, registered once (the steps are in the form). A work or school address may need its organisation's approval, once ([Works with](compatibility.md#mail)).
     3. In the Gmail app on a phone.
     4. Bitwarden, read by Sioul itself. Bitwarden itself describes filling only in browsers and on phones.

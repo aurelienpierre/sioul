@@ -246,7 +246,7 @@ More in [what the research says](../dev/research.md), findings 55 to 60, and 86.
 **Finding duplicates is not Sioul's alone.** Google Contacts suggests merges under "Merge & fix". Apple Contacts looks for duplicates on the Mac, and on iPhone and iPad finds cards with the same first and last name. KAddressBook finds cards with the same name or nickname, or a shared e-mail address, and Proton Contacts offers to merge cards with the same name. What Sioul does its own way:
 
 - **It merges the cards themselves, on the server that keeps them**, your own or Google's, so that your phone and every other app then see one card. KAddressBook does too; GNOME Contacts and Fossify only show two cards as one, in their own window.
-- **It compares numbers by each country's numbering plan**, so that "04 65 71 12 34" and "+33 4 65 71 12 34" are one number, where GNOME Contacts compares their last seven digits.
+- **It compares numbers by their country's numbering plan**, for the 34 countries and territories it knows, so that "04 65 71 12 34" and "+33 4 65 71 12 34" are one number, where GNOME Contacts compares their last seven digits.
 - **It leaves out what many cards share**: a number, an e-mail address or a name on more than four cards makes no pair.
 - **It undoes each merge on its own, for thirty days**, here and on the server, where Google, and Apple on iCloud.com, can only put the whole address book back to an earlier moment, and KAddressBook, Proton and Nextcloud describe no undo.
 
@@ -262,7 +262,7 @@ As of October 2026, from each app's own documentation.
     | Takes "04 65 71 12 34" and "+33 4 65 71 12 34" as one number | ✓ | ?⁴ | ? | ? | partly⁵ | partly⁶ |
     | Undoes a merge later | ✓⁷ | partly⁸ | partly⁹ | ?¹⁰ | ✗ | —¹¹ |
     | Shows your contacts on a map | ✓ | partly¹² | partly¹² | ? | ✗¹³ | partly¹⁴ |
-    | Groups that follow you to your other devices | ✓ | partly¹⁵ | ✓ | ✓¹⁶ | partly¹⁷ | ✓ |
+    | Groups that follow you to your other devices | ✓, on CardDAV servers | partly¹⁵ | ✓ | ✓¹⁶ | partly¹⁷ | ✓ |
     | Blocks someone on every channel at once | ✓¹⁸ | partly¹⁹ | ✓²⁰ | partly²¹ | partly²¹ | partly²² |
     | Lets chosen people through at chosen times | ✓²³ | partly²⁴ | ✓ | partly²⁵ | ✗ | partly²⁶ |
     | Lists the tasks, events and notes tied to the person | ✓ | partly²⁷ | ? | partly²⁸ | ✗²⁹ | ✗ |
@@ -303,7 +303,7 @@ As of October 2026, from each app's own documentation.
     29. A button searches the contact's mail, another makes an event with them; the card lists nothing.
     30. The messages they sent you that Sioul proved are theirs, and those you tied to them; what you sent them, through the mail search.
     31. **Undo** for ten seconds after **Delete**; contacts deleted through a selection come back for thirty days (Contacts ⚙ ▸ Changes to many contacts); no bin.
-    32. vCard and CSV files are imported, those already here found by their identifier or their name and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer.
+    32. vCard and CSV files are imported, those already here found by their identifier, or by their name with the same e-mail address or number, and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer.
     33. Classic Outlook opens and saves single vCards; new Outlook and the web import and export CSV only.
     34. Sioul makes no birthday calendar; one your server keeps (Nextcloud keeps one) shows as any other calendar you can only read.
     35. In Fossify Calendar; Etar has none.

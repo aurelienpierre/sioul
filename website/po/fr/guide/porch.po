@@ -505,7 +505,9 @@ msgstr "Un courriel s’ouvre à droite. Avant son texte :"
 
 #. item
 #: docs/guide/porch.md:144
-msgid "**who sent it**, and how far that is verified: *verified*, *not verified*, or *forged*. Hovering over the shield beside it shows each check ([how a sender is checked](mail.md#how-a-sender-is-checked));"
+#, fuzzy
+#| msgid "**who sent it**, and how far that is verified: *verified*, *not verified*, or *forged*. Hovering over the shield beside it shows each check ([how a sender is checked](mail.md#how-a-sender-is-checked));"
+msgid "**who sent it**, and how far its origin is proven: the shield after the name ([how a sender is checked](mail.md#how-a-sender-is-checked));"
 msgstr "**qui l’a envoyé**, et à quel point c’est vérifié : *vérifié*, *non vérifié* ou *falsifié*. Survoler le bouclier à côté montre chaque vérification ([comment un expéditeur est vérifié](mail.md#how-a-sender-is-checked)) ;"
 
 #. item
@@ -1337,7 +1339,9 @@ msgstr "Ils permettent de bloquer ou de refuser un expéditeur une fois qu’on 
 
 #. item
 #: docs/guide/porch.md:334
-msgid "Sioul: any IMAP and SMTP server; Gmail with a Google app of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account."
+#, fuzzy
+#| msgid "Sioul: any IMAP and SMTP server; Gmail with a Google app of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account."
+msgid "Sioul: any IMAP and SMTP server; Gmail with a Google key of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account."
 msgstr "Sioul : tout serveur IMAP et SMTP ; Gmail avec une application Google à vous ou un mot de passe d’application ; Outlook.com, Hotmail et Microsoft 365 connectés sur la page de Microsoft, pas encore essayés avec un vrai compte Microsoft."
 
 #. item

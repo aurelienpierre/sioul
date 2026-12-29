@@ -80,8 +80,6 @@ At the end of the line, in English or French:
 
 What Sioul understood shows as small labels before you press Enter. A first word that says it plainly also gives the kind: "Call…" is a call. "Ask…" says nothing, since it could be a call or a message.
 
-A task of its own is made in its form, never in one line: a line would leave its list and what it is for unsaid.
-
 ## Nothing is overdue {#nothing-is-overdue}
 
 - A day to start that has passed says nothing: the task is simply free.
@@ -578,7 +576,7 @@ Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the
 | Tasks that wait for others | ✓ | ✗³ | ✗ | ✗ | ✗⁴ |
 | A day to start, apart from the date asked | ✓ | ✗⁵ | partly⁶ | ✗ | ✓ |
 | Plans your day by itself | ✓ | ✗ | partly⁷ | ✗ | ✗ |
-| A task in one typed line | partly (its steps, and the command line) | ✓ | ✓ | partly⁸ | partly⁹ |
+| A task in one typed line | ✓ | ✓ | ✓ | partly⁸ | partly⁹ |
 | Board and timeline views | ✓ | partly¹⁰ | ✓¹¹ | ✗ | ✗ |
 | A focus timer | ✓ | ✗¹² | ✓ | ✗ | partly¹³ |
 | Nothing counted against you: no red overdue, no points | ✓ | ✗¹⁴ | ✗¹⁵ | ? | ✗¹⁶ |
@@ -674,7 +672,7 @@ Things 3 has checklists inside a to-do, and headings inside a project. Apple Rem
 22. A task timer, a focus mode and a Pomodoro view; no step-by-step routines.
 23. Google, Outlook or iCloud calendars, no CalDAV; your data in the company's cloud; a proprietary service.
 
-Others do more in places: reminders at a place, sharing and assigning (Todoist, TickTick, Microsoft To Do); tasks encrypted end to end on their way between devices (Tasks.org with EteSync, OmniFocus); Reclaim.ai's protected lunch and travel time in shared calendars; Sunsama's workload limit in hours; Tiimo's visual timers on every step; apps on every platform and many integrations (Todoist). Sioul also warns once when a date asked will not hold, as Motion and Reclaim 2.0 do: the row on red and counting is about colour and counting, not about that warning.
+Others do more in places: reminders at a place (Todoist, TickTick, Tasks.org); tasks encrypted end to end on their way between devices (Tasks.org with EteSync, OmniFocus); Reclaim.ai's protected lunch and travel time in shared calendars; Sunsama's workload limit in hours; Tiimo's visual timers on every step; apps on every platform and many integrations (Todoist). Sioul also warns once when a date asked will not hold, as Motion and Reclaim 2.0 do: the row on red and counting is about colour and counting, not about that warning.
 
 ??? info "Sources"
     Read on 8 October 2026, but for the steps' sources, marked.

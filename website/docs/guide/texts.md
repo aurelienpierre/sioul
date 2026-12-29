@@ -115,7 +115,7 @@ A chat app's message that your phone passes on (Signal, WhatsApp, Telegram…) h
 
 ## Compared with other apps {#compared-with-other-apps}
 
-KDE Connect, and GSConnect on GNOME, carries texts at once over a direct link on your home network, and not beyond it; when the phone sends a text, nothing comes back to say so. Sioul's sharing is slower, from about half a minute to a few minutes, reaches wherever both devices reach your folder's server, and says what became of each text. Microsoft's Phone Link shows the last 30 days and lets nothing be deleted from the computer; Google Messages for web relays through the phone, one computer at a time; Sioul's computers keep every text, sealed, as an archive. Pushbullet sealed texts with a password typed on each device, as Sioul's sharing does with your passphrase.
+KDE Connect, and GSConnect on GNOME, carries texts at once over a direct link on your home network, and not beyond it; when the phone sends a text, nothing comes back to say so. Sioul's sharing is slower, from about half a minute to a few minutes by its rhythms (not measured), reaches wherever both devices reach your folder's server, and says what became of each text. Microsoft's Phone Link shows the last 30 days and lets nothing be deleted from the computer; Google Messages for web relays through the phone, one computer at a time; Sioul's computers keep every text, sealed, as an archive. Pushbullet sealed texts with a password typed on each device, as Sioul's sharing does with your passphrase.
 
 As of October 2026, from each app's own documentation and code ([the research](../dev/research/sms.md), §1.5 and §5.5).
 

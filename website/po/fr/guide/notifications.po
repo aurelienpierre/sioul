@@ -1037,7 +1037,9 @@ msgstr "iOS : les messages directs et les notifications urgentes d’une appli
 
 #. item
 #: docs/guide/notifications.md:305
-msgid "Sioul: in its quiet window, for the automatons' notifications and what you let through; a person's comes back ringing, on purpose."
+#, fuzzy
+#| msgid "Sioul: in its quiet window, for the automatons' notifications and what you let through; a person's comes back ringing, on purpose."
+msgid "Sioul: in its quiet window, for the automatons' notifications, what you let through and a person's message that waited; Sioul then says once, with a sound, that messages waited."
 msgstr "Sioul : dans sa fenêtre silencieuse, pour les notifications des automates et ce que vous laissez passer ; celle d’une personne revient en sonnant, exprès."
 
 #. item

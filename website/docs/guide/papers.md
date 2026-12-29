@@ -17,7 +17,7 @@ What is about you goes here; knowledge about the world (a public list, a norm's 
 - An attachment becomes a paper only after your antivirus checked it (Android has none Sioul can call: there it is kept unchecked, and Sioul says so), and a program never does.
 - Between your devices, the papers' and letters' files travel by their folder's own sync, or through Sioul's sharing once you switch **Papers** on: each file sealed apart, so that the folder and its server see neither names nor contents. Their lists travel sealed in the part **Projects and money** ([Sharing](sharing.md)).
 - The tasks made from a letter or a renewal go to your task list: if that list is on your calendar server, their titles are there too. Choose a list kept on this device if you would rather not.
-- An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, what it is, the amount, the date asked) and what each paper is, with its dates; it never opens a scan or a paper's file. A letter's whole text and a paper's file name reach it only while they are still in your notes folder (before Sioul's lists move, or until you take the old files out), the text with codes and account numbers masked. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do.
+- An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, what it is, the amount, the date asked) and what each paper is, with its dates and where its file is; it never opens a scan or a paper's file. A letter's whole text reaches it only while it is still in your notes folder (before Sioul's lists move, or until you take the old files out), with codes and account numbers masked. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do.
 
 ## Papers {#papers}
 
@@ -253,7 +253,7 @@ As of October 2026, from each app's own documentation.
 13. Your phone's scanner app can save into the scans' folder, which Sioul reads.
 14. "Mobile devices are supported", with scanning tools of your choice.
 15. An Android app uploads files.
-16. Notes are searched by title, folder and tags.
+16. Papers are found by name and person, and notes by the words inside them; no search reads the text of papers or letters.
 17. **For** says whom each paper is for among your people; sharing is between your own devices only.
 18. Sharing by link or e-mail.
 19. Tasks can be assigned to others.
@@ -303,6 +303,6 @@ Others do more in places: all five search the text of every document, Adobe Scan
 
 **Whom a paper is for.** Each person a paper is for is a tie in Sioul's own `links.toml` (`sioul:paper/<id>` to `sioul:person/<id>`), and the paper's `holder` keeps their names, joined by ", ", which an older Sioul shows; a paper with neither is yours. A name written by an older Sioul is matched to a person by name, case and accents aside ([Your people](contacts.md#household)).
 
-**An AI agent.** Its `letters` tool gives what was read of each letter, never its text. Its `read_note` tool reads the notes folder alone: text notes only (`.md`, `.txt`), masked; a PDF or a picture is named, never read; `sioul-papers.toml` is not a note. So a letter's text (`letters/<id>.txt`) and a paper's file name (`papers/…`) are within its reach only while they are in the notes folder. Its `papers` tool gives no file, and leaves out, and counts, the papers of a person not opened to agents and every health paper of anyone but you.
+**An AI agent.** Its `letters` tool gives what was read of each letter, never its text. Its `read_note` tool reads the notes folder alone: text notes only (`.md`, `.txt`), masked; a PDF or a picture is named, never read; `sioul-papers.toml` is not a note. So a letter's text (`letters/<id>.txt`) is within its reach only while it is in the notes folder. Its `papers` tool says where each paper's file is and opens none, and leaves out, and counts, the papers of a person not opened to agents and every health paper of anyone but you.
 
-**What is not built.** Searching inside every letter from the window (notes are searched by title, path and tags); reading scans on Android, which has no text-recognition programs; a check that a letter is genuine.
+**What is not built.** Searching inside every letter from the window (papers are found by name and person, and notes by the words inside them); reading scans on Android, which has no text-recognition programs; a check that a letter is genuine.

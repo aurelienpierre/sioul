@@ -302,7 +302,7 @@ As of November 2026, from Apple's and Google's own pages, and for Android itself
 3. Focus mode (Digital Wellbeing): "When Focus mode is on, you can't use these apps and won't get notifications from them", until you end it; whether they come later is not said.
 4. One notification at a time, for a time you choose.
 5. iOS: an app's direct messages and time-sensitive notifications may be set to come at once, past the summary (third-party guides; Apple's pages read do not say it); who wrote is not looked at.
-6. Sioul: in its quiet window, for the automatons' notifications and what you let through; a person's comes back ringing, on purpose.
+6. Sioul: in its quiet window, for the automatons' notifications, what you let through and a person's message that waited; Sioul then says once, with a sound, that messages waited.
 7. From Android 13 QPR1 on, and on Android 10, a snoozed notification rings again when it comes back; on 11 to 13.0 it comes back silent.
 8. Sioul: linked to your computer, the apps it gathers make no sound at all; a held chat's sound starts as it arrives and is cut as Sioul holds it, since its channel keeps its sound for the people let through.
 
