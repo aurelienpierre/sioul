@@ -164,6 +164,11 @@ order = ["order confirmed", "order confirmation", "thank you for your order", "t
 bill = ["your invoice", "new invoice", "invoice", "your bill"]
 # Words of a bill that say money is still due: under a subject naming an order, the bill stays one to pay.
 bill_due = ["amount due", "payment due", "balance due"]
+# Money asked of you, in a subject: never money received, whatever the requester's name in it says.
+requested = [
+    "money request", "payment request", "request for payment", "sent you a request", "sent you a money request",
+    "sent you an invoice", "requested money", "requested a payment", "is requesting",
+]
 # The label above who was paid, in a receipt.
 to = ["payment to", "paid to", "merchant", "seller"]
 # The label above who paid, in a receipt.

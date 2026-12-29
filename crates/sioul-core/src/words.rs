@@ -235,6 +235,11 @@ pub struct Payments {
     /// stays a bill to pay when one of them is there, never that order's
     /// invoice (`payments::kind_of`).
     pub bill_due: Vec<String>,
+    /// Money asked of you, said in a subject ("vous a envoyé une demande de
+    /// paiement", "sent you a money request", "sent you an invoice"): such a
+    /// subject never says money was received, whatever the requester's name
+    /// in it says (`payments::received_in_subject`).
+    pub requested: Vec<String>,
     /// The label above who was paid, in a receipt.
     pub to: Vec<String>,
     /// The label above who paid, in a receipt.

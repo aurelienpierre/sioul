@@ -295,9 +295,16 @@ fn kind_in(words: &Words, folded: &Indexed) -> Option<PaymentKind> {
 /// over the subject alone: a refund or a payment made named there wins, as
 /// `kind_of` reads it). A payment service's money request carries « paiement
 /// reçu » and a transaction number in its text while nothing was received:
-/// the subject alone tells it apart (review of the money R-MONEY-2).
+/// the subject alone tells it apart (review of the money R-MONEY-2). A
+/// subject that says money is asked (`Payments::requested`: « vous a envoyé
+/// une demande de paiement », "sent you a money request") is never money
+/// received, whatever the requester's name, which they choose, says
+/// (« Paiement reçu 500 EUR vous a envoyé une demande de paiement »,
+/// review R103e-10).
 pub fn received_in_subject(words: &Words, subject: &str) -> bool {
-    kind_in(words, &Indexed::new(fold(subject))) == Some(PaymentKind::Received)
+    let folded = fold(subject);
+    let asked = words.payments.requested.iter().any(|w| find_word(&folded, w, 0).is_some());
+    !asked && kind_in(words, &Indexed::new(folded)) == Some(PaymentKind::Received)
 }
 
 /// Whether a message's subject is your bank saying it took your transfer in
@@ -520,6 +527,10 @@ mod tests {
             assert!(received_in_subject(&words, subject), "{subject}");
         }
         for subject in ["Client Exemple vous a envoyé une demande de paiement", "Votre reçu", "Remboursement : paiement reçu annulé", ""] {
+            assert!(!received_in_subject(&words, subject), "{subject}");
+        }
+        // The requester's name is theirs to choose: a request stays a request (R103e-10).
+        for subject in ["Paiement reçu 500 EUR vous a envoyé une demande de paiement", "Paiement reçu vous demande 20,00 €", "Payment received 500 EUR sent you a money request", "Payment received: Zz Shop sent you an invoice"] {
             assert!(!received_in_subject(&words, subject), "{subject}");
         }
     }

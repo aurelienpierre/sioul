@@ -179,6 +179,8 @@ bill = [
 ]
 # Words of a bill that say money is still due: under a subject naming an order, the bill stays one to pay.
 bill_due = ["avis d'echeance", "montant a regler", "a regler avant", "a payer avant", "sera preleve", "prochain prelevement", "sera debite"]
+# Money asked of you, in a subject: never money received, whatever the requester's name in it says.
+requested = ["demande de paiement", "demande d'argent", "vous a envoye une demande", "vous a envoye une facture", "vous demande"]
 # The label above who was paid, in a receipt.
 to = ["beneficiaire", "marchand", "vendeur"]
 # The label above who paid, in a receipt.
