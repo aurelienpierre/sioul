@@ -2427,6 +2427,7 @@ things-an-event = An event
 batch-selected = { $Count } selected
 batch-changed = { $Count } changed.
 batch-deleted = { $Count } deleted.
+batch-changed-since = One of them changed meanwhile, on another device or by hand: nothing was written, and the lists show them as they are now.
 batch-left-title = Left as they were:
 batch-left-line = “{ $title }”: { $why }
 batch-left-meeting = a meeting with others: change it from its card, which tells its guests.

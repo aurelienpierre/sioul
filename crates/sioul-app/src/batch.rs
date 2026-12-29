@@ -121,6 +121,16 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
     }
     let files = match written.write() {
         Ok(files) => files,
+        // One of them written since it was read (a sync, the phone, a tick): nothing written,
+        // the lists read again so that a second press starts from what is there (review 101 R101-9).
+        Err(error) if error == sioul_core::composed::CHANGED_SINCE => {
+            if let Ok(mut cache) = shared.loaded.lock() {
+                *cache = None;
+            }
+            crate::work::show_work(qt, shared);
+            pim::show_pim(qt, shared);
+            return Answer { said: String::new(), left, error: tr().text("batch-changed-since", None) };
+        }
         Err(error) => return Answer { said: String::new(), left, error },
     };
     // Done or dropped: their blocks not begun go, as one task's do (`blocks`).
@@ -266,11 +276,15 @@ fn planned(shared: &Shared, things: &[Thing], asked: &Asked) -> Planned {
     Planned { written, removed, left, count, changed }
 }
 
+/// One thing's change added to the act's, the texts it was made from
+/// included: without `based`, `Change::write` would never see a file written
+/// since it was read.
 fn merge(into: &mut Written, change: Written) {
     into.written.extend(change.written);
     into.moved.extend(change.moved);
     into.made.extend(change.made);
     into.gone.extend(change.gone);
+    into.based.extend(change.based);
 }
 
 /// The calendar a file is in.
@@ -338,10 +352,13 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
                     *there = sioul_core::supplies::kept_on_move(&text, task, list, stocks, now)?;
                 }
             }
+            // Made from the task's text read here: a write since refuses the act (R101-9).
+            moved.based.push((path.clone(), before.clone()));
             return Ok(Some(moved));
         }
     }
     if text != before {
+        change.based.push((path.clone(), before));
         change.written.push((path, text));
         return Ok(Some(change));
     }
@@ -423,11 +440,13 @@ fn event_change(path: &Path, before: &str, asked: &Asked, zone: &jiff::tz::TimeZ
         let Some(target) = vdir::collections(Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == *list) else { return Err("batch-left-no-events-there".into()) };
         if path.parent() != Some(target.dir.as_path()) {
             let name = path.file_name().map(PathBuf::from).unwrap_or_else(|| PathBuf::from(format!("{}.ics", vdir::new_name())));
+            change.based.push((path.to_path_buf(), before.to_string()));
             change.moved.push((path.to_path_buf(), target.dir.join(name), text));
             return Ok(Some(change));
         }
     }
     if text != before {
+        change.based.push((path.to_path_buf(), before.to_string()));
         change.written.push((path.to_path_buf(), text));
         return Ok(Some(change));
     }
@@ -501,6 +520,46 @@ mod tests {
         planned(&shared, &[thing("task", &form, "batch-form")], &Asked { area: Some(sioul_core::thingsearch::NONE.into()), ..Asked::default() }).written.write().unwrap();
         assert_eq!(sioul_core::tasks::task_of_text(&std::fs::read_to_string(&form).unwrap(), &zone).unwrap().area, "");
         let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// A task written between the batch's read and its write (a sync, the
+    /// phone, a tick): nothing is written, the other write kept; the merge
+    /// carries every text the act was made from, so two tasks guard both
+    /// (review 101 R101-9).
+    #[test]
+    fn a_batch_never_writes_over_a_change_made_since_it_read() {
+        sioul_core::config::stand_ins_only();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "batch-since-list", None, &["VTODO"]).unwrap();
+        let task = |uid: &str, summary: &str| {
+            let path = list.dir.join(format!("{uid}.ics"));
+            vdir::write_item(&path, &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20991020T100000Z\r\nSUMMARY:{summary}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")).unwrap();
+            path
+        };
+        let form = task("batch-since-form", "Fill the form");
+        let call = task("batch-since-call", "Call the bank");
+        let shared = Shared::default();
+        let thing = |path: &Path, uid: &str| Thing { thing: "task".into(), key: path.display().to_string(), uid: uid.into() };
+        let plan = planned(&shared, &[thing(&form, "batch-since-form"), thing(&call, "batch-since-call")], &Asked { project: Some("home".into()), ..Asked::default() });
+        assert_eq!(plan.count, 2);
+        assert_eq!(plan.written.based.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>(), [form.clone(), call.clone()], "both texts carried by the merge");
+        // Another device's change lands before the write.
+        let theirs = std::fs::read_to_string(&call).unwrap().replace("Call the bank", "Call the bank at nine");
+        vdir::write_item(&call, &theirs).unwrap();
+        let theirs = std::fs::read_to_string(&call).unwrap();
+        let form_before = std::fs::read_to_string(&form).unwrap();
+        assert_eq!(plan.written.write().err().as_deref(), Some(sioul_core::composed::CHANGED_SINCE));
+        assert_eq!(std::fs::read_to_string(&call).unwrap(), theirs, "the other write kept");
+        assert_eq!(std::fs::read_to_string(&form).unwrap(), form_before, "nothing written, not even the task nobody touched");
+        // Read again, the act goes through.
+        if let Ok(mut cache) = shared.loaded.lock() {
+            *cache = None;
+        }
+        let plan = planned(&shared, &[thing(&form, "batch-since-form"), thing(&call, "batch-since-call")], &Asked { project: Some("home".into()), ..Asked::default() });
+        plan.written.write().unwrap();
+        let zone = sioul_core::zone::current();
+        let call_now = sioul_core::tasks::task_of_text(&std::fs::read_to_string(&call).unwrap(), &zone).unwrap();
+        assert_eq!((call_now.title.as_str(), call_now.projects.clone()), ("Call the bank at nine", vec!["home".to_string()]));
         let _ = std::fs::remove_dir_all(&list.dir);
     }
 

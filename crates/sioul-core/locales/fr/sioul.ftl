@@ -2456,6 +2456,7 @@ batch-deleted = { $Count } { $n ->
         [one] supprimé
        *[other] supprimés
     }.
+batch-changed-since = L’un d’eux a changé entre-temps, sur un autre appareil ou à la main : rien n’a été écrit, et les listes les montrent tels qu’ils sont maintenant.
 batch-left-title = Laissés tels quels :
 batch-left-line = « { $title } » : { $why }
 batch-left-meeting = une réunion avec d’autres : changez-la depuis sa fiche, qui prévient ses invités.
