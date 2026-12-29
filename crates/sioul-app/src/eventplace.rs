@@ -107,29 +107,6 @@ pub(crate) fn first_time(which: &str) -> bool {
     true
 }
 
-/// Whether this system has an app for `geo:` links (RFC 5870), as it says
-/// now (no longer asked by `Directions.qml`, which opens a page on a computer
-/// and tries the link on Android, 15eb): Linux by `xdg-mime query default x-scheme-handler/geo`; Windows by
-/// the `geo` URL protocol's key (`HKEY_CLASSES_ROOT\geo`, "URL Protocol");
-/// macOS by LaunchServices (`NSWorkspace URLForApplicationToOpenURL:`, asked
-/// through `osascript`). Android tries the link itself, and an intent that
-/// resolves to nothing comes back false (`Qt.openUrlExternally`), so the
-/// window falls back then.
-pub(crate) fn geo_handler() -> bool {
-    if cfg!(target_os = "android") {
-        return true;
-    }
-    let output = |program: &str, args: &[&str]| std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok();
-    if cfg!(target_os = "windows") {
-        return output("reg", &["query", r"HKEY_CLASSES_ROOT\geo", "/v", "URL Protocol"]).is_some_and(|o| o.status.success());
-    }
-    if cfg!(target_os = "macos") {
-        let script = "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString('geo:0,0')) ? 'yes' : 'no'";
-        return output("osascript", &["-l", "JavaScript", "-e", script]).is_some_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes");
-    }
-    output("xdg-mime", &["query", "default", "x-scheme-handler/geo"]).is_some_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty())
-}
-
 /// The service your addresses are suggested from (`suggest::Service::for_region`):
 /// the Base Adresse Nationale when your region is France, else Photon.
 pub(crate) fn service() -> sioul_sync::suggest::Service {

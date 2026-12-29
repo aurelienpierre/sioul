@@ -2248,10 +2248,6 @@ pub mod qobject {
         #[qinvokable]
         fn locate_place(self: Pin<&mut Sioul>, location: &QString) -> QString;
 
-        /// Whether this system has an app for `geo:` links (`eventplace::geo_handler`).
-        #[qinvokable]
-        fn geo_handler(self: &Sioul) -> bool;
-
         /// Addresses suggested for `typed` (`eventplace::suggest`): `addresses_suggested`;
         /// `agenda` ("account/id"): its person's places come after yours (a child's school).
         #[qinvokable]
@@ -11471,10 +11467,6 @@ impl qobject::Sioul {
 
     fn locate_place(self: Pin<&mut Self>, location: &QString) -> QString {
         QString::from(&crate::eventplace::locate(&self.qt_thread(), &location.to_string()))
-    }
-
-    fn geo_handler(&self) -> bool {
-        crate::eventplace::geo_handler()
     }
 
     fn suggest_addresses(self: Pin<&mut Self>, typed: &QString, agenda: &QString) {

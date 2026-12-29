@@ -218,7 +218,6 @@ Item {
         function suggestAddresses(typed, calendar) { mock.addressesSuggested(typed, JSON.stringify({ used: ["Rue Blanche"], found: [] })) }
         function eventPoint(geo, location) { return "{}" }
         function locatePlace(location) { return "" }
-        function geoHandler() { return false }
         function zoneOffset(seconds) { return 0 }
         function eventForm(key) {
             mock.calls.push("form " + key)

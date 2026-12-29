@@ -121,7 +121,6 @@ Item {
         // A task tied « Avant » a meal from its card (`set_task_meal`).
         function setTaskMeal(uid, key, on) { mock.calls.push({ what: "setTaskMeal", uid: uid, key: key, on: on }) }
         function locatePlace(location) { mock.calls.push({ what: "locatePlace", location: location }); return "" }
-        function geoHandler() { return false }
         function firstTime(which) {
             if (mock.saidOnce.indexOf(which) >= 0)
                 return false
