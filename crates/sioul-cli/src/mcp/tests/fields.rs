@@ -970,8 +970,11 @@ fn a_task_nearly_named_as_an_open_one_is_said() {
     assert!(text(&again).contains("same words") && text(&again).contains("Zz near, Répéter le solo, une heure"), "{}", text(&again));
     let other = call(&mut server, "add_task", json!({ "title": "Zz near, répéter le duo, une heure" }));
     assert_eq!(other["structuredContent"]["similar"], json!([]), "other words: {other}");
-    let done = call(&mut server, "add_task", json!({ "title": "Zz near, the old shelf", "status": "completed" }));
+    // `add_task` takes no status: a task made, then done.
+    let done = call(&mut server, "add_task", json!({ "title": "Zz near, the old shelf" }));
     assert_eq!(done["isError"], false, "{done}");
+    let completed = call(&mut server, "complete_task", json!({ "task": done["structuredContent"]["uid"] }));
+    assert_eq!(completed["isError"], false, "{completed}");
     let after_done = call(&mut server, "add_task", json!({ "title": "Zz near the old shelf" }));
     assert_eq!(after_done["structuredContent"]["similar"], json!([]), "a task done is not open: {after_done}");
     for answer in [&first, &again, &other, &done, &after_done] {
