@@ -870,6 +870,13 @@ pub(crate) fn guests_taken_over(path: &Path, was: &str, marked: &str) -> Result<
     crate::organized::leave_to_you(path, was, marked)
 }
 
+/// A meeting you organize deleted in two steps (`organized::delete`), its
+/// guests told, taken out for the window's sending thread
+/// (`outbox::check_served`), only over the text it read.
+pub(crate) fn told_meeting_removed(path: &Path, was: &str) -> Result<(), String> {
+    crate::organized::remove_told(path, was)
+}
+
 /// What a meeting you organize says of its invitation on its card (`outbox::card_line`), as JSON.
 pub(crate) fn invitation_line(key: &str) -> String {
     ours(key).map(|path| json(&crate::outbox::card_line(&path))).unwrap_or_else(|| json(&serde_json::json!({ "line": "", "act": "" })))
@@ -1975,7 +1982,8 @@ pub(crate) fn deleted_with_legs(shared: &Shared, path: &Path) -> Result<(crate::
 /// 1e8551e, F14), and its legs. What the line says (`organized::undelete`),
 /// none when it is too late.
 pub(crate) fn undeleted_with_legs(written: &crate::organized::Written, legs: &[sioul_core::agentwrites::FileChange]) -> Option<String> {
-    if !legs.iter().all(|f| crate::files::read_to_string(&f.path).ok() == f.after) || written.file.as_ref().is_some_and(|f| f.path.present()) {
+    // A meeting deleted in two steps is still there, Cancelled, until its guests are told (`organized::delete`).
+    if !legs.iter().all(|f| crate::files::read_to_string(&f.path).ok() == f.after) || written.file.as_ref().is_some_and(|f| f.after.is_none() && f.path.present()) {
         return None;
     }
     let said = crate::organized::undelete(written)?;

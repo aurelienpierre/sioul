@@ -165,6 +165,17 @@ pub(crate) fn leave_to_you(path: &Path, was: &str, marked: &str) -> Result<(), S
     vdir::write_organized(path, marked)
 }
 
+/// A deletion's second step (`delete` in two steps, `outbox::remove_once_told`):
+/// the meeting, written Cancelled by your Delete and each guest told, taken
+/// out through the door, for the window's sending thread, only over the text
+/// it read.
+pub(crate) fn remove_told(path: &Path, was: &str) -> Result<(), String> {
+    if crate::files::read_to_string(path).ok().as_deref() != Some(was) {
+        return Err(tr().text("undo-too-late", None));
+    }
+    vdir::remove_organized(path)
+}
+
 /// The guests the form gives, as written: addresses trimmed, each once,
 /// never the organizer's own (`organizer`, the address `organizer_address`
 /// gives), only what reads as an address. Your other addresses stay
@@ -898,6 +909,16 @@ pub(crate) fn deletion_asked(before: &str, calendar: &Collection) -> Result<Stri
 /// through the door; its server sends its own to the guests it tells. Refused
 /// while nobody knows yet whether its server tells those not left to you
 /// (`Teller::Unknown`). What Undo needs to put it back.
+///
+/// A meeting whose server tells some guests, not cancelled yet, is deleted
+/// in two steps, so that its server's word on each is read back (a deleted
+/// file's `SCHEDULE-STATUS` can no longer be read): written Cancelled as its
+/// status's change does (`status_plan`, the guests your drafts tell getting
+/// their cancellation), then taken out by the window's sending thread once
+/// each guest it tells has a word or was taken over and nothing of it waits
+/// to leave (`outbox::remove_once_told`, `remove_told`). Undo before that
+/// puts its status back (`undelete`). One whose status change is refused (a
+/// guest marked two ways) is taken out at once, as before.
 pub(crate) fn delete(path: &Path) -> Result<Written, String> {
     let before = crate::files::read_to_string(path).map_err(|_| tr().text("agenda-gone", None))?;
     let calendar = crate::pim::collection_of(path).ok_or_else(|| tr().text("agenda-gone", None))?;
@@ -906,6 +927,14 @@ pub(crate) fn delete(path: &Path) -> Result<Written, String> {
         return Err(tr().text("event-delete-with-others", None));
     }
     let (served, drafted) = told_of_deletion(&before, &calendar)?;
+    if !served.is_empty()
+        && agenda::status_of(&before) != "cancelled"
+        && let Ok(Some(plan)) = status_plan(path, &before, "cancelled", &calendar)
+    {
+        let written = write(&plan)?;
+        crate::outbox::remove_once_told(path, &plan.text);
+        return Ok(written);
+    }
     let organizer = organizer::organizer_of(&before).map(|o| o.address).unwrap_or_default();
     let cancelled = if drafted.is_empty() {
         None
@@ -946,7 +975,22 @@ pub(crate) fn delete(path: &Path) -> Result<Written, String> {
 /// the cancellation (`organizer::after_cancel`), which guests' programs take
 /// as a later version.
 pub(crate) fn undelete(written: &Written) -> Option<String> {
-    let Some(FileChange { path, before: Some(before), .. }) = &written.file else { return None };
+    let Some(FileChange { path, before: Some(before), after }) = &written.file else { return None };
+    // Deleted in two steps, still there, Cancelled (`delete`): its status put back as a status's
+    // Undo does (`put_back`), and its second step called off.
+    if after.is_some() {
+        let sent = written.drafts.iter().any(|id| Draft::by_id(id).is_none());
+        put_back(written).ok()?;
+        crate::outbox::keep_meeting(path);
+        let mut said = Vec::new();
+        if sent {
+            said.push(tr().text("invite-undeleted-draft", None));
+        }
+        if !written.served.is_empty() {
+            said.push(tr().text("invite-undeleted-server", None));
+        }
+        return Some(said.join(" "));
+    }
     if path.present() {
         return None;
     }
@@ -2112,6 +2156,63 @@ mod tests {
         let now_text = std::fs::read_to_string(&path).unwrap();
         assert!(leave_to_you(&path, &theirs, &now_text.replace("SUMMARY:Planning", "SUMMARY:Other")).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), now_text);
+        gone_served(&calendar, &state);
+    }
+
+    /// A meeting whose server tells its guests, deleted: in two steps, so
+    /// that its server's word on each is read back (a deleted file's can no
+    /// longer be read). Written Cancelled first, the file kept; once its
+    /// server's copy says Anne was told (1.1) and Bob not (5.0), Bob is taken
+    /// over and gets Sioul's CANCEL once the mark holds; only then is the file
+    /// taken out. Undone before that, its status comes back and nothing takes
+    /// it out.
+    #[test]
+    fn a_deleted_meeting_s_guests_are_known_told() {
+        let here = Here::new("told-gone", "camille.gone@example.org");
+        let (calendar, state) = served(&here, "told-gone-cal", "camille.gone@example.org");
+        let guests = [anne()[0].clone(), Guest { address: "bob@example.net".into(), name: "Bob".into() }];
+        let both_told = |file: &str, uid: &str| {
+            let path = calendar.dir.join(file);
+            let text = planning(uid, "");
+            vdir::write_item(&path, &text).unwrap();
+            write(&plan(&path, Some(&text), &text, Some(&guests), &calendar).unwrap()).unwrap();
+            let invited = with_statuses(&std::fs::read_to_string(&path).unwrap(), &[("anne@example.net", "1.1"), ("bob@example.net", "1.1")]);
+            vdir::store_item(&path, &invited).unwrap();
+            agreed(&calendar, &path, &invited);
+            path
+        };
+        let path = both_told("gone.ics", "told-gone-1");
+        let now = sioul_core::zone::now().timestamp().as_second();
+        assert!(pass("told-gone-1", now + 60, None).0.is_empty(), "both told of the invitation");
+        // Deleted: written Cancelled, kept until its server's word on each guest is read.
+        let gone = delete(&path).unwrap();
+        assert!(gone.drafts.is_empty() && gone.served.len() == 2, "{gone:?}");
+        let cancelled = std::fs::read_to_string(&path).expect("kept until its guests are known told");
+        assert_eq!(agenda::status_of(&cancelled), "cancelled");
+        assert!(pass("told-gone-1", now + 120, None).0.is_empty() && path.exists(), "not on its server yet");
+        // Its server's copy: Anne told (1.1), Bob not (5.0): Bob taken over, the file still there.
+        let theirs = with_statuses(&cancelled, &[("anne@example.net", "1.1"), ("bob@example.net", "5.0")]);
+        vdir::store_item(&path, &theirs).unwrap();
+        agreed(&calendar, &path, &theirs);
+        assert_eq!(pass("told-gone-1", now + 180, None).0, [say("invite-taken-over", &[("who", "Bob".into())])]);
+        assert!(path.exists(), "Bob's cancellation not sent yet");
+        // The mark on its server: Bob's CANCEL leaves; at the next pass, nothing left to tell, the file goes.
+        let marked = std::fs::read_to_string(&path).unwrap();
+        agreed(&calendar, &path, &marked);
+        let (_, sent) = pass("told-gone-1", now + 240, None);
+        assert!(sent.len() == 1 && sent[0].to[0].contains("bob@example.net") && sent[0].calendar.as_deref().is_some_and(|ics| ics.contains("METHOD:CANCEL")), "{sent:?}");
+        assert!(path.exists(), "taken out once nothing of it waits in the outbox");
+        pass("told-gone-1", now + 300, None);
+        assert!(!path.exists(), "every guest told: taken out");
+        // Undone before its server's word is read: its status back, never taken out by itself.
+        let other = both_told("kept.ics", "told-kept-1");
+        let gone = delete(&other).unwrap();
+        assert_eq!(undelete(&gone).as_deref(), Some(tr().text("invite-undeleted-server", None).as_str()));
+        let back = std::fs::read_to_string(&other).unwrap();
+        assert_ne!(agenda::status_of(&back), "cancelled");
+        agreed(&calendar, &other, &back);
+        pass("told-kept-1", now + 600, None);
+        assert!(other.exists(), "undone: never taken out");
         gone_served(&calendar, &state);
     }
 
