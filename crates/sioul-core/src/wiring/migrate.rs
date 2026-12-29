@@ -5,19 +5,26 @@
 //! settings into rules"; the design's phase 4 brought forward): what the
 //! readers show (`readers`) becomes rules the engine runs, each doing exactly
 //! what its setting did, and the rules an older Sioul saved are brought to
-//! this one's shape. Nothing converts by itself: `plan` says what each
-//! setting becomes and what stays where it is and why (`sioul rules migrate
-//! --dry-run`, the Rules page ▸ "See what changes"); `apply` does it as one
-//! change of the list, which `undo` takes back whole.
+//! this one's shape. `plan` says what each setting becomes and what stays
+//! where it is and why (`sioul rules migrate --dry-run`, the Rules page ▸
+//! "See what changes"); `apply` does it as one change of the list, which
+//! `undo` takes back whole. Three kinds fold by themselves, each once every
+//! device that shares your rules runs the phase that reads them as rules:
+//! projects' routes and their tasks (phase 2, `fold_routes_here`), mail's
+//! filters (phase 7, `fold_here`) and the budgets' mail rules (phase 10,
+//! `fold_mail_rules`); each fold is said once, with its own Undo.
 //!
 //! One converter per older format:
 //! - **a project's route** ("tie it to this project"): a rule of the same
 //!   conditions and action; the tie is the one the route writes, found when
-//!   it is there, so that route and rule tie once;
+//!   it is there, so that route and rule tie once; folded by itself once
+//!   every device runs phase 2, which retires a converted route
+//!   (`fold_routes_here`; its Undo, `unfold_routes_here`, keeps them routes,
+//!   `projects::Route::stays`);
 //! - **a route's task** ("make a task from its model"): a rule naming the
 //!   project's model, whose task keeps the route's identifier
 //!   (`routetasks::uid`), so that the route on a device that still runs it
-//!   and the rule here make one task;
+//!   and the rule here make one task; folded with its route;
 //! - **a topic's sender rule**: "Always this topic" becomes "give it this
 //!   topic"; "Never this topic" stays (an action of phase 4);
 //! - **Mail's filters** stay, in their order, run at each fetch by the
@@ -277,6 +284,124 @@ pub fn undo_here(config: &crate::config::Config, applied: &Applied) -> Result<()
         crate::projects::take_route_ids(&file, &applied.ids)?;
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------- projects' routes, folded (phase 2)
+
+/// The project and the route a converted rule names (`Rule::origin`:
+/// `project/<project>/route/<id>`, or its task's, `…/task`).
+fn route_of(origin: &str) -> Option<(String, String)> {
+    match origin.split('/').collect::<Vec<_>>().as_slice() {
+        ["project", project, "route", id] | ["project", project, "route", id, "task"] if !id.is_empty() => Some(((*project).to_string(), (*id).to_string())),
+        _ => None,
+    }
+}
+
+/// The projects at `root` with the routes a fold takes: those that say
+/// something, are not retired by a rule of `rules` already, and are not kept
+/// routes by your word (`Route::stays`); none when no route is left to fold.
+fn routes_to_fold(root: &std::path::Path, rules: &Rules) -> Option<crate::projects::ProjectStore> {
+    let mut store = crate::projects::ProjectStore::load(root).ok()?;
+    store.retire_converted(rules);
+    for project in &mut store.projects {
+        project.routes.retain(|route| !route.retired && !route.stays && !crate::wiring::readers::when_of(route).conditions.is_empty());
+    }
+    store.projects.iter().any(|p| !p.routes.is_empty()).then_some(store)
+}
+
+/// Whether a route of this device's projects is left to fold
+/// (`fold_routes_here`): read before the sharing is asked.
+pub fn routes_left_here(config: &crate::config::Config) -> bool {
+    let (Some(places), Ok(rules)) = (config.places(), Rules::load(&crate::wiring::store::path())) else { return false };
+    routes_to_fold(&places.records, &rules).is_some()
+}
+
+/// The fold of projects' routes and their tasks into the rules' list on this
+/// device (`fold_routes_at`), once every device that counts runs phase 2
+/// (`open`: the sharing's word; alone, open).
+pub fn fold_routes_here(config: &crate::config::Config, tr: &Translator, open: bool, now: i64) -> Result<Option<Applied>, String> {
+    let Some(places) = config.places() else { return Ok(None) };
+    fold_routes_at(&places.records, &crate::wiring::store::path(), &|store, rules| Names::load(config, Some(store), rules), tr, open, now)
+}
+
+/// The routes of the projects at `root` folded into the rules' list at
+/// `rules_path`, by themselves, as a person's conversion would make them
+/// (`plan`, `apply`): first an id for every route without one
+/// (`projects::give_route_ids`), then one rule per route and one per route
+/// that makes tasks, in one change of the list. A route already retired by a
+/// rule, or kept a route by your word (`Route::stays`), is left alone, and
+/// nothing else of the list is touched (no older rule of yours brought to
+/// this shape). Once folded, a route is retired here (its rule alone acts),
+/// and an older device still running it writes the same tie and the same
+/// task. None when there is nothing to fold or it is not time yet; what it
+/// did otherwise, for its Undo (`unfold_routes_at`).
+pub fn fold_routes_at(root: &std::path::Path, rules_path: &std::path::Path, names: &dyn Fn(&crate::projects::ProjectStore, &Rules) -> Names, tr: &Translator, open: bool, now: i64) -> Result<Option<Applied>, String> {
+    if !open {
+        return Ok(None);
+    }
+    let list = Rules::load(rules_path)?;
+    if list.read_only() {
+        return Ok(None);
+    }
+    let Some(store) = routes_to_fold(root, &list) else { return Ok(None) };
+    let file = store.file();
+    let ids = if crate::files::Probe::present(file.as_path()) { crate::projects::give_route_ids(&file)? } else { Vec::new() };
+    let Some(store) = routes_to_fold(root, &list) else { return Ok(None) };
+    let read = crate::wiring::readers::of_projects(&store);
+    let done = Rules::change(rules_path, |rules| {
+        let mut plan = plan(&read, rules, &names(&store, rules), tr);
+        // Only the routes: an older rule of yours is brought to this shape by your own conversion.
+        plan.updated.clear();
+        apply(rules, &plan, now)
+    })
+    .and_then(|r| r);
+    match done {
+        // Nothing to add (another device's rules came first): the ids given stay, as an edit gives them.
+        Ok(applied) if applied.added.is_empty() => Ok(None),
+        Ok(mut applied) => {
+            applied.ids = ids;
+            Ok(Some(applied))
+        }
+        Err(e) => {
+            // Nothing folded: the routes' ids taken off again, as they were.
+            let _ = crate::projects::take_route_ids(&file, &ids);
+            Err(e)
+        }
+    }
+}
+
+/// The routes' fold taken back on this device (`unfold_routes_at`).
+pub fn unfold_routes_here(config: &crate::config::Config, applied: &Applied) -> Result<(), String> {
+    let Some(places) = config.places() else { return Err("undo-too-late".into()) };
+    unfold_routes_at(&places.records, &crate::wiring::store::path(), applied)
+}
+
+/// A fold of routes taken back whole (the Undo of its line), only while
+/// every rule it added is as it wrote it or gone (one changed since:
+/// `undo-too-late`, nothing changes). The routes it folded are marked to
+/// stay routes first (`projects::keep_routes`), so that no fetch folds them
+/// again by itself; then its rules are taken out (`undo`), and the ids it
+/// gave taken off. The rules not taken out (changed meanwhile, a list of a
+/// newer format), the marks are taken off again and nothing has changed.
+pub fn unfold_routes_at(root: &std::path::Path, rules_path: &std::path::Path, applied: &Applied) -> Result<(), String> {
+    if applied.added.is_empty() {
+        return Err("undo-too-late".into());
+    }
+    // Read first, nothing written: a rule changed since refuses the whole Undo.
+    let rules = Rules::load(rules_path)?;
+    if applied.added.iter().any(|rule| rules.get(&rule.id).is_some_and(|now| !same(now, rule))) {
+        return Err("undo-too-late".into());
+    }
+    let file = crate::projects::file_in(root);
+    let mut routes: Vec<(String, String)> = applied.added.iter().filter_map(|rule| route_of(&rule.origin)).collect();
+    routes.sort();
+    routes.dedup();
+    crate::projects::keep_routes(&file, &routes, true)?;
+    if let Err(e) = Rules::change(rules_path, |rules| undo(rules, applied)).and_then(|r| r) {
+        let _ = crate::projects::keep_routes(&file, &routes, false);
+        return Err(e);
+    }
+    crate::projects::take_route_ids(&file, &applied.ids)
 }
 
 // ---------------------------------------------------------------- mail's filters, folded (phase 7)

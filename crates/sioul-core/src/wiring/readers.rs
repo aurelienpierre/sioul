@@ -49,7 +49,8 @@ pub struct Source {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub automatic: bool,
     /// A budget's mail rule kept in its file by your choice: its move into
-    /// the rules taken back (`budget::MailRule::stays`).
+    /// the rules taken back (`budget::MailRule::stays`); a project's route
+    /// kept a route the same way (`projects::Route::stays`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stays: bool,
 }
@@ -114,7 +115,7 @@ pub fn of_projects(store: &ProjectStore) -> Vec<ReadRule> {
                 continue;
             }
             let key = if route.id.is_empty() { at.to_string() } else { route.id.clone() };
-            let source = Source { kind: "project-route", edited: "project", project: project.id.clone(), route: route.id.clone(), ..Source::default() };
+            let source = Source { kind: "project-route", edited: "project", project: project.id.clone(), route: route.id.clone(), stays: route.stays, ..Source::default() };
             let tie = Then { kind: "message".into(), action: "tie-to-project".into(), with: with(&[("project", Param::Text(project.id.clone()))]) };
             out.push(ReadRule { rule: read(format!("read:project/{}/route/{key}", project.id), when.clone(), tie, true), source: source.clone(), runs: "rules-runs-route" });
             if let Some(model) = project.model(&route.makes) {

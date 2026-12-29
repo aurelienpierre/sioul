@@ -282,47 +282,6 @@ fn a_made_task_s_supplies_count_in_what_is_free_at_once() {
     let _ = std::fs::remove_dir_all(&shop.dir);
 }
 
-/// The mail already here: what the route takes as the Porch admits it, from
-/// the mail index, none it set aside; made once when asked, then none left;
-/// a route that needs the text, only among the messages tied to the project.
-#[test]
-fn the_mail_already_here_makes_tasks_once_when_asked() {
-    let shop = Shop::new("already", shop_route());
-    shop.store("Shop <shop@example.org>", GENUINE, "[New sale] Gift card 50 €", "2026-11-16");
-    shop.store("Shop <shop@example.org>", FORGED, "[New sale] Gift card 20 €", "2026-11-17");
-    shop.store("Shop <shop@example.org>", GENUINE, "[New sale] Gift card 30 €", "2026-11-18");
-    shop.store("Shop <shop@example.org>", GENUINE, "Weekly news", "2026-11-18");
-    let mut index = MailIndex::default();
-    for path in std::fs::read_dir(shop.mail.join("cur")).unwrap().map(|e| e.unwrap().path()) {
-        let card = maildir::read_one(&path).unwrap();
-        index.insert(card.message_id.as_deref().unwrap(), MailRef { path: path.clone(), subject: card.subject.clone(), from: String::new(), address: card.from_address.clone().unwrap_or_default().to_lowercase(), date: card.date.unwrap_or(0), refs: Vec::new() });
-    }
-    let workdays = Workdays::new(&[], DaysOff::default());
-    let list = shop.list.clone();
-    let lists = move |_: &Model| Some(list.clone());
-    let zone = jiff::tz::TimeZone::UTC;
-    let now = "2026-11-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
-    let nobody = |_: &str| false;
-    let ties = LocalLinks::default();
-    let making = Making { config: &shop.config, own: &[], lists: &lists, workdays: &workdays, known: &nobody, ties: &ties, zone: &zone, now: &now };
-    let here = already_here(&shop.gate, &shop.store, "gift-cards", "r1", &index, &making);
-    assert_eq!(here.iter().map(|c| c.subject.as_str()).collect::<Vec<_>>(), ["[New sale] Gift card 50 €", "[New sale] Gift card 30 €"]);
-    let done = for_already_here(&here, &shop.store, "gift-cards", "r1", &making, &shop.dir.join("links.toml"));
-    assert_eq!(done.made.iter().map(|m| (m.title.as_str(), m.due)).collect::<Vec<_>>(), [("Gift card 50 €", day("2026-11-19")), ("Gift card 30 €", day("2026-11-23"))]);
-    let ties = shop.ties();
-    let making = Making { ties: &ties, ..making };
-    assert!(already_here(&shop.gate, &shop.store, "gift-cards", "r1", &index, &making).is_empty(), "once");
-    // A route on the text: only what is tied to the project.
-    let mut by_text = shop.store.clone();
-    by_text.projects[0].routes[0] = Route { id: "r1".into(), text_contains: vec!["Print".into()], makes: "send".into(), ..Route::default() };
-    let none = LocalLinks::default();
-    assert!(already_here(&shop.gate, &by_text, "gift-cards", "r1", &index, &Making { ties: &none, ..making }).is_empty());
-    let mut tied = LocalLinks::default();
-    tied.add("mid:sale-4@example.org", "sioul:project/gift-cards", "project");
-    assert_eq!(already_here(&shop.gate, &by_text, "gift-cards", "r1", &index, &Making { ties: &tied, ..making }).len(), 1);
-    let _ = std::fs::remove_dir_all(&shop.dir);
-}
-
 /// Two devices whose clocks differ write the same bytes for one message:
 /// the task is stamped from the message's arrival, so that their servers see
 /// one task, never one "changed on both sides".

@@ -25,15 +25,20 @@
 //!   message in `links.toml` (`how = "made"`, `MADE`), which travels between
 //!   devices: a task tied so is never made again, even once deleted
 //!   (`made_before`);
-//! - **mail already here** when the route is set makes nothing by itself:
-//!   `already_here` finds it, for "Also for the 12 messages already here".
+//! - **mail already here** when the route is set makes nothing here: a
+//!   route's rule does it, asked on the Rules page ("Also for what is
+//!   already here", `wiring::engine::Engine::for_already_here`). Routes fold
+//!   into rules by themselves once every device runs the rules' phase 2
+//!   (`wiring::migrate::fold_routes_here`): this module then runs only for
+//!   routes kept routes by your word (`projects::Route::stays`) and on an
+//!   older Sioul.
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::card::Card;
 use crate::config::Config;
 use crate::links::{self, Edge, LocalLinks};
-use crate::mailindex::{MailIndex, MailRef, bare_id};
+use crate::mailindex::bare_id;
 use crate::porch::{Admission, Gate};
 use crate::projects::{Model, Project, ProjectStore, Route};
 use crate::tasks::TaskEdit;
@@ -395,45 +400,6 @@ pub fn on_arrival(gate: &Gate, store: &ProjectStore, files: &[PathBuf], making: 
     out
 }
 
-/// The messages already here that a project's route takes as the Porch
-/// admits them, and that made no task yet (`made_before`): read from the
-/// mail index, the route's sender and subject first; a route that needs the
-/// text or an attachment, only among the messages tied to the project (as
-/// they arrived, or when its routes changed: `porch::Gate::routed`); each
-/// then read and judged as it would be on arrival. Every copy of a message
-/// counts once, the one that ranks first.
-pub fn already_here(gate: &Gate, store: &ProjectStore, project: &str, route: &str, index: &MailIndex, making: &Making) -> Vec<Card> {
-    let Some(project) = store.get(project) else { return Vec::new() };
-    let Some(route) = project.routes.iter().find(|r| r.id == route && !r.makes.is_empty()) else { return Vec::new() };
-    let Some(model) = project.model(&route.makes) else { return Vec::new() };
-    let tied = links::mail_projects(making.ties);
-    let taker = Taker { project, route, model };
-    let header = |mail: &MailRef| {
-        let domain = mail.address.rsplit_once('@').map_or("", |(_, d)| d);
-        (route.from_domains.is_empty() || route.from_domains.iter().any(|d| domain_matches(domain, d)))
-            && (route.from_addresses.is_empty() || route.from_addresses.iter().any(|a| mail.address.eq_ignore_ascii_case(a.trim())))
-            && (route.subject_contains.is_empty() || route.subject_contains.iter().any(|w| crate::text::contains_word(&mail.subject, w)))
-    };
-    let mut out = Vec::new();
-    let candidates = index.iter().map(|(id, mail)| (Some(id.as_str()), mail)).chain(index.without_id().map(|(_, mail)| (None, mail)));
-    for (id, mail) in candidates {
-        if !header(mail) || (route.needs_body() && !id.is_some_and(|id| tied.get(id).is_some_and(|p| p == &project.id))) {
-            continue;
-        }
-        let Some(card) = read(&mail.path, making.config) else { continue };
-        let Some((name, _)) = message_of(&card) else { continue };
-        if made_before(&uid(&project.id, &name), making.known, making.ties) {
-            continue;
-        }
-        let Some(admission) = gate.admission(&card) else { continue };
-        if admission.for_routes(&card).is_some_and(|seen| taker.route.explain(&seen).is_some()) {
-            out.push(card);
-        }
-    }
-    out.sort_by_key(|c| c.date.unwrap_or(0));
-    out
-}
-
 /// A message's file, read, with the account it came through.
 fn read(file: &Path, config: &Config) -> Option<Card> {
     let mut card = crate::maildir::read_one(file)?;
@@ -441,30 +407,6 @@ fn read(file: &Path, config: &Config) -> Option<Card> {
         card.account = config.account_of(file).map(|a| a.id.clone());
     }
     Some(card)
-}
-
-/// "dgfip.finances.example" is "finances.example"'s; "notfinances.example" is not.
-fn domain_matches(domain: &str, pattern: &str) -> bool {
-    let (domain, pattern) = (domain.to_ascii_lowercase(), pattern.trim().trim_start_matches('@').to_ascii_lowercase());
-    !pattern.is_empty() && (domain == pattern || domain.ends_with(&format!(".{pattern}")))
-}
-
-/// The tasks made of the messages already here (`already_here`), once: what
-/// "Also for the 12 messages already here" does. Their ties added to
-/// `links.toml` under its lock.
-pub fn for_already_here(cards: &[Card], store: &ProjectStore, project: &str, route: &str, making: &Making, ties_path: &Path) -> Outcome {
-    let mut out = Outcome::default();
-    let Some(project) = store.get(project) else { return out };
-    let Some(route) = project.routes.iter().find(|r| r.id == route) else { return out };
-    let Some(model) = project.model(&route.makes) else { return out };
-    let takers = [Taker { project, route, model }];
-    for card in cards {
-        make(card, &takers, making, &mut out);
-    }
-    if let Err(e) = LocalLinks::add_all(ties_path, &out.ties) {
-        out.problems.push(e);
-    }
-    out
 }
 
 #[cfg(test)]

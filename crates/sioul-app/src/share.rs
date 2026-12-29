@@ -2555,6 +2555,18 @@ pub(crate) fn mail_rules_as_rules() -> bool {
     }
 }
 
+/// Whether projects' routes may fold into the rules' list here
+/// (`migrate::fold_routes_here`): every other device that counts runs the
+/// rules' phase 2, which retires a converted route (`share::ROUTES_AS_RULES`),
+/// as `filters_as_rules` asks for phase 7.
+pub(crate) fn routes_as_rules() -> bool {
+    match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), share::ROUTES_AS_RULES),
+    }
+}
+
 /// Whether this device shares a part (`share::PARTS`), as chosen here.
 pub(crate) fn shares(part: &str) -> bool {
     here().shares(part, &load_config())

@@ -237,3 +237,105 @@ fn a_doubled_conversion_acts_once_and_keeps_its_routes_retired() {
     store.retire_converted(&list);
     assert!(!store.projects[0].routes[0].retired);
 }
+
+/// A projects' file of two routes written without ids, one making tasks of
+/// the project's model, and a third kept a route by your word; beside it a
+/// rule of yours as an older Sioul saved it (a call's ring).
+fn routes_to_fold_in(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-fold-routes-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join(crate::projects::FILE),
+        "[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\n\n[[project.model]]\nid = \"pay\"\nname = \"Pay a bill\"\nprefix = \"Pay:\"\n\n[[project.route]]\nfrom_domains = [\"impots.example\"]\nmakes = \"pay\"\n\n[[project.route]]\nsubject_contains = [\"avis\"]\n\n[[project.route]]\nid = \"kept\"\nfrom_domains = [\"urssaf.example\"]\nstays = true\n",
+    )
+    .unwrap();
+    let rules_path = dir.join(FILE);
+    std::fs::write(&rules_path, "version = 1\n\n[[rule]]\nid = \"mine\"\non = false\nsince = 1795000000\nwhen.type = \"call\"\nwhen.event = \"rings\"\nwhen.if = [{ field = \"card\", test = \"exists\" }]\nthen.type = \"none\"\nthen.action = \"tell\"\n").unwrap();
+    (dir, rules_path)
+}
+
+/// Routes and their tasks fold into rules by themselves once every device
+/// runs phase 2: nothing while the sharing says not yet (nothing written);
+/// then one rule per route and one per route that makes tasks, in one
+/// change, each route given its id first and retired by its rule, so that
+/// the rule alone acts; a route kept a route by your word stays a route;
+/// your own older rule is left as it is (only your conversion brings it to
+/// this shape); a second fold finds nothing to do.
+#[test]
+fn routes_and_their_tasks_fold_once_every_device_knows_rules() {
+    let (dir, rules_path) = routes_to_fold_in("once");
+    let tr = Translator::new("en");
+    let names = |_: &ProjectStore, _: &Rules| names();
+    let projects_before = std::fs::read_to_string(dir.join(crate::projects::FILE)).unwrap();
+    let rules_before = std::fs::read_to_string(&rules_path).unwrap();
+    assert!(fold_routes_at(&dir, &rules_path, &names, &tr, false, 1_795_200_000).unwrap().is_none(), "not every device runs phase 2: nothing");
+    assert_eq!(std::fs::read_to_string(dir.join(crate::projects::FILE)).unwrap(), projects_before, "no id given");
+    assert_eq!(std::fs::read_to_string(&rules_path).unwrap(), rules_before);
+    let applied = fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_200_000).unwrap().expect("folded");
+    let store = ProjectStore::load(&dir).unwrap();
+    let ids: Vec<String> = store.projects[0].routes.iter().map(|r| r.id.clone()).collect();
+    assert!(ids.iter().all(|id| !id.is_empty()), "every route has its id: {ids:?}");
+    assert_eq!(applied.ids.len(), 2, "the two without one");
+    let list = Rules::load(&rules_path).unwrap();
+    let mut origins: Vec<String> = applied.added.iter().map(|r| r.origin.clone()).collect();
+    origins.sort();
+    let mut expected = vec![format!("project/taxes/route/{}", ids[0]), format!("project/taxes/route/{}/task", ids[0]), format!("project/taxes/route/{}", ids[1])];
+    expected.sort();
+    assert_eq!(origins, expected, "a rule per route, a task's per route that makes tasks; none for the route kept");
+    assert!(applied.added.iter().all(|r| r.on && r.since == 1_795_200_000 && list.get(&r.id).is_some()));
+    assert_eq!(list.get("mine").map(|r| r.when.event.as_str()), Some("rings"), "your older rule untouched");
+    let mut retired = ProjectStore::load(&dir).unwrap();
+    retired.retire_converted(&list);
+    assert_eq!(retired.projects[0].routes.iter().map(|r| (r.retired, r.stays)).collect::<Vec<_>>(), [(true, false), (true, false), (false, true)]);
+    let card = crate::card::Card::from_bytes(b"From: avis@impots.example\r\nSubject: Avis\r\n\r\nText.\r\n").unwrap();
+    assert!(retired.route(&card).is_empty(), "the rule alone acts now");
+    assert!(routes_to_fold(&dir, &list).is_none(), "nothing left to fold");
+    // Twice: nothing more.
+    assert!(fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_300_000).unwrap().is_none());
+    assert_eq!(Rules::load(&rules_path).unwrap().rules.len(), 4);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The fold's Undo takes it back whole: its rules out, the routes kept
+/// routes (no fold takes them again by itself, an edit of them keeps the
+/// mark) and the ids it gave off; once let go, they fold again. A rule
+/// changed since refuses the Undo, and nothing changes.
+#[test]
+fn a_fold_of_routes_is_undone_whole() {
+    let (dir, rules_path) = routes_to_fold_in("undo");
+    let tr = Translator::new("en");
+    let names = |_: &ProjectStore, _: &Rules| names();
+    let file = dir.join(crate::projects::FILE);
+    let applied = fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_200_000).unwrap().expect("folded");
+    // Changed since: refused, nothing moves.
+    let mut changed = Rules::load(&rules_path).unwrap().get(&applied.added[0].id).cloned().unwrap();
+    changed.on = false;
+    Rules::change(&rules_path, |rules| rules.put(changed.clone(), 1_795_250_000)).unwrap().unwrap();
+    assert_eq!(unfold_routes_at(&dir, &rules_path, &applied), Err("undo-too-late".to_string()));
+    assert_eq!(Rules::load(&rules_path).unwrap().rules.len(), 4);
+    assert!(ProjectStore::load(&dir).unwrap().projects[0].routes.iter().filter(|r| r.id != "kept").all(|r| !r.stays), "no route marked");
+    changed.on = true;
+    Rules::change(&rules_path, |rules| rules.put(changed, 1_795_260_000)).unwrap().unwrap();
+    // Undone: the rules out, yours left, the routes kept routes, the ids off.
+    unfold_routes_at(&dir, &rules_path, &applied).unwrap();
+    let list = Rules::load(&rules_path).unwrap();
+    assert_eq!(list.rules.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["mine"]);
+    let mut store = ProjectStore::load(&dir).unwrap();
+    store.retire_converted(&list);
+    assert!(store.projects[0].routes.iter().all(|r| r.stays && !r.retired), "{:?}", store.projects[0].routes);
+    assert_eq!(store.projects[0].routes.iter().filter(|r| r.id.is_empty()).count(), 2, "the ids it gave taken off");
+    assert!(fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_300_000).unwrap().is_none(), "kept routes: no fold");
+    // An edit of the routes keeps the mark.
+    let routes: Vec<crate::projects::RouteValue> = store.projects[0].routes.iter().map(crate::projects::RouteValue::from).collect();
+    assert!(routes.iter().all(|r| r.stays), "the mark read through the routes' values");
+    crate::projects::set_routes(&file, "taxes", &routes).unwrap();
+    assert!(ProjectStore::load(&dir).unwrap().projects[0].routes.iter().all(|r| r.stays));
+    // Let go: they fold again.
+    let all: Vec<(String, String)> = ProjectStore::load(&dir).unwrap().projects[0].routes.iter().map(|r| ("taxes".to_string(), r.id.clone())).collect();
+    crate::projects::keep_routes(&file, &all, false).unwrap();
+    let again = fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_400_000).unwrap().expect("folded again");
+    assert_eq!(again.added.len(), 4, "three routes and one task");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -14903,6 +14903,7 @@ rules-reply-default-undated =
     Cette réponse est automatique.
 mail-filters-folded = Vos filtres de courriel sont maintenant des règles, dans le même ordre, toujours appliquées sur le serveur à chaque relève : Réglages ▸ Règles.
 budget-mail-rules-folded = Les règles de courriel de vos budgets sont maintenant des règles : chacune propose toujours sa ligne parmi les courriels d’argent, et se change sur son budget ou dans Réglages ▸ Règles.
+rules-routes-folded = Les courriels qui arrivent tout seuls dans vos projets sont maintenant triés par des règles, comme avant : Réglages ▸ Règles.
 budget-mail-stays = Gardées dans le fichier des budgets depuis que leur passage en règles a été annulé : elles proposent toujours leurs lignes, et aucune page ne les change.
 budget-mail-make-rules = En faire des règles
 budget-mail-made-rules = Les règles de courriel de ce budget sont maintenant des règles : chacune propose toujours sa ligne, et se change ici ou dans Réglages ▸ Règles.

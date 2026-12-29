@@ -485,7 +485,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `changed` | read and written | When it last changed, as `created`; renewed by every write that changes the project, unless given. |
 | `id` | read only | Made from its title when it is added. |
 | `files` | read and written | `projects::set_files`. |
-| `routes` | read and written | `projects::set_routes`. |
+| `routes` | read and written | `projects::set_routes`; a route's `stays` (kept a route by the Undo of the routes' fold into rules, `projects::keep_routes`) is read only, kept by every write. |
 | `models` | read and written | `projects::set_models`. |
 
 #### A calendar's or a task list's fields

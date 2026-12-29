@@ -668,6 +668,13 @@ pub fn filters_as_rules(folder: &Path, key: &[u8; 32], memory: &Path, computer: 
 /// their lines from the rules, none from the budgets' file.
 pub const MAIL_RULES_AS_RULES: u32 = 10;
 
+/// The rules' phase from which projects' routes and their tasks fold into
+/// the rules' list (`wiring::migrate::fold_routes_here`): the phase that
+/// retires a converted route (`projects::ProjectStore::retire_converted`).
+/// A device of an older phase keeps running the route, which writes the
+/// same tie and the same task as its rule.
+pub const ROUTES_AS_RULES: u32 = 2;
+
 /// Whether every other device that counts (`present`) says in its sealed
 /// entry that its Sioul runs the rules' `phase` or a later one
 /// (`devices::Entry::wiring`); a device whose entry does not read, or known

@@ -963,6 +963,12 @@ pub struct Route {
     /// among its project's); "" for none (`routetasks`).
     #[serde(default, deserialize_with = "makes_of")]
     pub makes: String,
+    /// Kept a route by your word (the Undo of the routes' fold,
+    /// `wiring::migrate::unfold_routes_here`): no fold makes it a rule by
+    /// itself; your project's mail card, or the Rules page's conversion,
+    /// still does. Written by `keep_routes`, kept by every edit of the route.
+    #[serde(default)]
+    pub stays: bool,
 }
 
 /// Which field of a message matched a route.
@@ -1450,6 +1456,10 @@ pub struct RouteValue {
     /// The model of task it makes of each message (`Route::makes`); "" for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub makes: String,
+    /// Kept a route by your word (`Route::stays`): read only here, an edit
+    /// of the route keeps it as it is in the file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
 }
 
 impl From<&Route> for RouteValue {
@@ -1463,6 +1473,7 @@ impl From<&Route> for RouteValue {
             text_contains: route.text_contains.clone(),
             attachment_contains: route.attachment_contains.clone(),
             makes: route.makes.clone(),
+            stays: route.stays,
         }
     }
 }
@@ -1479,6 +1490,7 @@ impl RouteValue {
             text_contains: self.text_contains.clone(),
             attachment_contains: self.attachment_contains.clone(),
             makes: self.makes.clone(),
+            stays: self.stays,
         }
     }
 
@@ -1698,6 +1710,34 @@ pub fn give_route_ids(file: &Path) -> Result<Vec<(String, String)>, String> {
             write_doc(file, &doc)?;
         }
         Ok(given)
+    })
+}
+
+/// The routes `routes` names (each by its project and its id) kept routes
+/// by your word (`stays`: true, the Undo of the routes' fold) or let go
+/// (false: the mark taken off), in place, their words untouched, under the
+/// file's lock; written only when a mark changes.
+pub fn keep_routes(file: &Path, routes: &[(String, String)], stays: bool) -> Result<(), String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let mut changed = false;
+        for (project_id, id) in routes {
+            let Some(project) = entry_mut(&mut doc, project_id) else { continue };
+            let Some(list) = project.get_mut("route").and_then(Item::as_array_of_tables_mut) else { continue };
+            for table in list.iter_mut().filter(|t| id_of(t) == Some(id.as_str())) {
+                let marked = table.get("stays").and_then(Item::as_bool).unwrap_or(false);
+                if marked == stays {
+                    continue;
+                }
+                if stays {
+                    table["stays"] = toml_edit::value(true);
+                } else {
+                    table.remove("stays");
+                }
+                changed = true;
+            }
+        }
+        if changed { write_doc(file, &doc) } else { Ok(()) }
     })
 }
 

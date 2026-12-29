@@ -14442,6 +14442,7 @@ rules-reply-default-undated =
     This reply is automatic.
 mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
 budget-mail-rules-folded = Your budgets' mail rules are rules now: each still proposes its line among the money mail, and is changed on its budget or in Settings ▸ Rules.
+rules-routes-folded = The mail that comes into your projects by itself is sorted by rules now, as before: Settings ▸ Rules.
 budget-mail-stays = Kept in the budgets' file since their move into rules was undone: they still propose their lines, and no page changes them.
 budget-mail-make-rules = Make them rules
 budget-mail-made-rules = This budget's mail rules are rules now: each still proposes its line, and is changed here or in Settings ▸ Rules.

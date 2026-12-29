@@ -530,6 +530,10 @@ pub(crate) struct Filtered {
     pub(crate) filter_fold: Option<sioul_core::wiring::migrate::Folded>,
     /// What that fold says ("" with no fold).
     pub(crate) filter_said: String,
+    /// Projects' routes made rules at this fetch (`fold_routes_when_ready`), for the Undo of its own line.
+    pub(crate) route_fold: Option<sioul_core::wiring::migrate::Applied>,
+    /// What that fold says ("" with no fold).
+    pub(crate) route_said: String,
 }
 
 /// One line of the status line after a fetch's filters and rules (`told`).
@@ -543,6 +547,8 @@ pub(crate) enum Told {
     UndoFold(String),
     /// Mail's filters made rules: its Undo puts them back as filters, kept so.
     UndoFilters(String),
+    /// Projects' routes made rules: its Undo takes the rules out and keeps them routes.
+    UndoRoutes(String),
 }
 
 /// What a fetch's filters and rules say, each act with its own line and its
@@ -565,6 +571,9 @@ pub(crate) fn told(filtered: &Filtered) -> Vec<Told> {
         Some(_) => out.push(Told::Say(filtered.filter_said.clone())),
         None => {}
     }
+    if filtered.route_fold.is_some() {
+        out.push(Told::UndoRoutes(filtered.route_said.clone()));
+    }
     if filtered.budget_fold.is_some() {
         out.push(Told::UndoFold(filtered.budget_said.clone()));
     }
@@ -586,6 +595,43 @@ pub(crate) fn fold_when_ready(config: &Config) -> Option<(String, sioul_core::wi
         Err(e) => {
             eprintln!("sioul: filters into rules: {e}");
             None
+        }
+    }
+}
+
+/// Projects' routes and their tasks folded into the rules' list, once every
+/// device that shares your rules runs the rules' phase 2, which retires a
+/// converted route (`share::routes_as_rules`; no sharing, at once), as the
+/// filters fold: in one change, said once, the time it is done, with what
+/// its Undo needs; none else. A route kept a route by the Undo
+/// (`Route::stays`) is not folded. Only what the fold would take asks the
+/// sharing (`migrate::fold_routes_here` reads the projects first).
+pub(crate) fn fold_routes_when_ready(config: &Config) -> Option<(String, sioul_core::wiring::migrate::Applied)> {
+    // The projects read first: the sharing is asked only when a route is left to fold.
+    if !sioul_core::wiring::migrate::routes_left_here(config) || !crate::share::routes_as_rules() {
+        return None;
+    }
+    match sioul_core::wiring::migrate::fold_routes_here(config, tr(), true, jiff::Timestamp::now().as_second()) {
+        Ok(Some(applied)) => Some((tr().text("rules-routes-folded", None), applied)),
+        Ok(None) => None,
+        Err(e) => {
+            eprintln!("sioul: routes into rules: {e}");
+            None
+        }
+    }
+}
+
+/// The Undo of the routes' fold (its own line): the routes marked to stay
+/// routes, then the rules it made taken out (`migrate::unfold_routes_here`;
+/// a rule changed since: nothing changes, said). What went wrong, in words;
+/// "" when it was done.
+pub(crate) fn unfold_routes(applied: &sioul_core::wiring::migrate::Applied) -> String {
+    match sioul_core::wiring::migrate::unfold_routes_here(&load_config(), applied) {
+        Ok(()) => String::new(),
+        Err(e) if e.starts_with("undo-") || e.starts_with("rules-") => tr().text(&e, None),
+        Err(e) => {
+            eprintln!("sioul: routes back from the rules: {e}");
+            e
         }
     }
 }
@@ -620,6 +666,11 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     if filter_fold.is_some() {
         config = load_config();
     }
+    // Projects' routes made rules, the same way once every device runs phase 2: a line of its own, with its own Undo.
+    let (route_said, route_fold) = match fold_routes_when_ready(&config) {
+        Some((said, applied)) => (said, Some(applied)),
+        None => (String::new(), None),
+    };
     // The budgets' mail rules, folded the same way once every device runs phase 10: a fold
     // is said on a line of its own, with its own Undo (`told`); anything else it says joins the rest.
     let budgets = crate::ledger::fold_mail_rules_when_ready(&config);
@@ -630,13 +681,13 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     let said = other.unwrap_or_default();
     // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
     if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(&config, account, keyed)) {
-        return Filtered { said, budget_fold, budget_said, filter_fold, filter_said, ..Filtered::default() };
+        return Filtered { said, budget_fold, budget_said, filter_fold, filter_said, route_fold, route_said, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
         // Nothing could be done: what a filter would have taken quietly is told.
         let unread: Vec<PathBuf> = new.iter().filter(|f| !sioul_core::maildir::flags_of(f).contains('S')).cloned().collect();
         let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
-        return Filtered { tell, said, budget_fold, budget_said, filter_fold, filter_said, ..Filtered::default() };
+        return Filtered { tell, said, budget_fold, budget_said, filter_fold, filter_said, route_fold, route_said, ..Filtered::default() };
     };
     let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing(&config, account));
     if !done.failed.is_empty() {
@@ -666,7 +717,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed, budget_fold, budget_said, filter_fold, filter_said }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed, budget_fold, budget_said, filter_fold, filter_said, route_fold, route_said }
 }
 
 /// Whether `account`'s filters are due for another pass at its watcher's
@@ -762,6 +813,9 @@ mod tests {
         // Another device's fold, its rules here first: this device added none, said without Undo.
         let elsewhere = Filtered { filter_fold: Some(sioul_core::wiring::migrate::Folded::default()), filter_said: "Your mail filters are rules now.".into(), ..Filtered::default() };
         assert_eq!(told(&elsewhere), [Told::Say("Your mail filters are rules now.".into())]);
+        // Projects' routes made rules: a line of its own with its own Undo, after the filters', before the budgets'.
+        let routes = Filtered { route_fold: Some(sioul_core::wiring::migrate::Applied::default()), route_said: "Routes are rules now.".into(), filter_fold: Some(sioul_core::wiring::migrate::Folded { added: vec![sioul_core::wiring::store::Rule::default()], ..Default::default() }), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), ..Filtered::default() };
+        assert_eq!(told(&routes), [Told::UndoFilters("Your mail filters are rules now.".into()), Told::UndoRoutes("Routes are rules now.".into()), Told::UndoFold("Your budgets' mail rules are rules now.".into())]);
     }
 
     /// A filter the fold's Undo kept stays kept through the editor: read
