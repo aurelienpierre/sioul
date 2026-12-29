@@ -43,6 +43,7 @@ Item {
             property alias list: rows
             property alias kept: keeper
             property int count: 0
+            property bool writes: true
 
             anchors.fill: parent
 
@@ -63,6 +64,7 @@ Item {
 
                 sioul: mock
                 key: "test"
+                writes: page.writes
                 view: rows
             }
         }
@@ -120,6 +122,33 @@ Item {
             page.kept.sioul = null
             page.visible = false
             compare(mock.writes, 0, "nothing kept")
+        }
+
+        // In memory only (a page let go while Sioul runs, PageKeeper.qml): nothing read or
+        // written; the place the page gave is handed back once the content holds it.
+        function test_in_memory_the_place_comes_back_and_nothing_is_written() {
+            mock.numbers = { "scroll.test": 801 }
+            const page = createTemporaryObject(pageComponent, root, { writes: false })
+            page.count = 200
+            waitForRendering(page)
+            compare(page.list.contentY - page.list.originY, 0, "the number kept between starts is not read")
+            page.list.contentY = page.list.originY + 400
+            compare(page.kept.place(), 401, "where it is")
+            page.visible = false
+            compare(mock.writes, 0, "nothing written as it is left")
+            const again = createTemporaryObject(pageComponent, root, { writes: false })
+            again.kept.restore(401)
+            compare(again.list.contentY - again.list.originY, 0, "no content yet: at the top")
+            again.count = 200
+            tryCompare(again.kept, "done", true)
+            compare(Math.round(again.list.contentY - again.list.originY), 400, "where it was")
+            compare(mock.writes, 0)
+            // The top: nothing to give back.
+            const top = createTemporaryObject(pageComponent, root, { writes: false })
+            top.kept.restore(1)
+            top.count = 200
+            wait(50)
+            compare(top.list.contentY - top.list.originY, 0)
         }
 
         function test_never_given_back_once_the_content_showed_a_while() {

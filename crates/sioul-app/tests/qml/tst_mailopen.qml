@@ -472,10 +472,11 @@ Item {
             const first = createTemporaryObject(mailComponent, root)
             mock.mailAccounts = root.accountsJson
             tryCompare(first, "boxShown", true)
-            compare(first.keptState(), { account: "", folder: "", drafts: false, open: "" }, "the mailbox")
+            const shownBy = state => [state.account, state.folder, state.drafts, state.open, state.link]
+            compare(shownBy(first.keptState()), ["", "", false, "", ""], "the mailbox")
             first.openFolder("alice", "INBOX")
             const state = first.keptState()
-            compare(state, { account: "alice", folder: "INBOX", drafts: false, open: "" }, "a folder")
+            compare(shownBy(state), ["alice", "INBOX", false, "", ""], "a folder")
             mock.openedFolders = []
             mock.mailAccounts = ""
             const again = createTemporaryObject(mailComponent, root)

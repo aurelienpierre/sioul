@@ -317,7 +317,7 @@ Item {
         return false
     }
     function chooseView(line) {
-        page.keptOpen = ""
+        page.forgetKept()
         if (line.kind === "all")
             page.openBox(false)
         else if (line.kind === "drafts")
@@ -332,45 +332,101 @@ Item {
 
     // The column's Drafts: Sioul's own, kept until sent.
     function openDrafts() {
-        page.keptOpen = ""
+        page.forgetKept()
         page.draftsShown = true
         page.openKey = ""
         page.foldersShown = false
     }
 
-    // Let go after a while unseen (PageKeeper.qml): made again on the folder, the mailbox or the
-    // drafts it showed, and the message open in its list opens again once the list holds it,
-    // unless something else was asked of Mail meanwhile (a link, a notification, a folder, the
-    // search: each such ask clears `keptOpen`; `openBox` does not, being the mailbox's own
-    // restore); one a link brought, and a search, are not kept.
+    // Let go after a while unseen (PageKeeper.qml), what it showed is held in the keeper's memory
+    // (never written) and given back when it is made again: the folder, the mailbox or the
+    // drafts, its search words and « Plus de critères », as many rows as were loaded, the
+    // conversations unfolded, the search by conditions, and a message a link or the opener
+    // brought; once its list holds every row asked, the message that was open in it, the
+    // selection and the place in the list. Anything else asked of Mail meanwhile (a link, the
+    // opener, a notification, a folder, the drafts, the search, a row, Back) drops what waits
+    // (`forgetKept`); `openBox` does not, being the mailbox's own restore.
     property string keptOpen: ""
+    // What waits for the list ({selected, choosing, scroll, rows}), and what waits for the
+    // folder's or the mailbox's ask ({account, folder} or {box}, with {query, rows, search}).
+    property var keptList: null
+    property var keptAsk: null
+    function forgetKept() {
+        page.keptOpen = ""
+        page.keptList = null
+        page.keptAsk = null
+    }
     // Never let go while the window's opener looks for a message (its answer comes to this page)
     // nor while a message the search found on its server is being brought here.
     function keepMade() {
         return (page.answer !== null && (page.answer.state === "opening" || page.answer.state === "asking")) || page.bringing !== ""
     }
     function keptState() {
-        return { account: page.boxShown ? "" : page.account, folder: page.boxShown ? "" : page.folder, drafts: page.draftsShown, open: page.fromLink ? "" : page.openKey }
+        const box = page.boxShown
+        const search = page.searchOpen && searchLoader.item ? JSON.parse(searchLoader.item.json(false)) : null
+        return {
+            account: box ? "" : page.account, folder: box ? "" : page.folder, drafts: page.draftsShown,
+            open: page.fromLink ? "" : page.openKey, link: page.fromLink ? page.openKey : "",
+            query: page.query, marks: page.boxMarks, threads: page.threadsOpen, search: search,
+            rows: search !== null ? 0 : box ? page.boxRows.length : page.folderItems.length,
+            scroll: search !== null ? 0 : box ? boxScroll.place() : folderScroll.place(),
+            selected: page.selectedKeys, choosing: page.choosing
+        }
     }
     function restoreState(state) {
         if (!state)
             return
-        // The mailbox: as Mail opens anyway, once its addresses are read (`onAccountsChanged`).
-        if (state.drafts)
+        page.boxMarks = state.marks || []
+        page.threadsOpen = state.threads || ({})
+        const ask = { query: state.query || "", rows: state.rows || 0, search: state.search || null }
+        if (state.drafts) {
             page.openDrafts()
-        else if (state.account)
+        } else if (state.account) {
+            page.keptAsk = Object.assign({ account: state.account, folder: state.folder }, ask)
             page.openFolder(state.account, state.folder, false)
+        } else {
+            // The mailbox: as Mail opens anyway, once its addresses are read (`onAccountsChanged`).
+            page.keptAsk = Object.assign({ box: true }, ask)
+        }
+        // A message a link or the opener brought: open again at once, whatever the list shows.
+        if (state.link) {
+            page.fromLink = true
+            page.answer = null
+            page.openKey = state.link
+        }
         page.keptOpen = state.open || ""
+        page.keptList = { selected: state.selected || [], choosing: state.choosing === true, scroll: state.scroll || 0, rows: state.rows || 0 }
         page.reopenKept()
     }
     onListItemsChanged: page.reopenKept()
+    // Once the list holds every row asked (or all there are): the message, the selection, the place.
     function reopenKept() {
-        if (page.keptOpen === "" || page.listItems.length === 0)
+        if ((page.keptOpen === "" && page.keptList === null) || page.listItems.length === 0)
             return
-        const item = page.findItem(page.keptOpen)
+        const list = page.keptList
+        const more = page.searchOpen ? false : page.boxListed ? page.boxMore : page.shown !== null && page.shown.more === true
+        if (list !== null && page.listItems.length < list.rows && more)
+            return
+        const open = page.keptOpen
         page.keptOpen = ""
+        page.keptList = null
+        const item = page.findItem(open)
         if (item !== null)
             page.openKey = item.key
+        if (list === null)
+            return
+        const chosen = {}
+        for (const key of list.selected) {
+            const row = page.findItem(key)
+            if (row !== null)
+                chosen[row.key] = true
+        }
+        if (Object.keys(chosen).length > 0) {
+            page.selected = chosen
+            page.choosing = list.choosing
+        }
+        if (list.scroll > 0)
+            (page.boxListed ? boxScroll : folderScroll).restore(list.scroll)
     }
     // Messages chosen with Ctrl or Shift: acted on together, or dragged onto a folder.
     property var selected: ({})
@@ -467,7 +523,7 @@ Item {
         page.selected = ({})
         page.choosing = false
         page.anchorIndex = index
-        page.keptOpen = ""
+        page.forgetKept()
         page.fromLink = false
         // Chosen in Mail's own list: Mail's, its Back Mail's own.
         page.answer = null
@@ -495,12 +551,13 @@ Item {
 
     // Asked anew (another chip, order, search or filter): its first page asked for, the rows
     // shown kept until it comes (`boxFresh`), never an empty list meanwhile (17 December 2026:
-    // a change of order emptied the list).
+    // a change of order emptied the list). `rows`: as many as Mail had loaded before it was let
+    // go, so that the message open and the place in the list are there again.
     property bool boxFresh: false
-    function askBoxAgain() {
+    function askBoxAgain(rows) {
         page.boxFresh = true
         page.boxMore = false
-        page.boxWanted = page.boxPage
+        page.boxWanted = rows > page.boxPage ? rows : page.boxPage
         page.sioul.openMailbox(page.boxAsk(true))
     }
 
@@ -576,6 +633,9 @@ Item {
 
     // "All addresses": the mailbox instead of a folder; `keepOpen` as for a folder.
     function openBox(keepOpen) {
+        // Mail made again on the mailbox: its words, its rows and its search given back.
+        const kept = page.keptAsk !== null && page.keptAsk.box === true ? page.keptAsk : null
+        page.keptAsk = null
         if (page.searchOpen)
             page.closeSearch()
         page.clearSelection()
@@ -588,16 +648,18 @@ Item {
         page.account = ""
         page.folder = ""
         page.draftsShown = false
-        page.query = ""
+        page.query = kept !== null ? kept.query : ""
         page.foldersShown = false
         page.boxShown = true
-        page.askBoxAgain()
+        page.askBoxAgain(kept !== null ? kept.rows : 0)
         page.bringFolders()
+        if (kept !== null && kept.search !== null)
+            page.startSearch(kept.search.conditions || [], kept.search.match === "any", keepOpen)
     }
 
     // New mail's notification of several messages: the mailbox at its top (decision 3).
     function openBoxTop() {
-        page.keptOpen = ""
+        page.forgetKept()
         page.openBox(false)
         boxList.positionViewAtBeginning()
     }
@@ -948,7 +1010,7 @@ Item {
 
     // The search opens in the folders' place, with what the quick search held.
     function openSearch() {
-        page.keptOpen = ""
+        page.forgetKept()
         page.searchMade = true
         page.searchOpen = true
         page.searchFormShown = page.window.compact
@@ -960,12 +1022,18 @@ Item {
 
     // The same, its conditions given (the window's pictures): [{field, test, value, until}].
     function searchWith(conditions, any) {
-        page.keptOpen = ""
+        page.forgetKept()
+        page.startSearch(conditions, any)
+    }
+    // A search by conditions opened with them: asked, or given back to Mail made again
+    // (`keepOpen`: the message a link brought stays open beside it).
+    function startSearch(conditions, any, keepOpen) {
         page.searchMade = true
         page.searchOpen = true
         page.searchFormShown = page.window.compact
         page.clearSelection()
-        page.openKey = ""
+        if (keepOpen !== true)
+            page.openKey = ""
         searchLoader.item.startWith(conditions, any)
     }
 
@@ -992,7 +1060,11 @@ Item {
 
     // A folder of an address; `keepOpen`: the message a link opened stays open beside it.
     function openFolder(account, folder, keepOpen) {
-        page.keptOpen = ""
+        // Mail made again on this folder: its words, its rows and its search given back.
+        const kept = page.keptAsk !== null && page.keptAsk.account === account && page.keptAsk.folder === folder ? page.keptAsk : null
+        if (kept === null)
+            page.forgetKept()
+        page.keptAsk = null
         if (page.searchOpen)
             page.closeSearch()
         page.clearSelection()
@@ -1006,10 +1078,12 @@ Item {
         page.folder = folder
         page.draftsShown = false
         page.boxShown = false
-        page.query = ""
+        page.query = kept !== null ? kept.query : ""
         page.foldersShown = false
-        page.folderRows = page.boxPage
-        page.sioul.openFolder(account, folder, page.folderRows, "")
+        page.folderRows = kept !== null ? Math.max(page.boxPage, kept.rows) : page.boxPage
+        page.sioul.openFolder(account, folder, page.folderRows, page.query)
+        if (kept !== null && kept.search !== null)
+            page.startSearch(kept.search.conditions || [], kept.search.match === "any", keepOpen)
     }
 
     // A folder's list end in sight while it holds more: its next page, the list kept where it was.
@@ -1036,7 +1110,7 @@ Item {
     property bool fromLink: false
 
     function openMessage(key) {
-        page.keptOpen = ""
+        page.forgetKept()
         page.fromLink = true
         page.answer = null
         page.openKey = key
@@ -1046,7 +1120,7 @@ Item {
     // message…" at once, never the folder's first message; `answered` brings what
     // Rust found under `ticket`.
     function openFound(ticket) {
-        page.keptOpen = ""
+        page.forgetKept()
         page.askedTicket = ticket
         page.fromLink = true
         page.openKey = ""
@@ -1067,7 +1141,7 @@ Item {
     // The message left (Back, Escape, filed away): a message the opener brought
     // from another page returns there; else the list again.
     function leaveMessage() {
-        page.keptOpen = ""
+        page.forgetKept()
         const elsewhere = page.answer !== null && page.window.mailFrom !== null
         page.openKey = ""
         page.answer = null
@@ -1826,6 +1900,21 @@ Item {
 
             // A message read, moved or deleted, here or elsewhere, a page more: the list keeps its
             // place (ListPlace.qml); another folder or search starts at its top.
+            // Where each list was, given back when Mail is made again (`keptState`): in memory only.
+            KeptScroll {
+                id: folderScroll
+
+                sioul: page.sioul
+                writes: false
+                view: list
+            }
+            KeptScroll {
+                id: boxScroll
+
+                sioul: page.sioul
+                writes: false
+                view: boxList
+            }
             ListPlace {
                 id: folderPlace
 

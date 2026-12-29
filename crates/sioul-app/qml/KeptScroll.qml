@@ -12,6 +12,11 @@
 //
 // One beside each scrolling view whose place is kept: `view` is the
 // ListView, or the ScrollView or Flickable its rows scroll in.
+//
+// In memory only (`writes: false`), for a page let go while Sioul runs
+// (PageKeeper.qml): nothing is read or written; the page gives `place()` in its
+// `keptState()` and hands it back to `restore(place)` when it is made again,
+// given back the same way, once the content holds it.
 
 import QtQuick
 
@@ -19,15 +24,20 @@ Item {
     id: kept
 
     required property var sioul
-    // Its name among the page's kept numbers ("porch", "tasks-now", "tasks-list").
-    required property string key
+    // Its name among the page's kept numbers ("porch", "tasks-now", "tasks-list"); none in memory only.
+    property string key: ""
+    // Kept on this device between starts; false: in memory only, by the page (`place`, `restore`).
+    property bool writes: true
+    // A place handed back by the page made again (`restore`), plus one; 0: none.
+    property real given: 0
     // The view whose scroll is kept.
     property Item view: null
 
     // The Flickable that scrolls.
     readonly property Item flick: kept.view === null ? null : kept.view.flicking !== undefined ? kept.view : kept.view.contentItem
-    // The place to give back, as kept (its distance from the top, plus one; 0: none), read once.
-    readonly property real wanted: kept.sioul && typeof kept.sioul.viewNumber === "function" ? kept.sioul.viewNumber(kept.name) : 0
+    // The place to give back, as kept (its distance from the top, plus one; 0: none), read once;
+    // or as the page handed it back.
+    readonly property real wanted: kept.given > 0 ? kept.given : kept.writes && kept.sioul && typeof kept.sioul.viewNumber === "function" ? kept.sioul.viewNumber(kept.name) : 0
     // Given back, or no longer to give: the person moved first, or the content showed a while.
     property bool done: false
     readonly property string name: "scroll." + kept.key
@@ -58,10 +68,28 @@ Item {
             again.restart()
     }
 
+    // Where the view is now, as `restore` takes it back (its distance from the top, plus one).
+    function place() {
+        return kept.flick === null ? 0 : Math.max(0, Math.round(kept.flick.contentY - kept.flick.originY)) + 1
+    }
+
+    // A place handed back by a page made again (`place()` before it was let go): given back once
+    // the content holds it, as at a start; never after the person moved, nor once the content
+    // showed a while.
+    function restore(place) {
+        if (!(place > 1))
+            return
+        late.stop()
+        again.tried = false
+        kept.done = false
+        kept.given = place
+        kept.give()
+    }
+
     // No Sioul to keep it in (a page being taken down, its bindings undone): nothing kept (a
     // TypeError in a log of 24 December).
     function save() {
-        if (kept.flick === null || !kept.sioul || typeof kept.sioul.setViewNumber !== "function")
+        if (!kept.writes || kept.flick === null || !kept.sioul || typeof kept.sioul.setViewNumber !== "function")
             return
         kept.sioul.setViewNumber(kept.name, Math.max(0, Math.round(kept.flick.contentY - kept.flick.originY)) + 1)
     }

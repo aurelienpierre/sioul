@@ -250,7 +250,13 @@ Item {
         function switchMailThreads(list, on) {
             mock.threadsSwitched = mock.threadsSwitched.concat([list + ":" + on])
         }
+        // The search by conditions: what was asked, its fields' words (none here).
+        property var searched: []
         function searchMail(json, now) {
+            mock.searched = mock.searched.concat([JSON.parse(json)])
+        }
+        function mailSearchFields() {
+            return JSON.stringify({ fields: [] })
         }
         function switchMailAddress(id, on) {
             mock.off = on ? mock.off.filter(a => a !== id) : mock.off.concat([id])
@@ -1252,6 +1258,86 @@ Item {
             compare(plain[0].mapToItem(list, 0, 0).x, plain[1].mapToItem(list, 0, 0).x)
             verify(plain[0].mapToItem(list, 0, 0).x < withRoom, "the room taken back")
             testTheme.tagLooks = ({})
+            mock.mailFolder = ""
+        }
+
+        // Let go after a while unseen (PageKeeper.qml), Mail made again on the mailbox gives back
+        // « Plus de critères », its search words and as many rows as it had loaded; once they are
+        // all there, the message that was open beyond the first sixty, the selection and the place
+        // in the list. Asked something then (a folder), it does that, nothing kept in the way.
+        function test_mail_made_again_gives_back_its_rows_its_message_and_its_place() {
+            mock.bulk = 130
+            const page = made()
+            page.toggleMark("flagged", true)
+            page.query = "Note"
+            page.askBoxAgain()
+            const list = boxList(page)
+            tryCompare(page.boxRows, "length", 60)
+            list.positionViewAtEnd()
+            tryCompare(page.boxRows, "length", 120)
+            const far = page.boxRows[100].key
+            const chosen = page.boxRows[101].key
+            page.openKey = far
+            page.clickRow(101, chosen, Qt.ControlModifier)
+            list.positionViewAtIndex(90, ListView.Beginning)
+            const place = Math.round(list.contentY - list.originY)
+            verify(place > 0)
+            const state = page.keptState()
+            compare([state.rows, state.query, JSON.stringify(state.marks), state.open, JSON.stringify(state.selected)], [120, "Note", "[\"flagged\"]", far, JSON.stringify([chosen])])
+            mock.mailboxAsked = []
+            const again = createTemporaryObject(mailComponent, fakeWindow, { width: 1100, height: 800 })
+            again.restoreState(state)
+            tryCompare(again, "boxShown", true)
+            compare([lastAsk().rows, lastAsk().query, JSON.stringify(lastAsk().marks)], [120, "Note", "[\"flagged\"]"], "asked as it was")
+            tryCompare(again, "openKey", far)
+            compare(again.selectedKeys, [chosen], "the selection")
+            tryVerify(() => Math.abs(Math.round(boxList(again).contentY - boxList(again).originY) - place) < 2, 3000, "the place in the list")
+            compare([again.keptOpen, again.keptList, again.keptAsk], ["", null, null], "given back once")
+            // Asked something now: done, as for a page never let go.
+            again.openFolder("work", "INBOX")
+            compare([again.boxShown, again.account, again.query, again.openKey], [false, "work", "", ""])
+            mock.bulk = 0
+        }
+
+        // A search by conditions open when Mail was let go: open again with its conditions, over
+        // the mailbox it was made over.
+        function test_mail_made_again_gives_back_its_search() {
+            const page = made()
+            page.searchWith([{ field: "anywhere", test: "contains", value: "Quote", until: "" }], true)
+            const state = page.keptState()
+            compare(state.search.match, "any")
+            compare(state.search.conditions[0].value, "Quote")
+            mock.searched = []
+            const again = createTemporaryObject(mailComponent, fakeWindow, { width: 1100, height: 800 })
+            again.restoreState(state)
+            tryCompare(again, "boxShown", true)
+            verify(again.searchOpen, "the search open again")
+            const asked = mock.searched[mock.searched.length - 1]
+            compare([asked.match, asked.conditions[0].value], ["any", "Quote"], "asked with its conditions")
+        }
+
+        // A folder made again: its rows asked as many as before, the message open beyond its
+        // first sixty opened once they come; asked first for another message, that one wins.
+        function test_a_folder_made_again_reopens_a_message_beyond_its_first_rows() {
+            const page = made()
+            const row = n => ({ key: "/stand-in/mail/work/cur/1777" + (1000 + n) + ".U7-" + n + ".sioul:2,S", uri: "mid:p" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Note " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false })
+            const rows = n => Array.from({ length: n }, (_, i) => row(i))
+            const state = { account: "work", folder: "INBOX", drafts: false, open: row(95).key, link: "", query: "", marks: [], threads: {}, search: null, rows: 120, scroll: 0, selected: [], choosing: false }
+            mock.mailFolder = ""
+            mock.folderRowsAsked = []
+            const again = createTemporaryObject(mailComponent, fakeWindow, { width: 1100, height: 800 })
+            again.restoreState(state)
+            compare(mock.folderRowsAsked, [120], "as many rows as before")
+            mock.mailFolder = JSON.stringify({ items: rows(120), title: "Inbox", sentence: "", role: "inbox", more: true })
+            tryCompare(again, "openKey", row(95).key)
+            mock.mailFolder = ""
+            const other = createTemporaryObject(mailComponent, fakeWindow, { width: 1100, height: 800 })
+            other.restoreState(state)
+            other.openFolder("work", "Archive")
+            compare(other.folder, "Archive")
+            mock.mailFolder = JSON.stringify({ items: rows(120), title: "Archive", sentence: "", role: "archive", more: false })
+            wait(0)
+            compare(other.openKey, "", "the folder asked: nothing of the old one opens")
             mock.mailFolder = ""
         }
 
