@@ -497,5 +497,8 @@ fn a_model_saved_from_the_window_keeps_what_the_form_does_not_show() {
     let after = std::fs::read_to_string(&path).unwrap();
     assert!(after.starts_with("# Mine.\nversion = 1\n"), "{after}");
     assert!(after.contains("[[model]]\nid = \"newer\"\nname = \"Newer\"\ncolour = \"blue\"\n"), "a newer Sioul's model byte for byte: {after}");
+    // Its supplies under it, never under a model written before it in the file.
+    assert_eq!(nails().supplies.len(), 2, "{after}");
+    assert!(after.contains("quantity = 1.5") && !after.contains("[[model.supplies]]"), "written inline, in its model's table: {after}");
     let _ = std::fs::remove_dir_all(&dir);
 }

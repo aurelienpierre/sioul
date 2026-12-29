@@ -808,13 +808,19 @@ fn rule_table(rule: &Rule) -> Table {
     table
 }
 
-/// A model's table, its usual values left out.
+/// A model's table, its usual values left out; its supplies inline
+/// (`supplies = [{ id = …, quantity = … }]`), as `clients` writes a
+/// profile: a table read from another text keeps its place in that text,
+/// and the file's tables are written in the order of their places, so a
+/// new model's `[[model.supplies]]` went under a model before it.
 fn model_table(model: &Model) -> Table {
     let text = toml::to_string(&Model { unknown: Vec::new(), ..model.clone() }).unwrap_or_default();
     let written: DocumentMut = text.parse().unwrap_or_default();
     let mut table = Table::new();
     for (key, item) in written.iter() {
-        table.insert(key, item.clone());
+        let mut item = item.clone();
+        item.make_value();
+        table.insert(key, item);
     }
     table
 }
