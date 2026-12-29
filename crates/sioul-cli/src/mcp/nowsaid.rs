@@ -81,7 +81,40 @@ pub(super) fn card(s: &Session, overrides: &Overrides, blocks: &Blocks, mode: &M
         "too_much": mode.paused(),
         "everywhere": everywhere(&s.config),
         "need": need_of(s, blocks, mode, now),
+        "stopped": stopped_of(s, now),
     })
+}
+
+/// The one line « Où j'en suis » the person left when something interrupted
+/// them (`stopped.toml`, shown on the Porch, the Tasks page and the focus
+/// window): its words, when it was left, the task it is about (an address,
+/// null for none). Null when there is none, or when it names a task kept
+/// from agents.
+fn stopped_of(s: &Session, now: &Zoned) -> Value {
+    let Some(line) = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()) else { return Value::Null };
+    if !line.task.is_empty() && !super::access::of(s, &sioul_core::links::Loaded::read(&s.config)).allows(&sioul_core::links::task_uri(&line.task)) {
+        return Value::Null;
+    }
+    let task = Some(line.task.as_str()).filter(|t| !t.is_empty()).map(sioul_core::links::task_uri);
+    json!({ "text": super::items::masked_notes(s, &line.text), "at": instant(line.at, now), "task": task })
+}
+
+/// « Où j'en suis »: the one line on where the person stopped, written as the
+/// window's field writes it (`Stopped::keep`, about the task the timer runs
+/// for), `text` "" taking it away (done); only when the person asked, said in
+/// the window with Undo.
+fn stopped_said(s: &Session, args: &Args) -> Result<Answer, String> {
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("Where the person stopped is their own line: write it only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    let text = args.text("text")?.ok_or("“text” is the line on where the person stopped; \"\" takes it away. Nothing was changed.")?;
+    let path = sioul_core::stopped::Stopped::default_path();
+    let before = crate::files::read_to_string(&path).ok();
+    let task = sioul_core::timelog::running().map(|r| r.task).unwrap_or_default();
+    sioul_core::stopped::Stopped::keep(&path, &text, &task, jiff::Timestamp::now().as_second())?;
+    let line = if text.trim().is_empty() { s.tr.text("agent-stopped-done", None) } else { s.say("agent-stopped-said", &[("text", one_line(&text))]) };
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "action": "stopped", "changed": true, "text": text.trim() }) })
 }
 
 /// The moment of a meal, a nap or the night (health in the plan): its key,
@@ -131,6 +164,9 @@ pub(super) fn card_lines(card: &Value) -> Vec<String> {
     }
     // The person's own meals, naps and night, only when the person asks (person_asked).
     let needs: Vec<&str> = card["need"]["say"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if let Some(text) = card["stopped"]["text"].as_str() {
+        lines.push(format!("Where the person stopped (their own line): “{}”.", one_line(text)));
+    }
     if card["too_much"] != true && !needs.is_empty() {
         lines.push(format!("{} {} ({}): the person may say {}, only as they ask you.", card["need"]["key"].as_str().unwrap_or_default(), card["need"]["state"].as_str().unwrap_or_default(), if card["need"]["said"] == true { "said" } else { "as planned" }, needs.join(", ")));
     }
@@ -226,6 +262,9 @@ pub(super) fn say_now(s: &Session, args: &Args) -> Result<Answer, String> {
     // A meal, a nap or the night (health in the plan): the person's own health, only as asked.
     if super::health::NEED_ACTIONS.contains(&action.as_str()) {
         return super::health::need_said(s, args, &action);
+    }
+    if action == "stopped" {
+        return stopped_said(s, args);
     }
     if matches!(action.as_str(), "too_much" | "back_from_too_much") && !(args.has("person_asked") && args.flag("person_asked")?) {
         return Err("“Too much” is the person's own press: say it only when the person asked you to, with person_asked true. Nothing was changed.".into());

@@ -222,6 +222,9 @@ fn the_timer_is_worked_and_read_through_mcp() {
     assert!(running(&mut server).is_null(), "stopped");
     let noted = sioul_core::timelog::sessions().into_iter().find(|s| s.task == uid).expect("the stretch noted");
     assert_eq!((noted.note.as_str(), noted.did.as_str(), noted.kind), ("up to the second page", "wrote the first page", Some(sioul_core::timelog::Kind::Measured)), "where the person stopped and what was done, each in its place (16z)");
+    // « Où j'en étais » read as the task's own field, as its card says it.
+    let read = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(read["structuredContent"]["fields"]["stopped"].as_str(), Some("up to the second page"), "{read}");
     assert!(said_about("stopped the timer on “Zz kept, write the letter”").put_back(), "Undo");
     assert!(!running(&mut server).is_null(), "the timer back");
     assert!(!sioul_core::timelog::sessions().iter().any(|s| s.task == uid), "and the stretch gone");

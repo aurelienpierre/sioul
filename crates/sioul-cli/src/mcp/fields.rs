@@ -371,6 +371,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
                     None => Value::Null,
                 }
             }
+            // « Où j'en étais »: the note of its last stretch of time that has one, as its card says it.
+            "stopped" => json!(sioul_core::timelog::sessions().iter().rev().find(|x| x.task == task.uid && !x.note.is_empty()).map(|x| super::items::masked_notes(s, &x.note)).unwrap_or_default()),
             "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
             // A tie to a task kept from agents, left out.
             "relations" => json!(task.relations.iter().filter(|r| !loaded.tasks.iter().any(|t| t.uid == r.uid) || allows(&r.uid)).collect::<Vec<_>>()),

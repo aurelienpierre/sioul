@@ -7603,6 +7603,8 @@ need-card-down = Bed at
 need-card-up = Up at
 agent-need-said = An AI agent said “{ $what }” at { $time }, as you asked.
 agent-day-weather = An AI agent said how today is: { $weather }, as you asked.
+agent-stopped-said = An AI agent left your line on where you stopped: “{ $text }”, as you asked.
+agent-stopped-done = An AI agent took away your line on where you stopped, as you asked.
 agent-day-changed = An AI agent changed that day's meals, naps or night ({ $day }), as you asked.
 # Free time's menu in the status line, and coming back from it.
 free-menu-keep = Keep my usual end ({ $time })

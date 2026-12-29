@@ -115,6 +115,41 @@ fn an_agent_says_what_now_is_for_as_the_card_does() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// « Où j'en suis »: the person's one line on where they stopped, read in
+/// `now`'s card and written by `say_now` `stopped` only with their word,
+/// said in the window with Undo; "" takes it away.
+#[test]
+fn an_agent_leaves_the_line_on_where_the_person_stopped_at_their_word() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let path = sioul_core::stopped::Stopped::default_path();
+    let kept = std::fs::read_to_string(&path).ok();
+    let refused = call(&mut server, "say_now", json!({ "action": "stopped", "text": "the second page" }));
+    assert!(refused["isError"] == true && text(&refused).contains("person_asked"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "nothing written");
+    let said = call(&mut server, "say_now", json!({ "action": "stopped", "text": "the second page", "person_asked": true }));
+    assert_eq!(said["isError"], false, "{said}");
+    let now = call(&mut server, "now", json!({}));
+    assert_eq!(now["structuredContent"]["card"]["stopped"]["text"].as_str(), Some("the second page"), "{now}");
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let entry = journal.into_iter().rev().find(|said| said.line.contains("the second page")).expect("said in the window");
+    assert!(entry.put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "put back");
+    // "" takes it away: done.
+    sioul_core::stopped::Stopped::keep(&path, "a line left", "", 1_790_000_000).unwrap();
+    let done = call(&mut server, "say_now", json!({ "action": "stopped", "text": "", "person_asked": true }));
+    assert_eq!(done["isError"], false, "{done}");
+    assert!(sioul_core::stopped::Stopped::load(&path).is_none());
+    assert!(call(&mut server, "now", json!({}))["structuredContent"]["card"]["stopped"].is_null());
+    match kept {
+        Some(before) => std::fs::write(&path, before).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
 /// Health in the plan (docs/mcp.md, `say_now`'s night and nap): an agent
 /// says bed, waking, a nap, « Not today » and its Undo as the window does,
 /// on a days' file of the test's own: last night found as lived after a

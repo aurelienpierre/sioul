@@ -7631,6 +7631,8 @@ need-card-down = Coucher à
 need-card-up = Lever à
 agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre demande.
 agent-day-weather = Un agent IA a dit comment est aujourd’hui : { $weather }, à votre demande.
+agent-stopped-said = Un agent IA a laissé votre ligne « Où j’en suis » : « { $text } », à votre demande.
+agent-stopped-done = Un agent IA a retiré votre ligne « Où j’en suis », à votre demande.
 agent-day-changed = Un agent IA a changé les repas, les siestes ou la nuit du { $day }, à votre demande.
 # Le menu du temps libre dans la ligne d’état, et le retour.
 free-menu-keep = Garder ma fin habituelle ({ $time })
