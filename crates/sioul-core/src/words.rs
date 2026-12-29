@@ -923,25 +923,39 @@ fn places() -> Vec<PathBuf> {
 }
 
 /// The packs, each the newest of the built-in one and the copies on disk, by `checked`.
+#[cfg(not(test))]
 fn newest() -> &'static [Pack] {
-    static NEWEST: LazyLock<Vec<Pack>> = LazyLock::new(|| {
-        let places = places();
-        shipped()
-            .iter()
-            .map(|pack| {
-                let mut best = pack.clone();
-                for place in &places {
-                    if let Some(found) = crate::files::read_to_string(place.join(&pack.file)).ok().and_then(|t| Pack::parse(&pack.file, &t))
-                        && found.checked > best.checked
-                    {
-                        best = found;
-                    }
-                }
-                best
-            })
-            .collect()
-    });
+    static NEWEST: LazyLock<Vec<Pack>> = LazyLock::new(|| newest_in(shipped(), &places()));
     &NEWEST
+}
+
+/// In this crate's tests, the shipped packs alone: the copies on disk were read
+/// once for the whole run, from the stand-in data folder every test shares, by
+/// whichever test asked first, so a copy left there changed what the others
+/// read. The choice of the newest copy is tested on folders of its own
+/// (`tests::a_newer_copy_of_a_pack_wins_and_an_older_one_does_not`).
+#[cfg(test)]
+fn newest() -> &'static [Pack] {
+    shipped()
+}
+
+/// Each pack, or the copy of it in one of `places` that was checked later
+/// (the first of the latest, in the order of `places`).
+fn newest_in(packs: &[Pack], places: &[PathBuf]) -> Vec<Pack> {
+    packs
+        .iter()
+        .map(|pack| {
+            let mut best = pack.clone();
+            for place in places {
+                if let Some(found) = crate::files::read_to_string(place.join(&pack.file)).ok().and_then(|t| Pack::parse(&pack.file, &t))
+                    && found.checked > best.checked
+                {
+                    best = found;
+                }
+            }
+            best
+        })
+        .collect()
 }
 
 /// The languages Sioul has a pack for: "en", "fr".
@@ -2115,6 +2129,39 @@ mod tests {
         assert!(words.letters.senders.iter().any(|(n, w)| n == "Ma Caisse" && w == &["caisse exemple"]));
         // The rest as shipped.
         assert_eq!(words.codes.reset, Words::builtin().codes.reset);
+    }
+
+    /// A copy of a pack on disk checked later than the shipped one wins, the first
+    /// place first when two are as new; an older copy is left; a pack with no copy
+    /// stays as shipped. On folders of this test's own: the tests' `newest` reads
+    /// the shipped packs alone, never the stand-in data folder the tests share.
+    #[test]
+    fn a_newer_copy_of_a_pack_wins_and_an_older_one_does_not() {
+        assert!(std::ptr::eq(newest(), shipped()), "the tests read the shipped packs alone");
+        assert_eq!(places()[0], crate::config::data_dir().join("words"), "yours first");
+        let root = std::env::temp_dir().join(format!("sioul-words-newest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (yours, system) = (root.join("yours"), root.join("system"));
+        for dir in [&yours, &system] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let copy = |checked: &str, word: &str| format!("language = \"en\"\nchecked = \"{checked}\"\n\n[codes]\ncode = [\"{word}\"]\n");
+        std::fs::write(yours.join("en.toml"), copy("2999-01-01", "first place")).unwrap();
+        std::fs::write(system.join("en.toml"), copy("2999-01-01", "second place")).unwrap();
+        std::fs::write(system.join("fr.toml"), copy("2000-01-01", "older").replace("\"en\"", "\"fr\"")).unwrap();
+        let packs = newest_in(shipped(), &[yours.clone(), system.clone()]);
+        assert_eq!(packs.len(), shipped().len());
+        let pack = |file: &str| packs.iter().find(|p| p.file == file).unwrap();
+        assert_eq!((pack("en.toml").checked.as_str(), pack("en.toml").lists.list("codes.code")), ("2999-01-01", &["first place".to_string()][..]));
+        let shipped_fr = shipped().iter().find(|p| p.file == "fr.toml").unwrap();
+        assert_eq!(pack("fr.toml").checked, shipped_fr.checked, "an older copy is left");
+        assert!(!pack("fr.toml").lists.list("codes.code").iter().any(|w| w == "older"));
+        let shipped_de = shipped().iter().find(|p| p.file == "de.toml").unwrap();
+        assert_eq!(pack("de.toml").checked, shipped_de.checked, "no copy: as shipped");
+        std::fs::write(system.join("en.toml"), copy("3000-01-01", "later still")).unwrap();
+        let packs = newest_in(shipped(), &[yours, system]);
+        assert_eq!(packs.iter().find(|p| p.file == "en.toml").unwrap().lists.list("codes.code"), ["later still"], "the latest, wherever it is");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
