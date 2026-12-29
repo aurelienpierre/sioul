@@ -74,11 +74,13 @@ pub fn health(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// else the nap nearest in time), `later` and `not_today` (of `block`), and
 /// `take_back` (the night's last statement taken back, or `block` back to
 /// usual today). `at`, a time already past, says the night's bedtime or
-/// waking afterwards. The person's own health: open to agents, and said only
+/// waking afterwards; `wake_at` (« Demain, réveil à 08:15 », B12) says
+/// tonight's waking to come, `at`: the night ends then and its alarm rings
+/// then, that night alone. The person's own health: open to agents, and said only
 /// when the person asked (`person_asked`). Written as the window writes it,
 /// said there with Undo. The household's health is never reached here: the
 /// meals, naps and nights are the person's own.
-pub const NEED_ACTIONS: &[&str] = &["to_bed", "up", "nap", "later", "not_today", "take_back"];
+pub const NEED_ACTIONS: &[&str] = &["to_bed", "up", "nap", "later", "not_today", "take_back", "wake_at"];
 
 /// `say_now` of one of `NEED_ACTIONS`.
 pub fn need_said(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
@@ -176,6 +178,13 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
                         let nap = if block.is_empty() { today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).map(|k| k.key.clone()) } else { Some(block.to_string()) };
                         (now.date(), DayEdit { from: String::new(), ..edit(nap.ok_or("No nap is set today: nothing was changed.")?, "now") })
                     }
+                    // Tonight's waking (the night going on, else the next one), its alarm with it.
+                    "wake_at" => {
+                        if at.is_empty() {
+                            return Err("wake_at says the waking in `at` (\"08:15\"). Nothing was changed.".into());
+                        }
+                        (needs.tonight(now, days), DayEdit { key: "sleep".into(), action: "wake".into(), to: at.to_string(), ..DayEdit::default() })
+                    }
                     "later" => (now.date(), DayEdit { from: String::new(), ..edit(named("later")?, "later") }),
                     "not_today" => (now.date(), DayEdit { from: String::new(), ..edit(named("not_today")?, "off") }),
                     "take_back" if block.is_empty() || block == "sleep" => {
@@ -208,7 +217,9 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
         return problem.map_or(Ok(None), |p| Err(format!("The record of sleep could not be written: {p}")));
     }
     let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
-    let line = s.say("agent-need-said", &[("what", s.tr.text(&format!("need-say-{word}"), None)), ("time", time)]);
+    // The waking said names its time (« Réveil à 08:15 »); the others are the card's own words.
+    let what = if action == "wake_at" { s.say("need-say-wake-at", &[("time", at.to_string())]) } else { s.tr.text(&format!("need-say-{word}"), None) };
+    let line = s.say("agent-need-said", &[("what", what), ("time", time)]);
     super::items::say_in_window(line.clone(), changes);
     Ok(Some(with_record_problem(line, problem)))
 }

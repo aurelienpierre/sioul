@@ -42,6 +42,8 @@ Popup {
     readonly property var meal: card.moment.meal || ({ offered: false, eating: false, choices: [] })
     // The moment of a meal, a nap or the night (health in the plan): what may be said first and besides.
     readonly property var need: card.moment.need || ({ first: [], rest: [] })
+    // Tonight's waking as planned ("09:00"), offered to change beside the rest (« Réveil à… »).
+    readonly property bool wakeOffered: typeof card.need.wake === "string" && card.need.wake !== ""
     readonly property var pauses: card.window && card.window.pauses ? card.window.pauses : ({ nothing: false, usual_end: "", can_keep: false })
     // A phone, or a window as narrow: « Sons… » here.
     property bool compact: false
@@ -53,6 +55,9 @@ Popup {
     readonly property alias reach: reachPart
     // Today's meals behind ⇕ (made with the card), for the tests.
     readonly property alias mealMenu: mealMenu
+    // The rest's menu behind ⇕ and tonight's waking (« Réveil à… »), for the tests.
+    readonly property alias restMenu: restMenu
+    readonly property alias wakePopup: wakePopup
     property alias choosing: reachPart.choosing
     readonly property alias view: reachPart.view
     readonly property Item overlay: Overlay.overlay
@@ -400,9 +405,10 @@ Popup {
                     }
                     ToolButton {
                         objectName: "now-rest-other"
-                        visible: (card.need.rest || []).length > 1
+                        // The other rest, and tonight's waking (« Réveil à… », that night alone).
+                        visible: (card.need.rest || []).length > 1 || card.wakeOffered
                         text: "⇕"
-                        Accessible.name: visible ? card.theme.plain(card.need.rest[1].text) : ""
+                        Accessible.name: visible ? card.theme.plain((card.need.rest || []).length > 1 ? card.need.rest[1].text : card.sioul.text("need-wake-menu")) : ""
                         ToolTip.visible: hovered
                         ToolTip.text: card.theme.plain(Accessible.name)
                         ToolTip.delay: 600
@@ -423,6 +429,57 @@ Popup {
                                     onTriggered: card.sioul.sayNeed(modelData.action, "")
                                 }
                             }
+                            MenuItem {
+                                objectName: "now-wake-at"
+                                visible: card.wakeOffered
+                                height: visible ? implicitHeight : 0
+                                text: card.sioul.text("need-wake-menu")
+                                onTriggered: wakePopup.open()
+                            }
+                        }
+                    }
+                }
+                // Tonight's waking, that night alone (B12): its alarm rings then, the night ends then.
+                Popup {
+                    id: wakePopup
+
+                    objectName: "now-wake-popup"
+                    parent: card.contentItem
+                    x: Math.round((parent ? parent.width - width : 0) / 2)
+                    y: 0
+                    modal: false
+                    focus: true
+                    padding: 10
+                    onOpened: {
+                        wakeField.text = card.need.wake || ""
+                        wakeField.forceActiveFocus()
+                        wakeField.selectAll()
+                    }
+
+                    function keep() {
+                        if (wakeField.clock === "")
+                            return
+                        card.said(card.sioul.changeNeed(JSON.stringify({ date: "", key: "sleep", action: "wake", to: wakeField.clock })))
+                        wakePopup.close()
+                    }
+
+                    contentItem: RowLayout {
+                        spacing: 8
+
+                        ClockField {
+                            id: wakeField
+
+                            objectName: "now-wake-field"
+                            theme: card.theme
+                            sioul: card.sioul
+                            Accessible.name: card.theme.plain(card.sioul.text("need-wake-menu"))
+                            onAccepted: wakePopup.keep()
+                        }
+                        Button {
+                            objectName: "now-wake-set"
+                            text: card.sioul.text("need-wake-set")
+                            enabled: wakeField.clock !== ""
+                            onClicked: wakePopup.keep()
                         }
                     }
                 }

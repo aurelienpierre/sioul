@@ -5579,6 +5579,9 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
     {
         first.insert(0, serde_json::json!({ "action": "shorter", "text": text, "key": key }));
     }
+    // Tonight's waking as planned (the night going on, else the next one), for « Réveil à… »
+    // beside the rest (B12); "" with no night set.
+    let wake = if needs.sleep_on { needs.night_times(needs.tonight(now, days), &zone, days).map(|k| clock(k.end, &zone)).unwrap_or_default() } else { String::new() };
     serde_json::json!({
         "key": moment.key,
         "kind": moment.kind,
@@ -5590,6 +5593,7 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
         "line": line,
         "first": first,
         "rest": words(&moment.rest),
+        "wake": wake,
     })
 }
 
@@ -9441,7 +9445,27 @@ mod tests {
         assert_eq!(moment["first"][0]["text"], tr().text("need-say-eat", None));
         assert_eq!(moment["line"], say("need-line-time", &[("name", block_name("meal", "meal:1", ""))]));
         assert_eq!(need_moment_of(&needs, &Days::default(), &kept, &[], &noon, true), serde_json::json!({}), "nothing during « It's too much »");
+        // Tonight's waking, for « Réveil à… » (B12): as usual, then as that night says.
+        assert_eq!(moment["wake"].as_str(), Some("07:00"));
+        let mut woken = Days::default();
+        woken.change(jiff::civil::date(2026, 10, 7), "sleep", |b| b.wake = "08:15".into());
+        assert_eq!(need_moment_of(&needs, &woken, &kept, &[], &noon, false)["wake"].as_str(), Some("08:15"));
+        let no_night = Needs { sleep_on: false, ..needs.clone() };
+        assert_eq!(need_moment_of(&no_night, &Days::default(), &kept, &[], &noon, false)["wake"].as_str(), Some(""), "no night set: none offered");
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// B12: « Réveil à… » on the card « Maintenant » writes the night's
+    /// waking for that night alone through the days' one change
+    /// (`change_need`: no date, the night's own, `Needs::tonight`), as an
+    /// agent's `say_now` `wake_at` does.
+    #[test]
+    fn the_card_s_waking_goes_through_the_day_s_change() {
+        let card = include_str!("../qml/NowCard.qml");
+        assert!(card.contains("card.sioul.changeNeed(JSON.stringify({ date: \"\", key: \"sleep\", action: \"wake\", to: wakeField.clock }))"), "the window's one door to a day's change");
+        let source = include_str!("health.rs");
+        let seen = &source[source.find("fn change_day_seen_at(").unwrap()..];
+        assert!(seen[..seen.find("\n}\n").unwrap()].contains("\"\" if edit.key == \"sleep\" => Some(needs.tonight(&now, &read)),"), "no date: tonight's night");
     }
 
     /// Review 35 R35-4: « no room left » is marked told (on every device) only when its notice

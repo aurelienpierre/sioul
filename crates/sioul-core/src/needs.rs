@@ -968,7 +968,9 @@ pub struct DayEdit {
     /// "had" (a meal or a nap had before its time, today: from `from`, or
     /// ending now); a meal's "now" (started now, "I'm eating now") and
     /// "finished" (the meal going on ends now); the night's or a nap's
-    /// "no-alarm" and "alarm" (its alarm at its end off or on, that day alone).
+    /// "no-alarm" and "alarm" (its alarm at its end off or on, that day alone);
+    /// the night's "wake" (« Demain, réveil à 08:15 »: its waking at `to`, its
+    /// alarm ringing then, that night alone).
     pub action: String,
     /// "12:10", "13:00": from getting it ready (winding down), to its end (waking).
     pub from: String,
@@ -1694,7 +1696,7 @@ impl Needs {
         // from now (below): not had, it is still needed.
         let stamp = now.timestamp().as_second();
         let over = current.is_some_and(|k| k.end <= stamp);
-        if over && matches!(edit.action.as_str(), "move" | "times" | "had") {
+        if over && matches!(edit.action.as_str(), "move" | "times" | "had" | "wake") {
             return Err(DayProblem::Over);
         }
         let key = edit.key.as_str();
@@ -1875,6 +1877,26 @@ impl Needs {
                     b.before = Some(before);
                     b.after = Some(after);
                 });
+            }
+            // « Demain, réveil à 08:15 » (B12, 29 December 2026): that night's waking at `to`, its
+            // bedtime and winding down as they were; the night's quiet ends then, and its alarm
+            // rings then, that night alone, whatever its morning's usual days say. A waking that
+            // falls before the bedtime is the next morning's, as the night's times read it; one
+            // already past (the night going on) is refused, as a night over is.
+            "wake" if night => {
+                let wake = time_of(&edit.to).ok_or(DayProblem::Times)?;
+                let mut changed = days.clone();
+                changed.change(date, key, |b| b.wake = hh_mm(wake));
+                let woken = self.night_times(date, &zone, &changed).ok_or(DayProblem::Times)?;
+                if woken.end <= stamp {
+                    return Err(DayProblem::Times);
+                }
+                let usual = self.usual_alarm(date, key, &zone, &changed);
+                changed.change(date, key, |b| {
+                    b.no_alarm = false;
+                    b.alarm = !usual;
+                });
+                *days = changed;
             }
             // The alarm at the end of that night or that nap, that day alone: on or off, kept
             // only where it differs from its usual days, so that "on" as usual writes nothing an
@@ -3333,6 +3355,42 @@ mod tests {
         needs.change_day(&mut days, day("2026-03-28"), &asked, &spring, &[]).unwrap();
         let rings = needs.wakings(&spring, &days, 1);
         assert_eq!(jiff::Timestamp::from_second(rings[0].at).unwrap().to_string(), "2026-03-29T06:00:00Z", "08:00 summer time");
+    }
+
+    /// B12 (29 December 2026: a night meant to last as long as possible
+    /// before a morning's appointment, and nothing set one night's waking):
+    /// « Demain, réveil à 08:15 » moves that night's end, its quiet with it,
+    /// and its alarm, that night alone: the next night is as usual; a morning
+    /// not ticked rings too that night; a waking that does not read, or one
+    /// already past while the night goes on, is refused.
+    #[test]
+    fn one_night_s_waking_moves_its_end_and_its_alarm_alone() {
+        let needs = ticked([true, true, true, true, true, false, false]);
+        let evening: Zoned = "2026-10-07T21:00[Europe/Paris]".parse().unwrap();
+        let wake = |to: &str| DayEdit { action: "wake".into(), key: "sleep".into(), to: to.into(), ..DayEdit::default() };
+        let (wednesday, friday) = (day("2026-10-07"), day("2026-10-09"));
+        let mut days = Days::default();
+        needs.change_day(&mut days, wednesday, &wake("08:15"), &evening, &[]).unwrap();
+        assert_eq!(rung(&needs.wakings(&evening, &days, 2)), ["Thu 08 08:15", "Fri 09 07:00"], "that night alone");
+        assert_eq!(needs.night_times(wednesday, &zone(), &days).map(|k| hm(k.end)), Some("08 08:15".to_string()), "the night's quiet ends then");
+        assert_eq!(days.get(wednesday, "sleep").map(|b| (b.wake.as_str(), b.alarm, b.no_alarm)), Some(("08:15", false, false)), "a ticked morning: its usual alarm, nothing more kept");
+        // A morning not ticked (a Saturday): it rings all the same, that night.
+        needs.change_day(&mut days, friday, &wake("09:30"), &evening, &[]).unwrap();
+        assert_eq!(days.get(friday, "sleep").map(|b| (b.alarm, b.no_alarm)), Some((true, false)));
+        assert!(rung(&needs.wakings(&evening, &days, 4)).contains(&"Sat 10 09:30".to_string()));
+        // « Sans réveil » for a night whose waking was said: no ring, its waking kept.
+        let mut quiet = days.clone();
+        needs.change_day(&mut quiet, wednesday, &DayEdit { action: "no-alarm".into(), key: "sleep".into(), ..DayEdit::default() }, &evening, &[]).unwrap();
+        assert!(!rung(&needs.wakings(&evening, &quiet, 1)).iter().any(|r| r.starts_with("Thu")));
+        // Refused, nothing changed: a waking that does not read, or one already past.
+        let before = days.clone();
+        assert_eq!(needs.change_day(&mut days, wednesday, &wake("25:00"), &evening, &[]), Err(DayProblem::Times));
+        let morning: Zoned = "2026-10-08T07:30[Europe/Paris]".parse().unwrap();
+        assert_eq!(needs.change_day(&mut days, wednesday, &wake("07:00"), &morning, &[]), Err(DayProblem::Times));
+        assert_eq!(days, before);
+        // While the night goes on, a later waking still moves it (after midnight: the night begun the evening before).
+        needs.change_day(&mut days, wednesday, &wake("09:00"), &morning, &[]).unwrap();
+        assert_eq!(rung(&needs.wakings(&morning, &days, 1))[0], "Thu 08 09:00");
     }
 
     /// The alarm for one night alone, on or off, whatever its morning's

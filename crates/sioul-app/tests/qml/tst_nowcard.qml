@@ -54,6 +54,7 @@ Item {
         function eatNow(key) { mock.said = mock.said.concat(["eat " + key]); return mock.problem }
         function doneEating() { mock.said = mock.said.concat(["done eating"]); return "" }
         function sayNeed(action, key) { mock.said = mock.said.concat(["need " + action + " " + key]) }
+        function changeNeed(edit) { mock.said = mock.said.concat(["change " + edit]); return "" }
         function pauseNow() { mock.said = mock.said.concat(["too much"]) }
         function usualHours() { mock.said = mock.said.concat(["back to the plan"]) }
         function keepUsualEnd() { mock.said = mock.said.concat(["keep end"]) }
@@ -381,6 +382,45 @@ Item {
             shell.moment = root.workHours()
             verify(!line.nowDoor.needCalls)
             compare(line.nowDoor.timeWords, "Work until 12:30, then lunch")
+            mock.said = []
+        }
+
+        // B12: tonight's waking, behind ⇕ beside the rest (« Réveil à… »), even with one rest only:
+        // the field holds the waking as planned; a time typed and « Régler le réveil » write the
+        // night's waking, that night alone, through the day's one change. No night set: not offered.
+        function test_tonight_s_waking_behind_the_rest() {
+            const evening = root.leisure()
+            evening.need = { key: "meal:2", kind: "meal", name: "Dinner", state: "coming", said: false, line: "",
+                first: [], rest: [{ action: "to-bed", text: "I'm going to bed" }], wake: "09:00" }
+            shell.moment = evening
+            const line = made(1400, false)
+            const card = cardOf(line)
+            const other = named(card.contentItem, "now-rest-other")
+            verify(other.visible, "one rest, and the waking: ⇕ shows")
+            mouseClick(other)
+            const menu = card.restMenu
+            tryVerify(() => menu.opened)
+            let wake = null
+            for (let i = 0; i < menu.count; ++i)
+                if (menu.itemAt(i).objectName === "now-wake-at")
+                    wake = menu.itemAt(i)
+            verify(wake !== null && wake.visible, "« Réveil à… » in the menu")
+            compare(wake.text, "need-wake-menu")
+            wake.triggered()
+            menu.close()
+            tryVerify(() => card.wakePopup.opened)
+            const field = named(card.wakePopup.contentItem, "now-wake-field")
+            compare(field.text, "09:00", "the waking as planned")
+            field.text = "08:15"
+            mouseClick(named(card.wakePopup.contentItem, "now-wake-set"))
+            compare(mock.said, ["change " + JSON.stringify({ date: "", key: "sleep", action: "wake", to: "08:15" })])
+            card.close()
+            // No night set: the waking is not offered, and one rest alone has no ⇕.
+            evening.need = Object.assign({}, evening.need, { wake: "" })
+            shell.moment = Object.assign({}, evening)
+            const again = cardOf(line)
+            verify(!named(again.contentItem, "now-rest-other").visible)
+            again.close()
             mock.said = []
         }
 

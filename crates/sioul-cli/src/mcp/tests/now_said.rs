@@ -195,6 +195,36 @@ fn an_agent_says_bed_and_up_as_the_window_does() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// B12 (29 December 2026: no way to say tomorrow's waking; the person set
+/// the phone's alarm by hand): an agent says tonight's waking to come
+/// (`say_now` `wake_at`, « Demain, réveil à 08:15 »), as the window's card
+/// « Maintenant » does: that night ends then and its alarm rings then, that
+/// night alone, the next night as usual; said in the window with its time.
+/// Without a time, with one that does not read, or one already past, refused,
+/// nothing written.
+#[test]
+fn an_agent_says_tomorrow_s_waking() {
+    let _home = home_lock();
+    let s = session();
+    let path = home().root.join("data/sioul/need-wake-agent-test.toml");
+    let _ = std::fs::remove_file(&path);
+    let needs = needs();
+    let at = |text: &str| -> jiff::Zoned { format!("2026-10-{text}[Europe/Paris]").parse().unwrap() };
+    let write = |waking: &str, when: &str| crate::mcp::health::need_written(&s, &path, &needs, "wake_at", "", waking, &at(when), &[]);
+    let wednesday = jiff::civil::date(2026, 10, 7);
+    let said = write("08:15", "07T21:00").unwrap();
+    assert!(said.as_deref().is_some_and(|line| line.contains("08:15")), "{said:?}");
+    let days = Days::load(&path);
+    assert_eq!(days.get(wednesday, "sleep").map(|b| b.wake.clone()), Some("08:15".to_string()), "tonight's: the night starting Wednesday evening");
+    let rings: Vec<String> = needs.wakings(&at("07T21:00"), &days, 2).iter().map(|a| jiff::Timestamp::from_second(a.at).unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()).strftime("%d %H:%M").to_string()).collect();
+    assert_eq!(rings, ["08 08:15"], "its alarm then, the next night's morning not ticked: {rings:?}");
+    for (waking, when) in [("", "07T21:30"), ("25:00", "07T21:30"), ("06:00", "08T07:00")] {
+        assert!(write(waking, when).is_err(), "{waking} at {when}: refused");
+    }
+    assert_eq!(Days::load(&path), days, "nothing written for a refusal");
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Review 35 R35-3: `need_day` changes the person's own day only on their word, as `say_now`'s
 /// statements: without `person_asked`, refused before anything is read or written (its gate,
 /// the person's own health, comes before it on the server; called here behind the gate).
