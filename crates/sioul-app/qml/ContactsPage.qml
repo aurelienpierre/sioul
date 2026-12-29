@@ -686,7 +686,8 @@ Item {
                 Loader {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    active: page.mapShown && page.places.pins.length > 0
+                    // Once this device's relay runs: the map's plugin reads its address once.
+                    active: page.mapShown && page.places.pins.length > 0 && page.places.tiles !== ""
 
                     sourceComponent: ContactMap {
                         theme: page.theme

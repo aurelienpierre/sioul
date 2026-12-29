@@ -4995,6 +4995,8 @@ pub(crate) struct Shared {
     pub(crate) realtime_hours: Mutex<String>,
     /// Addresses are being placed on the map.
     pub(crate) locating: AtomicBool,
+    /// The maps' relay on the loopback (sioul-sync's `tiles`), once started (`map::start_relay`).
+    pub(crate) tiles: std::sync::OnceLock<sioul_sync::tiles::Relay>,
     /// Bitwarden's session, once unlocked; in memory only.
     pub(crate) bitwarden: Mutex<Option<crate::sites::Vault>>,
     /// A forecast is being fetched.
@@ -8264,6 +8266,8 @@ impl qobject::Sioul {
         crate::remind::keep_watching();
         // The languages your mail is written in: decided once, a new one offered (languages.rs).
         crate::languages::start(&self.shared().hours, &qt);
+        // The maps' tiles through this device's own relay, started off the window's thread (map.rs).
+        crate::map::start_relay(&qt, &shared);
         // What the start held the window's thread for, before its first frame (docs/building.md, "Timing lines").
         eprintln!("sioul-perf: start: {} ms on the window's thread", began.elapsed().as_millis());
         // Mail fetched before Sioul checked senders itself is checked once,
@@ -11494,7 +11498,7 @@ impl qobject::Sioul {
     }
 
     fn map_tiles(&self) -> QString {
-        QString::from(&crate::map::tiles())
+        QString::from(&crate::map::tiles(&self.shared()))
     }
 
     fn for_you_day(self: Pin<&mut Self>, edit: &QString) -> QString {
@@ -13210,7 +13214,8 @@ impl qobject::Sioul {
                 let addresses: Vec<String> = asked["addresses"].as_array().map(|all| all.iter().filter_map(|a| a.as_str().map(str::to_string)).collect()).unwrap_or_default();
                 // The card's own point, when it has one: its address placed with nothing sent.
                 let geo = asked["geo"].as_str().unwrap_or_default().to_string();
-                Arc::new(move || crate::map::first_placed(&geo, &addresses))
+                let shared = self.shared();
+                Arc::new(move || crate::map::first_placed(&shared, &geo, &addresses))
             }
             // An office's hours on its card, by {key} (OpeningHours.qml): the card, the holidays and
             // the map's state read here, at its open, each change of the contacts and each minute,
@@ -14982,7 +14987,7 @@ mod tests {
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let code = backend.split("\nmod tests {").next().unwrap();
         assert!(!code.contains(&["fn person_of(self", ": &Sioul"].concat()) && !code.contains(&["fn person_of(&self", ", key: &QString)"].concat()), "no synchronous invokable");
-        for (kind, reader) in [("contact-mail", "crate::senders::person_json(&key)"), ("contact-place", "crate::map::first_placed(&geo, &addresses)")] {
+        for (kind, reader) in [("contact-mail", "crate::senders::person_json(&key)"), ("contact-place", "crate::map::first_placed(&shared, &geo, &addresses)")] {
             let arm = code.split(&format!("\"{kind}\" => {{")).nth(1).unwrap_or_else(|| panic!("{kind} is asked")).split("\n            }\n").next().unwrap();
             assert!(arm.contains(&format!("Arc::new(move || {reader})")), "{kind}: {arm}");
         }

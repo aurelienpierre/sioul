@@ -239,10 +239,14 @@ Popup {
             font.pixelSize: 13
             color: editor.theme.muted
         }
-        // A small map of its point, its tiles from the tile server set (OpenStreetMap's).
+        // A small map of its point, its tiles through this device's relay from the tile server
+        // set (OpenStreetMap's); drawn once the relay runs (its address read when the point is found).
         Loader {
+            id: eventMap
+
             objectName: "eventCardMapView"
-            active: editor.mapState === "found" && editor.point !== null
+            readonly property string tiles: editor.mapState === "found" && typeof editor.sioul.mapTiles === "function" ? editor.sioul.mapTiles() : ""
+            active: editor.mapState === "found" && editor.point !== null && eventMap.tiles !== ""
             visible: active
             Layout.fillWidth: true
             Layout.preferredHeight: 200
@@ -250,7 +254,7 @@ Popup {
             sourceComponent: Component {
                 ContactMap {
                     theme: editor.theme
-                    tiles: typeof editor.sioul.mapTiles === "function" ? editor.sioul.mapTiles() : ""
+                    tiles: eventMap.tiles
                     still: true
                     zoomOne: 16
                     attribution: editor.sioul.text("map-attribution")

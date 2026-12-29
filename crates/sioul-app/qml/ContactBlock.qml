@@ -535,18 +535,19 @@ ColumnLayout {
     }
     readonly property var pin: block.placeAsk.args !== "" && block.placeAsk.textKey === block.placeAsk.kind + " " + block.placeAsk.args ? block.pinOf(block.placeAsk.text) : null
     // Drawn only where maps are allowed (`map::first_placed`'s `map`: a card's own point asks no
-    // tiles otherwise); the point still gives « Itinéraire » its way.
+    // tiles otherwise) and once this device's relay runs (its `tiles`); the point still gives
+    // « Itinéraire » its way.
     Loader {
         objectName: "contactPlace"
-        visible: block.pin !== null && block.pin.map
-        active: block.pin !== null && block.pin.map
+        visible: block.pin !== null && block.pin.map && block.pin.tiles !== ""
+        active: block.pin !== null && block.pin.map && block.pin.tiles !== ""
         Layout.fillWidth: true
         Layout.preferredHeight: 240
 
-        // Its tiles from the server set (Settings ▸ Contacts), as the Map tab's (`map::first_placed`).
+        // Its tiles through the relay from the server set (Settings ▸ Contacts), as the Map tab's (`map::first_placed`).
         sourceComponent: ContactMap {
             theme: block.theme
-            tiles: block.pin && block.pin.tiles !== "" ? block.pin.tiles : "https://tile.openstreetmap.org/"
+            tiles: block.pin ? block.pin.tiles : ""
             pins: block.pin ? [block.pin] : []
         }
     }

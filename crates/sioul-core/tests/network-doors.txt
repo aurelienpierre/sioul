@@ -33,7 +33,7 @@ crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TcpStream::connect
 crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TlsConnector::from(
 # Another program that reaches the network for Sioul: ClamAV's freshclam, once a day at most, where the system keeps no signatures of its own.
 crates/sioul-sync/src/antivirus.rs	refresh_signatures	3	"freshclam"
-# The map's tiles, which Qt's location module fetches itself (its OSM plugin), until a relay through the HTTP door.
+# The map's tiles: Qt's location module (its OSM plugin) asks this device's own relay (sioul-sync's tiles), on the loopback alone; the tiles leave through the HTTP door.
 crates/sioul-app/qml/ContactMap.qml	-	1	name: "osm"
 # The extensions' sign-in window and screen, web views of their own, off the record: their navigations are to be written to the connection log.
 crates/sioul-app/qml/SignInWindow.qml	-	1	WebEngineView {

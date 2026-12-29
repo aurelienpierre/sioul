@@ -4,7 +4,9 @@
 //! Contacts on a map: where each postal address is, from the places your
 //! devices placed (`sioul_core::places`, shared with the settings); placing
 //! the others, once you allow it, one address a second, on a thread, the map
-//! told as they come.
+//! told as they come. The maps draw their tiles from this device's own relay
+//! (sioul-sync's `tiles`), which asks the tile server set through Sioul's
+//! HTTP door: Qt's map never reaches the network itself.
 
 use crate::backend::{QtThread, Shared, json, load_config, tell, tr};
 use crate::work::loaded;
@@ -26,7 +28,7 @@ struct Pin {
 struct MapView {
     /// Addresses may be placed (you allowed it).
     allowed: bool,
-    /// The tile server, as Qt's map wants it: `https://tile.openstreetmap.org/`.
+    /// Where the map asks its tiles: this device's relay (`tiles`), "" until it runs.
     tiles: String,
     pins: Vec<Pin>,
     /// Addresses not placed yet.
@@ -38,11 +40,38 @@ struct MapView {
     stopped: String,
 }
 
-/// The tile server's address before "{z}/{x}/{y}.png", OpenStreetMap's by default.
-pub(crate) fn tiles() -> String {
+/// The tile server set (Contacts ⚙, `[map] tiles`), as the relay asks it: its template with
+/// `{z}`, `{x}` and `{y}`, or its address before them; OpenStreetMap's by default.
+pub(crate) fn tiles_set() -> String {
     let configured = load_config().map.tiles.unwrap_or_default();
-    let host = configured.split("{z}").next().unwrap_or("").trim().to_string();
-    if host.is_empty() { "https://tile.openstreetmap.org/".to_string() } else { host }
+    let configured = configured.trim();
+    if configured.split("{z}").next().unwrap_or("").trim().is_empty() { "https://tile.openstreetmap.org/".to_string() } else { configured.to_string() }
+}
+
+/// Where the maps ask their tiles: this device's relay, `http://127.0.0.1:<port>/<token>/`;
+/// "" until it runs (`start_relay`), when no map is drawn: never a request of Qt's own.
+pub(crate) fn tiles(shared: &Shared) -> String {
+    shared.tiles.get().map(|relay| relay.address().to_string()).unwrap_or_default()
+}
+
+/// The maps' relay started once, on a thread of its own, at the window's start: it reads the
+/// tile server set at each tile (a server changed in the settings is followed at once), none
+/// in a demo; the open maps told once it runs (`places_changed`).
+pub(crate) fn start_relay(qt: &QtThread, shared: &Arc<Shared>) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("map-tiles", move || {
+        if shared.tiles.get().is_some() {
+            return;
+        }
+        match sioul_sync::tiles::start(|| if crate::backend::offline() { String::new() } else { tiles_set() }) {
+            Ok(relay) => {
+                if shared.tiles.set(relay).is_ok() {
+                    let _ = qt.queue(|mut sioul| sioul.as_mut().places_changed());
+                }
+            }
+            Err(e) => eprintln!("sioul: the map's tiles: no relay on this device: {e}"),
+        }
+    });
 }
 
 /// Every contact with a postal address placed, and how many are not yet.
@@ -62,22 +91,22 @@ pub(crate) fn view(shared: &Shared) -> String {
     }
     let allowed = load_config().map.geocode;
     let stopped = if allowed && waiting > 0 { sioul_sync::geocode::stopped_now().map(|e| e.sentence(tr(), "OpenStreetMap")).unwrap_or_default() } else { String::new() };
-    json(&MapView { allowed, tiles: tiles(), pins, waiting, locating: shared.locating.load(Ordering::Relaxed), stopped })
+    json(&MapView { allowed, tiles: tiles(shared), pins, waiting, locating: shared.locating.load(Ordering::Relaxed), stopped })
 }
 
 /// Where a contact lives: its card's own point (`geo`, its `GEO`: "48.85;2.35") for its first
 /// address, at once, its address sent to no search, else the first of `addresses` placed,
-/// {"address", "lat", "lon", "tiles", "map"} (`tiles`: the tile server set, which the card's map
-/// draws from as the Map tab does; `map`: whether the card draws its map, which asks the tile
+/// {"address", "lat", "lon", "tiles", "map"} (`tiles`: this device's relay, which the card's map
+/// draws from as the Map tab does, "" until it runs; `map`: whether the card draws its map, which asks the tile
 /// server for the tiles around the point: for a card's own point only when maps are allowed,
 /// `[map] geocode`; the point still gives « Itinéraire » its way), else
 /// "null"; the places' file and the settings read once. Asked off the window's thread
 /// (`ask("contact-place")`, ContactBlock.qml).
-pub(crate) fn first_placed(geo: &str, addresses: &[String]) -> String {
+pub(crate) fn first_placed(shared: &Shared, geo: &str, addresses: &[String]) -> String {
     if addresses.iter().all(|a| a.trim().is_empty()) {
         return "null".to_string();
     }
-    let tiles = tiles();
+    let tiles = tiles(shared);
     own_point(geo, addresses, &tiles, load_config().map.geocode).unwrap_or_else(|| first_placed_in(&Places::load_here(), addresses, &tiles))
 }
 
@@ -167,8 +196,8 @@ mod tests {
         assert_eq!((found["address"].as_str(), found["lat"].as_f64(), found["lon"].as_f64()), (Some(addresses[2].as_str()), Some(45.5), Some(4.5)));
         assert_eq!(found["tiles"].as_str(), Some("https://tiles.example.org/"), "the card's map draws from the tile server set");
         assert_eq!(first_placed_in(&places, &addresses[..2], "https://tiles.example.org/"), "null");
-        assert_eq!(first_placed("", &[]), "null", "nothing given: nothing read");
-        assert_eq!(first_placed("45.5000001;4.5000001", &["  ".to_string()]), "null");
+        assert_eq!(first_placed(&Shared::default(), "", &[]), "null", "nothing given: nothing read");
+        assert_eq!(first_placed(&Shared::default(), "45.5000001;4.5000001", &["  ".to_string()]), "null");
         assert_eq!(found["map"].as_bool(), Some(true), "a place kept draws its map");
     }
 
@@ -183,16 +212,36 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, "missed = [\"Nowhere at all\"]\n\n[found.\"4 rue de l'Exemple, 99999 Exempleville\"]\nlat = 45.5\nlon = 4.5\n").unwrap();
         let _ = std::fs::remove_file(&former);
-        let found: serde_json::Value = serde_json::from_str(&first_placed("", &["4 rue de l'Exemple\n99999 Exempleville".to_string()])).unwrap();
+        let found: serde_json::Value = serde_json::from_str(&first_placed(&Shared::default(), "", &["4 rue de l'Exemple\n99999 Exempleville".to_string()])).unwrap();
         assert_eq!((found["lat"].as_f64(), found["lon"].as_f64(), found["map"].as_bool()), (Some(45.5), Some(4.5), Some(true)));
-        assert_eq!(first_placed("", &["Nowhere at all".to_string()]), "null", "missed: no point");
+        assert_eq!(first_placed(&Shared::default(), "", &["Nowhere at all".to_string()]), "null", "missed: no point");
         let mut before = Places::default();
         before.set("5 rue de l'Exemple, 99999 Exempleville", Some(Place { lat: 44.5, lon: 3.5 }));
         before.save(&former).unwrap();
-        let found: serde_json::Value = serde_json::from_str(&first_placed("", &["5 rue de l'Exemple, 99999 Exempleville".to_string()])).unwrap();
+        let found: serde_json::Value = serde_json::from_str(&first_placed(&Shared::default(), "", &["5 rue de l'Exemple, 99999 Exempleville".to_string()])).unwrap();
         assert_eq!(found["lat"].as_f64(), Some(44.5), "the cache's place from before");
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&former);
+    }
+
+    /// The maps draw from this device's relay, never from the server set: no address before
+    /// it runs (no map drawn, nothing asked by Qt itself), the loopback's once it does (a card's
+    /// place; the Map tab's view reads the same `tiles`); the server set is what the relay asks.
+    #[test]
+    fn the_map_draws_from_the_relay_never_from_the_server_set() {
+        let _files = crate::health::health_files_held();
+        sioul_core::config::stand_ins_only();
+        let shared = Shared::default();
+        assert_eq!(tiles(&shared), "", "no relay yet: no address");
+        let card = |shared: &Shared| serde_json::from_str::<serde_json::Value>(&first_placed(shared, "45.5000001;4.5000001", &["Rue de l'Exemple, 99999 Exempleville".to_string()])).unwrap();
+        assert_eq!(card(&shared)["tiles"].as_str(), Some(""));
+        let _ = shared.tiles.set(sioul_sync::tiles::start(String::new).unwrap());
+        let relay = tiles(&shared);
+        assert!(relay.starts_with("http://127.0.0.1:") && relay.ends_with('/'), "{relay}");
+        assert_eq!(card(&shared)["tiles"].as_str(), Some(relay.as_str()), "a card's map draws from the relay");
+        assert!(tiles_set().starts_with("https://"), "the server set, OpenStreetMap's unless another is set: {}", tiles_set());
+        let sources = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml/ContactBlock.qml")).unwrap() + &std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml/ContactMap.qml")).unwrap();
+        assert!(!sources.contains("\"https://tile.openstreetmap.org/\""), "no map asks OpenStreetMap's tile server itself");
     }
 
     /// A card's own point (`GEO`) places its first address at once, its address sent to no

@@ -856,16 +856,20 @@ Item {
                 menu.itemAt(2).triggered()
                 compare(mock.copied, ["1 rue de l'Exemple, 99999 Exempleville", "1 rue de l'Exemple\n99999 Exempleville"])
                 compare(mock.status, "ui-copied")
-                // Placed on the map: its point.
-                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5 }))
+                // Placed on the map: its point; its map drawn once this device's relay runs (its tiles' address).
+                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, tiles: "" }))
                 tryVerify(() => block.pin !== null, 2000)
                 block.directions(root.jeanne.addresses[0].value)
                 compare(went[1], way({ lat: 45.5, lon: 4.5 }, Qt.platform.os))
                 compare(way({ lat: 45.5, lon: 4.5 }, "linux"), "https://www.openstreetmap.org/directions?route=%3B45.5%2C4.5", "to its point")
+                verify(!shown(page, "contactPlace"), "no relay yet: no map, nothing asked of a tile server")
+                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, tiles: "http://127.0.0.1:9/t/" }))
+                tryVerify(() => block.pin !== null && block.pin.tiles !== "", 2000)
                 verify(shown(page, "contactPlace"), "its map drawn")
+                compare(shown(page, "contactPlace").item.tiles, "http://127.0.0.1:9/t/", "from the relay the backend gave")
                 // Its card's own point where maps are not allowed: no map, no
                 // tile asked; the point still gives the way there.
-                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, map: false }))
+                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5, tiles: "http://127.0.0.1:9/t/", map: false }))
                 tryVerify(() => block.pin !== null && block.pin.map === false, 2000)
                 verify(!shown(page, "contactPlace"), "no map")
                 block.directions(root.jeanne.addresses[0].value)

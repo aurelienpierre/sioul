@@ -2,10 +2,13 @@
 // Copyright © 2026 Aurélien Pierre
 
 // OpenStreetMap, with a pin for each place given; a click on a pin says
-// whose it is. Tiles come from the server set in the Contacts settings
-// (OpenStreetMap's by default), asked by name (Sioul and its site), only for
-// what is in view, never ahead (no prefetching: the tile policy forbids it),
-// and kept by Qt's cache; Qt's own lookup of map providers is turned off.
+// whose it is. Tiles come from this device's own relay (`tiles`, made by
+// sioul-sync's tiles), which asks the server set in the Contacts settings
+// (OpenStreetMap's by default) through Sioul's HTTP door, by name (Sioul and
+// its site): Qt's map reaches the loopback alone. Only what is in view, never
+// ahead (no prefetching: the tile policy forbids it), kept by Qt's cache;
+// Qt's own lookup of map providers is turned off. Made only once the relay
+// runs (`tiles` not empty): the plugin reads its address once.
 // Still (`still`), it is a small map that neither pans nor zooms: an event's
 // place (EventCard.qml). Its attribution in its corner, a tap opening the
 // licence's page.
@@ -21,8 +24,8 @@ MapView {
     id: view
 
     required property var theme
-    // "https://tile.openstreetmap.org/".
-    property string tiles: "https://tile.openstreetmap.org/"
+    // The relay's address, "http://127.0.0.1:<port>/<token>/": the map adds "<z>/<x>/<y>.png".
+    property string tiles: ""
     // [{ key, name, address, lat, lon }].
     property var pins: []
     property string chosen: ""

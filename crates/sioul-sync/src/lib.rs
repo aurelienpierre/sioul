@@ -205,6 +205,8 @@ pub mod suggest;
 pub mod trigger;
 // texts: their lines sealed at rest (SMS phase b, docs/texts.md).
 pub mod textseal;
+// The map's tiles through this device's own relay on the loopback, fetched through the HTTP door.
+pub mod tiles;
 // How every HTTP request checks a server's certificate, as mail does (`imap::tls_config`).
 pub mod tls;
 pub mod shield_ai;
