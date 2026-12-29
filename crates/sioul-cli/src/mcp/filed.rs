@@ -306,13 +306,13 @@ pub(super) fn appointment_given(key: &str, value: &Value) -> Result<Option<(Date
 /// text as read; its task by address ("" when kept from agents).
 pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -> Map<String, Value> {
     let r = &letter.reading;
-    let (sent_on, sent_how, tracking) = match sioul_core::letter::written::read(all, letter) {
-        Ok((header, _)) if !letter.markdown.is_empty() => (header.sent, header.how, header.tracking),
-        _ => (String::new(), String::new(), String::new()),
+    let (sent_on, sent_how, tracking, attachments) = match sioul_core::letter::written::read(all, letter) {
+        Ok((header, _)) if !letter.markdown.is_empty() => (header.sent, header.how, header.tracking, attachments_listed(&header.attachments)),
+        _ => (String::new(), String::new(), String::new(), json!([])),
     };
     let task = Some(links::task_uri(&letter.task)).filter(|uri| !letter.task.is_empty() && consent.allows(uri)).unwrap_or_default();
     let text: String = all.text(letter).chars().take(TEXT_LONGEST).collect();
-    let fields: [(&str, Value); 27] = [
+    let fields: [(&str, Value); 28] = [
         ("sender", json!(r.sender)),
         ("kind", json!(r.kind.id())),
         ("amount", r.amount.map_or(Value::Null, |a| json!(a.cents() as f64 / 100.0))),
@@ -339,9 +339,19 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
         ("sent_on", json!(sent_on)),
         ("sent_how", json!(sent_how)),
         ("tracking", json!(tracking)),
+        ("attachments", attachments),
         ("text", json!(text)),
     ];
     fields.into_iter().map(|(key, value)| (key.to_string(), value)).collect()
+}
+
+/// A written letter's attachments as its header lists them, in the order
+/// they print: each its file (beside the letter's source, as
+/// `<letter>.attached.<file>`), where it was copied from, and its options;
+/// read from the header alone, nothing laid out (`render_letter` adds what a
+/// rendering knows: kinds, pages, sizes).
+fn attachments_listed(attachments: &[sioul_core::letter::attach::Attachment]) -> Value {
+    json!(attachments.iter().map(|a| json!({ "file": a.file, "from": a.from, "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>())
 }
 
 /// Each letter field with the named argument of `update_letter` that writes it.

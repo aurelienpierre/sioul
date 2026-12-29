@@ -279,7 +279,7 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         "sender": "Zz Office", "kind": "bill", "amount": 42.5, "dated": "2030-01-14", "deadline": "2030-02-14", "why": "Pay the bill.", "appointment": "2030-02-01T09:30",
         "registered": true, "reference": "REF-7", "addressee": "Jane Example", "id": "zz-fields-letter", "file": scan, "received": "2030-01-15", "project": "zz-fields",
         "status": "new", "task": format!("sioul:task/{first_task}"), "problem": "The second page did not read.", "linked": false, "tags": ["bills"], "state": "received",
-        "extra": [["zz_newer", "\"kept\""]], "markdown": "", "folder": "", "sent_on": "", "sent_how": "", "tracking": "", "text": "The Zz Office bill.",
+        "extra": [["zz_newer", "\"kept\""]], "markdown": "", "folder": "", "sent_on": "", "sent_how": "", "tracking": "", "attachments": [], "text": "The Zz Office bill.",
     });
     reads_as_written(&first, expected.as_object().unwrap(), &[], "the letter as written");
     // Every field the table writes, changed at once; a written letter's day sent, way and tracking number apart.

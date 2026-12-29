@@ -7371,6 +7371,14 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     // Read back by render_letter.
     let rendered = call(&mut server, "render_letter", json!({ "letter": address }));
     assert_eq!(rendered["structuredContent"]["attachments"][1]["file"], "card.png", "{rendered}");
+    // And by get_letter, from the header alone, each with its options (a scan's [] is in fields_filed.rs).
+    let got = call(&mut server, "get_letter", json!({ "letter": address }));
+    let listed = &got["structuredContent"]["fields"]["attachments"];
+    assert_eq!(listed, &json!([{ "file": "form.pdf", "from": form, "pages": "2", "fit": "resize", "layout": "", "turn": 0 }, { "file": "card.png", "from": card, "pages": "", "fit": "", "layout": "packed", "turn": 90 }]), "{got}");
+    assert!(beside(listed[0]["file"].as_str().unwrap()).is_file(), "named as beside the letter");
+    let refused = call(&mut server, "update_letter", json!({ "letter": address, "fields": { "attachments": [] } }));
+    assert_eq!(refused["isError"], true, "read only through update_letter: {refused}");
+    assert!(text(&refused).contains("read only"), "{}", text(&refused));
     // The whole list given: the picture kept and turned back, the form taken off with its copy and its line.
     let changed = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": [{ "file": "card.png", "turn": 0 }] }));
     assert_ne!(changed["isError"], true, "{changed}");

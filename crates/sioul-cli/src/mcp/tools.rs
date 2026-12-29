@@ -1030,7 +1030,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_letter",
         title: "One letter, every field",
-        description: "One paper letter by its address (sioul:letter/…) or id, every field in `fields`, as update_letter takes them back: what it says (sender, kind, amount, its date, the date asked, why, an appointment, registered, the person's reference, its addressee), the day it came, its project, whether it is done, its task, its tags, its state and the person's own folder, its scan and a written letter's source, a written letter's day sent, way and tracking number, and its text as Sioul read it. A letter kept from agents is refused. Read-only.",
+        description: "One paper letter by its address (sioul:letter/…) or id, every field in `fields`, as update_letter takes them back: what it says (sender, kind, amount, its date, the date asked, why, an appointment, registered, the person's reference, its addressee), the day it came, its project, whether it is done, its task, its tags, its state and the person's own folder, its scan and a written letter's source, a written letter's day sent, way and tracking number, its attachments as its header lists them (each its file beside the letter, where it came from, its options; read only here, update_letter_draft changes them), and its text as Sioul read it. A letter kept from agents is refused. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,

@@ -593,6 +593,7 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `sent_on` | read and written | In a written letter's header, with `state` sent, as Mark as sent…; a sent letter stays as it left. |
 | `sent_how` | read and written | post, registered, hand, email or online; as `sent_on`. |
 | `tracking` | read and written | As `sent_on`. |
+| `attachments` | read only | A written letter's header lists them (each its `file`, `from`, `pages`, `fit`, `layout`, `turn`; `[]` for a scan): `update_letter_draft`'s `attachments` changes a draft's; `render_letter` adds what a rendering knows. |
 | `text` | read only | Read by Sioul when the letter was filed or written. |
 
 #### A contract's fields

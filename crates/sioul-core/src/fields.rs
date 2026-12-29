@@ -515,6 +515,7 @@ const LETTER_FACTS: &[Fact] = &[
     ("sent_on", ReadWrite, "String", "The day a written letter went, as its header says; \"\" until then.", "", "With state sent, for a written draft, as the window's Mark as sent…: today when unsaid. A sent letter stays as it left."),
     ("sent_how", ReadWrite, "String", "How a written letter went: post, registered, hand, email or online.", "", "With state sent, for a written draft, as sent_on."),
     ("tracking", ReadWrite, "String", "Its tracking number, as Mark as sent… notes it.", "", "With state sent, for a written draft, as sent_on."),
+    ("attachments", ReadOnly, "Vec<Attachment>", "A written letter's attachments, in the order they print: each its file (beside the letter, as <letter>.attached.<file>), from (where it was copied from), pages, fit, layout and turn; [] for a scan.", "Its header's list: update_letter_draft's attachments changes a draft's.", ""),
     ("text", ReadOnly, "String", "Its text as Sioul read it (a scan's text layer, else OCR; a written letter's words), masked as any text.", "Read by Sioul when the letter was filed or written.", ""),
 ];
 
@@ -2079,7 +2080,7 @@ mod tests {
         check("supply", serde_json::to_value(supply).unwrap());
         let never: [(&str, &[&str]); 4] = [
             ("paper", &["id", "added", "unchecked", "measure", "standing", "for"]),
-            ("letter", &["id", "file", "source", "reading", "task_elsewhere", "problem", "linked", "extra", "markdown", "text"]),
+            ("letter", &["id", "file", "source", "reading", "task_elsewhere", "problem", "linked", "extra", "markdown", "attachments", "text"]),
             ("contract", &["id", "next_renewal", "cancel_by", "open"]),
             ("supply", &["id", "opening", "stock", "lots", "moves"]),
         ];
