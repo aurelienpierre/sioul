@@ -826,7 +826,7 @@ Item {
             compare(mock.asked[mock.asked.length - 1], "trust https://lists.example.org/manifest.toml")
         }
 
-        // Her report of 29 December 2026: a trial's list whose file is gone. Which list is read
+        // A report of 29 December 2026: a trial's list whose file is gone. Which list is read
         // and why it could not be, said at the page's head; « Back to Sioul's list » asks the
         // settings' writer to take the address out; Sioul's list read, nothing to go back from.
         function test_a_missing_file_is_said_and_back_brings_sioul_s_list() {

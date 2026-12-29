@@ -4900,7 +4900,7 @@ mod tests {
         assert_eq!(list_problem("https://example.org/manifest.toml: the server answered 404"), "extensions-list-unread");
     }
 
-    /// Her report of 29 December 2026: a trial's list in a folder that was
+    /// A report of 29 December 2026: a trial's list in a folder that was
     /// emptied said only "could not be read". The page now says which list it
     /// reads when it is not Sioul's (a file by its name and its folder), and
     /// why it could not be read: the file is not there, a host has no list
