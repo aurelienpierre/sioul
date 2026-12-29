@@ -176,14 +176,23 @@ Item {
 
     // An issued invoice's file: the one kept, copied where invoices go; an
     // invoice from before November 2026, which kept none, printed from its page.
+    // One marked for health while where such invoices go is not said yet:
+    // nothing copied, asked once (CareFolderAsk.qml), then printed again; said
+    // to go nowhere, shown from Sioul alone, no « written into » said.
     function printed(made) {
+        if (made.ask === "care-folder") {
+            if (made.said)
+                tab.sioul.status = made.said
+            careAsk.begin(made.number)
+            return
+        }
         const failed = made.html ? pdf.write(made.html, made.pdf) : ""
         if (failed !== "") {
             tab.problem = tab.sioul.textWith("invoice-not-written", "path", failed)
             return
         }
         const said = []
-        if (made.pdf)
+        if (made.pdf && !made.shown)
             said.push(tab.sioul.textWith("invoice-written", "path", made.pdf))
         if (made.said)
             said.push(made.said)
@@ -297,6 +306,15 @@ Item {
 
     PdfWriter {
         id: pdf
+    }
+
+    CareFolderAsk {
+        id: careAsk
+
+        objectName: "invoicesCareAsk"
+        sioul: tab.sioul
+        theme: tab.theme
+        onAnswered: number => tab.printAgain(number)
     }
 
     // The list, its filters, New and the declaration.

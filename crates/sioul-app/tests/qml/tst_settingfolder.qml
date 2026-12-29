@@ -83,6 +83,27 @@ Item {
             verify(!said.visible, "outside Sioul's folders: in clear, nothing to say")
         }
 
+        // A folder's row with named places beside it (where invoices marked for health go):
+        // one of them chosen and saved, the folder's line hidden; a folder of yours shows it,
+        // the last entry; « A folder of yours… » chosen and cancelled leaves it as it was.
+        function test_a_folder_or_one_of_a_few_places() {
+            const choices = [{ value: "", label: "Not said yet" }, { value: "same", label: "As the others" }, { value: "none", label: "Nowhere" }]
+            root.setting = { key: "invoice.care_folder", kind: "folder", label: "Invoices marked for health go into", help: "", value: "/stand-in/Care", choices: choices }
+            const pick = find(row, "settingFolderChoice")
+            verify(pick !== null && pick.visible)
+            compare(pick.count, 4, "the places and a folder of yours")
+            compare(pick.currentIndex, 3, "a folder of yours")
+            verify(find(row, "settingFolderLine").visible, "its line shown")
+            root.setting = { key: "invoice.care_folder", kind: "folder", label: "Invoices marked for health go into", help: "", value: "", choices: choices }
+            compare(find(row, "settingFolderChoice").currentIndex, 0)
+            verify(!find(row, "settingFolderLine").visible, "no folder to show")
+            find(row, "settingFolderChoice").activated(2)
+            compare(JSON.stringify(root.saved), JSON.stringify([["invoice.care_folder", "none"]]))
+            // A plain folder row offers no places.
+            root.setting = { key: "papers.folder", kind: "folder", label: "Papers' folder", help: "", value: "/stand-in/Documents/Papers" }
+            verify(!find(row, "settingFolderChoice").visible && find(row, "settingFolderLine").visible)
+        }
+
         function test_a_folder_inside_sioul_s_says_what_is_gained_and_lost() {
             root.setting = { key: "papers.folder", kind: "folder", label: "Papers' folder", help: "", value: "/stand-in/.local/share/sioul/Papers" }
             const said = find(row, "settingFolderSealed")

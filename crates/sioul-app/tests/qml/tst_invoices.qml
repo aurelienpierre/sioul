@@ -52,6 +52,15 @@ Item {
         signal projectsChanged
         signal moneyChanged
         signal invoicesChanged
+        signal settingWritten(string key, string problem)
+
+        // Where invoices marked for health go not said yet: Print again answers that it asks first.
+        property bool careUnset: false
+        // Each invoice printed again, and each setting written, in order.
+        property var printedAgain: []
+        property var settingsSet: []
+        // An invoice said shown from Sioul alone (no « written into »).
+        property bool shownAlone: false
 
         // The draft's revision as the core gives it; a newer Sioul's draft, read only; Issue refused.
         property string revision: "r1"
@@ -208,7 +217,20 @@ Item {
             return JSON.stringify([{ ref: "sioul:contact/lumen", name: "Studio Lumen", detail: "A business" }])
         }
         function invoiceAgain(number) {
+            mock.printedAgain = mock.printedAgain.concat([number])
+            if (mock.careUnset)
+                return JSON.stringify({ ask: "care-folder", number: number })
+            if (mock.shownAlone)
+                return JSON.stringify({ pdf: "/stand-in/run/opened/2026-013.pdf", shown: true })
             return JSON.stringify({ pdf: "/stand-in/Invoices/2026-013 Silkworks Studio.pdf" })
+        }
+        // As the settings' writer: nothing answered at once, the write told after.
+        function setSetting(key, value) {
+            mock.settingsSet = mock.settingsSet.concat([[key, value]])
+            if (key === "invoice.care_folder")
+                mock.careUnset = false
+            mock.settingWritten(key, "")
+            return ""
         }
         function grabFolder() {
             return "/stand-in/pictures"
@@ -315,6 +337,10 @@ Item {
             mock.draftTokens = []
             mock.holdDrafts = false
             mock.madeHere = 0
+            mock.careUnset = false
+            mock.printedAgain = []
+            mock.settingsSet = []
+            mock.shownAlone = false
         }
 
         function editorOf(tab) {
@@ -718,6 +744,30 @@ Item {
             const now = new Date()
             const pad = n => n < 10 ? "0" + n : String(n)
             compare(paying.day, now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()))
+        }
+
+        // An invoice marked for health printed while where such invoices go is not said: nothing
+        // copied nor said written, asked once; « The invoices' folder, as the others » is the
+        // setting, written by the settings' writer, and once written the invoice is printed again.
+        // The ✕ leaves it unsaid: asked again at the next print.
+        function test_a_care_invoice_asks_once_where_it_goes() {
+            mock.careUnset = true
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.printAgain("2026-013")
+            tryVerify(() => overlay(tab, "careFolderSame").length === 1 && overlay(tab, "careFolderSame")[0].visible, 3000, "asked")
+            compare(mock.printedAgain, ["2026-013"])
+            compare(mock.status, "", "nothing said written")
+            verify(overlay(tab, "careFolderYours")[0].visible && overlay(tab, "careFolderNone")[0].visible, "three answers")
+            overlay(tab, "careFolderSame")[0].clicked()
+            compare(JSON.stringify(mock.settingsSet), JSON.stringify([["invoice.care_folder", JSON.stringify("same")]]))
+            compare(mock.printedAgain, ["2026-013", "2026-013"], "printed again once written")
+            tryVerify(() => overlay(tab, "careFolderSame").every(i => !i.visible), 2000, "the question closed")
+            verify(mock.status.indexOf("invoice-written:") === 0, mock.status)
+            // Said nowhere: shown from Sioul alone, never « written into ».
+            mock.status = ""
+            mock.shownAlone = true
+            tab.printAgain("2026-013")
+            compare(mock.status, "")
         }
 
         // Credit note…: every line cancels it ([]), some correct it (their places).

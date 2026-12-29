@@ -969,7 +969,9 @@ ColumnLayout {
         }
     }
 
-    // A folder.
+    // A folder; or, for a row that offers a few named places beside a folder (`choices`:
+    // where care invoices go, « as the others » or « nowhere »), one of them or a folder of
+    // yours, the folder's line shown only then.
     Loader {
         active: field.setting.kind === "folder"
         visible: active
@@ -979,6 +981,29 @@ ColumnLayout {
             ColumnLayout {
             spacing: 6
 
+            PlainComboBox {
+                id: folderPick
+
+                // The named places, and which one the value is (-1: a folder of yours).
+                readonly property var named: field.setting.kind === "folder" ? field.setting.choices || [] : []
+                readonly property int at: folderPick.named.findIndex(c => field.same(c.value, field.value))
+
+                objectName: "settingFolderChoice"
+                visible: folderPick.named.length > 0
+                Layout.fillWidth: true
+                model: folderPick.named.map(c => field.theme.plain(c.label)).concat([field.sioul.text("set-folder-yours")])
+                currentIndex: folderPick.at >= 0 ? folderPick.at : folderPick.named.length
+                Accessible.name: field.setting.label
+                onActivated: index => {
+                    if (index < folderPick.named.length) {
+                        field.save(field.setting.key, folderPick.named[index].value, field.value)
+                        return
+                    }
+                    // A folder of yours: chosen in the system's chooser; cancelled, the row says what it said.
+                    folderPick.currentIndex = Qt.binding(() => folderPick.at >= 0 ? folderPick.at : folderPick.named.length)
+                    folderRow.choose()
+                }
+            }
             RowLayout {
                 id: folderRow
 
@@ -988,7 +1013,16 @@ ColumnLayout {
                         browser.setSource("FolderBrowser.qml", { sioul: field.sioul, theme: field.theme })
                     browser.item.begin(folderField.text)
                 }
+                // The system's chooser, or on Android Sioul's own.
+                function choose() {
+                    if (Qt.platform.os === "android")
+                        folderRow.browse()
+                    else
+                        folderDialog.open()
+                }
 
+                objectName: "settingFolderLine"
+                visible: folderPick.named.length === 0 || folderPick.at < 0
                 Layout.fillWidth: true
                 spacing: 6
 
@@ -1009,7 +1043,7 @@ ColumnLayout {
                 Button {
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     text: field.sioul.text("ui-choose")
-                    onClicked: Qt.platform.os === "android" ? folderRow.browse() : folderDialog.open()
+                    onClicked: folderRow.choose()
 
                     // On Android, Sioul's own browser (FolderBrowser.qml): the system's picker refuses the phone's storage.
                     Loader {

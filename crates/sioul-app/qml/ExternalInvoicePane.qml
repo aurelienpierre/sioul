@@ -39,7 +39,8 @@ ScrollView {
             card.acted()
     }
 
-    // Its PDF, copied where your invoices go, opened in your PDF reader.
+    // Its PDF, copied where your invoices go, opened in your PDF reader; one for a
+    // client marked for health, while such invoices go nowhere, shown from Sioul alone.
     function openFile() {
         const answer = JSON.parse(card.sioul.externalInvoiceFile(card.view.address) || "{}")
         if (answer.error) {
@@ -47,7 +48,8 @@ ScrollView {
             return
         }
         card.problem = ""
-        card.sioul.status = card.sioul.textWith("invoice-written", "path", answer.pdf)
+        if (!answer.shown)
+            card.sioul.status = card.sioul.textWith("invoice-written", "path", answer.pdf)
         if (card.sioul.grabFolder() === "")
             Qt.openUrlExternally(card.theme.fileUrl(answer.pdf))
     }

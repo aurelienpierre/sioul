@@ -244,6 +244,8 @@ fn main() {
         "qml/ExternalInvoicePane.qml",
         "qml/InvoiceEditor.qml",
         "qml/InvoicePaidDialog.qml",
+        // Where invoices marked for health go, asked once at the first one printed.
+        "qml/CareFolderAsk.qml",
         "qml/InvoiceCreditDialog.qml",
         "qml/InvoiceDepositDialog.qml",
         "qml/InvoiceSettings.qml",

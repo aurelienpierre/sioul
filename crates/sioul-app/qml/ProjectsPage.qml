@@ -307,7 +307,14 @@ Item {
     // An issued invoice's file comes as it was kept, copied by the core: never
     // printed again. Only an invoice from before November 2026, which kept
     // none, is printed from its page, as it always was.
+    // One marked for health while where such invoices go is not said yet: nothing
+    // copied, asked once (CareFolderAsk.qml), then printed again; said to go nowhere,
+    // shown from Sioul alone, no « written into » said.
     function printInvoice(made) {
+        if (made.ask === "care-folder") {
+            careAsk.begin(made.number)
+            return
+        }
         const failed = made.html ? pdf.write(made.html, made.pdf) : ""
         if (failed !== "") {
             page.problem = page.sioul.textWith("invoice-not-written", "path", failed)
@@ -316,7 +323,7 @@ Item {
         // Where it is, and what the issue found to say (the checks' notes, a
         // copy that could not be written): the status line.
         const said = []
-        if (made.pdf)
+        if (made.pdf && !made.shown)
             said.push(page.sioul.textWith("invoice-written", "path", made.pdf))
         if (made.said)
             said.push(made.said)
@@ -380,6 +387,20 @@ Item {
 
     PdfWriter {
         id: pdf
+    }
+
+    CareFolderAsk {
+        id: careAsk
+
+        sioul: page.sioul
+        theme: page.theme
+        onAnswered: number => {
+            const again = JSON.parse(page.sioul.invoiceAgain(number) || "{}")
+            if (again.error)
+                page.problem = again.error
+            else
+                page.printInvoice(again)
+        }
     }
 
     RowLayout {
