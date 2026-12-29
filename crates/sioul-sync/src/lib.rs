@@ -210,6 +210,8 @@ pub mod tiles;
 // How every HTTP request checks a server's certificate, as mail does (`imap::tls_config`).
 pub mod tls;
 pub mod shield_ai;
+// A site whose view is refused, asked once from Sioul's own network door (docs/sites.md).
+pub mod sitecheck;
 pub mod unsent;
 pub mod unsubscribe;
 pub mod verify;

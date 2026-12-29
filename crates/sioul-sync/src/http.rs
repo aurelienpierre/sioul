@@ -293,7 +293,8 @@ mod tests {
     /// Microsoft's sign-in and the maps already did, so here they cannot be
     /// asked to refuse it. The five that followed ureq's ten redirects follow
     /// their own: the weather's and the places' one, Google's sign-in's,
-    /// Tasks' and Calendar's none.
+    /// Tasks' and Calendar's none. The check of a site whose view is refused
+    /// (`sitecheck`, 29 December 2026) came HTTPS only, with five redirects.
     #[test]
     fn every_agent_asks_https_only_and_its_own_redirects() {
         let tests = cfg!(test);
@@ -305,6 +306,7 @@ mod tests {
             ("Google Calendar", crate::calendars::agent(), true, 0),
             ("scout", crate::scout::agent(), true, 0),
             ("shield", crate::shield_ai::agent(), !tests, 0),
+            ("site check", crate::sitecheck::agent(), !tests, 5),
         ];
         for (name, agent, https_only, redirects) in &agents {
             assert_eq!((agent.config().https_only(), agent.config().max_redirects()), (*https_only, *redirects), "{name}");
