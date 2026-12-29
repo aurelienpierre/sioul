@@ -363,7 +363,7 @@ msgstr "Pour aller plus loin"
 #. item
 #: docs/index.md:113
 msgid "**[Why Sioul works this way](guide/why.md)**: what gets through and when, your devices following the same rules, a filter that learns what can wait, your letters back in your mail, sealed; the day around your needs; the links Sioul keeps; your people; working for yourself; an act of care."
-msgstr "**[Pourquoi Sioul fonctionne ainsi](guide/why.md)** : ce qui passe et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos courriers de retour dans vos courriels, scellés ; la journée autour de vos besoins ; les liens que Sioul garde ; vos proches ; travailler à son compte ; un acte de soin."
+msgstr "**[Pourquoi Sioul fonctionne ainsi](guide/why.md)** : ce qui passe et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos messages de retour dans vos courriels, scellés ; la journée autour de vos besoins ; les liens que Sioul garde ; vos proches ; travailler à son compte ; un acte de soin."
 
 #. item
 #: docs/index.md:114

@@ -11,7 +11,7 @@ msgstr ""
 #: docs/guide/why.md:2
 msgctxt "front:description"
 msgid "Why Sioul works this way - whom it is made for, what gets through to you and when, your devices following the same rules, a filter that learns what can wait, your letters back in your mail, sealed, the day around your needs, the links Sioul keeps, your people, working for yourself, and an act of care."
-msgstr "Pourquoi Sioul fonctionne ainsi - pour qui il est fait, ce qui passe jusqu’à vous et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos courriers de retour dans vos courriels, scellés, la journée autour de vos besoins, les liens que Sioul garde, vos proches, travailler à son compte, et un acte de soin."
+msgstr "Pourquoi Sioul fonctionne ainsi - pour qui il est fait, ce qui passe jusqu’à vous et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos messages de retour dans vos courriels, scellés, la journée autour de vos besoins, les liens que Sioul garde, vos proches, travailler à son compte, et un acte de soin."
 
 #. heading
 #: docs/guide/why.md:5
@@ -115,7 +115,7 @@ msgstr "Il ne juge que les courriels des inconnus, jamais ceux de quelqu’un qu
 #. heading
 #: docs/guide/why.md:46
 msgid "Your letters back in your mail, sealed"
-msgstr "Vos courriers de retour dans vos courriels, scellés"
+msgstr "Vos messages de retour dans vos courriels, scellés"
 
 #. paragraph
 #: docs/guide/why.md:48
@@ -125,7 +125,7 @@ msgstr "Le courriel ordinaire n’est pas chiffré de bout en bout de façon fia
 #. paragraph
 #: docs/guide/why.md:50
 msgid "Sioul does not encrypt mail for its own sake. OpenPGP, a key that stays on your security key (on a computer, and on a phone or a tablet held against it or plugged in), a password manager and second factors are there so that letters can come back to mail, sealed for you alone: no office then needs one store of everyone's messages, and on your side everything is in one window. That depends on the office: Sioul can receive and send encrypted mail, but cannot make an office write it. Until offices do, Sioul gathers their portals in one place too. [Why, with the sources](privacy-security.md#why-sioul-encrypts-mail)"
-msgstr "Sioul ne chiffre pas les courriels pour le principe. OpenPGP, une clé qui reste sur votre clé de sécurité (sur un ordinateur, et sur un téléphone ou une tablette, tenue contre lui ou branchée), un gestionnaire de mots de passe et la deuxième étape de connexion sont là pour que les courriers puissent revenir au courriel, scellés pour vous seul : aucun organisme n’a plus besoin d’une réserve unique des messages de tout le monde, et de votre côté tout tient dans une fenêtre. Cela dépend de l’organisme : Sioul peut recevoir et envoyer des courriels chiffrés, mais ne peut pas obliger un organisme à en écrire. En attendant qu’ils le fassent, Sioul réunit aussi leurs portails en un seul endroit. [Pourquoi, avec les sources](privacy-security.md#why-sioul-encrypts-mail)"
+msgstr "Sioul ne chiffre pas les courriels pour le principe. OpenPGP, une clé qui reste sur votre clé de sécurité (sur un ordinateur, et sur un téléphone ou une tablette, tenue contre lui ou branchée), un gestionnaire de mots de passe et la deuxième étape de connexion sont là pour que les messages puissent revenir au courriel, scellés pour vous seul : aucun organisme n’a plus besoin d’une réserve unique des messages de tout le monde, et de votre côté tout tient dans une fenêtre. Cela dépend de l’organisme : Sioul peut recevoir et envoyer des courriels chiffrés, mais ne peut pas obliger un organisme à en écrire. En attendant qu’ils le fassent, Sioul réunit aussi leurs portails en un seul endroit. [Pourquoi, avec les sources](privacy-security.md#why-sioul-encrypts-mail)"
 
 #. heading
 #: docs/guide/why.md:52

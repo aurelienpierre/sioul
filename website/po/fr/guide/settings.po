@@ -906,7 +906,7 @@ msgstr "Fonctionnalités"
 #. paragraph
 #: docs/guide/settings.md:274
 msgid "Mail, the agenda, tasks, projects and contacts are always there, and so are notes, sites and bookmarks. The other parts are yours to keep or to turn off, each with one switch and a sentence saying what it brings: **Clients**, **Supplies**, **Time spent**, **Invoices**, **Budgets**, **Papers**, **Letters** and **Health**. AI agents have their switch at the top of [AI agents](#ai-agents)."
-msgstr "Le courrier, l’agenda, les tâches, les projets et les contacts sont toujours là, de même que les notes, les sites et les signets. Les autres parties sont à vous de les garder ou de les désactiver, chacune avec un interrupteur et une phrase qui dit ce qu’elle apporte : **Clients**, **Stocks**, **Temps passé**, **Factures**, **Budgets**, **Papiers**, **Courrier** et **Santé**. Les agents d’IA ont leur interrupteur en haut de [Agents d’IA](#ai-agents)."
+msgstr "Les courriels, l’agenda, les tâches, les projets et les contacts sont toujours là, de même que les notes, les sites et les signets. Les autres parties sont à vous de les garder ou de les désactiver, chacune avec un interrupteur et une phrase qui dit ce qu’elle apporte : **Clients**, **Stocks**, **Temps passé**, **Factures**, **Budgets**, **Papiers**, **Courrier** et **Santé**. Les agents d’IA ont leur interrupteur en haut de [Agents d’IA](#ai-agents)."
 
 #. item
 #: docs/guide/settings.md:276

@@ -56,7 +56,7 @@ msgstr "**Les courriels HTML rendus sûrs** : rien de distant ne se charge, ja
 #. item
 #: docs/guide/technical.md:16
 msgid "**Hard authentication**, so that letters can come back to mail, sealed, and logins stop living in your memory:"
-msgstr "**Une authentification forte**, pour que les courriers reviennent au courriel, scellés, et que les identifiants cessent de vivre dans votre mémoire :"
+msgstr "**Une authentification forte**, pour que les messages reviennent au courriel, scellés, et que les identifiants cessent de vivre dans votre mémoire :"
 
 #. item
 #: docs/guide/technical.md:17

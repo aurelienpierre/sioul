@@ -730,7 +730,7 @@ msgstr "**Écarter** : la ligne quitte le Porche, et rien d’autre ne change�
 #. paragraph
 #: docs/guide/porch.md:208
 msgid "Both act at once on all your devices, with ten seconds to change your mind: **Undo**, at the foot of the list. On a small screen, both are in the row's menu, in words, behind the **⋮** every row shows (a long press opens it too); its main action, such as **Open** or **Copy**, stays on the row in words. On a computer, each button keeps its own column, so that Dismiss stands at the same place on every row, and the menu (**⋮**, a right click) holds the rest of what can be done, and something new made from it, such as a task. A message read elsewhere, on your phone or in another mail program, leaves the Porch by itself; so does its notification, where Sioul showed one."
-msgstr "Les deux agissent tout de suite sur tous vos appareils, avec dix secondes pour changer d’avis : **Annuler**, au pied de la liste. Sur un petit écran, les deux sont dans le menu de la ligne, en mots, derrière le **⋮** que montre chaque ligne (un appui long l’ouvre aussi) ; son action principale, comme **Ouvrir** ou **Copier**, reste sur la ligne en mots. Sur un ordinateur, chaque bouton garde sa colonne, pour qu’Écarter soit au même endroit sur chaque ligne, et le menu (**⋮**, un clic droit) contient le reste de ce qui peut être fait, et quelque chose de nouveau fait à partir d’elle, comme une tâche. Un courriel lu ailleurs, sur votre téléphone ou dans un autre logiciel de courrier, quitte le Porche de lui-même ; sa notification aussi, là où Sioul en a montré une."
+msgstr "Les deux agissent tout de suite sur tous vos appareils, avec dix secondes pour changer d’avis : **Annuler**, au pied de la liste. Sur un petit écran, les deux sont dans le menu de la ligne, en mots, derrière le **⋮** que montre chaque ligne (un appui long l’ouvre aussi) ; son action principale, comme **Ouvrir** ou **Copier**, reste sur la ligne en mots. Sur un ordinateur, chaque bouton garde sa colonne, pour qu’Écarter soit au même endroit sur chaque ligne, et le menu (**⋮**, un clic droit) contient le reste de ce qui peut être fait, et quelque chose de nouveau fait à partir d’elle, comme une tâche. Un courriel lu ailleurs, sur votre téléphone ou dans un autre logiciel de courriel, quitte le Porche de lui-même ; sa notification aussi, là où Sioul en a montré une."
 
 #. heading
 #: docs/guide/porch.md:210
@@ -1358,12 +1358,12 @@ msgstr "Superhuman : les comptes Gmail et Microsoft 365 seulement."
 #. paragraph
 #: docs/guide/porch.md:339
 msgid "**Gathering mail, and when it comes**"
-msgstr "**Regrouper le courrier, et quand il vient**"
+msgstr "**Regrouper les courriels, et quand ils viennent**"
 
 #. paragraph
 #: docs/guide/porch.md:341
 msgid "On when mail comes, SaneBox and Shortwave come closer than any tool in the first table, and go further than Sioul on some points. SaneBox's Digest sums up what waited on the days and times you choose, where Sioul's one notification says how many e-mails wait and names the first senders. Shortwave's delivery schedules hold any label's, sender's or list's mail until the times you set for it. No page read describes the whole view of your mail following your hours and each sender's circle together, which is what the Porch does."
-msgstr "Sur le moment où le courrier vient, SaneBox et Shortwave s’approchent plus que tout outil du premier tableau, et vont plus loin que Sioul sur certains points. Le Digest de SaneBox résume ce qui a attendu aux jours et aux heures que vous choisissez, là où l’unique notification de Sioul dit combien de courriels attendent et nomme les premiers expéditeurs. Les horaires de distribution de Shortwave retiennent le courrier de n’importe quel libellé, expéditeur ou liste jusqu’aux heures que vous lui donnez. Aucune page lue ne décrit toute la vue de votre courrier suivant à la fois vos heures et le cercle de chaque expéditeur, ce que fait le Porche."
+msgstr "Sur le moment où les courriels viennent, SaneBox et Shortwave s’approchent plus que tout outil du premier tableau, et vont plus loin que Sioul sur certains points. Le Digest de SaneBox résume ce qui a attendu aux jours et aux heures que vous choisissez, là où l’unique notification de Sioul dit combien de courriels attendent et nomme les premiers expéditeurs. Les horaires de distribution de Shortwave retiennent les courriels de n’importe quel libellé, expéditeur ou liste jusqu’aux heures que vous lui donnez. Aucune page lue ne décrit toute la vue de vos courriels suivant à la fois vos heures et le cercle de chaque expéditeur, ce que fait le Porche."
 
 #. cell
 #: docs/guide/porch.md:343
@@ -1386,12 +1386,12 @@ msgstr "Shortwave"
 #. cell
 #: docs/guide/porch.md:345
 msgid "Less urgent mail gathered apart from the rest"
-msgstr "Le courrier moins urgent regroupé à part"
+msgstr "Les courriels moins urgents regroupés à part"
 
 #. cell
 #: docs/guide/porch.md:346
 msgid "Mail held back until times you choose"
-msgstr "Le courrier retenu jusqu’aux heures que vous choisissez"
+msgstr "Les courriels retenus jusqu’aux heures que vous choisissez"
 
 #. cell
 #: docs/guide/porch.md:346
@@ -1469,12 +1469,12 @@ msgstr "Superhuman : un découpage à vous pour les infolettres."
 #. item
 #: docs/guide/porch.md:354
 msgid "SaneBox: moves less important mail into a folder, @SaneLater, on your own mail server."
-msgstr "SaneBox : déplace le courrier moins important dans un dossier, @SaneLater, sur votre propre serveur de courriel."
+msgstr "SaneBox : déplace les courriels moins importants dans un dossier, @SaneLater, sur votre propre serveur de courriel."
 
 #. item
 #: docs/guide/porch.md:355
 msgid "Spark: sorts into personal mail, newsletters and notifications, with people at the top."
-msgstr "Spark : trie en courrier personnel, infolettres et notifications, les personnes en haut."
+msgstr "Spark : trie en courriels personnels, infolettres et notifications, les personnes en haut."
 
 #. item
 #: docs/guide/porch.md:356
@@ -1489,12 +1489,12 @@ msgstr "Sioul : en dehors de vos heures, le Porche ne montre que les courriels
 #. item
 #: docs/guide/porch.md:358
 msgid "SaneBox: less important mail goes to a folder you can open at any time; only the Digest comes at set times."
-msgstr "SaneBox : le courrier moins important va dans un dossier que vous pouvez ouvrir à tout moment ; seul le Digest vient à heures fixes."
+msgstr "SaneBox : les courriels moins importants vont dans un dossier que vous pouvez ouvrir à tout moment ; seul le Digest vient à heures fixes."
 
 #. item
 #: docs/guide/porch.md:359
 msgid "Shortwave: delivery schedules for any label, sender, mailing list or channel, at times you choose. Held mail stays on its Snoozed page and in search."
-msgstr "Shortwave : des horaires de distribution pour n’importe quel libellé, expéditeur, liste de diffusion ou canal, aux heures que vous choisissez. Le courrier retenu reste sur sa page Snoozed et dans la recherche."
+msgstr "Shortwave : des horaires de distribution pour n’importe quel libellé, expéditeur, liste de diffusion ou canal, aux heures que vous choisissez. Les courriels retenus restent sur leur page Snoozed et dans la recherche."
 
 #. item
 #: docs/guide/porch.md:360
@@ -1534,7 +1534,7 @@ msgstr "SaneBox « doesn’t send or receive emails » ; les pages lues ne
 #. item
 #: docs/guide/porch.md:370
 msgid "Spark: only priority senders notify; strangers and automated mail are muted. No schedule on that page."
-msgstr "Spark : seuls les expéditeurs prioritaires notifient ; les inconnus et le courrier automatique sont muets. Aucun horaire sur cette page."
+msgstr "Spark : seuls les expéditeurs prioritaires notifient ; les inconnus et les courriels automatiques sont muets. Aucun horaire sur cette page."
 
 #. item
 #: docs/guide/porch.md:371
