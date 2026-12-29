@@ -1159,12 +1159,25 @@ fn share_out(carried: &mut [Carried], total: Money, processor: Option<&crate::pr
 /// A move out of a processor's account (PayPal's withdrawal, Stripe's
 /// payout), its export read: it carried that account's money in since its
 /// previous one, as its running balance between them says; each payment
-/// says the payout that carried it.
+/// says the payout that carried it. Only a payout within ten days of the
+/// days its exports cover, as `accounts::place_with` makes them: one its
+/// messages carried, outside them, says nothing here, rather than "export"
+/// for lines it did not carry (review R103e-14).
 fn carried_by_exports(out: &mut [Movement], input: &Input) {
     let processors = crate::processors::known();
     let processor_account = |id: &str| input.ledger.bank_accounts.iter().find(|a| a.id == id).is_some_and(|a| a.kind() != "bank" && processors.by_id(a.kind()).is_some());
+    // The days each account's exports cover (`Bank::covers`), by its id in the budgets.
+    let mut covered: HashMap<String, (Date, Date)> = HashMap::new();
+    for b in input.bank.movements.iter().filter(|b| input.bank.covers(b)) {
+        if let Some(account) = crate::accounts::account_of(input.ledger, &b.account) {
+            let span = covered.entry(account.id.clone()).or_insert((b.date, b.date));
+            span.0 = span.0.min(b.date);
+            span.1 = span.1.max(b.date);
+        }
+    }
+    let by_exports = |account: &str, day: Date| covered.get(account).is_some_and(|(a, b)| day >= a.checked_sub(10.days()).unwrap_or(*a) && day <= b.checked_add(10.days()).unwrap_or(*b));
     let mut payouts: Vec<(usize, String, Date)> = out.iter().enumerate().filter_map(|(i, m)| match &m.place {
-        Place::Transfer { from, .. } if m.way == Way::Between && processor_account(from) => Some((i, from.clone(), m.day)),
+        Place::Transfer { from, .. } if m.way == Way::Between && processor_account(from) && by_exports(from, m.day) => Some((i, from.clone(), m.day)),
         _ => None,
     }).collect();
     payouts.sort_by_key(|(_, _, day)| *day);

@@ -854,8 +854,8 @@ The guard: `crates/sioul-cli/src/mcp/tests/fields_money.rs`, one test per type, 
 | `fees` | read and written | As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's. |
 | `fees_unknown` | read only | Computed from its sources. |
 | `origin` | read only | Computed from its bank line; an export or a feed that gives the same line completes it. |
-| `category` | read only | Its bank line's merchant category code (four digits, ISO 18245), as a feed gave it; "" when unknown. |
-| `aliases` | read only | The other ids its bank line is known by, when a second source gave the same line. |
+| `category` | read only | Its bank line's, as the feed gave it (a merchant category code, four digits, ISO 18245; "" when unknown). |
+| `aliases` | read only | Computed when a second source gives the same line: the other ids its bank line is known by. |
 | `paid_on` | read and written | As its card (acts::change's paid_on). |
 | `budgets` | read and written | One budget, as its card moves it (acts::change's budget), or its parts between budgets, as the money page's split writes them (update_movement's parts, acts::move_to). Each budget open to agents. |
 | `account` | read and written | As its card (acts::change's account). |

@@ -211,6 +211,8 @@ fn a_processor_s_payout_to_the_bank_is_not_counted_again() {
     let all = derived(&ledger, &bank, &[], &[], &Store::default(), "2026-11-01", "2026-11-30", "2026-11-25");
     let payout = one(&all, "bank:main/B1");
     assert_eq!(payout.way, Way::Between, "{payout:#?}");
+    // No export of the service: its card never says it carried the lines "by export" (R103e-14).
+    assert!(payout.carried.is_empty() && one(&all, "bank:paypal/7AB12345CD6789012").carried_by.is_none(), "{payout:#?}");
     assert_eq!(one(&all, "bank:paypal/7AB12345CD6789012").place, Place::Budget("work".into()), "the payment, counted once");
     assert_ne!(one(&all, "bank:main/B2").way, Way::Between, "its message used already: income, never a transfer on the name alone");
     assert_ne!(one(&all, "bank:main/B3").way, Way::Between, "€50 out of €100 paid: no service's fees");
