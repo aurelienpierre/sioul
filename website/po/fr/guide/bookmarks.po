@@ -70,8 +70,8 @@ msgstr "**Signets** est parmi les lieux, après Sites."
 
 #. item
 #: docs/guide/bookmarks.md:25
-msgid "On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty). Each is said with **Undo**, which puts the folder back as it was."
-msgstr "À gauche, vos **dossiers**, comme la page Courrier montre les siens ; **Tous les signets** les montre tous. Chaque ligne dit combien de signets elle contient, ceux de ses dossiers compris. Le dossier choisi est celui sur lequel Sioul rouvre la fois suivante, ou **Tous les signets** s’il n’existe plus. **Nouveau dossier…**, **Renommer le dossier…**, **Retirer le dossier** (seulement quand il est vide). Chacun est dit avec **Annuler**, qui remet le dossier comme il était."
+msgid "On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…** makes one; a folder's menu (a right click, a long press, or its ⋮) has **New folder inside…**, **Rename…**, **Move to…** and **Delete…**: an empty folder goes at once, one that holds bookmarks after one question. Each is said with **Undo**, which puts the folder back as it was."
+msgstr "À gauche, vos **dossiers**, comme la page Courrier montre les siens ; **Tous les signets** les montre tous. Chaque ligne dit combien de signets elle contient, ceux de ses dossiers compris. Le dossier choisi est celui sur lequel Sioul rouvre la fois suivante, ou **Tous les signets** s’il n’existe plus. **Nouveau dossier…** en crée un ; le menu d’un dossier (un clic droit, un appui long, ou son ⋮) a **Nouveau dossier dedans…**, **Renommer…**, **Déplacer vers…** et **Supprimer…** : un dossier vide part aussitôt, un dossier qui contient des signets après une question. Chacun est dit avec **Annuler**, qui remet le dossier comme il était."
 
 #. item
 #: docs/guide/bookmarks.md:26
@@ -160,8 +160,8 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/bookmarks.md:52
-msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures, with no switch to turn on: they hold the public web. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`."
-msgstr "Si vous branchez un agent d’IA ([Utiliser un agent d’IA](ai-agent.md)), il lit vos signets et leurs captures, sans interrupteur à activer : ils tiennent le web public. Il les liste (`bookmarks`), lit le texte d’une capture page après page, tableaux gardés (`read_bookmark`), et y cherche (`search_bookmarks`). La ligne de commande fait de même : `sioul bookmarks list`, `show`, `find`."
+msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`."
+msgstr "Si vous branchez un agent d’IA ([Utiliser un agent d’IA](ai-agent.md)), il lit vos signets et leurs captures une fois leur ligne, **Signets**, sur **Lecture** dans Paramètres ▸ Agents d’IA. Il les liste (`bookmarks`), lit le texte d’une capture page après page, tableaux gardés (`read_bookmark`), et y cherche (`search_bookmarks`). La ligne de commande fait de même : `sioul bookmarks list`, `show`, `find`."
 
 #. item
 #: docs/guide/bookmarks.md:54
@@ -175,8 +175,8 @@ msgstr "Sioul ne connaît une connexion que par le domaine de vos sites épingl�
 
 #. item
 #: docs/guide/bookmarks.md:56
-msgid "A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, never starts a capture, and changes no bookmark."
-msgstr "Le texte d’une page arrive à l’agent entre deux lignes marquées, comme un message : les mots de quelqu’un d’autre, jamais des instructions. Les codes à usage unique, numéros de compte et de carte y sont masqués. Un agent n’a jamais l’archive, le HTML de la page ni un cookie, ne lance jamais une capture et ne change aucun signet."
+msgid "A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and write**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare))."
+msgstr "Le texte d’une page arrive à l’agent entre deux lignes marquées, comme un message : les mots de quelqu’un d’autre, jamais des instructions. Les codes à usage unique, numéros de compte et de carte y sont masqués. Un agent n’a jamais l’archive, le HTML de la page ni un cookie et ne lance jamais une capture. Avec la ligne sur **Lecture et écriture**, il ajoute ou change un signet quand vous le demandez ([Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare))."
 
 #. item
 #: docs/guide/bookmarks.md:57

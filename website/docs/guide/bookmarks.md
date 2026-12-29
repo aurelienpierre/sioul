@@ -22,7 +22,7 @@ On computers only.
 
 **Bookmarks** is among the places, after Sites.
 
-- On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty). Each is said with **Undo**, which puts the folder back as it was.
+- On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…** makes one; a folder's menu (a right click, a long press, or its ⋮) has **New folder inside…**, **Rename…**, **Move to…** and **Delete…**: an empty folder goes at once, one that holds bookmarks after one question. Each is said with **Undo**, which puts the folder back as it was.
 - On the right, the bookmarks of the folder chosen, the latest changed first: the title, the site or the file's name, the categories, and one line of the last capture ("Captured 2026-12-03 · 35 pages"). Nothing turns red, nothing is "stale": an old capture is an old capture.
 - A field filters by words of a title, an address or a note; a list filters by category.
 - Each category shows with its icon and its colour, if you gave it one: Bookmarks ⚙ (beside **Write them out…**) lists the categories in use, each with **Icon and colour…**. Bookmarks keep their own set of categories.
@@ -49,11 +49,11 @@ For each page: the page as it was drawn once its scripts ran (its final HTML, co
 
 ## With an AI agent {#with-an-ai-agent}
 
-If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures, with no switch to turn on: they hold the public web. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`.
+If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`.
 
 - **A capture made in a site's sign-in** (its pages on the domain of one of your pinned sites) is kept from agents: such a page may show your account. Its end line and its card say so, with a switch: "Made with your sign-in to Insurer: AI agents read it only when this is on." The bookmark's other captures stay readable.
 - Sioul knows a sign-in only by your pinned sites' domains. A page you signed in to on a site you never pinned is not known as such: on the bookmark's card, a capture's ⋮ ▸ **Keep it from AI agents** closes it, and **Let AI agents read it** opens it again.
-- A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, never starts a capture, and changes no bookmark.
+- A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and write**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)).
 - When your keyring is locked, the agent is told that Sioul waits for it to open, and gets nothing else.
 
 ## Why it works this way {#why-it-works-this-way}
