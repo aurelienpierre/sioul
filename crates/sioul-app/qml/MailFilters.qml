@@ -638,8 +638,9 @@ ColumnLayout {
             color: "transparent"
             border.color: filters.theme.line
             Component.onCompleted: filters.editorItem = box
+            // Its page going whole (PageKeeper.qml), the filters may be gone first.
             Component.onDestruction: {
-                if (filters.editorItem === box)
+                if (filters && filters.editorItem === box)
                     filters.editorItem = null
             }
 

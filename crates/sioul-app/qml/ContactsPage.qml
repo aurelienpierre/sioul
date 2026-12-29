@@ -185,6 +185,12 @@ Item {
         const ending = endForm.item
         return page.keepsAsked !== "" || (ending !== null && Object.keys(ending.pending || {}).length > 0)
     }
+    // Going (after `keptState`): the map taken down first by its own Loader, as when « Liste » is
+    // chosen, so that the map and its tiles' requests end as they always do, not in the middle of
+    // the page's own end; it shows again when the page is made again (`restoreState`).
+    function leaving() {
+        page.mapShown = false
+    }
     function keptState() {
         return { person: page.personId, open: page.openKey, duplicates: page.duplicatesShown, map: page.mapShown, query: listHead.searchText, selecting: page.selecting, selected: page.selectedKeys, list: listScroll.place() }
     }

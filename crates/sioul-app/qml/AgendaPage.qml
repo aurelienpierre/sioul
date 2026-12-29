@@ -1520,7 +1520,12 @@ Item {
                     spacing: 2
                     onThroughChanged: day.lay()
                     Component.onCompleted: day.lay()
-                    Component.onDestruction: page.layLines(day.spans, null, [], null, null, null)
+                    // Its lines taken away with it; the whole page going (PageKeeper.qml), they go with
+                    // their parents, and the page may be gone first: nothing asked of it then.
+                    Component.onDestruction: {
+                        if (page && typeof page.layLines === "function")
+                            page.layLines(day.spans, null, [], null, null, null)
+                    }
 
                     // Its title; beyond three lines of events over several days at once, how many
                     // more, which opens them (R32-17).
@@ -1932,7 +1937,11 @@ Item {
                         spacing: 1
                         onThroughChanged: listedDay.lay()
                         Component.onCompleted: listedDay.lay()
-                        Component.onDestruction: page.layLines(listedDay.spans, null, [], null, null, null)
+                        // As What comes' days: nothing asked of a page already gone.
+                        Component.onDestruction: {
+                            if (page && typeof page.layLines === "function")
+                                page.layLines(listedDay.spans, null, [], null, null, null)
+                        }
 
                         // Its title, where and as large as What comes' day titles; beyond three
                         // lines, how many more, which opens them (R32-17).

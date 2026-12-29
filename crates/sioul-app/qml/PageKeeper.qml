@@ -263,15 +263,24 @@ Item {
         return ""
     }
 
-    // The page let go: what waits written (`leaving`), what it showed kept (`keptState`), then
-    // its Loader emptied; its memory collected a moment later. A page whose `leaving()` says false
-    // could not write what waits (a save that failed, said by the page): kept, asked again a
-    // delay later. Returns whether the page went.
+    // The page let go: what it showed taken (`keptState`), what waits written (`leaving`, which
+    // may also take parts down by their own way first), then its Loader emptied; its memory
+    // collected a moment later. A page whose `leaving()` says false could not write what waits
+    // (a save that failed, said by the page): kept, asked again a delay later. Returns whether
+    // the page went.
     function release(index) {
         const loader = keeper.loaders[index]
         const page = loader.item
         if (page === null)
             return false
+        let state = null
+        if (typeof page.keptState === "function") {
+            try {
+                state = page.keptState()
+            } catch (problem) {
+                console.warn("sioul: " + keeper.files[index] + " kept nothing: " + problem)
+            }
+        }
         if (typeof page.leaving === "function") {
             let written = true
             try {
@@ -285,15 +294,8 @@ Item {
                 return false
             }
         }
-        if (typeof page.keptState === "function") {
-            try {
-                const state = page.keptState()
-                if (state !== undefined && state !== null)
-                    keeper.keptStates[index] = state
-            } catch (problem) {
-                console.warn("sioul: " + keeper.files[index] + " kept nothing: " + problem)
-            }
-        }
+        if (state !== undefined && state !== null)
+            keeper.keptStates[index] = state
         const made = Object.assign({}, keeper.made)
         delete made[index]
         keeper.made = made

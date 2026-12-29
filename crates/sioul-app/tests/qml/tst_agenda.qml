@@ -230,6 +230,20 @@ Item {
             shell.agendaPage = null
         }
 
+        // The page let go whole (PageKeeper.qml) while What comes shows its days: each day's
+        // `Component.onDestruction` asks nothing of a page already gone, no TypeError said.
+        function test_the_page_let_go_whole_says_no_error() {
+            failOnWarning(/TypeError/)
+            const page = makePage()
+            page.mode = "agenda"
+            const today = day(0)
+            today.comes = { rows: [placed("Doctor", "event", today.start, 840, 870, { when: "14:00 – 14:30" })], doses: [], plan: "" }
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", hidden: [], filter: { chosen: false, groups: [] }, days: [today] })
+            tryVerify(() => root.all(page, c => c.timeWidth !== undefined && c.known !== undefined && c.visible).length > 0, 2000, "its day shown")
+            page.destroy()
+            wait(50)
+        }
+
         // A turn of the agenda filter shows at once, from what the page holds (15 December 2026:
         // seconds on a phone): its agenda's things leave the days before Sioul writes anything,
         // and its box says so; the agenda's JSON that agrees drops the turn kept meanwhile.

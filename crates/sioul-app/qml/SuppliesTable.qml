@@ -444,8 +444,9 @@ ColumnLayout {
                             if (cell.activeFocus && table.caret.key === line.key && table.caret.field === slot.field)
                                 table.caret.at = cell.cursorPosition
                         }
+                        // Its page going whole (PageKeeper.qml), the table may be gone first.
                         Component.onDestruction: {
-                            if (table.cells[line.index + ":" + slot.field] === cell)
+                            if (table && table.cells && table.cells[line.index + ":" + slot.field] === cell)
                                 delete table.cells[line.index + ":" + slot.field]
                         }
                         onTextEdited: {

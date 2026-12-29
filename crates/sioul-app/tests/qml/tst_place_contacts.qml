@@ -274,6 +274,19 @@ Item {
             mock.search = ""
         }
 
+        // Going (PageKeeper.qml), Contacts takes its map down by its own Loader first, as « Liste »
+        // does; what it gave (taken before) still says the map, which shows again when made again.
+        function test_contacts_take_their_map_down_before_they_go() {
+            page.mapShown = true
+            const state = page.keptState()
+            page.leaving()
+            verify(!page.mapShown, "the map taken down first")
+            verify(state.map, "given back when made again")
+            const again = createTemporaryObject(pageComponent, root)
+            again.restoreState(state)
+            verify(again.mapShown, "the map again")
+        }
+
         // Every control the Contacts page shows says what it is to a screen reader (NameCheck.qml;
         // accessibility pass 1, December 2026).
         function test_every_control_named() {

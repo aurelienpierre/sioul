@@ -36,7 +36,8 @@ MapView {
 
     // Every pin in view: the map centred on them, as close as they allow.
     function fit() {
-        if (view.pins.length === 0)
+        // Asked a moment later (`Qt.callLater`): the map may have gone meanwhile with its page.
+        if (!view || !view.map || view.pins.length === 0)
             return
         if (view.pins.length === 1) {
             view.map.center = QtPositioning.coordinate(view.pins[0].lat, view.pins[0].lon)
