@@ -277,7 +277,7 @@ jobs:
   green:
     name: Green
     needs: [sources, rust, window, qml]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

@@ -52,6 +52,8 @@ ToolButton {
     leftPadding: 0
     rightPadding: 0
     Accessible.name: ask.about !== "" ? ask.sioul.text("manual-title") + ": " + ask.about : ask.sioul.text("manual-title")
+    // Beside a sentence, with no heading to name: a screen reader hears what it says.
+    Accessible.description: ask.about === "" && ask.shownNotes.length > 0 ? ask.shownNotes[0].text : ""
     ToolTip.visible: ask.hovered
     ToolTip.text: ask.sioul.text("manual-title")
     ToolTip.delay: 400

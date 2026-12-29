@@ -30,6 +30,8 @@ Item {
 
         readonly property bool telephony: false
         readonly property string deviceKind: "computer"
+        // Too long to print under its setting (Theme.qml, `settingHint`): its « ? » says it.
+        readonly property string long: "Made up. " + "One sentence after another, too long to stand under a setting. ".repeat(6)
         // What Health's ⚙ asked the window to open.
         property var opened: []
 
@@ -47,11 +49,12 @@ Item {
             const row = (key, kind, group, label) => ({ key: key, kind: kind, label: label, help: label + "-help", value: false, choices: [], group: group, section: "hours", min: 0, max: 0, step: 1, unit: "" })
             return JSON.stringify(view !== "parameters" ? [] : [
                 row("language", "bool", "set-look-group", "set-language"),
+                row("clock", "bool", "", "set-clock"),
                 row("window", "bool", "set-hours-group", "set-windows"),
                 row("window.admin", "bool", "set-hours-group", "set-windows-admin"),
                 row("needs", "needs", "needs-title", "needs-title"),
                 row("time_off", "bool", "set-time-off-group", "set-time-off")
-            ].map(r => r.key === "language" ? Object.assign(r, { section: "look" }) : r))
+            ].map(r => r.key === "language" ? Object.assign(r, { section: "look" }) : r.key === "clock" || r.key === "window" ? Object.assign(r, { help: mock.long }) : r))
         }
         function setSetting(key, value) {
             return ""
@@ -146,6 +149,22 @@ Item {
             verify(yOf(sections[0]) + sections[0].height <= yOf(off) + 0.5, "before the days off")
             compare(walk(page, i => i.visible && i.text === "set-hours-group", []).length, 1, "the hours' heading once")
             compare(walk(page, i => i.visible && i.text === "needs-title-help", []).length, 1, "their sentence said once, by the block")
+        }
+
+        // A group with no heading (the time zone): its « ? » beside its setting's name, none alone
+        // above the frame; a group with a heading keeps one, on it.
+        function test_a_setting_with_no_heading_over_it_has_its_question_beside_its_name() {
+            page.showSetting("clock")
+            const name = () => label("set-clock")
+            tryVerify(() => name() !== null && name().height > 0)
+            wait(400)
+            const all = walk(page, i => i.visible && i.objectName === "manualButton", [])
+            const about = words => all.filter(b => b.about === words)
+            verify(about("").every(b => JSON.stringify(b.notes).indexOf("set-clock") < 0), "not alone above the frame")
+            compare(about("set-clock").length, 1)
+            const ask = about("set-clock")[0]
+            verify(Math.abs(yOf(ask) + ask.height / 2 - yOf(name()) - name().height / 2) < 4, "on its name's line")
+            compare(about("set-hours-group").length, 1, "the hours' own, on their heading")
         }
 
         // Health's ⚙: nothing of them, neither set nor said to be elsewhere.

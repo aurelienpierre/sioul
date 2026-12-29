@@ -624,13 +624,16 @@ Item {
                         required property var modelData
                         required property int index
                         readonly property string placeKey: "group:" + group.modelData.group
+                        // A group with no heading of its own (Time zone): each row's « ? » stands
+                        // beside its name, not alone above the frame.
+                        readonly property bool heads: group.title !== "" || group.modelData.rows.some(row => page.theme.settingSilent(row))
 
                         Layout.fillWidth: true
                         Layout.topMargin: group.index === 0 ? 6 : 14
                         theme: page.theme
                         title: page.theme.plain(group.modelData.group)
                         sioul: page.sioul
-                        notes: page.theme.settingNotes(group.modelData.rows)
+                        notes: group.heads ? page.theme.settingNotes(group.modelData.rows) : []
                         headingOnly: group.modelData.rows.every(row => page.theme.settingSilent(row))
                         body.spacing: 14
 
@@ -642,7 +645,7 @@ Item {
                                 readonly property string placeKey: modelData.key
 
                                 objectName: "setting:" + modelData.key
-                                explained: true
+                                explained: group.heads
                                 visible: !page.theme.settingSilent(modelData)
                                 Layout.fillWidth: true
                                 setting: modelData

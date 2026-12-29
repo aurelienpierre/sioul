@@ -271,6 +271,9 @@ SafePopup {
 
                     required property var modelData
                     required property int index
+                    // A group with no heading of its own: each row's « ? » stands beside its name,
+                    // not alone above the frame (as on the Settings page, ParametersPage.qml).
+                    readonly property bool heads: group.title !== "" || group.modelData.rows.some(row => panel.theme.settingSilent(row))
 
                     // A group with no heading whose rows draw nothing (Mail ⚙'s row that leaves the
                     // lists of the mail you called spam, while there are none): no empty frame.
@@ -280,7 +283,7 @@ SafePopup {
                     theme: panel.theme
                     title: panel.theme.plain(group.modelData.group)
                     sioul: panel.sioul
-                    notes: panel.theme.settingNotes(group.modelData.rows)
+                    notes: group.heads ? panel.theme.settingNotes(group.modelData.rows) : []
                     headingOnly: group.modelData.rows.every(row => panel.theme.settingSilent(row))
                     body.spacing: 12
 
@@ -293,7 +296,7 @@ SafePopup {
                             required property var modelData
 
                             objectName: "setting:" + modelData.key
-                            explained: true
+                            explained: group.heads
                             visible: !panel.theme.settingSilent(modelData)
                             Layout.fillWidth: true
                             // Beside a table at a glance, a setting of one value keeps a readable width.
