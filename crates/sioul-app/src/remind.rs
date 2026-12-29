@@ -604,7 +604,7 @@ pub(crate) fn stop_watcher() {
 fn stop() {
     let state = sioul_core::config::state_dir();
     let path = state.join("remind.pid");
-    let pid = crate::files::read_to_string(&path).ok().and_then(|t| t.trim().parse::<u32>().ok()).filter(|_| watching());
+    let pid = crate::files::read_to_string(&path).ok().and_then(|t| t.trim().parse::<u32>().ok()).filter(|_| watching()).filter(|pid| a_watcher_here(*pid));
     if let Some(pid) = pid {
         #[cfg(unix)]
         let _ = std::process::Command::new("kill").arg(pid.to_string()).status();
@@ -612,6 +612,25 @@ fn stop() {
         let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string()]).status();
     }
     let _ = crate::files::remove_file(path);
+}
+
+/// Whether the number a watcher wrote names a watcher this window sees
+/// (Linux: a process whose program is `sioul`). Inside a Flatpak, a watcher
+/// the session started (`flatpak run`) runs in a sandbox of its own, whose
+/// numbers are its own: here that number may be another process, the window
+/// itself among them, never stopped for it. Started with `--session`, such a
+/// watcher leaves by itself once the entry is gone.
+fn a_watcher_here(pid: u32) -> bool {
+    if !cfg!(target_os = "linux") {
+        return true;
+    }
+    crate::files::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| exe.file_name().is_some_and(|name| is_watcher_program(&name.to_string_lossy())))
+}
+
+/// A program's file name as `/proc/<pid>/exe` gives it, for the watcher's
+/// (`sioul`, also once an update replaced its file), never the window's.
+fn is_watcher_program(name: &str) -> bool {
+    name == "sioul" || name == "sioul (deleted)"
 }
 
 #[cfg(test)]
@@ -694,6 +713,11 @@ mod tests {
         assert_eq!(chosen(&WatcherExec::Program, path("/usr/bin/sioul"), path("/opt/sioul/sioul"), &present), Some((Starts::Path(PathBuf::from("/usr/bin/sioul")), PathBuf::from("/usr/bin/sioul"))));
         assert_eq!(chosen(&WatcherExec::Program, path("/gone/sioul"), path("/opt/sioul/sioul"), &present), Some((Starts::Path(PathBuf::from("/opt/sioul/sioul")), PathBuf::from("/opt/sioul/sioul"))));
         assert_eq!(chosen(&WatcherExec::Program, None, None, &present), None);
+        // A watcher's number is stopped only when it names a watcher here, never the window (a Flatpak's other sandbox).
+        assert!(is_watcher_program("sioul") && is_watcher_program("sioul (deleted)") && !is_watcher_program("sioul-app") && !is_watcher_program("bwrap"));
+        if cfg!(target_os = "linux") {
+            assert!(!a_watcher_here(std::process::id()), "this test's own program is no watcher");
+        }
         if !cfg!(target_os = "macos") {
             let text = entry_text(&Starts::Flatpak("org.example.Sioul".into()), "Sioul reminders", "Reminders");
             assert!(text.contains("\nExec=flatpak run --command=sioul org.example.Sioul remind --watch --session\n"), "{text}");

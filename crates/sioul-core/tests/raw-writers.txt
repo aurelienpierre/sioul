@@ -198,8 +198,8 @@ sioul-app/src/projects.rs	export_time_csv	1	crate::files::write(path, &csv)
 # sioul-app/src/projects.rs: what the Projects and Time pages show on this device (state): no item.
 sioul-app/src/projects.rs	write_view	1	sioul_core::filelock::replace(path, text.as_bytes())
 
-# sioul-app/src/remind.rs: the reminders' autostart entry, systemd's word to start their watcher again, and the watcher's own files: no item.
-sioul-app/src/remind.rs	set_background	1	crate::files::remove_file(&entry)
+# sioul-app/src/remind.rs: the reminders' autostart entry (the session's own folder, a Flatpak's included), systemd's word to start their watcher again, and the watcher's own files: no item.
+sioul-app/src/remind.rs	set_background	2	crate::files::remove_file(&entry)
 sioul-app/src/remind.rs	set_background	1	crate::files::remove_file(&restart)
 sioul-app/src/remind.rs	write_entries	1	crate::files::write(&path, text)
 sioul-app/src/remind.rs	watching	1	crate::files::OpenOptions::new()
