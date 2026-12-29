@@ -30,13 +30,15 @@ Item {
 
         function draft(id) {
             return JSON.stringify({
-                id: "d1", account: "work", kind: "new", to: "", cc: "", bcc: "", subject: "", attachments: [], attaching: "",
+                id: "d1", account: "work", kind: "new", title: "", below: "", sign: false, encrypt: false, to: "", cc: "", bcc: "", subject: "", attachments: [], forwarded: [], attaching: "",
                 accounts: [{ id: "work", label: "work@example.org", signature: "Jane Doe\nArchitect" }, { id: "home", label: "home@example.org", signature: "Jane" }],
                 body: "Hello, Jane here.\n\n-- \nJane Doe\nArchitect",
                 protection: { can_sign: false, can_encrypt: false, missing: [] }
             })
         }
         function text(key) { return key }
+        // A view's flag kept (`passwords-shown`): none here.
+        function viewFlag(name) { return false }
         function textArgs(key, args) { return key }
         function textWith(key, name, value) { return key }
         function textCounted(key, n) { return key }
