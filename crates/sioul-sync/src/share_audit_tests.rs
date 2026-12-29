@@ -288,6 +288,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.turns = TURNS_MINUTES;
         e.reads.insert(SLEEP_READS.to_string(), SLEEP_SHARED);
         e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
+        e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -524,6 +525,7 @@ const STORES: &[StoreRow] = &[
     store("data/contacts/local/", "lists", Check::File),
     store("state/porch.toml", "settings", Check::Key),
     store(APART, "settings", Check::Key),
+    store(PLACES, "settings", Check::Test("the_places_wait_for_a_device_that_has_them")),
     store(UNSUBSCRIBED, "settings", Check::Key),
     store(SET_ASIDE, "settings", Check::Key),
     store(NOTICES, "settings", Check::Test("the_notices_words_wait_for_a_device_that_has_their_store")),

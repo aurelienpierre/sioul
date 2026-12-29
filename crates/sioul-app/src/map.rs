@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Contacts on a map: where each postal address is, from the local cache of
-//! places; placing the others, once you allow it, one address a second, on
-//! a thread, the map told as they come.
+//! Contacts on a map: where each postal address is, from the places your
+//! devices placed (`sioul_core::places`, shared with the settings); placing
+//! the others, once you allow it, one address a second, on a thread, the map
+//! told as they come.
 
 use crate::backend::{QtThread, Shared, json, load_config, tell, tr};
 use crate::work::loaded;
@@ -47,7 +48,7 @@ pub(crate) fn tiles() -> String {
 /// Every contact with a postal address placed, and how many are not yet.
 pub(crate) fn view(shared: &Shared) -> String {
     let loaded = loaded(shared);
-    let places = Places::load(&Places::default_path());
+    let places = Places::load_here();
     let mut pins = Vec::new();
     let mut waiting = 0;
     for contact in &loaded.contacts {
@@ -77,7 +78,7 @@ pub(crate) fn first_placed(geo: &str, addresses: &[String]) -> String {
         return "null".to_string();
     }
     let tiles = tiles();
-    own_point(geo, addresses, &tiles, load_config().map.geocode).unwrap_or_else(|| first_placed_in(&Places::load(&Places::default_path()), addresses, &tiles))
+    own_point(geo, addresses, &tiles, load_config().map.geocode).unwrap_or_else(|| first_placed_in(&Places::load_here(), addresses, &tiles))
 }
 
 /// A card's own point for its first address (`first_placed`), its map drawn when `map`; none
@@ -117,12 +118,11 @@ pub(crate) fn locate(qt: &QtThread, shared: &Arc<Shared>) {
     };
     changed(&qt);
     crate::spawn_named("map", move || {
-        let path = Places::default_path();
         let language = tr().text("qt-locale", None).replace('_', "-");
         let mut asked = 0;
         for address in addresses {
-            let mut places = Places::load(&path);
-            if places.asked(&address) {
+            // Read again for each: another device's exchange may have placed it meanwhile.
+            if Places::load_here().asked(&address) {
                 continue;
             }
             if asked > 0 {
@@ -131,8 +131,7 @@ pub(crate) fn locate(qt: &QtThread, shared: &Arc<Shared>) {
             asked += 1;
             match sioul_sync::geocode::locate(&address, &language, crate::eventplace::service()) {
                 Ok(place) => {
-                    places.set(&address, place);
-                    if let Err(e) = places.save(&path) {
+                    if let Err(e) = Places::change_here(|places| places.set(&address, place)) {
                         tell(&qt, &shared, e);
                         break;
                     }
@@ -171,6 +170,29 @@ mod tests {
         assert_eq!(first_placed("", &[]), "null", "nothing given: nothing read");
         assert_eq!(first_placed("45.5000001;4.5000001", &["  ".to_string()]), "null");
         assert_eq!(found["map"].as_bool(), Some(true), "a place kept draws its map");
+    }
+
+    /// An address another device placed, its place written in the state folder as the sharing
+    /// writes it (each address a table of its own), is drawn on this device's card with no
+    /// search; the cache folder's copy from before is read beside it.
+    #[test]
+    fn a_card_s_address_another_device_placed_is_drawn_here() {
+        let _files = crate::health::health_files_held();
+        sioul_core::config::stand_ins_only();
+        let (path, former) = (Places::default_path(), Places::former_path());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "missed = [\"Nowhere at all\"]\n\n[found.\"4 rue de l'Exemple, 99999 Exempleville\"]\nlat = 45.5\nlon = 4.5\n").unwrap();
+        let _ = std::fs::remove_file(&former);
+        let found: serde_json::Value = serde_json::from_str(&first_placed("", &["4 rue de l'Exemple\n99999 Exempleville".to_string()])).unwrap();
+        assert_eq!((found["lat"].as_f64(), found["lon"].as_f64(), found["map"].as_bool()), (Some(45.5), Some(4.5), Some(true)));
+        assert_eq!(first_placed("", &["Nowhere at all".to_string()]), "null", "missed: no point");
+        let mut before = Places::default();
+        before.set("5 rue de l'Exemple, 99999 Exempleville", Some(Place { lat: 44.5, lon: 3.5 }));
+        before.save(&former).unwrap();
+        let found: serde_json::Value = serde_json::from_str(&first_placed("", &["5 rue de l'Exemple, 99999 Exempleville".to_string()])).unwrap();
+        assert_eq!(found["lat"].as_f64(), Some(44.5), "the cache's place from before");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&former);
     }
 
     /// A card's own point (`GEO`) places its first address at once, its address sent to no

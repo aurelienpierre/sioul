@@ -2114,6 +2114,68 @@ fn the_readings_wait_for_a_device_that_has_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Where your contacts' addresses are (`PLACES`), gated as the readings by
+/// `all_read`: kept on each device while the other has no word for them;
+/// once both say `reads.places = 1`, each device's places reach the other
+/// (two devices placing two addresses keep both, an address one missed stays
+/// missed on both), each address placed whole with its point, and from then
+/// on an address placed on either reaches the other.
+#[test]
+fn the_places_wait_for_a_device_that_has_them() {
+    use sioul_core::places::{Place, Places};
+    let base = scratch("places-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let places = |c: &Computer| Places::load(&c.path(PLACES));
+    let place = |c: &Computer, address: &str, point: Option<Place>| {
+        let mut held = places(c);
+        held.set(address, point);
+        held.save(&c.path(PLACES)).unwrap();
+    };
+    let (one, two) = (Place { lat: 45.5, lon: 4.5 }, Place { lat: 44.25, lon: 3.75 });
+    place(&desk, "1 rue de l'Exemple, 99999 Exempleville", Some(one));
+    place(&phone, "2 avenue des Essais, 99998 Essai-sur-Mer", Some(two));
+    place(&phone, "Nowhere at all", None);
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert!(!places(&phone).asked("1 rue de l'Exemple, 99999 Exempleville"), "kept on the desk while the phone says nothing of the store: {}", phone.read(PLACES));
+    assert!(!places(&desk).asked("2 avenue des Essais, 99998 Essai-sur-Mer"), "the phone's own, kept there alone");
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
+    });
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let held = places(c);
+        assert_eq!(held.get("1 rue de l'Exemple, 99999 Exempleville"), Some(one), "{}: {}", c.id, c.read(PLACES));
+        assert_eq!(held.get("2 avenue des Essais, 99998 Essai-sur-Mer"), Some(two), "{}: {}", c.id, c.read(PLACES));
+        assert!(held.asked("Nowhere at all") && held.get("Nowhere at all").is_none(), "{}: missed on both", c.id);
+    }
+    // From then on: an address placed on each device in the same exchanges, both kept on both.
+    place(&desk, "3 place des Tests, 99997 Testville", Some(Place { lat: 43.0, lon: 5.0 }));
+    place(&phone, "Nowhere either", None);
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let held = places(c);
+        assert_eq!(held.get("3 place des Tests, 99997 Testville"), Some(Place { lat: 43.0, lon: 5.0 }), "{}: {}", c.id, c.read(PLACES));
+        assert!(held.asked("Nowhere either") && held.asked("Nowhere at all") && held.get("1 rue de l'Exemple, 99999 Exempleville") == Some(one), "{}: {}", c.id, c.read(PLACES));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

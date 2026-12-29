@@ -11477,7 +11477,7 @@ impl qobject::Sioul {
     }
 
     fn keep_point(&self, label: &QString, lat: f64, lon: f64) {
-        crate::eventplace::keep_point(&label.to_string(), lat, lon);
+        crate::eventplace::keep_point(&self.qt_thread(), &label.to_string(), lat, lon);
     }
 
     fn first_time(&self, which: &QString) -> bool {

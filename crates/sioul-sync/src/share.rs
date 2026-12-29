@@ -570,6 +570,23 @@ pub const READINGS_READS: &str = "readings";
 /// What a device's entry says once its Sioul has the readings (`devices::Entry::reads["readings"]`).
 pub const READINGS_SHARED: u32 = 1;
 
+/// Where your contacts' addresses are on a map (`sioul_core::places`): each
+/// address placed travels whole, its point with it (`found.*`), and each
+/// address the search found nothing for is an entry of its own (`missed`), so
+/// that two devices placing two addresses keep both, and an address one
+/// device placed is never sent to a search again by another (decided 29
+/// December 2026).
+static PLACES_RULES: Rules = Rules { keyed: &[keyed("missed", &[])], whole: &["found.*"], local: &[], next: None };
+
+/// The places, in the state folder, with the settings.
+pub const PLACES: &str = "state/places.toml";
+
+/// The places' name in a device's entry (`devices::Entry::reads`).
+pub const PLACES_READS: &str = "places";
+
+/// What a device's entry says once its Sioul has the places in its state folder (`devices::Entry::reads["places"]`).
+pub const PLACES_SHARED: u32 = 1;
+
 /// Whether store `store` travels at `level`: at least one other device
 /// counts (`present`, the devices `turns_shared` counts), and every one of
 /// them says in its sealed entry that its Sioul reads that store at that
@@ -1780,6 +1797,9 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // Two cards not one person, said on any device: travels once every other device says it
         // has the store (`apart_shared`).
         file("settings", APART, s.join(sioul_core::duplicates::NOT_THE_SAME_FILE), Shape::Toml(&APART_RULES)),
+        // Where your contacts' addresses are on a map: travels once every other device says it
+        // reads the store (`all_read`); an older Sioul keeps its own in its cache folder.
+        file("settings", PLACES, s.join(sioul_core::places::FILE), Shape::Toml(&PLACES_RULES)),
         // The lists you left and the conflicts set aside, each an entry: travel once every other
         // device says it has their stores (`answers_shared`).
         file("settings", UNSUBSCRIBED, s.join(sioul_core::unsubscribe::RECORD_FILE), Shape::Toml(&UNSUBSCRIBED_RULES)),
@@ -4525,6 +4545,12 @@ struct Memory {
     /// without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     readings_open: bool,
+    /// The places of your contacts' addresses (`PLACES`) travelled from here
+    /// once every device said it reads the store (`all_read`), as
+    /// `readings_open`. Missing: not yet. An older Sioul writes the memory
+    /// back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    places_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -8243,6 +8269,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if readings && !memory.readings_open && all_read(sharing, &memory, now_ms, READINGS_READS, READINGS_SHARED) {
         memory.readings_open = true;
     }
+    let places = stores.iter().any(|s| s.name == PLACES);
+    if places && !memory.places_open && all_read(sharing, &memory, now_ms, PLACES_READS, PLACES_SHARED) {
+        memory.places_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -8269,6 +8299,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == TURNS && !(memory.turns_open && memory.turns_minutes_open))
             || (s.name == SLEEP && !memory.sleep_open)
             || (s.name == READINGS && !memory.readings_open)
+            || (s.name == PLACES && !memory.places_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

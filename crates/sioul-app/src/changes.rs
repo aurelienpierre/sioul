@@ -408,6 +408,9 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         | share::SLEEP
         // A watch's readings: the Health page's line of them reads them again (`HealthPage.qml`).
         | share::READINGS
+        // Where your contacts' addresses are: the map, the cards and the events draw them again
+        // (`places_changed`, said after the window's exchange).
+        | share::PLACES
         | "state/health-state.toml"
         | "state/health-doses.toml"
         | "state/health-reminders.toml"

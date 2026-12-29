@@ -743,9 +743,11 @@ sioul-core/src/pgp.rs	remove_in	1	crate::files::remove_file(served_path(&dir, fi
 sioul-core/src/phonemsgs.rs	save	2	crate::files::remove_file(&fresh)
 sioul-core/src/phonemsgs.rs	save	1	crate::files::rename(&fresh, path)
 
-# sioul-core/src/places.rs: places (a file of their own): no item.
+# sioul-core/src/places.rs: places (a file of their own, in the state folder, shared with the settings): no item.
 sioul-core/src/places.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
 sioul-core/src/places.rs	save	1	crate::files::rename(&temporary, path)
+# sioul-core/src/places.rs: the cache folder's copy from before they travelled, taken out once its places are written in the state folder: no item.
+sioul-core/src/places.rs	change_beside	1	crate::files::remove_file(former)
 
 # sioul-core/src/porch.rs: the Porch's own lines: no item.
 sioul-core/src/porch.rs	rewrite	1	crate::files::write(&temporary, kept.join("\n") + "\n")

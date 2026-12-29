@@ -3276,6 +3276,10 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     crate::changes::arrived_exchange(&qt, &shared, &outcome.written, &crate::changes::notes_named(notes_root.as_deref(), &outcome.paths));
                     let names = outcome.written.iter().cloned().collect::<Vec<_>>().join("\n");
                     let _ = qt.queue(move |mut sioul| sioul.as_mut().shared_in(QString::from(&names)));
+                    // Addresses another device placed: an open map, card or event draws them.
+                    if outcome.written.contains(sioul_sync::share::PLACES) {
+                        let _ = qt.queue(|mut sioul| sioul.as_mut().places_changed());
+                    }
                 }
                 // Do-not-disturb pressed, a pause, a focus session or its settings from another device: applied here now.
                 if ["state/do-not-disturb.toml", "state/quiet.toml", "data/time/running.toml", "config/config.toml"].iter().any(|f| outcome.written.contains(*f)) {

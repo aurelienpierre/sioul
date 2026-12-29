@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! An event's place beyond its words (the event card, 5 November 2026): its
-//! point, its own `GEO` first, else the places kept on this device
+//! point, its own `GEO` first, else the places your devices kept
 //! (`sioul_core::places`), else one question to OpenStreetMap's geocoder,
 //! only once you pressed Map; the way there, a `geo:` link when this system
 //! has an app for it (checked each time, never assumed), else a page; and the
@@ -26,7 +26,7 @@ pub(crate) fn point(geo: &str, location: &str) -> String {
     if let Some((lat, lon)) = sioul_core::agenda::geo_of(&format!("BEGIN:VEVENT\r\nGEO:{}\r\nEND:VEVENT\r\n", geo.trim())) {
         return json(&serde_json::json!({ "lat": lat, "lon": lon, "from": "event" }));
     }
-    let places = Places::load(&Places::default_path());
+    let places = Places::load_here();
     match places.get(location) {
         Some(Place { lat, lon }) => json(&serde_json::json!({ "lat": lat, "lon": lon, "from": "kept" })),
         None if places.asked(location) => json(&serde_json::json!({ "asked": true })),
@@ -50,7 +50,7 @@ pub(crate) fn locate(qt: &QtThread, location: &str) -> String {
     if offline() {
         return tr().text("map-offline", None);
     }
-    let places = Places::load(&Places::default_path());
+    let places = Places::load_here();
     if places.get(&location).is_some() || places.asked(&location) {
         return String::new();
     }
@@ -66,12 +66,7 @@ pub(crate) fn locate(qt: &QtThread, location: &str) -> String {
         let language = tr().text("qt-locale", None).replace('_', "-");
         let found = sioul_sync::geocode::locate(&location, &language, service());
         let said = match found {
-            Ok(place) => {
-                let path = Places::default_path();
-                let mut places = Places::load(&path);
-                places.set(&location, place);
-                places.save(&path).err().unwrap_or_default()
-            }
+            Ok(place) => Places::change_here(|places| places.set(&location, place)).err().unwrap_or_default(),
             // The network or the service is away: nothing kept, asked again at the next press.
             Err(e) => e.sentence(tr(), "OpenStreetMap"),
         };
@@ -231,12 +226,20 @@ pub(crate) fn suggest(qt: &QtThread, loaded: &sioul_core::links::Loaded, typed: 
     });
 }
 
-/// A suggestion chosen: its point kept for its words, so that its map needs no search.
-pub(crate) fn keep_point(label: &str, lat: f64, lon: f64) {
-    let path = Places::default_path();
-    let mut places = Places::load(&path);
-    places.set(label, Some(Place { lat, lon }));
-    let _ = places.save(&path);
+/// A suggestion chosen: its point kept for its words, so that its map needs no search; on a
+/// thread (the file's lock may wait for an exchange), the window told (`places_changed`).
+pub(crate) fn keep_point(qt: &QtThread, label: &str, lat: f64, lon: f64) {
+    let (qt, label) = (qt.clone(), label.to_string());
+    crate::spawn_named("eventplace", move || {
+        if kept(&label, lat, lon) {
+            let _ = qt.queue(|mut sioul| sioul.as_mut().places_changed());
+        }
+    });
+}
+
+/// The point of `label` written with your places: whether it was.
+fn kept(label: &str, lat: f64, lon: f64) -> bool {
+    Places::change_here(|places| places.set(label, Some(Place { lat, lon }))).is_ok()
 }
 
 #[cfg(test)]
@@ -253,7 +256,7 @@ mod tests {
         let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
         assert_eq!(read(&point("48.8566;2.3522", "3 rue des Exemples"))["from"], "event");
         assert_eq!(point("", "3 rue des Exemples"), "{}");
-        keep_point("3 rue des Exemples", 45.5, 4.25);
+        assert!(kept("3 rue des Exemples", 45.5, 4.25));
         let kept = read(&point("", "3 rue des Exemples"));
         assert_eq!((kept["lat"].as_f64(), kept["from"].as_str()), (Some(45.5), Some("kept")));
         let mut loaded = sioul_core::links::Loaded::default();

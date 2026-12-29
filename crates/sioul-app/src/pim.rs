@@ -3109,6 +3109,8 @@ mod tests {
             state.join(sioul_core::duplicates::NOT_THE_SAME_FILE),
             state.join(sioul_core::unsubscribe::RECORD_FILE),
             state.join(sioul_core::overlaps::SET_ASIDE_FILE),
+            // Your contacts' places, shared with the settings since 29 December 2026.
+            state.join(sioul_core::places::FILE),
             data.join("invoices").join("series").join("this-device.toml"),
             data.join("health-days.toml"),
         ];
@@ -3124,7 +3126,8 @@ mod tests {
             assert_eq!(set_aside_unreadable_in(&refused, &own, &carried), tr().text("file-unreadable-kept", Some(&args)), "{}", path.display());
             assert_eq!(std::fs::read_to_string(path).unwrap(), "[[[ cut short", "{}: kept as it is", path.display());
         }
-        for path in [state.join("holder-questions.toml"), cache.join("places.toml")] {
+        // The places' copy from before they travelled, still in the cache folder, is Sioul's own memory.
+        for path in [state.join("holder-questions.toml"), cache.join(sioul_core::places::FILE)] {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, "[[[ cut short").unwrap();
             let refused = refusal(&path);
