@@ -367,7 +367,12 @@ Item {
             request.send()
             const main = request.responseText
             verify(/PageKeeper \{\s*id: pageKeeper/.test(main), "the keeper")
-            verify(/releasing: sioul\.grabFolder\(\) === ""/.test(main), "nothing let go while pictures are taken")
+            verify(/releasing: sioul\.grabFolder\(\) === "" \|\| window\.grabAsInUse/.test(main), "nothing let go while pictures are taken")
+            // The step lists run as the window is used let pages go, "release" among them, which checks it.
+            const asInUse = main.slice(main.indexOf("readonly property bool grabAsInUse:"), main.indexOf("\n", main.indexOf("readonly property bool grabAsInUse:")))
+            for (const list of ["memory", "rest", "idle", "speed", "release"])
+                verify(asInUse.indexOf("\"" + list + "\"") >= 0, list + " runs as in use")
+            verify(/"release": grabber\.releaseSteps/.test(main), "the step list that checks the pages let go")
             verify(/property alias made: pageKeeper\.made/.test(main), "one map of the pages made")
             verify(!/window\.made\s*=(?!=)/.test(main), "no page made around the keeper")
             verify(!/\.setSource\(window\.pageFiles/.test(main), "no page made around the keeper")
