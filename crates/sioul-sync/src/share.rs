@@ -5898,7 +5898,9 @@ impl Memory {
                     Some(known) => known == text.as_slice(),
                     None => {
                         #[cfg(test)]
-                        SEALED_COMPARED.with(|n| n.set(n.get() + 1));
+                        if target.as_path() != path {
+                            SEALED_COMPARED.with(|n| n.set(n.get() + 1));
+                        }
                         crate::files::read(&target).is_ok_and(|old| old == text)
                     }
                 };
