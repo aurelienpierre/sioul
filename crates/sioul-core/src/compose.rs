@@ -576,7 +576,8 @@ pub fn mail_text(markdown: &str) -> String {
                 open.push(Some((spans.len() - 1, None)));
             }
             Event::Start(Tag::Link { link_type, dest_url, id, .. }) => {
-                if !path_here(&dest_url) {
+                // An address typed as `<name@example.org>` is a mail's link (its `mailto:` added by the writer).
+                if link_type == LinkType::Email || !path_here(&dest_url) {
                     open.push(None);
                     continue;
                 }
@@ -657,11 +658,18 @@ fn written_in(address: &str) -> bool {
     address.trim().to_ascii_lowercase().starts_with("data:image/")
 }
 
-/// Whether a link's address is a path of this computer or of its network,
-/// which a message never carries: a `file:` address, a drive letter ("C:/…",
-/// "C:\…"), a backslash, "//host/…", or no scheme at all ("cv.pdf", "../a",
-/// "/home/…", "#top"). An address with a scheme of its own (the web's,
-/// `mailto:`, `tel:`, `sioul:`) is not one.
+/// The schemes a link of a message keeps (the design's rule 3: no `href`
+/// holds a path): the web's, and those of a mail, a call, a text, a place
+/// and a chat, which a recipient opens wherever they are.
+const LINKS_THAT_LEAVE: &[&str] = &["http", "https", "mailto", "tel", "sms", "geo", "xmpp"];
+
+/// Whether a link's address stays here, as its words, rather than leave in a
+/// message: a path of this computer or of its network (a `file:` address, a
+/// drive letter "C:/…" or "C:\…", a backslash, "//host/…", no scheme at all:
+/// "cv.pdf", "../a", "/home/…", "#top"), and any scheme but those a
+/// recipient opens (`LINKS_THAT_LEAVE`): a thing of Sioul's (`sioul:`), a
+/// share (`smb:`, `nfs:`), anything else (review 103, R103-6). An empty
+/// address is no link to keep from anyone.
 fn path_here(address: &str) -> bool {
     let lower = address.trim().to_ascii_lowercase();
     if lower.is_empty() || web_address(&lower) {
@@ -674,7 +682,7 @@ fn path_here(address: &str) -> bool {
     let scheme = lower.split_once(':').map(|(scheme, _)| scheme).filter(|scheme| {
         scheme.len() > 1 && scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
     });
-    scheme.is_none()
+    !scheme.is_some_and(|scheme| LINKS_THAT_LEAVE.contains(&scheme))
 }
 
 /// The file a picture's address names, for its words when it has none:
@@ -893,7 +901,7 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: bool) ->
                 }
                 Some(Drawn::Kept) | None => push(Event::End(TagEnd::Image)),
             },
-            Event::Start(Tag::Link { dest_url, .. }) if mail && path_here(&dest_url) => kept_links.push(false),
+            Event::Start(Tag::Link { link_type, dest_url, .. }) if mail && link_type != pulldown_cmark::LinkType::Email && path_here(&dest_url) => kept_links.push(false),
             Event::Start(Tag::Link { .. }) => {
                 links += 1;
                 kept_links.push(true);
@@ -2071,6 +2079,18 @@ mod tests {
         assert!(html.contains("<a href=\"https://example.org/c.png\">chart</a>"), "{html}");
         assert!(html.contains("<img src=\"data:image/png;base64,AAAA\""), "{html}");
         assert!(html.contains("<a href=\"https://example.org\">site</a>") && html.contains("<a href=\"mailto:a@example.org\">mail</a>"), "{html}");
+        // An address typed between angle brackets keeps its mail link, and its words as typed (review 103, R103-5).
+        assert!(mail_html("Write to <alex@example.org>.").contains("href=\"mailto:alex@example.org\""), "{}", mail_html("Write to <alex@example.org>."));
+        assert_eq!(mail_text("Write to <alex@example.org>."), "Write to <alex@example.org>.");
+        // A link to a thing of Sioul's or to a share of the network leaves as its words alone (R103-6);
+        // a call, a text and a place keep theirs.
+        for (typed, never) in [("[the note](sioul:note/health/visit.md)", "sioul:"), ("[the scan](smb://nas.local/home/scan.pdf)", "smb:"), ("[the folder](nfs://server/share)", "nfs:")] {
+            let html = mail_html(typed);
+            assert!(!html.contains(never) && html.contains("the "), "{typed}: {html}");
+            assert!(!mail_text(typed).contains(never), "{typed}: {}", mail_text(typed));
+        }
+        let kept = mail_html("[call](tel:+33100000000) [text](sms:+33100000000) [place](geo:45.5,4.5)");
+        assert!(kept.contains("href=\"tel:+33100000000\"") && kept.contains("href=\"sms:+33100000000\"") && kept.contains("href=\"geo:45.5,4.5\""), "{kept}");
         // A note's pictures of this computer still draw.
         assert!(markdown_html("![x](photo.png)").contains("<img src=\"photo.png\" alt=\"x\""));
         assert!(markdown_html("<img src=\"file:///notes/photo.png\">").contains("<img src=\"file:///notes/photo.png\">"));
