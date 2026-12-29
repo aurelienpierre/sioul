@@ -6,6 +6,11 @@
 # for none (tools/batch-ready.sh), and when main moves, so that a branch finds
 # what is compiled. The run's artifacts, kept a week: never published.
 #
+# Android's is "Sioul trial", an application of its own beside the installed
+# Sioul, with its own data (android/apart.cmake). Linux's programs open the
+# profile of whoever runs them, as any Sioul: see the document before starting
+# them on a computer that has one.
+#
 # On a computer with this repository, tools/try-window.sh is sooner still: a
 # page's change opens with no build at all.
 
@@ -132,5 +137,5 @@ jobs:
     uses: ./.github/workflows/android.yml
     with:
       trial: true
-    # Sioul's signing key, so that it installs over the Sioul already on the phone.
+    # Sioul's signing key, so that a trial installs over the one before it.
     secrets: inherit

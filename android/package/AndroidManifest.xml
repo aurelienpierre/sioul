@@ -136,7 +136,7 @@
              screen readers (StartChoices.java). -->
         <provider
             android:name="com.aurelienpierre.sioul.StartChoices"
-            android:authorities="com.aurelienpierre.sioul.start"
+            android:authorities="${applicationId}.start"
             android:exported="false"
             android:initOrder="100" />
         <!-- Any orientation, and resized live (split screen, a free-form window,

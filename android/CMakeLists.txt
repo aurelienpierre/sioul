@@ -122,10 +122,17 @@ target_link_options(sioul PRIVATE "-Wl,-z,max-page-size=16384")
 # itself are written packed (RELR, read by Android 9 and later).
 target_link_options(sioul PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,--pack-dyn-relocs=android+relr" "-Wl,--use-android-relr-tags")
 
-# The package's own sources: this folder's, or a copy a trial build makes
-# under another application id beside the installed Sioul (its own data,
-# its own name), so that nothing of the trial reaches the installed one.
-set(SIOUL_PACKAGE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/package" CACHE PATH "The Android package's sources (package/, or a trial's copy)")
+# The package's own sources: this folder's, or, for a build to try beside the
+# installed Sioul, a copy under another application id and another name, with
+# its own data (apart.cmake), so that nothing of the trial reaches the
+# installed one.
+option(SIOUL_APART "A trial beside the installed Sioul: \"Sioul trial\", an application of its own" OFF)
+set(SIOUL_PACKAGE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/package" CACHE PATH "The Android package's sources")
+if(SIOUL_APART)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/apart.cmake")
+    sioul_package_apart("${SIOUL_PACKAGE_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/package-apart")
+    set(SIOUL_PACKAGE_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/package-apart")
+endif()
 
 # The works of others inside the program, with their licences (NOTICES.md):
 # copied into the package's assets when the build is configured, and again

@@ -1984,7 +1984,8 @@ public final class AppNotes extends NotificationListenerService
         String app = label(sbn.getPackageName(), extras);
         JSONObject out = new JSONObject();
         out.put("key", sbn.getKey());
-        out.put("package", sbn.getPackageName());
+        // Sioul's own by the name Rust knows (`appnotes::OWN`), under another application id too (apart.cmake).
+        out.put("package", getPackageName().equals(sbn.getPackageName()) ? "com.aurelienpierre.sioul" : sbn.getPackageName());
         out.put("app", app);
         out.put("category", n.category == null ? "" : n.category);
         out.put("tag", sbn.getTag() == null ? "" : sbn.getTag());

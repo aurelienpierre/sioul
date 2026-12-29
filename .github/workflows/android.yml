@@ -4,7 +4,9 @@
 # A release build, before a version alone: by hand (Actions → "Android" →
 # "Run workflow"), the APK the run's artifact; and release.yml calls it on the
 # version's tag and puts the APK on the release. try.yml calls it with `trial`
-# for each batch: the same app, compiled much sooner, to try the window by hand.
+# for each batch: "Sioul trial", the same code compiled much sooner, an
+# application of its own beside the installed Sioul (android/apart.cmake), to
+# try the window by hand on data of its own.
 #
 # Versions checked on 4 October 2026: actions/setup-java v6.0.1,
 # jurplel/install-qt-action v4.4.1, Qt 6.11.3 for Android (built with NDK
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       trial:
-        description: 'To try by hand, compiled sooner (Cargo profile "trial"), never to publish'
+        description: 'To try by hand: "Sioul trial", an app apart, compiled sooner, never to publish'
         type: boolean
         default: false
   # From release.yml: the APK of a version, built from its tag.
@@ -27,7 +29,7 @@ on:
         type: string
         default: ''
       trial:
-        description: 'To try by hand, compiled sooner (Cargo profile "trial"), never to publish'
+        description: 'To try by hand: "Sioul trial", an app apart, compiled sooner, never to publish'
         type: boolean
         default: false
 
@@ -181,7 +183,8 @@ jobs:
             -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
-            -DSIOUL_PROFILE=${{ inputs.trial && 'trial' || 'release' }}
+            -DSIOUL_PROFILE=${{ inputs.trial && 'trial' || 'release' }} \
+            -DSIOUL_APART=${{ inputs.trial && 'ON' || 'OFF' }}
           # Where Corrosion has Cargo build, for the cache.
           target=$(grep -o -m1 -e '--target-dir [^ ]*' build-android/build.ninja | cut -d' ' -f2)
           echo "target=$(realpath -m --relative-to=. "$target")" | tee -a "$GITHUB_OUTPUT"
@@ -265,6 +268,7 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TRIAL: ${{ inputs.trial }}
         run: |
           version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
           unsigned=$(find build-android -path '*/outputs/apk/release/*.apk' | head -1)
@@ -281,6 +285,7 @@ jobs:
           fi
           mkdir -p dist
           apk="dist/Sioul-$version-android-arm64.apk"
+          [ "$TRIAL" != true ] || apk="dist/Sioul-trial-$version-android-arm64.apk"
           "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/sioul.keystore" \
             --ks-pass env:SIGN_PASSWORD --key-pass env:SIGN_PASSWORD --ks-key-alias "$alias" --out "$apk" "$unsigned"
           rm -f "$RUNNER_TEMP/sioul.keystore"
@@ -290,6 +295,17 @@ jobs:
           for notice in NOTICES.md LICENSE-Liberation LICENSE-iso-codes LICENSE-DejaVu LICENSE-NotoEmoji LICENSE-AtkinsonHyperlegibleNext LICENSE-OpenDyslexic COPYING-ICONS LICENSE-zxing-cpp; do
             unzip -l "$apk" "assets/licenses/$notice" > /dev/null || { echo "The APK lacks assets/licenses/$notice" >&2; exit 1; }
           done
+
+      # A trial is an app apart, and only a trial: installed under Sioul's own
+      # id, it would open the phone's real data (docs/building.md, "Trying the window").
+      - name: Whose app it is
+        env:
+          EXPECTED: ${{ inputs.trial && 'com.aurelienpierre.sioul.trial' || 'com.aurelienpierre.sioul' }}
+        run: |
+          aapt="$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS/aapt2"
+          said=$("$aapt" dump badging "$(ls dist/*.apk)" | tee badging.txt | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          grep -E "^(package|application-label):" badging.txt
+          [ "$said" = "$EXPECTED" ] || { echo "The APK is $said, not $EXPECTED" >&2; exit 1; }
 
       # Android 15 runs on phones with 16 KB memory pages, where a library
       # aligned for 4 KB alone does not load: each library's segments, and
