@@ -571,7 +571,7 @@ pub fn unfold_at(config_path: &std::path::Path, rules_path: &std::path::Path, fo
     let back: Vec<crate::rules::Filter> = folded.filters.iter().map(|f| crate::rules::Filter { stays: f.stays || !f.unknown(), ..f.clone() }).collect();
     crate::config::set_filters(config_path, &back)?;
     let removed = Rules::change(rules_path, |rules| {
-        if changed(rules) {
+        if changed(&*rules) {
             return false;
         }
         for rule in &folded.added {
