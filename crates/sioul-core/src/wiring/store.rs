@@ -965,7 +965,13 @@ impl Rule {
                 let Some(field) = kind.field(&c.field) else { continue };
                 needs = needs.max(field.phase);
                 for v in &c.value {
-                    needs = needs.max(field.choice(v.trim()).map_or(1, |choice| choice.phase));
+                    // A choice no reader gives yet (`NOT_READ_YET`) never raises it: the rule says
+                    // « coming » from the choice itself (`problem`), and stays one that this Sioul
+                    // and the next can change; a phase above every phase would be « newer » for good.
+                    let phase = field.choice(v.trim()).map_or(1, |choice| choice.phase);
+                    if phase != declare::NOT_READ_YET {
+                        needs = needs.max(phase);
+                    }
                 }
             }
         }

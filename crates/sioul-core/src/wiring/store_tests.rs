@@ -283,6 +283,36 @@ fn a_later_phase_s_rule_is_never_rewritten_nor_lowered() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A rule asking what no reader gives yet (« a reply to something you sent ») is kept off and
+/// said « coming », never « written by a newer Sioul »: saved again, it keeps a phase this Sioul
+/// runs, and a change that takes that condition out is still written, and runs.
+#[test]
+fn a_rule_asking_what_no_reader_gives_yet_stays_changeable() {
+    let dir = scratch("not-read-yet");
+    let path = dir.join(FILE);
+    let mut reply = tax_rule();
+    reply.when.conditions[1].value = vec!["reply".into()];
+    let id = Rules::change(&path, |rules| rules.put(reply.clone(), 1_795_000_000)).unwrap().unwrap();
+    let kept = Rules::load(&path).unwrap().get(&id).unwrap().clone();
+    assert!(crate::wiring::declare::available(kept.needs), "needs {}", kept.needs);
+    assert_eq!((kept.on, kept.problem()), (false, Some("rules-problem-coming")));
+    // Saved once more (another condition changed): still this Sioul's to change.
+    let mut again = kept.clone();
+    again.when.conditions[0].value = vec!["other.example".into()];
+    Rules::change(&path, |rules| rules.put(again, 1_795_100_000)).unwrap().unwrap();
+    let kept = Rules::load(&path).unwrap().get(&id).unwrap().clone();
+    assert!(crate::wiring::declare::available(kept.needs), "needs {}", kept.needs);
+    assert_eq!(kept.problem(), Some("rules-problem-coming"));
+    // The condition taken out: written, and it can run.
+    let mut bill = kept.clone();
+    bill.when.conditions[1].value = vec!["bill".into()];
+    bill.on = true;
+    Rules::change(&path, |rules| rules.put(bill, 1_795_200_000)).unwrap().unwrap();
+    let kept = Rules::load(&path).unwrap().get(&id).unwrap().clone();
+    assert_eq!((kept.on, kept.problem()), (true, None));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Twins: a rule doing exactly what an earlier one does is never run; off,
 /// or doing something else, it is no twin; the earliest of a family acts.
 #[test]
