@@ -34,6 +34,27 @@ pub fn skipped_name(name: &str) -> bool {
     name.starts_with('.') || SKIPPED.contains(&name)
 }
 
+/// Sioul's own folders (settings, data, state, cache; a mounted store's too) that lie under a
+/// notes folder at `root`: never notes, since Sioul's own records lie there, whatever their
+/// names (on Windows and macOS no dot hides them under the home). None when the root itself
+/// lies inside them: the person's own choice, after the trade-off the window shows.
+pub fn own_folders_beneath(root: &Path) -> Vec<PathBuf> {
+    let at = crate::sealed::files::normal(root);
+    let tops = crate::sealed::files::sioul_folders();
+    if tops.iter().any(|top| at.starts_with(top)) {
+        return Vec::new();
+    }
+    tops.into_iter().filter(|top| top.starts_with(&at)).collect()
+}
+
+/// Whether `path` is one of `own` (`own_folders_beneath`) or lies inside it.
+pub fn in_own_folders(own: &[PathBuf], path: &Path) -> bool {
+    !own.is_empty() && {
+        let path = crate::sealed::files::normal(path);
+        own.iter().any(|top| path.starts_with(top))
+    }
+}
+
 /// A link found in a note.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct NoteLink {
@@ -1130,6 +1151,9 @@ impl Listed {
         let name = parts.last()?.to_string();
         let kind = kind_of_file(&name)?;
         let path = parts.iter().fold(root.to_path_buf(), |path, part| path.join(part));
+        if in_own_folders(&own_folders_beneath(root), &path) {
+            return None;
+        }
         let metadata = crate::files::symlink_metadata(&path).ok().filter(|m| m.file_type().present_file())?;
         Some(Listed { path, relative: relative.to_string(), name, kind, metadata: Some(metadata) })
     }
@@ -1289,6 +1313,7 @@ impl RawListing {
     /// out, `forget`): then the folder is walked itself.
     pub fn walk_of_notes(&self) -> Option<Walk> {
         let root = &self.root;
+        let own = own_folders_beneath(root);
         let mut walk = Walk::default();
         let mut stack = vec![root.clone()];
         while let Some(dir) = stack.pop() {
@@ -1300,6 +1325,8 @@ impl RawListing {
                 }
                 let path = dir.join(&entry.name);
                 match entry.kind {
+                    // Sioul's own folders under the root are never notes (`own_folders_beneath`).
+                    RawKind::Folder if in_own_folders(&own, &path) => {}
                     RawKind::Folder => {
                         walk.folders.push(relative_in(root, &path));
                         stack.push(path);
@@ -1333,6 +1360,8 @@ impl Vault {
     /// The files and folders under `root` as `open` finds them, no file read:
     /// the kept index's look at the notes (docs/database.md, "The local index").
     pub fn walk(root: &Path) -> Walk {
+        // Sioul's own folders under the root are never notes: its records lie there.
+        let own = own_folders_beneath(root);
         let mut walk = Walk::default();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
@@ -1344,6 +1373,9 @@ impl Vault {
                     continue;
                 }
                 let Ok(kind) = entry.file_type() else { continue };
+                if kind.present_dir() && in_own_folders(&own, &path) {
+                    continue;
+                }
                 if kind.present_dir() {
                     walk.folders.push(relative_in(root, &path));
                     stack.push(path);
@@ -2269,6 +2301,36 @@ mod find_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sioul's own folders under a notes folder are never walked, whatever their names (its
+    /// records lie there: a letter's text, the record of where secrets go): a notes folder that
+    /// holds Sioul's data folder lists its own notes and nothing of Sioul's, by the walk or by a
+    /// path; a notes folder inside Sioul's own folders (the person's own choice) is walked whole.
+    #[test]
+    fn the_notes_walk_passes_over_sioul_s_own_folders() {
+        crate::config::stand_ins_only();
+        let data = crate::config::data_dir();
+        let holder = data.parent().unwrap().to_path_buf();
+        let id = std::process::id();
+        let mine = holder.join(format!("notes-walk-{id}.md"));
+        let records = data.join(format!("records-walk-{id}"));
+        let theirs = records.join("letter.txt");
+        std::fs::create_dir_all(&records).unwrap();
+        std::fs::write(&mine, "# Mine\n").unwrap();
+        std::fs::write(&theirs, "A letter's text.").unwrap();
+        assert!(own_folders_beneath(&holder).contains(&crate::sealed::files::normal(&data)));
+        let walked = Vault::walk(&holder);
+        assert!(walked.files.iter().any(|f| f.path == mine), "the notes folder's own note");
+        assert!(walked.files.iter().all(|f| !f.path.starts_with(&data)), "nothing of Sioul's own folders");
+        let name = data.file_name().unwrap().to_string_lossy().to_string();
+        assert!(walked.folders.iter().all(|f| f != &name), "not even its name among the folders");
+        assert!(Listed::at(&holder, &format!("{name}/records-walk-{id}/letter.txt")).is_none(), "nor by its path");
+        // The person's own choice of a notes folder inside Sioul's: walked whole.
+        assert!(own_folders_beneath(&records).is_empty());
+        assert!(Vault::walk(&records).files.iter().any(|f| f.path == theirs));
+        let _ = std::fs::remove_file(&mine);
+        let _ = std::fs::remove_dir_all(&records);
+    }
 
     /// An agent's change of a note's front matter, key by key, and of its
     /// body (step 8 of the plan of 12 December 2026): the key's lines and

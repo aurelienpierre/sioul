@@ -1839,7 +1839,8 @@ fn an_agent_never_moves_a_folder_of_the_person_s_inside_sioul_s_own() {
     let home = home();
     let mut server = server();
     let before = std::fs::read(&home.config).unwrap();
-    let own = [sioul_core::config::config_dir().join("notes"), sioul_core::config::data_dir(), sioul_core::config::state_dir().join("x"), sioul_core::config::cache_dir().join("y")];
+    // Inside Sioul's own folders, or holding one of them through no hidden name (the data folder's parent).
+    let own = [sioul_core::config::config_dir().join("notes"), sioul_core::config::data_dir(), sioul_core::config::state_dir().join("x"), sioul_core::config::cache_dir().join("y"), sioul_core::config::data_dir().parent().unwrap().to_path_buf()];
     for key in sioul_core::settings::OWN_FOLDER_KEYS {
         for inside in &own {
             let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": inside.display().to_string() }));

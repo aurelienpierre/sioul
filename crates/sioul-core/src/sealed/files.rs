@@ -470,10 +470,16 @@ pub fn would_seal(folder: &Path) -> bool {
 /// trade-off paragraph), whatever the state of the store.
 pub fn inside_sioul(folder: &Path) -> bool {
     let folder = normal(folder);
+    sioul_folders().iter().any(|top| folder.starts_with(top))
+}
+
+/// Sioul's own four folders on this device (settings, data, state, cache), and a mounted
+/// store's, as `inside_sioul` compares them (`normal`).
+pub fn sioul_folders() -> Vec<PathBuf> {
     let profile = Folders::of_profile();
     let mut tops: Vec<PathBuf> = Root::ALL.iter().map(|root| normal(profile.of(*root))).collect();
     tops.extend(mounted().iter().flat_map(|s| Root::ALL.iter().map(|root| normal(s.profile().of(*root))).collect::<Vec<_>>()));
-    tops.iter().any(|top| folder.starts_with(top))
+    tops
 }
 
 /// Where the lock of a sealed path's file lives: under its store's

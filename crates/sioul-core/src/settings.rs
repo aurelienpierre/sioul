@@ -1737,22 +1737,44 @@ pub const OWN_FOLDER_KEYS: [&str; 3] = ["case_store", "papers.folder", "letters.
 /// Why an agent may not set `key`, one of the person's own folders
 /// (`OWN_FOLDER_KEYS`), to `text`: a place inside one of Sioul's own four
 /// folders (settings, data, state, cache; a mounted store's too,
-/// `sealed::files::inside_sioul`), symbolic links followed. Sioul's own
-/// records lie there, the record of where secrets go among them, and the
-/// notes' tools would hand them to agents (a hardening of 27 December 2026).
-/// The person's own choice in the window is allowed, after the trade-off it
-/// shows. None for any other key or place, blank included (Sioul's default).
+/// `sealed::files::inside_sioul`), or one that holds one of them reached
+/// through no hidden name (`~/.local/share` holds Sioul's data folder; on
+/// Windows and macOS the home holds them all), symbolic links followed, a
+/// place not made yet by its nearest folder that is. Sioul's own records lie
+/// there, the record of where secrets go among them, and the notes' tools
+/// would hand them to agents (a hardening of 27 December 2026). The person's
+/// own choice in the window is allowed, after the trade-off it shows. None
+/// for any other key or place, blank included (Sioul's default).
 pub fn own_folder_refused(key: &str, text: &str) -> Option<String> {
     if !OWN_FOLDER_KEYS.contains(&key) || text.trim().is_empty() {
         return None;
     }
     let typed = crate::config::expand_home(text.trim());
-    let resolved = |p: &std::path::Path| crate::files::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    // Links followed; a place not made yet by its nearest folder that is, the rest as typed.
+    let resolved = |p: &std::path::Path| {
+        let (mut at, mut rest) = (p.to_path_buf(), Vec::new());
+        loop {
+            if let Ok(real) = crate::files::canonicalize(&at) {
+                return rest.iter().rev().fold(real, |path: std::path::PathBuf, part: &std::ffi::OsString| path.join(part));
+            }
+            match (at.file_name().map(std::ffi::OsStr::to_os_string), at.parent().map(std::path::Path::to_path_buf)) {
+                (Some(name), Some(parent)) => {
+                    rest.push(name);
+                    at = parent;
+                }
+                _ => return p.to_path_buf(),
+            }
+        }
+    };
     let folder = resolved(&typed);
     let own = [crate::config::config_dir(), crate::config::data_dir(), crate::config::state_dir(), crate::config::cache_dir()];
-    let among = own.iter().flat_map(|d| [resolved(d), d.clone()]).any(|d| typed.starts_with(&d) || folder.starts_with(&d));
-    (among || crate::sealed::files::inside_sioul(&typed) || crate::sealed::files::inside_sioul(&folder)).then(|| {
-        format!("“{key}”: {} lies inside Sioul's own folders (settings, data, state or cache), where Sioul keeps its own records: agents never place the person's notes, papers or letters there, since the notes' tools would then hand those records to agents. The person may choose it in Settings, after reading what it means.", folder.display())
+    let tops: Vec<std::path::PathBuf> = own.iter().flat_map(|d| [resolved(d), d.clone()]).chain(crate::sealed::files::sioul_folders()).collect();
+    let among = tops.iter().any(|d| typed.starts_with(d) || folder.starts_with(d));
+    // Holding one of them through names the notes' walk goes into (no hidden name on the way).
+    let reached = |top: &std::path::Path| [&typed, &folder].iter().any(|place| top.strip_prefix(place).is_ok_and(|below| below.components().all(|part| !crate::notes::skipped_name(&part.as_os_str().to_string_lossy()))));
+    let around = tops.iter().any(|top| reached(top));
+    (among || around || crate::sealed::files::inside_sioul(&typed) || crate::sealed::files::inside_sioul(&folder)).then(|| {
+        format!("“{key}”: {} lies inside, or holds, Sioul's own folders (settings, data, state or cache), where Sioul keeps its own records: agents never place the person's notes, papers or letters there, since the notes' tools would then hand those records to agents. The person may choose it in Settings, after reading what it means.", folder.display())
     })
 }
 
@@ -2600,6 +2622,11 @@ mod tests {
                 assert!(why.as_deref().is_some_and(|w| w.contains(key) && w.contains("Sioul's own folders")), "{key} at {}: {why:?}", refused.display());
             }
             assert_eq!(own_folder_refused(key, &dir.join("Notes").display().to_string()), None, "{key} elsewhere");
+            // A folder that holds one of Sioul's own through no hidden name (the data folder's
+            // parent), and a place not made yet under Sioul's own: refused too.
+            let holder = crate::config::data_dir().parent().unwrap().to_path_buf();
+            assert!(own_folder_refused(key, &holder.display().to_string()).is_some_and(|w| w.contains("Sioul's own folders")), "{key} around Sioul's data folder");
+            assert!(own_folder_refused(key, &crate::config::state_dir().join("not/made/yet").display().to_string()).is_some(), "{key} not made yet");
             assert_eq!(own_folder_refused(key, "  "), None, "{key}: Sioul's default");
         }
         assert_eq!(own_folder_refused("letters.inbox", &crate::config::state_dir().display().to_string()), None, "another key");

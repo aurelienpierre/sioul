@@ -1232,7 +1232,7 @@ impl Kept {
     /// list while it is there (review 54, R54-1: a whole subtree out of the reading for an hour).
     fn reread_folder_with(&mut self, root: &Path, folder: &str, stat: impl Fn(&Path) -> std::io::Result<bool>) {
         let parts: Vec<&str> = folder.split('/').collect();
-        let listed = !parts.iter().any(|part| part.is_empty() || crate::notes::skipped_name(part));
+        let listed = !parts.iter().any(|part| part.is_empty() || crate::notes::skipped_name(part)) && !crate::notes::in_own_folders(&crate::notes::own_folders_beneath(root), &parts.iter().fold(root.to_path_buf(), |path, part| path.join(part)));
         let there = if listed {
             match stat(&parts.iter().fold(root.to_path_buf(), |path, part| path.join(part))) {
                 Ok(dir) => dir,
