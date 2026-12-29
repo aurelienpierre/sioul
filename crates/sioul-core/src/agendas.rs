@@ -762,6 +762,11 @@ pub fn busy_time(agenda: &Agenda, config: &Config, server: Server) -> BusyTime {
         // Its server's mark the other way: your word goes there at the next sync.
         return BusyTime { pending: server.mark == Some(word), ..make(word, BusySource::Word) };
     }
+    // A calendar a program makes (Nextcloud's birthdays from the cards): none of its events is
+    // your time, and its server's opaque default counts nothing either: nothing to say of it.
+    if made_by_a_program(agenda) {
+        return make(false, BusySource::Default);
+    }
     match (agenda.whose, server.mark) {
         (Whose::Yours, Some(transparent)) => make(!transparent, BusySource::Server),
         (Whose::Yours, None) => make(server.owned != Some(false), BusySource::Default),
@@ -769,6 +774,20 @@ pub fn busy_time(agenda: &Agenda, config: &Config, server: Server) -> BusyTime {
         (_, Some(transparent)) => BusyTime { differs: !transparent, ..make(false, BusySource::Default) },
         (_, None) => make(false, BusySource::Default),
     }
+}
+
+/// The folder of Nextcloud's calendar of the cards' birthdays, which its server makes from them.
+const BIRTHDAYS_FOLDER: &str = "contact_birthdays";
+/// The start of the folders Nextcloud's apps make for themselves.
+const APP_FOLDER_START: &str = "app-generated--";
+
+/// Whether a program, not a person, makes this calendar's events: Nextcloud's
+/// birthdays (made from the cards) and its apps' own calendars, read from the
+/// folder's name for now. Its busy time is never counted by default nor said
+/// to differ from its server's (`busy_time`); your word still decides.
+pub fn made_by_a_program(agenda: &Agenda) -> bool {
+    let folder = agenda.id.strip_prefix(&format!("{}/", agenda.account)).unwrap_or(&agenda.id);
+    folder == BIRTHDAYS_FOLDER || folder.starts_with(APP_FOLDER_START)
 }
 
 /// The extensions' agendas written into the calendar at `place`
@@ -2594,6 +2613,29 @@ mod tests {
         let read: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert!(!read.agenda.calendars.contains_key("a/cal"), "taken out, its table with it");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The calendar Nextcloud makes of the cards' birthdays is opaque on its
+    /// server and read only, so it read as a shared calendar « its server
+    /// counts »: none of it is anyone's time. A calendar a program makes
+    /// (that one, an app's own) neither counts nor says its server counts it;
+    /// your word still decides; a child's opaque calendar still says it.
+    #[test]
+    fn the_birthdays_calendar_never_says_its_server_counts_it() {
+        let plain = Config::default();
+        let opaque = Server { mark: Some(false), owned: Some(true) };
+        let of = |account: &str, id: &str, said: Said, read_only: bool| busy_time(&Agenda::of(&collection(account, id, &["VEVENT"]), &said, &plain, read_only, &|| true), &plain, opaque);
+        let birthdays = of("cloud", "contact_birthdays", Said::default(), true);
+        assert_eq!(birthdays, BusyTime { counts: false, from: BusySource::Default, server_keeps: true, pending: false, differs: false }, "neither counted nor said to differ");
+        assert!(!of("cloud", "contact_birthdays", Said { whose: Some("shared".into()), ..Said::default() }, true).differs, "said shared: still nothing to say");
+        assert!(!of("cloud", "contact_birthdays", Said::default(), false).counts, "read as yours: still not your time");
+        assert!(!of("cloud", "app-generated--deck--board-2", Said::default(), false).counts, "an app's own calendar");
+        assert!(of("cloud", "contact_birthdays", Said { busy_time: Some("yes".into()), ..Said::default() }, true).counts, "your word decides");
+        assert!(of("cloud", "child", Said { whose: Some("child".into()), ..Said::default() }, false).differs, "a child's opaque calendar still says it");
+        assert!(of("cloud", "birthdays-of-the-club", Said::default(), false).counts, "only the folder's own name, never a word inside another");
+        let agenda = |account: &str, id: &str| Agenda::of(&collection(account, id, &["VEVENT"]), &Said::default(), &plain, false, &|| true);
+        assert!(made_by_a_program(&agenda("cloud", "contact_birthdays")) && made_by_a_program(&agenda("cloud", "app-generated--x")));
+        assert!(!made_by_a_program(&agenda("contact_birthdays", "personal")), "the account's name is no folder");
     }
 
     /// I/O audit #12: the configuration as the calendars read it (`read_config`) is looked
