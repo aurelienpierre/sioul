@@ -90,6 +90,30 @@ Item {
         }
     }
 
+    // A finger's places as a handler sees them, one per event it gets.
+    Component {
+        id: fingerComponent
+
+        Item {
+            id: pad
+
+            property var seen: []
+
+            width: 200
+            height: 200
+
+            PointHandler {
+                id: finger
+
+                acceptedDevices: PointerDevice.TouchScreen
+                onPointChanged: {
+                    if (finger.active)
+                        pad.seen = pad.seen.concat([finger.point.position.y])
+                }
+            }
+        }
+    }
+
     // The item named `name` under `item`, its visual children searched.
     function find(item, name) {
         for (let i = 0; i < item.children.length; i++) {
@@ -1321,7 +1345,9 @@ Item {
                 root.find(planning, "agendaZoomIn").clicked()
             compare(planning.hourHeight, planning.zoomMost, "never past four points a minute")
             compare(planning.zoomMost, 240)
-            // A pinch with two fingers: farther, the hour between them staying.
+            // A pinch with two fingers: farther, the hour between them staying. Its six moves each
+            // arrive on their own (tools/qml-test.sh): merged by a busy computer's frames, the pinch
+            // began on the last of them and zoomed nothing (« pinched: farther 160 »).
             planning.zoomTo(160)
             flick.contentY = planning.yOf(600)
             // Beside the Day's column, capped at a readable width since design B: the fingers on
@@ -1340,6 +1366,22 @@ Item {
             const next = makeWeek({ days: [week()[1]] })
             compare(next.hourHeight, planning.hourHeight, "read again")
             mock.numbers = {}
+        }
+
+        // Each move a test commits reaches the window as it was sent (tools/qml-test.sh turns Qt's
+        // touch compression off). Merged into one by the window's next frame, the six moves of a pinch
+        // came at once on a busy computer: the pinch began on its last move and had none left to zoom
+        // with, and this file's pinches failed now and then.
+        function test_each_touch_move_a_test_commits_arrives_on_its_own() {
+            const pad = createTemporaryObject(fingerComponent, root)
+            waitForRendering(pad)
+            const seq = touchEvent(pad)
+            seq.press(0, pad, 100, 20).commit()
+            for (let i = 1; i <= 5; i++)
+                seq.move(0, pad, 100, 20 + i * 20).commit()
+            seq.release(0, pad, 100, 140).commit()
+            const moves = [40, 60, 80, 100, 120]
+            compare(moves.filter(y => pad.seen.indexOf(y) >= 0), moves, "every move seen: " + JSON.stringify(pad.seen))
         }
 
         function busyWeek() {
@@ -1365,8 +1407,9 @@ Item {
         // Review 25 R25-20: a pinch whose fingers start on a card (10:00 to 11:00, the common case
         // on a phone, where cards cover most of the column) zooms, as one on the empty room does.
         // Review 29 R29-18: on the real card (`a.ics`, the first day's 10:00–11:00), both fingers
-        // inside it; the view's readiness and the zoom waited for, never a fixed pause (the zoom
-        // lands after the release: a check right after it failed, alone and in the file).
+        // inside it; the view's readiness waited for, never a fixed pause. One pinch: each move
+        // arrives on its own (test_each_touch_move_a_test_commits_arrives_on_its_own), where the
+        // window's frames once merged them under load and the pinch had to be tried three times.
         function test_a_pinch_that_starts_on_a_card_zooms() {
             mock.numbers = {}
             const planning = makeWeek({ workingHours: 10, days: [week()[0]] })
@@ -1382,25 +1425,13 @@ Item {
                 return thing !== null && thing.row.kind === "event" && JSON.stringify(thing.row).indexOf("a.ics") >= 0
             }
             verify(onIt(-40) && onIt(40), "both fingers on the card")
-            // L1: under load (CI, a busy computer) a pinch's first touch point is at times taken by
-            // the card's own press before the second lands, and that pinch does nothing; the person
-            // pinches again. Three pinches at most, each waited for; none taken is said as a skip,
-            // not a failure: the zoom's own code is checked by the pinch on the empty room.
-            let tries = 0
-            while (planning.hourHeight >= 160 && tries < 3) {
-                tries++
-                const seq = touchEvent(planning)
-                seq.press(0, planning, onCard.x - 10, onCard.y - 40).press(1, planning, onCard.x + 10, onCard.y + 40).commit()
-                for (let i = 1; i <= 6; i++)
-                    seq.move(0, planning, onCard.x - 10, onCard.y - 40 + i * 4).move(1, planning, onCard.x + 10, onCard.y + 40 - i * 4).commit()
-                seq.release(0, planning, onCard.x - 10, onCard.y - 16).release(1, planning, onCard.x + 10, onCard.y + 16).commit()
-                for (let w = 0; w < 20 && planning.hourHeight >= 160; w++)
-                    wait(50)
-            }
-            const zoomed = planning.hourHeight < 160
+            const seq = touchEvent(planning)
+            seq.press(0, planning, onCard.x - 10, onCard.y - 40).press(1, planning, onCard.x + 10, onCard.y + 40).commit()
+            for (let i = 1; i <= 6; i++)
+                seq.move(0, planning, onCard.x - 10, onCard.y - 40 + i * 4).move(1, planning, onCard.x + 10, onCard.y + 40 - i * 4).commit()
+            seq.release(0, planning, onCard.x - 10, onCard.y - 16).release(1, planning, onCard.x + 10, onCard.y + 16).commit()
+            verify(planning.hourHeight < 160, "pinched on a card: farther " + planning.hourHeight)
             mock.numbers = {}
-            if (!zoomed)
-                skip("L1: no pinch of three took on this machine (a card's press took the first finger); hour height " + planning.hourHeight)
         }
 
         // Design B's grid (agenda-views §6 items 10, 12, 13): the Day's column no wider than a

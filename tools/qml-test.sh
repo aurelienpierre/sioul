@@ -47,6 +47,13 @@
 # version"). QMLTESTRUNNER names another. Its messages on the terminal (Fedora's Qt sends them to the
 # journal), in a fixed time zone, Europe/Paris, which tst_now.qml reads its
 # days in. Exits with 1 when a test failed or a file is missing.
+#
+# Each touch event a test commits is delivered at once (QML_NO_TOUCH_COMPRESSION).
+# Without it, Qt Quick holds a finger's moves until the window's next frame and
+# merges those of one frame into one: a test sends its moves faster than frames
+# come, and on a busy computer a whole pinch's moves fell into one frame, so the
+# pinch began on its last move and had none left to zoom with. A real hand's
+# moves span many frames; the tests describe each move, so each one counts.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -153,7 +160,7 @@ with_accessibility() {
 </busconfig>
 CONF
     env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$run" XDG_CONFIG_HOME="$run" \
-        QT_FORCE_STDERR_LOGGING=1 QML_XHR_ALLOW_FILE_READ=1 TZ=Europe/Paris RUNNER="$runner" STAND_INS="$tests/stand-ins" FILE="$file" \
+        QT_FORCE_STDERR_LOGGING=1 QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris RUNNER="$runner" STAND_INS="$tests/stand-ins" FILE="$file" \
         dbus-run-session --config-file="$run/bus.conf" -- sh -c '
             weston --no-config --backend=headless --socket=qml-test --idle-time=0 > "$XDG_RUNTIME_DIR/weston.log" 2>&1 &
             weston=$!
@@ -187,7 +194,7 @@ on_phone_set() {
     cp "$file" "$run/tests/qml/"
     status=0
     env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
-        QML_XHR_ALLOW_FILE_READ=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$run/tests/qml/$(basename "$file")" "${@:2}" || status=$?
+        QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$run/tests/qml/$(basename "$file")" "${@:2}" || status=$?
     rm -rf "$run"
     return $status
 }
@@ -209,7 +216,7 @@ for name in "${names[@]}"; do
     elif grep -q "qml-test: android" "$tests/$name"; then
         on_phone_set "$tests/$name" "$@" || failed+=("$name")
     elif ! env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM="$platform" QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
-            QML_XHR_ALLOW_FILE_READ=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
+            QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
         failed+=("$name")
     fi
     stop_stand_in
