@@ -388,7 +388,7 @@ service_words = [
 # Ce qu'un courriel est reconnu être, au-delà des codes et des paiements (les types des règles,
 # wiring/message.rs) : mots ou expressions entiers de son objet ou de ses premières lignes.
 [kinds]
-payment_refused = ["paiement refusé", "paiement rejeté", "échec de paiement", "échec du paiement", "prélèvement rejeté", "prélèvement impayé", "rejet de prélèvement", "avis d'impayé", "carte refusée", "nous n'avons pas pu prélever", "incident de paiement"]
+payment_refused = ["paiement refusé", "paiement rejeté", "échec de paiement", "échec du paiement", "prélèvement rejeté", "prélèvement impayé", "rejet de prélèvement", "avis d'impayé", "carte refusée", "nous n'avons pas pu prélever", "incident de paiement", "échec d'approvisionnement"]
 sign_in_notice = ["nouvelle connexion", "connexion à votre compte", "nouvel appareil connecté", "tentative de connexion", "alerte de sécurité", "connexion depuis un nouvel appareil"]
 site_waits = ["nouveau message dans votre espace", "un nouveau message vous attend", "vous avez reçu un nouveau message", "un nouveau document est disponible", "nouveau document disponible", "votre relevé est disponible", "un document vous attend", "consultez votre espace", "connectez-vous à votre espace"]
 parcel = ["votre colis", "a été expédié", "a été expédiée", "en cours de livraison", "a été livré", "a été livrée", "numéro de suivi", "disponible en point relais", "prêt à être retiré", "tentative de livraison", "confiée au transporteur", "remise au transporteur", "commande en transit", "colis en transit", "commande envoyée"]

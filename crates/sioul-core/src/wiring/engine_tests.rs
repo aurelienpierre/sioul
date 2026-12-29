@@ -1043,6 +1043,66 @@ fn a_refused_payment_makes_a_task_only_from_a_sender_you_deal_with() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A refused payment from a biller who has a card of yours and whom you deal
+/// with makes its task: the preset no longer passes over a sender with a card.
+/// Billers' other wordings read as a refused payment, in French and English;
+/// « Résiliation » alone does not (it also announces an ordinary end). The
+/// same notice held by the Porch (each held lane, the junk folder), an answer
+/// in a conversation and a sender nothing proves never make it (hardening).
+#[test]
+fn a_biller_with_a_card_gets_its_task_and_held_mail_never_does() {
+    crate::config::stand_ins_only();
+    let base = scratch("refused-card");
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    let card = crate::contacts::Contact {
+        uid: "biller-card".into(),
+        key: "/books/biller-card.vcf".into(),
+        name: "Zz Energy".into(),
+        emails: vec![crate::contacts::Labeled { label: String::new(), value: "billing@other.example".into() }],
+        ..crate::contacts::Contact::default()
+    };
+    let engine = {
+        let mut engine = desk.engine(&[], Scanned::Clean);
+        engine.words = crate::words::Words::builtin();
+        engine.senders = Senders { contacts: std::sync::Arc::new(crate::porch::Book::of(&[card], None)), ..Senders::default() };
+        let mut dealt = crate::spam::vouched::Dealings::default();
+        dealt.with("other.example", crate::spam::vouched::Dealing::Book);
+        engine.dealings = std::cell::OnceCell::from(std::sync::Arc::new(dealt));
+        engine
+    };
+    let notice = |n: u32, extra: &str, results: &str, subject: &str| format!("Authentication-Results: mx.provider.example; {results}\r\nFrom: Zz Energy <billing@other.example>\r\nTo: you@you.example.org\r\nMessage-ID: <sale-{n}@other.example>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\n{extra}Subject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n");
+    let made = |out: &Outcome| out.done.iter().filter(|d| d.act.rule == "preset:payment-refused-task").count();
+    for (n, subject) in [(41, "Échec d'approvisionnement de votre compte"), (42, "Your payment was unsuccessful"), (43, "Please update your payment information")] {
+        let judged = engine.judge(&[raw_in(&desk, "", n, "10:00", &notice(n, "", STRANGER, subject))]);
+        assert!(super::message::kinds_of(&judged[0], &engine.words).contains(&"payment-refused"), "{subject}");
+    }
+    let ending = engine.judge(&[raw_in(&desk, "", 44, "10:00", &notice(44, "", STRANGER, "Résiliation de votre contrat"))]);
+    assert!(!super::message::kinds_of(&ending[0], &engine.words).contains(&"payment-refused"), "an ordinary end");
+    // The biller with a card you deal with: its task.
+    let judged = engine.judge(&[raw_in(&desk, "", 45, "10:01", &notice(45, "", STRANGER, "Your payment was unsuccessful"))]);
+    let seen = super::message::seen(&judged[0], &engine.senders, None, &engine.words, None);
+    assert_eq!(seen.cards, ["biller-card"], "the sender has a card");
+    assert!(!held(&judged[0]), "{:?} {:?}", judged[0].lane, judged[0].reasons);
+    assert_eq!(made(&engine.on_arrival(&judged, false, &tr)), 1, "its task");
+    // The same notice as the Porch holds it, lane by lane: never a task.
+    let lanes = [crate::porch::Lane::SetAside, crate::porch::Lane::Forged, crate::porch::Lane::Hostile, crate::porch::Lane::Review, crate::porch::Lane::Screener, crate::porch::Lane::Public("press".into())];
+    for (n, lane) in (50..).zip(lanes) {
+        let mut kept = engine.judge(&[raw_in(&desk, "", n, "10:02", &notice(n, "", STRANGER, "Your payment was unsuccessful"))]);
+        kept[0].lane = lane.clone();
+        assert!(held(&kept[0]), "{lane:?}");
+        assert_eq!(made(&engine.on_arrival(&kept, false, &tr)), 0, "{lane:?}");
+    }
+    // In the junk folder; an answer in a conversation; a sender nothing proves.
+    let junk = engine.judge(&[raw_in(&desk, ".Junk", 60, "10:03", &notice(60, "", STRANGER, "Your payment was unsuccessful"))]);
+    assert_eq!(made(&engine.on_arrival(&junk, false, &tr)), 0, "in the junk folder");
+    let answer = engine.judge(&[raw_in(&desk, "", 61, "10:04", &notice(61, "In-Reply-To: <sale-45@other.example>\r\n", STRANGER, "Re: Your payment was unsuccessful"))]);
+    assert_eq!(made(&engine.on_arrival(&answer, false, &tr)), 0, "an answer in a conversation");
+    let forged = engine.judge(&[raw_in(&desk, "", 62, "10:05", &notice(62, "", "spf=fail smtp.mailfrom=attacker.example; dkim=none; dmarc=fail header.from=other.example", "Your payment was unsuccessful"))]);
+    assert_eq!(made(&engine.on_arrival(&forged, false, &tr)), 0, "a sender nothing proves");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A refused payment as billers send it (shaped on real mail, invented
 /// names): bulk headers and an unsubscribe link, the words a few words
 /// apart and agreed ("a été rejeté", "a malheureusement été rejetée");

@@ -348,7 +348,7 @@ service_words = [
 # What a message is recognised as, beyond codes and payments (the rules' kinds, wiring/message.rs):
 # whole words or phrases of its subject or its first lines.
 [kinds]
-payment_refused = ["payment refused", "payment failed", "payment declined", "payment was declined", "direct debit rejected", "direct debit returned", "unpaid direct debit", "card declined", "we could not take your payment", "unable to process your payment", "returned payment"]
+payment_refused = ["payment refused", "payment failed", "payment declined", "payment was declined", "direct debit rejected", "direct debit returned", "unpaid direct debit", "card declined", "we could not take your payment", "unable to process your payment", "returned payment", "payment unsuccessful", "update your payment information"]
 sign_in_notice = ["new sign-in", "new sign in", "new login", "new device signed in", "sign-in attempt", "login attempt", "someone signed in", "security alert", "new connection to your account"]
 site_waits = ["new message in your space", "a new message is waiting", "you have a new message", "a new document is available", "new document available", "your statement is available", "your statement is ready", "a document is waiting", "log in to read it"]
 parcel = ["your parcel", "your package", "has shipped", "has been shipped", "out for delivery", "has been delivered", "tracking number", "ready for pickup", "ready for collection", "delivery attempt", "handed to the carrier", "order in transit", "package in transit", "shipment in transit", "has been dispatched", "order is on its way"]
