@@ -30,7 +30,7 @@ Each opening starts afresh from that thing. **Escape**, or Back on Android, retu
 
 **Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call, a bookmark, a supply, a text of the last week or one tied to something already. What is tied already says so.
 
-A thing being made ties as well. On a new task's or a new event's card, **Link to…** holds what you choose, and **Ties** counts it, until the title makes the thing. The forms of a project, a paper, a supply, a budget, a payment, a contract, a bookmark and a contact have **Link to…** beside **Save**: what it holds, counted on it, is tied once you save, and nothing if you cancel.
+A thing being made ties as well. On the card of a thing being made (a task, an event, a note, a contact, a bookmark, a supply, a movement…), **Link to…** holds what you choose, and **Ties** counts it, until the thing is made; a card left empty makes nothing and ties nothing.
 
 ## Making something new from a thing {#add}
 
@@ -39,12 +39,12 @@ A thing being made ties as well. On a new task's or a new event's card, **Link t
 - From a **message**: a task of its subject, with its sender and its project; a note quoting it; **the sender, to your contacts** (when you do not have them yet); **the sender, as a client**; **the attachment, as a paper** (checked by your antivirus first); a contract; **a payment, from what the message says** (who, how much, which day); **an invoice to the sender**; **a rule for mail like this one**; and an event, a person, a project, a budget, a supply, a bookmark or a site. No message: **Reply** does that.
 - From a **contact**: **a message to this contact**, a task with them, **this contact, as a person you do admin for**, **this contact, as a client**, a contract with them, **an invoice to this contact**, and the rest.
 - From an **event**: **a task to prepare it**, due on its day; a note for it; a message to its guests.
-- From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Conversations](texts.md#making-something-from-a-text)).
+- From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Texts](texts.md#making-something-from-a-text)).
 - From a **task**: an event as long as its estimate; a message about it; **time spent on this task**.
 - From a **project**: a task in it; **time spent on this project**. From a **client**: **an invoice to this client**.
 - Anything else starts from the thing's title, or from nothing but the tie for something named after someone (a contact, a person, a site). Sioul invents nothing.
 
-The new thing opens in its own form, where it lives, ready to fill: nothing is made until you save it, and once saved it is tied to the thing you started from. A paper letter is not made here (its scan is read first: **Link to…** ties it then), nor a call or a text, which come from your phone.
+The new thing opens on its card, or in its own form, ready to fill: nothing is made until you name it or save it, and once made it is tied to the thing you started from. A paper letter is not made here (its scan is read first: **Link to…** ties it then), nor a call or a text, which come from your phone.
 
 ## What it shows {#what-it-shows}
 
@@ -129,4 +129,4 @@ Sioul has no graph of everything, on purpose: it answers no question of admin.
 
 **On the command line.** `sioul links <address> --chain [--depth N] [--open <address>…] [--json]` prints the same chain as an outline, or as the window's JSON, where each thing also carries its whole chain in words ("Told by: Message, Rent for November · Made into: Task, Pay the rent").
 
-**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Conversations](texts.md#making-something-from-a-text)).
+**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Texts](texts.md#making-something-from-a-text)).

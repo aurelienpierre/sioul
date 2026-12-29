@@ -105,8 +105,8 @@ msgstr "**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une
 
 #. paragraph
 #: docs/guide/ties.md:33
-msgid "A thing being made ties as well. On a new task's or a new event's card, **Link to…** holds what you choose, and **Ties** counts it, until the title makes the thing. The forms of a project, a paper, a supply, a budget, a payment, a contract, a bookmark and a contact have **Link to…** beside **Save**: what it holds, counted on it, is tied once you save, and nothing if you cancel."
-msgstr "Une chose en train d’être créée se lie aussi. Sur la carte d’une nouvelle tâche ou d’un nouvel événement, **Lier à…** garde ce que vous choisissez, et **Liens** le compte, jusqu’à ce que le titre crée la chose. Les formulaires d’un projet, d’un papier, d’un article, d’un budget, d’un paiement, d’un contrat, d’un signet et d’un contact ont **Lier à…** à côté d’**Enregistrer** : ce qu’il garde, compté dessus, est lié dès l’enregistrement, et rien si vous annulez."
+msgid "A thing being made ties as well. On the card of a thing being made (a task, an event, a note, a contact, a bookmark, a supply, a movement…), **Link to…** holds what you choose, and **Ties** counts it, until the thing is made; a card left empty makes nothing and ties nothing."
+msgstr "Une chose en train d’être créée se lie aussi. Sur la carte d’une chose en train d’être créée (une tâche, un événement, une note, un contact, un signet, un article, un mouvement…), **Lier à…** garde ce que vous choisissez, et **Liens** le compte, jusqu’à ce que la chose soit créée ; une carte laissée vide ne crée rien et ne lie rien."
 
 #. heading
 #: docs/guide/ties.md:35
@@ -135,8 +135,8 @@ msgstr "D’un **événement** : **une tâche pour le préparer**, à faire po
 
 #. item
 #: docs/guide/ties.md:42
-msgid "From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Conversations](texts.md#making-something-from-a-text))."
-msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, un article, un signet ou un site ([Les conversations](texts.md#making-something-from-a-text))."
+msgid "From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Texts](texts.md#making-something-from-a-text))."
+msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, un article, un signet ou un site ([SMS](texts.md#making-something-from-a-text))."
 
 #. item
 #: docs/guide/ties.md:43
@@ -155,8 +155,8 @@ msgstr "Tout le reste part du titre de la chose, ou du lien seul pour ce qui por
 
 #. paragraph
 #: docs/guide/ties.md:47
-msgid "The new thing opens in its own form, where it lives, ready to fill: nothing is made until you save it, and once saved it is tied to the thing you started from. A paper letter is not made here (its scan is read first: **Link to…** ties it then), nor a call or a text, which come from your phone."
-msgstr "La nouvelle chose s’ouvre dans son propre formulaire, là où elle vit, prête à remplir : rien n’est fait avant que vous l’enregistriez, et une fois enregistrée, elle est liée à la chose d’où vous êtes parti. Un courrier papier ne se fait pas ici (son scan est lu d’abord : **Lier à…** le lie ensuite), ni un appel ou un SMS, qui viennent de votre téléphone."
+msgid "The new thing opens on its card, or in its own form, ready to fill: nothing is made until you name it or save it, and once made it is tied to the thing you started from. A paper letter is not made here (its scan is read first: **Link to…** ties it then), nor a call or a text, which come from your phone."
+msgstr "La nouvelle chose s’ouvre sur sa carte, ou dans son propre formulaire, prête à remplir : rien n’est fait avant que vous la nommiez ou l’enregistriez, et une fois créée, elle est liée à la chose d’où vous êtes parti. Un courrier papier ne se fait pas ici (son scan est lu d’abord : **Lier à…** le lie ensuite), ni un appel ou un SMS, qui viennent de votre téléphone."
 
 #. heading
 #: docs/guide/ties.md:49
@@ -505,8 +505,11 @@ msgstr "**En ligne de commande.** `sioul links <adresse> --chain [--depth N] [--
 
 #. paragraph
 #: docs/guide/ties.md:132
-msgid "**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Conversations](texts.md#making-something-from-a-text))."
-msgstr "**Ce qui n’est pas construit.** Les liens d’un SMS écrits dans le SMS lui-même : un SMS n’en garde aucun, c’est ce qui lui est lié qui garde le lien ([Les conversations](texts.md#making-something-from-a-text))."
+msgid "**What is not built.** A text's own ties written in the text: a text holds none, what is tied to it holds the tie ([Texts](texts.md#making-something-from-a-text))."
+msgstr "**Ce qui n’est pas construit.** Les liens d’un SMS écrits dans le SMS lui-même : un SMS n’en garde aucun, c’est ce qui lui est lié qui garde le lien ([SMS](texts.md#making-something-from-a-text))."
+
+#~ msgid "A thing being made ties as well. On a new task's or a new event's card, **Link to…** holds what you choose, and **Ties** counts it, until the title makes the thing. The forms of a project, a paper, a supply, a budget, a payment, a contract, a bookmark and a contact have **Link to…** beside **Save**: what it holds, counted on it, is tied once you save, and nothing if you cancel."
+#~ msgstr "Une chose en train d’être créée se lie aussi. Sur la carte d’une nouvelle tâche ou d’un nouvel événement, **Lier à…** garde ce que vous choisissez, et **Liens** le compte, jusqu’à ce que le titre crée la chose. Les formulaires d’un projet, d’un papier, d’un article, d’un budget, d’un paiement, d’un contrat, d’un signet et d’un contact ont **Lier à…** à côté d’**Enregistrer** : ce qu’il garde, compté dessus, est lié dès l’enregistrement, et rien si vous annulez."
 
 #~ msgid "**What is not built.** Texts and calls in the chain (they have no address of their own)."
 #~ msgstr "**Ce qui n’est pas fait.** Les SMS et les appels dans la chaîne (ils n’ont pas d’adresse à eux)."
