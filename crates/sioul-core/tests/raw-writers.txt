@@ -187,10 +187,6 @@ sioul-app/src/persons.rs	made_said	1	crate::files::remove_file(&path)
 sioul-app/src/persons.rs	end	1	crate::files::copy(&file, folder.join(&name))
 sioul-app/src/persons.rs	keeps	1	crate::files::copy(&file, papers_dir.join(&name))
 
-# sioul-app/src/persons.rs: the last removal's Undo, the files as they were, kept on this device and taken out once undone (state): no item. Its Undo puts files back through agentwrites::Said::put_back, whose writes go through vdir's doors.
-sioul-app/src/persons.rs	remove	1	crate::files::write(&path, serde_json::to_string(&undo).unwrap_or_default())
-sioul-app/src/persons.rs	undo_remove	1	crate::files::remove_file(&path)
-
 # sioul-app/src/invoices.rs: an external invoice's PDF copied where the person's invoices go (Settings ▸ Invoices' folder): no item.
 sioul-app/src/invoices.rs	external_file	1	sioul_core::filelock::replace(&destination, &bytes)
 
