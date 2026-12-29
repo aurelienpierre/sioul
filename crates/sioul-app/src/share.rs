@@ -760,6 +760,13 @@ pub(crate) fn status(folder: &str) -> String {
 /// time (re-check of 857c39e, §3.2). With sharing off: this device alone;
 /// a folder set whose key the keyring no longer holds, said so.
 pub(crate) fn devices(hours: &crate::hours::Hours) -> String {
+    devices_at(hours, &sioul_core::zone::now())
+}
+
+/// `devices` at `now`: what now is for on this device, and the times of its
+/// week that Health's days around `now` give (a meal added that day makes a
+/// Meals time), read at that instant.
+fn devices_at(hours: &crate::hours::Hours, now: &jiff::Zoned) -> String {
     #[derive(Serialize)]
     struct Devices {
         /// Sharing is on here.
@@ -798,8 +805,7 @@ pub(crate) fn devices(hours: &crate::hours::Hours) -> String {
         row.number_android_words = sioul_core::calls::shown_number(&row.number_android, region);
     }
     // Each device's five cells, and now on this one: as the rule reads them (`dispatch::known`, `hours::mode_at`).
-    let now = sioul_core::zone::now();
-    let mut grid = sioul_sync::device_grid::grid(&mut rows, &config.devices, &crate::dispatch::known(), &crate::hours::mode_at(hours, &now), &now, tr());
+    let mut grid = sioul_sync::device_grid::grid(&mut rows, &config.devices, &crate::dispatch::known(), &crate::hours::mode_at(hours, now), now, tr());
     // Settings that do not travel from here: what this device tells may come twice.
     grid.twice = sioul_sync::device_grid::settings_apart(vault.is_some(), here.shares("settings", &config), tr());
     // Every device of the table, and a device whose line says what it lets ring but that the table
@@ -4958,13 +4964,17 @@ mod tests {
         let config = dir.join("config.toml");
         std::fs::write(&config, "theme = \"dark\"\n\n[[window]]\nday = \"mon\"\nstart = \"09:00\"\nend = \"17:00\"\n\n[[window]]\nday = \"tue\"\nkind = \"admin\"\nstart = \"18:00\"\nend = \"19:00\"\n").unwrap();
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
-        let view = || serde_json::from_str::<serde_json::Value>(&devices(&crate::hours::Hours::default())).unwrap();
+        // Read at one instant, a Monday at 10:00 far ahead, never the clock's: a meal added to the
+        // day the test ran (in Health's days, which other tests of this process write) made a Meals
+        // time of its own at 06:50 UTC.
+        let monday = jiff::civil::date(2099, 1, 5).at(10, 0, 0, 0).to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+        let view = || serde_json::from_str::<serde_json::Value>(&devices_at(&crate::hours::Hours::default(), &monday)).unwrap();
         let shown = view();
         let id = shown["rows"][0]["id"].as_str().unwrap().to_string();
-        // Work, admin and leisure from these hours; meals and sleep only as Health says them, which
-        // another test of this process may have set in the shared stand-ins (a night or a nap said:
-        // CI 51356874484 drew « Sleep »), so they are allowed after the three, never before. By
-        // the cells' ids, never their words (the running language's).
+        // Work, admin and leisure from these hours; meals and sleep only as Health's settings say
+        // them, which another test of this process may have set in the shared stand-ins (a night or
+        // a nap said: CI 51356874484 drew « Sleep »), so they are allowed after the three, never
+        // before. By the cells' ids, never their words (the running language's).
         let cells = |view: &serde_json::Value| view["rows"][0]["cells"].as_array().cloned().unwrap_or_default();
         let ids: Vec<String> = cells(&shown).iter().map(|cell| cell["time"].as_str().unwrap_or_default().to_string()).collect();
         assert!(ids.len() >= 3 && ids[..3] == ["work", "admin", "leisure"] && ids[3..].iter().all(|t| t == "meals" || t == "sleep"), "{shown}");
