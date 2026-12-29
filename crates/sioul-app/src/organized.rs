@@ -2100,7 +2100,8 @@ mod tests {
         let (lines, sent) = pass("own-write-1", now + 120, None);
         assert!(sent.is_empty() && lines.is_empty() && drafts_of_uid("own-write-1").is_empty(), "{lines:?}");
         assert_eq!(pass("own-write-1", now + 180, None).0, [say("invite-taken-over", &[("who", "Bob".into())])], "watched again: its 5.0 still stands");
-        // Its server's copy came back as another device's newer write, without the mark: dropped, not watched.
+        // Its server's copy came back as another device's newer write, without the mark: dropped, not
+        // watched (Bob, whom it did not tell either, is said on the card: the test below).
         let newer = theirs.replace("SUMMARY:Planning", "SUMMARY:Planning, room 2");
         vdir::store_item(&path, &newer).unwrap();
         agreed(&calendar, &path, &newer);
@@ -2111,6 +2112,50 @@ mod tests {
         let now_text = std::fs::read_to_string(&path).unwrap();
         assert!(leave_to_you(&path, &theirs, &now_text.replace("SUMMARY:Planning", "SUMMARY:Other")).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), now_text);
+        gone_served(&calendar, &state);
+    }
+
+    /// A take-over overtaken by another device's newer write (made before
+    /// the mark reached the server, so without it): its message is dropped,
+    /// that write not being the one it started from, but a guest of it whom
+    /// that write's server gave no sign of telling is never left untold in
+    /// silence: the card says them, with Send it by mail, and nothing leaves
+    /// by itself. A guest that write's server told (2.0) is not said.
+    #[test]
+    fn a_take_over_overtaken_by_another_write_still_says_its_guest() {
+        let here = Here::new("overtaken", "camille.over@example.org");
+        let (calendar, state) = served(&here, "overtaken-cal", "camille.over@example.org");
+        let path = calendar.dir.join("over.ics");
+        let text = planning("overtaken-1", "");
+        vdir::write_item(&path, &text).unwrap();
+        let guests = [anne()[0].clone(), Guest { address: "bob@example.net".into(), name: "Bob".into() }];
+        write(&plan(&path, Some(&text), &text, Some(&guests), &calendar).unwrap()).unwrap();
+        let mine = std::fs::read_to_string(&path).unwrap();
+        let now = sioul_core::zone::now().timestamp().as_second();
+        // Its server's copy: neither told (5.0): both taken over, one message.
+        let theirs = with_statuses(&mine, &[("anne@example.net", "5.0"), ("bob@example.net", "5.0")]);
+        vdir::store_item(&path, &theirs).unwrap();
+        agreed(&calendar, &path, &theirs);
+        assert_eq!(pass("overtaken-1", now + 60, None).0, [say("invite-taken-over", &[("who", "Anne, Bob".into())])]);
+        assert_eq!(drafts_of_uid("overtaken-1").len(), 1);
+        // The phone's write, made from the copy before the mark: a new time, no mark; its server told
+        // Bob this time and gave no sign for Anne. Neither is left to that write's device.
+        let newer = with_statuses(&mine.replace("DTSTART:20991110T090000Z", "DTSTART:20991110T113000Z").replace("SEQUENCE:1", "SEQUENCE:2"), &[("bob@example.net", "2.0")]);
+        assert!(sioul_core::organizer::clients(&newer).is_empty(), "the phone's write leaves no guest to a device");
+        vdir::store_item(&path, &newer).unwrap();
+        agreed(&calendar, &path, &newer);
+        let (lines, sent) = pass("overtaken-1", now + 120, None);
+        assert!(lines.is_empty() && sent.is_empty() && drafts_of_uid("overtaken-1").is_empty(), "dropped: {lines:?}");
+        let said = (say("invite-no-sign", &[("who", "Anne".into())]), "send-by-mail".to_string());
+        let line = crate::outbox::card_line(&path);
+        assert_eq!((line["line"].as_str().unwrap().to_string(), line["act"].as_str().unwrap().to_string()), said, "Anne said, Bob told");
+        let (lines, sent) = pass("overtaken-1", now + crate::outbox::SERVER_WAIT + 180, None);
+        assert!(lines.is_empty() && sent.is_empty(), "never sent by itself: {lines:?}");
+        let line = crate::outbox::card_line(&path);
+        assert_eq!((line["line"].as_str().unwrap().to_string(), line["act"].as_str().unwrap().to_string()), said, "still said after a pass");
+        assert_eq!(crate::outbox::send_by_mail(&path), Ok(say("invite-taken-over", &[("who", "Anne".into())])));
+        assert_eq!(sioul_core::organizer::clients(&std::fs::read_to_string(&path).unwrap()), ["anne@example.net"]);
+        drafts_of_uid("overtaken-1").iter().for_each(Draft::discard);
         gone_served(&calendar, &state);
     }
 

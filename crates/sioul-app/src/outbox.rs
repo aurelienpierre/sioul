@@ -36,6 +36,10 @@
 //!   is said on the event's card, with **Send it by mail** (`send_by_mail`);
 //!   a guest of some times alone is the server's, which tells them and never
 //!   reports on them: not watched.
+//!   A take-over overtaken by another device's newer write without its mark
+//!   is dropped (that write is that device's), but its guests that write's
+//!   server gave no sign of telling are said on the card the same way
+//!   (`still_untold`).
 //! - **Claimed before it is sent** (`send_due`): a message is renamed
 //!   `<id>.sending` before it goes, so that no Undo, no status change and no
 //!   second pass takes it or sends it again meanwhile; one found so after a
@@ -359,11 +363,17 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nud
             if !to.iter().all(|t| clients.contains(t)) {
                 // Its server kept a copy without the mark: still the server's to tell. Watched again
                 // only while that copy is the write the take-over started from; another device's
-                // newer write is that device's to watch.
+                // newer write is that device's to watch, but a guest of this message its server
+                // gave no sign of telling in that write is said on the card (`still_untold`).
                 finished(&draft.id);
-                if !draft.taken_from.is_empty() && organizer::written_mark(&text) == draft.taken_from {
-                    let cancelled = draft.calendar.as_deref().is_some_and(|ics| !is_request(ics));
+                let cancelled = draft.calendar.as_deref().is_some_and(|ics| !is_request(ics));
+                if draft.taken_from.is_empty() {
+                    continue;
+                }
+                if organizer::written_mark(&text) == draft.taken_from {
                     watch(&path, &text, &to, &to, cancelled);
+                } else {
+                    still_untold(now, &path, &text, &to, cancelled && agenda::status_of(&text) == "cancelled");
                 }
                 continue;
             }
@@ -391,6 +401,35 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nud
         }
     }
     lines
+}
+
+/// A take-over's message dropped because its server's copy is another,
+/// newer write without its mark (`send_due`): each of its guests `to` still
+/// a guest there, not left to that write's own device (`organizer::clients`),
+/// whose server gave no sign of telling them in it (no 1.x or 2.x on their
+/// line), is kept as given no sign on that write (`Watched::silent`), so the
+/// event's card says them with **Send it by mail**, never left untold in
+/// silence. Nothing is sent by itself: that write is not this device's.
+fn still_untold(now: i64, path: &Path, text: &str, to: &[String], cancelled: bool) {
+    let guests = organizer::every_guest(text);
+    let clients = organizer::clients(text);
+    let untold: Vec<String> = to.iter().filter(|g| guests.iter().any(|x| x.address.eq_ignore_ascii_case(g)) && !clients.contains(*g) && organizer::delivery(text, g) != Some(Delivery::Sent)).cloned().collect();
+    if untold.is_empty() {
+        return;
+    }
+    let mark = organizer::written_mark(text);
+    with_memory(|m| {
+        if let Some(entry) = m.watched.iter_mut().find(|w| w.path == path && w.mark == mark) {
+            for guest in untold {
+                if !entry.silent.contains(&guest) {
+                    entry.silent.push(guest);
+                }
+            }
+        } else {
+            m.watched.retain(|w| w.path != path);
+            m.watched.push(Watched { path: path.to_path_buf(), guests: Vec::new(), due: Vec::new(), written: now, mark, cancelled, silent: untold });
+        }
+    });
 }
 
 // ---------------------------------------------------------------- the server's word
