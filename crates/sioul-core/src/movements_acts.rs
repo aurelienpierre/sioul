@@ -77,7 +77,7 @@ pub fn take_in_from(root: &Path, statement: &Statement, origin: &str, words: &cr
     let ledger = Ledger::load(root).unwrap_or_default();
     let owner = accounts::account_of(&ledger, &account).cloned();
     let same = |name: &str| owner.as_ref().is_some_and(|card| card.owns(name));
-    let taken = Bank::change(root, |bank| bank.take(statement, origin, &same))?;
+    let taken = Bank::change(root, |bank| bank.take(statement, origin, &same, &words.bank.filler))?;
     let mail = origin == crate::bank::FROM_MAIL;
     // Its holds: what this export says is not final yet, in place of what the last one said.
     let holds: Vec<Hold> = statement.pending.iter().map(|m| Hold { account: account.clone(), id: m.id.clone(), date: m.date, amount: m.amount, label: m.label.clone() }).collect();

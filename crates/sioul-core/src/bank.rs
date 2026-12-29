@@ -685,8 +685,14 @@ pub struct Taken {
     pub paired: usize,
 }
 
-/// Days apart at most for two sources' lines to be one (the two-sources rule).
+/// Days apart at most for two sources' lines to be one when nothing in
+/// their labels says so: each the only line of that amount on its side (the
+/// two-sources rule).
 const SAME_LINE_DAYS: i32 = 1;
+/// Days apart at most for two sources' lines whose labels share a word that
+/// names something (`words`, the bank's filler left out): a card payment
+/// booked days after it was made (review of the money R-MONEY-4).
+const SAME_LINE_DAYS_NAMED: i32 = 4;
 
 impl Bank {
     /// Read, changed by `change` and written back, all under the file's lock,
@@ -785,7 +791,7 @@ impl Bank {
     /// when newer: an export's, by hand (`take` with `FROM_EXPORT`, under its
     /// own name alone).
     pub fn import(&mut self, statement: &Statement) -> Imported {
-        let taken = self.take(statement, FROM_EXPORT, &|_| false);
+        let taken = self.take(statement, FROM_EXPORT, &|_| false, &[]);
         Imported { read: taken.read, new: taken.new.len() }
     }
 
@@ -797,16 +803,20 @@ impl Bank {
     ///   line. A line a processor's message told of first is completed by an
     ///   export's or a feed's (its date, amount and label stand) and keeps its id;
     /// - else, **from another source** for days that source's lines of the
-    ///   account cover (an export beside a feed): the same line when its day
-    ///   is one day apart at most and its amount the same, paired one to one,
-    ///   the nearest label first; the first id stays and this one is kept as
-    ///   its alias. A message's line is never paired so: it has its own id;
+    ///   account cover (an export beside a feed): the same line when its
+    ///   amount is the same and its day the same, or up to four days apart
+    ///   when their labels share a word that names something (`filler`, the
+    ///   bank's words that name nothing, left out), or one day apart when each
+    ///   is the only line of that amount on its side; paired one to one, the
+    ///   most words in common first, then the nearest day; the first id stays
+    ///   and this one is kept as its alias. A message's line is never paired
+    ///   so: it has its own id;
     /// - else **added**, under the statement's account, with its origin.
     ///
     /// The balance is kept when newer. A new account is named by nothing the
     /// file says of itself (its file's name, its number): only the bank the
     /// export names is kept (`accounts::export_name`).
-    pub fn take(&mut self, statement: &Statement, origin: &str, same: &dyn Fn(&str) -> bool) -> Taken {
+    pub fn take(&mut self, statement: &Statement, origin: &str, same: &dyn Fn(&str) -> bool, filler: &[String]) -> Taken {
         let account = if statement.account.is_empty() { "account".to_string() } else { statement.account.clone() };
         let ours = |name: &str| name == account || same(name);
         let mut taken = Taken { read: statement.movements.len(), ..Taken::default() };
@@ -845,21 +855,31 @@ impl Bank {
                 categories.extend(category.map(|c| (key, c)));
                 continue;
             }
-            // 2. Another source's line for the same days: one day apart at most, the same amount.
-            let inside = other_span.is_some_and(|(first, last)| m.date >= first.checked_sub(SAME_LINE_DAYS.days()).unwrap_or(first) && m.date <= last.checked_add(SAME_LINE_DAYS.days()).unwrap_or(last));
+            // 2. Another source's line for the same days, of the same amount: the same day; up to
+            // four days apart when their labels share a word that names something; one day apart
+            // when each is the only line of that amount on its side. A withdrawal and a transfer of
+            // one amount a day apart, sharing no word, stay two (R-MONEY-4).
+            let inside = other_span.is_some_and(|(first, last)| m.date >= first.checked_sub(SAME_LINE_DAYS_NAMED.days()).unwrap_or(first) && m.date <= last.checked_add(SAME_LINE_DAYS_NAMED.days()).unwrap_or(last));
             if origin != FROM_MAIL && inside {
-                let theirs = crate::text::fold(&m.label).into_iter().collect::<String>();
-                let shared = |label: &str| {
-                    let label: String = crate::text::fold(label).into_iter().collect();
-                    label.split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() >= 3 && theirs.split(|c: char| !c.is_alphanumeric()).any(|t| t == *w)).count()
+                let theirs = words(filler, &m.label);
+                let shared = |label: &str| words(filler, label).iter().filter(|w| theirs.contains(w)).count();
+                let apart = |old: &Movement| (old.date - m.date).get_days().abs();
+                let other_side = |old: &Movement| {
+                    let mark = self.mark_of(old);
+                    ours(&old.account) && mark.origin != origin && mark.origin != FROM_MAIL && old.amount == m.amount
+                };
+                // Each the only line of that amount on its side, a day apart at most.
+                let alone = |old: &Movement| {
+                    self.movements.iter().filter(|o| other_side(o) && apart(o) <= SAME_LINE_DAYS).count() == 1
+                        && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= SAME_LINE_DAYS).count() == 1
                 };
                 let best = (0..self.movements.len())
                     .filter(|&at| {
                         let old = &self.movements[at];
-                        let mark = self.mark_of(old);
-                        ours(&old.account) && !paired_now.contains(&at) && mark.origin != origin && mark.origin != FROM_MAIL && mark.aliases.is_empty() && old.amount == m.amount && (old.date - m.date).get_days().abs() <= SAME_LINE_DAYS
+                        let days = apart(old);
+                        other_side(old) && !paired_now.contains(&at) && self.mark_of(old).aliases.is_empty() && (days == 0 || (days <= SAME_LINE_DAYS_NAMED && shared(&old.label) > 0) || (days <= SAME_LINE_DAYS && alone(old)))
                     })
-                    .max_by_key(|&at| (shared(&self.movements[at].label), std::cmp::Reverse((self.movements[at].date - m.date).get_days().abs()), std::cmp::Reverse(at)));
+                    .max_by_key(|&at| (shared(&self.movements[at].label), std::cmp::Reverse(apart(&self.movements[at])), std::cmp::Reverse(at)));
                 if let Some(at) = best {
                     paired_now.insert(at);
                     let key = (self.movements[at].account.clone(), self.movements[at].id.clone());
@@ -1385,6 +1405,49 @@ mod tests {
         Movement { account: account.into(), date: day(date), amount: Money(cents), label: label.into(), id: id.into() }
     }
 
+    /// The bank's words that name nothing, as the packs give them.
+    fn filler() -> Vec<String> {
+        crate::words::Words::builtin().bank.filler.clone()
+    }
+
+    /// A card payment the feed books days after the export (R-MONEY-4): its
+    /// merchant's words in both labels pair it up to four days apart, the
+    /// bank's own words (« CARTE », « CB ») never.
+    #[test]
+    fn a_card_payment_three_days_apart_is_one_line() {
+        let mut bank = Bank::default();
+        bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-19", -2398, "CARTE 19/12 SHOP EXEMPLE"), line("", "E2", "2026-12-18", -1500, "CARTE 18/12 BAKERY")], ..Statement::default() });
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-22", -2398, "CB SHOP EXEMPLE"), line("", "F2", "2026-12-21", -1500, "CARTE 21/12 CAFE")], ..Statement::default() };
+        let taken = bank.take(&feed, FROM_FEED, &|_| false, &filler());
+        assert_eq!((taken.paired, taken.new.clone()), (1, vec![("main".to_string(), "F2".to_string())]), "the café shares only « CARTE » with the bakery");
+        assert_eq!(bank.marks.get(&("main".into(), "E1".into())).map(|m| m.aliases.clone()), Some(vec!["F1".to_string()]));
+    }
+
+    /// Two lines of one amount a day apart that share no word stay two (a
+    /// withdrawal and a transfer), unless each is the only line of that
+    /// amount on its side, which a bank naming one payment two ways needs
+    /// (R-MONEY-4, decided in the owner's place).
+    #[test]
+    fn two_lines_of_one_amount_that_share_no_word_stay_two() {
+        let mut bank = Bank::default();
+        bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-10", -5000, "RETRAIT DAB")], ..Statement::default() });
+        // The feed gives the withdrawal, and a transfer of the same amount the day after, first.
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F2", "2026-12-11", -5000, "VIR M EXEMPLE"), line("", "F1", "2026-12-10", -5000, "RETRAIT DAB")], ..Statement::default() };
+        let taken = bank.take(&feed, FROM_FEED, &|_| false, &filler());
+        assert_eq!((taken.paired, taken.new.clone()), (1, vec![("main".to_string(), "F2".to_string())]), "the transfer is a line of its own");
+        assert_eq!(bank.marks.get(&("main".into(), "E1".into())).map(|m| m.aliases.clone()), Some(vec!["F1".to_string()]));
+        // Two withdrawals of that amount around it on the export's side: no word in common, two lines.
+        let mut bank = Bank::default();
+        bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-10", -5000, "RETRAIT DAB"), line("", "E2", "2026-12-12", -5000, "RETRAIT DAB")], ..Statement::default() });
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-11", -5000, "VIR M EXEMPLE")], ..Statement::default() };
+        assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).paired, 0);
+        // Each the only line of its amount on its side, a day apart: one line, whatever the words.
+        let mut bank = Bank::default();
+        bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-10", -4321, "PRLV SEPA ENERGIE")], ..Statement::default() });
+        let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-11", -4321, "EXEMPLE SA")], ..Statement::default() };
+        assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).paired, 1);
+    }
+
     /// One line from two sources (docs/accounting.md): a feed beside an
     /// export adds only what is missing. The same day or one day apart, the
     /// same amount, one to one, the nearest label first; the export's id
@@ -1400,7 +1463,7 @@ mod tests {
             movements: vec![line("", "F1", "2026-12-02", -1200, "BAKERY"), line("", "F2", "2026-12-01", -1200, "BAKERY"), line("", "F3", "2026-12-03", -5000, "EDF"), line("", "F4", "2026-12-05", -700, "CAFE")],
             ..Statement::default()
         };
-        let taken = bank.take(&feed, FROM_FEED, &|_| false);
+        let taken = bank.take(&feed, FROM_FEED, &|_| false, &filler());
         assert_eq!((taken.paired, taken.new.clone()), (3, vec![("main".to_string(), "F4".to_string())]));
         assert_eq!(bank.movements.len(), 4);
         let aliases: Vec<String> = bank.marks.values().flat_map(|m| m.aliases.clone()).collect();
@@ -1408,12 +1471,12 @@ mod tests {
         assert_eq!(bank.marks.get(&("main".into(), "E3".into())).map(|m| m.aliases.clone()), Some(vec!["F3".to_string()]));
         assert_eq!(bank.marks.get(&("main".into(), "F4".into())).map(|m| m.origin.as_str()), Some(FROM_FEED));
         // The next fetch gives the same lines: nothing new, nothing paired again.
-        let again = bank.take(&feed, FROM_FEED, &|_| false);
+        let again = bank.take(&feed, FROM_FEED, &|_| false, &filler());
         assert_eq!((again.paired, again.new.len()), (0, 0));
         // The export again, beside them: nothing new either.
         assert_eq!(bank.import(&export).new, 0);
         // A third purchase alike, on a day the export covers: no line of the export is left for it.
-        let third = bank.take(&Statement { account: "main".into(), movements: vec![line("", "F5", "2026-12-01", -1200, "BAKERY")], ..Statement::default() }, FROM_FEED, &|_| false);
+        let third = bank.take(&Statement { account: "main".into(), movements: vec![line("", "F5", "2026-12-01", -1200, "BAKERY")], ..Statement::default() }, FROM_FEED, &|_| false, &filler());
         assert_eq!((third.paired, third.new.len()), (0, 1));
         // Kept in the file as they are, read back alike.
         let root = std::env::temp_dir().join(format!("sioul-bank-two-sources-{}", std::process::id()));
@@ -1438,19 +1501,19 @@ mod tests {
         let mut bank = Bank::default();
         bank.import(&Statement { account: "paypal".into(), movements: vec![line("", "T1", "2026-10-01", 5200, "Client Autre")], ..Statement::default() });
         let mail = Statement { account: "paypal".into(), movements: vec![line("", "7AB12345CD6789012", "2026-10-01", 5200, "Client Exemple")], balance: Some((day("2026-10-01"), Money(1))), ..Statement::default() };
-        let taken = bank.take(&mail, FROM_MAIL, &|_| false);
+        let taken = bank.take(&mail, FROM_MAIL, &|_| false, &filler());
         assert_eq!((taken.paired, taken.new.len()), (0, 1), "a message has its own id");
         assert!(!bank.covers(&bank.movements.iter().find(|m| m.id == "7AB12345CD6789012").unwrap().clone()));
         assert_eq!(bank.accounts.iter().find(|a| a.id == "paypal").and_then(|a| a.balance), None, "a message names no balance");
         // The service's export, under another name of the same account.
         let export = Statement { account: "paypal-export".into(), movements: vec![line("", "7AB12345CD6789012", "2026-10-01", 5019, "Client Exemple · Paiement reçu")], ..Statement::default() };
-        let taken = bank.take(&export, FROM_EXPORT, &|name| name == "paypal");
+        let taken = bank.take(&export, FROM_EXPORT, &|name| name == "paypal", &filler());
         assert_eq!((taken.new.len(), taken.completed.clone()), (0, vec![("paypal".to_string(), "7AB12345CD6789012".to_string())]));
         let completed = bank.movements.iter().find(|m| m.id == "7AB12345CD6789012").unwrap().clone();
         assert_eq!((completed.account.as_str(), completed.amount, completed.label.as_str()), ("paypal", Money(5019), "Client Exemple · Paiement reçu"));
         assert!(bank.covers(&completed) && bank.mark_of(&completed) == LineMark::default(), "an export's line now");
         // The message again: nothing, the export's line stands.
-        let again = bank.take(&mail, FROM_MAIL, &|_| false);
+        let again = bank.take(&mail, FROM_MAIL, &|_| false, &filler());
         assert_eq!((again.new.len(), again.completed.len()), (0, 0));
         assert_eq!(bank.movements.iter().find(|m| m.id == "7AB12345CD6789012").map(|m| m.amount), Some(Money(5019)));
     }
