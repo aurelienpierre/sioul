@@ -86,14 +86,14 @@ pub struct Today {
     pub tapped: Weather,
     /// The person's own word on today's weather (« Comment est aujourd'hui ? »,
     /// the command line, an agent at their word), with its day:
-    /// "<YYYY-MM-DD> <clear|haze|fog>". Written by `choose` alone, so that
+    /// `"<YYYY-MM-DD> <clear|haze|fog>"`. Written by `choose` alone, so that
     /// under the sharing's merge, leaf by leaf, it is whole by itself; one of
     /// another day is no word of today (an older Sioul carries the key across
-    /// midnight as the file holds it). Reviews R-RL-2 and R-RL-3.
+    /// midnight as the file holds it).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub said: String,
     /// The morning's reading weighed (`lighten`), with its day:
-    /// "<YYYY-MM-DD> <none|haze|fog> <set|say>", what its zone gives and
+    /// `"<YYYY-MM-DD> <none|haze|fog> <set|say>"`, what its zone gives and
     /// whether the preset sets the weather or only says it. Written by
     /// `lighten` alone, once a morning; it travels with the rest of today, so
     /// that a second device never weighs it again.
