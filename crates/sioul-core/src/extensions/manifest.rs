@@ -89,6 +89,11 @@ pub struct Words {
 }
 
 impl Words {
+    /// Neither language holds words.
+    pub fn is_empty(&self) -> bool {
+        self.en.trim().is_empty() && self.fr.trim().is_empty()
+    }
+
     /// In French when `french`, else in English; the other when that one is empty.
     pub fn said(&self, french: bool) -> &str {
         let (first, other) = if french { (&self.fr, &self.en) } else { (&self.en, &self.fr) };
@@ -104,6 +109,13 @@ pub struct Offer {
     pub interface: u32,
     pub name: Words,
     pub about: Words,
+    /// One short sentence of what it does (`summary = { en = "…", fr = "…" }`,
+    /// 29 December 2026), shown on its card on Settings ▸ Extensions, `about`
+    /// then folded under « More about it ». Optional: absent, the card shows
+    /// `about`'s first sentence. One that does not read is passed over
+    /// (`words_read`), never the offer. A Sioul before it passes it over.
+    #[serde(default, skip_serializing_if = "Words::is_empty", deserialize_with = "words_read")]
+    pub summary: Words,
     pub brings: Vec<String>,
     #[serde(default)]
     pub hosts: Vec<String>,
@@ -244,6 +256,11 @@ fn acts_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<St
 /// `Offer::methods` read leniently: a list of words, each in any case, those
 /// this Sioul sends kept once each in `METHODS`' order, the others passed
 /// over; anything else reads as no method at all, never as every method.
+/// Words read leniently (`Offer::summary`): anything but a table of texts reads as none.
+fn words_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Words, D::Error> {
+    Ok(toml::Value::deserialize(deserializer).ok().and_then(|found| found.try_into::<Words>().ok()).unwrap_or_default())
+}
+
 fn methods_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<String>>, D::Error> {
     let words: Option<Vec<String>> = match toml::Value::deserialize(deserializer) {
         Ok(toml::Value::Array(items)) => items.iter().map(|item| item.as_str().map(str::to_ascii_uppercase)).collect(),
@@ -641,6 +658,18 @@ mod tests {
         assert_eq!(read.offers[0].name.said(false), "timetable");
         // An interface this Sioul does not speak is listed, not usable.
         assert!(!parse(&SAMPLE.replace("interface = 1", "interface = 2")).unwrap().offers[0].usable());
+        // Its summary: optional; one language enough; one that does not read passed over, the offer kept.
+        assert!(parse(SAMPLE).unwrap().offers[0].summary.is_empty());
+        let summed = SAMPLE.replace("brings = [", "summary = { en = \"A pupil's lessons.\" }\nbrings = [");
+        let read = parse(&summed).unwrap();
+        assert_eq!((read.offers[0].summary.said(false), read.offers[0].summary.said(true)), ("A pupil's lessons.", "A pupil's lessons."));
+        let read = parse(&SAMPLE.replace("brings = [", "summary = 3\nbrings = [")).unwrap();
+        assert_eq!(read.offers.len(), 1, "{:?}", read.left_out);
+        assert!(read.offers[0].summary.is_empty());
+        // Kept in this device's record and read back with it; none is not written.
+        let kept = toml::to_string(&parse(&summed).unwrap().offers[0]).unwrap();
+        assert_eq!(toml::from_str::<Offer>(&kept).unwrap().summary.said(false), "A pupil's lessons.");
+        assert!(!toml::to_string(&parse(SAMPLE).unwrap().offers[0]).unwrap().contains("summary"));
     }
 
     #[test]

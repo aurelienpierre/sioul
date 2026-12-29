@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Settings ▸ Extensions (docs/extensions.md): what the signed list offers,
-// each with what it brings, the sites it talks to and whether it keeps a
+// Settings ▸ Extensions (docs/extensions.md): what the list offers, each in
+// one short sentence (its whole description folded under « More about it »),
+// with what it brings, the sites it talks to and whether it keeps a
 // sign-in, said before anything is enabled; then Enable, Sign in…, its state
 // and its last problem in one sentence with that problem's own detail under
 // it, Details… (the last lines of its log), the version that runs here and
@@ -62,7 +63,7 @@ Item {
     // Agenda ⚙ knows to make one (`agenda::setup`: its accounts, the persons each role may name).
     // An extension's every field, empty: what a section reads for the moment a shorter list
     // takes its place away, before it goes.
-    readonly property var blank: ({ id: "", name: "", about: "", version: "", brings: "", sites: "", signIn: "", line: "", detail: "", unusable: "", problem: "", waiting: "",
+    readonly property var blank: ({ id: "", name: "", about: "", summary: "", more: false, version: "", brings: "", sites: "", signIn: "", line: "", detail: "", unusable: "", problem: "", waiting: "",
             usable: false, installed: false, enabled: false, signedIn: false, needsSignIn: false, running: false, warn: false, agendas: [], sets: [], taskSets: [] })
 
     // The private lists' part of the view (`extensions::private_json`): those trusted here, those set
@@ -275,12 +276,31 @@ Item {
                 title: tab.theme.plain(offer.modelData.name)
                 body.spacing: 8
 
+                // One short sentence (the manifest's summary, else its description's first sentence);
+                // the whole description folded under « More about it », folded each time the page is made.
                 Label {
+                    objectName: "extensionSummary:" + offer.modelData.id
                     Layout.fillWidth: true
-                    text: offer.modelData.about
+                    text: offer.modelData.summary || offer.modelData.about
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: tab.theme.text
+                }
+                Fold {
+                    objectName: "extensionMore:" + offer.modelData.id
+                    Layout.fillWidth: true
+                    visible: offer.modelData.more === true
+                    theme: tab.theme
+                    title: tab.sioul.text("extension-more-about")
+
+                    Label {
+                        objectName: "extensionAbout:" + offer.modelData.id
+                        Layout.fillWidth: true
+                        text: offer.modelData.about
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: tab.theme.text
+                    }
                 }
                 // What it brings, the sites it talks to, whether it keeps a sign-in: said before anything is enabled.
                 Repeater {

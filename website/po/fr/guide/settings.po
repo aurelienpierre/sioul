@@ -735,8 +735,8 @@ msgstr "Extensions"
 
 #. paragraph
 #: docs/guide/settings.md:224
-msgid "An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable on a school platform. Settings ▸ Extensions lists what the extensions' list offers, and says for each, before you enable anything, what it brings, the sites it talks to, whether it only reads, and whether it keeps a sign-in."
-msgstr "Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur un ENT. Paramètres ▸ Extensions liste ce que propose la liste des extensions, et dit pour chacune, avant que vous n’activiez quoi que ce soit, ce qu’elle apporte, les sites auxquels elle parle, si elle ne fait que lire, et si elle garde une connexion."
+msgid "An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable on a school platform. Settings ▸ Extensions lists what the extensions' list offers, and says for each, before you enable anything, what it brings, the sites it talks to, whether it only reads, and whether it keeps a sign-in. Each says what it does in one sentence; **More about it** unfolds its whole description."
+msgstr "Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur un ENT. Paramètres ▸ Extensions liste ce que propose la liste des extensions, et dit pour chacune, avant que vous n’activiez quoi que ce soit, ce qu’elle apporte, les sites auxquels elle parle, si elle ne fait que lire, et si elle garde une connexion. Chacune dit ce qu’elle fait en une phrase ; **En savoir plus** déplie sa description entière."
 
 #. title
 #: docs/guide/settings.md:226

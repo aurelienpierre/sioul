@@ -880,6 +880,29 @@ Item {
             compare(mock.asked[mock.asked.length - 1], "trust " + trial)
         }
 
+        // Each card says one short sentence: the manifest's summary, else its description's first
+        // sentence (`extensions::summary_of`); the whole description waits, folded, under « More
+        // about it », and a card whose description says no more has no fold.
+        function test_a_long_description_is_folded_under_one_sentence() {
+            const about = "Brings a pupil's timetable. Each lesson goes into a calendar of yours, " + "and much more. ".repeat(30)
+            const tab = make([offer({ about: about, summary: "Brings a pupil's timetable.", more: true }),
+                              offer({ id: "summed", about: about, summary: "A pupil's lessons, in your calendar.", more: true }),
+                              offer({ id: "short", about: "Lessons.", summary: "Lessons.", more: false })])
+            compare(find(tab, "extensionSummary:timetable").text, "Brings a pupil's timetable.")
+            compare(find(tab, "extensionSummary:summed").text, "A pupil's lessons, in your calendar.", "the manifest's summary wins")
+            verify(texts(tab, []).join("\n").indexOf("and much more") < 0, "the rest folded")
+            const more = find(tab, "extensionMore:timetable")
+            verify(more.visible && !more.open, "folded by default")
+            compare(more.title, "extension-more-about")
+            verify(!find(tab, "extensionMore:short").visible, "nothing more to say: no fold")
+            more.want(true)
+            waitForRendering(tab)
+            const whole = find(tab, "extensionAbout:timetable")
+            verify(whole !== null && whole.visible)
+            compare(whole.text, about)
+            verify(find(tab, "extensionAbout:summed") === null, "another card stays folded")
+        }
+
         function test_versions_an_update_and_the_list_read_again() {
             mock.extensions = view([
                 offer({ installed: true, enabled: true, versionLine: "Version 0.2.0 runs here; 0.2.1 is offered.", update: "0.2.1", updateLabel: "Update to version 0.2.1" }),

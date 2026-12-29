@@ -221,7 +221,7 @@ Everything Settings ▸ Invoices shows is kept in that same table, `[invoice]`, 
 
 ## Extensions {#extensions}
 
-An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable on a school platform. Settings ▸ Extensions lists what the extensions' list offers, and says for each, before you enable anything, what it brings, the sites it talks to, whether it only reads, and whether it keeps a sign-in.
+An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable on a school platform. Settings ▸ Extensions lists what the extensions' list offers, and says for each, before you enable anything, what it brings, the sites it talks to, whether it only reads, and whether it keeps a sign-in. Each says what it does in one sentence; **More about it** unfolds its whole description.
 
 !!! note "Independent, unofficial, and not yet proven"
     The extensions are independent and unofficial: neither Planity nor any school platform makes, endorses or supports them. They read a service as its own apps do, so a change on the service's side can stop one until a new version follows. How far each was tried: Planity's, by its authors against recorded answers, and with a real Planity Pro account, on a computer and a phone, since 26 November 2026; Skolengo's, against recorded answers, and on a real school platform on a phone and a computer since December 2026. [What is built, and how far it was tried](status.md#extensions)

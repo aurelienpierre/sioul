@@ -4772,6 +4772,8 @@ extensions-private-refused-repository = This is Sioul's public list: it is read 
 extensions-private-refused-empty = Paste the address of the list first.
 extensions-private-refused-https = A private list is read only from a plain https address.
 extensions-private-unread = This list could not be read. Check its address.
+# Each extension's card (Settings ▸ Extensions): one sentence by default, the whole description folded under this line.
+extension-more-about = More about it
 extension-from-public = It comes from Sioul's public list.
 extension-from-private = It comes from the private list of { $host }.
 extension-brings-agenda = It brings an agenda: its events go into a calendar of yours that you choose, where you can share them.

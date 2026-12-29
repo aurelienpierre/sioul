@@ -1152,6 +1152,41 @@ fn sites_line(offer: &Offer) -> String {
     if offer.only_reads() { format!("{sites} {}", say("extension-only-reads", &[])) } else { sites }
 }
 
+/// The most characters of the sentence a card shows by default, when it is
+/// cut from `about` (`summary_of`).
+const SUMMARY_CHARS: usize = 140;
+
+/// What an offer's card says by default, in one short sentence (29 December
+/// 2026: whole descriptions made the page far too long): the manifest's
+/// `summary` in Sioul's language when the entry has one, else `about`'s first
+/// sentence (`first_sentence`). The whole `about` is folded under it.
+fn summary_of(offer: &Offer, fr: bool) -> String {
+    let own = offer.summary.said(fr).trim();
+    if own.is_empty() { first_sentence(offer.about.said(fr)) } else { own.to_string() }
+}
+
+/// A text's first sentence: up to its first period followed by a space or a
+/// line's end, the period kept; one longer than `SUMMARY_CHARS` characters
+/// cut at a word, with « … ».
+fn first_sentence(text: &str) -> String {
+    let text = text.trim();
+    let mut chars = text.char_indices().peekable();
+    let mut end = text.len();
+    while let Some((at, c)) = chars.next() {
+        if c == '.' && chars.peek().is_some_and(|(_, next)| next.is_whitespace()) {
+            end = at + 1;
+            break;
+        }
+    }
+    let sentence = &text[..end];
+    if sentence.chars().count() <= SUMMARY_CHARS {
+        return sentence.to_string();
+    }
+    let cut: String = sentence.chars().take(SUMMARY_CHARS).collect();
+    let words = cut.rfind(char::is_whitespace).map_or(cut.as_str(), |at| &cut[..at]);
+    format!("{}…", words.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | ':' | '.')))
+}
+
 /// An offer, and this device's record of it, for ExtensionsTab.qml.
 fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calendars: &Calendars, books: &Books, lists: &Lists, cards: &Cards) -> Value {
     let fr = french();
@@ -1184,6 +1219,9 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "id": offer.id,
         "name": name,
         "about": offer.about.said(fr),
+        // One sentence by default; the whole `about` folded under « More about it » when it says more.
+        "summary": summary_of(offer, fr),
+        "more": offer.about.said(fr).trim() != summary_of(offer, fr),
         "version": installed.map_or(offer.version.clone(), |i| i.offer.version.clone()),
         "versionLine": version_line(offer, installed),
         "update": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| o.version.clone()).unwrap_or_default(),
@@ -4985,6 +5023,33 @@ mod tests {
         assert!(set.contains("sioul_core::settings::change(") && set.contains("crate::mail::offer_back(") && set.contains("read_list(Some("), "{set}");
         let qml = include_str!("../qml/ExtensionsTab.qml");
         assert!(qml.contains("setSetting(\"extensions.manifest\", JSON.stringify(\"\"))") && qml.contains("setSetting(\"extensions.manifest\", JSON.stringify(anotherAddress.text.trim()))"), "the page asks the settings' writer");
+    }
+
+    /// A card says one short sentence by default (29 December 2026): the
+    /// manifest's `summary` when the entry has one, in Sioul's language, else
+    /// `about`'s first sentence, cut at a word with « … » past 140
+    /// characters; the whole `about` is folded under it only when it says more.
+    #[test]
+    fn a_card_says_one_sentence_and_folds_the_rest() {
+        let mut offer = manifest_of(&[("timetable", "a", &["api.example.org"], None)]).offers.remove(0);
+        offer.about = sioul_core::extensions::manifest::Words { en: "Brings a pupil's timetable. Each lesson goes into a calendar of yours, e.g. the family's.".into(), fr: "Apporte l'emploi du temps d'un élève.\nChaque cours va dans un agenda à vous.".into() };
+        assert_eq!(summary_of(&offer, false), "Brings a pupil's timetable.");
+        assert_eq!(summary_of(&offer, true), "Apporte l'emploi du temps d'un élève.", "a line's end ends it too");
+        offer.summary = sioul_core::extensions::manifest::Words { en: " A pupil's lessons, in your calendar. ".into(), fr: String::new() };
+        assert_eq!(summary_of(&offer, false), "A pupil's lessons, in your calendar.", "the manifest's own wins");
+        assert_eq!(summary_of(&offer, true), "A pupil's lessons, in your calendar.", "one language enough");
+        assert_eq!(first_sentence("Lessons."), "Lessons.");
+        assert_eq!(first_sentence("Version 1.2 of the lessons, no end"), "Version 1.2 of the lessons, no end", "a period inside a number ends nothing");
+        let long = format!("{} end.", "word ".repeat(40));
+        let cut = first_sentence(&long);
+        assert!(cut.ends_with("word…") && cut.chars().count() <= SUMMARY_CHARS + 1, "{cut}");
+        // One that says no more than its sentence has nothing folded.
+        offer.summary = sioul_core::extensions::manifest::Words::default();
+        offer.about = sioul_core::extensions::manifest::Words { en: "Lessons.".into(), fr: String::new() };
+        assert_eq!(offer.about.said(false).trim(), summary_of(&offer, false));
+        for lang in ["en", "fr"] {
+            assert!(sioul_core::i18n::Translator::new(lang).own("extension-more-about").is_some_and(|l| !l.is_empty()), "{lang}");
+        }
     }
 
     /// R5: a run whose thread panics is not left "running".
