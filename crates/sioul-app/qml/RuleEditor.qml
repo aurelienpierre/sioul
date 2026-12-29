@@ -60,6 +60,8 @@ SafeDialog {
     property string problem: ""
     // What the store said when saving failed.
     property string refused: ""
+    // The token of the model of task being saved (`saveRuleModel`), "" when none waits.
+    property string modelAsked: ""
     // The preview: {count, text, lines: [{subject, from, day, does}]}; looking meanwhile.
     property var preview: null
     property bool looking: false
@@ -181,6 +183,8 @@ SafeDialog {
         if (!form.draft.then.with)
             form.draft.then.with = {}
         form.refused = ""
+        // A model's save still waiting belongs to the card before: its answer is left aside.
+        form.modelAsked = ""
         form.alsoPast = false
         form.changed()
         form.open()
@@ -511,6 +515,23 @@ SafeDialog {
         function onRulesStartsFound(found) {
             form.offered = JSON.parse(found || "null") || { messages: [], presets: [] }
             form.startsLooking = false
+        }
+        // A model of task saved by the settings' writer (`saveRuleModel`): the answer to the last
+        // press alone. Refused, said under the card; else the choices as read again there, and the
+        // model chosen in the rule.
+        function onRuleModelSaved(token, answer) {
+            if (token !== form.modelAsked)
+                return
+            form.modelAsked = ""
+            const saved = JSON.parse(answer || "null") || {}
+            if (saved.error) {
+                form.refused = saved.error
+                return
+            }
+            if (saved.choices)
+                form.choices = saved.choices
+            if (form.draft !== null && saved.id)
+                form.setParam("model", saved.id)
         }
         // The preview found: shown if it is the one asked last (`asked`, the rule as it was sent).
         function onRulesPreviewed(found) {
@@ -1119,22 +1140,68 @@ SafeDialog {
                             Accessible.name: param.modelData.name
                             onPicked: id => form.setParam(param.modelData.id, { from: id })
                         }
-                        // A model of task of your own, named here when none fits: kept with
-                        // your rules (a general model), chosen at once.
+                        // A model of task of your own: the general model chosen opened again with
+                        // what it holds, to change it, else a new one named here when none fits; kept
+                        // with your rules and chosen at once. Saved by the settings' writer, never on
+                        // the window's thread (`saveRuleModel`, answered by `ruleModelSaved`): what
+                        // the fold sends is set over the stored model, so a field it does not show
+                        // (the model's project) stays as it was.
                         Fold {
+                            id: modelFold
+
                             objectName: "ruleNewModel"
                             visible: param.modelData.value === "model"
                             Layout.fillWidth: true
                             theme: form.theme
-                            title: form.sioul.text("rules-model-new")
+                            title: form.sioul.text(modelFold.item && modelFold.item.editing !== "" ? "rules-model-this" : "rules-model-new")
                             titleSize: 13
 
                             GridLayout {
                                 id: model
 
+                                // The general model the rule names, as the choices hold it ({id, name,
+                                // prefix, list, business_days, estimate, supplies, editable}); null for
+                                // none, a project's own (changed in its project) or one a newer Sioul wrote.
+                                readonly property var chosen: {
+                                    const id = typeof param.given === "string" ? param.given : ""
+                                    const found = (form.choices.models || []).find(m => m.id === id)
+                                    return found && found.editable !== false ? found : null
+                                }
+                                // The model shown: its id, "" for a new one; the one it was filled from.
+                                property string editing: ""
+                                property string filledFor: ""
+                                // Its supplies' lines as edited: [{id, quantity, by}].
+                                property var lines: []
+                                // Its days asked are sent: a new model's, a model's that has some, or typed.
+                                property bool daysSaid: true
+
+                                // The fields filled from a model, or emptied for a new one (null).
+                                function fill(m) {
+                                    model.editing = m ? m.id : ""
+                                    modelName.text = m ? m.name || "" : ""
+                                    modelPrefix.text = m ? m.prefix || "" : ""
+                                    modelList.chosen = m ? m.list || "" : ""
+                                    model.daysSaid = !m || typeof m.business_days === "number"
+                                    modelDays.value = m && typeof m.business_days === "number" ? m.business_days : 3
+                                    modelEstimate.value = m && m.estimate > 0 ? m.estimate : 0
+                                    model.lines = m && m.supplies ? m.supplies.slice() : []
+                                }
+
                                 columns: form.narrow ? 1 : 2
                                 columnSpacing: form.theme.labelGap
                                 rowSpacing: form.theme.labelGap
+                                Component.onCompleted: {
+                                    model.filledFor = model.chosen ? model.chosen.id : ""
+                                    model.fill(model.chosen)
+                                }
+                                // Another model chosen in the rule: shown, once.
+                                onChosenChanged: {
+                                    const id = model.chosen ? model.chosen.id : ""
+                                    if (id === model.filledFor)
+                                        return
+                                    model.filledFor = id
+                                    model.fill(model.chosen)
+                                }
 
                                 Label {
                                     text: form.sioul.text("rules-model-name")
@@ -1155,6 +1222,7 @@ SafeDialog {
                                 TextField {
                                     id: modelPrefix
 
+                                    objectName: "ruleModelPrefix"
                                     Layout.fillWidth: true
                                     placeholderText: form.sioul.text("rules-model-prefix-hint")
                                     Accessible.name: form.sioul.text("rules-model-prefix")
@@ -1180,25 +1248,79 @@ SafeDialog {
                                 SpinBox {
                                     id: modelDays
 
+                                    objectName: "ruleModelDays"
                                     from: 0
                                     to: 60
                                     value: 3
                                     editable: true
                                     Accessible.name: form.sioul.text("rules-model-days")
+                                    onValueModified: model.daysSaid = true
                                 }
-                                Button {
-                                    objectName: "ruleModelKeep"
+                                // The first estimate of each task it makes; 0 for none.
+                                Label {
+                                    text: form.sioul.text("rules-model-estimate")
+                                    color: form.theme.muted
+                                }
+                                SpinBox {
+                                    id: modelEstimate
+
+                                    objectName: "ruleModelEstimate"
+                                    from: 0
+                                    to: 24 * 60
+                                    stepSize: 5
+                                    value: 0
+                                    editable: true
+                                    Accessible.name: form.sioul.text("rules-model-estimate")
+                                }
+                                // The supplies each task it makes plans to use, as the task's form has them.
+                                Label {
+                                    visible: modelSupplies.visible
+                                    Layout.alignment: Qt.AlignTop
+                                    text: form.sioul.text("rules-model-supplies")
+                                    color: form.theme.muted
+                                }
+                                SupplyLines {
+                                    id: modelSupplies
+
+                                    objectName: "ruleModelSupplies"
+                                    visible: (form.choices.supply || []).length > 0 || model.lines.length > 0
+                                    Layout.fillWidth: true
+                                    sioul: form.sioul
+                                    theme: form.theme
+                                    choices: form.choices.supply || []
+                                    value: model.lines
+                                    onEdited: value => model.lines = value
+                                }
+                                RowLayout {
                                     Layout.columnSpan: form.narrow ? 1 : 2
-                                    enabled: modelName.text.trim() !== ""
-                                    text: form.sioul.text("rules-model-keep")
-                                    onClicked: {
-                                        const answer = JSON.parse(form.sioul.saveRuleModel(JSON.stringify({ id: "", name: modelName.text.trim(), prefix: modelPrefix.text.trim(), list: modelList.chosen, business_days: modelDays.value })) || "{}")
-                                        if (answer.error) {
-                                            form.refused = answer.error
-                                            return
+                                    spacing: form.theme.labelGap
+
+                                    Button {
+                                        objectName: "ruleModelKeep"
+                                        enabled: modelName.text.trim() !== "" && form.modelAsked === ""
+                                        text: form.sioul.text("rules-model-keep")
+                                        onClicked: {
+                                            const fields = {
+                                                id: model.editing,
+                                                name: modelName.text.trim(),
+                                                prefix: modelPrefix.text.trim(),
+                                                list: modelList.chosen,
+                                                estimate: modelEstimate.value > 0 ? modelEstimate.value : null,
+                                                supplies: model.lines.map(l => l.by ? { id: l.id, quantity: l.quantity, by: l.by } : { id: l.id, quantity: l.quantity })
+                                            }
+                                            if (model.daysSaid)
+                                                fields.business_days = modelDays.value
+                                            form.refused = ""
+                                            form.modelAsked = String(Date.now()) + "-" + String(Math.floor(Math.random() * 1e9))
+                                            form.sioul.saveRuleModel(form.modelAsked, JSON.stringify(fields))
                                         }
-                                        form.choices = JSON.parse(form.sioul.rulesChoices() || "null") || form.choices
-                                        form.setParam("model", answer.id)
+                                    }
+                                    // A new model beside the one shown: the fields emptied, kept as a new one.
+                                    Button {
+                                        objectName: "ruleModelAnother"
+                                        visible: model.editing !== ""
+                                        text: form.sioul.text("rules-model-another")
+                                        onClicked: model.fill(null)
                                     }
                                 }
                             }

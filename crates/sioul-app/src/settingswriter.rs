@@ -162,12 +162,16 @@ pub(crate) struct Taken {
 /// (two saves of one card change two different fields).
 pub(crate) const AVAILABILITY_SAVE: &str = "agenda.availability.save";
 
+/// A model of task saved from the rule editor's fold (`backend::save_rule_model`): its fields
+/// and the window's token, never merged (two saves may be of two models).
+pub(crate) const RULE_MODEL_SAVE: &str = "rules.model.save";
+
 /// Whether two changes of `key` still waiting may be one: a plain value, the
 /// last one wins. A change that acts (a category renamed, a list renamed or
 /// deleted, a folder moved, a decision on held files, a move to an extension,
 /// a process started) is written once per ask.
 pub(crate) fn merges(key: &str) -> bool {
-    !matches!(key, AVAILABILITY_SAVE | "task_categories" | "collections" | "github.move" | "reminders_closed" | "papers.folder" | "letters.folder" | "case_store" | "notes_documents" | "notes_documents.declined" | "ai_key")
+    !matches!(key, AVAILABILITY_SAVE | RULE_MODEL_SAVE | "task_categories" | "collections" | "github.move" | "reminders_closed" | "papers.folder" | "letters.folder" | "case_store" | "notes_documents" | "notes_documents.declined" | "ai_key")
         && !key.starts_with("plain.held.")
 }
 
@@ -374,6 +378,7 @@ mod tests {
     #[test]
     fn two_availability_saves_are_two() {
         assert!(!merges(AVAILABILITY_SAVE));
+        assert!(!merges(RULE_MODEL_SAVE), "two saves of models are two");
         let writer = Writer::default();
         let written: Arc<Mutex<Vec<String>>> = Arc::default();
         let into = Arc::clone(&written);

@@ -546,6 +546,42 @@ impl Rules {
         Ok(id)
     }
 
+    /// A general model changed by what is given (a JSON object of its fields,
+    /// as the rule editor's fold or an agent sends them), set over the stored
+    /// model: a field not given keeps what it holds (its project, its supplies,
+    /// anything the form does not show), a field given as null is taken out.
+    /// Without an id, a new model of what is given. Its id. Refused: an id no
+    /// general model has (`rules-model-gone`; a project's own model is
+    /// changed in its project), a model left without a name
+    /// (`rules-model-no-name`), one this Sioul does not know
+    /// (`rules-problem-unknown`), a value of the wrong kind (serde's words).
+    pub fn put_model_over(&mut self, given: &serde_json::Map<String, serde_json::Value>) -> Result<String, String> {
+        let id = given.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().trim().to_string();
+        let mut whole = serde_json::Map::new();
+        if !id.is_empty() {
+            let stored = self.models.iter().find(|m| m.id == id).ok_or_else(|| "rules-model-gone".to_string())?;
+            if !stored.unknown.is_empty() {
+                return Err("rules-problem-unknown".to_string());
+            }
+            if let Ok(serde_json::Value::Object(fields)) = serde_json::to_value(stored) {
+                whole = fields;
+            }
+        }
+        for (key, value) in given {
+            if value.is_null() {
+                whole.remove(key);
+            } else {
+                whole.insert(key.clone(), value.clone());
+            }
+        }
+        whole.insert("id".to_string(), serde_json::Value::String(id));
+        let model: Model = serde_json::from_value(serde_json::Value::Object(whole)).map_err(|e| e.to_string())?;
+        if model.name.trim().is_empty() {
+            return Err("rules-model-no-name".to_string());
+        }
+        self.put_model(model)
+    }
+
     pub fn remove_model(&mut self, id: &str) -> bool {
         let before = self.models.len();
         self.models.retain(|m| m.id != id);

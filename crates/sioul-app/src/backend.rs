@@ -3222,10 +3222,12 @@ pub mod qobject {
         #[qinvokable]
         fn rule_offered(self: &Sioul, key: &QString) -> bool;
 
-        /// A general model of task (JSON: {id, name, prefix, list, business_days}) kept
-        /// with the rules; returns {id, error} as JSON.
+        /// A general model of task (JSON: {id, name, prefix, list, business_days,
+        /// estimate, supplies}; no id for a new one) kept with the rules, set over
+        /// the stored model (`wiring::save_model`), by the settings' writer, never
+        /// on the window's thread; `rule_model_saved` answers with the window's token.
         #[qinvokable]
-        fn save_rule_model(self: Pin<&mut Sioul>, model: &QString) -> QString;
+        fn save_rule_model(self: Pin<&mut Sioul>, token: &QString, model: &QString);
 
         /// The other devices' files fetched from the server too, or not, on
         /// this device (docs/database.md); returns what went wrong, else "".
@@ -4341,6 +4343,12 @@ pub mod qobject {
         /// Your rules or what they did changed (`changes`): the Rules page reads them again.
         #[qsignal]
         fn rules_changed(self: Pin<&mut Sioul>);
+
+        /// A model of task saved (`save_rule_model`): the window's token, and JSON {id,
+        /// error, choices}: its id and what went wrong ("" when written), with the rule
+        /// editor's choices read again on the writer's thread.
+        #[qsignal]
+        fn rule_model_saved(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// Money changed (budgets, bank accounts and movements, contracts):
         /// the bank's and the contracts' sections and a person's page read it again.
@@ -5650,6 +5658,9 @@ pub(crate) fn tag_looks_json() -> String {
 /// The settings writer's key for an availability saved from Agenda ⚙ (`save_availability`):
 /// never merged, each save carries its own fields and token.
 pub(crate) const AVAILABILITY_SAVE: &str = crate::settingswriter::AVAILABILITY_SAVE;
+/// The settings writer's key for a model of task saved from the rule editor (`save_rule_model`):
+/// never merged, each save carries its own fields and token.
+pub(crate) const RULE_MODEL_SAVE: &str = crate::settingswriter::RULE_MODEL_SAVE;
 
 fn setting_work(qt: &QtThread, shared: &Arc<Shared>) -> crate::settingswriter::Work {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
@@ -5763,6 +5774,16 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
             let answer: serde_json::Value = serde_json::from_str(&crate::servers::save_availability_answered(&text)).unwrap_or_default();
             let told = json(&serde_json::json!({ "token": order.raw, "id": answer["id"].as_str().unwrap_or_default(), "problem": answer["problem"].as_str().unwrap_or_default() }));
             let _ = qt.queue(move |mut sioul| sioul.as_mut().agenda_shared(QString::from("availability-saved"), QString::from(&told)));
+            Ok(())
+        }
+        // A model of task from the rule editor's fold: saved over the stored one, answered with the
+        // window's token and the editor's choices read again here; a refusal said in the editor alone.
+        (RULE_MODEL_SAVE, config::SettingValue::Text(text)) => {
+            let answer: serde_json::Value = serde_json::from_str(&crate::wiring::save_model(&text)).unwrap_or_default();
+            let choices: serde_json::Value = serde_json::from_str(&crate::wiring::choices(shared)).unwrap_or_default();
+            let told = json(&serde_json::json!({ "id": answer["id"].as_str().unwrap_or_default(), "error": answer["error"].as_str().unwrap_or_default(), "choices": choices }));
+            let token = order.raw.clone();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().rule_model_saved(QString::from(&token), QString::from(&told)));
             Ok(())
         }
         // Your own health (Settings ▸ AI agents): into the persons' store, here on the writer's thread
@@ -14151,8 +14172,12 @@ impl qobject::Sioul {
         crate::wiring::offered(&key.to_string())
     }
 
-    fn save_rule_model(self: Pin<&mut Self>, model: &QString) -> QString {
-        QString::from(&crate::wiring::save_model(&model.to_string()))
+    fn save_rule_model(self: Pin<&mut Self>, token: &QString, model: &QString) {
+        // Written by the settings' writer, in order with every setting asked, never on the
+        // window's thread (the owner's rule of 15 December 2026); answered by `rule_model_saved`.
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let order = crate::settingswriter::Order { key: RULE_MODEL_SAVE.to_string(), shown: None, value: config::SettingValue::Text(model.to_string()), raw: token.to_string(), access: false };
+        shared.settings_writer.ask(order, setting_work(&qt, &shared));
     }
 
     fn set_share_backup(self: Pin<&mut Self>, on: bool) -> QString {
@@ -14574,6 +14599,25 @@ mod tests {
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let arm = written.split("(AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
         assert!(arm.contains("servers::save_availability_answered(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
+    }
+
+    /// A model of task saved from the rule editor is written by the settings' writer, never on
+    /// the window's thread (the owner's rule of 15 December 2026): the invokable only asks the
+    /// writer and answers nothing; the writer saves it over the stored model and tells the
+    /// window with its token, the editor's choices read again there; the editor waits for it.
+    #[test]
+    fn a_rule_model_is_saved_by_the_settings_writer() {
+        let source = include_str!("backend.rs");
+        let invokable = source.split("    fn save_rule_model(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(invokable.starts_with(", token: &QString, model: &QString) {"), "{invokable}");
+        assert!(invokable.contains("settings_writer.ask(") && invokable.contains("RULE_MODEL_SAVE"), "{invokable}");
+        assert!(!invokable.contains("wiring::save_model"), "nothing written there");
+        let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let arm = written.split("(RULE_MODEL_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
+        assert!(arm.contains("crate::wiring::save_model(&text)") && arm.contains("crate::wiring::choices(shared)") && arm.contains("rule_model_saved("), "{arm}");
+        let editor = include_str!("../qml/RuleEditor.qml");
+        assert!(editor.contains("form.sioul.saveRuleModel(form.modelAsked, ") && editor.contains("function onRuleModelSaved(token, answer)"), "the editor asks, then waits for the answer");
+        assert!(!editor.contains("JSON.parse(form.sioul.saveRuleModel("), "never an answer read at once");
     }
 
     /// The invoices' client picker asks who may be billed off the window's thread (review 84

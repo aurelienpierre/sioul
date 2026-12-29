@@ -457,3 +457,45 @@ fn a_list_read_for_a_configuration_knows_the_features_off() {
     assert!(rules.types_off.contains("movement"), "{:?}", rules.types_off);
     assert!(Rules::load_for(&path, &crate::config::Config::default()).unwrap().types_off.is_empty());
 }
+
+/// A general model changed from the rule editor's fold or by an agent
+/// (`put_model_over`): what is given is set over the stored model, so a
+/// field not given (its project, its prefix) is kept, and one given as null
+/// is taken out; its estimate and supplies written; a new one made without
+/// an id. Refused: a model this Sioul does not know (kept byte for byte), an
+/// id no general model has, a model without a name, a value of the wrong
+/// kind. The rest of the file stays as it was.
+#[test]
+fn a_model_saved_from_the_window_keeps_what_the_form_does_not_show() {
+    let dir = scratch("model-over");
+    let path = dir.join(FILE);
+    let text = "# Mine.\nversion = 1\n\n[[model]]\nid = \"nails\"\nname = \"Nails\"\nprefix = \"Nails:\"\nestimate = 45\nproject = \"salon\"\nsupplies = [{ id = \"polish\", quantity = 1 }]\n\n[[model]]\nid = \"newer\"\nname = \"Newer\"\ncolour = \"blue\"\n";
+    std::fs::write(&path, text).unwrap();
+    let given = |value: serde_json::Value| value.as_object().cloned().unwrap();
+    let put = |value: serde_json::Value| Rules::change(&path, |rules| rules.put_model_over(&given(value))).unwrap();
+    let nails = || Rules::load(&path).unwrap().models.into_iter().find(|m| m.id == "nails").unwrap();
+
+    assert_eq!(put(serde_json::json!({"id": "nails", "name": "Nails", "estimate": 30, "supplies": [{"id": "polish", "quantity": 2}, {"id": "files", "quantity": 1}]})), Ok("nails".to_string()));
+    let changed = nails();
+    assert_eq!((changed.project.as_str(), changed.prefix.as_str(), changed.estimate), ("salon", "Nails:", Some(30)), "its project and prefix kept");
+    assert_eq!(changed.supplies, vec![crate::supplies::Use::of("polish", crate::supplies::Qty::whole(2)), crate::supplies::Use::of("files", crate::supplies::Qty::whole(1))]);
+
+    assert_eq!(put(serde_json::json!({"id": "nails", "estimate": null})), Ok("nails".to_string()));
+    let taken = nails();
+    assert_eq!((taken.name.as_str(), taken.estimate, taken.supplies.len()), ("Nails", None, 2), "null takes the estimate out, the rest stays");
+
+    assert_eq!(put(serde_json::json!({"id": "newer", "name": "Changed"})), Err("rules-problem-unknown".to_string()));
+    assert_eq!(put(serde_json::json!({"id": "no-such-model", "name": "Visit"})), Err("rules-model-gone".to_string()));
+    assert_eq!(put(serde_json::json!({"name": "  "})), Err("rules-model-no-name".to_string()));
+    let wrong = put(serde_json::json!({"id": "nails", "estimate": "soon"}));
+    assert!(wrong.as_ref().is_err_and(|e| !e.starts_with("rules-")), "{wrong:?}");
+
+    assert_eq!(put(serde_json::json!({"name": "Wax", "estimate": 20, "supplies": [{"id": "wax", "quantity": 1.5}]})), Ok("wax".to_string()));
+    let rules = Rules::load(&path).unwrap();
+    let wax = rules.models.iter().find(|m| m.id == "wax").unwrap();
+    assert_eq!((wax.estimate, wax.supplies[0].quantity), (Some(20), crate::supplies::Qty::of_f64(1.5).unwrap()));
+    let after = std::fs::read_to_string(&path).unwrap();
+    assert!(after.starts_with("# Mine.\nversion = 1\n"), "{after}");
+    assert!(after.contains("[[model]]\nid = \"newer\"\nname = \"Newer\"\ncolour = \"blue\"\n"), "a newer Sioul's model byte for byte: {after}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

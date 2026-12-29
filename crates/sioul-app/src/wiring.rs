@@ -1018,7 +1018,44 @@ pub(crate) fn choices(shared: &Shared) -> String {
     let mut contacts: Vec<Pick> = crate::work::loaded_known(shared).map(|l| l.contacts.iter().filter(|c| !c.uid.is_empty()).map(|c| pick(&c.uid, &c.name, true)).collect()).unwrap_or_default();
     contacts.sort_by_key(|c| c.name.to_lowercase());
     out.insert("contact", contacts);
-    json(&out)
+    let mut value = serde_json::to_value(&out).unwrap_or_default();
+    value["models"] = serde_json::Value::Array(model_records(&given.models));
+    value["supply"] = serde_json::Value::Array(supply_choices(&config));
+    json(&value)
+}
+
+/// The general models with what each holds, for the rule editor's fold to
+/// open one again (`RuleEditor.qml`, `ruleNewModel`): every field the fold
+/// shows, its id, and whether it may be changed here (one a newer Sioul
+/// wrote may not). A project's own models are changed in their project.
+fn model_records(models: &[store::ModelRef]) -> Vec<serde_json::Value> {
+    models
+        .iter()
+        .filter(|m| m.project.is_none())
+        .map(|m| {
+            serde_json::json!({
+                "id": m.id,
+                "name": m.model.name,
+                "prefix": m.model.prefix,
+                "list": m.model.list,
+                "business_days": m.model.business_days,
+                "estimate": m.model.estimate,
+                "supplies": m.model.supplies,
+                "editable": m.editable,
+            })
+        })
+        .collect()
+}
+
+/// The supplies a model's tasks may plan, as the task's form offers them
+/// (`SupplyLines.qml`: {id, name, unit}), those archived left out; none while
+/// the supplies are off.
+fn supply_choices(config: &sioul_core::config::Config) -> Vec<serde_json::Value> {
+    if !sioul_core::features::on(config, sioul_core::features::Feature::Supplies) {
+        return Vec::new();
+    }
+    let Some(list) = config.records_root().and_then(|root| sioul_core::supplies::List::load(&root).ok()) else { return Vec::new() };
+    list.supplies.iter().filter(|s| !s.archived).map(|s| serde_json::json!({ "id": s.id, "name": s.name_shown(), "unit": s.unit, "available": true })).collect()
 }
 
 /// A rule being edited (JSON), in words: {sentence, problem}; a contact by its name.
@@ -1707,15 +1744,27 @@ pub(crate) fn migrate(qt: &QtThread, shared: &Arc<Shared>) {
     }
 }
 
-/// A general model of task (JSON) kept with the rules: {id, error}.
+/// A general model of task (JSON, the fields the rule editor's fold shows)
+/// kept with the rules: a new one without an id; with its id, what the fold
+/// sends set over the stored model under the list's lock, so a field the
+/// fold does not show (its project) is never lost (`Rules::put_model_over`).
+/// {id, error}. Written by the settings' writer, never on the window's
+/// thread (`backend::write_setting`, `RULE_MODEL_SAVE`).
 pub(crate) fn save_model(given: &str) -> String {
-    let model: store::Model = match serde_json::from_str(given) {
-        Ok(model) => model,
+    save_model_at(&store::path(), given)
+}
+
+fn save_model_at(path: &std::path::Path, given: &str) -> String {
+    let fields = match serde_json::from_str::<serde_json::Value>(given) {
+        Ok(serde_json::Value::Object(fields)) => fields,
+        Ok(_) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", given.to_string())]) })),
         Err(e) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e.to_string())]) })),
     };
-    match Rules::change(&store::path(), |list| list.put_model(model)).and_then(|r| r) {
-        Ok(id) => json(&serde_json::json!({ "id": id, "error": "" })),
-        Err(e) => json(&serde_json::json!({ "id": "", "error": worded(&e) })),
+    match Rules::change(path, |list| list.put_model_over(&fields)) {
+        Ok(Ok(id)) => json(&serde_json::json!({ "id": id, "error": "" })),
+        // A value of the wrong kind, in serde's words.
+        Ok(Err(e)) if !e.starts_with("rules-") => json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e)]) })),
+        Ok(Err(e)) | Err(e) => json(&serde_json::json!({ "id": "", "error": worded(&e) })),
     }
 }
 
@@ -2078,6 +2127,35 @@ pub(crate) fn from_preset(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A model saved from the rule editor's fold (`save_model`): what the fold sends set over
+    /// the stored model, its project (which the fold does not show) kept, its estimate and
+    /// supplies written; an id gone and a value of the wrong kind said in words; the fold's
+    /// records (`model_records`) give back what the model holds, to open it again.
+    #[test]
+    fn a_model_saved_from_the_fold_keeps_its_project() {
+        let dir = std::env::temp_dir().join(format!("sioul-app-rule-model-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(store::FILE);
+        std::fs::write(&path, "version = 1\n\n[[model]]\nid = \"nails\"\nname = \"Nails\"\nproject = \"salon\"\n").unwrap();
+        let answer = |given: &str| serde_json::from_str::<serde_json::Value>(&save_model_at(&path, given)).unwrap();
+        let saved = answer(r#"{"id": "nails", "name": "Nails", "prefix": "", "list": "", "business_days": 3, "estimate": 20, "supplies": [{"id": "polish", "quantity": 1}]}"#);
+        assert_eq!((saved["id"].as_str(), saved["error"].as_str()), (Some("nails"), Some("")));
+        let rules = Rules::load(&path).unwrap();
+        assert_eq!(rules.models[0].project, "salon", "the project the fold does not show, kept");
+        let records = model_records(&store::models(&rules, None));
+        assert_eq!(records.len(), 1);
+        let record = &records[0];
+        assert_eq!((record["estimate"].as_u64(), record["business_days"].as_u64(), record["editable"].as_bool()), (Some(20), Some(3), Some(true)));
+        assert_eq!((record["supplies"][0]["id"].as_str(), record["supplies"][0]["quantity"].as_i64()), (Some("polish"), Some(1)));
+        let gone = answer(r#"{"id": "no-such-model", "name": "Visit"}"#);
+        assert_eq!(gone["error"].as_str(), Some(tr().text("rules-model-gone", None).as_str()));
+        let wrong = answer(r#"{"id": "nails", "estimate": "soon"}"#);
+        assert!(wrong["error"].as_str().is_some_and(|e| !e.is_empty() && !e.starts_with("rules-")), "{wrong}");
+        assert_eq!(Rules::load(&path).unwrap().models[0].estimate, Some(20), "a refusal writes nothing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A type's section whose optional feature is off says so, with its feature for « Activer »
     /// (the owner's decision 6 of 22 December 2026); the others say nothing.

@@ -50,6 +50,7 @@ Item {
         signal answered(string key, string answer)
         signal rulesPreviewed(string found)
         signal rulesStartsFound(string found)
+        signal ruleModelSaved(string token, string answer)
 
         property var calls: []
         property string status: ""
@@ -79,7 +80,11 @@ Item {
                       { id: "days", name: "business days after it came", value: "number", required: false, fixed: true, from: [] }] }] }
             ]
         })
-        property var choices: ({ project: [{ id: "taxes", name: "Taxes 2025", available: true }], model: [{ id: "pay", name: "Pay a bill", available: true }], topic: [], contact: [] })
+        property var choices: ({ project: [{ id: "taxes", name: "Taxes 2025", available: true }], model: [{ id: "pay", name: "Pay a bill", available: true }, { id: "flat/visit", name: "Visit (Flat)", available: true }], topic: [], contact: [],
+                                 models: [{ id: "pay", name: "Pay a bill", prefix: "Pay:", list: "", business_days: 3, estimate: 15, supplies: [{ id: "stamps", quantity: 1, name: "Stamps", unit: "" }], editable: true }],
+                                 supply: [{ id: "stamps", name: "Stamps", unit: "", available: true }, { id: "envelopes", name: "Envelopes", unit: "", available: true }] })
+        // What the next model saved answers instead of a save ({id, error}); null: saved.
+        property var modelAnswer: null
         // The table, as `rulesView` gives it.
         property var view: ({
             readOnly: false, note: "", count: 4,
@@ -173,10 +178,21 @@ Item {
             mock.calls.push({ what: "saveRule", rule: JSON.parse(rule), also: also })
             return JSON.stringify(mock.saveAnswer || { id: "r9", error: "" })
         }
-        function saveRuleModel(model) {
-            mock.calls.push({ what: "saveRuleModel", model: JSON.parse(model) })
-            mock.choices = Object.assign({}, mock.choices, { model: mock.choices.model.concat([{ id: "check", name: JSON.parse(model).name, available: true }]) })
-            return JSON.stringify({ id: "check", error: "" })
+        // As the settings' writer does it: nothing answered at once, the answer told with the token.
+        function saveRuleModel(token, model) {
+            const given = JSON.parse(model)
+            mock.calls.push({ what: "saveRuleModel", token: token, model: given })
+            if (mock.modelAnswer !== null) {
+                mock.ruleModelSaved(token, JSON.stringify(mock.modelAnswer))
+                return
+            }
+            const id = given.id || "check"
+            const kept = (mock.choices.models || []).find(m => m.id === id) || { editable: true }
+            mock.choices = Object.assign({}, mock.choices, {
+                model: mock.choices.model.filter(m => m.id !== id).concat([{ id: id, name: given.name, available: true }]),
+                models: (mock.choices.models || []).filter(m => m.id !== id).concat([Object.assign({}, kept, given, { id: id })])
+            })
+            mock.ruleModelSaved(token, JSON.stringify({ id: id, error: "", choices: mock.choices }))
         }
         function setRuleOn(id, on) {
             mock.calls.push({ what: "setRuleOn", id: id, on: on })
@@ -338,6 +354,7 @@ Item {
             mock.late = false
             mock.calls = []
             mock.saveAnswer = null
+            mock.modelAnswer = null
             mock.after = null
             tab.window = null
             tab.landing = null
@@ -1514,26 +1531,112 @@ Item {
             compare(past(form.contentItem, []).join("; "), "", "nothing past 412 points")
         }
 
-        // No model fits: one named in place, kept with the rules, chosen at once.
+        // No model fits: one named in place, kept with the rules (by the settings' writer, its
+        // answer told with the press's token), chosen at once, and shown as the model it now is.
         function test_a_new_model_named_in_place() {
-            tab.edit(JSON.parse(mock.ruleFromMessage("/mail/cur/1")))
-            const form = editor()
-            tryVerify(() => form.opened)
-            form.setAction("task", "make")
-            const fold = find(form.contentItem, "ruleNewModel")
-            tryVerify(() => fold !== null && fold.visible)
-            fold.want(true)
-            tryVerify(() => find(fold, "ruleModelName") !== null)
-            const keep = find(fold, "ruleModelKeep")
-            verify(!keep.enabled, "a model needs its name")
-            find(fold, "ruleModelName").text = "Check the statement"
-            verify(keep.enabled)
-            // Below the card's fold of the window: pressed as a screen reader would.
-            keep.clicked()
-            compare(calls("saveRuleModel").length, 1)
-            compare([calls("saveRuleModel")[0].model.name, calls("saveRuleModel")[0].model.business_days].join("|"), "Check the statement|3")
-            compare(form.draft.then.with.model, "check")
-            form.close()
+            const choicesBefore = mock.choices
+            try {
+                tab.edit(JSON.parse(mock.ruleFromMessage("/mail/cur/1")))
+                const form = editor()
+                tryVerify(() => form.opened)
+                form.setAction("task", "make")
+                const fold = find(form.contentItem, "ruleNewModel")
+                tryVerify(() => fold !== null && fold.visible)
+                compare(fold.title, "rules-model-new")
+                fold.want(true)
+                tryVerify(() => find(fold, "ruleModelName") !== null)
+                const keep = find(fold, "ruleModelKeep")
+                verify(!keep.enabled, "a model needs its name")
+                verify(!find(fold, "ruleModelAnother").visible, "nothing shown to leave yet")
+                find(fold, "ruleModelName").text = "Check the statement"
+                verify(keep.enabled)
+                // Below the card's fold of the window: pressed as a screen reader would.
+                keep.clicked()
+                const sent = calls("saveRuleModel")
+                compare(sent.length, 1)
+                verify(sent[0].token !== "", "asked with a token")
+                compare([sent[0].model.id, sent[0].model.name, sent[0].model.business_days].join("|"), "|Check the statement|3")
+                compare(form.draft.then.with.model, "check")
+                compare(form.modelAsked, "", "the answer came")
+                compare(fold.title, "rules-model-this", "the model kept, shown as itself")
+                verify(find(fold, "ruleModelAnother").visible)
+                form.close()
+            } finally {
+                mock.choices = choicesBefore
+            }
+        }
+
+        // A model's first estimate and the supplies its tasks plan, set in the fold and sent with it.
+        function test_a_model_keeps_its_estimate_and_its_supplies() {
+            const choicesBefore = mock.choices
+            try {
+                tab.edit(JSON.parse(mock.ruleFromMessage("/mail/cur/1")))
+                const form = editor()
+                tryVerify(() => form.opened)
+                form.setAction("task", "make")
+                const fold = find(form.contentItem, "ruleNewModel")
+                tryVerify(() => fold !== null && fold.visible)
+                fold.want(true)
+                tryVerify(() => find(fold, "ruleModelEstimate") !== null)
+                find(fold, "ruleModelName").text = "Post a parcel"
+                find(fold, "ruleModelEstimate").value = 20
+                const supplies = find(fold, "ruleModelSupplies")
+                verify(supplies.visible, "the supplies offered")
+                find(supplies, "supplyAdd").clicked()
+                tryVerify(() => find(supplies, "supplyPick:0") !== null)
+                find(fold, "ruleModelKeep").clicked()
+                const sent = calls("saveRuleModel")
+                compare(sent.length, 1)
+                compare(sent[0].model.estimate, 20)
+                compare(JSON.stringify(sent[0].model.supplies), JSON.stringify([{ id: "stamps", quantity: 1 }]))
+                compare(form.draft.then.with.model, "check")
+                form.close()
+            } finally {
+                mock.choices = choicesBefore
+            }
+        }
+
+        // The model a rule names opened again with what it holds, changed and kept by its id (the
+        // fold sends only what it shows: the store keeps the rest); a refusal said under the card;
+        // « New model » empties it for another; a project's own model is changed in its project.
+        function test_a_model_is_opened_again_with_what_it_holds() {
+            const choicesBefore = mock.choices
+            try {
+                tab.edit(JSON.parse(mock.ruleFromMessage("/mail/cur/1")))
+                const form = editor()
+                tryVerify(() => form.opened)
+                form.setAction("task", "make")
+                form.setParam("model", "pay")
+                const fold = find(form.contentItem, "ruleNewModel")
+                tryVerify(() => fold !== null && fold.visible)
+                fold.want(true)
+                tryVerify(() => find(fold, "ruleModelName") !== null)
+                compare(fold.title, "rules-model-this")
+                compare([find(fold, "ruleModelName").text, find(fold, "ruleModelPrefix").text, find(fold, "ruleModelDays").value, find(fold, "ruleModelEstimate").value].join("|"), "Pay a bill|Pay:|3|15")
+                verify(find(find(fold, "ruleModelSupplies"), "supplyPick:0") !== null, "its supply line")
+                compare(find(find(fold, "ruleModelSupplies"), "supplyPick:1"), null)
+                find(fold, "ruleModelEstimate").value = 25
+                mock.modelAnswer = { id: "", error: "This model is no longer among your rules." }
+                find(fold, "ruleModelKeep").clicked()
+                compare(form.refused, "This model is no longer among your rules.")
+                compare(form.draft.then.with.model, "pay", "the rule's model as it was")
+                mock.modelAnswer = null
+                find(fold, "ruleModelKeep").clicked()
+                const sent = calls("saveRuleModel")
+                compare(sent.length, 2)
+                compare([sent[1].model.id, sent[1].model.name, sent[1].model.estimate, sent[1].model.business_days].join("|"), "pay|Pay a bill|25|3")
+                compare(JSON.stringify(sent[1].model.supplies), JSON.stringify([{ id: "stamps", quantity: 1 }]))
+                verify(!("project" in sent[1].model), "what the fold does not show is not sent")
+                compare(form.refused, "")
+                compare(find(fold, "ruleModelEstimate").value, 25, "the fields as kept")
+                find(fold, "ruleModelAnother").clicked()
+                compare([fold.title, find(fold, "ruleModelName").text, find(fold, "ruleModelEstimate").value].join("|"), "rules-model-new||0")
+                form.setParam("model", "flat/visit")
+                compare(fold.title, "rules-model-new", "a project's own model: a new one here")
+                form.close()
+            } finally {
+                mock.choices = choicesBefore
+            }
         }
 
         // The field being typed in is brought into view (a phone's keyboard hides half the form).
