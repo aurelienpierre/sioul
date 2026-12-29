@@ -4803,10 +4803,88 @@ struct Memory {
     /// read from the files: that save writes it whenever its bytes differ.
     #[serde(skip)]
     sealed_digest: Option<u128>,
+    /// The same, part by part (`SEALED_PARTS`), for the save's line: which
+    /// parts moved since the last save in this process. None for a memory
+    /// read from the files.
+    #[serde(skip)]
+    sealed_parts: Option<SealedParts>,
     /// Both files' stamps as the last save left them, taken under the lock
     /// that save held (`SavePrepared::commit`), for `keep`.
     #[serde(skip)]
     written: Option<(Option<FileStamp>, Option<FileStamp>)>,
+}
+
+/// The parts of `files.json` as the save's line names them
+/// (`Memory::sealed_digest_now`), each hashed on its own: the fields of
+/// `Sealed`, the entries, files and changes waiting it keeps, and the times
+/// of `mine` and `theirs` apart from what they name, so that the line tells
+/// a write for the day's stamps from a write for a change.
+const SEALED_PARTS: [&str; 28] = [
+    "computer",
+    "entries",
+    "files",
+    "pending",
+    "bases",
+    "named",
+    "mine",
+    "mine (times)",
+    "stamped",
+    "adopted",
+    "named_at",
+    "theirs",
+    "theirs (times)",
+    "removed",
+    "removed_at",
+    "takes",
+    "damaged",
+    "missing",
+    "failing",
+    "gone",
+    "confirmed",
+    "confirmed_files",
+    "bulk",
+    "replaced",
+    "needed",
+    "checked",
+    "tables",
+    "changing",
+];
+
+/// Each part of `files.json` hashed (`SEALED_PARTS`), in that order.
+type SealedParts = [u128; SEALED_PARTS.len()];
+
+/// What one save of the memory did, for its line (`sioul-perf: share: memory
+/// saved …`) and the tests: each file's bytes written, or none when it held
+/// them already; which parts of `files.json` moved since the last save in
+/// this process (none: not known, the memory read from its files).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct Saved {
+    pub(crate) sealed: Option<usize>,
+    pub(crate) memory: Option<usize>,
+    pub(crate) moved: Option<Vec<&'static str>>,
+    /// The memory's files are in the sealed store: each written once, in place.
+    pub(crate) in_store: bool,
+}
+
+impl Saved {
+    /// « sioul-perf: share: memory saved in 12 ms: files.json 24130412 bytes
+    /// written (sealed); moved: mine (times), named_at; memory.json same »:
+    /// counts and names of parts only, never a name of a file or a content.
+    pub(crate) fn line(&self, took: std::time::Duration) -> String {
+        let sealed = match self.sealed {
+            None => "same".to_string(),
+            Some(bytes) => {
+                let moved = match &self.moved {
+                    None => "not known (the memory read from its files)".to_string(),
+                    Some(moved) if moved.is_empty() => "nothing (the file was gone)".to_string(),
+                    Some(moved) => moved.join(", "),
+                };
+                format!("{bytes} bytes written{}; moved: {moved}", if self.in_store { " (sealed)" } else { "" })
+            }
+        };
+        let memory = self.memory.map_or_else(|| "same".to_string(), |bytes| format!("{bytes} bytes written"));
+        format!("sioul-perf: share: memory saved in {} ms: files.json {sealed}; memory.json {memory}", took.as_millis())
+    }
 }
 
 /// Whether an entry, a file or a change waiting is remembered in `files.json`
@@ -5738,6 +5816,7 @@ impl Memory {
     /// the exchanges' lock, however large the memory (review of part 3, R-6;
     /// CI's Windows job of 20 October 2026: 0.79 s under the lock).
     fn prepare_save(&mut self, path: &Path) -> Result<SavePrepared, String> {
+        let began = std::time::Instant::now();
         self.sealed.computer = self.computer.clone();
         // `files.json` as this process last wrote it or found it, and the
         // memory's part for it the same (its hash): neither split off,
@@ -5745,8 +5824,10 @@ impl Memory {
         // memory is taken only while both files are as it left them
         // (`Memory::kept`, under the exchanges' lock, as this save is).
         // `files.json` gone from under it (taken away from outside): written again now.
-        let digest = self.sealed_digest_now();
+        let (digest, parts) = self.sealed_digest_now();
         let sealed_same = self.sealed_digest == Some(digest) && sealed_path(path).present();
+        // Which parts moved since the last save in this process, for the line.
+        let moved = self.sealed_parts.as_ref().map(|before| SEALED_PARTS.iter().zip(before.iter().zip(&parts)).filter(|(_, (was, is))| was != is).map(|(name, _)| *name).collect::<Vec<_>>());
         if !sealed_same {
             let (sealed, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.entries).into_iter().partition(|(key, _)| apart(key));
             (self.sealed.entries, self.entries) = (sealed, kept);
@@ -5755,12 +5836,14 @@ impl Memory {
             let (sealed, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.pending).into_iter().partition(|(key, _)| apart(key));
             (self.sealed.pending, self.pending) = (sealed, kept);
         }
-        let mut prepared = SavePrepared { path: path.to_path_buf(), renames: Vec::new() };
+        let in_store = crate::files::is_sealed(path);
+        let mut prepared = SavePrepared { path: path.to_path_buf(), renames: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };
         // Each file written when its bytes differ from what it holds: `known`,
-        // the bytes this memory knows it holds, else read from it.
-        let mut write = |target: PathBuf, text: &[u8], known: Option<&[u8]>| -> Result<(), String> {
+        // the bytes this memory knows it holds, else read from it. The bytes
+        // written, for the line; none when it held them already.
+        let mut write = |target: PathBuf, text: &[u8], known: Option<&[u8]>| -> Result<Option<usize>, String> {
             if known.map_or_else(|| crate::files::read(&target).is_ok_and(|old| old == text), |known| known == text) {
-                return Ok(());
+                return Ok(None);
             }
             let fail = |e: std::io::Error| format!("{}: {e}", target.display());
             if let Some(parent) = target.parent() {
@@ -5778,45 +5861,119 @@ impl Memory {
             }
             slow_memory_write();
             prepared.renames.push((temporary, target));
-            Ok(())
+            Ok(Some(text.len()))
         };
+        let mut sealed_written = None;
         if !sealed_same {
             #[cfg(test)]
             SEALED_MADE.with(|n| n.set(n.get() + 1));
-            write(sealed_path(path), serde_json::to_string(&self.sealed).map_err(|e| e.to_string())?.as_bytes(), None)?;
+            sealed_written = write(sealed_path(path), serde_json::to_string(&self.sealed).map_err(|e| e.to_string())?.as_bytes(), None)?;
         }
         let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        write(path.to_path_buf(), text.as_bytes(), (!self.saved.is_empty()).then_some(self.saved.as_slice()))?;
+        let memory_written = write(path.to_path_buf(), text.as_bytes(), (!self.saved.is_empty()).then_some(self.saved.as_slice()))?;
+        prepared.saved.sealed = sealed_written;
+        prepared.saved.memory = memory_written;
+        prepared.saved.moved = moved;
         self.saved = text.into_bytes();
         self.sealed_digest = Some(digest);
+        self.sealed_parts = Some(parts);
         Ok(prepared)
     }
 
-    /// What `files.json` would hold, hashed without being written: this
-    /// computer's name, the memory's entries, files and changes waiting that
-    /// it keeps (`apart`), and the rest of `Sealed`, each list counted. XXH3,
+    /// What `files.json` would hold, hashed without being written, part by
+    /// part (`SEALED_PARTS`), and the whole from its parts: this computer's
+    /// name, the memory's entries, files and changes waiting that it keeps
+    /// (`apart`), and every other field of `Sealed`, each list counted. XXH3,
     /// 128 bits, seeded anew in each process (`digest_seed`): two contents
     /// that differ hash alike once in 2^128, and nothing written outside can
     /// aim at a seed it never sees. With 10 MB of texts shared, some 20,000
     /// entries: a few milliseconds where serializing and comparing took tens.
-    fn sealed_digest_now(&self) -> u128 {
+    /// Each byte is hashed once, in its part; the whole hashes the parts.
+    fn sealed_digest_now(&self) -> (u128, SealedParts) {
         use std::hash::{Hash, Hasher};
-        let mut hasher = xxhash_rust::xxh3::Xxh3::with_seed(digest_seed());
-        self.computer.hash(&mut hasher);
-        fn part<V: Hash>(map: &BTreeMap<String, V>, hasher: &mut xxhash_rust::xxh3::Xxh3) {
+        use xxhash_rust::xxh3::Xxh3;
+        let seed = digest_seed();
+        // One part, hashed on its own.
+        fn one(seed: u64, write: &dyn Fn(&mut Xxh3)) -> u128 {
+            let mut hasher = Xxh3::with_seed(seed);
+            write(&mut hasher);
+            hasher.digest128()
+        }
+        // The memory's own entries that `files.json` keeps (`apart`), and those split off into it at a save.
+        fn apart_in<V: Hash>(here: &BTreeMap<String, V>, split: &BTreeMap<String, V>, hasher: &mut Xxh3) {
             let mut count = 0usize;
-            for (key, value) in map.iter().filter(|(key, _)| apart(key)) {
+            for (key, value) in here.iter().filter(|(key, _)| apart(key)).chain(split) {
                 key.hash(hasher);
                 value.hash(hasher);
                 count += 1;
             }
             hasher.write_usize(count);
         }
-        part(&self.entries, &mut hasher);
-        part(&self.files, &mut hasher);
-        part(&self.pending, &mut hasher);
-        self.sealed.hash(&mut hasher);
-        hasher.digest128()
+        // Every field named, none left out (no `..`): a field added to
+        // `Sealed` must be hashed here, or this does not compile, and a
+        // change of it would never be written.
+        let Sealed { computer, entries, files, pending, bases, named, mine, stamped, adopted, named_at, theirs, removed, removed_at, takes, damaged, missing, failing, gone, confirmed, confirmed_files, bulk, replaced, needed, checked, tidied, tables, changing } = &self.sealed;
+        let parts: SealedParts = [
+            one(seed, &|h| {
+                self.computer.hash(h);
+                computer.hash(h);
+            }),
+            one(seed, &|h| apart_in(&self.entries, entries, h)),
+            one(seed, &|h| apart_in(&self.files, files, h)),
+            one(seed, &|h| apart_in(&self.pending, pending, h)),
+            one(seed, &|h| bases.hash(h)),
+            one(seed, &|h| named.hash(h)),
+            one(seed, &|h| {
+                h.write_usize(mine.len());
+                for (name, (_, size)) in mine {
+                    name.hash(h);
+                    size.hash(h);
+                }
+            }),
+            one(seed, &|h| {
+                for (at, _) in mine.values() {
+                    at.hash(h);
+                }
+            }),
+            one(seed, &|h| stamped.hash(h)),
+            one(seed, &|h| adopted.hash(h)),
+            one(seed, &|h| named_at.hash(h)),
+            one(seed, &|h| {
+                h.write_usize(theirs.len());
+                for (name, (writer, _)) in theirs {
+                    name.hash(h);
+                    writer.hash(h);
+                }
+            }),
+            one(seed, &|h| {
+                for (_, at) in theirs.values() {
+                    at.hash(h);
+                }
+            }),
+            one(seed, &|h| removed.hash(h)),
+            one(seed, &|h| removed_at.hash(h)),
+            one(seed, &|h| takes.hash(h)),
+            one(seed, &|h| damaged.hash(h)),
+            one(seed, &|h| missing.hash(h)),
+            one(seed, &|h| failing.hash(h)),
+            one(seed, &|h| gone.hash(h)),
+            one(seed, &|h| confirmed.hash(h)),
+            one(seed, &|h| confirmed_files.hash(h)),
+            one(seed, &|h| bulk.hash(h)),
+            one(seed, &|h| replaced.hash(h)),
+            one(seed, &|h| needed.hash(h)),
+            one(seed, &|h| {
+                checked.hash(h);
+                tidied.hash(h);
+            }),
+            one(seed, &|h| tables.hash(h)),
+            one(seed, &|h| changing.hash(h)),
+        ];
+        let mut whole = Xxh3::with_seed(seed);
+        for part in &parts {
+            whole.write_u128(*part);
+        }
+        (whole.digest128(), parts)
     }
 
     /// Kept in this process once saved, for the next exchange or send to take
@@ -5910,6 +6067,8 @@ thread_local! {
     pub(crate) static SLOW_MEMORY_WRITE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
     /// Tests only: how many times this thread's saves made `files.json`'s bytes anew (`prepare_save`).
     pub(crate) static SEALED_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Tests only: what this thread's last save of the memory wrote (`SavePrepared::commit`).
+    pub(crate) static LAST_SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
 }
 
 fn slow_memory_write() {
@@ -5924,12 +6083,17 @@ struct SavePrepared {
     /// `memory.json`'s path.
     path: PathBuf,
     renames: Vec<(PathBuf, PathBuf)>,
+    /// What the save writes, said once it is in place (`Saved::line`).
+    saved: Saved,
+    /// When the save began (`Memory::prepare_save`).
+    began: std::time::Instant,
 }
 
 impl SavePrepared {
     /// Each put in place, `files.json` first, by a rename alone; both files'
     /// stamps then (`memory.json`'s, `files.json`'s), taken under the lock
-    /// the commit is made under (`Memory::written`).
+    /// the commit is made under (`Memory::written`). Said in the log, each
+    /// save, as counts (`Saved::line`): on a phone in logcat.
     fn commit(mut self) -> Result<(Option<FileStamp>, Option<FileStamp>), String> {
         for (temporary, target) in std::mem::take(&mut self.renames) {
             if let Err(e) = crate::files::rename(&temporary, &target) {
@@ -5937,6 +6101,9 @@ impl SavePrepared {
                 return Err(format!("{}: {e}", target.display()));
             }
         }
+        eprintln!("{}", self.saved.line(self.began.elapsed()));
+        #[cfg(test)]
+        LAST_SAVED.with(|last| *last.borrow_mut() = Some(self.saved.clone()));
         Ok((stamp_at(&self.path), stamp_at(&sealed_path(&self.path))))
     }
 }
@@ -17704,6 +17871,10 @@ mod switch_third_tests;
 #[cfg(test)]
 #[path = "share_quiet_tests.rs"]
 mod quiet_tests;
+
+#[cfg(test)]
+#[path = "share_save_tests.rs"]
+mod save_tests;
 
 #[cfg(test)]
 #[path = "share_idle_bench.rs"]
