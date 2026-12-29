@@ -6061,6 +6061,7 @@ invite-taken-over = Votre serveur n’a pas envoyé l’invitation à { $who }�
 invite-send-now-line = Cette réunion a été faite avant que Sioul envoie lui-même les invitations : ses invités n’en ont peut-être reçu aucune.
 invite-send-now = Envoyer l’invitation maintenant
 invite-send-now-done = L’invitation à { $who } part maintenant.
+invite-send-now-failed = L’invitation n’a pas pu être préparée pour partir : celle de vos brouillons reste.
 invite-no-sign = Votre serveur n’a donné aucun signe d’avoir envoyé l’invitation à { $who }.
 invite-send-by-mail = L’envoyer par courriel
 invite-unsure = Sioul ne sait pas si le message à { $who } est parti.

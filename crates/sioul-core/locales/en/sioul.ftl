@@ -6035,6 +6035,7 @@ invite-taken-over = Your server did not send the invitation to { $who }: Sioul s
 invite-send-now-line = This meeting was made before Sioul sent invitations itself: its guests may not have received one.
 invite-send-now = Send the invitation now
 invite-send-now-done = The invitation to { $who } leaves now.
+invite-send-now-failed = The invitation could not be made ready to leave: the one in your drafts stays.
 invite-no-sign = Your server gave no sign that it sent the invitation to { $who }.
 invite-send-by-mail = Send it by mail
 invite-unsure = Sioul does not know whether the message to { $who } left.

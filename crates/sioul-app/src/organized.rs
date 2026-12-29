@@ -2208,6 +2208,42 @@ mod tests {
         assert_eq!(crate::outbox::card_line(&path)["act"], "", "sent: nothing more offered");
     }
 
+    /// "Send the invitation now" whose new messages cannot all be kept: the
+    /// ones kept are taken back, nothing waits in the outbox, its draft of
+    /// before stays in Mail and the refusal is said; once they are kept, and
+    /// only then, that draft of before goes.
+    #[test]
+    fn send_now_keeps_the_old_draft_until_the_new_is_saved() {
+        let here = Here::new("now-kept", "camille.nowkept@example.org");
+        let path = here.calendar.dir.join("nowkept.ics");
+        // Anne asked to every time, Bob to one alone: two messages.
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:now-kept-1\r\nDTSTAMP:20991101T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Weekly\r\nORGANIZER;CN=Camille:mailto:camille.nowkept@example.org\r\nATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:now-kept-1\r\nRECURRENCE-ID:20991117T090000Z\r\nDTSTAMP:20991101T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991117T090000Z\r\nDTEND:20991117T100000Z\r\nSUMMARY:Weekly\r\nORGANIZER;CN=Camille:mailto:camille.nowkept@example.org\r\nATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\nATTENDEE;CN=Bob;SCHEDULE-AGENT=CLIENT:mailto:bob@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        vdir::store_item(&path, text).unwrap();
+        let old = sioul_core::organizer::draft("now-kept", None, &anne(), text, sioul_core::organizer::request(text).unwrap(), false, tr());
+        old.save().unwrap();
+        let in_outbox = || Draft::outbox_all().into_iter().filter(|d| d.calendar.as_deref().is_some_and(|c| c.contains("UID:now-kept-1"))).count();
+        let failed = Err(tr().text("invite-send-now-failed", None));
+        // Every message refused.
+        assert_eq!(crate::outbox::send_now_with(&path, &|_| Err("refused".to_string())), failed);
+        assert!(Draft::by_id(&old.id).is_some_and(|d| !d.outbox), "its draft of before still in Mail");
+        assert_eq!(in_outbox(), 0);
+        // The first kept, the second refused: the first taken back.
+        let calls = std::cell::Cell::new(0);
+        let second_refused = |d: &Draft| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 1 { d.save().map(|_| ()) } else { Err("refused".to_string()) }
+        };
+        assert_eq!(crate::outbox::send_now_with(&path, &second_refused), failed);
+        assert_eq!(calls.get(), 2, "two messages: Anne's and Bob's");
+        assert_eq!(in_outbox(), 0, "the one kept taken back");
+        assert!(Draft::by_id(&old.id).is_some(), "its draft of before still in Mail");
+        // Kept: only then its draft of before goes.
+        assert_eq!(crate::outbox::send_now(&path), Ok(say("invite-send-now-done", &[("who", "Anne, Bob".into())])));
+        assert_eq!(in_outbox(), 2);
+        assert!(Draft::by_id(&old.id).is_none(), "its draft of before taken out");
+        drafts_of_uid("now-kept-1").iter().for_each(Draft::discard);
+    }
+
     /// A meeting made in Sioul (every guest left to you), in a calendar whose
     /// server schedules: written on a device whatever its check says, moved,
     /// a guest added; each guest's line kept as it is, the new one left to you

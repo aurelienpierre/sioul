@@ -649,11 +649,18 @@ pub(crate) fn send_again(path: &Path) -> Result<String, String> {
     Ok(say("invite-send-now-done", &[("who", who)]))
 }
 
-/// "Send the invitation now" on a meeting made before (`card_line`): its
-/// invitation of before still unsent in Mail's Drafts taken out, and one
-/// for each guest left to you put in the outbox, sent at once. What the
-/// status line says.
+/// "Send the invitation now" on a meeting made before (`card_line`): one
+/// message for each guest left to you put in the outbox, sent at once; only
+/// once every one of them is kept is its invitation of before, still unsent
+/// in Mail's Drafts, taken out. None made, or one that cannot be kept: the
+/// ones kept are taken back and the old draft stays. What the status line says.
 pub(crate) fn send_now(path: &Path) -> Result<String, String> {
+    send_now_with(path, &|draft: &Draft| draft.save().map(|_| ()))
+}
+
+/// `send_now`, each new message kept by `keep` (`Draft::save`; a stand-in
+/// that refuses in the tests).
+pub(crate) fn send_now_with(path: &Path, keep: &dyn Fn(&Draft) -> Result<(), String>) -> Result<String, String> {
     let gone = || tr().text("agenda-gone", None);
     let text = crate::files::read_to_string(path).map_err(|_| gone())?;
     let own = agenda::own_addresses();
@@ -666,20 +673,32 @@ pub(crate) fn send_now(path: &Path) -> Result<String, String> {
         return Err(gone());
     }
     let uid = uid_of(&text);
-    for old in left_in_drafts(&uid, &own) {
-        old.discard();
-    }
     let organizer = organizer_in(&text);
     let (account, signature) = account_for(&organizer).map(|a| (a.id, a.signature)).unwrap_or_default();
     let series = organizer::guests_of(&text);
     let (whole, apart): (Vec<Guest>, Vec<Guest>) = to.iter().cloned().partition(|g| series.iter().any(|s| s.address.eq_ignore_ascii_case(&g.address)));
     let addresses: Vec<String> = apart.iter().map(|g| g.address.clone()).collect();
+    let failed = || tr().text("invite-send-now-failed", None);
+    let mut made = Vec::new();
     for (guests, ics) in [(whole, organizer::request(&text)), (apart, organizer::request_for(&text, &addresses))] {
         let Some(ics) = ics.filter(|_| !guests.is_empty()) else { continue };
         let mut draft = queued(organizer::draft(&account, signature.as_deref(), &guests, &text, ics, false, tr()));
         // Asked now: no change to undo before it leaves.
         draft.queued -= DELAY;
-        draft.save()?;
+        made.push(draft);
+    }
+    if made.is_empty() {
+        return Err(failed());
+    }
+    for (kept, draft) in made.iter().enumerate() {
+        if let Err(e) = keep(draft) {
+            eprintln!("Sioul: an invitation could not be kept to send: {e}");
+            made[..kept].iter().for_each(Draft::discard);
+            return Err(failed());
+        }
+    }
+    for old in left_in_drafts(&uid, &own) {
+        old.discard();
     }
     wake();
     Ok(say("invite-send-now-done", &[("who", to.iter().map(Guest::said).collect::<Vec<_>>().join(", "))]))
