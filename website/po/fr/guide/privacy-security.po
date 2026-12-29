@@ -959,8 +959,8 @@ msgstr "Les images de carte d’OpenStreetMap, ou celles que vous avez choisies"
 #. cell
 #: docs/guide/privacy-security.md:232
 msgctxt "column: What"
-msgid "which part of the map is shown"
-msgstr "quelle partie de la carte est montrée"
+msgid "which part of the map is shown, asked by Sioul itself with its name and version"
+msgstr "quelle partie de la carte est montrée, demandée par Sioul lui-même avec son nom et sa version"
 
 #. cell
 #: docs/guide/privacy-security.md:232
@@ -2681,6 +2681,10 @@ msgstr "**Ce qui a été essayé** : l’antivirus sous Windows (AMSI, le serv
 #: docs/guide/privacy-security.md:487
 msgid "**The code** is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet."
 msgstr "**Le code** est un logiciel libre, sous licence GPL-3.0-or-later, pour que tout cela puisse être vérifié : [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). Le paquet Android est signé avec la propre clé de Sioul ; l’installateur Windows n’est pas encore signé, et l’image macOS pas encore notariée."
+
+#~ msgctxt "column: What"
+#~ msgid "which part of the map is shown"
+#~ msgstr "quelle partie de la carte est montrée"
 
 #~ msgid "Never loaded: no setting loads it."
 #~ msgstr "Jamais chargé : aucun réglage ne le charge."
