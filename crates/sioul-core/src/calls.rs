@@ -1568,9 +1568,11 @@ fn unfinished(path: &Path) -> Option<u64> {
     Some(0)
 }
 
-/// A file of the calls' kept but for the lines `drop` names: written beside
-/// under a hidden name (yours alone), then put in place, under its lock.
-/// Returns how many lines went.
+/// A file of the calls' kept but for the lines `drop` names: written whole or
+/// not at all, under its lock (`files::write_whole`): in clear beside under a
+/// hidden name (yours alone), flushed, then put in place; in the sealed store
+/// one sealed write in place, never the kept lines sealed under the hidden
+/// name then sealed again by the rename. Returns how many lines went.
 pub(crate) fn rewrite_lines(path: &Path, drop: impl Fn(&str) -> bool) -> Result<usize, String> {
     crate::filelock::with_lock(path, || {
         let Ok(text) = crate::files::read_to_string(path) else { return Ok(0) };
@@ -1582,11 +1584,9 @@ pub(crate) fn rewrite_lines(path: &Path, drop: impl Fn(&str) -> bool) -> Result<
         let fresh = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
         let _ = crate::files::remove_file(&fresh);
         let body: String = kept.iter().map(|l| format!("{l}\n")).collect();
-        append_private(&fresh, &body).and_then(|()| {
-            crate::files::rename(&fresh, path).map_err(|e| {
-                let _ = crate::files::remove_file(&fresh);
-                format!("{}: {e}", path.display())
-            })
+        crate::files::write_whole(path, &fresh, body).map_err(|e| {
+            let _ = crate::files::remove_file(&fresh);
+            format!("{}: {e}", path.display())
         })?;
         Ok(gone.len())
     })

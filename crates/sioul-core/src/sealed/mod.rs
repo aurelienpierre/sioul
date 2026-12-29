@@ -50,6 +50,8 @@ mod bench;
 #[cfg(test)]
 mod files_tests;
 #[cfg(test)]
+mod logs_tests;
+#[cfg(test)]
 mod review_tests;
 #[cfg(test)]
 mod speed_tests;

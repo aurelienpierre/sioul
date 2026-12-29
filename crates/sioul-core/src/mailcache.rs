@@ -431,7 +431,9 @@ fn private_file(path: &Path, options: &mut crate::files::OpenOptions) -> std::io
     options.open(path)
 }
 
-/// `header` and `lines` written beside `path`, then put in its place.
+/// `header` and `lines` written over `path`, whole or not at all, yours alone
+/// (`files::write_whole`): in clear beside, flushed, then put in its place; in
+/// the sealed store one sealed write in place, never sealed twice.
 fn write_whole(path: &Path, header: &str, lines: &[&Line]) -> std::io::Result<()> {
     let beside = path.with_extension("tsv.new");
     let mut text = String::with_capacity(lines.len() * 200 + header.len() + 1);
@@ -441,11 +443,7 @@ fn write_whole(path: &Path, header: &str, lines: &[&Line]) -> std::io::Result<()
         text.push_str(&line.to_tsv());
         text.push('\n');
     }
-    let mut file = private_file(&beside, crate::files::OpenOptions::new().write(true).create(true).truncate(true))?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    crate::files::rename(&beside, path)
+    crate::files::write_whole(path, &beside, text)
 }
 
 /// Lines added at the end of `path`, after a line end if a stop cut the last one.
@@ -958,6 +956,30 @@ pub(crate) mod tests {
         maildir::parses_reset();
         assert_eq!(lone.read()[0].1.digest.as_deref(), Some(named.as_str()), "the cut digest is not taken");
         assert_eq!(maildir::parses(), 1);
+    }
+
+    /// An index written whole on a sealed profile is one sealed write, in
+    /// place: until 29 December 2026 it was sealed beside, then sealed again
+    /// under its own name by the rename.
+    #[test]
+    fn an_index_written_whole_in_a_sealed_folder_is_sealed_once() {
+        use crate::sealed::{Counts, Folders, Options, RootKey, Store};
+        let base = std::env::temp_dir().join(format!("sioul-mailcache-sealed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let store = std::sync::Arc::new(Store::create(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap());
+        let mounted = crate::sealed::files::mount(store);
+        let index = base.join("cache/mail-index/stand/INBOX.tsv");
+        let line = Line { unique: "1.U1-1.sioul".into(), subject: "One".into(), ..Line::default() };
+        let counts = Counts::default();
+        Counts::install(Some(counts.clone()));
+        write_whole(&index, "a header", &[&line]).unwrap();
+        Counts::install(None);
+        assert_eq!(counts.writes_in("cache/mail-index/stand"), 1);
+        assert_eq!(read_index(&index, "a header").map(|(known, count)| (known["1.U1-1.sioul"].subject.clone(), count)), Some(("One".to_string(), 1)));
+        assert!(!crate::files::exists(index.with_extension("tsv.new")), "nothing left beside");
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// A message another program wrote into the folder (no numbering in its
