@@ -219,9 +219,11 @@ pub fn book_at(place: &str) -> Option<vdir::Collection> {
 
 /// The folders of every address book but `chosen` that can be written, in
 /// the order Sioul lists them: where a set of the person's clients is also
-/// looked for by proof (`take_among`).
+/// looked for by proof (`take_among`). A book someone else shares with the
+/// person is never one (`Collection::shared_by`): a service's fields would be
+/// written into another person's cards (review of the money R-MONEY-8).
 pub fn other_books(chosen: &vdir::Collection) -> Vec<PathBuf> {
-    vdir::collections(vdir::Kind::Contacts).into_iter().filter(|b| b.dir != chosen.dir && writable(b)).map(|b| b.dir).collect()
+    vdir::collections(vdir::Kind::Contacts).into_iter().filter(|b| b.dir != chosen.dir && writable(b) && b.shared_by().is_none()).map(|b| b.dir).collect()
 }
 
 /// A hash of the person as the extension gave them: what a refresh compares.
@@ -313,6 +315,8 @@ struct Candidate {
     words: Vec<String>,
     /// Sioul's lists judge it anything but a plain contact (`Trust::special`).
     special: bool,
+    /// It is in the set's chosen book, not another looked in (`take_among`).
+    chosen: bool,
 }
 
 /// The profile addresses a card carries, compared as addresses: its `URL`
@@ -404,7 +408,7 @@ fn scan(extension: &str, set: &str, chosen: &vdir::Collection, also: &[PathBuf],
                     }
                 }
                 let special = trust.special(&path, &card);
-                found.candidates.push(Candidate { path, words: name_words(&contacts::display_name(&card)), special });
+                found.candidates.push(Candidate { path, words: name_words(&contacts::display_name(&card)), special, chosen: book.dir == chosen.dir });
             }
         }
     }
@@ -468,7 +472,9 @@ impl Sharing {
 /// one whose name has the same words as theirs; else the first by file name
 /// that a key of theirs alone reaches (one no other person of the set
 /// holds); a card reached only by a key several of them share is theirs only
-/// by its name.
+/// by its name. In the other books looked in, the person's own, a card is
+/// theirs without its name only when it is the one card there their keys
+/// reach: a landline on two relatives' cards binds neither (R-MONEY-8).
 fn pick(found: &Found, taken: &BTreeSet<usize>, person: &Person, region: Option<&Region>, sharing: &Sharing) -> Option<usize> {
     let words = name_words(&person.name);
     let by = |index: &BTreeMap<String, Vec<usize>>, keys: Vec<String>, shared: &BTreeMap<String, usize>| {
@@ -480,7 +486,8 @@ fn pick(found: &Found, taken: &BTreeSet<usize>, person: &Person, region: Option<
                 *reached.entry(at).or_insert(false) |= alone;
             }
         }
-        reached.keys().copied().find(|at| found.candidates[*at].words == words).or_else(|| reached.iter().find(|(_, alone)| **alone).map(|(at, _)| *at))
+        let elsewhere = reached.keys().filter(|at| !found.candidates[**at].chosen).count();
+        reached.keys().copied().find(|at| found.candidates[*at].words == words).or_else(|| reached.iter().find(|(at, alone)| **alone && (found.candidates[**at].chosen || elsewhere == 1)).map(|(at, _)| *at))
     };
     by(&found.by_phone, proving_phones(person, region), &sharing.phones)
         .or_else(|| by(&found.by_email, proving_emails(person), &sharing.emails))
@@ -1403,6 +1410,39 @@ mod tests {
         // The books Sioul would look in: every one that can be written but the chosen one.
         let others = other_books(&chosen);
         assert!(others.contains(&own_book.dir) && others.contains(&booked.dir) && !others.contains(&chosen.dir) && !others.contains(&closed.dir));
+    }
+
+    /// A client whose number two cards of the person's own book share (a
+    /// landline on two relatives' cards) binds neither: both stay byte for
+    /// byte and the client gets a card in the chosen book; the same number on
+    /// one card there binds it. A book someone else shares with the person is
+    /// never looked in (R-MONEY-8).
+    #[test]
+    fn a_client_whose_number_two_cards_of_another_book_share_gets_a_card_of_their_own() {
+        const EXT: &str = "cards-among-shared-line";
+        forget(EXT);
+        let chosen = book("Cards among line chosen");
+        let own_book = book("Cards among line own");
+        let one = own(&own_book, "parent-one.vcf", &["UID:parent-one@example.org", "FN:Parent Un", "TEL:+33 1 98 76 05 05"]);
+        let two = own(&own_book, "parent-two.vcf", &["UID:parent-two@example.org", "FN:Parent Deux", "TEL:+33 1 98 76 05 05"]);
+        let alone = own(&own_book, "alone.vcf", &["UID:alone-line@example.org", "FN:Cousin Exemple", "TEL:+33 1 98 76 06 06"]);
+        let bytes = |p: &Path| std::fs::read(p).unwrap();
+        let (one_before, two_before) = (bytes(&one), bytes(&two));
+        let reply = set(json!([
+            { "id": "c-1", "name": "Client Trois", "phones": ["01 98 76 05 05"] },
+            { "id": "c-2", "name": "Client Quatre", "phones": ["01 98 76 06 06"] }
+        ]));
+        let done = take_among(EXT, &reply, &chosen, &[own_book.dir.clone()], fr(), &plain(), &BTreeSet::new()).unwrap();
+        assert_eq!((done.bound, done.made), (1, 1), "{done:?}");
+        assert_eq!((bytes(&one), bytes(&two)), (one_before, two_before), "neither relative's card is touched");
+        assert!(made_at(&chosen, EXT, "c-1").exists(), "a card of their own in the chosen book");
+        assert!(text_at(&alone).contains(&format!("{MARK_LINE}:{}", person_mark(EXT, "clients", "c-2"))), "one card there: bound");
+        // A book someone else shares with the person is never one of the other books.
+        let theirs = book("Cards among line theirs");
+        vdir::State { owned: Some(false), ..vdir::State::default() }.save(&theirs.state_path()).unwrap();
+        let others = other_books(&chosen);
+        assert!(others.contains(&own_book.dir) && !others.contains(&theirs.dir), "{others:?}");
+        forget(EXT);
     }
 
     /// A name alone never binds: the person's card of the same name, with
