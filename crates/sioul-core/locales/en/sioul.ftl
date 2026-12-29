@@ -7611,6 +7611,7 @@ need-form-down = Bed
 need-form-up = Up
 need-card-down = Bed at
 need-card-up = Up at
+need-card-refused = Nothing changed: { $why }
 agent-need-said = An AI agent said “{ $what }” at { $time }, as you asked.
 agent-day-weather = An AI agent said how today is: { $weather }, as you asked.
 agent-stopped-said = An AI agent left your line on where you stopped: “{ $text }”, as you asked.

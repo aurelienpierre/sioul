@@ -23,7 +23,7 @@
 //! keeps it with the alarms' own list and hands it at the next start with
 //! the minute it was pressed (`up@<Unix seconds>`).
 
-use crate::backend::tr;
+use crate::backend::{say, tr};
 use jiff::Zoned;
 use serde::Serialize;
 use std::ffi::c_char;
@@ -108,10 +108,16 @@ pub(crate) fn follow(hours: &crate::hours::Hours) -> Option<serde_json::Value> {
 /// Android is asked again even for the same card: a channel turned off since the card went
 /// up makes it no card, and that notice comes (review 92 R92-18).
 pub(crate) fn follow_asking(hours: &crate::hours::Hours, again: bool) -> Option<serde_json::Value> {
+    follow_saying(hours, again, None)
+}
+
+/// `follow_asking`; `refused`: why the press just made was not written, said on the card in
+/// place of its moment's words, until the next posting (`said_over`).
+fn follow_saying(hours: &crate::hours::Hours, again: bool, refused: Option<&str>) -> Option<serde_json::Value> {
     if !cfg!(target_os = "android") {
         return None;
     }
-    let note = note_of(&crate::health::need_moment(hours, &Zoned::now()));
+    let note = said_over(note_of(&crate::health::need_moment(hours, &Zoned::now())), refused);
     // Under the lock, so that the card put up last is the latest; what Java posted decides what
     // is shown: a card refused, its channel off or notifications off is no card, and the
     // block's notice at its time comes as before (`health::tell_needs`, review 92 R92-12).
@@ -121,6 +127,18 @@ pub(crate) fn follow_asking(hours: &crate::hours::Hours, again: bool) -> Option<
         *shown = Some((note, posted));
     }
     showing(shown.as_ref()).map(|n| serde_json::to_value(n).unwrap_or_default())
+}
+
+/// The card made for the moment, its moment's words replaced by why a press was refused
+/// (`refused`: « Rien n'a changé : … »), so that a refused « Annuler » is seen where it was
+/// pressed, not only in the phone's log; the card's next posting says the moment again. No
+/// card: nothing to say it on.
+fn said_over(note: Option<Note>, refused: Option<&str>) -> Option<Note> {
+    let why = refused.map(str::trim).filter(|why| !why.is_empty());
+    note.map(|note| match why {
+        Some(why) => Note { text: say("need-card-refused", &[("why", why.to_string())]), ..note },
+        None => note,
+    })
 }
 
 /// Whether the card is handed to Android (`follow_asking`), after `last` (the card handed
@@ -174,7 +192,7 @@ fn press_of(action: &str, now: i64) -> Option<(String, String, i64)> {
 /// first (`health::statement_away`: the day, then the record of sleep), so that nothing
 /// slow can lose it; the wakings handed again; the card put up as it now is; then an
 /// exchange, which may wait, and the card again. Answers the card last put up as JSON, ""
-/// when none; what went wrong in the phone's log. Blocks while the sharing exchanges:
+/// when none; a statement refused said on the card (`said_over`) and in the phone's log. Blocks while the sharing exchanges:
 /// never on Android's main thread.
 ///
 /// # Safety
@@ -211,24 +229,27 @@ fn pressed(action: &str, hours: &crate::hours::Hours, stamp: i64) -> Option<serd
     if action.starts_with("take-back") && crate::share::days_rebuild_pending() {
         drop(crate::share::exchange_here(hours, false));
     }
-    {
+    // Why the press was not written, read under the lock, said on the card after it.
+    let refused = {
         let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
-        match press_of(action, now.timestamp().as_second()) {
+        let refused = match press_of(action, now.timestamp().as_second()) {
             Some((word, key, at)) => {
                 let at = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(now.time_zone().clone())).unwrap_or(now);
-                if let Err(e) = crate::health::statement_away(&word, &key, &at) {
-                    eprintln!("Sioul: the needs' card: \"{word}\": {e}");
-                }
+                crate::health::statement_away(&word, &key, &at).err().inspect(|e| eprintln!("Sioul: the needs' card: \"{word}\": {e}"))
             }
-            None => eprintln!("Sioul: the needs' card: \"{action}\" is no statement"),
-        }
+            None => {
+                eprintln!("Sioul: the needs' card: \"{action}\" is no statement");
+                None
+            }
+        };
         crate::wake::schedule(hours);
-        follow(hours);
-    }
+        follow_saying(hours, false, refused.as_deref());
+        refused
+    };
     drop(crate::share::exchange_here(hours, false));
     // What reaches the phone follows the night or the meal said: its do-not-disturb too.
     crate::everywhere::apply(hours);
-    follow(hours)
+    follow_saying(hours, false, refused.as_deref())
 }
 
 #[cfg(test)]
@@ -292,5 +313,26 @@ mod tests {
         assert_eq!(showing(Some(&refused)), None, "refused or its channel off: no card, the notice comes");
         assert_eq!(showing(Some(&(None, true))), None);
         assert_eq!(showing(None), None);
+    }
+
+    /// A press the days' file refused (an « Annuler » over days still being taken back) is
+    /// said on the card, in place of its moment's words, its buttons kept; nothing refused, or
+    /// only blanks, leaves the card as the moment has it; no card, nothing to say it on.
+    #[test]
+    fn a_refused_press_is_said_on_the_card_once() {
+        let going = note_of(&moment("meal", "going-on", &["finished"], &["take-back"]));
+        let why = tr().text("undo-too-late", None);
+        let said = said_over(going.clone(), Some(&why)).unwrap();
+        assert_eq!(said.text, say("need-card-refused", &[("why", why.clone())]));
+        assert_eq!((said.actions.clone(), said.title.clone(), said.key.clone()), (going.as_ref().unwrap().actions.clone(), going.as_ref().unwrap().title.clone(), going.as_ref().unwrap().key.clone()), "the same card, its buttons kept");
+        assert_ne!(Some(&said), going.as_ref(), "another card: handed to Android");
+        assert_eq!(said_over(going.clone(), None), going, "the next posting: the moment's words again");
+        assert_eq!(said_over(going.clone(), Some("  ")), going);
+        assert_eq!(said_over(None, Some(&why)), None);
+        // The lock's order: the refusal is read under the lock and given to both postings.
+        let source = include_str!("neednote.rs");
+        let body = source.split("fn pressed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert_eq!(body.matches("follow_saying(hours, false, refused.as_deref())").count(), 2, "{body}");
+        assert!(!body.contains("follow(hours)"), "{body}");
     }
 }

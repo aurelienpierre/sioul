@@ -6831,6 +6831,38 @@ fn an_agent_starts_or_ends_a_meal_as_asked() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// `meal_now` over a days' file that does not read (a hand edit cut short):
+/// the agent's press goes through as the window's does, the broken file kept
+/// aside once, byte for byte, beside it, and the meal written; the next press
+/// sets nothing more aside. On a days' file of this test's own, which no
+/// sharing holds (`mcp::health::days_change` sets it aside at once then).
+#[test]
+fn meal_now_over_a_days_file_that_does_not_read_goes_through() {
+    let _home = home_lock();
+    use super::settings::meal_written;
+    let home = home();
+    let s = session();
+    let dir = home.root.join("data/sioul/meal-now-broken");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("health-days.toml");
+    let broken = b"[2026-10-05\n";
+    std::fs::write(&path, broken).unwrap();
+    let aside = || -> Vec<std::path::PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
+    let needs = sioul_core::needs::Needs { meals_on: true, ..Default::default() };
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+    let monday = jiff::civil::date(2026, 10, 5);
+    let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+    let said = meal_written(&s, &path, &needs, "start", "", &at(12, 10), &[]);
+    assert!(said.as_ref().is_ok_and(Option::is_some), "the press goes through: {said:?}");
+    assert_eq!(aside().len(), 1, "kept aside once");
+    assert_eq!(std::fs::read(&aside()[0]).unwrap(), broken, "byte for byte");
+    assert!(sioul_core::needs::Days::load(&path).get(monday, "meal:1").is_some_and(|b| b.taken && b.at == "12:10"), "the meal written");
+    assert!(meal_written(&s, &path, &needs, "end", "", &at(12, 30), &[]).is_ok(), "the next press");
+    assert_eq!(aside().len(), 1, "nothing more set aside");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An agenda's own settings through `agenda_settings` (issue #3): listed
 /// with whose each is, its person, what it is for and its busy time, a
 /// closed person's agenda left out and counted, refused by its place; a

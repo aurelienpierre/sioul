@@ -7639,6 +7639,7 @@ need-form-down = Coucher
 need-form-up = Lever
 need-card-down = Coucher à
 need-card-up = Lever à
+need-card-refused = Rien n’a changé : { $why }
 agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre demande.
 agent-day-weather = Un agent IA a dit comment est aujourd’hui : { $weather }, à votre demande.
 agent-stopped-said = Un agent IA a laissé votre ligne « Où j’en suis » : « { $text } », à votre demande.
