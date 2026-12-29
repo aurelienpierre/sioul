@@ -260,6 +260,18 @@ Item {
         }
     }
 
+    // Let go after a while unseen (PageKeeper.qml): never while what a doctor is shown or the
+    // record of sleep is open over the window, nor while a prescription's « fetched » waits for
+    // its answer; made again at the day it showed (today's follows today).
+    readonly property bool keepMade: page.professionalOpen || page.sleepOpen || Object.keys(page.fetchedPending).length > 0
+    function keptState() {
+        return page.followsToday ? null : { day: page.wanted }
+    }
+    function restoreState(state) {
+        if (state && state.day)
+            page.goTo(state.day)
+    }
+
     function goTo(date) {
         page.wanted = date
         page.followsToday = date === page.window.today

@@ -705,6 +705,27 @@ Item {
             mock.noteTokens = []
         }
 
+        // Let go after a while unseen (PageKeeper.qml): the note open given back when the page is
+        // made again; never let go while its text holds words not saved, or a note is being made.
+        function test_the_note_open_comes_back_and_unsaved_words_keep_the_page() {
+            fakeWindow.compact = false
+            openAt(1600)
+            const state = page.keptState()
+            compare(state, { path: "Projects/Fernhill Library.md" }, "the note open given")
+            verify(!page.keepMade, "nothing to keep")
+            page.open("")
+            compare(page.keptState(), null, "no note open: nothing given")
+            page.restoreState(state)
+            tryVerify(() => page.note !== null && page.path === "Projects/Fernhill Library.md", 2000, "opened again")
+            page.dirty = true
+            verify(page.keepMade, "words not saved keep the page")
+            page.dirty = false
+            page.making = true
+            verify(page.keepMade, "a note being made keeps the page")
+            page.making = false
+            verify(!page.keepMade)
+        }
+
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {
             fakeWindow.compact = true
             openAt(412)

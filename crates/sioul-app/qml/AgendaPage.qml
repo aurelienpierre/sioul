@@ -453,6 +453,19 @@ Item {
         })
     }
 
+    // Let go after a while unseen (PageKeeper.qml): made again at the days it showed (today's
+    // follow today); its way is kept as at a start (`agenda-mode`); words typed in its search
+    // keep the page (PageKeeper.qml's `typed`).
+    function keptState() {
+        return page.embedded || page.followsToday ? null : { at: page.anchor.getTime() }
+    }
+    function restoreState(state) {
+        if (!state || !state.at)
+            return
+        page.anchor = new Date(state.at)
+        page.load()
+    }
+
     // Words searched in a grid: Rust draws the events holding them, off the window's thread.
     function searchGrid(words) {
         page.gridWords = words.trim()

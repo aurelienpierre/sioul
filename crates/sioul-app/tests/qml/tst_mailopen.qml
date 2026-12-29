@@ -450,6 +450,30 @@ Item {
             compare([phone.account, phone.openKey], ["", ""])
         }
 
+        // Let go after a while unseen (PageKeeper.qml), Mail made again opens the folder it showed,
+        // never the mailbox over it, and the mailbox or the drafts as they were.
+        function test_mail_made_again_shows_what_it_showed() {
+            const first = createTemporaryObject(mailComponent, root)
+            mock.mailAccounts = root.accountsJson
+            tryCompare(first, "boxShown", true)
+            compare(first.keptState(), { account: "", folder: "", drafts: false, open: "" }, "the mailbox")
+            first.openFolder("alice", "INBOX")
+            const state = first.keptState()
+            compare(state, { account: "alice", folder: "INBOX", drafts: false, open: "" }, "a folder")
+            mock.openedFolders = []
+            mock.mailAccounts = ""
+            const again = createTemporaryObject(mailComponent, root)
+            again.restoreState(state)
+            compare([again.account, again.folder, again.boxShown], ["alice", "INBOX", false], "its folder")
+            compare(mock.openedFolders, ["alice/INBOX"], "asked of Rust")
+            mock.mailAccounts = root.accountsJson
+            wait(50)
+            verify(!again.boxShown, "the addresses come: the folder stays")
+            const drafts = createTemporaryObject(mailComponent, root)
+            drafts.restoreState({ account: "", folder: "", drafts: true, open: "" })
+            verify(drafts.draftsShown && !drafts.boxShown, "the drafts")
+        }
+
         // A message that does not read here: the reader says so in its place, never blank.
         function test_a_message_not_here_says_so() {
             mock.reading = ""

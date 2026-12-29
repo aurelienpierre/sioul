@@ -640,6 +640,17 @@ Item {
     readonly property bool recording: memo.item !== null
     readonly property int recordingSeconds: memo.item ? memo.item.seconds : 0
 
+    // Let go after a while unseen (PageKeeper.qml): never while a memo records, a note is being
+    // made or its text holds words not yet saved; made again, the note that was open opens.
+    readonly property bool keepMade: page.recording || page.dirty || page.making
+    function keptState() {
+        return page.note !== null && page.path !== "" ? { path: page.path } : null
+    }
+    function restoreState(state) {
+        if (state && state.path)
+            page.open(state.path)
+    }
+
     function openFirst() {
         const groups = page.shown.groups || []
         const first = page.shown.recent.length > 0 ? page.shown.recent[0] : groups.length > 0 ? groups[0].notes[0] : null

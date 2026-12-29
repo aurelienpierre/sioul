@@ -20,6 +20,8 @@ Item {
     property alias field: field
     property alias popup: popup
     property alias popupField: popupField
+    // A form made the first time it is asked (as Later.qml makes them), a popup.
+    property alias later: later
 
     width: 300
     height: 200
@@ -46,6 +48,18 @@ Item {
 
         objectName: "standInField"
         width: 200
+    }
+
+    Loader {
+        id: later
+
+        active: false
+        sourceComponent: Component {
+            Popup {
+                width: 120
+                height: 60
+            }
+        }
     }
 
     Popup {

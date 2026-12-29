@@ -36,6 +36,18 @@ Item {
     readonly property var share: shareLoader.item
     // The devices' tab, while it is shown.
     readonly property var devices: devicesLoader.item
+    // Let go after a while unseen (PageKeeper.qml): never while this device joins your others or
+    // the sharing asks you something; made again, at the section that was shown.
+    readonly property bool keepMade: page.share !== null && (page.share.joining === true || page.share.asking !== "")
+    function keptState() {
+        return { section: page.section, list: page.listShown }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        page.section = state.section || "look"
+        page.listShown = state.list !== false
+    }
     property bool shareMade: page.section === "files"
     onSectionChanged: {
         if (page.section === "files")

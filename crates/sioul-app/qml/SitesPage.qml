@@ -45,6 +45,9 @@ Item {
     property string afterUnlock: "fill"
     // Sites opened this session stay loaded: going back to one does not reload it.
     property var visited: ({})
+    // Never let go once made (PageKeeper.qml): its sites' pages live here, with their calls, their
+    // notices and the logins some keep only in the open page until it closes (cpp/webengine.cpp).
+    readonly property bool keepMade: true
     property string problem: ""
     // ⋮ ▸ Remove waiting for its answer (`removeSite`, by the forms' thread): its token, "" none.
     property string removeToken: ""

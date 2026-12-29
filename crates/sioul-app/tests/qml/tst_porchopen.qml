@@ -305,6 +305,30 @@ Item {
             compare(porch.openKey, root.shownKey)
         }
 
+        // Let go after a while unseen (PageKeeper.qml): the message open given back once the Porch
+        // made again is read, while it still shows it; never through the opener, never another.
+        function test_the_message_open_comes_back_once_the_porch_is_read() {
+            porch.openKey = root.shownKey
+            const state = porch.keptState()
+            compare(state, { open: root.shownKey })
+            porch.openKey = ""
+            compare(porch.keptState(), null, "nothing open: nothing given")
+            porch.porchText = ""
+            porch.restoreState(state)
+            compare(porch.openKey, "", "waits for the Porch")
+            porch.porchText = mock.porch
+            compare(porch.openKey, root.shownKey, "opened once it is read")
+            porch.openKey = ""
+            porch.restoreState({ open: "/stand-in/mail/alice/cur/gone" })
+            compare(porch.openKey, "", "no longer shown: nothing opens")
+            compare(fakeWindow.mailAsked.length, 0, "never the opener")
+            // The acts on the last view kept wait to be said: the page is kept meanwhile.
+            verify(!porch.keepMade())
+            porch.held = [{ verb: "read", ids: ["mail:alice:00000000000000a1"] }]
+            verify(porch.keepMade(), "an act held keeps the page")
+            porch.held = []
+        }
+
         // A code's row: its message through the opener, by its address, its file a hint.
         function test_a_code_s_row_opens_its_message_by_its_address() {
             // The same row reached by two ways (an item's children and its contentItem): once.

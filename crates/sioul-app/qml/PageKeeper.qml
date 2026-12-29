@@ -13,8 +13,9 @@
 //   changed while it had the keyboard, as long as it exists and holds other
 //   words than before; a field of a popup opened over the page, while it shows;
 // - a page with one of its popups open (a menu, a dialog, a sheet);
-// - a page that says it holds something it would lose (its `keepMade`: a voice
-//   memo recording, a site open in it).
+// - a page that says it holds something it would lose (its `keepMade`, a
+//   property or a function: a voice memo recording, a site open in it, an act
+//   asked and not yet answered).
 //
 // Let go, a page goes whole: its items, and with them their pictures, which
 // QML's picture cache gives back once no item shows them (beyond 2 MB at once,
@@ -226,7 +227,7 @@ Item {
         const page = keeper.loaders[index].item
         if (page === null)
             return ""
-        if (page.keepMade === true)
+        if (typeof page.keepMade === "function" ? page.keepMade() === true : page.keepMade === true)
             return "its own"
         if (keeper.typedIn(index))
             return "typed words"
@@ -416,12 +417,15 @@ Item {
         return left.length > 0
     }
 
-    // One of its popups open: a Popup among the objects the page holds, at any depth.
+    // One of its popups open: a Popup among the objects the page holds, at any depth, those a
+    // Loader made included (Later.qml's forms).
     function popupOpen(item) {
         const look = object => {
             if (!object)
                 return false
             if (object.opened === true && typeof object.close === "function")
+                return true
+            if (object instanceof Loader && object.item && look(object.item))
                 return true
             const held = object.data
             if (!held)

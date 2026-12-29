@@ -347,6 +347,19 @@ Item {
     readonly property bool googleBuiltIn: page.sioul.googleBuiltIn()
     property bool ownGoogleKey: false
 
+    // Let go after a while unseen (PageKeeper.qml): never while a security key is being set up,
+    // a key imported, looked for or sent, or an account removed; made again, at the same tab.
+    readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
+    function keptState() {
+        return { tab: tabs.currentIndex, others: page.othersShown }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        tabs.currentIndex = state.tab || 0
+        page.othersShown = state.others === true
+    }
+
     // A new discovery fills the fields again, even those edited by hand.
     Connections {
         target: page.sioul

@@ -51,6 +51,8 @@ Item {
     // its paper. A press while its paper is asked makes nothing more; the answer's problem is
     // said, and the papers are read again.
     property var renewalPending: ({})
+    // Let go after a while unseen (PageKeeper.qml): never while a renewal asked waits for its answer.
+    readonly property bool keepMade: Object.keys(page.renewalPending).length > 0
     function planRenewal(id) {
         if (Object.keys(page.renewalPending).some(token => page.renewalPending[token] === id))
             return

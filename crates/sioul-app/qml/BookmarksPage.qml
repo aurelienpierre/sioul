@@ -73,6 +73,11 @@ Item {
     // The calls to Rust waiting for their answers, by ticket: each made on
     // the bookmarks' own thread, never the window's (review of the bookmarks, B1).
     property var waiting: ({})
+    // Let go after a while unseen (PageKeeper.qml): never while a call waits for its answer (`waiting`
+    // changes in place: asked when the keeper looks) or a page is open in Sioul's view.
+    function keepMade() {
+        return Object.keys(page.waiting).length > 0 || page.viewing !== null
+    }
 
     // A call to Rust (`bookmarksCall`); `then(answer)` once answered.
     function call(action, args, then) {

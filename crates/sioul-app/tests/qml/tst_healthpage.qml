@@ -151,7 +151,9 @@ Item {
             mock.doors = 0
             mock.status = ""
             const weeks = mock.weeks
+            verify(!page.keepMade, "nothing asked: the page may be let go (PageKeeper.qml)")
             page.fetched("rx-1")
+            verify(page.keepMade, "an act waiting for its answer keeps the page")
             page.fetched("rx-1")
             compare(mock.dated.length, 1, "one while it is asked")
             compare([mock.dated[0].act, mock.dated[0].args.id], ["refilled", "rx-1"])
@@ -167,9 +169,23 @@ Item {
             mock.thingWritten(mock.dated[1].token, JSON.stringify({ kind: "dated", act: "refilled", key: "rx-2", problem: "" }))
             compare(mock.status, "", "done: nothing said")
             compare(mock.weeks, weeks + 2)
+            verify(!page.keepMade, "every answer come")
             page.fetched("rx-1")
             compare(mock.dated.length, 3, "asked again once answered")
             compare(mock.doors, 0, "nothing on the window's thread")
+        }
+
+        // Let go after a while unseen (PageKeeper.qml): made again at the day it showed; today's
+        // follows today, nothing to give.
+        function test_the_day_shown_comes_back() {
+            const page = makePage()
+            compare(page.keptState(), null, "today: nothing given")
+            page.goTo("2096-10-01")
+            const state = page.keptState()
+            compare(state, { day: "2096-10-01" })
+            const again = makePage()
+            again.restoreState(state)
+            compare([again.wanted, again.followsToday], ["2096-10-01", false], "the day it showed")
         }
 
         // Health switched off (docs/features.md, the owner's decision 2 of 22 December 2026): the

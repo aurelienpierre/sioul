@@ -65,6 +65,12 @@ Item {
             (page.invoices as InvoicesTab).flush()
     }
 
+    // Let go after a while unseen (PageKeeper.qml): what an invoice's editor holds written first.
+    // Nothing more to give back: hidden, the page opens on Overview next time (`onVisibleChanged`).
+    function leaving() {
+        page.flushInvoices()
+    }
+
     function takeShown() {
         if (page.visible)
             page.budgetsText = page.sioul.budgets

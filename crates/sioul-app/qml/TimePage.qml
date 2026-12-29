@@ -27,6 +27,21 @@ Item {
     property string period: "week"
     property date anchor: page.wall(Date.now())
     property string project: ""
+    // Let go after a while unseen (PageKeeper.qml): made again at the period and the project it
+    // showed, and at its days unless they were today's.
+    function keptState() {
+        const today = page.iso(page.anchor) === page.iso(page.wall(Date.now()))
+        return { period: page.period, at: today ? 0 : page.anchor.getTime(), project: page.project }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        page.period = state.period || "week"
+        if (state.at)
+            page.anchor = new Date(state.at)
+        page.project = state.project || ""
+        page.reload()
+    }
     property var shown: null
     property var projects: []
     property string problem: ""

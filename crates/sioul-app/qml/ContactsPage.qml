@@ -176,6 +176,20 @@ Item {
             page.open("")
     }
 
+    // Let go after a while unseen (PageKeeper.qml): made again with the contact or the person's
+    // page that was open; words typed in its search keep the page (PageKeeper.qml's `typed`).
+    function keptState() {
+        return page.personId !== "" || page.openKey !== "" ? { person: page.personId, open: page.openKey } : null
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        if (state.person)
+            page.openPerson(state.person)
+        else if (state.open)
+            page.open(state.open)
+    }
+
     // A person's page, in the place of a card ("" closes it).
     function openPerson(id) {
         if (id !== "") {

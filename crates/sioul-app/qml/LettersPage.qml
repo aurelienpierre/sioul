@@ -174,6 +174,11 @@ Item {
         settingsButton.grab(path)
     }
 
+    // Let go after a while unseen (PageKeeper.qml): never while a letter's act waits for its
+    // answer (the letters' editor, a dialog, keeps it while open); its folder is kept as at a
+    // start (`letters-node`).
+    readonly property bool keepMade: Object.keys(section.datedPending).length > 0
+
     // A letter brought into view: its card, or its row among those filed.
     function openLetter(id) {
         page.wanted = id

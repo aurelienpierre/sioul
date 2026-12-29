@@ -335,6 +335,35 @@ Item {
         page.openKey = ""
         page.foldersShown = false
     }
+
+    // Let go after a while unseen (PageKeeper.qml): made again on the folder, the mailbox or the
+    // drafts it showed, and the message open in its list opens again once the list holds it; one
+    // a link brought, and a search, are not kept.
+    property string keptOpen: ""
+    function keptState() {
+        return { account: page.boxShown ? "" : page.account, folder: page.boxShown ? "" : page.folder, drafts: page.draftsShown, open: page.fromLink ? "" : page.openKey }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        if (state.drafts)
+            page.openDrafts()
+        else if (state.account)
+            page.openFolder(state.account, state.folder, false)
+        else
+            page.openBox(false)
+        page.keptOpen = state.open || ""
+        page.reopenKept()
+    }
+    onListItemsChanged: page.reopenKept()
+    function reopenKept() {
+        if (page.keptOpen === "" || page.listItems.length === 0)
+            return
+        const item = page.findItem(page.keptOpen)
+        page.keptOpen = ""
+        if (item !== null)
+            page.openKey = item.key
+    }
     // Messages chosen with Ctrl or Shift: acted on together, or dragged onto a folder.
     property var selected: ({})
     property int anchorIndex: -1

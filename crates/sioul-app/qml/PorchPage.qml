@@ -88,6 +88,33 @@ Item {
             })
     }
 
+    // Let go after a while unseen (PageKeeper.qml): never while an act on the last view kept
+    // waits to be said on the fresh Porch, nor while an act asked waits for its answer (asked
+    // when the keeper looks: `waiting` changes in place); the message that was open opens again
+    // once the Porch is read, while the Porch still shows it; its place in the list is KeptScroll's.
+    function keepMade() {
+        return page.held.length > 0 || Object.keys(page.conflictsAsked).length > 0 || Object.keys(page.actsOff.waiting).length > 0
+    }
+    property string keptOpen: ""
+    function keptState() {
+        return page.openKey !== "" ? { open: page.openKey } : null
+    }
+    function restoreState(state) {
+        if (state && state.open) {
+            page.keptOpen = state.open
+            page.reopenKept()
+        }
+    }
+    // Once the view is parsed (`onViewChanged`), as a card's message is.
+    function reopenKept() {
+        if (page.keptOpen === "" || page.porchText === "")
+            return
+        const item = page.findItem(page.keptOpen)
+        page.keptOpen = ""
+        if (item !== null)
+            page.openKey = item.key
+    }
+
     // A message, a code or a notice come, read or dismissed, here or elsewhere: the Porch keeps
     // the row at its top in place (ListPlace.qml). Its rows say their key (`placeKey`).
     ListPlace {
@@ -418,6 +445,7 @@ Item {
     onViewChanged: {
         page.reloadDoses()
         page.lookForCard()
+        page.reopenKept()
     }
     Component.onCompleted: {
         page.takeShown()

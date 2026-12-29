@@ -153,6 +153,14 @@ Item {
     function back() {
         page.openId = ""
     }
+    // Let go after a while unseen (PageKeeper.qml): made again with the project that was open.
+    function keptState() {
+        return page.openId !== "" ? { open: page.openId } : null
+    }
+    function restoreState(state) {
+        if (state && state.open)
+            page.open(state.open)
+    }
     property var shown: null
     // Where things stand, on its page (`projectview::Standing`); null until Rust says it.
     readonly property var standing: page.shown !== null && page.shown.standing ? page.shown.standing : null
@@ -1162,6 +1170,8 @@ Item {
     // its number. A box waits while its invoice is asked (`paying`), so that no toggle is lost; the
     // answer's problem is said, and the page is read again.
     property var paidPending: ({})
+    // Let go after a while unseen (PageKeeper.qml): never while an invoice's « Payée » waits for its answer.
+    readonly property bool keepMade: Object.keys(page.paidPending).length > 0
     function paying(number) {
         return Object.keys(page.paidPending).some(token => page.paidPending[token] === number)
     }

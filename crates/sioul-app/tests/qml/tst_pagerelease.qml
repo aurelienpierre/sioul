@@ -190,6 +190,21 @@ Item {
             tryVerify(() => !keeper.isMade(2), 3000, "closed: let go")
         }
 
+        // A form a Loader made the first time it was asked (Later.qml), open over another page.
+        function test_a_form_made_later_and_open_keeps_its_page() {
+            root.page = 2
+            keeper.make(2)
+            const later = holders.itemAt(2).item.later
+            later.active = true
+            later.item.open()
+            tryCompare(later.item, "opened", true)
+            tour()
+            wait(600)
+            verify(keeper.isMade(2), "kept while its form is open")
+            holders.itemAt(2).item.later.item.close()
+            tryVerify(() => !keeper.isMade(2), 3000, "closed: let go")
+        }
+
         function test_a_page_s_own_reason_keeps_it() {
             root.page = 2
             keeper.make(2)

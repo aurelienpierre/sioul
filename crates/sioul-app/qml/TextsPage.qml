@@ -106,6 +106,16 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
+    // Let go after a while unseen (PageKeeper.qml): made again on the conversation that was open;
+    // words being written keep it (PageKeeper.qml's `typed`; what is attached goes as the page
+    // hides, `onVisibleChanged`).
+    function keptState() {
+        return page.openId !== "" ? { open: page.openId } : null
+    }
+    function restoreState(state) {
+        if (state && state.open)
+            page.select(state.open, "")
+    }
     // What each text of the conversation open is tied to (`ask("text-ties")`): {address: [{uri, kind, title, …}]}.
     property var ties: ({})
     // The addresses last asked for, the key their answer comes back with.

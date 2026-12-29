@@ -39,6 +39,17 @@ Item {
     property bool uncountedOnly: false
     // The archived, unfolded under the full view.
     property bool archivedShown: false
+    // Let go after a while unseen (PageKeeper.qml): made again at the tab it showed.
+    function keptState() {
+        return { tab: page.tab, archived: page.archivedShown, uncounted: page.uncountedOnly }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        page.tab = state.tab || "now"
+        page.archivedShown = state.archived === true
+        page.uncountedOnly = state.uncounted === true
+    }
     // A narrow screen (a phone): a supply's numbers under its name.
     readonly property bool narrow: page.width < 560
     // The supplies of the tab shown, by category.
@@ -98,6 +109,8 @@ Item {
     // says (its block offers a lot of it); else a new product's card, filled with its EAN, its
     // count, a link or a text (`newFromCode`). `lookUp`: the person asked to look it up too.
     property var codeAsked: ({})
+    // Let go after a while unseen (PageKeeper.qml): never while a code read waits for its answer.
+    readonly property bool keepMade: Object.keys(page.codeAsked).length > 0
     property int codes: 0
     function fromCode(codes, lookUp) {
         page.codes += 1
