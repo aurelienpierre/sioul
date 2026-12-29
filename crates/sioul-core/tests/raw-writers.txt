@@ -846,6 +846,8 @@ sioul-core/src/timelog.rs	update_in	1	write_atomically(&path, &toml::to_string(&
 sioul-core/src/timelog.rs	remove_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	crate::files::remove_file(&path)
+# sioul-core/src/timelog.rs: a session file that does not read set aside under another name, its bytes kept (time sessions): no item.
+sioul-core/src/timelog.rs	set_aside_unread_in	1	crate::files::rename(&path, &aside)
 
 # sioul-core/src/turns.rs: the record of the turns of tasks that came back (turns/<year>.toml in Sioul's data, the sharing's part time), one line a turn: no calendar's item.
 sioul-core/src/turns.rs	record_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)

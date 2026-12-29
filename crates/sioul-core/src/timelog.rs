@@ -467,9 +467,37 @@ pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
     let text = match crate::files::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("the time running could not be read, and is kept as it is: {}: {e}", path.display())),
+        Err(e) => {
+            eprintln!("sioul: the time running: {}: {e}", path.display());
+            return Err(UNREAD.into());
+        }
     };
-    toml::from_str(&text).map(Some).map_err(|e| format!("the time running does not read, and is kept as it is: {}: {e}", path.display()))
+    toml::from_str(&text).map(Some).map_err(|e| {
+        eprintln!("sioul: the time running: {}: {e}", path.display());
+        UNREAD.to_string()
+    })
+}
+
+/// What a Start over a session that does not read says, in plain words (the
+/// file and the reader's own error go to the log): nothing is written over
+/// it, and Stop sets it aside, its file kept (`set_aside_unread_in`).
+pub const UNREAD: &str = "The timer running could not be read: nothing was written over it. Stop the timer to set it aside (its file is kept), then start again.";
+
+/// A session file that does not read set aside under another name in the
+/// same folder (`running.unread-<now>.toml`), its bytes kept whole, so that
+/// a Start goes through and nothing of it is lost: by Stop, and by the
+/// window's Start, which says so. The name it took; None when the file reads
+/// or there is none.
+pub fn set_aside_unread_in(dir: &Path, now: i64) -> Result<Option<PathBuf>, String> {
+    let path = running_path(dir);
+    crate::filelock::with_lock(&path, || {
+        if running_read_in(dir).is_ok() {
+            return Ok(None);
+        }
+        let aside = dir.join(format!("running.unread-{now}.toml"));
+        crate::files::rename(&path, &aside).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Some(aside))
+    })
 }
 
 /// `running_read_in`, in Sioul's own folders.
@@ -537,6 +565,11 @@ pub fn finish_said_in(dir: &Path, now: i64, done: bool, note: &str, did: &str) -
 /// on, recorded nowhere, and the next Start or Stop records it once, never
 /// twice (review N1, 15 December 2026).
 fn finish_noted_with(dir: &Path, now: i64, done: bool, note: &str, did: &str, forget: impl FnOnce(&Path) -> Result<(), String>) -> Result<Option<Session>, String> {
+    // A session file that does not read: set aside, its bytes kept, so that the next Start goes through.
+    if running_read_in(dir).is_err() {
+        set_aside_unread_in(dir, now)?;
+        return Ok(None);
+    }
     let Some(running) = running_in(dir) else { return Ok(None) };
     let mut session = running.finished(now, done);
     session.note = note.to_string();
@@ -594,6 +627,11 @@ pub fn stop_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str) -> 
 /// `stop_in`, with what was done in this round (`did`, « Ce qui a été
 /// fait »), kept apart from `note`, the line to start from next time.
 pub fn stop_said_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str, did: &str) -> Result<Option<Session>, String> {
+    // A session file that does not read: set aside, its bytes kept, so that the next Start goes through.
+    if running_read_in(dir).is_err() {
+        set_aside_unread_in(dir, now)?;
+        return Ok(None);
+    }
     let Some(running) = running_in(dir) else { return Ok(None) };
     let left = if note.trim().is_empty() { crate::stopped::Stopped::load(stopped).filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text).unwrap_or_default() } else { note.trim().to_string() };
     finish_noted_with(dir, now, done, &left, did, |dir| keep_running_in(dir, None))
@@ -856,14 +894,26 @@ mod tests {
         assert_eq!(running_in(&dir), None, "shown as none");
         let second = Running { task: "b".into(), start: start + 600, planned: 15, ..Running::default() };
         let refused = start_in(&dir, &stopped, &second, start + 600).unwrap_err();
-        assert!(refused.contains("running.toml"), "the file named: {refused}");
+        assert_eq!(refused, UNREAD, "plain words, no path nor the reader's error");
+        assert!(!refused.contains("running.toml") && !refused.contains("expected"));
         assert_eq!(std::fs::read_to_string(running_path(&dir)).unwrap(), broken, "the file unchanged");
         let session = Session { task: "c".into(), start, minutes: 5, ..Session::default() };
         assert!(unstop_in(&dir, &session, &Running { task: "c".into(), start, ..Running::default() }).is_err());
         assert_eq!(std::fs::read_to_string(running_path(&dir)).unwrap(), broken, "the file unchanged by an Undo");
-        std::fs::remove_file(running_path(&dir)).unwrap();
-        assert_eq!(start_in(&dir, &stopped, &second, start + 600), Ok(None), "no file: started");
-        assert_eq!(running_in(&dir), Some(second));
+        // Stop sets it aside under another name, its bytes kept; the Start then goes through.
+        assert_eq!(stop_in(&dir, &stopped, start + 700, false, ""), Ok(None), "nothing recorded");
+        assert!(!running_path(&dir).exists(), "out of the way");
+        let aside = dir.join(format!("running.unread-{}.toml", start + 700));
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), broken, "its bytes kept whole");
+        assert!(sessions_in(&dir).is_empty(), "never read as a month of sessions");
+        assert_eq!(set_aside_unread_in(&dir, start + 800), Ok(None), "nothing left to set aside");
+        assert_eq!(start_in(&dir, &stopped, &second, start + 900), Ok(None), "started");
+        assert_eq!(running_in(&dir), Some(second.clone()));
+        assert_eq!(set_aside_unread_in(&dir, start + 950), Ok(None), "a session that reads is never set aside");
+        // The window's Start sets it aside itself (its act), then starts.
+        std::fs::write(running_path(&dir), broken).unwrap();
+        assert_eq!(set_aside_unread_in(&dir, start + 1000), Ok(Some(dir.join(format!("running.unread-{}.toml", start + 1000)))));
+        assert_eq!(running_read_in(&dir), Ok(None));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

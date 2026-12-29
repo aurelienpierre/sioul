@@ -4846,6 +4846,17 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     // (review B10): while it runs, you are busy (`busy::timer`).
     let busy = sioul_core::availability::busy_for_timer(&loaded(shared).tasks, uid);
     let running = Running { task: uid.to_string(), start: now, planned: u32::try_from(minutes.max(0)).unwrap_or(25), busy, ..Running::default() };
+    // A session file that does not read (half written, a newer Sioul's): set aside by this press, its
+    // bytes kept beside it, and said; the Start then goes through, never written over it.
+    let set_aside = match timelog::set_aside_unread_in(&timelog::folder(), now) {
+        Ok(aside) => aside.is_some(),
+        Err(e) => {
+            eprintln!("sioul: the time running: {e}");
+            let line = say("focus-not-started", &[("why", tr().text("focus-unread-kept", None))]);
+            tell(qt, shared, line.clone());
+            return line;
+        }
+    };
     // A task in the background comes back in hand, its stretch there kept, with the minutes asked now.
     let started = if sioul_core::background::read().held.contains_key(uid) {
         sioul_core::background::bring_back_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), uid, now, busy).and_then(|_| timelog::change_running(|r| r.planned = running.planned).map(drop))
@@ -4858,6 +4869,9 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
         return line;
     }
     focus_said(qt, shared);
+    if set_aside {
+        tell(qt, shared, tr().text("focus-unread-set-aside", None));
+    }
     // A busy task is busy while its timer runs: the phone's calls' table again.
     crate::calls::timer_changed(&shared.hours);
     // Started, a task to do goes among those started by the rules' preset (B.16 `timer-marks-started`,
@@ -8260,6 +8274,10 @@ mod tests {
         }
         let start = body("pub(crate) fn focus_start(");
         assert!(start.contains("-> String") && start.contains("return line;"), "a start that fails returns why");
+        // A session file that does not read: set aside by this press, its bytes kept, before the start, and said.
+        let aside = start.find("timelog::set_aside_unread_in(&timelog::folder(), now)").expect("set aside first");
+        assert!(aside < start.find("timelog::start(&running, now)").unwrap() && aside < start.find("bring_back_in(").unwrap(), "before anything starts");
+        assert!(start.contains("tell(qt, shared, tr().text(\"focus-unread-set-aside\", None));"), "said in plain words");
         // TODO 15w: the status follows the start through the rules' preset alone, its pass run at once.
         assert!(!start.contains("set_status") && !start.contains("Status::InProcess"), "no status written in code");
         assert!(start.contains("crate::arrivals::items_tick(&qt_rules, &shared_rules)"), "the rules' pass at once");
