@@ -5219,6 +5219,8 @@ fn problem_said(problem: DayProblem, action: &str) -> String {
         DayProblem::Unknown => say("setting-unknown-key", &[("key", action.to_string())]),
         DayProblem::NoMeal => tr().text("meal-now-no-meals", None),
         DayProblem::NotEating => tr().text("meal-now-none", None),
+        DayProblem::NightTooLong => tr().text("need-night-too-long", None),
+        DayProblem::NightTakenOut => tr().text("need-night-taken-out", None),
     }
 }
 

@@ -1006,7 +1006,16 @@ pub enum DayProblem {
     NoMeal,
     /// "I've finished" with no meal going on.
     NotEating,
+    /// A night's waking that would make it last longer than `NIGHT_MOST`
+    /// from its bedtime (20:15 typed for 08:15): its quiet would hold all day.
+    NightTooLong,
+    /// A waking set on a night taken out that day: it would never ring.
+    NightTakenOut,
 }
+
+/// The longest a night may last from its bedtime to a waking set for it
+/// alone (`DayEdit` "wake"): sixteen hours (seconds).
+pub const NIGHT_MOST: i64 = 16 * 3600;
 
 /// How early the night's and a nap's own notice comes when sleep turns
 /// do-not-disturb on at the same minute (`[dnd] sleep`): a minute, so that
@@ -1884,12 +1893,20 @@ impl Needs {
             // falls before the bedtime is the next morning's, as the night's times read it; one
             // already past (the night going on) is refused, as a night over is.
             "wake" if night => {
+                // A night taken out that day never rings: put back first.
+                if days.get(date, key).is_some_and(|b| b.off) {
+                    return Err(DayProblem::NightTakenOut);
+                }
                 let wake = time_of(&edit.to).ok_or(DayProblem::Times)?;
                 let mut changed = days.clone();
                 changed.change(date, key, |b| b.wake = hh_mm(wake));
                 let woken = self.night_times(date, &zone, &changed).ok_or(DayProblem::Times)?;
                 if woken.end <= stamp {
                     return Err(DayProblem::Times);
+                }
+                // More than sixteen hours after bedtime (an evening's time for a morning's): its quiet would hold all day.
+                if woken.end - woken.at > NIGHT_MOST {
+                    return Err(DayProblem::NightTooLong);
                 }
                 let usual = self.usual_alarm(date, key, &zone, &changed);
                 changed.change(date, key, |b| {
@@ -3387,6 +3404,14 @@ mod tests {
         assert_eq!(needs.change_day(&mut days, wednesday, &wake("25:00"), &evening, &[]), Err(DayProblem::Times));
         let morning: Zoned = "2026-10-08T07:30[Europe/Paris]".parse().unwrap();
         assert_eq!(needs.change_day(&mut days, wednesday, &wake("07:00"), &morning, &[]), Err(DayProblem::Times));
+        // An evening's time typed for a morning's: more than sixteen hours after bedtime, its quiet all day.
+        assert_eq!(needs.change_day(&mut days, wednesday, &wake("20:15"), &evening, &[]), Err(DayProblem::NightTooLong));
+        // A night taken out that day: it would never ring.
+        let mut taken_out = days.clone();
+        needs.change_day(&mut taken_out, friday, &DayEdit { action: "off".into(), key: "sleep".into(), ..DayEdit::default() }, &evening, &[]).unwrap();
+        let out = taken_out.clone();
+        assert_eq!(needs.change_day(&mut taken_out, friday, &wake("09:30"), &evening, &[]), Err(DayProblem::NightTakenOut));
+        assert_eq!(taken_out, out);
         assert_eq!(days, before);
         // While the night goes on, a later waking still moves it (after midnight: the night begun the evening before).
         needs.change_day(&mut days, wednesday, &wake("09:00"), &morning, &[]).unwrap();
