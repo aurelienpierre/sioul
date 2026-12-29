@@ -123,13 +123,16 @@ pub enum Other {
 /// `looked`: the words of labels that name nothing, and what PayPal and
 /// Stripe write for money moved to or from a bank (`words::AccountWords`).
 pub fn place(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words) -> Vec<Placed> {
-    place_with(ledger, bank, looked, &|_, _, _| false)
+    place_with(ledger, bank, looked, &|_, _, _| false, &|_, _| false)
 }
 
 /// The same, never taking a movement for the same payment as what `apart`
 /// says it is not (an account's id, the movement's id, the line or the
-/// occurrence): the person's "Not the same" (`movements::Apart`).
-pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, apart: &dyn Fn(&str, &str, Other) -> bool) -> Vec<Placed> {
+/// occurrence): the person's "Not the same" (`movements::Apart`). A line the
+/// person left out (`left_out`, by the account's id and the movement's id:
+/// `movements::Store::gone`) carries no payout: what a processor's messages
+/// told counts only by the lines kept (review R103e-7).
+pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, apart: &dyn Fn(&str, &str, Other) -> bool, left_out: &dyn Fn(&str, &str) -> bool) -> Vec<Placed> {
     let mut movements: Vec<(&BankAccount, &Movement)> = bank.movements.iter().filter_map(|m| account_of(ledger, &m.account).map(|a| (a, m))).collect();
     movements.sort_by(|a, b| (a.1.date, &a.1.id).cmp(&(b.1.date, &b.1.id)));
     // A movement read under two names of one account (an export first read
@@ -149,7 +152,7 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
     // payment each, oldest first): a bank's credit naming the processor outside its exports' days
     // is its payout when they carry it (step 3; review of the money R-MONEY-1). Each used once.
     let mut told: BTreeMap<&str, Vec<(Date, Money, bool)>> = BTreeMap::new();
-    for (account, m) in movements.iter().filter(|(_, m)| !bank.covers(m) && !m.amount.is_negative()) {
+    for (account, m) in movements.iter().filter(|(account, m)| !bank.covers(m) && !m.amount.is_negative() && !left_out(&account.id, &m.id)) {
         told.entry(account.id.as_str()).or_default().push((m.date, m.amount, false));
     }
     let mut known_taken = vec![false; ledger.lines.len()];

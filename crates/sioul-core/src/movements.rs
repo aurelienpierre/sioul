@@ -1516,8 +1516,11 @@ pub fn derive_with_gone(input: &Input, from: Date, to: Date, today: Date) -> (Ve
     bank.movements.extend(holds.iter().map(|h| bank::Movement { account: h.account.clone(), date: h.date, amount: h.amount, label: h.label.clone(), id: h.id.clone() }));
     let is_hold = |account: &str, id: &str| holds.iter().any(|h| h.id == id && accounts::account_of(ledger, &h.account).is_some_and(|a| a.id == account));
     let key_of = |account: &str, id: &str| if is_hold(account, id) { hold_key(account, id) } else { bank_key(account, id) };
-    // Everything "not the same" for `place`: the matching alone tells the same payment.
-    let placed = accounts::place_with(ledger, &bank, input.words, &|_, _, _| true);
+    // Everything "not the same" for `place`: the matching alone tells the same payment. A line
+    // you left out carries no payout of a processor's (review R103e-7): it counts nowhere, and
+    // the bank's credit it would have carried is income again.
+    let left_out = |account: &str, id: &str| !store.gone.is_empty() && store.gone.iter().any(|g| g.movement == key_of(account, id));
+    let placed = accounts::place_with(ledger, &bank, input.words, &|_, _, _| true, &left_out);
     // The name a correction taught for a payee's bank name (`[[name]]`).
     let taught = |label: &str| {
         if store.names.is_empty() {

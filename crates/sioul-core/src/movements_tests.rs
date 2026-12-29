@@ -214,6 +214,13 @@ fn a_processor_s_payout_to_the_bank_is_not_counted_again() {
     assert_eq!(one(&all, "bank:paypal/7AB12345CD6789012").place, Place::Budget("work".into()), "the payment, counted once");
     assert_ne!(one(&all, "bank:main/B2").way, Way::Between, "its message used already: income, never a transfer on the name alone");
     assert_ne!(one(&all, "bank:main/B3").way, Way::Between, "€50 out of €100 paid: no service's fees");
+    // The message's line left out (a wrong guess, a payment sent back): it carries no payout,
+    // and the bank's credit is income again, counted once (review R103e-7).
+    let store = Store { gone: vec![Gone { movement: "bank:paypal/7AB12345CD6789012".into(), why: String::new(), at: None }], ..Store::default() };
+    let all = derived(&ledger, &bank, &[], &[], &store, "2026-11-01", "2026-11-30", "2026-11-25");
+    assert!(!all.iter().any(|m| m.has("bank:paypal/7AB12345CD6789012")), "left out");
+    let credit = one(&all, "bank:main/B1");
+    assert!(credit.way != Way::Between && credit.place == Place::Budget("work".into()), "income again: {credit:#?}");
 }
 
 /// A processor's message of days its export covers already is never
