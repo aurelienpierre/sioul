@@ -11,11 +11,11 @@ Some things are worth doing for themselves: playing an instrument, a walk, drawi
 In **Settings ▸ Hours**, under your working hours and your admin hours, **Time for you** lists the times you keep. **Keep a time** opens a card:
 
 - **From** and **To**: hours on the clock. A time may pass midnight.
-- **Its days**: the weekdays it comes on, every day at first.
+- Its days: a button for each weekday it comes on, every day at first.
 - **What for, if you want to say**: a few words of your own, such as "Music, a walk, nothing in particular". None is needed.
 - **A word before, about the work** (on): a quarter of an hour before, while work or admin is what now is for, Sioul says "No new big task". It says nothing of what the time is for.
 - **A quiet word when it opens** (off): one quiet notice, "Time for you.", at its start.
-- **Its words open** (none): a note, a project or a task, chosen among what Sioul keeps, which its words then open.
+- **Its words open** (nothing): a note, a project or a task, chosen among what Sioul keeps, which its words then open.
 
 Set it wide: the time is kept, and when you begin is yours. Sioul never proposes one, and a new Sioul has none.
 
@@ -31,8 +31,8 @@ Set it wide: the time is kept, and when you begin is yours. Sioul never proposes
 
 It holds as a meal holds. Nothing is refused, and nothing is recorded.
 
-- **Work an hour more** (and half an hour, two, four, until tonight) stops where a time for you begins, and its menu says so: "Work until 18:00, then time for you". If it runs past it, work comes back after it. During it, they are not offered.
-- **Work now** is the one press that goes over it, until it ends: during one it reads "Work now, over this time for you". **Back to the plan**, on its lit line in the card **Now**, ends it.
+- **I'm working** for an hour, two hours or until tonight, in the card **Now**, stops where a time for you begins. If it runs past it, work comes back after it. During it, these lengths are not offered.
+- **I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads "I'm working, over this time for you". **Back to the usual hours**, in the first row of the card **Now**, ends it.
 - **Free time** never moves the end of your work day into a time for you ([Pauses](pauses.md#the-end-of-the-work-day)).
 
 ## One day differs {#one-day-differs}
@@ -45,7 +45,7 @@ Where you type an event's hours, one line says it once when they fall in a time 
 
 ## An appointment that counts as time for you {#an-appointment-that-counts}
 
-A guided meditation at a set time, a lesson you enjoy: in the event's form, **Counts as time for you**. It stays an appointment in every way: in your agenda, with its reminders and its guests, and its server is told nothing new. While it lasts, it is kept as time for you: work and admin wait, Work an hour more stops before it and says so, the plan lays nothing in it, and what reaches you is what reaches you in Time for you. It counts in your day as time for you, and it never moves the times you set.
+A guided meditation at a set time, a lesson you enjoy: in the event's form, **Counts as time for you**. It stays an appointment in every way: in your agenda, with its reminders and its guests, and its server is told nothing new. While it lasts, it is kept as time for you: work and admin wait, **I'm working** for an hour, two hours or until tonight stops before it, the plan lays nothing in it, and what reaches you is what reaches you in Time for you. It counts in your day as time for you, and it never moves the times you set.
 
 The mark is a field of its own, never a word or a category you type. Sioul writes it into your own event as a line of its own (`X-SIOUL-FOR-YOU`), which other apps keep. A meeting with others is never written: there the mark stays in your own file on your devices.
 

@@ -40,8 +40,8 @@ msgstr "**De** et **À** : des heures sur l’horloge. Un moment peut passer m
 
 #. item
 #: docs/guide/time-for-you.md:14
-msgid "**Its days**: the weekdays it comes on, every day at first."
-msgstr "**Ses jours** : les jours de la semaine où il vient, chaque jour au départ."
+msgid "Its days: a button for each weekday it comes on, every day at first."
+msgstr "Ses jours : un bouton pour chaque jour de la semaine où il vient, chaque jour au départ."
 
 #. item
 #: docs/guide/time-for-you.md:15
@@ -60,7 +60,7 @@ msgstr "**Un mot discret quand il commence** (désactivé) : un seul avis disc
 
 #. item
 #: docs/guide/time-for-you.md:18
-msgid "**Its words open** (none): a note, a project or a task, chosen among what Sioul keeps, which its words then open."
+msgid "**Its words open** (nothing): a note, a project or a task, chosen among what Sioul keeps, which its words then open."
 msgstr "**Ses mots ouvrent** (rien) : une note, un projet ou une tâche, choisi parmi ce que Sioul garde, que ses mots ouvrent alors."
 
 #. paragraph
@@ -110,13 +110,13 @@ msgstr "Il tient comme tient un repas. Rien n’est refusé, et rien n’est enr
 
 #. item
 #: docs/guide/time-for-you.md:34
-msgid "**Work an hour more** (and half an hour, two, four, until tonight) stops where a time for you begins, and its menu says so: \"Work until 18:00, then time for you\". If it runs past it, work comes back after it. During it, they are not offered."
-msgstr "**Travailler encore une heure** (et une demi-heure, deux, quatre, jusqu’à ce soir) s’arrête là où commence un moment pour vous, et son menu le dit : « Travailler jusqu’à 18:00, puis du temps pour vous ». S’il va au-delà, le travail revient après lui. Pendant ce moment, ils ne sont pas proposés."
+msgid "**I'm working** for an hour, two hours or until tonight, in the card **Now**, stops where a time for you begins. If it runs past it, work comes back after it. During it, these lengths are not offered."
+msgstr "**Je travaille** pendant une heure, deux heures ou jusqu’à ce soir, dans la carte **Maintenant**, s’arrête là où commence un moment pour vous. S’il va au-delà, le travail revient après lui. Pendant ce moment, ces durées ne sont pas proposées."
 
 #. item
 #: docs/guide/time-for-you.md:35
-msgid "**Work now** is the one press that goes over it, until it ends: during one it reads \"Work now, over this time for you\". **Back to the plan**, on its lit line in the card **Now**, ends it."
-msgstr "**Travailler maintenant** est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Travailler maintenant, sur ce temps pour vous ». **Reprendre le plan**, sur sa ligne allumée dans la carte **Maintenant**, y met fin."
+msgid "**I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads \"I'm working, over this time for you\". **Back to the usual hours**, in the first row of the card **Now**, ends it."
+msgstr "**Je travaille** jusqu’à la fin de ce moment est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Je travaille, sur ce temps pour vous ». **Revenir aux heures habituelles**, dans la première rangée de la carte **Maintenant**, y met fin."
 
 #. item
 #: docs/guide/time-for-you.md:36
@@ -150,8 +150,8 @@ msgstr "Un rendez-vous qui compte comme du temps pour vous"
 
 #. paragraph
 #: docs/guide/time-for-you.md:48
-msgid "A guided meditation at a set time, a lesson you enjoy: in the event's form, **Counts as time for you**. It stays an appointment in every way: in your agenda, with its reminders and its guests, and its server is told nothing new. While it lasts, it is kept as time for you: work and admin wait, Work an hour more stops before it and says so, the plan lays nothing in it, and what reaches you is what reaches you in Time for you. It counts in your day as time for you, and it never moves the times you set."
-msgstr "Une méditation guidée à heure fixe, un cours qui vous plaît : dans le formulaire de l’événement, **Compte comme du temps pour vous**. Il reste un rendez-vous en tout : dans votre agenda, avec ses rappels et ses invités, et son serveur n’apprend rien de nouveau. Pendant qu’il dure, il est gardé comme du temps pour vous : le travail et les démarches attendent, Travailler encore une heure s’arrête avant lui et le dit, le plan n’y met rien, et ce qui vous joint est ce qui vous joint pendant Du temps pour vous. Il compte dans votre journée comme du temps pour vous, et il ne déplace jamais les moments que vous avez réglés."
+msgid "A guided meditation at a set time, a lesson you enjoy: in the event's form, **Counts as time for you**. It stays an appointment in every way: in your agenda, with its reminders and its guests, and its server is told nothing new. While it lasts, it is kept as time for you: work and admin wait, **I'm working** for an hour, two hours or until tonight stops before it, the plan lays nothing in it, and what reaches you is what reaches you in Time for you. It counts in your day as time for you, and it never moves the times you set."
+msgstr "Une méditation guidée à heure fixe, un cours qui vous plaît : dans le formulaire de l’événement, **Compte comme du temps pour vous**. Il reste un rendez-vous en tout : dans votre agenda, avec ses rappels et ses invités, et son serveur n’apprend rien de nouveau. Pendant qu’il dure, il est gardé comme du temps pour vous : le travail et les démarches attendent, **Je travaille** pendant une heure, deux heures ou jusqu’à ce soir s’arrête avant lui, le plan n’y met rien, et ce qui vous joint est ce qui vous joint pendant Du temps pour vous. Il compte dans votre journée comme du temps pour vous, et il ne déplace jamais les moments que vous avez réglés."
 
 #. paragraph
 #: docs/guide/time-for-you.md:50
