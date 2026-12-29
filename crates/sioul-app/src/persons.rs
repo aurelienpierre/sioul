@@ -152,6 +152,25 @@ pub(crate) fn made_said() {
     let _ = sioul_core::filelock::with_lock(&path, || crate::files::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }));
 }
 
+/// At start, off the window's thread: the copy of the last household
+/// removal's files that the former « Remove… » kept on this device for its
+/// Undo (`persons-removed.json` in the state folder) taken away, through the
+/// store's door; nothing reads it since « Delete » on a person's card took
+/// its place.
+pub(crate) fn at_start() {
+    let state = sioul_core::config::state_dir();
+    crate::spawn_named("persons", move || forget_removed_before(&state));
+}
+
+/// `at_start`'s work in the state folder `state`: whether a copy was taken away.
+fn forget_removed_before(state: &std::path::Path) -> bool {
+    let path = state.join(REMOVED_BEFORE);
+    crate::files::exists(&path) && crate::files::remove_file(&path).is_ok()
+}
+
+/// The former « Remove… »'s copy for its Undo, in the state folder (`at_start`).
+const REMOVED_BEFORE: &str = "persons-removed.json";
+
 /// "You" (« Vous »).
 pub(crate) fn you() -> String {
     tr().text("persons-you", None)
@@ -1193,6 +1212,20 @@ pub(crate) fn keeps_html(shown: &serde_json::Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The former « Remove… »'s copy left in the state folder goes at start;
+    /// none there, nothing is done.
+    #[test]
+    fn the_former_removal_s_copy_goes_at_start() {
+        sioul_core::config::stand_ins_only();
+        let state = sioul_core::config::state_dir().join(format!("removed-before-{}", std::process::id()));
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::write(state.join(REMOVED_BEFORE), "{}").unwrap();
+        assert!(forget_removed_before(&state));
+        assert!(!state.join(REMOVED_BEFORE).exists());
+        assert!(!forget_removed_before(&state), "gone: nothing to do");
+        let _ = std::fs::remove_dir_all(&state);
+    }
 
     /// The window's paths for persons, on this device's own files (stand-in
     /// folders, never the person's): a child and a parent saved from their

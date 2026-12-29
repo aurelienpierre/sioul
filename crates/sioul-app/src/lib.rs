@@ -1368,6 +1368,8 @@ fn after_store() {
     // What a Sioul stopped while it copied a file chosen in a dialog left in
     // the cache (docs/android.md, "Files chosen in a dialog"): no dialog is open yet.
     chosen::at_start();
+    // The former « Remove… »'s copy of the household's files, left on a device that once removed someone.
+    persons::at_start();
     // Copies beside drafts that hold an encrypted message's text in clear
     // (until 19 October 2026) encrypted again, off the window's start; after
     // the environment is set, which that thread reads (review of 19 October
