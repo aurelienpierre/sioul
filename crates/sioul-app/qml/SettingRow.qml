@@ -1629,8 +1629,8 @@ ColumnLayout {
                     // so are the senders whose pictures load, added from a message they signed (review S8).
                     visible: field.setting.key !== "neutral" && field.setting.key !== "mail.images_from"
                     Layout.fillWidth: true
-                    // The four lists take numbers too; the senders you let in, addresses only.
-                    placeholderText: field.sioul.text(field.setting.kind === "words" ? "set-words-add" : field.setting.key === "known" ? "set-senders-add" : "set-senders-add-number")
+                    // The four lists take numbers too; the senders you let in, addresses only. The gathered notices' times are times.
+                    placeholderText: field.sioul.text(field.setting.key === "reminders.gathered" ? "set-times-add" : field.setting.kind === "words" ? "set-words-add" : field.setting.key === "known" ? "set-senders-add" : "set-senders-add-number")
                     onAccepted: {
                         if (text.trim() === "")
                             return

@@ -4630,6 +4630,7 @@ hostile-someone = Someone
 hostile-someone-at = Someone at { $domain }
 hostile-subject = A message set aside as hostile
 set-words-add = Add a word
+set-times-add = Add a time, as 18:00
 set-routes = This project's routes
 set-routes-help = Mail goes to this project when one route matches: every line filled in a route must match. Several words or domains on a line: any one of them. A reply in the conversation of a message of the project goes with it.
 set-route = Route
@@ -7761,7 +7762,7 @@ porch-rests = After the pause, the Porch opens { $when }. Meanwhile, what comes 
 # Settings ▸ Pauses: set up on a calm day (P1).
 settings-tab-pauses = Pauses
 set-free-time-group = Free time
-set-free-nothing = Nothing at all
+set-free-nothing = Nothing at all in free time
 set-free-nothing-help = In free time, not even your safe senders reach you. Your Always through people, doses and the codes you asked for still come.
 set-free-moves = The end of work moves
 set-free-moves-help = Free time taken in working hours moves today's end of work later by as much, never past an hour before winding down, your latest end or the evening's time for you. Off, work keeps its usual end, and what no longer fits goes to later days.

@@ -4658,6 +4658,7 @@ hostile-someone = Quelqu’un
 hostile-someone-at = Quelqu’un chez { $domain }
 hostile-subject = Un courriel mis de côté comme hostile
 set-words-add = Ajouter un mot
+set-times-add = Ajouter une heure, comme 18:00
 set-routes = Les règles de ce projet
 set-routes-help = Les courriels vont dans ce projet quand une règle correspond : chaque ligne remplie d’une règle doit correspondre. Plusieurs mots ou domaines sur une ligne : l’un d’eux suffit. Une réponse dans la conversation d’un courriel du projet le suit.
 set-route = Règle
@@ -7789,7 +7790,7 @@ porch-rests = Après la pause, le Porche ouvre { $when }. D’ici là, ce qui ar
 # Paramètres ▸ Pauses : préparé un jour calme (P1).
 settings-tab-pauses = Pauses
 set-free-time-group = Temps libre
-set-free-nothing = Rien du tout
+set-free-nothing = Rien du tout en temps libre
 set-free-nothing-help = En temps libre, même vos expéditeurs sûrs ne vous joignent pas. Les personnes qui passent toujours, les rappels de médicaments et les codes demandés viennent toujours.
 set-free-moves = La fin du travail se décale
 set-free-moves-help = Le temps libre pris sur les heures de travail repousse d’autant la fin du travail du jour, jamais au-delà d’une heure avant de vous préparer à dormir, de votre fin au plus tard ou du temps pour vous du soir. Désactivé, le travail garde sa fin habituelle, et ce qui n’y tient plus va aux jours suivants.
