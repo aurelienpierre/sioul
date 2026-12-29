@@ -3384,6 +3384,25 @@ pub mod qobject {
         #[qinvokable]
         fn site_open(self: &Sioul, id: &QString, look: &QString) -> QString;
 
+        /// A site whose view is refused, asked once from Sioul's own network
+        /// door, on a thread of its own (`sites::check_off`); the answer comes
+        /// in `site_checked`.
+        #[qinvokable]
+        fn site_check(self: &Sioul, id: &QString);
+
+        /// The sites kept in the browser on this device, read on a thread of
+        /// its own; `engine`, the sites' web engine, those kept with another
+        /// dropped ("" while it is not known: `sites::outside_off`). The
+        /// answer comes in `sites_outside_said`.
+        #[qinvokable]
+        fn sites_outside(self: &Sioul, engine: &QString);
+
+        /// A site kept in the browser on this device with `engine`, or taken
+        /// back into Sioul ("" for `engine`), written on a thread of its own
+        /// (`sites::set_outside_off`); the answer comes in `sites_outside_said`.
+        #[qinvokable]
+        fn set_site_outside(self: &Sioul, id: &QString, engine: &QString);
+
         /// Whether this build carries Sioul's own Google key: then no key of your own is needed.
         #[qinvokable]
         fn google_built_in(self: &Sioul) -> bool;
@@ -4602,6 +4621,17 @@ pub mod qobject {
         /// A site notified something, or was seen.
         #[qsignal]
         fn sites_changed(self: Pin<&mut Sioul>);
+
+        /// A site checked from Sioul's own network door (`site_check`): its id,
+        /// and JSON {status, service, update}, or {problem: true} for a site not
+        /// reached (`sites::checked_answer`).
+        #[qsignal]
+        fn site_checked(self: Pin<&mut Sioul>, id: QString, answer: QString);
+
+        /// The sites kept in the browser on this device (`sites_outside`,
+        /// `set_site_outside`): JSON {kept: {id: engine}, problem}.
+        #[qsignal]
+        fn sites_outside_said(self: Pin<&mut Sioul>, said: QString);
 
         /// A large vault's search, done off the window's thread: its ticket and its answer (`bitwarden_search`).
         #[qsignal]
@@ -11961,6 +11991,18 @@ impl qobject::Sioul {
 
     fn site_open(&self, id: &QString, look: &QString) -> QString {
         QString::from(&crate::siteview::open(&id.to_string(), &look.to_string()))
+    }
+
+    fn site_check(&self, id: &QString) {
+        crate::sites::check_off(&self.qt_thread(), id.to_string());
+    }
+
+    fn sites_outside(&self, engine: &QString) {
+        crate::sites::outside_off(&self.qt_thread(), engine.to_string());
+    }
+
+    fn set_site_outside(&self, id: &QString, engine: &QString) {
+        crate::sites::set_outside_off(&self.qt_thread(), id.to_string(), engine.to_string());
     }
 
     fn app_password_for(&self, host: &QString) -> QString {

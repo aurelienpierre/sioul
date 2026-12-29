@@ -333,7 +333,7 @@ fn main() {
         "qml/PasswordField.qml",
         "qml/SecurityKeyBand.qml",
         "qml/SioulMenu.qml",
-        "qml/SitePopup.qml", "qml/PresetPlaceMenu.qml", "qml/PresetGroupMenu.qml", "qml/BankAccountDialog.qml", "qml/BankRulesDialog.qml", "qml/ReserveDialog.qml",
+        "qml/SitePopup.qml", "qml/SiteRefusal.qml", "qml/PresetPlaceMenu.qml", "qml/PresetGroupMenu.qml", "qml/BankAccountDialog.qml", "qml/BankRulesDialog.qml", "qml/ReserveDialog.qml",
         // The Sites page's list and menu: a computer's page and Android's alike (a site's fields on its side card).
         "qml/SitesList.qml",
         "qml/SiteRow.qml",
@@ -441,7 +441,7 @@ fn main() {
     // A phone has one window, the main one (docs/android.md, "One window"; tst_onewindow.qml): a draft,
     // the focus session and a routine played show in it (Compose.qml, FocusPanel.qml, RoutinePanel.qml),
     // never in the windows a computer gives them.
-    let desktop_only = ["qml/ComposeWindow.qml", "qml/FocusWindow.qml", "qml/RoutinePlayer.qml", "qml/SitesPage.qml", "qml/SitesWeb.qml", "qml/SiteDownloads.qml", "qml/SitePopup.qml", "qml/WebAuthDialog.qml", "qml/PdfView.qml", "qml/SignInWindow.qml", "qml/SignInSite.qml", "qml/ColourEffect.qml", "qml/StoreGateWindow.qml", "qml/BookmarksPage.qml", "qml/BookmarkView.qml"];
+    let desktop_only = ["qml/ComposeWindow.qml", "qml/FocusWindow.qml", "qml/RoutinePlayer.qml", "qml/SitesPage.qml", "qml/SitesWeb.qml", "qml/SiteDownloads.qml", "qml/SitePopup.qml", "qml/SiteRefusal.qml", "qml/WebAuthDialog.qml", "qml/PdfView.qml", "qml/SignInWindow.qml", "qml/SignInSite.qml", "qml/ColourEffect.qml", "qml/StoreGateWindow.qml", "qml/BookmarksPage.qml", "qml/BookmarkView.qml"];
     // The system tray (qml-desktop/Tray.qml), on desktops only, in a folder of its own: the
     // phone's build reads qml/ for the modules to carry (android/CMakeLists.txt,
     // QT_QML_ROOT_PATH), and Qt.labs.platform would bring Qt Widgets along.

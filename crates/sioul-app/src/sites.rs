@@ -1341,9 +1341,171 @@ pub(crate) fn bitwarden_lock(shared: &Shared) {
     }
 }
 
+// ---------------------------------------------------------------- A site that refuses the view
+
+/// A site whose view is refused (docs/sites.md, "A site that refuses the
+/// view"), asked once from Sioul's own network door (`sioul_sync::sitecheck`),
+/// on a thread of its own: its address read there, never on the window's.
+/// The page is told by `site_checked(id, answer)` (`checked_answer`).
+pub(crate) fn check_off(qt: &QtThread, id: String) {
+    let qt = qt.clone();
+    crate::spawn_named("site-check", move || {
+        let url = sites::sites(&load_config()).into_iter().find(|s| s.id == id).map(|s| s.url).unwrap_or_default();
+        let update = engine_update(std::env::consts::OS, std::env::var_os("FLATPAK_ID").is_some(), std::env::var_os("APPIMAGE").is_some());
+        let answer = checked_answer(&sioul_sync::sitecheck::check(&url), update);
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().site_checked(cxx_qt_lib::QString::from(&id), cxx_qt_lib::QString::from(&answer)));
+    });
+}
+
+/// The check's answer for the page, as JSON: {status, service, update} once
+/// the site answered (`update`: how this system's web engine changes,
+/// `engine_update`), {problem: true} when it could not be reached.
+pub(crate) fn checked_answer(checked: &Result<sioul_sync::sitecheck::Checked, sioul_sync::SyncError>, update: &str) -> String {
+    match checked {
+        Ok(checked) => serde_json::json!({ "status": checked.status, "service": checked.service, "update": update }),
+        Err(_) => serde_json::json!({ "problem": true }),
+    }
+    .to_string()
+}
+
+/// How the web engine of the sites changes on this system: "system" where
+/// Sioul runs on the system's own Qt WebEngine (Linux and the BSDs, outside a
+/// Flatpak and an AppImage), which the system's updates bring; "sioul" where
+/// Sioul carries its own (Windows, macOS, a Flatpak, an AppImage), which a
+/// newer Sioul brings.
+pub(crate) fn engine_update(os: &str, flatpak: bool, appimage: bool) -> &'static str {
+    let systems = ["linux", "freebsd", "openbsd", "netbsd", "dragonfly"];
+    if systems.contains(&os) && !flatpak && !appimage { "system" } else { "sioul" }
+}
+
+/// The sites kept in the browser on this device (« Ouvrir dans votre
+/// navigateur » under a refused view): `state/sites-outside.toml`, each site's
+/// id with the web engine its view was refused with ("<Chromium> <Qt
+/// WebEngine>", as the Sites page reads them from its profile). A device's
+/// state, not a setting: another device has another engine.
+fn outside_path() -> std::path::PathBuf {
+    sioul_core::config::state_dir().join("sites-outside.toml")
+}
+
+/// The sites kept outside, read from `path`; with `engine` known (not ""),
+/// those kept with another engine are dropped, from the file too: a newer
+/// engine is tried again in Sioul.
+pub(crate) fn outside_in(path: &std::path::Path, engine: &str) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let read = |path: &std::path::Path| -> std::collections::BTreeMap<String, String> { crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default() };
+    let kept = read(path);
+    if engine.is_empty() || kept.values().all(|was| was.as_str() == engine) {
+        return Ok(kept);
+    }
+    sioul_core::filelock::with_lock(path, || {
+        let mut kept = read(path);
+        kept.retain(|_, was| was.as_str() == engine);
+        write_outside(path, &kept).map_err(|e| e.to_string())?;
+        Ok(kept)
+    })
+}
+
+/// Site `id` kept outside with `engine`, or taken back into Sioul when
+/// `engine` is "": written under the file's lock. The sites kept now.
+pub(crate) fn set_outside_in(path: &std::path::Path, id: &str, engine: &str) -> Result<std::collections::BTreeMap<String, String>, String> {
+    sioul_core::filelock::with_lock(path, || {
+        let mut kept: std::collections::BTreeMap<String, String> = crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+        if engine.is_empty() {
+            kept.remove(id);
+        } else {
+            kept.insert(id.to_string(), engine.to_string());
+        }
+        write_outside(path, &kept).map_err(|e| e.to_string())?;
+        Ok(kept)
+    })
+}
+
+fn write_outside(path: &std::path::Path, kept: &std::collections::BTreeMap<String, String>) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        let _ = crate::files::create_dir_all(dir);
+    }
+    let text = toml::to_string(kept).unwrap_or_default();
+    sioul_core::filelock::replace(path, text.as_bytes())
+}
+
+/// The sites kept outside, read (and those of another engine dropped,
+/// `outside_in`) on a thread of its own; the page told by
+/// `sites_outside_said` with {kept: {id: engine}, problem}.
+pub(crate) fn outside_off(qt: &QtThread, engine: String) {
+    let qt = qt.clone();
+    crate::spawn_named("sites-outside", move || {
+        let said = outside_said(outside_in(&outside_path(), &engine));
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().sites_outside_said(cxx_qt_lib::QString::from(&said)));
+    });
+}
+
+/// Site `id` kept outside with `engine` ("": back into Sioul), on a thread of
+/// its own; the page told as `outside_off` tells it.
+pub(crate) fn set_outside_off(qt: &QtThread, id: String, engine: String) {
+    let qt = qt.clone();
+    crate::spawn_named("sites-outside", move || {
+        let said = outside_said(set_outside_in(&outside_path(), &id, &engine));
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().sites_outside_said(cxx_qt_lib::QString::from(&said)));
+    });
+}
+
+/// {kept, problem} for the page: what the file holds, and what went wrong ("" for nothing).
+fn outside_said(read: Result<std::collections::BTreeMap<String, String>, String>) -> String {
+    match read {
+        Ok(kept) => serde_json::json!({ "kept": kept, "problem": "" }),
+        Err(problem) => serde_json::json!({ "kept": {}, "problem": problem }),
+    }
+    .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The check's answer as the page reads it: the status, the service and
+    /// how the engine changes here once answered; a site not reached says so
+    /// and nothing else. The engine changes with the system where Sioul runs
+    /// on the system's Qt WebEngine, with Sioul everywhere else.
+    #[test]
+    fn the_check_s_answer_says_the_status_and_how_the_engine_changes() {
+        let answered: serde_json::Value = serde_json::from_str(&checked_answer(&Ok(sioul_sync::sitecheck::Checked { status: 200, service: String::new() }), "system")).unwrap();
+        assert_eq!(answered, serde_json::json!({ "status": 200, "service": "", "update": "system" }));
+        let refused: serde_json::Value = serde_json::from_str(&checked_answer(&Ok(sioul_sync::sitecheck::Checked { status: 403, service: "Cloudflare".into() }), "sioul")).unwrap();
+        assert_eq!(refused, serde_json::json!({ "status": 403, "service": "Cloudflare", "update": "sioul" }));
+        let failed: serde_json::Value = serde_json::from_str(&checked_answer(&Err(sioul_sync::SyncError::Network("refused".into())), "system")).unwrap();
+        assert_eq!(failed, serde_json::json!({ "problem": true }));
+        assert_eq!(engine_update("linux", false, false), "system");
+        assert_eq!(engine_update("freebsd", false, false), "system");
+        assert_eq!(engine_update("linux", true, false), "sioul", "a Flatpak carries its own engine");
+        assert_eq!(engine_update("linux", false, true), "sioul", "an AppImage carries its own engine");
+        assert_eq!(engine_update("windows", false, false), "sioul");
+        assert_eq!(engine_update("macos", false, false), "sioul");
+    }
+
+    /// « Ouvrir dans votre navigateur » kept per site on this device, with the
+    /// engine its view was refused with: read back while the engine is the
+    /// same or not known yet; a new engine drops it, from the file too, so
+    /// that the site is tried in Sioul again; taken back, it goes alone.
+    #[test]
+    fn a_site_kept_outside_stays_until_the_engine_changes() {
+        sioul_core::config::stand_ins_only();
+        let folder = sioul_core::config::state_dir().join("sites-outside-test");
+        let _ = std::fs::remove_dir_all(&folder);
+        let path = folder.join("sites-outside.toml");
+        let engine = "140.0.0.0 6.11.2";
+        assert!(outside_in(&path, engine).unwrap().is_empty(), "no file: nothing kept");
+        set_outside_in(&path, "chat", engine).unwrap();
+        let kept = set_outside_in(&path, "mail", engine).unwrap();
+        assert_eq!(kept.keys().map(String::as_str).collect::<Vec<_>>(), vec!["chat", "mail"]);
+        assert_eq!(outside_in(&path, "").unwrap(), kept, "the engine not known yet: read as it is");
+        assert_eq!(outside_in(&path, engine).unwrap(), kept, "the same engine");
+        let back = set_outside_in(&path, "mail", "").unwrap();
+        assert_eq!(back.keys().map(String::as_str).collect::<Vec<_>>(), vec!["chat"]);
+        assert!(outside_in(&path, "141.0.0.0 6.12.0").unwrap().is_empty(), "a new engine: tried in Sioul again");
+        assert!(outside_in(&path, "").unwrap().is_empty(), "dropped from the file too");
+        let said: serde_json::Value = serde_json::from_str(&outside_said(set_outside_in(&path, "chat", engine))).unwrap();
+        assert_eq!(said, serde_json::json!({ "kept": { "chat": engine }, "problem": "" }));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     /// The vault's server (a hardening of 27 December 2026): bound once by the
     /// migration, under one name per device with its e-mail; a server or an e-mail
@@ -1662,7 +1824,10 @@ mod tests {
         assert!(!page.contains("querySelector") && !page.contains("fillScript"), "no copy of the script in the page");
         assert!(page.contains("const fill = JSON.parse(page.sioul.bitwardenFill(view.url.toString(), item))"));
         assert!(page.contains("view.runJavaScript(fill.call)"), "run as Rust built it");
-        assert_eq!(page.matches("view.runJavaScript(").count(), 1, "the page runs no other script in a site's page");
+        // One other script, in a world of its own (1), out of the page's reach: the service
+        // workers unregistered before a reload past the cache (a refused view, SiteRefusal.qml).
+        assert_eq!(page.matches("view.runJavaScript(").count(), 2, "the page runs one other script in a site's page");
+        assert!(page.contains("view.runJavaScript(page.unregisterScript + \"(\" + JSON.stringify(page.callToken) + \");\", 1, () => {})"));
         let backend = include_str!("backend.rs");
         assert!(!backend.contains("fn fill_script("), "the bare script is handed to no page");
         assert!(backend.contains("crate::sites::bitwarden_fill(&self.shared(), &url.to_string(), &encoded, &id.to_string())"));

@@ -33,6 +33,8 @@ ColumnLayout {
     property bool narrow: list.canNarrow && list.sioul.viewFlag("sites-narrow")
     // The page's ⚙ under the list (a computer's: its colours, Bitwarden).
     property bool settings: false
+    // A line under the ⚙'s settings, read as it opens (a function, or null): the web engine.
+    property var settingsAbout: null
     // Said under the title (Android: where sites open, and what they cannot do there).
     property string note: ""
     // The ⚙, made on a computer alone (Android's page has none: review C2).
@@ -344,6 +346,7 @@ ColumnLayout {
                 sioul: list.sioul
                 theme: list.theme
                 view: "sites"
+                about: list.settingsAbout
             }
         }
     }

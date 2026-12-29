@@ -18,6 +18,9 @@ ToolButton {
     // The page whose settings it opens: "tasks", "mail", "agenda"… (the core's
     // `settings::for_view`).
     property string view: ""
+    // A line under the page's settings, read each time its panel opens (a function giving
+    // the line, or null): the Sites page's web engine (SitesPage.qml's `engineLine`).
+    property var about: null
 
     icon.name: "settings-configure"
     icon.color: button.theme.text
@@ -32,7 +35,7 @@ ToolButton {
     function show(open) {
         if (open) {
             if (panel.item === null)
-                panel.setSource("SettingsPanel.qml", { sioul: button.sioul, theme: button.theme, view: button.view })
+                panel.setSource("SettingsPanel.qml", { sioul: button.sioul, theme: button.theme, view: button.view, about: button.about })
             panel.item.open()
         } else if (panel.item !== null) {
             panel.item.close()

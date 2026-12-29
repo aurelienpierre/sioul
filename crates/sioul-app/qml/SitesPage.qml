@@ -88,6 +88,21 @@ Item {
     function devicesFor(site) {
         return site && (site.microphone || site.camera) ? page.callDevices : ({})
     }
+    // The site's own requests that its protection service refuses (SiteRefusal.qml): Chromium
+    // keeps its « Failed to load resource » lines from the console Qt hears, so the page's
+    // main frame watches its resources' answers (`responseStatus`, 0 for another site's that
+    // does not let it read) and says, with this run's token, the status of each answered 403,
+    // 429 or 503: never its address. In a world of its own (1), out of the page's reach.
+    readonly property string refusedScript: "(token => { if (typeof PerformanceObserver !== 'function') return;"
+        + " const tell = console.debug.bind(console), stringify = JSON.stringify.bind(JSON), refusing = [403, 429, 503];"
+        + " try { new PerformanceObserver(list => { for (const entry of list.getEntries()) { if (refusing.indexOf(entry.responseStatus) >= 0)"
+        + " tell('sioul:' + token + ':' + stringify({ what: 'refused', status: entry.responseStatus })); } }).observe({ type: 'resource', buffered: true }); } catch (e) {} })"
+    // Before a reload past the cache: the page's service workers unregistered, then said
+    // done with this run's token (`heard`), in a world of its own.
+    readonly property string unregisterScript: "(token => { const tell = console.debug.bind(console), stringify = JSON.stringify.bind(JSON);"
+        + " const done = () => tell('sioul:' + token + ':' + stringify({ what: 'unregistered' }));"
+        + " const workers = navigator.serviceWorker; if (!workers || !workers.getRegistrations) { done(); return; }"
+        + " workers.getRegistrations().then(all => Promise.all(all.map(one => one.unregister()))).then(done, done); })"
     // A page's scripts, for a site (null: a page of no site). Bindings read
     // it: the sites' web holder is made before them (`keepViews`).
     function webFixesFor(site) {
@@ -98,6 +113,12 @@ Item {
             injectionPoint: 2,
             worldId: 0,
             runsOnSubFrames: true
+        }, {
+            name: "sioul-refused",
+            sourceCode: page.refusedScript + "(" + JSON.stringify(page.callToken) + ");",
+            injectionPoint: 2,
+            worldId: 1,
+            runsOnSubFrames: false
         }]
     }
     // This page's ⚙, open at one of its settings ("calmer_colours", from a link by key:
@@ -381,6 +402,18 @@ Item {
         } catch (e) {
             return
         }
+        // A request of the site's own refused (`refusedScript`): its status alone, the request's
+        // address never comes this far; a pop-up's are not the site's view. Its service workers
+        // gone (`reloadPast`).
+        if (said.what === "refused" || said.what === "unregistered") {
+            if (popup)
+                return
+            if (said.what === "refused")
+                refusal.partRefused(site, said.status)
+            else
+                page.reloadNow(site.id)
+            return
+        }
         const next = Object.assign({}, page.calls)
         if (said.what === "call" || said.what === "end") {
             const step = said.what === "call" ? 1 : -1
@@ -407,6 +440,76 @@ Item {
         page.visited = next
         page.sioul.siteSeen(id)
         page.forgetNotices(id)
+        // Kept in the browser on this device (SiteRefusal.qml): opened there while the web
+        // engine is the one it was refused with; the engine is read first (the profile made).
+        if (refusal.outside[id] !== undefined) {
+            page.knowEngine()
+            const site = page.sites.find(s => s.id === id)
+            if (site && refusal.keptOutside(id))
+                Qt.openUrlExternally(site.url)
+        }
+    }
+
+    // A site's view refused (SiteRefusal.qml): its three steps.
+    // Reload past the page's own cache: its service workers unregistered first (`unregisterScript`,
+    // which says when it is done, `heard`), at most two seconds waited for; then reloaded bypassing
+    // the cache. Reloaded by you: a site whose files were refused is asked again.
+    property var reloading: ({})
+    function reloadPast(id) {
+        const view = page.viewOf(id)
+        if (view === null)
+            return
+        siteFiles.forgive(id)
+        const next = Object.assign({}, page.reloading)
+        next[id] = true
+        page.reloading = next
+        view.runJavaScript(page.unregisterScript + "(" + JSON.stringify(page.callToken) + ");", 1, () => {})
+        reloadLate.restart()
+    }
+    function reloadNow(id) {
+        if (page.reloading[id] !== true)
+            return
+        const next = Object.assign({}, page.reloading)
+        delete next[id]
+        page.reloading = next
+        const view = page.viewOf(id)
+        if (view !== null)
+            view.reloadAndBypassCache()
+    }
+    Timer {
+        id: reloadLate
+
+        interval: 2000
+        onTriggered: {
+            for (const id of Object.keys(page.reloading))
+                page.reloadNow(id)
+        }
+    }
+    // Opened in your browser, and kept so on this device with the engine of now: written
+    // off the window's thread (`setSiteOutside`), said back by `sitesOutsideSaid`.
+    function openOutside(id) {
+        const site = page.sites.find(s => s.id === id)
+        if (!site)
+            return
+        Qt.openUrlExternally(site.url)
+        page.knowEngine()
+        if (refusal.engineId !== "")
+            page.sioul.setSiteOutside(id, refusal.engineId)
+    }
+    // The web engine known: its profile made, as a site's view makes it.
+    function knowEngine() {
+        if (page.profile === null) {
+            page.profile = page.window.sitesWeb().profile()
+            page.keepPermissions()
+        }
+    }
+    // Settings ▸ Sites' line on the web engine, read as the ⚙ opens (`settingsAbout`):
+    // « Moteur web : Chromium 140 (Qt WebEngine 6.11.2) ».
+    function engineLine() {
+        const engine = page.window.sitesWeb().profile() ? page.window.sitesWeb().engine : null
+        if (!engine || !engine.chromium)
+            return ""
+        return page.sioul.textArgs("sites-engine", JSON.stringify({ chromium: String(engine.chromium).split(".")[0], qt: engine.qt || "?" }))
     }
 
     // "https://app.element.io/#/room" → "app.element.io".
@@ -443,8 +546,9 @@ Item {
         }
     }
 
+    // A site kept in the browser on this device has no view in Sioul (SiteRefusal.qml).
     function alive(site) {
-        return site.background || page.visited[site.id] === true || site.id === page.openId
+        return !refusal.keptOutside(site.id) && (site.background || page.visited[site.id] === true || site.id === page.openId)
     }
 
     function viewOf(id) {
@@ -523,6 +627,17 @@ Item {
         function onSitesChanged() {
             page.reload()
         }
+        // The check from Sioul's own network door answered (`siteCheck`).
+        function onSiteChecked(id, answer) {
+            refusal.checked(id, answer)
+        }
+        // The sites kept in the browser on this device, read or written.
+        function onSitesOutsideSaid(said) {
+            const read = JSON.parse(said || "{}")
+            refusal.outside = read.kept || ({})
+            if (read.problem)
+                page.problem = read.problem
+        }
         // ⋮ ▸ Remove's answer: what went wrong, or what stays, said under the title.
         function onThingWritten(token, answer) {
             if (token === "" || token !== page.removeToken)
@@ -551,6 +666,8 @@ Item {
     }
 
     Component.onCompleted: {
+        // The sites kept in the browser, before any view is made; their engine checked once known.
+        page.sioul.sitesOutside("")
         page.reload()
         page.makeProfile()
     }
@@ -644,6 +761,8 @@ Item {
             openId: page.openId
             canNarrow: true
             settings: true
+            // Settings ▸ Sites says the web engine, read as it opens, never at the start.
+            settingsAbout: () => page.engineLine()
             onChosen: id => page.open(id)
             onMenuAsked: id => {
                 page.menuId = id
@@ -773,6 +892,26 @@ Item {
                     page.window.showParameters("bitwarden")
                 }
             }
+            // A site that refuses this view, or opens in the browser on this device: said once
+            // per load, with its steps (SiteRefusal.qml).
+            SiteRefusal {
+                id: refusal
+
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                site: page.opened
+                engine: page.profile !== null ? page.window.sitesWeb().engine : null
+                // The engine known: the sites kept with another are dropped, to be tried here again.
+                onEngineIdChanged: {
+                    if (refusal.engineId !== "")
+                        page.sioul.sitesOutside(refusal.engineId)
+                }
+                onReloadAsked: id => page.reloadPast(id)
+                onCheckAsked: id => page.sioul.siteCheck(id)
+                onBrowserAsked: id => page.openOutside(id)
+                onHereAsked: id => page.sioul.setSiteOutside(id, "")
+            }
             Label {
                 visible: page.opened === null && page.sites.length > 0
                 Layout.fillWidth: true
@@ -832,7 +971,7 @@ Item {
                         // hidden in the tray, its page is hidden as the others are (Chromium
                         // stops drawing it, sixty frames a second for nobody), its sockets
                         // and its notifications going on.
-                        visible: page.openId === holder.siteId && (page.window.visible || page.calling(holder.siteId))
+                        visible: page.openId === holder.siteId && (page.window.visible || page.calling(holder.siteId)) && !refusal.keptOutside(holder.siteId)
                         // Covered: blurred, and nothing under it takes a click.
                         layer.enabled: holder.covered
                         layer.effect: MultiEffect {
@@ -982,8 +1121,10 @@ Item {
                                 Component.onCompleted: userScripts.collection = holder.fixes
                                 // Sound stopped, a load ended: frozen then, if its minute hidden is over.
                                 onRecommendedStateChanged: holder.freeze()
-                                // What the calls script says (`heard`).
+                                // What the calls script and the refused requests' script say (`heard`).
                                 onJavaScriptConsoleMessage: (level, message, lineNumber, sourceID) => page.heard(holder.modelData, message, null)
+                                // The main frame's loads: a page its protection service refuses (SiteRefusal.qml).
+                                onLoadingChanged: info => refusal.loaded(holder.modelData, info)
                                 // Its page closed (`closePage`); a page's own window.close() changes nothing.
                                 onWindowCloseRequested: holder.pageClosed()
                                 // Called by Qt WebEngine when a page refused to close: no longer waited for.

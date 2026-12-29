@@ -21,6 +21,10 @@ SafePopup {
     required property var theme
     // "porch", "mail", "agenda", "tasks", "notes", "contacts", "time", "general".
     property string view: ""
+    // A line under the settings, read each time the panel opens (a function, or null):
+    // the Sites page's web engine (`aboutLine`).
+    property var about: null
+    property string aboutLine: ""
     property var rows: []
     property string problem: ""
     // The rows, gathered by heading, in their order: one frame each (Section.qml).
@@ -196,7 +200,10 @@ SafePopup {
     padding: panel.theme.gap
     modal: false
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onAboutToShow: panel.reload()
+    onAboutToShow: {
+        panel.reload()
+        panel.aboutLine = typeof panel.about === "function" ? panel.about() : ""
+    }
     onOpened: if (panel.wanted !== "") panel.place()
 
     background: Rectangle {
@@ -297,6 +304,17 @@ SafePopup {
                         }
                     }
                 }
+            }
+            // The page's own line under its settings (`about`): the Sites page's web engine.
+            Label {
+                objectName: "settingsAbout"
+                visible: panel.aboutLine !== ""
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                text: panel.aboutLine
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: panel.theme.muted
             }
         }
     }

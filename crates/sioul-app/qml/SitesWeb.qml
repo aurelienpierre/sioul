@@ -43,6 +43,11 @@ Item {
 
     // The profile, once made (`profile()`).
     property WebEngineProfile made: null
+    // The web engine the profile names, read from its user agent before Qt's name is cut
+    // from it ({chromium: "140.0.7339.207", qt: "6.11.2"}), null until the profile is made:
+    // the Sites page says it (its ⚙, a refused view) and keeps it beside a site opened in the
+    // browser (SiteRefusal.qml). Never sent anywhere by Sioul.
+    property var engine: null
 
     Component {
         id: prototypeKind
@@ -64,6 +69,8 @@ Item {
         if (web.made !== null)
             return web.made
         const made = (prototypeKind.createObject(web) as WebEngineProfilePrototype).instance()
+        const agent = String(made.httpUserAgent)
+        web.engine = { chromium: (agent.match(/\bChrome\/([\d.]+)/) || ["", ""])[1], qt: (agent.match(/\bQtWebEngine\/([\d.]+)/) || ["", ""])[1] }
         // Without Qt's name in it: some chats refuse browsers they do not know.
         made.httpUserAgent = made.httpUserAgent.replace(/ QtWebEngine\/[\d.]+/, "")
         // Nor in the brands it tells sites: Google refuses sign-in to browsers it takes for embedded.

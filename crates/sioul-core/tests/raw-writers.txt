@@ -223,6 +223,8 @@ sioul-app/src/servers.rs	save_copy	1	sioul_core::filelock::replace(path, &bytes)
 
 # sioul-app/src/sites.rs: the password manager's login chosen (state): no item.
 sioul-app/src/sites.rs	login	1	crate::files::write(chosen_path(), text)
+# sioul-app/src/sites.rs: the sites kept in the browser on this device, with the web engine their view was refused with (state, sites-outside.toml): no item.
+sioul-app/src/sites.rs	write_outside	1	sioul_core::filelock::replace(path, text.as_bytes())
 
 # sioul-app/src/spam.rs: the training's lock files (the window's, a phone's run by itself): no item.
 sioul-app/src/spam.rs	lock	1	crate::files::OpenOptions::new()
