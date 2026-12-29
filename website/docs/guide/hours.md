@@ -1,12 +1,12 @@
 ---
-description: Hours in Sioul - working hours and hours for your own admin, set in advance; leisure every other time; meals and sleep set beside them; each address, site, budget and task tied to them; what each of your devices is for, and what comes forward on it when; quiet time, Work now, Reachable, do not disturb and "Work until tonight".
+description: Hours in Sioul - working hours and hours for your own admin, set in advance; leisure every other time; meals and sleep set beside them; each address, site, budget and task tied to them; what each of your devices is for, and what comes forward on it when; quiet time, I'm working, Reachable, do not disturb and "Work until tonight".
 ---
 
 # Hours: work, your admin, leisure, meals, sleep
 
 Two questions decide what Sioul brings forward, and they are kept apart:
 
-- **Who may reach you, and when**: six circles of people (Always through, Safe, Your contacts, Restricted, Everyone else, Blocked), and what each does at each time, for mail and for messages; calls are set for each phone, in Settings ▸ Devices ([What reaches you, and when](notifications.md#by-person)).
+- **Who may reach you, and when**: seven circles of people (Always through, Your people, Safe, Your contacts, Restricted, Everyone else, Blocked), and what each does at each time, for mail and for messages; calls are set for each phone, in Settings ▸ Devices ([What reaches you, and when](notifications.md#by-person)).
 - **What a thing is for, and whether now is for it**: this page.
 
 They meet in one place, mail: everyone's mail comes when their row lets it, and a notification tells it only while the address it came to is for what now is for. Your safe senders' mail to an address for another time shows on the Porch meanwhile, and is told when that address's hours begin; the others' (your contacts, restricted, everyone else) waits until then. Your Always through people's mail is told to any address, and everyone's while you are Reachable. An address with nothing ticked keeps your safe senders' times: only the others' mail waits for work's hours. Calls and other apps' messages follow their own rows alone. Mail you send yourself shows at once, and the codes and links you just asked a site for come at once.
@@ -33,13 +33,13 @@ Now is always one of five times:
 
 | Time | What it is | Where it is set |
 |---|---|---|
-| **Work** | your working hours, and the work you ask for outside them (**Work now**, **Work half an hour more** and the like, **Work until tonight**) | [Settings ▸ Hours](settings.md#hours) |
+| **Work** | your working hours, and the work you ask for outside them (**I'm working**, until the end of the time you are in, for an hour, two hours or until tonight) | [Settings ▸ Hours](settings.md#hours) |
 | **Admin** | your hours for your admin | [Settings ▸ Hours](settings.md#hours) |
 | **Meals** | each meal, from getting it ready to its end | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
 | **Sleep** | the night, from winding down to waking; each nap, with its minutes to come back | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
-| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done**; and the times you keep for what you enjoy, leisure Sioul also defends ([Time for you](time-for-you.md)) | nothing to set; [Settings ▸ Hours](settings.md#hours) for a time for you |
+| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done for today**; and the times you keep for what you enjoy, leisure Sioul also defends ([Time for you](time-for-you.md)) | nothing to set; [Settings ▸ Hours](settings.md#hours) for a time for you |
 
-**When they overlap**, sleep comes first, then meals, then a time for you, then the hours: lunch inside your working hours is a meal while it lasts; **Work four hours more** running into the night leaves the night to sleep. Working and admin hours may overlap: then what each brings comes, all together.
+**When they overlap**, sleep comes first, then meals, then a time for you, then the hours: lunch inside your working hours is a meal while it lasts; **I'm working** until tonight ends where the night begins. Working and admin hours may overlap: then what each brings comes, all together.
 
 The hour before bed is sleep's: Health keeps it free, and nothing should keep the mind going then. The night's own notice still comes at its start, to say the night begins.
 
@@ -102,7 +102,7 @@ Under the devices, a grid says **what comes forward, and when**: for each device
 - **Mail**: [All addresses](mail.md#all-addresses) ticks only the areas that come forward here; tick the others to see them.
 - **Sites**: the others fold under "Other hours".
 - **Tasks**: **Now** keeps what comes forward here; the list, the board and the other views show every task, as always.
-- **The Porch**: mail to an address this device is not for waits; your safe senders' is shown, without a notification. **Show all mail now** shows everything.
+- **The Porch**: mail to an address this device is not for waits; your safe senders' is shown, without a notification. **Show all mail here, now** shows everything.
 - **Budgets**: as Mail's filter.
 - **Another app's notifications**, on a phone, when you said what the app is **For**: its automatic notifications wait while the phone is not for it; people's messages come as your hours say, since no other device can tell them for the phone.
 - **Reminders of your tasks**: on the computers and tablets for the task's own area (a phone does not tell them): an admin task's date comes on the laptop for admin, not on the work computer.
@@ -119,7 +119,7 @@ Nothing is removed from a device: what is folded is still there, and still fetch
 - the codes you just asked for;
 - alarms, an event's own reminders and the time to leave for it;
 - mail and messages from your Always through people;
-- everything while you let everything through, sites, dates and other apps' notifications included;
+- everything while you are Reachable, sites, dates and other apps' notifications included;
 - your safe senders' mail to an address you never said anything of;
 - calls and texts, which keep their own table ([Calls](calls.md)), and a call in a site.
 
@@ -150,7 +150,7 @@ As of 17 November 2026, from Google's and Slack's own help pages. Other tools we
 
 ## Quiet time
 
-Quiet time is whenever it is not work's time: leisure (the evening, days without working hours, time off, the rest of a day you closed with **Work done**), admin hours, a meal, sleep. Work rests until it comes back:
+Quiet time is whenever it is not work's time: leisure (the evening, days without working hours, time off, the rest of a day you closed with **Work done for today**), admin hours, a meal, sleep. Work rests until it comes back:
 
 - the Porch shows codes, and the mail your lists let through now;
 - work addresses fold on the Mail page, without their dots, and **All addresses** ticks only what the hours bring ([Mail](mail.md#all-addresses));
@@ -160,9 +160,9 @@ Quiet time is whenever it is not work's time: leisure (the evening, days without
 
 The status line says until when: "Leisure until tomorrow at 09:00".
 
-**Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep.
+**Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done for today** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep.
 
-**The way back is never suggested.** It is there if you need it, on the lit line of the card **Now**, behind the status line's door: **Back to the plan**, after **I'm working**, or the day you closed it. **I'm working**, in the same card, works at any time but sleep, **Too much** and a meal you started ([below](#work-now)).
+**The way back is never suggested.** It is there if you need it, in the first row of the card **Now**, behind the status line's door: **Back to the usual hours** after **I'm working**, or, the day you closed it, **Back to today's plan**. **I'm working**, in the same card, works at any time but sleep, **Too much** and a meal you started ([below](#work-now)).
 
 ## Sleep
 
@@ -170,20 +170,25 @@ From winding down to waking, and during a nap, nothing disturbs:
 
 - **almost no notification**, unless you change it ([What reaches you, and when](notifications.md#by-time)): no site, no reminder before a date, no pause to move, no meal or nap notice, no message, no call but your Always through people's. What still makes sense when you wake comes then;
 - **codes you just asked for come at once**, as at every hour: you asked for one, and it lasts minutes ([The Porch](porch.md#codes-and-links-come-at-once));
-- **doses come all the same**: you set their times, and a dose at 05:00 is meant to wake you. To keep them silent while you sleep, choose **Doses at waking** under **What you set or asked for**, in Settings ▸ What reaches you ▸ [Sioul's own notices](notifications.md#doses): they come when you wake. Sioul never silences a dose without that choice;
+- **doses come all the same**: you set their times, and a dose at 05:00 is meant to wake you. To keep them silent while you sleep, add an exception in Settings ▸ What reaches you, **What** Doses, **Later** at Sleep ([Doses](notifications.md#doses)): they come when you wake. Sioul never silences a dose without that choice;
 - if you open Sioul, the Porch shows what your lists let through now, nothing about money or paper letters; a message about a project comes among the people you know;
 - every address folds on the Mail page; only the sites for leisure are listed;
 - Tasks ▸ Now waits behind one sentence and **Show anyway**; the other tabs show everything. Projects and Time show leisure's, everything one tick away.
 
 Without a night set in Settings ▸ Hours, nights are leisure and nothing keeps notifications away: the Porch asks for it in a card, **Set my night** or **Leave as is**.
 
-## I'm working, everything through, and work until tonight {#work-now}
+## I'm working, Reachable, and work until tonight {#work-now}
 
-**I'm working** is one line of the card **Now**, behind the status line's door, on a computer and on a phone, whenever work rests: a usual meal, Free time, leisure, your admin's hours, a day you closed. Its lengths are choices, each with its end said before you press it: **until 22:00** (the end of the time you are in), **an hour**, **two hours**, **until tonight**. Work's tasks show at once, as in your working hours. Until the end of this time, it goes over a usual meal and a time for you; an hour, two or until tonight stop at them, which show, and come back after them. Midnight is the latest end; **Back to the plan**, on its lit line, ends it sooner. What you say last replaces what you said before: it ends Free time, as coming back does, and opens a day you closed; Free time, **Too much** or **Work done** ends it. While you eat a meal you started, it is not offered: **I've finished** first. Your hours are never changed. Sleep comes first. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
+**I'm working** is one row of the card **Now**, behind the status line's door, on a computer and on a phone, whenever work rests: a usual meal, Free time, leisure, your admin's hours, a day you closed. Its lengths are choices, each with its end said before you press it: **until 22:00** (the end of the time you are in), **an hour**, **two hours**, **until tonight**. Work's tasks show at once, as in your working hours. Until the end of this time, it goes over a usual meal and a time for you; an hour, two or until tonight stop at them, which show, and come back after them. Midnight is the latest end; **Back to the usual hours**, in the card's first row, ends it sooner. What you say last replaces what you said before: it ends Free time, as coming back does, and opens a day you closed; Free time, **Too much** or **Work done for today** ends it. While you eat a meal you started, it is not offered: **I've finished** first. Your hours are never changed. Sleep comes first. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
 
 Reaching you is apart from it:
 
-- **To see and hear everything for a while**, **Let everything through** in the card **Now**: a quarter of an hour at one press, or an hour, until the hours you are in end, or until you stop it ([Let everything through](notifications.md#let-everything-through)). While it lasts, everyone not blocked reaches you at once, the Porch opens with every lane and address, and mail is fetched every minute. **Stop**, on its lit line, ends it.
+<figure markdown="span">
+  [![The Porch while Reachable: in the title bar, the door says "Work until 12:00 · Reachable until 10:54"; the Porch open until 12:00, Show all mail here, now at its top, then what came: Right now, a project's mail, From yourself and From people you know, three messages there.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png "Open the picture at full size")
+  <figcaption>Reachable for a while: the button says until when.</figcaption>
+</figure>
+
+- **To see and hear everything for a while**, choose **Reachable** in the card **Now**, under What reaches you ([What reaches you](notifications.md#the-button-and-its-card)), or in the door's menu (a right click, or a long press): for half an hour, an hour or two hours, until the hours you are in end, until tonight, or until you turn it off; whichever you choose, at the latest at the night's start (pressed at night, until you wake), and the menu says so when a length meets it. While it lasts, on each of your devices that has this version of Sioul, everyone not blocked who writes and the people you know who call reach you at once (a conversation you set to never stays held); the Porch opens with every lane and address, tells new mail and looks for mail every minute; what your phone holds comes back at the press. Neither a busy time, nor the night, nor Free time turns do-not-disturb on meanwhile. Numbers nobody knows stay with the call screening ([Calls](calls.md#the-call-screening)). **As usual**, in the card or the menu, ends it, and so does a pause; it is not offered during one.
 - **To show work outside your hours**, **I'm working** in the card, for an hour, two hours or until tonight.
 
 Nothing ends when Sioul starts or closes any more: each has its own end.
