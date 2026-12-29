@@ -2750,21 +2750,34 @@ Item {
                         }
                     }
                     // The category's icon before the subject, when its setting is on: what the
-                    // message is about goes with its subject; its name in the tooltip.
-                    TagChip {
-                        id: wideTopic
+                    // message is about goes with its subject; its name in the tooltip. Its room is
+                    // kept, empty, on a row whose message has no icon, so that every subject starts
+                    // at the same place (15ee); the setting off, no room at all.
+                    Item {
+                        objectName: "rowTopicSlot"
+                        visible: !boxRow.narrow && page.theme.rows.category_icon
+                        // The icon's width (its pixel size and 3) and the room its empty name keeps after it.
+                        implicitWidth: wideTopic.pixelSize + 3 + 4
+                        implicitHeight: wideTopic.implicitHeight
+                        Layout.preferredWidth: implicitWidth
 
-                        objectName: "rowTopicIcon"
-                        visible: !boxRow.narrow && page.theme.rows.category_icon && page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
-                        theme: page.theme
-                        kind: "topic"
-                        key: boxRow.item.topic_id || ""
-                        framed: false
-                        quiet: true
-                        pixelSize: 12
+                        TagChip {
+                            id: wideTopic
 
-                        HoverHandler {
-                            onHoveredChanged: hovered ? rowTip.ask(wideTopic, boxRow.item.topic || "") : rowTip.leave(wideTopic)
+                            objectName: "rowTopicIcon"
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
+                            theme: page.theme
+                            kind: "topic"
+                            key: boxRow.item.topic_id || ""
+                            framed: false
+                            quiet: true
+                            pixelSize: 12
+
+                            HoverHandler {
+                                onHoveredChanged: hovered ? rowTip.ask(wideTopic, boxRow.item.topic || "") : rowTip.leave(wideTopic)
+                            }
                         }
                     }
                     Label {

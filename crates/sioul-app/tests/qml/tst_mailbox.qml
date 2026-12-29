@@ -1223,6 +1223,36 @@ Item {
             mock.mailFolder = ""
         }
 
+        // 15ee: with the topics' icons on, a wide row keeps the icon's room before its subject
+        // when its message has none, so that every subject starts at the same place; the
+        // setting off, no room at all.
+        function test_every_subject_starts_at_the_same_place() {
+            const page = made()
+            const row = (n, topic) => ({ key: "/stand-in/mail/work/cur/1776" + (1000 + n) + ".U7-" + n + ".sioul:2,S", uri: "mid:s" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Note " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false, topic: topic ? "Impôts" : "", topic_id: topic, topic_why: topic ? "yours" : "" })
+            testTheme.tagLooks = { topic: { tax: { icon: "love", colour: "", coloured: false } } }
+            testTheme.rows = Object.assign({}, testTheme.rows, { category_icon: true })
+            mock.mailFolder = JSON.stringify({ items: [row(1, "tax"), row(2, "")], title: "Inbox", sentence: "", role: "inbox", more: false })
+            page.openFolder("work", "INBOX")
+            const list = find(page, "folderList")
+            tryCompare(list, "count", 2)
+            wait(50)
+            const shown = name => all(list.contentItem, c => c.objectName === name && c.visible)
+            compare(shown("rowTopicIcon").length, 1, "one icon, on the row whose message has one")
+            compare(shown("rowTopicSlot").length, 2, "its room on both rows")
+            const subjects = shown("rowSubject")
+            compare(subjects.length, 2)
+            compare(subjects[0].mapToItem(list, 0, 0).x, subjects[1].mapToItem(list, 0, 0).x, "both subjects start at the same place")
+            // Off: no room, and the subjects still in line.
+            testTheme.rows = Object.assign({}, testTheme.rows, { category_icon: false })
+            wait(50)
+            compare(shown("rowTopicSlot").length, 0, "no room when the icons are off")
+            const plain = shown("rowSubject")
+            compare(plain[0].mapToItem(list, 0, 0).x, plain[1].mapToItem(list, 0, 0).x)
+            verify(plain[0].mapToItem(list, 0, 0).x < subjects[0].mapToItem(list, 0, 0).x, "the room taken back")
+            testTheme.tagLooks = ({})
+            mock.mailFolder = ""
+        }
+
         // A folder has no horizon either (8 November 2026): its first sixty rows,
         // the next sixty asked as its end comes into view, no "Earlier" button.
         function test_a_folder_comes_by_pages() {
