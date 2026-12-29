@@ -71,10 +71,26 @@ const STREAMED: u64 = 32 << 20;
 /// The folder below each root where a plain copy waits, renamed, while it is checked (`stays_plain`: `sealed-*`).
 const ASIDE: &str = "sealed-moving";
 
-/// How a moved file is written: a message (Maildir) and a cache have no
-/// earlier versions (their source is the server, or they are made again).
+/// The sharing's own state that is made again when lost, kept without
+/// earlier versions: what the sharing's memory keeps of notes, papers and
+/// logs of lines (`files.json`: lost, they join again as a new device's
+/// would), whose two earlier versions held three copies of a computer's
+/// 24 MB, 72 MB of its 87 MB of state (29 December 2026); and when the
+/// backup last ran (`remote-times.toml`: lost, the times in `remote.toml`
+/// count). `memory.json` and `remote.toml` keep theirs: small, and an
+/// earlier copy is what the store reads when the current one is damaged
+/// (lost, `memory.json` would start this device's rounds again, taken for
+/// another device writing under its name; `remote.toml` holds where Sioul
+/// keeps the folder itself). Versions cost room on the disk, never a write:
+/// the copy replaced stays where it is. Their removal, when sharing stops,
+/// is final.
+const SHARING_STATE: [&str; 2] = ["state/share/files.json", "state/share/remote-times.toml"];
+
+/// How a moved file is written: a message (Maildir), a cache and the
+/// sharing's own state have no earlier versions (their source is the server,
+/// or they are made again: `SHARING_STATE`).
 pub fn how_for(path: &LogicalPath) -> How {
-    let how = if path.root() == Root::Cache || path.as_str().starts_with("data/mail/") { How::unversioned() } else { How::default() };
+    let how = if path.root() == Root::Cache || path.as_str().starts_with("data/mail/") || SHARING_STATE.contains(&path.as_str()) { How::unversioned() } else { How::default() };
     // The phones' logs of texts: what others wrote, whose size they drive, and
     // read on where they grew (`files::read_range`), which only a content
     // sealed in place allows. Their lines are sealed already: compressed,

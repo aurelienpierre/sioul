@@ -164,6 +164,11 @@ fn state_path(memory: &Path) -> PathBuf {
     memory.with_file_name("remote.toml")
 }
 
+/// When the backup last ran, beside what it knows (`Times`): `<state>/share/remote-times.toml`.
+fn times_path(memory: &Path) -> PathBuf {
+    memory.with_file_name("remote-times.toml")
+}
+
 pub(crate) fn shown(folder: &Path) -> String {
     folder.display().to_string()
 }
@@ -300,6 +305,107 @@ pub struct State {
     pub behind: u64,
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub room_at: i64,
+    /// The name of this writing of `remote.toml`, new at each one: the times
+    /// beside it (`Times::of`) go with it while they name it. An older Sioul
+    /// passes it over and writes the file without it: the times beside then
+    /// go with no writing, and the file's own count.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub written_as: String,
+}
+
+/// What a step changes each time it runs (when the backup was tried, went
+/// through and sent; what it said; the room on the server; when the seal
+/// and each folder there were last looked at), kept beside `remote.toml` in
+/// `remote-times.toml`: `remote.toml`, which holds a line for each file
+/// fetched and sent (thousands of them, megabytes on a phone), is then
+/// written only when what it lists changes, never for these times alone
+/// (29 December 2026: twice at every exchange, whatever happened). Each
+/// names the writing of `remote.toml` it goes with (`State::written_as`):
+/// another one's is passed over, and the times `remote.toml` holds count,
+/// those of its last writing; an older Sioul reads `remote.toml` alone, its
+/// times as old as that writing at most, and looks again sooner. Never shared.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Times {
+    #[serde(default)]
+    of: String,
+    #[serde(default)]
+    sealed: i64,
+    #[serde(default)]
+    looked: i64,
+    #[serde(default)]
+    last: i64,
+    #[serde(default)]
+    tried: i64,
+    #[serde(default)]
+    changed: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    said: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    own_entry: Option<(u64, i64)>,
+    #[serde(default)]
+    pushed: i64,
+    #[serde(default)]
+    swept_at: i64,
+    #[serde(default)]
+    blobs_tries: u32,
+    #[serde(default)]
+    blobs_again: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    room: Option<u64>,
+    #[serde(default)]
+    behind: u64,
+    #[serde(default)]
+    room_at: i64,
+    /// When each folder of the server was last looked through (`Looked::at`), by its path.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    folders: BTreeMap<String, i64>,
+}
+
+/// What the backup's two files hold now: `remote.toml` as written, and the
+/// times beside it when they go with that writing (`Times`).
+struct Stored {
+    file: Option<State>,
+    times: Option<Times>,
+}
+
+impl Stored {
+    fn read(memory: &Path) -> Stored {
+        let file: Option<State> = crate::files::read_to_string(state_path(memory)).ok().and_then(|text| toml::from_str(&text).ok());
+        let times = file.as_ref().filter(|file| !file.written_as.is_empty()).and_then(|file| crate::files::read_to_string(times_path(memory)).ok().and_then(|text| toml::from_str::<Times>(&text).ok()).filter(|times| times.of == file.written_as));
+        Stored { file, times }
+    }
+
+    /// The state as both files say it.
+    fn into_state(self) -> State {
+        let state = self.file.unwrap_or_default();
+        match &self.times {
+            Some(times) => state.with_times(times),
+            None => state,
+        }
+    }
+
+    /// The same, these files kept to be written over (`State::write_over`).
+    fn state(&self) -> State {
+        Stored { file: self.file.clone(), times: self.times.clone() }.into_state()
+    }
+
+    /// The times in force: those beside, else those `remote.toml` holds.
+    fn times(&self) -> Option<Times> {
+        let file = self.file.as_ref()?;
+        Some(self.times.clone().unwrap_or_else(|| Times { of: file.written_as.clone(), ..file.times() }))
+    }
+}
+
+/// Whether two states list the same: everything but what a step changes each
+/// time (`Times`) and the name of the writing. Every field named (no `..`):
+/// a field added to `State` is either listed here or a time, or this does not
+/// compile, and a change of it would never be written.
+fn same_listed(a: &State, b: &State) -> bool {
+    let State { on, given, asked, send, folder, account, url, confirmed, sealed: _, looked: _, last: _, tried: _, changed: _, said: _, left, own_entry: _, mode, place, user, pushed: _, files, folders, sent, locked, swept_at: _, blobs_tries: _, blobs_again: _, blobs_seen, room: _, behind: _, room_at: _, written_as: _ } = a;
+    (on, given, asked, send, folder, account, url, confirmed) == (&b.on, &b.given, &b.asked, &b.send, &b.folder, &b.account, &b.url, &b.confirmed)
+        && (left, mode, place, user, files, sent, locked, blobs_seen) == (&b.left, &b.mode, &b.place, &b.user, &b.files, &b.sent, &b.locked, &b.blobs_seen)
+        && folders.len() == b.folders.len()
+        && folders.iter().zip(&b.folders).all(|((path, looked), (other, then))| path == other && looked.etag == then.etag)
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -345,13 +451,68 @@ pub struct Sent {
 }
 
 impl State {
+    /// What the backup knows: `remote.toml`, the times beside it laid over it (`Times`).
     pub fn load(memory: &Path) -> State {
-        crate::files::read_to_string(state_path(memory)).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
+        Stored::read(memory).into_state()
     }
 
     fn write(&self, memory: &Path) -> Result<(), String> {
-        let text = toml::to_string(self).map_err(|e| e.to_string())?;
+        self.write_over(memory, &Stored::read(memory))
+    }
+
+    /// Written over what the two files hold now (`stored`, read under the
+    /// same lock): `remote.toml` whole, under a new name of its writing, when
+    /// anything it lists changed, or when no times go with it yet; else the
+    /// times alone beside it (`Times`), when they moved; else nothing. Each
+    /// file written whole (`share::write_atomically`): a crash leaves the old
+    /// or the new, and times that name another writing are passed over.
+    fn write_over(&self, memory: &Path, stored: &Stored) -> Result<(), String> {
+        if let Some(file) = stored.file.as_ref().filter(|file| !file.written_as.is_empty() && same_listed(file, self)) {
+            let times = Times { of: file.written_as.clone(), ..self.times() };
+            if stored.times().as_ref() == Some(&times) {
+                return Ok(());
+            }
+            let text = toml::to_string(&times).map_err(|e| e.to_string())?;
+            return crate::share::write_atomically(&times_path(memory), format!("# Sioul: when the backup of the sharing folder last ran, beside remote.toml (docs/database.md). Never shared.\n{text}").as_bytes());
+        }
+        let whole = State { written_as: uuid::Uuid::new_v4().simple().to_string(), ..self.clone() };
+        let text = toml::to_string(&whole).map_err(|e| e.to_string())?;
         crate::share::write_atomically(&state_path(memory), format!("# Sioul: the sharing folder fetched from its server too (docs/database.md). Never shared.\n{text}").as_bytes())
+    }
+
+    /// What a step changes each time it runs (`Times`), its writing not named.
+    fn times(&self) -> Times {
+        Times {
+            of: String::new(),
+            sealed: self.sealed,
+            looked: self.looked,
+            last: self.last,
+            tried: self.tried,
+            changed: self.changed,
+            said: self.said.clone(),
+            own_entry: self.own_entry,
+            pushed: self.pushed,
+            swept_at: self.swept_at,
+            blobs_tries: self.blobs_tries,
+            blobs_again: self.blobs_again,
+            room: self.room,
+            behind: self.behind,
+            room_at: self.room_at,
+            folders: self.folders.iter().map(|(path, looked)| (path.clone(), looked.at)).collect(),
+        }
+    }
+
+    /// These times laid over this state; each folder's for a folder it lists.
+    fn with_times(mut self, times: &Times) -> State {
+        let Times { of: _, sealed, looked, last, tried, changed, said, own_entry, pushed, swept_at, blobs_tries, blobs_again, room, behind, room_at, folders } = times.clone();
+        (self.sealed, self.looked, self.last, self.tried, self.changed, self.said, self.own_entry, self.pushed) = (sealed, looked, last, tried, changed, said, own_entry, pushed);
+        (self.swept_at, self.blobs_tries, self.blobs_again, self.room, self.behind, self.room_at) = (swept_at, blobs_tries, blobs_again, room, behind, room_at);
+        for (path, at) in folders {
+            if let Some(looked) = self.folders.get_mut(&path) {
+                looked.at = at;
+            }
+        }
+        self
     }
 
     /// Written as the backup's work left it, under its lock: what you chose
@@ -359,8 +520,10 @@ impl State {
     fn save(&self, memory: &Path) -> Result<(), String> {
         let path = state_path(memory);
         sioul_core::filelock::with_lock(&path, || {
-            let there = State::load(memory);
-            State { on: there.on, given: there.given, asked: there.asked, send: there.send, ..self.clone() }.write(memory)
+            let stored = Stored::read(memory);
+            let there = stored.file.as_ref();
+            let chosen = State { on: there.and_then(|t| t.on), given: there.map(|t| t.given.clone()).unwrap_or_default(), asked: there.map_or(0, |t| t.asked), send: there.and_then(|t| t.send), ..self.clone() };
+            chosen.write_over(memory, &stored)
         })
     }
 
@@ -383,7 +546,8 @@ impl State {
     fn save_pulled(&self, memory: &Path, ended: i64, loaded_left: &BTreeMap<String, u64>) -> Result<(), String> {
         let path = state_path(memory);
         sioul_core::filelock::with_lock(&path, || {
-            let mut merged = State::load(memory);
+            let stored = Stored::read(memory);
+            let mut merged = stored.state();
             if (merged.url.as_str(), merged.folder.as_str(), merged.account.as_str()) != (self.url.as_str(), self.folder.as_str(), self.account.as_str()) && !merged.url.is_empty() {
                 return Ok(());
             }
@@ -405,7 +569,7 @@ impl State {
             // Found by this pull: new, or found again at another size (grown there since).
             merged.left.extend(self.left.iter().filter(|(name, size)| loaded_left.get(*name) != Some(*size)).map(|(name, size)| (name.clone(), *size)));
             merged.own_entry = [earlier.own_entry, later.own_entry].into_iter().flatten().max_by_key(|(_, at)| *at);
-            merged.write(memory)
+            merged.write_over(memory, &stored)
         })
     }
 
@@ -413,9 +577,10 @@ impl State {
     pub fn choose(memory: &Path, change: impl FnOnce(&mut State)) -> Result<State, String> {
         let path = state_path(memory);
         sioul_core::filelock::with_lock(&path, || {
-            let mut state = State::load(memory);
+            let stored = Stored::read(memory);
+            let mut state = stored.state();
             change(&mut state);
-            state.write(memory)?;
+            state.write_over(memory, &stored)?;
             Ok(state)
         })
     }
@@ -532,6 +697,7 @@ fn usable(folder: &Path, memory: &Path) -> bool {
 pub fn forget(memory: &Path, folder: &Path) {
     let _ = crate::files::remove_dir_all(cache_of(memory));
     let _ = crate::files::remove_file(state_path(memory));
+    let _ = crate::files::remove_file(times_path(memory));
     let _ = crate::files::remove_file(crate::blobs::Wanted::path(memory));
     let _ = crate::files::remove_file(Lane::Main.memory(memory));
     let _ = crate::files::remove_file(Lane::Urgent.memory(memory));
@@ -7063,6 +7229,40 @@ mod tests {
         assert!(!state.look_due(&w.phone_folder, DUE + 7) && state.look_due(&w.phone_folder, DUE + 6 + LOOK_AGAIN));
         State::choose(&w.phone.memory, |s| s.asked = DUE + 8).unwrap();
         assert!(State::load(&w.phone.memory).look_due(&w.phone_folder, DUE + 9));
+    }
+
+    /// A step that fetched and sent nothing writes no `remote.toml` (a line
+    /// for each file fetched and sent): its times alone, beside it
+    /// (`remote-times.toml`), which the state read back holds. A step that
+    /// brought a file writes `remote.toml` whole again under a new name of
+    /// its writing, and the times beside, of the writing before, are passed over.
+    #[test]
+    fn a_step_that_changed_no_map_writes_no_remote_toml() {
+        let p = Pair::new("remote-times");
+        let memory = &p.phone.memory;
+        let (listed_at, times_at) = (state_path(memory), times_path(memory));
+        assert!(p.step(false, DUE + 100, true).problem.is_none());
+        let listed = std::fs::read(&listed_at).unwrap();
+        let written_as = State::load(memory).written_as;
+        assert!(!written_as.is_empty());
+        for now in [DUE + 130, DUE + 160] {
+            let stepped = p.step(false, now, true);
+            assert!(stepped.problem.is_none() && stepped.fetched == 0, "{stepped:?}");
+            assert_eq!(std::fs::read(&listed_at).unwrap(), listed, "{now}: nothing fetched nor sent, remote.toml not written");
+            let state = State::load(memory);
+            assert_eq!((state.tried, state.last, state.written_as.as_str()), (now, now, written_as.as_str()), "{now}: its times, beside it");
+            assert_eq!(toml::from_str::<Times>(&std::fs::read_to_string(&times_at).unwrap()).unwrap().of, written_as);
+        }
+        // Do-not-disturb pressed at the desk: the phone's next step brings it.
+        p.desk.press(true, DUE + 190);
+        p.turn(true, DUE + 200);
+        let brought = p.step(false, DUE + 230, true);
+        assert!(brought.problem.is_none() && brought.fetched > 0, "{brought:?}");
+        assert_ne!(std::fs::read(&listed_at).unwrap(), listed, "what it lists changed: written whole");
+        let state = State::load(memory);
+        assert!(state.written_as != written_as && state.tried == DUE + 230, "{state:?}");
+        // The times beside name the writing before: passed over, the new writing's own count.
+        assert_eq!(toml::from_str::<Times>(&std::fs::read_to_string(&times_at).unwrap()).unwrap().of, written_as);
     }
 
     #[test]
