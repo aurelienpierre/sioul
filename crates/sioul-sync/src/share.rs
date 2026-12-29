@@ -5518,7 +5518,7 @@ fn note_theirs(key: &[u8; 32], memory: &mut Memory, theirs_now: Vec<(String, Str
 /// A device that counts sweeps them, each its own folder; two at once find
 /// it gone, and their sending a file gone (`404`) or changed (`412`).
 #[allow(clippy::too_many_arguments)]
-fn sweep_theirs(sharing: &Sharing, stores: &[Store], memory: &mut Memory, counted: &[(String, Counted)], current_before: &BTreeSet<String>, judged: &[(String, Stands)], now_ms: i64) {
+fn sweep_theirs(sharing: &Sharing, stores: &[Store], memory: &mut Memory, counted: &[(String, Counted)], current_before: &BTreeSet<String>, judged: &[(String, Stands)], now_ms: i64, day_start: i64) {
     let blobs = sharing.folder.join("blobs");
     let current: BTreeSet<String> = memory.entries.iter().filter(|(key, known)| key.starts_with(FILES) && !known.h.is_empty()).map(|(_, known)| known.h.clone()).collect();
     // A content swept here that a current entry or a change waiting here
@@ -5594,15 +5594,16 @@ fn sweep_theirs(sharing: &Sharing, stores: &[Store], memory: &mut Memory, counte
     {
         let used: BTreeSet<String> = used.into_iter().chain(media).collect();
         let before: Vec<String> = last.keys().cloned().collect();
-        crate::blobs::sweep_after(sharing.folder, &mut last, &used, now_ms, days);
+        crate::blobs::sweep_after(sharing.folder, &mut last, &used, now_ms, days, day_start);
         for name in before.into_iter().filter(|name| !last.contains_key(name)) {
             memory.sealed.theirs.remove(&name);
             memory.taken.insert(name, now_ms);
         }
     } else {
-        // Used again: its use now (once a day at most, as `blobs::sweep_after` does).
+        // Used again: its use now (once a day at most, by the calendar day,
+        // as `blobs::sweep_after` does: `blobs::restamp_due`).
         for (_, at) in last.iter_mut().filter(|(name, _)| used.contains(*name)) {
-            if now_ms - *at >= DAY {
+            if crate::blobs::restamp_due(*at, now_ms, day_start) {
                 *at = now_ms;
             }
         }
@@ -5612,6 +5613,30 @@ fn sweep_theirs(sharing: &Sharing, stores: &[Store], memory: &mut Memory, counte
             theirs.1 = at;
         }
     }
+}
+
+/// Today's midnight in `zone` for `now_ms`, in milliseconds: the day by
+/// which the sealed files in use are said so again (`blobs::restamp_due`).
+/// A time the zone cannot place counts by the day in UTC.
+pub(crate) fn day_start_of(now_ms: i64, zone: &jiff::tz::TimeZone) -> i64 {
+    jiff::Timestamp::from_millisecond(now_ms).ok().and_then(|at| at.to_zoned(zone.clone()).start_of_day().ok()).map_or(now_ms - now_ms.rem_euclid(DAY), |start| start.timestamp().as_millisecond())
+}
+
+/// The zone whose days the stamps of the sealed files in use move by: the
+/// one Sioul shows and decides "today" by (`sioul_core::zone::current`,
+/// Settings ▸ Hours). In tests, UTC unless a test sets another
+/// (`DAY_ZONE`), so that a test's days fall alike on every machine.
+fn day_zone() -> jiff::tz::TimeZone {
+    #[cfg(test)]
+    return DAY_ZONE.with(|zone| zone.borrow().clone()).unwrap_or(jiff::tz::TimeZone::UTC);
+    #[cfg(not(test))]
+    sioul_core::zone::current()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests only: the zone whose days this thread's exchanges stamp by (`day_zone`).
+    pub(crate) static DAY_ZONE: std::cell::RefCell<Option<jiff::tz::TimeZone>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Whether the texts are shared here (their log, `TEXTS_LOG`): to know
@@ -5858,10 +5883,20 @@ impl Memory {
         let in_store = crate::files::is_sealed(path);
         let mut prepared = SavePrepared { path: path.to_path_buf(), puts: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };
         // Each file written when its bytes differ from what it holds: `known`,
-        // the bytes this memory knows it holds, else read from it. The bytes
-        // written, for the line; none when it held them already.
-        let mut write = |target: PathBuf, text: Vec<u8>, known: Option<&[u8]>| -> Result<Option<usize>, String> {
-            if known.map_or_else(|| crate::files::read(&target).is_ok_and(|old| old == text), |known| known == text.as_slice()) {
+        // the bytes this memory knows it holds, else read from it; `differs`,
+        // known to differ, written without a look. The bytes written, for the
+        // line; none when it held them already.
+        let mut write = |target: PathBuf, text: Vec<u8>, known: Option<&[u8]>, differs: bool| -> Result<Option<usize>, String> {
+            let same = !differs
+                && match known {
+                    Some(known) => known == text.as_slice(),
+                    None => {
+                        #[cfg(test)]
+                        SEALED_COMPARED.with(|n| n.set(n.get() + 1));
+                        crate::files::read(&target).is_ok_and(|old| old == text)
+                    }
+                };
+            if same {
                 return Ok(None);
             }
             let size = text.len();
@@ -5897,10 +5932,15 @@ impl Memory {
         if !sealed_same {
             #[cfg(test)]
             SEALED_MADE.with(|n| n.set(n.get() + 1));
-            sealed_written = write(sealed_path(path), serde_json::to_vec(&self.sealed).map_err(|e| e.to_string())?, None)?;
+            // Its hash known and moved since this process wrote the file (or
+            // the file gone): it differs, and is written without reading it
+            // whole to compare (tens of megabytes, decrypted on a sealed
+            // profile). Read from its files, the memory's hash says nothing
+            // of the file: compared, so that the same bytes are not written again.
+            sealed_written = write(sealed_path(path), serde_json::to_vec(&self.sealed).map_err(|e| e.to_string())?, None, self.sealed_digest.is_some())?;
         }
         let text = serde_json::to_vec(&*self).map_err(|e| e.to_string())?;
-        let memory_written = write(path.to_path_buf(), text.clone(), (!self.saved.is_empty()).then_some(self.saved.as_slice()))?;
+        let memory_written = write(path.to_path_buf(), text.clone(), (!self.saved.is_empty()).then_some(self.saved.as_slice()), false)?;
         prepared.saved.sealed = sealed_written;
         prepared.saved.memory = memory_written;
         prepared.saved.moved = moved;
@@ -6097,6 +6137,8 @@ thread_local! {
     pub(crate) static SLOW_MEMORY_WRITE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
     /// Tests only: how many times this thread's saves made `files.json`'s bytes anew (`prepare_save`).
     pub(crate) static SEALED_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Tests only: how many times this thread's saves read `files.json` to compare it (`prepare_save`).
+    pub(crate) static SEALED_COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Tests only: what this thread's last save of the memory wrote (`SavePrepared::commit`).
     pub(crate) static LAST_SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
     /// Tests only: this thread's saves stop at this file, as a power cut
@@ -10303,6 +10345,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // The files this computer sealed in the folder that no record points to
     // any more go, in time (`unused_days`); never one a record named lately.
     let days = if memory.sealed.named_at.is_empty() && memory.sealed.mine.is_empty() { crate::blobs::UNUSED_DAYS } else { unused_days(sharing, &memory, now_ms) };
+    // Today's midnight here: the sealed files in use are said so again once a day, all at once (`blobs::restamp_due`).
+    let day_start = day_start_of(now_ms, &day_zone());
     memory.sealed.named_at.retain(|_, at| now_ms - *at < days * DAY);
     // The contents taken out in this exchange, noted; where each taken out stands by the one rule (`stands`).
     let current: BTreeSet<String> = memory.entries.iter().filter(|(key, known)| key.starts_with(FILES) && !known.h.is_empty()).map(|(_, known)| known.h.clone()).collect();
@@ -10395,7 +10439,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 }
             }
         }
-        crate::blobs::sweep_after(sharing.folder, &mut last, &used, now_ms, days);
+        crate::blobs::sweep_after(sharing.folder, &mut last, &used, now_ms, days, day_start);
         last.extend(held);
         memory.sealed.mine.retain(|name, (at, _)| last.get(name).map(|kept| *at = *kept).is_some());
     }
@@ -10404,7 +10448,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // The others' contents that stopped being current here; those of a
     // device that no longer counts swept in time, or at once when taken
     // out and due by the one rule (`sweep_theirs`).
-    sweep_theirs(sharing, stores, &mut memory, &counts, &current_before, &judged, now_ms);
+    sweep_theirs(sharing, stores, &mut memory, &counts, &current_before, &judged, now_ms, day_start);
     // A content taken out is remembered while it is this device's to sweep, or another's known here (`theirs`).
     let (mine, theirs) = (&memory.sealed.mine, &memory.sealed.theirs);
     memory.sealed.removed.retain(|name, _| mine.contains_key(name) || theirs.contains_key(name));

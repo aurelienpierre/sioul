@@ -499,25 +499,40 @@ fn unseal<W: Write>(mut reader: impl Read, key: &[u8; 32], name: &str, hash: &st
 /// removed once that has lasted `UNUSED_DAYS`. `mine` holds when a record last
 /// pointed to each (milliseconds), `used` the names records point to now, or
 /// named lately. One whose file was made fresh lately (sealed again, named
-/// again by another device) stays.
-pub fn sweep(folder: &Path, mine: &mut BTreeMap<String, i64>, used: &BTreeSet<String>, now_ms: i64) {
-    sweep_after(folder, mine, used, now_ms, UNUSED_DAYS);
+/// again by another device) stays. `day_start`: today's midnight here
+/// (milliseconds), by which the uses are said again (`restamp_due`).
+pub fn sweep(folder: &Path, mine: &mut BTreeMap<String, i64>, used: &BTreeSet<String>, now_ms: i64, day_start: i64) {
+    sweep_after(folder, mine, used, now_ms, UNUSED_DAYS, day_start);
+}
+
+/// Whether a sealed file in use, last said used at `last`, is said used
+/// again now (`now_ms`), all in milliseconds: once a day, by the calendar
+/// day here (`day_start`, today's midnight), every such file at the first
+/// exchange of the day. The time counts in weeks, and the memory holding it
+/// is written only when it changes (a computer's held 25 MB, rewritten at
+/// every exchange for these times alone, 8 October 2026). Until 29 December
+/// 2026 each file was said again 24 hours after its own last time: with
+/// thousands of files said at every hour of the day, a few fell due at
+/// nearly every exchange, and the memory was written whole for them each
+/// minute. A use is known a day late at most, as before: past a day since
+/// its last time it is said again whatever the day (a day of 25 hours, when
+/// the clocks go back).
+pub fn restamp_due(last: i64, now_ms: i64, day_start: i64) -> bool {
+    let day = 86_400_000;
+    last < day_start || now_ms - last >= day
 }
 
 /// As `sweep`, after `days` unused: `UNUSED_DAYS`, or `UNUSED_DAYS_BEFORE`
 /// while a device of the sharing runs an older Sioul (`share::unused_days`).
-pub fn sweep_after(folder: &Path, mine: &mut BTreeMap<String, i64>, used: &BTreeSet<String>, now_ms: i64, days: i64) {
+pub fn sweep_after(folder: &Path, mine: &mut BTreeMap<String, i64>, used: &BTreeSet<String>, now_ms: i64, days: i64, day_start: i64) {
     let unused = days * 86_400_000;
-    // Said used again at most once a day: the time counts in weeks, and the
-    // memory holding it is written only when it changes (a computer's held
-    // 25 MB, rewritten at every exchange for these times alone, 8 October 2026).
-    // So a content goes a day early at most: `UNUSED_DAYS` less a day after
-    // its last use, which earlier versions kept by reference stay within
+    // Said used again once a day at most (`restamp_due`). So a content goes
+    // a day early at most: `UNUSED_DAYS` less a day after its last use,
+    // which earlier versions kept by reference stay within
     // (`history::SEALED_DAYS`).
-    let day = 86_400_000;
     mine.retain(|name, last| {
         if used.contains(name) {
-            if now_ms - *last >= day {
+            if restamp_due(*last, now_ms, day_start) {
                 *last = now_ms;
             }
             return true;
@@ -803,7 +818,7 @@ mod tests {
             ("just-past".to_string(), now - UNUSED_DAYS * day - 1),
         ]
         .into();
-        sweep(&folder, &mut mine, &["used".to_string()].into(), now);
+        sweep(&folder, &mut mine, &["used".to_string()].into(), now, now);
         assert!(folder.join("blobs/used").exists() && folder.join("blobs/recent").exists());
         assert!(folder.join("blobs/fresh").exists(), "sealed or named again lately: kept");
         assert!(!folder.join("blobs/unused").exists());
@@ -837,7 +852,7 @@ mod tests {
             // Made fresh, the sweep keeps it whatever its writer last knew of it.
             let mut mine: BTreeMap<String, i64> = [(name(&key, &hash), 0)].into();
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-            sweep(&folder, &mut mine, &BTreeSet::new(), now);
+            sweep(&folder, &mut mine, &BTreeSet::new(), now, now);
             assert!(sealed.exists(), "sealed {age} days ago, used again: kept");
         }
         let _ = std::fs::remove_dir_all(&base);
