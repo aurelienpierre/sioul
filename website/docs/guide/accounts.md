@@ -39,6 +39,8 @@ Then one card per address, with each of its services: **Mail**; **Calendars, tas
 - its server, and what its last fetch said, in a sentence;
 - **Remove**.
 
+An account that needs you (a password to give again, a sign-in refused, a problem that lasts) puts a dot on **Accounts**, and its card says why. Being offline for a while puts none.
+
 **What this server offers**, at the top of the card, asks the server what else it has: calendars and contacts beside the mail, and for a Nextcloud, its version and its apps, each said to be in Sioul or not yet (they are listed once its calendars are here: their password asks for them). What Sioul can use is added from there: the mail in one click, with the password of its calendars, or with another password; calendars and contacts with **Add them**, which opens their form in [Add an account](#add-an-account), the address filled, for their password.
 
 ### Your password manager {#your-password-manager}
@@ -63,12 +65,12 @@ On its card, **Settings for this address**, folded until you open it:
 Always in view below it:
 
 - **Priority**: *More important*, *Normal* or *Less important*. See [the Porch](porch.md#some-addresses-first-others-last).
-- **Name and signature…**: your name, as recipients see it, and your signature: its words (a name, a trade, a phone number; Markdown works there), then, under **Photo, logo and links**, a **Photo** and a **Logo** (**Choose…**, ✕ to take one out) and **Links**, each a label and an address, **+ Add a link** (the label is proposed from the address, "Instagram", and stays yours to change); **Pictures in replies too**, off; and a preview. A picture is copied into Sioul, written anew from its pixels (nothing of where a photo was taken), scaled (a photo 96 pixels at most, a logo 200 by 72), and travels with your settings; PNG, JPEG, WebP and GIF are taken, an SVG or a PDF is refused, with a sentence saying to export it as PNG. The links leave as words, each address written out in the plain version ([Writing](mail.md#writing)).
+- **Name and signature…**: your name, as recipients see it, and your signature, in Markdown.
 - **Its colour**, once you have more than one address: one of eight for the square that marks its mail in [All addresses](mail.md#all-addresses), or **As its rank gives it**. Your other devices draw the same.
 
 Then **Server and folders**, folded: the server, the name under which your provider records its checks of senders (**Sender checks**, learned from your mail), and where its mail is kept on this device.
 
-**AI providers**, below the cards: a row for Anthropic and one for OpenAI, each a key to paste, kept in this device's keyring, never in a file, with **From Bitwarden…** under it and **Forget the key**; saving one asks the provider's list of models once, then says "Key accepted", or why not. The [assistant](assistant.md) uses them, and an address that lets the AI read it first uses Anthropic's. A key stays on its device: give it on each one.
+Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it.
 
 ### What did not reach its server {#what-did-not-reach-its-server}
 
@@ -91,7 +93,7 @@ Each way taken is said on the status line, with **Undo** where it applies. An it
 
 ### An account from your other device
 
-[Sharing between your devices](sharing.md) brings your accounts, never their passwords. Such an account says it has no password here yet, with **Password…** on its card: type it, or choose **From Bitwarden…** (shown once your [password manager](#your-password-manager) is set). The logins whose user name is this address are listed, then those made for its domain under another user name (a customer number, another address), the server's own first; choose one, or type a site to narrow them ([Sites](sites.md#logins-from-bitwarden)). The password is tried with the server, then kept in this device's keyring, and the account syncs again at once. Every account that signs in with a password keeps **Password…** on its card, whatever its line says, so you can always give it again. When a server of the account refused the one kept, by its sync or while sending, the button stands out, and a line says so if the account's own line does not. At Yahoo and Gmail it reads **App password…**, with **Make an app password** beside it, which opens the provider's page. Sioul sends a refused password no more by itself until you give it again.
+[Sharing between your devices](sharing.md) brings your accounts, never their passwords. Such an account says it has no password here yet, with **Password…** on its card: type it, or choose **From Bitwarden…** (shown once your [password manager](#your-password-manager) is set). The logins whose user name is this address are listed, then those made for its domain under another user name (a customer number, another address), the server's own first; choose one, or type a site to narrow them ([Sites](sites.md#logins-from-bitwarden)). When the password would go to a server it was never given for on this device, the dialog names that server before you keep it. The password is tried with the server, then kept in this device's keyring, and the account syncs again at once. Every account that signs in with a password keeps **Password…** on its card, whatever its line says, so you can always give it again. When a server of the account refused the one kept, by its sync or while sending, the button stands out, and a line says so if the account's own line does not. At Yahoo and Gmail it reads **App password…**, with **Make an app password** beside it, which opens the provider's page. Sioul sends a refused password no more by itself until you give it again.
 
 From this page, your Bitwarden vault opens as from the Sites page: with your security key, alone or as a second step, or with your master password and an app's code, an e-mail's, a YubiKey's code, a recovery code. It then stays open for every page until you lock it, until the time without use chosen under **Lock Bitwarden** has passed, or until Sioul closes. On Android, a security key cannot open the vault yet: use another second step of your Bitwarden account.
 
