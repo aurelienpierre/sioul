@@ -6677,7 +6677,7 @@ const CHOSEN_ACTS: [&str; 5] = ["pgp-import", "letters-add", "letter-look", "let
 
 /// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
 /// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
-/// what it gives answered as JSON; never on the window's thread (her rule: I/O on its own thread).
+/// what it gives answered as JSON; never on the window's thread (I/O on a thread of its own).
 fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
     let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
