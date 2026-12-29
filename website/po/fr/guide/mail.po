@@ -114,7 +114,7 @@ msgstr "**Une photo à côté de qui a écrit** : la photo de son contact ; 
 
 #. item
 #: docs/guide/mail.md:37
-msgid "**The head's line**, as on every page: the search, the view, **Areas**, **Category**, **Addresses**, **More criteria…** (the search by conditions), the order and ⚙; beside an open message, and on a phone, it folds to the search and **Filters**. **Show all** puts every filter back. On a phone, the bar at the top says where you are (**All addresses**, a folder) in place of the page's name, and opens your addresses and folders as a sheet from the bottom; a tap on a line opens it and closes the sheet."
+msgid "**The head's line**, as on every page: the search, the view, **Area**, **Category**, **Addresses**, **More criteria…** (the search by conditions), the order and ⚙; beside an open message, and on a phone, it folds to the search and **Filters**. **Show all** puts every filter back. On a phone, the bar at the top says where you are (**All addresses**, a folder) in place of the page's name, and opens your addresses and folders as a sheet from the bottom; a tap on a line opens it and closes the sheet."
 msgstr "**La ligne de l’en-tête**, comme sur chaque page : la recherche, la vue, **Domaine**, **Catégorie**, **Adresses**, **Plus de critères…** (la recherche par conditions), l’ordre et ⚙ ; à côté d’un courriel ouvert, et sur un téléphone, elle se replie sur la recherche et **Filtres**. **Tout montrer** remet chaque filtre. Sur un téléphone, la barre du haut dit où vous êtes (**Toutes les adresses**, un dossier) à la place du nom de la page, et ouvre vos adresses et vos dossiers en feuille depuis le bas ; un appui sur une ligne l’ouvre et ferme la feuille."
 
 #. item
@@ -124,7 +124,7 @@ msgstr "**La vue**, la première liste déroulante de la ligne : **Tout**, **N
 
 #. item
 #: docs/guide/mail.md:39
-msgid "**What shows, by area and by address**: **Areas** says its name while every area shows and its value once you tick fewer (\"Admin · Leisure\"). Every area shows at any hour, night included: a list you open on purpose never follows your hours by itself ([Hours](hours.md)); what you tick stays on this device until you change it, and **As your hours say**, under the boxes, gives the choice back to your hours. On a device you said is for some areas only, the boxes follow that too ([What each device is for](hours.md#what-each-device-is-for)). **Addresses**, ticked together, switches each address on or off; one switched off is said by the filter's own value. The list holds the mail of the addresses switched on whose area is ticked (an address whose use you did not say counts as work: Accounts, \"What this address is for\"). On a small screen, the filter is in the folders button's sheet, each address there by its whole name."
+msgid "**What shows, by area and by address**: **Area** says its name while every area shows and its value once you tick fewer (\"Admin · Leisure\"). Every area shows at any hour, night included: a list you open on purpose never follows your hours by itself ([Hours](hours.md)); what you tick stays on this device until you change it, and **As the hours say**, under the boxes, gives the choice back to your hours. On a device you said is for some areas only, the boxes follow that too ([What each device is for](hours.md#what-each-device-is-for)). **Addresses**, ticked together, switches each address on or off; one switched off is said by the filter's own value. The list holds the mail of the addresses switched on whose area is ticked (an address whose use you did not say counts as work: Accounts, \"What this address is for\"). On a small screen, the filter is in the folders button's sheet, each address there by its whole name."
 msgstr "**Ce qui s’affiche, par domaine et par adresse** : **Domaine** dit son nom tant que tous les domaines se montrent et sa valeur dès que vous en cochez moins (« Démarches · Loisirs »). Tous les domaines se montrent à toute heure, la nuit aussi : une liste ouverte exprès ne suit jamais vos heures d’elle-même ([Heures](hours.md)) ; ce que vous cochez reste sur cet appareil jusqu’à ce que vous le changiez, et **Selon vos heures**, sous les cases, rend le choix à vos heures. Sur un appareil dont vous avez dit qu’il ne sert qu’à certains domaines, les cases suivent cela aussi ([À quoi sert chaque appareil](hours.md#what-each-device-is-for)). **Adresses**, cochées ensemble, allume ou éteint chaque adresse ; une adresse éteinte se lit dans la valeur du filtre. La liste montre les courriels des adresses allumées dont le domaine est coché (une adresse dont vous n’avez pas dit l’usage compte comme travail : Comptes, « À quoi sert cette adresse »). Sur un petit écran, le filtre est dans la feuille du bouton des dossiers, chaque adresse en toutes lettres."
 
 #. item
@@ -233,8 +233,8 @@ msgstr "**Une fiche comme les autres.** Le courriel se tient sur le fond de la f
 
 #. paragraph
 #: docs/guide/mail.md:71
-msgid "**At the top, its subject, then one line for who wrote.** The subject is the largest line, as a card's title. Under it, one line: the sender's picture (or the sign of usurped or unwanted mail), their name, the confidence shield, the message's state (a small mark when it is legitimate, its word when it is not), and when. A quiet line may follow: **Open <site>** for a message from one of your sites, and the pictures waiting with **Load** and **Always for this sender**. **One press on the sender's line opens the full head**: the shield's words, the address of yours that received the message, the sender's address, To and Cc, the date, the category with its reason, the state, and why it is here with each check. It folds again at the next message. Every name and address can be selected and copied; a right click on one (a long press on a touch screen) offers to copy the name, the address, or both as `Name <address>`."
-msgstr "**En haut, son objet, puis une ligne pour qui a écrit.** L’objet est la ligne la plus grande, comme le titre d’une fiche. Dessous, une ligne : le portrait de l’expéditeur (ou le signe d’un courriel usurpé ou indésirable), son nom, le bouclier de confiance, l’état du courriel (une petite marque quand il est légitime, son mot quand il ne l’est pas), et quand. Une ligne discrète peut suivre : **Ouvrir <site>** pour un courriel de l’un de vos sites, et les images en attente avec **Charger** et **Toujours pour cet expéditeur**. **Un appui sur la ligne de l’expéditeur ouvre l’en-tête complet** : les mots du bouclier, celle de vos adresses qui a reçu le courriel, l’adresse de l’expéditeur, À et Cc, la date, la catégorie et sa raison, l’état, et pourquoi il est ici avec chaque vérification. Il se replie au courriel suivant. Chaque nom et chaque adresse se sélectionnent et se copient ; un clic droit sur l’un d’eux (un appui long sur un écran tactile) propose de copier le nom, l’adresse, ou les deux sous la forme `Name <address>`."
+msgid "**At the top, its subject, then one line for who wrote.** The subject is the largest line, as a card's title. Under it, one line: the sender's picture (or the sign of usurped or unwanted mail), their name, the confidence shield, the message's state (a small mark when it is legitimate, its word when it is not), and when. A quiet line may follow: **Open <site>** for a message from one of your sites, and the pictures waiting with **Load them** and **Always for this sender**. **One press on the sender's line opens the full head**: the shield's words, the address of yours that received the message, the sender's address, To and Cc, the date, the category with its reason, the state, and why it is here with each check. It folds again at the next message. Every name and address can be selected and copied; a right click on one (a long press on a touch screen) offers to copy the name, the address, or both as `Name <address>`."
+msgstr "**En haut, son objet, puis une ligne pour qui a écrit.** L’objet est la ligne la plus grande, comme le titre d’une fiche. Dessous, une ligne : le portrait de l’expéditeur (ou le signe d’un courriel usurpé ou indésirable), son nom, le bouclier de confiance, l’état du courriel (une petite marque quand il est légitime, son mot quand il ne l’est pas), et quand. Une ligne discrète peut suivre : **Ouvrir <site>** pour un courriel de l’un de vos sites, et les images en attente avec **Les charger** et **Toujours pour cet expéditeur**. **Un appui sur la ligne de l’expéditeur ouvre l’en-tête complet** : les mots du bouclier, celle de vos adresses qui a reçu le courriel, l’adresse de l’expéditeur, À et Cc, la date, la catégorie et sa raison, l’état, et pourquoi il est ici avec chaque vérification. Il se replie au courriel suivant. Chaque nom et chaque adresse se sélectionnent et se copient ; un clic droit sur l’un d’eux (un appui long sur un écran tactile) propose de copier le nom, l’adresse, ou les deux sous la forme `Name <address>`."
 
 #. paragraph
 #: docs/guide/mail.md:73
@@ -378,7 +378,7 @@ msgstr "Plusieurs à la fois"
 
 #. item
 #: docs/guide/mail.md:122
-msgid "A selection takes the place of the head's line, at the same height: how many are chosen, **Select all**, then **Mark as read**, **Archive**, **Delete**, **Move to…**, **Category** and **State ▾** (**Legitimate**, **Forged**, **Spam**, each row as its own menu says it), and ✕ to let go."
+msgid "A selection takes the place of the head's line, at the same height: how many are chosen, **Select all**, then **Mark as read**, **Archive**, **Delete**, **Move to…**, **Category** and **State ▾** (**Legitimate**, **Usurped**, **Spam**, each row as its own menu says it), and ✕ to let go."
 msgstr "Une sélection prend la place de la ligne de l’en-tête, à la même hauteur : combien sont choisis, **Tout sélectionner**, puis **Marquer comme lu**, **Archiver**, **Supprimer**, **Déplacer vers…**, **Catégorie** et **État ▾** (**Légitime**, **Usurpé**, **Indésirable**, chaque ligne comme le dit son propre menu), et ✕ pour lâcher."
 
 #. item
@@ -796,8 +796,8 @@ msgstr "Filtres"
 
 #. paragraph
 #: docs/guide/mail.md:256
-msgid "**Filters become rules.** Once every device that shares your rules runs this version, your filters become rules of the Rules page, in the same order, and keep acting on the server at each fetch; this part of the ⚙ then holds one line and a link to them, and rules can also move a message to the trash or send an automatic reply ([Rules](rules.md#on-the-server)). Until then, the filters work as below."
-msgstr "**Les filtres deviennent des règles.** Dès que chaque appareil qui partage vos règles a cette version, vos filtres deviennent des règles de la page Règles, dans le même ordre, et continuent d’agir sur le serveur à chaque relève ; cette partie du ⚙ ne contient alors qu’une ligne et un lien vers elles, et les règles peuvent aussi mettre un courriel à la corbeille ou envoyer une réponse automatique ([Règles](rules.md#on-the-server)). D’ici là, les filtres fonctionnent comme ci-dessous."
+msgid "**Filters become rules.** Once every device that shares your rules runs this version, your filters become rules of the Rules page, in the same order, and keep acting on the server at each fetch; this part of the ⚙ then holds one line and a link to them, the status line says so with **Undo**, which puts them back as filters until you press **Make them rules** there, and rules can also move a message to the trash or send an automatic reply ([Rules](rules.md#on-the-server)). Until then, the filters work as below."
+msgstr "**Les filtres deviennent des règles.** Dès que chaque appareil qui partage vos règles a cette version, vos filtres deviennent des règles de la page Règles, dans le même ordre, et continuent d’agir sur le serveur à chaque relève ; cette partie du ⚙ ne contient alors qu’une ligne et un lien vers elles, la ligne d’état le dit avec **Annuler**, qui les remet en filtres jusqu’à ce que vous y appuyiez sur **En faire des règles**, et les règles peuvent aussi mettre un courriel à la corbeille ou envoyer une réponse automatique ([Règles](rules.md#on-the-server)). D’ici là, les filtres fonctionnent comme ci-dessous."
 
 #. paragraph
 #: docs/guide/mail.md:258
@@ -1676,8 +1676,8 @@ msgstr "Proton Mail : de 0 à 20 secondes, 10 par défaut."
 
 #. item
 #: docs/guide/mail.md:441 docs/guide/mail.md:516
-msgid "Sioul: planned."
-msgstr "Sioul : prévu."
+msgid "Sioul: not built."
+msgstr "Sioul : pas construit."
 
 #. item
 #: docs/guide/mail.md:442
@@ -2015,8 +2015,8 @@ msgstr "Outlook : un « ? » quand l’expéditeur ne peut pas être véri
 
 #. item
 #: docs/guide/mail.md:498
-msgid "Sioul: planned; names borrowed with lookalike letters are checked (the other tab)."
-msgstr "Sioul : prévu ; les noms empruntés avec des lettres qui se ressemblent sont vérifiés (l’autre onglet)."
+msgid "Sioul: not built; names borrowed with lookalike letters are checked (the other tab)."
+msgstr "Sioul : pas construit ; les noms empruntés avec des lettres qui se ressemblent sont vérifiés (l’autre onglet)."
 
 #. item
 #: docs/guide/mail.md:499
@@ -2887,6 +2887,9 @@ msgstr "Ce que Sioul écrit, et ce qu’il envoie"
 #: docs/guide/mail.md:705
 msgid "Fetching changes nothing on the server (`EXAMINE`, `BODY.PEEK`). Sioul writes there only when you act, or when your filters and your spam filter do what you set them to do: a read mark when you open a message on a device that is for its address, a move ten seconds after you asked, a copy in Sent, a keyword (`$Junk`, `$NotJunk`, `$SioulFiltered`, and `$SioulReplied` just before an automatic reply goes). A message is a `multipart/alternative` of the plain text and the HTML; with pictures, the HTML is the first part of a `multipart/related` whose pictures are `cid:` parts (RFC 2387, RFC 2392), PNG or JPEG, never `data:`, never remote, never SVG. The HTML carries its look in attributes and inline styles, no `<style>` element, no colour set on your words. Every part is 7-bit within 76 characters, so that no relay rewrites it and a DKIM signature holds. One check before Send refuses a message whose HTML would fetch anything or names a path. When it sends, it introduces itself as `[127.0.0.1]`, so that your device's name does not enter the message's `Received` lines; it writes no `X-Mailer`, and makes the Message-ID under your own address's domain. It never sends a read receipt."
 msgstr "Relever ne change rien sur le serveur (`EXAMINE`, `BODY.PEEK`). Sioul n’y écrit que quand vous agissez, ou quand vos filtres et votre filtre à indésirables font ce que vous leur avez demandé : une marque de lecture quand vous ouvrez un courriel sur un appareil fait pour son adresse, un déplacement dix secondes après votre demande, une copie dans Envoyés, un mot-clé (`$Junk`, `$NotJunk`, `$SioulFiltered`, et `$SioulReplied` juste avant qu’une réponse automatique parte). Un courriel est un `multipart/alternative` du texte brut et du HTML ; avec des images, le HTML est la première partie d’un `multipart/related` dont les images sont des parties `cid:` (RFC 2387, RFC 2392), en PNG ou en JPEG, jamais `data:`, jamais distantes, jamais en SVG. Le HTML porte son allure dans des attributs et des styles en ligne, sans élément `<style>`, sans couleur posée sur vos mots. Chaque partie est en 7 bits, en lignes de 76 caractères au plus, pour qu’aucun relais ne la réécrive et qu’une signature DKIM tienne. Une vérification avant Envoyer refuse un courriel dont le HTML irait chercher quoi que ce soit ou nommerait un chemin. Quand il envoie, il se présente comme `[127.0.0.1]`, pour que le nom de votre appareil n’entre pas dans les lignes `Received` du courriel ; il n’écrit pas de `X-Mailer`, et crée le Message-ID sous le domaine de votre propre adresse. Il n’envoie jamais d’accusé de lecture."
+
+#~ msgid "Sioul: planned."
+#~ msgstr "Sioul : prévu."
 
 #~ msgid "Sioul's filters do not forward or answer mail."
 #~ msgstr "Les filtres de Sioul ne transfèrent pas les courriels et n’y répondent pas."
