@@ -559,8 +559,11 @@ pub(crate) fn told(filtered: &Filtered) -> Vec<Told> {
     } else if !filtered.said.is_empty() {
         out.push(Told::Say(filtered.said.clone()));
     }
-    if filtered.filter_fold.is_some() {
-        out.push(Told::UndoFilters(filtered.filter_said.clone()));
+    // A fold that added no rule here (another device's, whose rules came first) is said without Undo.
+    match &filtered.filter_fold {
+        Some(fold) if fold.undoable() => out.push(Told::UndoFilters(filtered.filter_said.clone())),
+        Some(_) => out.push(Told::Say(filtered.filter_said.clone())),
+        None => {}
     }
     if filtered.budget_fold.is_some() {
         out.push(Told::UndoFold(filtered.budget_said.clone()));
@@ -587,9 +590,10 @@ pub(crate) fn fold_when_ready(config: &Config) -> Option<(String, sioul_core::wi
     }
 }
 
-/// The Undo of the filters' fold (its own line): the rules it made taken
-/// out and the filters put back, kept filters, whole or not at all
-/// (`migrate::unfold_here`). What went wrong, in words; "" when it was done.
+/// The Undo of the filters' fold (its own line): the filters put back,
+/// kept filters, then the rules it made taken out (`migrate::unfold_here`:
+/// stopped between the two, both stay and it says so, never neither). What
+/// went wrong, in words; "" when it was done.
 pub(crate) fn unfold(folded: &sioul_core::wiring::migrate::Folded) -> String {
     match sioul_core::wiring::migrate::unfold_here(&config_path(), folded) {
         Ok(()) => String::new(),
@@ -735,7 +739,8 @@ mod tests {
     /// rules says each on its own line with its own Undo: the mail's Undo
     /// never moves the rules, nor the reverse (review of rules-leftovers,
     /// 2); a problem is said, and the fold keeps its Undo; with no fold,
-    /// as before.
+    /// as before. The filters' fold has an Undo only when it added a rule
+    /// on this device.
     #[test]
     fn a_fold_has_its_own_line_and_undo_beside_the_trash() {
         let fold = || Some(sioul_core::wiring::migrate::FoldedMail { added: 1, ..Default::default() });
@@ -751,8 +756,12 @@ mod tests {
         assert_eq!(told(&Filtered { said: "Filters ran.".into(), ..Filtered::default() }), [Told::Say("Filters ran.".into())]);
         assert!(told(&Filtered::default()).is_empty());
         // Mail's filters made rules: a line of its own with its own Undo, before the budgets'.
-        let filters = Filtered { filter_fold: Some(sioul_core::wiring::migrate::Folded::default()), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), said: "Filters ran.".into(), ..Filtered::default() };
+        let added = sioul_core::wiring::migrate::Folded { added: vec![sioul_core::wiring::store::Rule::default()], ..Default::default() };
+        let filters = Filtered { filter_fold: Some(added), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), said: "Filters ran.".into(), ..Filtered::default() };
         assert_eq!(told(&filters), [Told::Say("Filters ran.".into()), Told::UndoFilters("Your mail filters are rules now.".into()), Told::UndoFold("Your budgets' mail rules are rules now.".into())]);
+        // Another device's fold, its rules here first: this device added none, said without Undo.
+        let elsewhere = Filtered { filter_fold: Some(sioul_core::wiring::migrate::Folded::default()), filter_said: "Your mail filters are rules now.".into(), ..Filtered::default() };
+        assert_eq!(told(&elsewhere), [Told::Say("Your mail filters are rules now.".into())]);
     }
 
     /// A filter the fold's Undo kept stays kept through the editor: read

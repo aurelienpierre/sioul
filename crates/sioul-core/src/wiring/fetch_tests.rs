@@ -493,9 +493,63 @@ fn a_fold_stopped_between_its_steps_ends_on_the_next() {
     assert!(read(&config_path).mail.filters.is_empty());
     assert_eq!(crate::wiring::store::Rules::load(&rules_path).unwrap().rules.len(), 9);
     assert!(crate::wiring::migrate::fold_at(&read(&config_path), &config_path, &rules_path, true, 0).unwrap().is_none(), "nothing left to fold");
-    // Its Undo writes the filters back; the rules it added (none, here) are left.
-    crate::wiring::migrate::unfold_at(&config_path, &rules_path, &folded).unwrap();
-    assert_eq!(read(&config_path).mail.filters.len(), 5);
+    // It added no rule here: no Undo, and nothing is written.
+    assert!(!folded.undoable());
+    assert_eq!(crate::wiring::migrate::unfold_at(&config_path, &rules_path, &folded), Err("undo-too-late".to_string()));
+    assert!(read(&config_path).mail.filters.is_empty(), "no filter written back beside the rules");
+    assert_eq!(crate::wiring::store::Rules::load(&rules_path).unwrap().rules.len(), 9);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Undo of the filters' fold writes the filters back first, then takes
+/// the rules out: when the filters cannot be written, the rules stay and
+/// nothing is lost; when the rules cannot be taken out (a list of a newer
+/// format here), the filters are back beside them, said, never neither.
+/// Another device's fold, whose rules came first, added none here: no Undo.
+#[test]
+fn a_fold_s_undo_writes_the_filters_before_it_takes_the_rules_out() {
+    let dir = std::env::temp_dir().join(format!("sioul-unfold-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config_path = dir.join("config.toml");
+    let rules_path = dir.join("rules.toml");
+    std::fs::write(&config_path, "language = \"en\"\n").unwrap();
+    crate::config::set_filters(&config_path, &filters()).unwrap();
+    let read = || toml::from_str::<Config>(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+    let rules = || crate::wiring::store::Rules::load(&rules_path).unwrap().rules.len();
+    let folded = crate::wiring::migrate::fold_at(&read(), &config_path, &rules_path, true, 0).unwrap().expect("a fold");
+    assert!(folded.undoable() && folded.added.len() == 9);
+    // The settings cannot be written (their folder is a file): the Undo fails before any rule is taken out.
+    let blocked = dir.join("a-file");
+    std::fs::write(&blocked, "").unwrap();
+    let nowhere = blocked.join("config.toml");
+    assert!(crate::wiring::migrate::unfold_at(&nowhere, &rules_path, &folded).is_err());
+    assert_eq!(rules(), 9, "the rules stay while the filters are not back");
+    assert!(read().mail.filters.is_empty());
+    // The rules cannot be taken out: the filters are back, the rules stay, and it says so.
+    let format = format!("version = {}", crate::wiring::store::FORMAT);
+    let written = std::fs::read_to_string(&rules_path).unwrap();
+    assert!(written.lines().any(|l| l.trim() == format), "{written}");
+    let newer: String = written.lines().map(|l| if l.trim() == format { format!("version = {}\n", crate::wiring::store::FORMAT + 1) } else { format!("{l}\n") }).collect();
+    std::fs::write(&rules_path, newer).unwrap();
+    assert_eq!(crate::wiring::migrate::unfold_at(&config_path, &rules_path, &folded), Err("undo-filters-rules-stay".to_string()));
+    assert_eq!(read().mail.filters.len(), 5, "the filters are back");
+    assert_eq!(rules(), 9, "beside the rules, never neither");
+    // A fold elsewhere: the same filters, their rules here first; this device's fold adds none, and has no Undo.
+    let other = dir.join("other.toml");
+    std::fs::write(&other, "language = \"en\"\n").unwrap();
+    crate::config::set_filters(&other, &filters()).unwrap();
+    let theirs = dir.join("theirs.toml");
+    let first = crate::wiring::migrate::fold_at(&toml::from_str::<Config>(&std::fs::read_to_string(&other).unwrap()).unwrap(), &other, &theirs, true, 0).unwrap().expect("their fold");
+    assert!(first.undoable());
+    let here = dir.join("here.toml");
+    std::fs::write(&here, "language = \"en\"\n").unwrap();
+    crate::config::set_filters(&here, &filters()).unwrap();
+    let late = crate::wiring::migrate::fold_at(&toml::from_str::<Config>(&std::fs::read_to_string(&here).unwrap()).unwrap(), &here, &theirs, true, 0).unwrap().expect("a fold that adds nothing");
+    assert!(late.added.is_empty() && !late.undoable(), "no Undo for a fold that added no rule here");
+    assert_eq!(crate::wiring::migrate::unfold_at(&here, &theirs, &late), Err("undo-too-late".to_string()));
+    assert!(toml::from_str::<Config>(&std::fs::read_to_string(&here).unwrap()).unwrap().mail.filters.is_empty(), "no filter put back beside the other device's rules");
+    assert_eq!(crate::wiring::store::Rules::load(&theirs).unwrap().rules.len(), 9);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

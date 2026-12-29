@@ -476,6 +476,15 @@ pub struct Folded {
     pub filters: Vec<crate::rules::Filter>,
 }
 
+impl Folded {
+    /// Whether this fold has an Undo: only when it added a rule on this
+    /// device. Another device's fold, whose rules were here already, only
+    /// emptied the filters here: its Undo is that device's.
+    pub fn undoable(&self) -> bool {
+        !self.added.is_empty()
+    }
+}
+
 /// The filters folded into `rules` (`folded`), before the first rule of
 /// yours that acts on the server, so that they keep running first as they
 /// did; a rule another device folded already (the same id) left as it is,
@@ -535,32 +544,49 @@ pub fn fold_at(config: &crate::config::Config, config_path: &std::path::Path, ru
 }
 
 /// A fold taken back (the Undo of its line, as the budgets' mail rules'
-/// fold's): whole or not at all, only while every rule it added is as it
-/// wrote it or gone (one changed since: `undo-too-late`, nothing changes);
-/// the rules removed, then the filters written again as they were, each it
-/// folded marked to stay a filter (`Filter::stays`), so that no fetch folds
-/// them again by itself.
+/// fold's), only while every rule it added is as it wrote it or gone (one
+/// changed since: `undo-too-late`, nothing changes). The filters are
+/// written again first, as they were, each it folded marked to stay a
+/// filter (`Filter::stays`), so that no fetch folds them again by itself;
+/// then the rules it added are removed. Stopped between the two writes (the
+/// rules' list not written, of a newer format, or a rule changed meanwhile),
+/// the filters are back beside the rules, never neither: `undo-filters-rules-stay` says so,
+/// and « Make them rules » (`let_filters_fold`) keeps the rules alone. A
+/// fold that added no rule here has no Undo (`Folded::undoable`): nothing
+/// is written.
 pub fn unfold_here(config_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
     unfold_at(config_path, &crate::wiring::store::path(), folded)
 }
 
 /// `unfold_here` on the rules' list at `rules_path`.
 pub fn unfold_at(config_path: &std::path::Path, rules_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
-    let mut late = false;
-    Rules::change(rules_path, |rules| {
-        late = folded.added.iter().any(|rule| rules.get(&rule.id).is_some_and(|now| !same(now, rule)));
-        if late {
-            return;
+    if !folded.undoable() {
+        return Err("undo-too-late".into());
+    }
+    let changed = |rules: &Rules| folded.added.iter().any(|rule| rules.get(&rule.id).is_some_and(|now| !same(now, rule)));
+    // Read first, nothing written: a rule changed since refuses the whole Undo.
+    if changed(&Rules::load(rules_path)?) {
+        return Err("undo-too-late".into());
+    }
+    let back: Vec<crate::rules::Filter> = folded.filters.iter().map(|f| crate::rules::Filter { stays: f.stays || !f.unknown(), ..f.clone() }).collect();
+    crate::config::set_filters(config_path, &back)?;
+    let removed = Rules::change(rules_path, |rules| {
+        if changed(rules) {
+            return false;
         }
         for rule in &folded.added {
             rules.remove(&rule.id);
         }
-    })?;
-    if late {
-        return Err("undo-too-late".into());
+        true
+    });
+    match removed {
+        Ok(true) => Ok(()),
+        Ok(false) => Err("undo-filters-rules-stay".into()),
+        Err(e) => {
+            eprintln!("sioul: the filters are back, their rules not taken out: {e}");
+            Err("undo-filters-rules-stay".into())
+        }
     }
-    let back: Vec<crate::rules::Filter> = folded.filters.iter().map(|f| crate::rules::Filter { stays: f.stays || !f.unknown(), ..f.clone() }).collect();
-    crate::config::set_filters(config_path, &back)
 }
 
 /// The filters your word kept (`Filter::stays`) let go: made rules by the

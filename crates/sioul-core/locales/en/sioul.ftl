@@ -14445,6 +14445,7 @@ budget-mail-rules-unread = Sioul cannot read your rules' list: the rules that pr
 mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
 mail-filters-kept = You put these filters back after their move into rules: they stay filters until you make them rules.
 mail-filters-make-rules = Make them rules
+undo-filters-rules-stay = Your filters are back, but their rules could not be taken out: “Make them rules”, in Mail ⚙ ▸ Filters, keeps the rules alone.
 mail-filters-open-rules = Open your mail's rules
 mail-filters-moved = Your mail filters are rules now, in the same order. They run on the server at each fetch, as before.
 rules-trash-done = { $count ->
