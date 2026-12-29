@@ -1731,8 +1731,9 @@ pub fn change(config_path: &Path, key: &str, shown: Option<&SettingValue>, value
     })
 }
 
-/// The settings that place the person's own folders: the notes', the papers' and the letters'.
-pub const OWN_FOLDER_KEYS: [&str; 3] = ["case_store", "papers.folder", "letters.folder"];
+/// The settings that place the person's own folders: the notes', the papers', the letters', and
+/// where scans arrive (every PDF and picture there is read as a letter, whose text agents get).
+pub const OWN_FOLDER_KEYS: [&str; 4] = ["case_store", "papers.folder", "letters.folder", "letters.inbox"];
 
 /// Why an agent may not set `key`, one of the person's own folders
 /// (`OWN_FOLDER_KEYS`), to `text`: a place inside one of Sioul's own four
@@ -2602,8 +2603,8 @@ mod tests {
     /// (third review, T1, T2 and the sweep of the window's editors).
     /// The person's own choice of a notes folder inside Sioul's own folders is
     /// written (the rule of 26 November 2026; the window shows the trade-off
-    /// first); an agent's choice of the notes', papers' or letters' folder in
-    /// any of Sioul's four folders is refused (`own_folder_refused`, a
+    /// first); an agent's choice of the notes', papers' or letters' folder, or
+    /// of where scans arrive, in (or holding) any of Sioul's four folders is refused (`own_folder_refused`, a
     /// hardening of 27 December 2026); anywhere else, and any other key, as before.
     #[test]
     fn the_notes_folder_never_lies_among_sioul_s_own_files() {
@@ -2629,7 +2630,8 @@ mod tests {
             assert!(own_folder_refused(key, &crate::config::state_dir().join("not/made/yet").display().to_string()).is_some(), "{key} not made yet");
             assert_eq!(own_folder_refused(key, "  "), None, "{key}: Sioul's default");
         }
-        assert_eq!(own_folder_refused("letters.inbox", &crate::config::state_dir().display().to_string()), None, "another key");
+        assert!(own_folder_refused("letters.inbox", &crate::config::state_dir().display().to_string()).is_some(), "where scans arrive: every PDF and picture there is read as a letter");
+        assert_eq!(own_folder_refused("share.folder", &crate::config::state_dir().display().to_string()), None, "another key");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
