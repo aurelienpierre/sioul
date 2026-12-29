@@ -5081,6 +5081,18 @@ pub(crate) fn make_folder(qt: &QtThread, shared: &Arc<Shared>, parent: &str, nam
     }
 }
 
+/// A folder's or a note's own name in the notes, its path's last part.
+fn leaf_of(path: &str) -> String {
+    let path = path.trim_end_matches('/');
+    path.rsplit('/').next().unwrap_or(path).to_string()
+}
+
+/// The folder a folder or a note of the notes is in ("" at the first level):
+/// where an Undo puts it back.
+fn parent_of(path: &str) -> String {
+    path.trim_end_matches('/').rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string())
+}
+
 /// A folder renamed, its notes with it, and everything naming them following,
 /// said with Undo, which gives it its name again the same way; returns
 /// {"path"} or {"error"}.
@@ -5089,9 +5101,8 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, nam
         Ok(new_path) => new_path,
         Err(e) => return answer(Err(e)),
     };
-    let leaf = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
-    let (was, now) = (leaf(path), new_path.clone());
-    let said = say("tree-folder-renamed", &[("from", was.clone()), ("to", leaf(&new_path))]);
+    let (was, now) = (leaf_of(path), new_path.clone());
+    let said = say("tree-folder-renamed", &[("from", was.clone()), ("to", leaf_of(&new_path))]);
     mail::offer_back(qt, shared, said, move |qt, shared| renamed_folder(qt, shared, &now, &was).err().unwrap_or_default());
     serde_json::json!({ "path": new_path }).to_string()
 }
@@ -5138,9 +5149,7 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
             links_changed(&qt, &shared);
             let (root, folder) = (root.clone(), path.clone());
             mail::offer_back(&qt, &shared, said, move |qt, shared| {
-                let parent = folder.rsplit_once('/').map_or("", |(p, _)| p);
-                let leaf = folder.rsplit('/').next().unwrap_or(&folder);
-                let back = notes::make_folder(&root, parent, leaf).err().unwrap_or_default();
+                let back = notes::make_folder(&root, &parent_of(&folder), &leaf_of(&folder)).err().unwrap_or_default();
                 links_changed(qt, shared);
                 back
             });
@@ -5183,7 +5192,7 @@ pub(crate) fn move_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, int
     crate::spawn_named("notes", move || match moved_in_notes(&qt, &shared, &path, &into, folder) {
         // Said with Undo, which moves it back where it was, the same way.
         Ok((said, now)) => {
-            let back_into = path.trim_end_matches('/').rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string());
+            let back_into = parent_of(&path);
             mail::offer_back(&qt, &shared, said, move |qt, shared| moved_in_notes(qt, shared, &now, &back_into, folder).err().unwrap_or_default());
         }
         Err(e) => tell(&qt, &shared, e),
@@ -6569,6 +6578,88 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each act of the Notes page's tree, then its Undo as the window makes
+    /// it, puts the notes back as they were: a folder made taken out again
+    /// while empty, kept once a note is in it; a folder renamed given its
+    /// name back, the note naming one of its notes following both ways; a
+    /// name taken refused, so nothing to undo; a folder and a note moved,
+    /// then back into their folder (`parent_of`); a folder taken out empty
+    /// made again in its place; one holding a note put back from the trash.
+    #[test]
+    fn a_folder_of_notes_act_is_undone() {
+        sioul_core::config::stand_ins_only();
+        let root = sioul_core::config::data_dir().join(format!("notes-tree-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("Admin/Bank")).unwrap();
+        std::fs::write(root.join("Admin/Bank/statement.md"), "# Statement\n").unwrap();
+        std::fs::write(root.join("index.md"), "See [[Admin/Bank/statement]].\n").unwrap();
+        // The notes' tree as a file manager shows it, hidden folders (the trash) aside.
+        fn walk(root: &Path, at: &Path, out: &mut Vec<String>) {
+            for entry in std::fs::read_dir(at).unwrap().flatten() {
+                let path = entry.path();
+                if entry.file_name().to_string_lossy().starts_with('.') {
+                    continue;
+                }
+                out.push(path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+                if path.is_dir() {
+                    walk(root, &path, out);
+                }
+            }
+        }
+        let shown = || {
+            let mut out = Vec::new();
+            walk(&root, &root, &mut out);
+            out.sort();
+            (out, std::fs::read_to_string(root.join("index.md")).unwrap())
+        };
+        let vault = || notes::Vault::open(&root);
+        let before = shown();
+        // Made, then taken out again while empty; made, a note put in it: too late, it stays.
+        let made = notes::make_folder(&root, "Admin", "Taxes").unwrap();
+        notes::remove_folder(&root, &made).unwrap();
+        assert_eq!(shown(), before);
+        let made = notes::make_folder(&root, "Admin", "Taxes").unwrap();
+        std::fs::write(root.join(&made).join("2026.md"), "Taxes\n").unwrap();
+        assert!(notes::remove_folder(&root, &made).is_err(), "a note in it: too late");
+        assert!(root.join(&made).join("2026.md").is_file());
+        std::fs::remove_dir_all(root.join(&made)).unwrap();
+        // Renamed, then given its name back: the note naming its note follows both ways.
+        let (now, _) = notes::rename_folder(&vault(), "Admin/Bank", "Banque").unwrap();
+        assert_eq!(now, "Admin/Banque");
+        assert!(shown().1.contains("[[Admin/Banque/statement]]"), "{}", shown().1);
+        notes::rename_folder(&vault(), &now, &leaf_of("Admin/Bank")).unwrap();
+        assert_eq!(shown(), before);
+        // Onto a name taken there: refused, nothing moved, nothing to undo.
+        std::fs::create_dir_all(root.join("Admin/Other")).unwrap();
+        assert!(notes::rename_folder(&vault(), "Admin/Bank", "Other").is_err());
+        assert!(root.join("Admin/Bank/statement.md").is_file());
+        std::fs::remove_dir(root.join("Admin/Other")).unwrap();
+        // Moved to the first level, then back into its folder.
+        let (now, _) = notes::move_folder(&vault(), "Admin/Bank", "").unwrap();
+        assert_eq!(now, "Bank");
+        notes::move_folder(&vault(), &now, &parent_of("Admin/Bank")).unwrap();
+        assert_eq!(shown(), before);
+        // A note moved, then back.
+        let (now, _) = notes::move_note(&vault(), "Admin/Bank/statement.md", "Admin").unwrap();
+        assert_eq!(now, "Admin/statement.md");
+        notes::move_note(&vault(), &now, &parent_of("Admin/Bank/statement.md")).unwrap();
+        assert_eq!(shown(), before);
+        // Taken out empty, then made again in its place.
+        std::fs::create_dir_all(root.join("Admin/Empty")).unwrap();
+        let with_empty = shown();
+        notes::remove_folder(&root, "Admin/Empty").unwrap();
+        notes::make_folder(&root, &parent_of("Admin/Empty"), &leaf_of("Admin/Empty")).unwrap();
+        assert_eq!(shown(), with_empty);
+        std::fs::remove_dir(root.join("Admin/Empty")).unwrap();
+        // Taken out with its note (to the trash), then put back.
+        let trashed = notes::trash_folder(&root, "Admin/Bank").unwrap_or_else(|kept| panic!("{}", kept.why));
+        assert!(!root.join("Admin/Bank").exists());
+        notes::untrash_folder(&root, &trashed).unwrap();
+        assert_eq!(shown(), before);
+        assert_eq!((leaf_of("Admin/Bank/"), parent_of("Bank"), parent_of("Admin/Bank/")), ("Bank".to_string(), String::new(), "Admin".to_string()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// A task's place gives its card's point beside its address: what
     /// its « Itinéraire » opens; a place of yours or words alone give none.

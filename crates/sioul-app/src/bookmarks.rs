@@ -363,57 +363,86 @@ pub(crate) fn remove_later(id: &str) -> Option<String> {
 
 /// `folder` asked from the Bookmarks page's tree, said in the status line
 /// with Undo where it can be put back (the owner's decision of 28 December
-/// 2026: a folder's act has its Undo, never « the inverse act »): a folder
-/// made is taken out again while it holds nothing; one renamed or moved
-/// gets its name and place back; one taken out holding no bookmark is made
-/// again, with the folders that were inside it. One taken out with its
-/// bookmarks has no Undo (its question was asked first). "" or what went wrong.
+/// 2026: a folder's act has its Undo, never « the inverse act »): see
+/// `folder_act` and `folder_undo`. "" or what went wrong.
 fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String {
     let text = |name: &str| args[name].as_str().unwrap_or_default().trim().trim_matches('/').to_string();
     let (action, path, to, with) = (text("action"), text("path"), text("to"), args["with"].as_bool().unwrap_or(false));
-    let inside = |f: &str, folder: &str| f == folder || f.starts_with(&format!("{folder}/"));
-    let listed = door().and_then(|door| bookmarks::list(door.as_ref())).ok();
-    let held = listed.as_ref().is_some_and(|l| l.bookmarks.iter().any(|b| inside(&b.folder, &path)));
-    let below: Vec<String> = listed.map(|l| l.folders.into_iter().filter(|f| inside(f, &path)).collect()).unwrap_or_default();
-    let problem = folder(&action, &path, &to, with);
-    if !problem.is_empty() {
-        return problem;
-    }
+    let undo = match door().and_then(|door| folder_act(door.as_ref(), &action, &path, &to, with)) {
+        Ok(Some(undo)) => undo,
+        Ok(None) => return String::new(),
+        Err(e) => return words(&e),
+    };
     let leaf = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
     let parent = |p: &str| p.rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string());
-    // The page read again once an Undo put something back.
-    let reread = |qt: &QtThread| {
-        let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
+    let said = match &undo {
+        FolderUndo::Unmake(made) => say("tree-folder-made", &[("name", leaf(made))]),
+        FolderUndo::MoveBack(moved) if parent(&moved.from) == parent(&moved.to) => say("tree-folder-renamed", &[("from", leaf(&moved.from)), ("to", leaf(&moved.to))]),
+        FolderUndo::MoveBack(moved) => say("tree-folder-moved", &[("name", leaf(&moved.from))]),
+        FolderUndo::Remake(_) => say("tree-folder-deleted", &[("name", leaf(&path))]),
     };
-    match action.as_str() {
-        "add" => crate::mail::offer_back(qt, shared, say("tree-folder-made", &[("name", leaf(&path))]), move |qt, _| {
-            let back = folder("remove", &path, "", false);
-            reread(qt);
-            back
-        }),
-        "rename" => {
-            let said = if parent(&path) == parent(&to) { say("tree-folder-renamed", &[("from", leaf(&path)), ("to", leaf(&to))]) } else { say("tree-folder-moved", &[("name", leaf(&path))]) };
-            crate::mail::offer_back(qt, shared, said, move |qt, _| {
-                let back = folder("rename", &to, &path, false);
-                reread(qt);
-                back
-            });
-        }
-        "remove" if !held => crate::mail::offer_back(qt, shared, say("tree-folder-deleted", &[("name", leaf(&path))]), move |qt, _| {
-            let back = below.iter().map(|f| folder("add", f, "", false)).find(|p| !p.is_empty()).unwrap_or_default();
-            reread(qt);
-            back
-        }),
-        _ => {}
-    }
+    crate::mail::offer_back(qt, shared, said, move |qt, _| {
+        let back = door().and_then(|door| folder_undo(door.as_ref(), &undo)).err().map(|e| words(&e)).unwrap_or_default();
+        // The page read again once an Undo put something back.
+        let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
+        back
+    });
     String::new()
+}
+
+/// What puts a folder act of the Bookmarks page back (`folder_act`).
+#[derive(Debug, Clone, PartialEq)]
+enum FolderUndo {
+    /// A folder made: taken out again while it holds no bookmark.
+    Unmake(String),
+    /// A folder renamed or moved: what it took goes back, exactly
+    /// (`bookmarks::rename_folder_back`); merged into a folder that was
+    /// there, that folder keeps its own.
+    MoveBack(bookmarks::FolderMoved),
+    /// A folder taken out holding no bookmark: made again, with the folders that were inside it.
+    Remake(Vec<String>),
+}
+
+/// A folder made, renamed or moved, or taken out on `door`, and what puts
+/// it back: none for a folder made that was there already (nothing made),
+/// nor for one taken out with its bookmarks (asked first: they are gone for good).
+fn folder_act(door: &dyn Door, action: &str, path: &str, to: &str, with: bool) -> Result<Option<FolderUndo>, Error> {
+    let path = bookmarks::clean_folder(path);
+    let inside = |f: &str| f == path || f.starts_with(&format!("{path}/"));
+    match action {
+        "add" => {
+            let there = bookmarks::list(door)?.folders;
+            let made = bookmarks::add_folder(door, &path)?;
+            Ok((!there.contains(&made)).then_some(FolderUndo::Unmake(made)))
+        }
+        "rename" => bookmarks::rename_folder(door, &path, to).map(|moved| Some(FolderUndo::MoveBack(moved))),
+        "remove" => {
+            let listed = bookmarks::list(door)?;
+            let held = listed.bookmarks.iter().any(|b| inside(&b.folder));
+            let below: Vec<String> = listed.folders.into_iter().filter(|f| inside(f)).collect();
+            bookmarks::remove_folder(door, &path, with)?;
+            Ok((!held).then_some(FolderUndo::Remake(below)))
+        }
+        _ => Err(Error::Refused("an action")),
+    }
+}
+
+/// A folder act put back on `door` (`FolderUndo`): a folder made and holding
+/// a bookmark since stays (refused, said); the folders made again each,
+/// the first problem said.
+fn folder_undo(door: &dyn Door, undo: &FolderUndo) -> Result<(), Error> {
+    match undo {
+        FolderUndo::Unmake(made) => bookmarks::remove_folder(door, made, false).map(|_| ()),
+        FolderUndo::MoveBack(moved) => bookmarks::rename_folder_back(door, moved),
+        FolderUndo::Remake(below) => below.iter().map(|f| bookmarks::add_folder(door, f).map(|_| ())).fold(Ok(()), |first, made| first.and(made)),
+    }
 }
 
 /// A folder made, renamed, removed (with its bookmarks when `with`). "" or what went wrong.
 pub(crate) fn folder(action: &str, path: &str, to: &str, with: bool) -> String {
     let outcome = door().and_then(|door| match action {
         "add" => bookmarks::add_folder(door.as_ref(), path).map(|_| ()),
-        "rename" => bookmarks::rename_folder(door.as_ref(), path, to),
+        "rename" => bookmarks::rename_folder(door.as_ref(), path, to).map(|_| ()),
         "remove" => bookmarks::remove_folder(door.as_ref(), path, with).map(|_| ()),
         _ => Err(Error::Refused("an action")),
     });
@@ -638,6 +667,60 @@ mod tests {
             assert!(body(source, function).contains("offer_back("), "{function} offers no Undo");
         }
         assert!(body(bookmarks, "fn work(").contains("folder_undone_by(&qt, &shared, &args)"), "the page's folder acts go through it");
+    }
+
+    /// Each act of the Bookmarks page's tree on a folder, then its Undo, on
+    /// a door in memory: a folder made is taken out again, kept once a
+    /// bookmark is in it, and a folder that was there has none; one renamed
+    /// onto a folder there (a merge) gives back only what it brought; one
+    /// moved goes back; one taken out empty is made again with the folders
+    /// inside it; one taken out with its bookmarks has none.
+    #[test]
+    fn a_folder_of_bookmarks_act_is_undone() {
+        let door = sioul_core::clients::door::Memory::new();
+        let mark = |name: &str, folder: &str| bookmarks::add(&door, New { address: Some(format!("https://{name}.example.org/")), folder: folder.into(), ..New::default() }).unwrap().id;
+        let folder_of = |id: &str| bookmarks::get(&door, id).unwrap().folder;
+        let folders = || bookmarks::list(&door).unwrap().folders;
+        let own: Vec<String> = (0..3).map(|n| mark(&format!("own{n}"), "Banque")).collect();
+        let theirs: Vec<String> = (0..5).map(|n| mark(&format!("theirs{n}"), "Bank")).collect();
+        let before = folders();
+        // Renamed onto « Bank », there already: merged; its Undo takes back its own three alone.
+        let undo = folder_act(&door, "rename", "Banque", "Bank", false).unwrap().expect("its Undo");
+        assert!(own.iter().chain(&theirs).all(|id| folder_of(id) == "Bank"));
+        folder_undo(&door, &undo).unwrap();
+        assert!(own.iter().all(|id| folder_of(id) == "Banque"), "its own back");
+        assert!(theirs.iter().all(|id| folder_of(id) == "Bank"), "the other's stay");
+        assert_eq!(folders(), before);
+        // Moved into another folder, then back.
+        bookmarks::add_folder(&door, "Archive").unwrap();
+        let before = folders();
+        let undo = folder_act(&door, "rename", "/Banque/", "Archive/Banque", false).unwrap().expect("its Undo");
+        assert_eq!(folder_of(&own[0]), "Archive/Banque");
+        folder_undo(&door, &undo).unwrap();
+        assert_eq!((folder_of(&own[0]), folders()), ("Banque".to_string(), before));
+        // Made, then taken out again; made, a bookmark put in it: too late, it stays; there already: none.
+        let undo = folder_act(&door, "add", "Taxes", "", false).unwrap().expect("its Undo");
+        assert_eq!(undo, FolderUndo::Unmake("Taxes".into()));
+        folder_undo(&door, &undo).unwrap();
+        assert!(!folders().contains(&"Taxes".to_string()));
+        let undo = folder_act(&door, "add", "Taxes", "", false).unwrap().expect("its Undo");
+        let tax = mark("tax", "Taxes");
+        assert!(folder_undo(&door, &undo).is_err(), "a bookmark in it: too late");
+        assert_eq!(folder_of(&tax), "Taxes");
+        assert_eq!(folder_act(&door, "add", "Bank", "", false).unwrap(), None, "there already: nothing made");
+        // Taken out empty, then made again with the folder inside it.
+        bookmarks::add_folder(&door, "Empty/Inner").unwrap();
+        let before = folders();
+        let undo = folder_act(&door, "remove", "Empty", "", false).unwrap().expect("its Undo");
+        assert!(!folders().iter().any(|f| f.starts_with("Empty")));
+        folder_undo(&door, &undo).unwrap();
+        assert_eq!(folders(), before);
+        // Taken out with its bookmarks (asked first): no Undo, the bookmark gone.
+        assert_eq!(folder_act(&door, "remove", "Taxes", "", true).unwrap(), None);
+        assert!(bookmarks::get(&door, &tax).is_err());
+        // Refused (a bookmark in it, not asked): nothing done.
+        assert!(folder_act(&door, "remove", "Bank", "", false).is_err());
+        assert!(theirs.iter().all(|id| folder_of(id) == "Bank"));
     }
 
     /// A bookmark's side card (card-unity step 12): a new one's address takes « https:// » when

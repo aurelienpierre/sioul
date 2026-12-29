@@ -521,18 +521,57 @@ pub fn add_folder(door: &dyn Door, path: &str) -> Result<String, Error> {
     Ok(path)
 }
 
+/// What a folder's rename or move took with it (`rename_folder`), for its
+/// exact Undo (`rename_folder_back`): the bookmarks it moved, by id; the
+/// folders kept below it; and those kept at its new place before, since a
+/// folder renamed onto one that is there merges into it, which keeps its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FolderMoved {
+    pub from: String,
+    pub to: String,
+    pub marks: Vec<String>,
+    pub folders: Vec<String>,
+    pub there: Vec<String>,
+}
+
 /// A folder renamed or moved (`from` to `to`), with what it holds: its
-/// bookmarks and the folders below.
-pub fn rename_folder(door: &dyn Door, from: &str, to: &str) -> Result<(), Error> {
+/// bookmarks and the folders below. Onto a folder that is there, the two
+/// merge. What it moved, for its Undo.
+pub fn rename_folder(door: &dyn Door, from: &str, to: &str) -> Result<FolderMoved, Error> {
     let (from, to) = (clean_folder(from), clean_folder(to));
     if from.is_empty() || to.is_empty() || under(&to, &from) {
         return Err(Error::Refused("a folder's name"));
     }
     let moved = |folder: &str| if under(folder, &from) { format!("{to}{}", &folder[from.len()..]) } else { folder.to_string() };
+    let kept = kept_folders(door)?;
+    let mut done = FolderMoved { from: from.clone(), to: to.clone(), folders: kept.iter().filter(|f| under(f, &from)).cloned().collect(), there: kept.iter().filter(|f| under(f, &to)).cloned().collect(), marks: Vec::new() };
     for mark in list(door)?.bookmarks.into_iter().filter(|b| under(&b.folder, &from)) {
         change(door, &mark.id, Edit { folder: Some(moved(&mark.folder)), ..Edit::default() })?;
+        done.marks.push(mark.id);
     }
-    let folders: Vec<String> = kept_folders(door)?.iter().map(|f| moved(f)).chain(std::iter::once(to.clone())).collect();
+    let folders: Vec<String> = kept.iter().map(|f| moved(f)).chain(std::iter::once(to.clone())).collect();
+    write_folders(door, &folders)?;
+    Ok(done)
+}
+
+/// A rename or move of a folder taken back exactly (`FolderMoved`): the
+/// bookmarks it moved that are still below its new place go back to theirs,
+/// and the folders it made there give way to those it took; a folder that
+/// was there before keeps its own bookmarks and folders, and what was put
+/// there since stays.
+pub fn rename_folder_back(door: &dyn Door, moved: &FolderMoved) -> Result<(), Error> {
+    let (from, to) = (&moved.from, &moved.to);
+    let back = |folder: &str| if under(folder, to) { format!("{from}{}", &folder[to.len()..]) } else { folder.to_string() };
+    let forth = |folder: &str| if under(folder, from) { format!("{to}{}", &folder[from.len()..]) } else { folder.to_string() };
+    for id in &moved.marks {
+        // Removed since, or moved out of that folder since: it stays where it is.
+        let Ok(mark) = get(door, id) else { continue };
+        if under(&mark.folder, to) {
+            change(door, id, Edit { folder: Some(back(&mark.folder)), ..Edit::default() })?;
+        }
+    }
+    let made: std::collections::BTreeSet<String> = moved.folders.iter().map(|f| forth(f)).chain(std::iter::once(to.clone())).filter(|f| !moved.there.contains(f)).collect();
+    let folders: Vec<String> = kept_folders(door)?.into_iter().filter(|f| !made.contains(f)).chain(moved.folders.iter().cloned()).collect();
     write_folders(door, &folders)
 }
 

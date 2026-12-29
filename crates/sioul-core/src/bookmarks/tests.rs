@@ -85,3 +85,33 @@ fn ids_name_nothing_else() {
     assert_eq!(crate::links::kind_of(&uri(&id)), crate::links::Kind::Bookmark);
 }
 
+
+/// A folder renamed onto one that is there merges into it, and its Undo
+/// takes back exactly what it brought: its own bookmarks and folders go
+/// back, the other folder keeps its own, and a bookmark put there since stays.
+#[test]
+fn a_merged_folder_is_put_back_exactly() {
+    let door = Memory::new();
+    let mark = |name: &str, folder: &str| add(&door, New { address: Some(format!("https://{name}.example.org/")), folder: folder.into(), ..New::default() }).unwrap().id;
+    let own: Vec<String> = (0..3).map(|n| mark(&format!("own{n}"), "Banque")).collect();
+    let theirs: Vec<String> = (0..5).map(|n| mark(&format!("theirs{n}"), "Bank")).collect();
+    let deeper = mark("deeper", "Banque/Old");
+    add_folder(&door, "Bank/Kept").unwrap();
+    add_folder(&door, "Banque/Empty").unwrap();
+    let folder_of = |id: &str| get(&door, id).unwrap().folder;
+    let before = list(&door).unwrap().folders;
+    let moved = rename_folder(&door, "Banque", "Bank").unwrap();
+    assert_eq!((moved.marks.len(), moved.folders.clone(), moved.there.clone()), (4, vec!["Banque/Empty".to_string()], vec!["Bank/Kept".to_string()]));
+    assert!(own.iter().chain(&theirs).all(|id| folder_of(id) == "Bank") && folder_of(&deeper) == "Bank/Old", "merged");
+    let since = mark("since", "Bank");
+    rename_folder_back(&door, &moved).unwrap();
+    assert!(own.iter().all(|id| folder_of(id) == "Banque") && folder_of(&deeper) == "Banque/Old", "its own back");
+    assert!(theirs.iter().all(|id| folder_of(id) == "Bank"), "the other's stay");
+    assert_eq!(folder_of(&since), "Bank", "put there since: stays");
+    assert_eq!(list(&door).unwrap().folders, before, "the folders as they were");
+    // A rename to a free name, then back: the same tree.
+    let moved = rename_folder(&door, "Banque", "Archive/Banque").unwrap();
+    assert_eq!(folder_of(&deeper), "Archive/Banque/Old");
+    rename_folder_back(&door, &moved).unwrap();
+    assert_eq!((folder_of(&deeper), list(&door).unwrap().folders), ("Banque/Old".to_string(), before));
+}
