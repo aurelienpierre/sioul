@@ -648,6 +648,13 @@ Item {
     // and in the editor if it was, and the place in the list of notes.
     readonly property bool keepMade: page.recording || page.dirty || page.making || Object.keys(page.noteAsked).length > 0 || page.deleteAsked !== null || page.soundPlaying
     readonly property bool soundPlaying: soundLoader.item !== null && soundLoader.item.playing === true
+    // Its typed words are its own to keep (PageKeeper.qml's `typedKept`): a note's text is saved
+    // or keeps the page (`dirty`), a note being made keeps it (`making`), its search words are
+    // given back (`keptState`); only a note's title being changed in its card, not yet written,
+    // holds the page by its words. So Notes is let go after an edit once the edit is saved.
+    function typedKept() {
+        return !(noteFrame.titleEditing && noteFrame.titleTyping.trim() !== noteFrame.title)
+    }
     function keptState() {
         const open = page.note !== null && page.path !== ""
         return { path: open ? page.path : "", editing: open && page.editing, reading: open ? readScroll.place() : 0, query: page.query, list: listScroll.place() }

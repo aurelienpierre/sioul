@@ -635,6 +635,9 @@ ColumnLayout {
                     color: field.theme.text
                 }
                 TextField {
+                    // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
+                    readonly property bool typedKept: true
+
                     objectName: "mapSearchField"
                     Layout.fillWidth: true
                     text: search.off ? "" : search.value
@@ -920,6 +923,9 @@ ColumnLayout {
 
         sourceComponent: Component {
             TextField {
+                // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
+                readonly property bool typedKept: true
+
                 text: field.setting.kind === "text" ? field.value : ""
                 Accessible.name: field.setting.label
                 onEditingFinished: {
@@ -939,6 +945,9 @@ ColumnLayout {
             ScrollView {
                 TextArea {
                     id: longText
+
+                    // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
+                    readonly property bool typedKept: true
 
                     text: field.setting.kind === "long" ? field.value : ""
                     wrapMode: TextArea.Wrap
@@ -985,6 +994,9 @@ ColumnLayout {
 
                 TextField {
                     id: folderField
+
+                    // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
+                    readonly property bool typedKept: true
 
                     Layout.fillWidth: true
                     text: field.setting.kind === "folder" ? field.value : ""
@@ -1312,6 +1324,9 @@ ColumnLayout {
                         spacing: 6
 
                         TextField {
+                            // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
+                            readonly property bool typedKept: true
+
                             Layout.fillWidth: true
                             text: named.modelData.label
                             // A name that cannot change (its `locked`, said): greyed, with why.

@@ -13,7 +13,9 @@
 //   changed while it had the keyboard, or after, until another field took the
 //   keyboard (a paste from its own menu, a button that fills it), as long as it
 //   exists and holds other words than before; a field of a popup opened over
-//   the page, while it shows;
+//   the page, while it shows; unless the field, or an item it lies in, says its
+//   words are safe without the page (`typedKept`: saved as typed or when left,
+//   or held by the page's own `keepMade` and `keptState`);
 // - a page with one of its popups open (a menu, a dialog, a sheet);
 // - a page that says it holds something it would lose (its `keepMade`, a
 //   property or a function: a voice memo recording, a site open in it, an act
@@ -241,17 +243,25 @@ Item {
     }
 
     // The page let go: what waits written (`leaving`), what it showed kept (`keptState`), then
-    // its Loader emptied; its memory collected a moment later.
+    // its Loader emptied; its memory collected a moment later. A page whose `leaving()` says false
+    // could not write what waits (a save that failed, said by the page): kept, asked again a
+    // delay later. Returns whether the page went.
     function release(index) {
         const loader = keeper.loaders[index]
         const page = loader.item
         if (page === null)
-            return
+            return false
         if (typeof page.leaving === "function") {
+            let written = true
             try {
-                page.leaving()
+                written = page.leaving() !== false
             } catch (problem) {
                 console.warn("sioul: " + keeper.files[index] + " leaving: " + problem)
+            }
+            if (!written) {
+                console.info("sioul-perf: " + keeper.files[index] + " kept: what it holds not written")
+                keeper.seen(index)
+                return false
             }
         }
         if (typeof page.keptState === "function") {
@@ -274,6 +284,7 @@ Item {
         keeper.released += 1
         console.info("sioul-perf: " + keeper.files[index] + " let go")
         collect.restart()
+        return true
     }
 
     // Every page past its delay and holding nothing let go; one holding something waits a delay more.
@@ -410,7 +421,8 @@ Item {
     }
 
     // Words typed in the page and still there: its field exists and holds other words than
-    // before; a popup's field, while it shows.
+    // before; a popup's field, while it shows; a field whose words are safe without the page
+    // (`typedKept`) holds nothing, while it says so.
     function typedIn(index) {
         const left = (keeper.typed[index] || []).filter(t => {
             try {
@@ -421,7 +433,27 @@ Item {
             }
         })
         keeper.typed[index] = left
-        return left.length > 0
+        return left.some(t => !keeper.typedKept(t.field))
+    }
+
+    // Whether a field's words are safe without its page: the field, or an item it lies in up to
+    // its page, says so (`typedKept`, a property or a function): a setting's text saved when
+    // left, the invoice editor's fields written by Money's own store, Notes' words saved or
+    // held by its `keepMade` and given back by its `keptState`.
+    function typedKept(field) {
+        const loaders = keeper.loaders || []
+        try {
+            for (let at = field; at; at = at.parent) {
+                if (loaders.indexOf(at) >= 0)
+                    return false
+                const kept = at.typedKept
+                if (typeof kept === "function" ? at.typedKept() === true : kept === true)
+                    return true
+            }
+        } catch (gone) {
+            // The field went: nothing it says.
+        }
+        return false
     }
 
     // Any popup open over the window: the overlay shows something. Asked first, since looking

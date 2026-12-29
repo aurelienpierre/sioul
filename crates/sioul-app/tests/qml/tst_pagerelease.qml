@@ -193,6 +193,21 @@ Item {
             verify(!keeper.typedIn(2), "a field the keyboard left for another is not heard")
         }
 
+        // A page, or a field, that keeps its typed words itself (saved as typed or when left, or
+        // held by its own `keepMade` and `keptState`) says so: its words then hold nothing.
+        function test_words_a_page_keeps_itself_do_not_hold_it() {
+            root.page = 1
+            keeper.make(1)
+            const page = holders.itemAt(1).item
+            page.field.forceActiveFocus()
+            keyClick(Qt.Key_A)
+            verify(keeper.typedIn(1), "typed")
+            page.typedKept = true
+            verify(!keeper.typedIn(1), "the page keeps them itself")
+            tour()
+            tryVerify(() => !keeper.isMade(1), 3000, "let go with its words safe")
+        }
+
         function test_a_popup_s_typed_words_hold_while_it_shows() {
             root.page = 1
             keeper.make(1)
@@ -245,6 +260,21 @@ Item {
             compare(holders.itemAt(2).item.heard, [], "never asked to leave")
             holders.itemAt(2).item.keepMade = false
             tryVerify(() => !keeper.isMade(2), 3000)
+        }
+
+        // A page whose `leaving()` could not write what waits (a save that failed) stays, asked
+        // again a delay later; once written, it goes.
+        function test_a_page_that_could_not_write_what_waits_stays() {
+            root.page = 1
+            keeper.make(1)
+            const page = holders.itemAt(1).item
+            page.written = false
+            tour()
+            wait(600)
+            verify(keeper.isMade(1), "kept: what it holds not written")
+            verify(page.heard.indexOf("leaving") >= 0, "asked to write")
+            holders.itemAt(1).item.written = true
+            tryVerify(() => !keeper.isMade(1), 3000, "written: let go")
         }
 
         function test_a_page_leaving_writes_what_waits() {
@@ -310,7 +340,8 @@ Item {
                 "ProjectsPage.qml": ["paidPending"],
                 "SuppliesPage.qml": ["codeAsked"],
                 "TasksPage.qml": ["taskActs.waiting"],
-                "BookmarksPage.qml": ["waiting"]
+                "BookmarksPage.qml": ["waiting"],
+                "BudgetsPage.qml": ["unsaved()"]
             }
             for (const file of Object.keys(waits)) {
                 const kept = keepMadeOf(source(file))

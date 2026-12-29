@@ -137,10 +137,17 @@ Item {
         tab.read()
     }
 
-    // What was typed in the editor, written now (Quit, Sioul put away).
+    // What was typed in the editor, written now (Quit, Sioul put away). Returns whether it was:
+    // false when a save failed (what was typed then waits in the editor, its reason said).
     function flush() {
         if (tab.draftId !== "" && tab.editor !== null)
-            (tab.editor as InvoiceEditor).flush()
+            return (tab.editor as InvoiceEditor).flush()
+        return true
+    }
+    // Changes of the draft open not written yet (InvoiceEditor's `unsaved`), or a new draft asked
+    // and not yet made: Money is kept made meanwhile (PageKeeper.qml).
+    function unsaved() {
+        return tab.newAsked !== "" || (tab.draftId !== "" && tab.editor !== null && (tab.editor as InvoiceEditor).unsaved())
     }
 
     // New: a blank draft, its client chosen in the editor, made by the forms' thread

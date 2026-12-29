@@ -214,6 +214,19 @@ Item {
         return editor.send({})
     }
 
+    // Changes not written yet (being typed, or a save that failed): Money is kept made meanwhile
+    // (PageKeeper.qml, BudgetsPage's `keepMade`).
+    function unsaved() {
+        return typing.running || Object.keys(editor.pendingLines).length > 0 || Object.keys(editor.pendingFields).length > 0
+    }
+
+    // Its typed words are safe without the page (PageKeeper.qml's `typedKept`): every field but
+    // two is written as it is typed, and kept by `unsaved` until it is; a client looked for or a
+    // country not yet saved holds the page by its words.
+    function typedKept() {
+        return clientField.text.trim() === "" && countryField.text.trim() === ""
+    }
+
     // The invoices changed: the draft open, when it changed elsewhere
     // (another device, the command line), read again at once while nothing
     // typed waits; else taken in by the next save, which sends its revision.

@@ -558,6 +558,31 @@ Item {
             compare(mock.left.length, 0, "nothing to take out: it is gone")
         }
 
+        // Money is never let go (PageKeeper.qml) while the editor holds changes not written: being
+        // typed, or a save that failed (said in the status line); its flush says whether it wrote.
+        // Its typed words are its own to keep, but a client looked for.
+        function test_changes_not_written_keep_money() {
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            verify(!tab.unsaved(), "nothing typed")
+            verify(editor.typedKept(), "nothing typed: nothing to hold")
+            mock.changeError = "The folder cannot be written."
+            const order = named(editor, "invoiceOrder")[0]
+            order.text = "PO-79"
+            order.textEdited()
+            verify(tab.unsaved(), "being typed")
+            verify(!tab.flush(), "a save that failed: said not written")
+            compare(mock.status, "The folder cannot be written.", "said in the window")
+            verify(tab.unsaved(), "what was typed still waits: Money kept")
+            mock.changeError = ""
+            verify(tab.flush(), "written")
+            verify(!tab.unsaved(), "nothing waits: Money may go")
+            named(editor, "invoiceClientField")[0].text = "Fernhill"
+            verify(!editor.typedKept(), "a client looked for holds the page by its words")
+            named(editor, "invoiceClientField")[0].text = ""
+        }
+
         // A draft changed elsewhere while the tab was out of sight is read
         // again when it shows; Issue is asked with the revision read, and a
         // draft that moved is read again instead of issued (R6).

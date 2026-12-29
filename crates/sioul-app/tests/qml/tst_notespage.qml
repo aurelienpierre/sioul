@@ -748,6 +748,18 @@ Item {
             verify(page.keepMade, "a folder's delete asked keeps the page")
             page.deleteAsked = null
             verify(!page.keepMade)
+            // Its typed words its own to keep (PageKeeper.qml's `typedKept`), but a title being
+            // changed in its card, not yet written.
+            verify(page.typedKept(), "a note's words saved or held by the page")
+            const frame = named(page, "noteFrame")
+            // The title's field opened on the note's title, as `writeTitle` opens it.
+            named(frame, "cardTitleField").text = frame.title
+            frame.titleEditing = true
+            verify(page.typedKept(), "the title's field open, unchanged")
+            named(frame, "cardTitleField").text = "Another title"
+            verify(!page.typedKept(), "a title being changed holds the page")
+            frame.titleEditing = false
+            verify(page.typedKept())
         }
 
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {

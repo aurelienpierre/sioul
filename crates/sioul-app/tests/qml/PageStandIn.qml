@@ -15,6 +15,8 @@ Item {
     // What reached it, in order: the calls through `withPage`, "restored:<state>", "leaving".
     property var heard: []
     property bool keepMade: false
+    // Its typed words its own to keep (PageKeeper.qml's `typedKept`).
+    property bool typedKept: false
     // What it gives as it goes (null: it has no state of its own to give).
     property var state: null
     property alias field: field
@@ -32,8 +34,11 @@ Item {
         page.heard = page.heard.concat([what])
     }
 
+    // Whether `leaving()` wrote what waits (false: a save that failed).
+    property bool written: true
     function leaving() {
         page.hear("leaving")
+        return page.written
     }
 
     function keptState() {

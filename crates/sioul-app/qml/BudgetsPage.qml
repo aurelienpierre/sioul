@@ -59,16 +59,24 @@ Item {
             (page.movements as MovementsTab).closeDeclaration()
     }
 
-    // What was typed in an invoice's editor, written now (Quit, Sioul put away).
+    // What was typed in an invoice's editor, written now (Quit, Sioul put away). Returns whether
+    // it was: a save that failed leaves it waiting in the editor, its reason said.
     function flushInvoices() {
         if (page.invoices !== null)
-            (page.invoices as InvoicesTab).flush()
+            return (page.invoices as InvoicesTab).flush()
+        return true
     }
 
-    // Let go after a while unseen (PageKeeper.qml): what an invoice's editor holds written first.
-    // Nothing more to give back: hidden, the page opens on Overview next time (`onVisibleChanged`).
+    // Let go after a while unseen (PageKeeper.qml): never while an invoice's editor holds changes
+    // not written (being typed, or a save that failed: its reason said in the status line) or a
+    // new draft is asked; going, what the editor holds is written first, and a save that fails
+    // then keeps the page (`leaving` false). Nothing more to give back: hidden, the page opens
+    // on Overview next time (`onVisibleChanged`).
+    function keepMade() {
+        return page.invoices !== null && (page.invoices as InvoicesTab).unsaved()
+    }
     function leaving() {
-        page.flushInvoices()
+        return page.flushInvoices()
     }
 
     function takeShown() {
