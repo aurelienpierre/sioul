@@ -205,7 +205,8 @@ fn an_agent_never_starts_over_a_session_that_does_not_read() {
     let stopped = call(&mut server, "timer", json!({ "action": "stop" }));
     assert_eq!(stopped["isError"], false, "{stopped}");
     assert!(!file.exists(), "set aside");
-    let aside: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("running.unread-"))).collect();
+    // Beside the time's folder, never in it (the sharing reads every file there as a month of sessions).
+    let aside: Vec<std::path::PathBuf> = std::fs::read_dir(dir.parent().unwrap()).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("time-running.unread-"))).collect();
     assert_eq!(aside.len(), 1, "{aside:?}");
     assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), broken, "its bytes kept");
     let started = call(&mut server, "timer", json!({ "action": "start", "task": uid }));

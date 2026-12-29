@@ -483,21 +483,42 @@ pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
 /// it, and Stop sets it aside, its file kept (`set_aside_unread_in`).
 pub const UNREAD: &str = "The timer running could not be read: nothing was written over it. Stop the timer to set it aside (its file is kept), then start again.";
 
-/// A session file that does not read set aside under another name in the
-/// same folder (`running.unread-<now>.toml`), its bytes kept whole, so that
-/// a Start goes through and nothing of it is lost: by Stop, and by the
-/// window's Start, which says so. The name it took; None when the file reads
-/// or there is none.
+/// A session file whose bytes were read and do not parse, set aside under
+/// another name beside the time's folder (`unread_aside`), its bytes kept
+/// whole, so that a Start goes through and nothing of it is lost: by Stop,
+/// and by the window's Start, which says so. Beside the folder, never inside
+/// it: the sharing reads every file there as a month of sessions. A file
+/// that could not be read at all (the disk, the store) is refused in plain
+/// words and moved nowhere: it may read fine later. The name it took; None
+/// when the file reads or there is none.
 pub fn set_aside_unread_in(dir: &Path, now: i64) -> Result<Option<PathBuf>, String> {
     let path = running_path(dir);
     crate::filelock::with_lock(&path, || {
-        if running_read_in(dir).is_ok() {
+        let text = match crate::files::read_to_string(&path) {
+            Ok(text) => Some(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            // Read, but no text: bytes that do not parse either.
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => None,
+            Err(e) => {
+                eprintln!("sioul: the time running: {}: {e}", path.display());
+                return Err(UNREAD.into());
+            }
+        };
+        if text.is_some_and(|t| toml::from_str::<Running>(&t).is_ok()) {
             return Ok(None);
         }
-        let aside = dir.join(format!("running.unread-{now}.toml"));
+        let aside = unread_aside(dir, now);
         crate::files::rename(&path, &aside).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Some(aside))
     })
+}
+
+/// Where a session file that does not read is set aside (`set_aside_unread_in`):
+/// beside the time's folder, `<data>/time-running.unread-<now>.toml`, out of
+/// what the sharing reads as months of sessions.
+pub fn unread_aside(dir: &Path, now: i64) -> PathBuf {
+    let name = dir.file_name().map_or_else(|| "time".to_string(), |n| n.to_string_lossy().to_string());
+    dir.with_file_name(format!("{name}-running.unread-{now}.toml"))
 }
 
 /// `running_read_in`, in Sioul's own folders.
@@ -903,7 +924,8 @@ mod tests {
         // Stop sets it aside under another name, its bytes kept; the Start then goes through.
         assert_eq!(stop_in(&dir, &stopped, start + 700, false, ""), Ok(None), "nothing recorded");
         assert!(!running_path(&dir).exists(), "out of the way");
-        let aside = dir.join(format!("running.unread-{}.toml", start + 700));
+        let aside = unread_aside(&dir, start + 700);
+        assert!(!aside.starts_with(&dir) && aside.parent() == dir.parent(), "beside the time's folder, never in it: {}", aside.display());
         assert_eq!(std::fs::read_to_string(&aside).unwrap(), broken, "its bytes kept whole");
         assert!(sessions_in(&dir).is_empty(), "never read as a month of sessions");
         assert_eq!(set_aside_unread_in(&dir, start + 800), Ok(None), "nothing left to set aside");
@@ -912,9 +934,16 @@ mod tests {
         assert_eq!(set_aside_unread_in(&dir, start + 950), Ok(None), "a session that reads is never set aside");
         // The window's Start sets it aside itself (its act), then starts.
         std::fs::write(running_path(&dir), broken).unwrap();
-        assert_eq!(set_aside_unread_in(&dir, start + 1000), Ok(Some(dir.join(format!("running.unread-{}.toml", start + 1000)))));
+        assert_eq!(set_aside_unread_in(&dir, start + 1000), Ok(Some(unread_aside(&dir, start + 1000))));
         assert_eq!(running_read_in(&dir), Ok(None));
+        // A file that could not be read at all (here a folder in its place): refused, moved nowhere.
+        std::fs::create_dir_all(running_path(&dir)).unwrap();
+        assert_eq!(set_aside_unread_in(&dir, start + 1100), Err(UNREAD.to_string()));
+        assert!(running_path(&dir).is_dir() && !unread_aside(&dir, start + 1100).exists(), "a read error moves nothing");
         std::fs::remove_dir_all(&dir).unwrap();
+        for at in [start + 700, start + 1000] {
+            std::fs::remove_file(unread_aside(&dir, at)).unwrap();
+        }
     }
 
     /// A session recorded but still running (its removal refused): the
