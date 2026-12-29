@@ -170,7 +170,8 @@ impl GoogleApi {
     }
 
     /// Your role in each calendar of your list (`calendarList.list`, every
-    /// page, hidden ones too): "owner", "writer", "reader", "freeBusyReader", by id.
+    /// page, hidden ones too): "owner", "writer", "writerWithoutPrivateAccess",
+    /// "reader", "freeBusyReader", by id.
     pub fn roles(&self) -> Result<std::collections::BTreeMap<String, String>, SyncError> {
         let mut out = std::collections::BTreeMap::new();
         let mut page: Option<String> = None;
@@ -278,6 +279,12 @@ pub struct Sharee {
     /// A group of the server rather than one person.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub group: bool,
+    /// Google's role as its server gave it ("writerWithoutPrivateAccess": a
+    /// writer who never sees private events' details), given back as it was
+    /// when the share is made again (Undo), never widened to `google_role`'s;
+    /// "" for Nextcloud.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub role: String,
 }
 
 /// How a server shares, if at all.
@@ -361,7 +368,7 @@ fn read_invite(xml: &str) -> Result<(Vec<Sharee>, Option<String>), SyncError> {
         let Some(href) = child("href").and_then(|h| h.text()).map(|t| t.trim().to_string()).filter(|h| !h.is_empty()) else { continue };
         let write = child("access").is_some_and(|a| a.children().any(|c| c.has_tag_name((OWNCLOUD, "read-write"))));
         let name = child("common-name").and_then(|n| n.text()).map(|t| t.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| href.rsplit('/').next().unwrap_or(&href).to_string());
-        people.push(Sharee { group: href.contains("/groups/"), id: href, name, access: if write { Access::Write } else { Access::Read } });
+        people.push(Sharee { group: href.contains("/groups/"), id: href, name, access: if write { Access::Write } else { Access::Read }, role: String::new() });
     }
     let link = doc.descendants().find(|n| n.has_tag_name((CALSERVER, "publish-url"))).and_then(|p| p.descendants().find(|c| c.has_tag_name((DAV, "href"))).and_then(|h| h.text()).or(p.text())).map(str::trim).filter(|t| !t.is_empty()).map(subscription);
     Ok((people, link))
@@ -407,14 +414,16 @@ pub fn google_sharing(api: &GoogleApi, id: &str, own: &str) -> Result<Sharing, S
         let access = match role {
             "freeBusyReader" => Access::Busy,
             "reader" => Access::Read,
-            "writer" | "owner" => Access::Write,
+            // A writer who never sees private events' details (Google's ACL reference,
+            // read on 29 December 2026) changes it too: listed, its role kept as it is.
+            "writer" | "writerWithoutPrivateAccess" | "owner" => Access::Write,
             _ => continue,
         };
         let (kind, value) = (rule["scope"]["type"].as_str().unwrap_or_default(), rule["scope"]["value"].as_str().unwrap_or_default());
         match kind {
             "default" => link = Some(format!("https://calendar.google.com/calendar/ical/{}/public/basic.ics", crate::google::encode(id))),
             "user" | "group" if !value.eq_ignore_ascii_case(own) && !(role == "owner" && value.eq_ignore_ascii_case(id)) => {
-                people.push(Sharee { id: rule["id"].as_str().unwrap_or_default().to_string(), name: value.to_string(), access, group: kind == "group" });
+                people.push(Sharee { id: rule["id"].as_str().unwrap_or_default().to_string(), name: value.to_string(), access, group: kind == "group", role: role.to_string() });
             }
             _ => {}
         }
@@ -769,6 +778,29 @@ mod tests {
         let url = google_caldav_url("abc@group.calendar.google.com");
         assert_eq!(url, "https://apidata.googleusercontent.com/caldav/v2/abc%40group.calendar.google.com/events/");
         assert_eq!(google_id(&url).as_deref(), Some("abc@group.calendar.google.com"));
+    }
+
+    /// Google's writer who never sees private events' details
+    /// (`writerWithoutPrivateAccess`) is listed among who sees a calendar, as
+    /// one who changes it, with that role kept beside: sharing with someone
+    /// else leaves their rule as it is, and only a Nextcloud's sharee has no role.
+    #[test]
+    fn a_writer_without_private_access_is_listed_and_never_made_a_full_writer() {
+        let google = Arc::new(Google::default());
+        let api = GoogleApi::at(&serve(google.clone()));
+        let id = api.insert("Garden").unwrap();
+        api.grant(&id, "user", "lea@example.org", "writerWithoutPrivateAccess").unwrap();
+        let shared = google_sharing(&api, &id, "you@example.org").unwrap();
+        assert_eq!(shared.people.iter().map(|p| (p.name.as_str(), p.access, p.role.as_str())).collect::<Vec<_>>(), [("lea@example.org", Access::Write, "writerWithoutPrivateAccess")], "listed, never dropped");
+        api.grant(&id, "user", "sam@example.org", google_role(Access::Read)).unwrap();
+        let rules = google.acl.lock().unwrap().clone();
+        assert_eq!(rules.iter().filter(|r| r["scope"]["value"] == "lea@example.org").map(|r| r["role"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>(), ["writerWithoutPrivateAccess"], "another share leaves the first one's rule as it is");
+        let after = google_sharing(&api, &id, "you@example.org").unwrap();
+        assert_eq!(after.people.iter().map(|p| (p.name.as_str(), p.role.as_str())).collect::<Vec<_>>(), [("lea@example.org", "writerWithoutPrivateAccess"), ("sam@example.org", "reader")]);
+        let seen = serde_json::to_value(&after.people[0]).unwrap();
+        assert_eq!(seen["role"], "writerWithoutPrivateAccess", "the window reads the role too");
+        let nextcloud = Sharee { id: "principal:principals/users/sam".into(), name: "sam".into(), access: Access::Read, group: false, role: String::new() };
+        assert!(serde_json::to_value(&nextcloud).unwrap().get("role").is_none(), "no role said where the server has none");
     }
 
     /// A Nextcloud's scheduling side, as RFC 6638 and Nextcloud's apps/dav

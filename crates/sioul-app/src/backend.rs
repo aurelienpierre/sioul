@@ -9891,7 +9891,7 @@ impl qobject::Sioul {
             "busy" => sioul_sync::calendars::Access::Busy,
             _ => sioul_sync::calendars::Access::Read,
         };
-        crate::servers::sharing(&self.qt_thread(), &self.shared(), &id.to_string(), crate::servers::Change::Share { who: who.to_string(), access });
+        crate::servers::sharing(&self.qt_thread(), &self.shared(), &id.to_string(), crate::servers::Change::Share { who: who.to_string(), access, role: String::new() });
     }
 
     fn unshare_agenda(self: Pin<&mut Self>, id: &QString, sharee: &QString) {

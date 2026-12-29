@@ -630,11 +630,27 @@ fn share_again(before: &Availability, share: &Share) -> Result<(), String> {
 pub(crate) enum Change {
     Read,
     /// With a user of the same Nextcloud (`group:<name>` a group of it), or an address (Google).
-    Share { who: String, access: Access },
+    /// `role`: Google's role to give back as it was read (Undo of a take-back), never widened;
+    /// "" for the one `access` names.
+    Share { who: String, access: Access, role: String },
     /// A share taken back, by its id (`Sharee::id`).
     Unshare(String),
     /// The public link on or off.
     Link(bool),
+}
+
+/// Google's role a share is made with: the one read before (`Sharee::role`)
+/// when it is one of Google's and gives `access`, so that Undo of a take-back
+/// never makes a writer who never saw private details a full `writer`; else
+/// the one `access` names.
+fn google_role_again(access: Access, role: &str) -> &str {
+    let kept = match role {
+        "writerWithoutPrivateAccess" | "writer" | "owner" => access == Access::Write,
+        "reader" => access == Access::Read,
+        "freeBusyReader" => access == Access::Busy,
+        _ => false,
+    };
+    if kept { role } else { calendars::google_role(access) }
 }
 
 /// The account and the address of an agenda's calendar, for its server.
@@ -667,11 +683,11 @@ fn ask(id: &str, change: &Change) -> Result<(Agenda, Sharing), String> {
         let calendar = calendars::google_id(&url).ok_or_else(|| tr().text("agenda-sharing-not-yet", None))?;
         match change {
             Change::Read => {}
-            Change::Share { who, access } => {
+            Change::Share { who, access, role } => {
                 if !who.contains('@') {
                     return Err(tr().text("agenda-share-google-address", None));
                 }
-                api.grant(&calendar, "user", who.trim(), calendars::google_role(*access)).map_err(e)?;
+                api.grant(&calendar, "user", who.trim(), google_role_again(*access, role)).map_err(e)?;
             }
             Change::Unshare(rule) => api.revoke(&calendar, rule).map_err(e)?,
             Change::Link(true) => api.grant(&calendar, "default", "", "reader").map_err(e)?,
@@ -682,7 +698,7 @@ fn ask(id: &str, change: &Change) -> Result<(Agenda, Sharing), String> {
         let client = sioul_sync::dav::client_for(&account).map_err(e)?;
         match change {
             Change::Read => {}
-            Change::Share { who, access } => {
+            Change::Share { who, access, .. } => {
                 let (name, group) = who.strip_prefix("group:").map_or((who.as_str(), false), |name| (name, true));
                 let Some(principal) = calendars::principal(name, group) else { return Err(tr().text("agenda-share-elsewhere", None)) };
                 calendars::dav_share(&client, &url, &principal, *access == Access::Write).map_err(e)?;
@@ -736,7 +752,7 @@ pub(crate) fn sharing_line(agenda: &Agenda, sharing: &Sharing) -> String {
 fn demo_sharing(id: &str) -> Option<(Agenda, Sharing)> {
     let (collection, agenda, config) = find(id)?;
     let people = if agenda.whose == Whose::Child && !agenda.parent.is_empty() {
-        vec![calendars::Sharee { id: format!("principal:principals/users/{}", agenda.parent.to_lowercase()), name: agenda.parent.clone(), access: Access::Write, group: false }]
+        vec![calendars::Sharee { id: format!("principal:principals/users/{}", agenda.parent.to_lowercase()), name: agenda.parent.clone(), access: Access::Write, group: false, role: String::new() }]
     } else {
         Vec::new()
     };
@@ -767,9 +783,9 @@ pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: Cha
         let undo = match &change {
             Change::Unshare(who) => {
                 let before = ask(&id, &Change::Read).ok().and_then(|(_, s)| s.people.into_iter().find(|p| p.id == *who));
-                let (access, group) = before.map_or((Access::Read, false), |p| (p.access, p.group));
+                let (access, group, role) = before.map_or((Access::Read, false, String::new()), |p| (p.access, p.group, p.role));
                 let name = who.rsplit(['/', ':']).next().unwrap_or(who).to_string();
-                Some((if group { format!("group:{name}") } else { name }, access))
+                Some((if group { format!("group:{name}") } else { name }, access, role))
             }
             _ => None,
         };
@@ -779,11 +795,11 @@ pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: Cha
                     Change::Link(true) => tr().text(if now.sharer == Sharer::Google { "agenda-link-google-sees" } else { "agenda-link-nextcloud-sees" }, None),
                     _ => String::new(),
                 };
-                if let Some((who, access)) = undo {
+                if let Some((who, access, role)) = undo {
                     let back_id = id.clone();
                     let name = who.strip_prefix("group:").unwrap_or(&who).to_string();
                     crate::mail::offer_back(&qt, &shared, say("agenda-unshared", &[("who", name)]), move |qt, shared| {
-                        sharing(qt, shared, &back_id, Change::Share { who: who.clone(), access });
+                        sharing(qt, shared, &back_id, Change::Share { who: who.clone(), access, role: role.clone() });
                         String::new()
                     });
                 }
@@ -1381,6 +1397,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Undo of a share taken back on Google gives the role read before, so
+    /// a writer who never saw private events' details is never made a full
+    /// writer; an access asked anew, or a role this Sioul does not know, gives
+    /// the access's own role.
+    #[test]
+    fn google_s_role_is_given_back_as_it_was() {
+        assert_eq!(google_role_again(Access::Write, "writerWithoutPrivateAccess"), "writerWithoutPrivateAccess");
+        assert_eq!(google_role_again(Access::Write, "owner"), "owner", "a co-owner back as one");
+        assert_eq!(google_role_again(Access::Busy, "freeBusyReader"), "freeBusyReader");
+        assert_eq!(google_role_again(Access::Write, ""), "writer", "a share asked in the window");
+        assert_eq!(google_role_again(Access::Read, "writerWithoutPrivateAccess"), "reader", "an access asked differs: its own role");
+        assert_eq!(google_role_again(Access::Write, "anything"), "writer");
+    }
+
     /// The line of an agenda's sharing: only you; each person by what they
     /// may do, the other parent named so on a child's agenda; the link; a
     /// server that does not share says so.
@@ -1389,7 +1419,7 @@ mod tests {
         let collection = Collection { kind: Kind::Calendars, account: "cloud".into(), id: "tom".into(), dir: std::path::PathBuf::from("/nowhere"), name: "Tom".into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
         let said = agendas::Said { whose: Some("child".into()), name: Some("Tom".into()), parent: Some("Sam".into()), parent_address: Some("sam@example.org".into()), ..Default::default() };
         let tom = agendas::Agenda::of(&collection, &said, &Config::default(), false, &|| true);
-        let person = |name: &str, access| calendars::Sharee { id: format!("principal:principals/users/{name}"), name: name.into(), access, group: false };
+        let person = |name: &str, access| calendars::Sharee { id: format!("principal:principals/users/{name}"), name: name.into(), access, group: false, role: String::new() };
         let none = Sharing { sharer: Sharer::Nextcloud, people: Vec::new(), link: None, links: true };
         assert_eq!(sharing_line(&tom, &none), tr().text("agenda-sharing-only-you", None));
         let some = Sharing { people: vec![person("Sam", Access::Write), person("lea", Access::Read)], link: Some("https://cloud.example.org/p/x".into()), ..none.clone() };
