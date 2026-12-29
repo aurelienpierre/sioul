@@ -1799,6 +1799,26 @@ fn reading_the_settings_gives_every_value_masked_as_any_answer() {
     let _ = std::fs::remove_file(path);
 }
 
+/// Where invoices marked for health go (`invoice.care_folder`, decided 29
+/// December 2026): a setting of invoices that edit_config lists, reads and
+/// writes as every other, one line (a folder, "same" or "none"); a value on
+/// two lines refused before anything is looked at or written.
+#[test]
+fn an_agent_reads_and_sets_where_invoices_for_health_go() {
+    let _home = home_lock();
+    let mut server = server();
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "invoice" }));
+    let keys = listed["structuredContent"]["keys"].as_array().cloned().unwrap_or_default();
+    let care = keys.iter().find(|k| k["key"] == sioul_core::invoice::CARE_KEY).cloned().unwrap_or_else(|| panic!("listed: {listed}"));
+    assert_eq!(care["access"], "read and written", "{care}");
+    assert_eq!(sioul_core::agents::type_of_setting(sioul_core::invoice::CARE_KEY), Some("invoices"), "kept with the invoices' row");
+    let read = call(&mut server, "edit_config", json!({ "action": "read", "key": sioul_core::invoice::CARE_KEY }));
+    assert_eq!(read["isError"], false, "{read}");
+    let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": sioul_core::invoice::CARE_KEY, "body": "\"a\\nb\"" }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(text(&refused).to_lowercase().contains("nothing was changed"), "{}", text(&refused));
+}
+
 /// A setting an agent changed is said in the window with Undo, as its
 /// other writes are (review of 8 December 2026, B3): the journal the window
 /// reads holds the line and the file before and after, and Undo puts the

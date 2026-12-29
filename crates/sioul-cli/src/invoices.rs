@@ -106,7 +106,7 @@ pub(crate) fn run(s: &Session, command: Option<InvoicesCommand>) -> Result<(), S
             let found = invoice::find_in(&invoice::folder(), &number).ok_or_else(|| s.tr.text("invoice-gone", None))?;
             if found.file.is_empty() {
                 // Before November 2026 the window printed it; it is where it went, or not there.
-                let path = invoice::pdf_path(&found, &s.config.invoice.folder, &s.tr.text("invoice-folder-name", None));
+                let path = copy_path(s, &found)?;
                 println!("{}", path.display());
                 if !path.present_file() {
                     println!("{}", s.tr.text("invoice-cli-no-pdf", None));
@@ -157,11 +157,23 @@ fn today() -> Date {
 
 /// The file issued of `found` (`invoice::kept`: made again from its record
 /// when gone or changed and this Sioul makes the same bytes), copied where
-/// your invoices go; its path, or why not.
+/// your invoices go (`copy_path`); its path, or why not.
 fn copied(s: &Session, found: &Invoice) -> Result<std::path::PathBuf, invoice::kept::NotGiven> {
-    let path = invoice::pdf_path(found, &s.config.invoice.folder, &s.tr.text("invoice-folder-name", None));
+    let path = copy_path(s, found).map_err(invoice::kept::NotGiven::Kept)?;
     invoice::kept::copy_to(&invoice::folder(), found, &path, &s.tr)?;
     Ok(path)
+}
+
+/// Where an invoice's copy goes (`invoice::pdf_path`). One marked for health
+/// names the person: it goes only where the person said such invoices go
+/// (`invoice.care_folder`), and is refused, naming that setting, while it
+/// is not said, or says nowhere outside Sioul (the window alone shows it then).
+fn copy_path(s: &Session, found: &Invoice) -> Result<std::path::PathBuf, String> {
+    let care = &s.config.invoice.care_folder;
+    invoice::pdf_path(found, &s.config.invoice.folder, care, &s.tr.text("invoice-folder-name", None)).ok_or_else(|| {
+        let word = if invoice::CareFolder::of(care) == invoice::CareFolder::Unset { "invoice-cli-care-unset" } else { "invoice-cli-care-none" };
+        s.say(word, &[("number", found.number.clone()), ("key", invoice::CARE_KEY.to_string())])
+    })
 }
 
 /// Why a file was not handed out, in words.
@@ -503,4 +515,29 @@ fn received(s: &Session, number: &str, amount: &str, day: Option<&str>) -> Resul
     sioul_core::books::book_payment(&folder, &device(), &payment.id, cents(amount)?.abs(), jiff::Timestamp::now().as_millisecond())?;
     println!("{}", s.say("books-cli-received", &[("number", number.to_string()), ("day", payment.day.to_string()), ("amount", s.tr.money(Money(cents(amount)?.abs())))]));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The command line never copies an invoice marked for health into a plain folder but where
+    /// the person said such invoices go: refused while `invoice.care_folder` is not said, the
+    /// setting named, and while it says nowhere; "same", where invoices go, by its number alone.
+    #[test]
+    fn a_care_invoice_is_refused_while_its_folder_is_not_said() {
+        let folder = std::env::temp_dir().join("invoices-stand-in");
+        let mut s = Session { config: sioul_core::config::Config::default(), config_path: std::path::PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        s.config.invoice.folder = folder.display().to_string();
+        let care = Invoice { number: "2026-007".into(), health: true, ..Invoice::default() };
+        let unset = copy_path(&s, &care).unwrap_err();
+        assert!(unset.contains(invoice::CARE_KEY) && unset.contains("2026-007"), "{unset}");
+        s.config.invoice.care_folder = invoice::CARE_NONE.into();
+        let none = copy_path(&s, &care).unwrap_err();
+        assert!(none.contains(invoice::CARE_KEY) && none != unset, "{none}");
+        s.config.invoice.care_folder = invoice::CARE_SAME.into();
+        assert_eq!(copy_path(&s, &care), Ok(folder.join("2026-007.pdf")));
+        let other = Invoice { number: "2026-008".into(), ..Invoice::default() };
+        assert!(copy_path(&Session { config: sioul_core::config::Config::default(), ..s }, &other).is_ok(), "another invoice: where invoices go");
+    }
 }

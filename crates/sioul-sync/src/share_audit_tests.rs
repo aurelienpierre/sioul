@@ -138,6 +138,9 @@ const SETTINGS: &[Setting] = &[
     row("bitwarden", How::Entry, "[bitwarden]\nlock_after = 15\n"),
     row("github", How::Entry, "[github]\nenabled = true\n"),
     row("invoice", How::Entry, "[invoice]\ncurrency = \"EUR\"\n"),
+    // Where invoices marked for health go (`invoice::CareFolder`): the person's word, as `invoice.folder`
+    // travels, an entry of its own; a folder another device lacks is made there at the first copy.
+    row("invoice.care_folder", How::Entry, "[invoice]\ncare_folder = \"none\"\n"),
     row("mcp", How::Entry, "[mcp]\nspam = true\n"),
     row("extensions", How::Entry, "[extensions.calendars]\n\"planity/x\" = \"cloud/planity\"\n"),
     own("extensions.manifest", "[extensions]\nmanifest = \"/desk/manifest.toml\"\n", "[extensions]\nmanifest = \"/phone/manifest.toml\"\n"),

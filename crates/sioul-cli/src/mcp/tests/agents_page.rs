@@ -265,6 +265,11 @@ fn a_setting_of_a_type_follows_that_type_s_row() {
     assert!(text(&rate).contains("setting of invoices"), "{rate}");
     let read = call(&mut page, "edit_config", json!({ "action": "read", "key": "invoice.rate" }));
     assert_eq!(read["isError"], false, "invoices read: {read}");
+    // Where invoices marked for health go is a setting of invoices too: read, not changed here.
+    let care = call(&mut page, "edit_config", json!({ "action": "set", "key": "invoice.care_folder", "value": "none" }));
+    assert!(care["isError"] == true && text(&care).contains("setting of invoices"), "{care}");
+    let care_read = call(&mut page, "edit_config", json!({ "action": "read", "key": "invoice.care_folder" }));
+    assert_eq!(care_read["isError"], false, "{care_read}");
     let mail = call(&mut page, "edit_config", json!({ "action": "read", "key": "account" }));
     assert_eq!(mail["isError"], true, "mail kept: {mail}");
     let whole = call(&mut page, "edit_config", json!({ "action": "read" }));

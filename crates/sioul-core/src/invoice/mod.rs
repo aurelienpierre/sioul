@@ -50,19 +50,71 @@ pub fn folder() -> PathBuf {
     data_dir().join("invoices")
 }
 
+/// Where the PDFs of invoices marked as care go (`invoice.care_folder`):
+/// such a PDF names the patient, so none is copied into a plain folder by
+/// itself. The person says it once (docs/clients.md, "What protects").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CareFolder {
+    /// Not said yet: Sioul asks at the first one and copies nothing meanwhile.
+    Unset,
+    /// The invoices' folder, as the others (`CARE_SAME`).
+    Same,
+    /// Nowhere: shown from Sioul alone, through a temporary copy (`CARE_NONE`).
+    Nowhere,
+    /// A folder of the person's.
+    Folder(String),
+}
+
+/// `invoice.care_folder`'s word for the invoices' folder, as the others.
+pub const CARE_SAME: &str = "same";
+/// `invoice.care_folder`'s word for nowhere: shown from Sioul alone.
+pub const CARE_NONE: &str = "none";
+/// The setting's key, as the window, the command line and agents name it.
+pub const CARE_KEY: &str = "invoice.care_folder";
+
+impl CareFolder {
+    /// The setting as written.
+    pub fn of(setting: &str) -> CareFolder {
+        match setting.trim() {
+            "" => CareFolder::Unset,
+            CARE_SAME => CareFolder::Same,
+            CARE_NONE => CareFolder::Nowhere,
+            folder => CareFolder::Folder(folder.to_string()),
+        }
+    }
+}
+
 /// Where the window writes an invoice's PDF: the folder of the settings,
 /// else `<default_folder>` ("Invoices", "Factures") in the documents folder
 /// as the system names it (`storage::documents`: on Windows, where OneDrive
 /// may have moved it; on a phone `Documents` in Sioul's own storage, as before);
 /// the file named by its number and its client, with nothing a system
-/// refuses in a name (a prefix such as "F/2026-" makes no folder).
-pub fn pdf_path(invoice: &Invoice, folder_setting: &str, default_folder: &str) -> PathBuf {
-    let documents = if cfg!(target_os = "android") { crate::config::expand_home("~").join("Documents") } else { crate::storage::documents(None) };
-    let folder = if folder_setting.trim().is_empty() { documents.join(default_folder) } else { crate::config::expand_home(folder_setting.trim()) };
-    // An invoice that reveals care is named by its number alone (docs/clients.md, "Billing").
+/// refuses in a name (a prefix such as "F/2026-" makes no folder). An
+/// invoice marked as care (`Invoice::health`) goes only where the person
+/// said such invoices go (`care_setting`, `CareFolder`), named by its number
+/// alone: none while it is not said, or said nowhere.
+pub fn pdf_path(invoice: &Invoice, folder_setting: &str, care_setting: &str, default_folder: &str) -> Option<PathBuf> {
+    let documents = || if cfg!(target_os = "android") { crate::config::expand_home("~").join("Documents") } else { crate::storage::documents(None) };
+    let invoices = || if folder_setting.trim().is_empty() { documents().join(default_folder) } else { crate::config::expand_home(folder_setting.trim()) };
+    let folder = if invoice.health {
+        match CareFolder::of(care_setting) {
+            CareFolder::Unset | CareFolder::Nowhere => return None,
+            CareFolder::Same => invoices(),
+            CareFolder::Folder(folder) => crate::config::expand_home(&folder),
+        }
+    } else {
+        invoices()
+    };
+    Some(folder.join(pdf_name(invoice)))
+}
+
+/// An invoice's PDF's name: its number and its client, with nothing a system
+/// refuses in a name; an invoice that reveals care by its number alone
+/// (docs/clients.md, "What protects").
+pub fn pdf_name(invoice: &Invoice) -> String {
     let client: String = if invoice.health { String::new() } else { invoice.client.first_line().chars().filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-').collect() };
     let number: String = invoice.number.chars().map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.') { c } else { '-' }).collect();
-    folder.join(format!("{} {}.pdf", number.trim_matches('.'), client.trim()).trim().to_string())
+    format!("{} {}.pdf", number.trim_matches('.'), client.trim()).trim().to_string()
 }
 
 /// Drafts, in the invoices' folder: they travel with them.
@@ -512,10 +564,35 @@ mod tests {
     #[test]
     fn an_invoice_s_copy_goes_into_the_system_s_documents_folder() {
         let invoice = Invoice { number: "2026-001".into(), currency: "EUR".into(), ..Invoice::default() };
-        let path = pdf_path(&invoice, "", "Invoices");
+        let path = pdf_path(&invoice, "", "", "Invoices").unwrap();
         assert_eq!(path.parent(), Some(crate::storage::documents(None).join("Invoices").as_path()), "{}", path.display());
         let chosen = std::env::temp_dir().join("chosen");
-        assert_eq!(pdf_path(&invoice, &chosen.display().to_string(), "Invoices").parent(), Some(chosen.as_path()));
+        assert_eq!(pdf_path(&invoice, &chosen.display().to_string(), "", "Invoices").unwrap().parent(), Some(chosen.as_path()));
+    }
+
+    /// An invoice marked as care names the patient inside: it is copied only
+    /// where the person said care invoices go (`invoice.care_folder`). Not
+    /// said yet: nowhere (Sioul asks); "none": nowhere; "same": the invoices'
+    /// folder; a folder: there; each named by its number alone. Another
+    /// invoice goes where invoices go, whatever the care folder says.
+    #[test]
+    fn a_care_invoice_is_copied_only_where_the_person_said() {
+        let mut care = Invoice { number: "2026-007".into(), currency: "EUR".into(), health: true, ..Invoice::default() };
+        care.client.name = "Ann Example".into();
+        let invoices = std::env::temp_dir().join("invoices-chosen");
+        let kept = std::env::temp_dir().join("care-chosen");
+        let folder = invoices.display().to_string();
+        assert_eq!(pdf_path(&care, &folder, "", "Invoices"), None, "not said yet: no copy");
+        assert_eq!(pdf_path(&care, &folder, CARE_NONE, "Invoices"), None, "nowhere");
+        assert_eq!(pdf_path(&care, &folder, CARE_SAME, "Invoices"), Some(invoices.join("2026-007.pdf")), "the invoices' folder, by its number alone");
+        let kept_text = kept.display().to_string();
+        assert_eq!(pdf_path(&care, &folder, &kept_text, "Invoices"), Some(kept.join("2026-007.pdf")));
+        let mut other = Invoice { health: false, ..care.clone() };
+        other.number = "2026-008".into();
+        for setting in ["", CARE_NONE, kept_text.as_str()] {
+            assert_eq!(pdf_path(&other, &folder, setting, "Invoices"), Some(invoices.join("2026-008 Ann Example.pdf")), "{setting}");
+        }
+        assert_eq!((CareFolder::of(" "), CareFolder::of("same"), CareFolder::of("none"), CareFolder::of("~/Care")), (CareFolder::Unset, CareFolder::Same, CareFolder::Nowhere, CareFolder::Folder("~/Care".into())));
     }
 
     /// A record that no longer reads still holds its number, and is never

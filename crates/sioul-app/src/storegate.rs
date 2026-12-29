@@ -595,6 +595,15 @@ fn opened_folder() -> std::path::PathBuf {
     }
 }
 
+/// Where the window prints a page named `name` for another program to open,
+/// beside the copies in clear (`opened_folder`, `printed/`), gone at the next
+/// start with them: an invoice marked for health from before November 2026,
+/// which kept no file, when such invoices go nowhere. Nothing is made here:
+/// the window's writer makes the folder as it prints.
+pub(crate) fn opened_path(name: &str) -> std::path::PathBuf {
+    opened_folder().join("printed").join(name)
+}
+
 /// The copies opened at an earlier start taken away, overwritten first where
 /// they lay on a disk (the window's start, before anything opens).
 pub(crate) fn forget_opened() {

@@ -374,7 +374,10 @@ pub(crate) fn external_shown(shared: &Shared, address: &str) -> String {
 
 /// An external invoice's PDF, copied where your invoices go (Settings ▸
 /// Invoices' folder), named by its number and its customer, by its number
-/// alone when its client's file holds a health mark: {"pdf"} or {"error"}.
+/// alone when its client's file holds a health mark: such an invoice goes
+/// only where the person said invoices marked for health go
+/// (`projects::pdf_place`), and while that is nowhere or not said yet, it is
+/// shown from where Sioul keeps it, never copied: {"pdf", "shown"} or {"error"}.
 pub(crate) fn external_file(shared: &Shared, address: &str) -> String {
     let folder = invoice::folder();
     let Some(r) = invoice::external::find_address(&folder, address) else { return refused(tr().text("invoice-gone", None)) };
@@ -389,7 +392,13 @@ pub(crate) fn external_file(shared: &Shared, address: &str) -> String {
     let health = client.is_some_and(|uri| sioul_core::clients::protect::health_at_issue(&sioul_core::clients::door::opening(), &uri, "", None));
     let mut named = Invoice { number: if r.number.is_empty() { tr().text("invoice-draft-title-invoice", None) } else { r.number.clone() }, health, ..Invoice::default() };
     named.client.name = r.customer_name.clone();
-    let destination = crate::projects::pdf_path(&named);
+    let destination = match crate::projects::pdf_place(&named) {
+        projects::PdfPlace::Kept(path) => path,
+        projects::PdfPlace::Shown | projects::PdfPlace::Ask => {
+            let kept = invoice::external::pdf_path(&folder, &r.extension, &r.key);
+            return json!({ "pdf": projects::shown_file(&kept).display().to_string(), "shown": true }).to_string();
+        }
+    };
     if let Some(parent) = destination.parent()
         && let Err(e) = crate::files::create_dir_all(parent)
     {
@@ -1251,7 +1260,7 @@ pub(crate) fn write_mail(shared: &Shared, number: &str) -> String {
     let folder = invoice::folder();
     let Some(found) = invoice::find_in(&folder, number) else { return refused(tr().text("invoice-gone", None)) };
     let attached = if found.file.is_empty() {
-        let copy = projects::pdf_path(&found);
+        let copy = printed_copy(&found);
         if !copy.present_file() {
             return refused(say("invoices-mail-print-first", &[("path", copy.display().to_string())]));
         }
@@ -1354,10 +1363,21 @@ fn address_of(recipient: &str) -> String {
 /// hash; one from before November 2026 kept none, its printed copy by its path.
 fn carried(found: &Invoice, draft: &sioul_core::compose::Draft, attached: &[String]) -> bool {
     if found.file.is_empty() || found.file_sha256.is_empty() {
-        let copy = projects::pdf_path(found);
+        let copy = printed_copy(found);
         return draft.attachments.iter().any(|p| *p == copy);
     }
     attached.contains(&found.file_sha256)
+}
+
+/// Where the window printed an invoice from before November 2026, which kept
+/// no file: where invoices go; one marked for health, where the person said
+/// such invoices go, or beside the copies in clear when that is nowhere or
+/// not said yet (Print again asks it first).
+fn printed_copy(found: &Invoice) -> std::path::PathBuf {
+    match projects::pdf_place(found) {
+        projects::PdfPlace::Kept(path) => path,
+        projects::PdfPlace::Shown | projects::PdfPlace::Ask => projects::shown_page(found),
+    }
 }
 
 /// Where the invoice goes by mail, as "Write the mail" resolves it: the

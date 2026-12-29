@@ -584,9 +584,47 @@ pub(crate) fn remove_time(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> Str
     }
 }
 
-/// Where an invoice's PDF goes: the folder set, else ~/Documents/Invoices (Factures in French).
-pub(crate) fn pdf_path(invoice: &Invoice) -> PathBuf {
-    invoice::pdf_path(invoice, &load_config().invoice.folder, &tr().text("invoice-folder-name", None))
+/// Where the window puts an invoice's PDF for the person to open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PdfPlace {
+    /// Where the settings say invoices go (`invoice::pdf_path`).
+    Kept(PathBuf),
+    /// Marked for health and said to go nowhere: shown from Sioul alone, its
+    /// file opened where Sioul keeps it, or through a copy in clear in the
+    /// session's memory that goes at the next start (`storegate::openable`).
+    Shown,
+    /// Marked for health, and where such invoices go not said yet: asked first.
+    Ask,
+}
+
+/// Where an invoice's PDF goes, as the settings say now (`place_in`).
+pub(crate) fn pdf_place(invoice: &Invoice) -> PdfPlace {
+    place_in(invoice, &load_config().invoice)
+}
+
+/// Where an invoice's PDF goes: the folder set, else ~/Documents/Invoices
+/// (Factures in French); one marked for health only where the person said
+/// such invoices go (`invoice.care_folder`, `invoice::CareFolder`): said
+/// nowhere, shown from Sioul alone; not said yet, asked first, nothing copied.
+fn place_in(invoice: &Invoice, settings: &sioul_core::config::InvoiceSettings) -> PdfPlace {
+    match invoice::pdf_path(invoice, &settings.folder, &settings.care_folder, &tr().text("invoice-folder-name", None)) {
+        Some(path) => PdfPlace::Kept(path),
+        None if invoice::CareFolder::of(&settings.care_folder) == invoice::CareFolder::Unset => PdfPlace::Ask,
+        None => PdfPlace::Shown,
+    }
+}
+
+/// A file Sioul keeps, as another program opens it: its copy in clear in the
+/// session's memory when it is sealed (`storegate::openable`), else itself.
+pub(crate) fn shown_file(kept: &std::path::Path) -> PathBuf {
+    crate::storegate::openable(kept).unwrap_or_else(|| kept.to_path_buf())
+}
+
+/// Where the window prints the page of an invoice marked for health from
+/// before November 2026 (which kept no file) when such invoices go nowhere:
+/// beside the copies in clear `storegate::openable` makes, gone at the next start.
+pub(crate) fn shown_page(invoice: &Invoice) -> PathBuf {
+    crate::storegate::opened_path(&invoice::pdf_name(invoice))
 }
 
 /// Why invoices cannot be numbered here now, as the window's answer
@@ -647,9 +685,29 @@ pub(crate) fn keep_invoices(shared: &Shared) {
 /// (`invoice::kept`), made again from its record when gone or changed and
 /// this Sioul makes the same bytes, copied byte for byte where invoices go,
 /// {"pdf"}; or why not. A record from before November 2026 kept no file:
-/// {"html", "pdf"}, its page for the window to print, as it always was.
+/// {"html", "pdf"}, its page for the window to print, as it always was. An
+/// invoice marked for health (`pdf_place`): where the person said such
+/// invoices go; said nowhere, a copy shown from the cache alone, {"pdf",
+/// "shown": true}; not said yet, nothing copied, {"ask": "care-folder",
+/// "number"}: the window asks once, then prints it again.
 pub(crate) fn printed(found: &Invoice) -> Result<serde_json::Value, invoice::kept::NotGiven> {
-    let destination = pdf_path(found);
+    printed_at(found, pdf_place(found))
+}
+
+fn printed_at(found: &Invoice, place: PdfPlace) -> Result<serde_json::Value, invoice::kept::NotGiven> {
+    let destination = match place {
+        PdfPlace::Ask => return Ok(serde_json::json!({ "ask": "care-folder", "number": found.number })),
+        PdfPlace::Shown if found.file.is_empty() => {
+            return Ok(serde_json::json!({ "html": invoice::page(found, tr()), "pdf": shown_page(found).display().to_string(), "shown": true }));
+        }
+        // Shown from Sioul alone: the file issued, made again when gone, opened where it is kept.
+        PdfPlace::Shown => {
+            let folder = invoice::folder();
+            invoice::kept::issued(&folder, found, tr())?;
+            return Ok(serde_json::json!({ "pdf": shown_file(&invoice::kept::path(&folder, found)).display().to_string(), "shown": true }));
+        }
+        PdfPlace::Kept(path) => path,
+    };
     let pdf = destination.display().to_string();
     if found.file.is_empty() {
         return Ok(serde_json::json!({ "html": invoice::page(found, tr()), "pdf": pdf }));
@@ -894,6 +952,36 @@ fn paid_back(number: &str, before: PaidBefore, today: Date) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An invoice marked for health is printed only where the person said such invoices go
+    /// (`invoice.care_folder`): not said yet, nothing is copied and the window asks, once
+    /// (the answer is the setting, which every later print reads); "same", where invoices go;
+    /// "none", shown from where Sioul keeps it, never copied, said shown; a folder, there.
+    /// Another invoice goes where invoices go, whatever the care folder says.
+    #[test]
+    fn printing_a_care_invoice_asks_once() {
+        sioul_core::config::stand_ins_only();
+        let mut care = Invoice { number: "2026-007".into(), currency: "EUR".into(), health: true, ..Invoice::default() };
+        care.client.name = "Ann Example".into();
+        let invoices = std::env::temp_dir().join("invoices-stand-in");
+        let settings = |care_folder: &str| sioul_core::config::InvoiceSettings { folder: invoices.display().to_string(), care_folder: care_folder.into(), ..Default::default() };
+        assert_eq!(place_in(&care, &settings("")), PdfPlace::Ask);
+        let asked = printed_at(&care, PdfPlace::Ask).unwrap();
+        assert_eq!((asked["ask"].as_str(), asked["number"].as_str(), asked.get("pdf")), (Some("care-folder"), Some("2026-007"), None), "nothing copied, asked: {asked}");
+        assert_eq!(place_in(&care, &settings(invoice::CARE_SAME)), PdfPlace::Kept(invoices.join("2026-007.pdf")), "answered once: the setting");
+        assert_eq!(place_in(&care, &settings(invoice::CARE_NONE)), PdfPlace::Shown);
+        let kept = std::env::temp_dir().join("care-stand-in");
+        assert_eq!(place_in(&care, &settings(&kept.display().to_string())), PdfPlace::Kept(kept.join("2026-007.pdf")));
+        let other = Invoice { number: "2026-008".into(), health: false, ..care.clone() };
+        assert_eq!(place_in(&other, &settings("")), PdfPlace::Kept(invoices.join("2026-008 Ann Example.pdf")), "another invoice: never asked");
+        // An invoice from before November 2026 (no file kept), said nowhere: printed beside the copies in clear.
+        let page = printed_at(&care, PdfPlace::Shown).unwrap();
+        assert_eq!((page["shown"].as_bool(), page["html"].is_string()), (Some(true), true), "{page}");
+        assert!(page["pdf"].as_str().is_some_and(|p| p.ends_with("2026-007.pdf") && !p.starts_with(&invoices.display().to_string())), "{page}");
+        // What the window opens: never a care invoice's plain copy but where the person said.
+        let code = include_str!("invoices.rs").split("\n#[cfg(test)]").next().unwrap();
+        assert!(!code.contains("projects::pdf_path("), "every copy through pdf_place");
+    }
 
     /// The Projects page says a project's rate as its side card says it, in its client's
     /// currency (review 58 R58-11): the card's words for the same rate and currency, francs

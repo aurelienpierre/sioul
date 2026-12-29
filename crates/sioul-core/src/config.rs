@@ -2213,6 +2213,14 @@ pub struct InvoiceSettings {
     /// Where the PDFs of invoices go; "~/Documents/Invoices" when unsaid.
     #[serde(default)]
     pub folder: String,
+    /// Where the PDFs of invoices marked as care (`Invoice::health`) go,
+    /// since such a PDF names the patient (`invoice::CareFolder`): a folder,
+    /// "same" (the invoices' folder, as the others), "none" (nowhere: shown
+    /// from Sioul alone, through a temporary copy). Unset: Sioul asks at the
+    /// first one and copies nothing meanwhile. An older Sioul passes it over
+    /// and copies them where invoices go.
+    #[serde(default)]
+    pub care_folder: String,
     /// Payment details printed at the bottom: IBAN, terms.
     #[serde(default)]
     pub payment: String,

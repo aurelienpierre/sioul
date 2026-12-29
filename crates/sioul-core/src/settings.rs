@@ -1251,6 +1251,13 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // legal form asked there once, `invoice::life::checks`).
             b.push("invoice", "invoice-block", Kind::Invoicing, SettingValue::Text(String::new()));
             b.push("invoice.folder", "invoice-folder", Kind::Folder, SettingValue::Text(invoice.folder.clone()));
+            // Where invoices marked for health go (`invoice::CareFolder`): not said yet (asked at the
+            // first one), the invoices' folder, nowhere outside Sioul, or a folder of yours.
+            let s = b.push(crate::invoice::CARE_KEY, "invoice-care-folder", Kind::Folder, SettingValue::Text(invoice.care_folder.clone()));
+            s.choices = [("", "set-invoice-care-folder-ask"), (crate::invoice::CARE_SAME, "set-invoice-care-folder-same"), (crate::invoice::CARE_NONE, "set-invoice-care-folder-none")]
+                .iter()
+                .map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) })
+                .collect();
             let s = b.push("invoice.rate", "invoice-rate", Kind::Float, SettingValue::Float(invoice.rate));
             Builder::range(s, 0.0, 2000.0, 5.0, "/h");
             // AI agents connected with `sioul mcp` (docs/ai.md, docs/mcp.md): Settings ▸ AI agents,
@@ -2437,7 +2444,7 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "window.household", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.sounds", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
+                "invoice.folder", "invoice.care_folder", "invoice.rate", "features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
                 "features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"
             ]
         );
@@ -2458,7 +2465,9 @@ mod tests {
         // legal form once (the app's `invoices::settings_view`).
         let older: Config = toml::from_str("[invoice]\nname = \"Camille Exemple EI\"\naddress = \"2 place de l’Exemple\\n69001 Lyon\"\nsiret = \"732 829 320 00017\"\nvat = \"TVA non applicable, art. 293 B du CGI\"\nprefix = \"\"\ncurrency = \"EUR\"\npayment = \"IBAN FR76\"\nrate = 60.0\n").unwrap();
         let shown: Vec<Setting> = for_view("parameters", &older, &tr, &[], None).into_iter().filter(|s| s.section == "invoices").collect();
-        assert_eq!(shown.iter().map(|s| (s.key.as_str(), s.kind)).collect::<Vec<_>>(), [("invoice", Kind::Invoicing), ("invoice.folder", Kind::Folder), ("invoice.rate", Kind::Float)]);
+        assert_eq!(shown.iter().map(|s| (s.key.as_str(), s.kind)).collect::<Vec<_>>(), [("invoice", Kind::Invoicing), ("invoice.folder", Kind::Folder), ("invoice.care_folder", Kind::Folder), ("invoice.rate", Kind::Float)]);
+        let care = shown.iter().find(|s| s.key == crate::invoice::CARE_KEY).unwrap();
+        assert_eq!(care.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["", "same", "none"].map(|v| SettingValue::Text(v.into())), "not said yet, as the others, nowhere; a folder of yours besides");
         assert_eq!(crate::invoice::life::legal_form_of(&older.invoice), "", "a table from before says none");
         let today: jiff::civil::Date = "2026-11-16".parse().unwrap();
         assert_eq!(crate::invoice::life::preset_of(&older.invoice).id, "fr");
