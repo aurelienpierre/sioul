@@ -3643,6 +3643,20 @@ fn write_then_rename(path: &Path, bytes: &[u8], synced: bool) -> Result<(), Stri
     // Nextcloud's client by default), so a half-written file never travels.
     // Yours alone (`new_private`): the file it replaces takes its mode too.
     let temporary = temporary(path);
+    // In the sealed store (a sealed profile's state folder): written once, in
+    // place (`files::write_whole`). The store writes a file whole or not at
+    // all: the new content sealed and put on the disk under a generation of
+    // its own beside the current one, then one line of its folder's journal
+    // makes it current; cut before that line (a crash, a power cut), the old
+    // content stays current and whole, as the rename below keeps it in clear
+    // (sioul-core's `sealed::tests`, a power cut at every step). Written
+    // beside then renamed there, it was sealed twice, each sealed file being
+    // bound to its path: once under the hidden name, once more by the rename
+    // (29 December 2026: the sharing's state files, twice their size at
+    // every exchange). The store puts each write on the disk, `synced` or not.
+    if crate::files::is_sealed(path) {
+        return crate::files::write_whole(path, &temporary, bytes).map_err(fail);
+    }
     let written = (|| {
         let mut file = new_private(&temporary)?;
         file.write_all(bytes)?;
@@ -5809,12 +5823,17 @@ impl Memory {
         Ok(())
     }
 
-    /// What `save` writes, written ahead under hidden names, synced and
-    /// closed (on Windows, the antivirus reads a file written whole at its
-    /// close), each file only when it changed: put in place by renames alone
-    /// (`SavePrepared::commit`), which is all "Remove its files" does under
-    /// the exchanges' lock, however large the memory (review of part 3, R-6;
-    /// CI's Windows job of 20 October 2026: 0.79 s under the lock).
+    /// What `save` writes, each file only when it changed. In clear:
+    /// written ahead under hidden names, synced and closed (on Windows, the
+    /// antivirus reads a file written whole at its close), put in place by
+    /// renames alone (`SavePrepared::commit`), which is all "Remove its
+    /// files" does under the exchanges' lock, however large the memory
+    /// (review of part 3, R-6; CI's Windows job of 20 October 2026: 0.79 s
+    /// under the lock). In the sealed store: its bytes held, and written
+    /// once, in place, at the commit (`files::write_whole`): written ahead
+    /// and renamed there, each file was sealed twice, the second time by
+    /// the rename under the lock all the same (each sealed file is bound to
+    /// its path), so that nothing was gained under the lock by writing ahead.
     fn prepare_save(&mut self, path: &Path) -> Result<SavePrepared, String> {
         let began = std::time::Instant::now();
         self.sealed.computer = self.computer.clone();
@@ -5837,13 +5856,19 @@ impl Memory {
             (self.sealed.pending, self.pending) = (sealed, kept);
         }
         let in_store = crate::files::is_sealed(path);
-        let mut prepared = SavePrepared { path: path.to_path_buf(), renames: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };
+        let mut prepared = SavePrepared { path: path.to_path_buf(), puts: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };
         // Each file written when its bytes differ from what it holds: `known`,
         // the bytes this memory knows it holds, else read from it. The bytes
         // written, for the line; none when it held them already.
-        let mut write = |target: PathBuf, text: &[u8], known: Option<&[u8]>| -> Result<Option<usize>, String> {
-            if known.map_or_else(|| crate::files::read(&target).is_ok_and(|old| old == text), |known| known == text) {
+        let mut write = |target: PathBuf, text: Vec<u8>, known: Option<&[u8]>| -> Result<Option<usize>, String> {
+            if known.map_or_else(|| crate::files::read(&target).is_ok_and(|old| old == text), |known| known == text.as_slice()) {
                 return Ok(None);
+            }
+            let size = text.len();
+            // In the sealed store: written once, in place, at the commit.
+            if crate::files::is_sealed(&target) {
+                prepared.puts.push(Put::InPlace(target, text));
+                return Ok(Some(size));
             }
             let fail = |e: std::io::Error| format!("{}: {e}", target.display());
             if let Some(parent) = target.parent() {
@@ -5852,7 +5877,12 @@ impl Memory {
             let temporary = temporary(&target);
             let written = (|| {
                 let mut file = new_private(&temporary)?;
-                file.write_all(text)?;
+                #[cfg(test)]
+                if SAVE_CUT.with(|cut| cut.borrow().as_deref() == Some(target.as_path())) {
+                    file.write_all(&text[..text.len() / 2])?;
+                    return Err(std::io::Error::other("cut short (a test's)"));
+                }
+                file.write_all(&text)?;
                 file.sync_all()
             })();
             if let Err(e) = written {
@@ -5860,21 +5890,21 @@ impl Memory {
                 return Err(fail(e));
             }
             slow_memory_write();
-            prepared.renames.push((temporary, target));
-            Ok(Some(text.len()))
+            prepared.puts.push(Put::Renamed(temporary, target));
+            Ok(Some(size))
         };
         let mut sealed_written = None;
         if !sealed_same {
             #[cfg(test)]
             SEALED_MADE.with(|n| n.set(n.get() + 1));
-            sealed_written = write(sealed_path(path), serde_json::to_string(&self.sealed).map_err(|e| e.to_string())?.as_bytes(), None)?;
+            sealed_written = write(sealed_path(path), serde_json::to_vec(&self.sealed).map_err(|e| e.to_string())?, None)?;
         }
-        let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        let memory_written = write(path.to_path_buf(), text.as_bytes(), (!self.saved.is_empty()).then_some(self.saved.as_slice()))?;
+        let text = serde_json::to_vec(&*self).map_err(|e| e.to_string())?;
+        let memory_written = write(path.to_path_buf(), text.clone(), (!self.saved.is_empty()).then_some(self.saved.as_slice()))?;
         prepared.saved.sealed = sealed_written;
         prepared.saved.memory = memory_written;
         prepared.saved.moved = moved;
-        self.saved = text.into_bytes();
+        self.saved = text;
         self.sealed_digest = Some(digest);
         self.sealed_parts = Some(parts);
         Ok(prepared)
@@ -6069,6 +6099,10 @@ thread_local! {
     pub(crate) static SEALED_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Tests only: what this thread's last save of the memory wrote (`SavePrepared::commit`).
     pub(crate) static LAST_SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
+    /// Tests only: this thread's saves stop at this file, as a power cut
+    /// would: in clear, half its bytes written beside it, never renamed; in
+    /// the sealed store, before the store's write, which is whole or nothing.
+    pub(crate) static SAVE_CUT: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 fn slow_memory_write() {
@@ -6076,28 +6110,67 @@ fn slow_memory_write() {
     std::thread::sleep(SLOW_MEMORY_WRITE.with(std::cell::Cell::get));
 }
 
-/// The memory's files written ahead (`Memory::prepare_save`): hidden, synced
-/// and closed, each beside the file it replaces; taken away unless put in
-/// place.
+/// The memory's files to put in place (`Memory::prepare_save`), `files.json`
+/// first: in clear, written ahead, hidden, synced and closed, each beside the
+/// file it replaces, taken away unless put in place; in the sealed store,
+/// their bytes, written at the commit.
 struct SavePrepared {
     /// `memory.json`'s path.
     path: PathBuf,
-    renames: Vec<(PathBuf, PathBuf)>,
+    puts: Vec<Put>,
     /// What the save writes, said once it is in place (`Saved::line`).
     saved: Saved,
     /// When the save began (`Memory::prepare_save`).
     began: std::time::Instant,
 }
 
+/// One file of the memory, ready to be put in place.
+enum Put {
+    /// In clear: written beside under a hidden name (the first), renamed over the file (the second).
+    Renamed(PathBuf, PathBuf),
+    /// In the sealed store: the file, and its bytes, written once in place.
+    InPlace(PathBuf, Vec<u8>),
+}
+
 impl SavePrepared {
-    /// Each put in place, `files.json` first, by a rename alone; both files'
-    /// stamps then (`memory.json`'s, `files.json`'s), taken under the lock
-    /// the commit is made under (`Memory::written`). Said in the log, each
-    /// save, as counts (`Saved::line`): on a phone in logcat.
+    /// Each put in place, `files.json` first: in clear by a rename alone, in
+    /// the sealed store by its one write; both files' stamps then
+    /// (`memory.json`'s, `files.json`'s), taken under the lock the commit is
+    /// made under (`Memory::written`). Said in the log, each save, as counts
+    /// (`Saved::line`): on a phone in logcat.
+    ///
+    /// Cut short, the old memory stays whole: a rename replaces a file whole;
+    /// the store writes a file whole or not at all, its new content sealed
+    /// under a generation of its own beside the current one, then made
+    /// current by one line of its folder's journal, so that a crash before
+    /// that line leaves the old content current and whole (sioul-core's
+    /// `sealed::tests`, a power cut at every step). Cut between the two
+    /// files, `files.json` is the newer one: the journal of what came
+    /// (`share_journal.rs`) covers it, as before
+    /// (`save_tests::a_save_cut_short_leaves_the_old_memory_whole`).
     fn commit(mut self) -> Result<(Option<FileStamp>, Option<FileStamp>), String> {
-        for (temporary, target) in std::mem::take(&mut self.renames) {
-            if let Err(e) = crate::files::rename(&temporary, &target) {
-                let _ = crate::files::remove_file(&temporary);
+        let mut puts = std::mem::take(&mut self.puts).into_iter();
+        while let Some(put) = puts.next() {
+            let (done, target) = match put {
+                Put::Renamed(temporary, target) => {
+                    let done = crate::files::rename(&temporary, &target);
+                    if done.is_err() {
+                        let _ = crate::files::remove_file(&temporary);
+                    }
+                    (done, target)
+                }
+                Put::InPlace(target, bytes) => {
+                    #[cfg(test)]
+                    let cut = SAVE_CUT.with(|cut| cut.borrow().as_deref() == Some(target.as_path()));
+                    #[cfg(not(test))]
+                    let cut = false;
+                    let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::write_whole(&target, &temporary(&target), &bytes) };
+                    (done, target)
+                }
+            };
+            if let Err(e) = done {
+                // Those not put in place yet, taken away (`Drop`).
+                self.puts = puts.collect();
                 return Err(format!("{}: {e}", target.display()));
             }
         }
@@ -6110,8 +6183,10 @@ impl SavePrepared {
 
 impl Drop for SavePrepared {
     fn drop(&mut self) {
-        for (temporary, _) in &self.renames {
-            let _ = crate::files::remove_file(temporary);
+        for put in &self.puts {
+            if let Put::Renamed(temporary, _) = put {
+                let _ = crate::files::remove_file(temporary);
+            }
         }
     }
 }

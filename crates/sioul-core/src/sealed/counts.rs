@@ -130,6 +130,14 @@ impl Counts {
         HERE.try_with(|here| here.borrow().clone()).ok().flatten()
     }
 
+    /// The store's writes counted in `folder` (a logical folder,
+    /// "state/share") since these counts began or were last said, by every
+    /// thread that holds them, none taken away: what one act wrote there, for
+    /// a test or a bench (a save of the sharing's memory sealed once).
+    pub fn writes_in(&self, folder: &str) -> u64 {
+        self.0.writes.lock().unwrap_or_else(PoisonError::into_inner).iter().filter(|((written, _), _)| written == folder).map(|(_, n)| *n).sum()
+    }
+
     fn add(&self, kind: Kind, nanos: u64, folder: Option<&str>) {
         let tally = &self.0;
         tally.counts[kind as usize].fetch_add(1, Ordering::Relaxed);
@@ -333,6 +341,23 @@ mod tests {
         assert_eq!(counts.take().0.iter().map(|k| k.0).sum::<u64>(), 0, "a take empties them");
         Counts::install(None);
         assert!(!on() && Counts::here().is_none());
+    }
+
+    /// The writes in one folder are counted for a test or a bench, by every
+    /// thread holding the counts, and left for the second's line.
+    #[test]
+    fn the_writes_in_a_folder_are_counted_and_left_for_the_line() {
+        let counts = Counts::default();
+        Counts::install(Some(counts.clone()));
+        add(Kind::Write, began(), Some("state/share"));
+        crate::thread_names::spawn_named("beside", || add(Kind::Write, began(), Some("state/share"))).join().unwrap();
+        add(Kind::Write, began(), Some("state/share/remote"));
+        add(Kind::ReadOpened, began(), Some("state/share"));
+        Counts::install(None);
+        assert_eq!(counts.writes_in("state/share"), 2, "this folder's writes alone, by both threads");
+        assert_eq!(counts.writes_in("state/share"), 2, "none taken away");
+        assert_eq!(counts.take().4.values().sum::<u64>(), 3, "left for the line");
+        assert_eq!(counts.writes_in("state/share"), 0);
     }
 
     /// A second's writes name their folder and their writer, the most first;
