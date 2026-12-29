@@ -2041,7 +2041,7 @@ struct Tidy {
 /// line end is a line (it gains its end), so that its lines after it are its
 /// lines before it, one for one; a carriage return stays in its line. An
 /// empty file has none. `NotText` when a line is not UTF-8.
-fn split_whole_lines(bytes: &[u8]) -> Result<Vec<String>, Error> {
+pub(crate) fn split_whole_lines(bytes: &[u8]) -> Result<Vec<String>, Error> {
     if bytes.is_empty() {
         return Ok(Vec::new());
     }

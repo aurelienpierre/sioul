@@ -1090,7 +1090,10 @@ pub fn append_lines(path: &Path, lines: &[&str]) -> io::Result<()> {
 /// end left out (an append cut short); `damaged` when a line before the
 /// last does not open or is missing. None: no such file. In a store, a
 /// file written whole (a profile sealed by the move) is read whole and
-/// split. A line that is not UTF-8 is `InvalidData`.
+/// split as the next append splits it (`Store::append_lines`), nothing left
+/// out: every piece is a line, a last one without its line end too, so that
+/// what is read before that append is what is read after it. A line that is
+/// not UTF-8 is `InvalidData`.
 #[track_caller]
 pub fn read_lines(path: &Path) -> io::Result<Option<LinesRead>> {
     again(path, |routed| match routed {
@@ -1109,7 +1112,7 @@ pub fn read_lines(path: &Path) -> io::Result<Option<LinesRead>> {
                     Ok(Some(read)) => return Ok(Some(LinesRead { lines: read.lines.into_iter().map(|(_, line)| line).collect(), damaged: !read.damaged.is_empty() })),
                     Err(Error::Refused(_)) => match store.read(&logical) {
                         Ok(None) => return Ok(None),
-                        Ok(Some(opened)) => return whole_lines(&opened.bytes).map(|lines| Some(LinesRead { lines, damaged: false })),
+                        Ok(Some(opened)) => return super::store::split_whole_lines(&opened.bytes).map(|lines| Some(LinesRead { lines, damaged: false })).map_err(io_error),
                         Err(Error::Refused(_)) if tries < 2 => tries += 1,
                         Err(e) => return Err(io_error(e)),
                     },
@@ -1146,8 +1149,8 @@ pub fn rewrite_lines(path: &Path, temporary: &Path, lines: &[&str]) -> io::Resul
     }
 }
 
-/// A file's whole lines as text: up to its last line end, split there; a
-/// line that is not UTF-8 is `InvalidData`.
+/// A text file's whole lines: up to its last line end, split there; a line
+/// that is not UTF-8 is `InvalidData`.
 fn whole_lines(bytes: &[u8]) -> io::Result<Vec<String>> {
     let Some(end) = bytes.iter().rposition(|&b| b == b'\n') else { return Ok(Vec::new()) };
     bytes[..end].split(|&b| b == b'\n').map(|line| String::from_utf8(line.to_vec()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a line is not text"))).collect()

@@ -729,12 +729,13 @@ fn a_whole_file_found_where_lines_are_kept_is_read_and_then_appended_to() {
             }
             None => std::fs::write(&path, b"a\nb\ncut sh").unwrap(),
         }
-        assert_eq!(read_back(&path), ["a", "b"], "sealed {sealed}: read whole and split, a last piece without its end left out");
+        // In clear, a last piece without its end is an append cut short: no line, and the next append cuts it. In a
+        // store, a file written whole becomes lines with every piece kept, the last one too (written by the move as
+        // it was, it is a line there): read before that append as it is after it.
+        let there: &[&str] = if sealed { &["a", "b", "cut sh"] } else { &["a", "b"] };
+        assert_eq!(read_back(&path), there, "sealed {sealed}: read whole and split");
         files::append_lines(&path, &["c"]).unwrap();
-        // In clear the append cuts that piece first (a write cut short); in a store, a file written whole becomes
-        // lines with every piece kept, the last one too: written by the move as it was, it is a line there.
-        let expected: &[&str] = if sealed { &["a", "b", "cut sh", "c"] } else { &["a", "b", "c"] };
-        assert_eq!(read_back(&path), expected, "sealed {sealed}");
+        assert_eq!(read_back(&path), [there, &["c"]].concat(), "sealed {sealed}: the lines read before, then the new one");
         if let Some((store, _)) = &store {
             assert_eq!(store.stat(&changes_logical()).unwrap().unwrap().kind, Kind::Lines, "a file of lines from then on");
             // Written anew over a file written whole: the same.
@@ -744,6 +745,26 @@ fn a_whole_file_found_where_lines_are_kept_is_read_and_then_appended_to() {
             assert_eq!(read_back(&other), ["y", "z"]);
             assert_eq!(store.stat(&LogicalPath::new("state/share/other.jsonl").unwrap()).unwrap().unwrap().kind, Kind::Lines);
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+/// What the door reads of a file written whole in a store is, piece for
+/// piece, what the store's own conversion makes of it: an empty line, a
+/// carriage return, a last piece without its end, no line at all.
+#[test]
+fn a_whole_sealed_file_reads_as_the_lines_it_becomes() {
+    for (n, whole) in ["first\n\nwith a return\r\nlast without its end", "one\ntwo\n", "\n", "", "alone"].into_iter().enumerate() {
+        let (base, path, store) = lines_at(&format!("lines-becomes-{n}"), true);
+        let (store, _mounted) = store.as_ref().unwrap();
+        store.write(&changes_logical(), whole.as_bytes(), How::default()).unwrap();
+        let before = read_back(&path);
+        let body = whole.strip_suffix('\n').unwrap_or(whole);
+        let pieces: Vec<&str> = if whole.is_empty() { Vec::new() } else { body.split('\n').collect() };
+        assert_eq!(before, pieces, "case {n}: every piece");
+        files::append_lines(&path, &["added"]).unwrap();
+        let after = read_back(&path);
+        assert_eq!(after.split_last().map(|(last, rest)| (last.as_str(), rest)), Some(("added", before.as_slice())), "case {n}");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
