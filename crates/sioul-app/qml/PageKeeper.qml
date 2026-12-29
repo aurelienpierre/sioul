@@ -76,6 +76,14 @@ Item {
     property var watched: null
     // How many pages were let go since the window opened (the log, the tests).
     property int released: 0
+    // Why each page held was last said kept in the log, by place: said again only when it changes.
+    property var keptSaid: ({})
+    // Pages held by their own `keepMade` given as a property: not looked at again until it
+    // changes (`keepMadeChanged`), so that a page always kept (the Sites page on a computer)
+    // never wakes the window, by place.
+    property var quiet: ({})
+    // The pages whose file failed to load, said once in the log, by place.
+    property var failedSaid: ({})
 
     width: 0
     height: 0
@@ -97,7 +105,8 @@ Item {
     onDelayChanged: keeper.schedule()
     onReleasingChanged: keeper.schedule()
 
-    // Each Loader's `loaded`, heard while the keeper lives (an asynchronous page's calls).
+    // Each Loader's `loaded` and `statusChanged`, heard while the keeper lives (an asynchronous
+    // page's calls, or a page that failed to load).
     property var listening: []
     function heardLoaded() {
         delivery.restart()
@@ -105,13 +114,16 @@ Item {
     Component.onCompleted: {
         keeper.was = keeper.shown
         keeper.listening = (keeper.loaders || []).slice()
-        for (const loader of keeper.listening)
+        for (const loader of keeper.listening) {
             loader.loaded.connect(keeper.heardLoaded)
+            loader.statusChanged.connect(keeper.heardLoaded)
+        }
     }
     Component.onDestruction: {
         for (const loader of keeper.listening) {
             try {
                 loader.loaded.disconnect(keeper.heardLoaded)
+                loader.statusChanged.disconnect(keeper.heardLoaded)
             } catch (gone) {
                 // The Loader went first.
             }
@@ -187,8 +199,17 @@ Item {
         return true
     }
 
-    // The calls waiting for a page made, in their order.
+    // The calls waiting for a page made, in their order. A page whose file failed to load (its
+    // Loader in error) never comes: said once in the log, its calls dropped.
     function deliver(index) {
+        const loader = (keeper.loaders || [])[index]
+        if (loader && loader.status === Loader.Error && (keeper.waiting[index] || []).length > 0) {
+            if (keeper.failedSaid[index] !== true)
+                console.warn("sioul: " + keeper.files[index] + " could not be made: the calls to it are dropped")
+            keeper.failedSaid[index] = true
+            delete keeper.waiting[index]
+            return
+        }
         if (!keeper.isMade(index))
             return
         const calls = keeper.waiting[index] || []
@@ -205,7 +226,7 @@ Item {
         }
     }
 
-    // An asynchronous Loader made its page: its calls, after the making's own turn.
+    // An asynchronous Loader made its page (or failed to): its calls, after the making's own turn.
     Timer {
         id: delivery
 
@@ -278,6 +299,8 @@ Item {
         keeper.made = made
         delete keeper.typed[index]
         delete keeper.lastSeen[index]
+        delete keeper.keptSaid[index]
+        delete keeper.quiet[index]
         if (keeper.watched !== null && keeper.watched.index === index)
             keeper.unwatch()
         loader.source = ""
@@ -291,7 +314,7 @@ Item {
     function releaseDue() {
         const now = Date.now()
         for (let i = 0; i < (keeper.loaders || []).length; i++) {
-            if (!keeper.isMade(i) || keeper.keeps(i))
+            if (!keeper.isMade(i) || keeper.keeps(i) || keeper.quiet[i] === true)
                 continue
             const last = keeper.lastSeen[i] !== undefined ? keeper.lastSeen[i] : now
             if (now - last < keeper.delay)
@@ -300,11 +323,32 @@ Item {
             if (held === "") {
                 keeper.release(i)
             } else {
-                console.info("sioul-perf: " + keeper.files[i] + " kept: " + held)
+                // Said once for each reason, not at each delay.
+                if (keeper.keptSaid[i] !== held) {
+                    console.info("sioul-perf: " + keeper.files[i] + " kept: " + held)
+                    keeper.keptSaid[i] = held
+                }
                 keeper.seen(i)
+                if (held === "its own")
+                    keeper.waitForChange(i)
             }
         }
         keeper.schedule()
+    }
+
+    // A page held by its own `keepMade` property: looked at again once it changes, not before.
+    // A `keepMade` function has no such signal: the page is asked again a delay later.
+    function waitForChange(index) {
+        const page = keeper.loaders[index].item
+        if (page === null || keeper.quiet[index] === true || typeof page.keepMade === "function" || typeof page.keepMadeChanged !== "function")
+            return
+        keeper.quiet[index] = true
+        const wake = () => {
+            page.keepMadeChanged.disconnect(wake)
+            delete keeper.quiet[index]
+            keeper.schedule()
+        }
+        page.keepMadeChanged.connect(wake)
     }
 
     // The next page due, its timer set; none while every page made is kept.
@@ -312,7 +356,7 @@ Item {
         const now = Date.now()
         let next = -1
         for (let i = 0; i < (keeper.loaders || []).length; i++) {
-            if (!keeper.isMade(i) || keeper.keeps(i))
+            if (!keeper.isMade(i) || keeper.keeps(i) || keeper.quiet[i] === true)
                 continue
             const last = keeper.lastSeen[i] !== undefined ? keeper.lastSeen[i] : now
             const due = Math.max(0, last + keeper.delay - now)
@@ -470,7 +514,12 @@ Item {
     }
 
     // One of its popups open: a Popup among the objects the page holds, at any depth, those a
-    // Loader made included (Later.qml's forms).
+    // Loader made included (Later.qml's forms). Not seen, as they are in no `data` list: a popup
+    // made by `createObject(parent)` (ThingCard.qml's pickers, on the Contacts page's card) and a
+    // popup declared directly inside a ScrollView, a ListView or a Flickable (Qt sets its parent
+    // without listing it: none such on 29 December 2026, checked over every QML file; declare a
+    // page's popup beside its list, not in it). A menu drawn as a window of its own (a plain
+    // `Menu`, `FieldMenu`) is not in the overlay either: `anyPopupOpen` says no for it.
     function popupOpen(item) {
         const look = object => {
             if (!object)

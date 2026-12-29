@@ -36,11 +36,16 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        page.period = state.period || "week"
+        // Its days and project first, then its period: a period changed reads them once
+        // (`onPeriodChanged`), the same period is read here, never twice.
         if (state.at)
             page.anchor = new Date(state.at)
         page.project = state.project || ""
-        page.reload()
+        const period = state.period || "week"
+        if (period !== page.period)
+            page.period = period
+        else
+            page.reload()
         timeScroll.restore(state.scroll)
     }
     // Its place in the page, given back as above (in memory only).

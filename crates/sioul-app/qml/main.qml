@@ -707,7 +707,8 @@ SioulWindow {
     }
 
     // The folder the Bookmarks page shows, or showed when it was let go (its tree's kept line,
-    // FolderTree.qml's `keptAs`); "" for the top.
+    // FolderTree.qml's `keptAs`), a previous start's included; "" for the top. « New ▸ Bookmark »
+    // files there whether the page is made or not (decided 29 December 2026).
     function bookmarksFolder() {
         if (window.bookmarksPage)
             return window.bookmarksPage.folder

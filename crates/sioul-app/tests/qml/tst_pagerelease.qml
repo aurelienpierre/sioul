@@ -154,7 +154,8 @@ Item {
             keyClick(Qt.Key_B)
             compare(page.field.text, "ab")
             tour()
-            wait(600)
+            // The others let go first (never a fixed wait: a slow machine, her rule of 24 November).
+            tryCompare(keeper, "released", root.count - 3, 3000)
             verify(keeper.isMade(1), "the page with typed words kept")
             compare(holders.itemAt(1).item.field.text, "ab", "its words there")
             compare(keeper.madeNow(), [1, root.count - 2, root.count - 1])
@@ -255,11 +256,28 @@ Item {
             keeper.make(2)
             holders.itemAt(2).item.keepMade = true
             tour()
-            wait(600)
+            // Said once, then not looked at again until its `keepMade` changes (a page always kept,
+            // as the Sites page on a computer, never wakes the window).
+            tryVerify(() => keeper.quiet[2] === true, 3000, "waits for its reason to change")
+            compare(keeper.keptSaid[2], "its own", "said once")
             verify(keeper.isMade(2), "kept for its own reason")
             compare(holders.itemAt(2).item.heard, [], "never asked to leave")
             holders.itemAt(2).item.keepMade = false
             tryVerify(() => !keeper.isMade(2), 3000)
+            verify(keeper.quiet[2] === undefined && keeper.keptSaid[2] === undefined, "forgotten once let go")
+        }
+
+        // A page whose file fails to load never comes: its calls are dropped, said once, never
+        // kept for ever.
+        function test_a_page_that_fails_to_load_drops_its_calls() {
+            const files = keeper.files.slice()
+            files[5] = Qt.resolvedUrl("NoSuchPage.qml")
+            keeper.files = files
+            let called = false
+            verify(keeper.withPage(5, () => called = true))
+            tryVerify(() => keeper.waiting[5] === undefined, 3000, "its calls dropped")
+            verify(!called, "never called")
+            verify(keeper.failedSaid[5] === true, "said once")
         }
 
         // A page whose `leaving()` could not write what waits (a save that failed) stays, asked
