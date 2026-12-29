@@ -1615,6 +1615,8 @@ Item {
                 compare([find(fold, "ruleModelName").text, find(fold, "ruleModelPrefix").text, find(fold, "ruleModelDays").value, find(fold, "ruleModelEstimate").value].join("|"), "Pay a bill|Pay:|3|15")
                 verify(find(find(fold, "ruleModelSupplies"), "supplyPick:0") !== null, "its supply line")
                 compare(find(find(fold, "ruleModelSupplies"), "supplyPick:1"), null)
+                waitForRendering(form.contentItem)
+                compare(past(form.contentItem, []).join("; "), "", "nothing past 412 points, the fold open")
                 find(fold, "ruleModelEstimate").value = 25
                 mock.modelAnswer = { id: "", error: "This model is no longer among your rules." }
                 find(fold, "ruleModelKeep").clicked()
