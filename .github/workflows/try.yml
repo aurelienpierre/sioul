@@ -2,8 +2,9 @@
 # no release build (docs/building.md, "Trying the window"): Linux's programs
 # and Android's app, compiled with the profile `trial` (Cargo.toml), Sioul's
 # crates little optimised and what they are made of kept from one run to the
-# next. At each push, beside the tests (fast.yml) and waiting for none, and by
-# hand. The run's artifacts, kept a week: never published.
+# next. Once for a batch of changes, beside its tests (fast.yml) and waiting
+# for none (tools/batch-ready.sh), and when main moves, so that a branch finds
+# what is compiled. The run's artifacts, kept a week: never published.
 #
 # On a computer with this repository, tools/try-window.sh is sooner still: a
 # page's change opens with no build at all.
@@ -12,7 +13,7 @@ name: Builds to try
 
 on:
   push:
-    branches: [main, 'claude/**', 'batch-*', 'next-*']
+    branches: [main]
     paths:
       - 'crates/**'
       - 'android/**'
@@ -28,7 +29,7 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch replaces the run still going. A name of its
+# A newer run on the same branch replaces the one still going. A name of its
 # own: android.yml, called below, has the workflow's.
 concurrency:
   group: try-${{ github.ref }}

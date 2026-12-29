@@ -1,5 +1,7 @@
-# The tests of each push, on Linux alone, in minutes (docs/building.md, "The
-# tests on GitHub"): what a change needs before it lands on main.
+# The tests of a batch of changes, on Linux alone, in minutes (docs/building.md,
+# "The tests on GitHub"): what a batch needs before it lands on main. Started
+# once for the whole batch, by tools/batch-ready.sh; a push to a working branch
+# starts nothing.
 #
 # - What can see the change since the last green run of this workflow on an
 #   ancestor of the commit, whatever its branch (tools/affected-tests.py):
@@ -19,7 +21,7 @@ name: Fast tests
 
 on:
   push:
-    branches: [main, 'claude/**', 'batch-*', 'next-*']
+    branches: [main]
     paths:
       - 'crates/**'
       - 'tools/**'
@@ -45,7 +47,7 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch replaces the run still going: the next one
+# A newer run on the same branch replaces the one still going: the next one
 # tests from the last green commit, so nothing goes untested.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

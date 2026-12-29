@@ -35,8 +35,8 @@ msgstr "Le code de Sioul est testé par GitHub sur ses propres machines (`.githu
 
 #. item
 #: docs/guide/testing.md:13
-msgid "**At each change, on Linux** (\"Fast tests\"): the tests that can see the change run, on folders made empty for the run, and the window's pages; before them, the checks that read the files alone: every sentence exists in every language and reads, the sealed store is reached only through its door, no page prints a long text. A change lands once they pass. Every test runs each night."
-msgstr "**À chaque modification, sous Linux** (« Fast tests ») : les tests que la modification peut toucher, dans des dossiers faits vides pour l’occasion, et les pages de la fenêtre ; avant eux, les contrôles qui ne lisent que les fichiers : chaque phrase existe dans chaque langue et se lit, le coffre scellé n’est atteint que par sa porte, aucune page n’affiche de long texte. Une modification est intégrée une fois qu’ils passent. Tous les tests tournent chaque nuit."
+msgid "**For each batch of changes, on Linux** (\"Fast tests\"): the tests that can see the changes run, on folders made empty for the run, and the window's pages; before them, the checks that read the files alone: every sentence exists in every language and reads, the sealed store is reached only through its door, no page prints a long text. The batch lands once they pass. Every test runs each night."
+msgstr "**Pour chaque lot de modifications, sous Linux** (« Fast tests ») : les tests que les modifications peuvent toucher, dans des dossiers faits vides pour l’occasion, et les pages de la fenêtre ; avant eux, les contrôles qui ne lisent que les fichiers : chaque phrase existe dans chaque langue et se lit, le coffre scellé n’est atteint que par sa porte, aucune page n’affiche de long texte. Le lot est intégré une fois qu’ils passent. Tous les tests tournent chaque nuit."
 
 #. item
 #: docs/guide/testing.md:14

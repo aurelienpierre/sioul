@@ -6,7 +6,7 @@
 # frame of its cards and of its dialogs, no long text printed, the phone's safe
 # area, the tours' steps. Each is one file with nothing of Sioul's in it: it is
 # compiled by itself, in seconds, where `cargo test -p sioul-app` compiles the
-# window first. The fast tests of each push run this before anything else.
+# window first. The fast tests run this before anything else.
 #
 #     tools/source-tests.sh [name…]
 #

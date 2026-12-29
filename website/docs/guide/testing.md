@@ -10,7 +10,7 @@ Sioul keeps your mail, your appointments, your money and your medicines. This pa
 
 Sioul's code is tested by GitHub on its own machines (`.github/workflows/`):
 
-- **At each change, on Linux** ("Fast tests"): the tests that can see the change run, on folders made empty for the run, and the window's pages; before them, the checks that read the files alone: every sentence exists in every language and reads, the sealed store is reached only through its door, no page prints a long text. A change lands once they pass. Every test runs each night.
+- **For each batch of changes, on Linux** ("Fast tests"): the tests that can see the changes run, on folders made empty for the run, and the window's pages; before them, the checks that read the files alone: every sentence exists in every language and reads, the sealed store is reached only through its door, no page prints a long text. The batch lands once they pass. Every test runs each night.
 - **Each night, on Windows and macOS** ("Night tests"): every test but the window's, when something changed. What fails there is mended the next day.
 - **Before each release, on Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and every test runs, the sharing's longest simulations among them. The release is refused without it.
 - **Android** ("Android"): the phone's package (an APK) is built and signed, checked for Android's 16 KB memory pages, and checked to hold no test build.

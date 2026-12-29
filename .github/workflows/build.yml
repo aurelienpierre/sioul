@@ -7,7 +7,7 @@
 #   sharing's long simulations (every seed); release.yml runs it all on the
 #   tag's commit, and stops a version whose tests fail. By hand, the Windows
 #   folder and the macOS .dmg (Qt gathered beside the program) can be asked for.
-# - A push is tested by fast.yml, on Linux, in minutes; main each night on
+# - A batch of changes is tested by fast.yml, on Linux, in minutes; main each night on
 #   Windows and macOS by night.yml; what is to try by hand is built by try.yml.
 # - Each system's programs and tests are jobs of their own, at once: the
 #   wall time is the longest, not the sum. rustdoc runs with the website
