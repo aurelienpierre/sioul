@@ -10,33 +10,33 @@ msgstr ""
 #. front:description
 #: docs/guide/texts.md:2
 msgctxt "front:description"
-msgid "Conversations in Sioul - your phone's texts, Signal, Discord and WhatsApp on one page, a tab per service, kept sealed as an archive on your devices; texts written on a computer that your phone sends, each once; a conversation and its people tied to your contacts by number, by a line of their card or by your own word, never by a name alone."
-msgstr "Les conversations dans Sioul – les SMS de votre téléphone, Signal, Discord et WhatsApp sur une seule page, un onglet par service, gardés scellés comme une archive sur vos appareils ; les SMS écrits sur un ordinateur que votre téléphone envoie, chacun une fois ; une conversation et ses personnes reliées à vos contacts par un numéro, par une ligne de leur fiche ou par votre propre parole, jamais par un nom seul."
+msgid "Texts on your computer with Sioul - all your phone's texts and their pictures read on your computer, kept sealed through your own sharing, and texts and pictures written there that your phone sends, each once, with what became of it said plainly."
+msgstr "Les SMS sur votre ordinateur avec Sioul - tous les SMS de votre téléphone et leurs images lus sur votre ordinateur, gardés scellés par votre propre partage, et les SMS et les images écrits là-bas que votre téléphone envoie, chacun une fois, avec ce qu’il en est advenu dit simplement."
 
 #. heading
 #: docs/guide/texts.md:5
-msgid "Conversations: texts, Signal, Discord, WhatsApp"
-msgstr "Les conversations : SMS, Signal, Discord, WhatsApp"
+msgid "Texts: read and sent from your computer"
+msgstr "Les SMS : lus et envoyés depuis votre ordinateur"
 
 #. paragraph
 #: docs/guide/texts.md:7
-msgid "**Conversations** holds your conversations of every service on one page, a tab each: your phone's texts (SMS), Signal, Discord and WhatsApp. A message is the same kind of thing whatever its service: you read it, find it, make something from it and tie it, and your devices keep it, sealed, as an archive that only grows. Only texts are written and sent from Sioul: Sioul does not become your phone's SMS app, nor Signal's, Discord's or WhatsApp's, and each keeps working as before."
-msgstr "**Conversations** tient vos conversations de tous les services sur une seule page, un onglet chacun : les SMS de votre téléphone, Signal, Discord et WhatsApp. Un message est la même sorte de chose quel que soit son service : vous le lisez, le retrouvez, en faites quelque chose et le liez, et vos appareils le gardent, scellé, comme une archive qui ne fait que grandir. Seuls les SMS s’écrivent et s’envoient depuis Sioul : Sioul ne devient pas l’application de SMS de votre téléphone, ni celle de Signal, de Discord ou de WhatsApp, et chacune continue de marcher comme avant."
+msgid "Your phone's texts can be read on your computer, and a text written there can be sent by your phone. Sioul does not become your phone's SMS app: your messages app stays the record of your texts, and keeps working as before. Your computers keep all of them, sealed, as an archive that only grows."
+msgstr "Les SMS de votre téléphone peuvent se lire sur votre ordinateur, et un SMS écrit là-bas peut être envoyé par votre téléphone. Sioul ne devient pas l’application de SMS de votre téléphone : votre application de messages reste le registre de vos SMS, et continue de fonctionner comme avant. Vos ordinateurs les gardent tous, scellés, comme une archive qui ne fait que grandir."
 
 #. heading
 #: docs/guide/texts.md:9
-msgid "Texts: setting it up"
-msgstr "Les SMS : la mise en place"
+msgid "Setting it up"
+msgstr "La mise en place"
 
 #. item
 #: docs/guide/texts.md:11
-msgid "**On the phone**, Settings ▸ Devices ▸ this phone's card ▸ **Texts** says what each permission is for: reading your texts, hearing a new one, sending the texts you write on a computer, and your SIMs' names. **Allow in Android…** asks for them; the line **Texts** of **What Android must allow**, on the same card, says whether they are given. When Android has not given them after you asked (Sioul installed from a file: from Android 15, they wait behind restricted settings), the section says the steps in their order: **Allow in Android…** once more, then ⋮ ▸ Allow restricted settings in **Sioul's app info**, then **Allow in Android…** again; and gives its button. Once the part Conversations is on (step 2), the card's section **Android's restricted settings** leads through the same three steps, a button each, each ticked once done."
-msgstr "**Sur le téléphone**, Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ **SMS** dit à quoi sert chaque autorisation : lire vos SMS, être averti d’un nouveau, envoyer les SMS que vous écrivez sur un ordinateur, et le nom de vos cartes SIM. **Autoriser dans Android…** les demande ; la ligne **SMS** de **Ce qu’Android doit permettre**, sur la même carte, dit si elles sont données. Quand Android ne les a pas données après votre demande (Sioul installé depuis un fichier : depuis Android 15, elles attendent derrière les paramètres restreints), la section dit les étapes dans leur ordre : **Autoriser dans Android…** une fois de plus, puis ⋮ ▸ Autoriser les paramètres restreints dans **Infos de l’application Sioul**, puis de nouveau **Autoriser dans Android…** ; et en donne le bouton. Une fois la partie Conversations activée (étape 2), la section **Paramètres restreints d’Android** de la carte mène par les trois mêmes étapes, un bouton chacune, chacune cochée une fois faite."
+msgid "**On the phone**, Settings ▸ Devices ▸ this phone's card ▸ **Texts** says what each permission is for: reading your texts, hearing a new one, sending the texts you write on a computer, and your SIMs' names. **Allow in Android…** asks for them; the line **Texts** of **What Android must allow**, on the same card, says whether they are given. When Android has not given them after you asked (Sioul installed from a file: from Android 15, they wait behind restricted settings), the section says the steps in their order: **Allow in Android…** once more, then ⋮ ▸ Allow restricted settings in **Sioul's app info**, then **Allow in Android…** again; and gives its button. Once the part Texts is on (step 2), the card's section **Android's restricted settings** leads through the same three steps, a button each, each ticked once done."
+msgstr "**Sur le téléphone**, Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ **SMS** dit à quoi sert chaque autorisation : lire vos SMS, être averti d’un nouveau, envoyer les SMS que vous écrivez sur un ordinateur, et le nom de vos cartes SIM. **Autoriser dans Android…** les demande ; la ligne **SMS** de **Ce qu’Android doit permettre**, sur la même carte, dit si elles sont données. Quand Android ne les a pas données après votre demande (Sioul installé depuis un fichier : depuis Android 15, elles attendent derrière les paramètres restreints), la section dit les étapes dans leur ordre : **Autoriser dans Android…** une fois de plus, puis ⋮ ▸ Autoriser les paramètres restreints dans **Infos de l’application Sioul**, puis de nouveau **Autoriser dans Android…** ; et en donne le bouton. Une fois la partie SMS activée (étape 2), la section **Paramètres restreints d’Android** de la carte mène par les trois mêmes étapes, un bouton chacune, chacune cochée une fois faite."
 
 #. item
 #: docs/guide/texts.md:12
-msgid "**Turn on the part Conversations**, on the phone and on each computer that should read or write texts (Settings ▸ Sharing ▸ What travels from this device; on the phone, the same switch is in its card's section **Texts** too). It carries every service. It is off until you do; a phone that has just joined your sharing says so, with the part's switch. While the part is on and Android has not given the permissions, the phone's Porch says so once, with **Allow in Android…** and **Not now**."
-msgstr "**Activez la partie Conversations**, sur le téléphone et sur chaque ordinateur qui doit lire ou écrire des SMS (Paramètres ▸ Partage ▸ Ce qui voyage depuis cet appareil ; sur le téléphone, le même interrupteur est aussi dans la section **SMS** de sa carte). Elle porte tous les services. Elle reste désactivée tant que vous ne l’activez pas ; un téléphone qui vient de rejoindre votre partage le dit, avec l’interrupteur de la partie. Tant que la partie est activée et qu’Android n’a pas donné les autorisations, le Porche du téléphone le dit une fois, avec **Autoriser dans Android…** et **Pas maintenant**."
+msgid "**Turn on the part Texts**, on the phone and on each computer that should read or write texts (Settings ▸ Sharing ▸ What travels from this device; on the phone, the same switch is in its card's section **Texts** too). It is off until you do; a phone that has just joined your sharing says so, with the part's switch. While the part is on and Android has not given the permissions, the phone's Porch says so once, with **Allow in Android…** and **Not now**."
+msgstr "**Activez la partie SMS**, sur le téléphone et sur chaque ordinateur qui doit lire ou écrire des SMS (Paramètres ▸ Partage ▸ Ce qui voyage depuis cet appareil ; sur le téléphone, le même interrupteur est aussi dans la section **SMS** de sa carte). Elle reste désactivée tant que vous ne l’activez pas ; un téléphone qui vient de rejoindre votre partage le dit, avec l’interrupteur de la partie. Tant que la partie est activée et qu’Android n’a pas donné les autorisations, le Porche du téléphone le dit une fois, avec **Autoriser dans Android…** et **Pas maintenant**."
 
 #. item
 #: docs/guide/texts.md:13
@@ -45,418 +45,380 @@ msgstr "**L’historique suit ensuite de lui-même**, le plus récent d’abord,
 
 #. heading
 #: docs/guide/texts.md:15
-msgid "Signal, Discord, WhatsApp"
-msgstr "Signal, Discord, WhatsApp"
-
-#. paragraph
-#: docs/guide/texts.md:17
-msgid "Each is read on the device that has it, then travels to your other devices with the part **Conversations**, sealed. Nothing is asked of their servers, and no account, token or bot of yours is used. Each service's line is in this page's ⚙, where it asks only what it needs."
-msgstr "Chacun est lu sur l’appareil qui l’a, puis voyage vers vos autres appareils avec la partie **Conversations**, scellé. Rien n’est demandé à leurs serveurs, et aucun compte, jeton ni robot à vous n’est utilisé. La ligne de chaque service est dans le ⚙ de cette page, où elle ne demande que ce dont elle a besoin."
-
-#. item
-#: docs/guide/texts.md:19
-msgid "**Signal, on the phone**: from Signal's own on-device backup, once a day after it, while the phone charges. Turn Signal's on-device backups on in Signal's settings, with their folder and hour, and give Sioul Android's **All files access**; then type your Signal recovery key once on Signal's line. Sioul keeps only a key made from it, which reads the backups and nothing more, in the phone's keyring; the 64 characters are forgotten. It is the complete record, both sides."
-msgstr "**Signal, sur le téléphone** : d’après la sauvegarde sur l’appareil de Signal lui-même, une fois par jour après elle, pendant que le téléphone charge. Activez les sauvegardes sur l’appareil dans les réglages de Signal, avec leur dossier et leur heure, et donnez à Sioul l’**Accès à tous les fichiers** d’Android ; puis tapez une fois votre clé de récupération de Signal sur la ligne de Signal. Sioul ne garde qu’une clé faite à partir d’elle, qui lit les sauvegardes et rien de plus, dans le trousseau du téléphone ; les 64 caractères sont oubliés. C’est l’archive complète, des deux côtés."
-
-#. item
-#: docs/guide/texts.md:20
-msgid "**Signal, on a computer**: by itself, from Signal Desktop's own database, read in place and read only, a few minutes after each message. Its key is asked of your system's keyring at each read and never kept; KWallet asks once whether Sioul may read Signal's entry. When an update of Signal Desktop changes its database, the reading stops without guessing, said in the Signal tab's ⋮; nothing is lost, the phone's backup brings the same messages the next day. **Import an export…**, in that ⋮, takes Signal Desktop's own export for a computer whose database cannot be read."
-msgstr "**Signal, sur un ordinateur** : de lui-même, d’après la base de Signal Desktop, lue sur place et en lecture seule, quelques minutes après chaque message. Sa clé est demandée au trousseau de votre système à chaque lecture et jamais gardée ; KWallet demande une fois si Sioul peut lire l’entrée de Signal. Quand une mise à jour de Signal Desktop change sa base, la lecture s’arrête sans rien deviner, et le ⋮ de l’onglet Signal le dit ; rien n’est perdu, la sauvegarde du téléphone apporte les mêmes messages le lendemain. **Importer un export…**, dans ce ⋮, prend l’export de Signal Desktop pour un ordinateur dont la base ne peut pas être lue."
-
-#. item
-#: docs/guide/texts.md:21
-msgid "**Discord**: your Discord data package once, then a read-only reader in Discord's page among your [Sites](sites.md), as you read it. Your private and group conversations, a server's channel only if you choose it."
-msgstr "**Discord** : votre paquet de données Discord une fois, puis un lecteur en lecture seule dans la page de Discord parmi vos [Sites](sites.md), à mesure que vous lisez. Vos conversations privées et de groupe, le salon d’un serveur seulement si vous le choisissez."
-
-#. item
-#: docs/guide/texts.md:22
-msgid "**WhatsApp**, when you use it: its encrypted backup on the phone, read with its 64-digit key, typed once on WhatsApp's line and kept in the phone's keyring alone."
-msgstr "**WhatsApp**, quand vous vous en servez : sa sauvegarde chiffrée sur le téléphone, lue avec sa clé de 64 chiffres, tapée une fois sur la ligne de WhatsApp et gardée dans le seul trousseau du téléphone."
-
-#. item
-#: docs/guide/texts.md:23
-msgid "**Every conversation comes**, but one you mark **Keep this one out**: its messages are not imported and its lines leave. Disappearing and view-once messages are never written. Media stay in their app, said by their kind and size (\"A picture (2.4 MB), left in Signal\")."
-msgstr "**Chaque conversation arrive**, sauf celle que vous marquez **La laisser de côté** : ses messages ne sont pas importés et ses lignes s’en vont. Les messages éphémères et à vue unique ne sont jamais écrits. Les médias restent dans leur application, dits par leur sorte et leur taille (« Une image (2,4 Mo), restée dans Signal »)."
-
-#. item
-#: docs/guide/texts.md:24
-msgid "**Deleted**: a message its author deletes loses its words on every device; one you delete for yourself in its app stays, as a text deleted on the phone does."
-msgstr "**Supprimé** : un message que son auteur supprime perd ses mots sur chaque appareil ; un message que vous supprimez pour vous-même dans son application reste, comme un SMS effacé sur le téléphone."
-
-#. heading
-#: docs/guide/texts.md:26
 msgid "What you see"
 msgstr "Ce que vous voyez"
 
 #. paragraph
-#: docs/guide/texts.md:28
-msgid "**Conversations** is a page of its own, under Mail in the places on the left, laid out as Mail is. A row of tabs, **SMS · Signal · Discord · WhatsApp**, has a tab for each service in use; with one service, there is no row. Each tab's ⋮ says where that service comes from and when it was last read (\"Signal · this computer, 12:04\"), or since when it stopped; a tab with new messages carries their number (\"Signal · 2\"). Left and Right change tab. The search looks in every service, each tab with its number of results. Your phone has the same page, once the part Conversations is on there: it reads the same archive, the texts of your other phones too, so that you can make things from a text there as on a computer ([below](#making-something-from-a-text)). Your phone's messages app still writes your texts: on the phone, **Reply in your messages app** opens it at the conversation."
-msgstr "**Conversations** est une page à part, sous Courriels dans les lieux à gauche, disposée comme Courriels. Une rangée d’onglets, **SMS · Signal · Discord · WhatsApp**, a un onglet pour chaque service en usage ; avec un seul service, il n’y a pas de rangée. Le ⋮ de chaque onglet dit d’où vient ce service et quand il a été lu en dernier (« Signal · cet ordinateur, 12:04 »), ou depuis quand il s’est arrêté ; un onglet qui a de nouveaux messages porte leur nombre (« Signal · 2 »). Gauche et Droite changent d’onglet. La recherche cherche dans tous les services, chaque onglet avec son nombre de résultats. Votre téléphone a la même page, une fois la partie Conversations activée sur lui : elle lit la même archive, les SMS de vos autres téléphones aussi, pour que vous puissiez y faire des choses à partir d’un SMS comme sur un ordinateur ([plus bas](#making-something-from-a-text)). C’est toujours l’application de messages de votre téléphone qui écrit vos SMS : sur le téléphone, **Répondre dans votre application de messages** l’ouvre à la conversation."
+#: docs/guide/texts.md:17
+msgid "**Texts** is a page of its own, under Mail in the places on the left, laid out as Mail is. Your phone has the same page, once the part Texts is on there: it reads the same archive, the texts of your other phones too, so that you can make things from a text there as on a computer ([below](#making-something-from-a-text)). Your phone's messages app still writes your texts: on the phone, **Reply in your messages app** opens it at the conversation."
+msgstr "**SMS** est une page à part, sous Courriels dans les lieux à gauche, disposée comme Courriels. Votre téléphone a la même page, une fois la partie SMS activée sur lui : elle lit la même archive, les SMS de vos autres téléphones aussi, pour que vous puissiez y faire des choses à partir d’un SMS comme sur un ordinateur ([plus bas](#making-something-from-a-text)). C’est toujours l’application de messages de votre téléphone qui écrit vos SMS : sur le téléphone, **Répondre dans votre application de messages** l’ouvre à la conversation."
 
 #. item
-#: docs/guide/texts.md:30
-msgid "**On the left, the conversations**, newest first, with people by your address books' names, their last words, and when; \"A draft by an AI agent waits here.\" where one does. The search over them looks through every message's words, and through names and numbers."
-msgstr "**À gauche, les conversations**, les plus récentes en premier, les personnes sous le nom de vos carnets d’adresses, leurs derniers mots, et quand ; « Un brouillon d’un agent d’IA attend ici. » là où il y en a un. La recherche au-dessus parcourt les mots de chaque message, ainsi que les noms et les numéros."
+#: docs/guide/texts.md:19
+msgid "**On the left, the conversations**, newest first, with people by your address books' names, their last words, and when; \"A draft by an AI agent waits here.\" where one does. The search over them looks through every text's words, and through names and numbers."
+msgstr "**À gauche, les conversations**, les plus récentes en premier, les personnes sous le nom de vos carnets d’adresses, leurs derniers mots, et quand ; « Un brouillon d’un agent d’IA attend ici. » là où il y en a un. La recherche au-dessus parcourt les mots de chaque SMS, ainsi que les noms et les numéros."
 
 #. item
-#: docs/guide/texts.md:31
-msgid "**In a thread of any service**: reactions on one small line under a message (\"👍 Sam\"), \"edited\" beside its time (its earlier wordings in **Details…**), \"Deleted by its author\" where its words were, the first line of the message it answers above it, and in a group each author's name over their messages."
-msgstr "**Dans un fil de n’importe quel service** : les réactions sur une petite ligne sous un message (« 👍 Sam »), « modifié » à côté de son heure (ses formulations d’avant dans **Détails…**), « Supprimé par son auteur » là où étaient ses mots, la première ligne du message auquel il répond au-dessus de lui, et dans un groupe le nom de chaque auteur au-dessus de ses messages."
-
-#. item
-#: docs/guide/texts.md:32
-msgid "**Answering**: a text is written here and sent by your phone (below). For Signal, Discord and WhatsApp, Sioul sends nothing: **Open in Signal** (or Discord, WhatsApp) takes the writing's place, Discord's opening its page in Sites. A message your phone's notification brought keeps its **Reply** on the Porch ([What reaches you](notifications.md#messages-on-your-computers))."
-msgstr "**Répondre** : un SMS s’écrit ici et part par votre téléphone (plus bas). Pour Signal, Discord et WhatsApp, Sioul n’envoie rien : **Ouvrir dans Signal** (ou Discord, WhatsApp) prend la place de la zone d’écriture, celui de Discord ouvrant sa page dans Sites. Un message apporté par la notification de votre téléphone garde son **Répondre** sur le Porche ([Ce qui vous joint](notifications.md#messages-on-your-computers))."
-
-#. item
-#: docs/guide/texts.md:33
+#: docs/guide/texts.md:20
 msgid "**On the right, the conversation you open**, as a thread: the whole history in the order it was written, each day said once, your texts on the right and theirs on the left. A text that comes shows at once, without leaving the page; what you were typing, and where you were reading, stay."
 msgstr "**À droite, la conversation que vous ouvrez**, en fil : tout l’historique dans l’ordre où il a été écrit, chaque jour dit une fois, vos SMS à droite et les leurs à gauche. Un SMS qui arrive s’affiche aussitôt, sans quitter la page ; ce que vous écriviez, et l’endroit où vous lisiez, restent."
 
 #. item
-#: docs/guide/texts.md:34
+#: docs/guide/texts.md:21
 msgid "**A text that reached your phone late** (a carrier sometimes holds the parts of a long text for hours) sits in the thread where its sender wrote it, before what you wrote in the meantime, and its time says when it came: \"22:10 · arrived 01:55, 3 h 45 later\". You could not have read it before then. It is new when it comes, and the list of conversations shows it at the time it came."
 msgstr "**Un SMS arrivé en retard sur votre téléphone** (un opérateur retient parfois des heures les parties d’un long SMS) se place dans le fil là où son expéditeur l’a écrit, avant ce que vous avez écrit entre-temps, et son heure dit quand il est arrivé : « 22:10 · arrivé à 01:55, 3 h 45 plus tard ». Vous ne pouviez pas le lire avant. Il est nouveau quand il arrive, et la liste des conversations le montre à l’heure de son arrivée."
 
 #. item
-#: docs/guide/texts.md:35
+#: docs/guide/texts.md:22
 msgid "**A long text still on its way**: when only some of its parts have reached your phone (Android shows a long text only once its last part is in, to every app), the thread says so under its last text: \"A long text is on its way to your phone: 4 of its 9 parts had come at 14:20; it was sent at 14:02.\" Its words show once it is whole."
 msgstr "**Un long SMS encore en route** : quand seules certaines de ses parties ont atteint votre téléphone (Android ne montre un long SMS qu’une fois sa dernière partie arrivée, à toutes les applications), le fil le dit sous son dernier SMS : « Un long SMS est en route vers votre téléphone : 4 de ses 9 parties étaient arrivées à 14:20 ; il a été envoyé à 14:02. » Ses mots s’affichent une fois qu’il est entier."
 
 #. item
-#: docs/guide/texts.md:36
-msgid "**Multimedia messages**: a picture shows in its message; a sound plays in place, its words under it once **Transcribe** is on ([Voice](voice.md#writing-down)); a video, a contact card or another file says its kind and size, with **Open** and **Save…**. A file over the size chosen on the phone (Settings ▸ Devices ▸ this phone's card ▸ Texts ▸ **Largest media file brought to your computers**: 10 MB unless you choose another) stays there, and the page says so; carriers keep multimedia messages small, so nearly all come."
-msgstr "**Les messages multimédias** : une image s’affiche dans son message ; un son se joue sur place, ses mots dessous une fois **Transcrire** allumé ([La voix](voice.md#writing-down)) ; une vidéo, une fiche de contact ou un autre fichier dit sa nature et sa taille, avec **Ouvrir** et **Enregistrer…**. Un fichier plus gros que la taille choisie sur le téléphone (Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ SMS ▸ **Plus gros fichier envoyé à vos ordinateurs** : 10 Mo sauf si vous en choisissez une autre) y reste, et la page le dit ; les opérateurs gardent les messages multimédias petits, si bien que presque tous viennent."
+#: docs/guide/texts.md:23
+msgid "**Multimedia messages**: a picture shows in its message; a sound, a video, a contact card or another file says its kind and size, with **Open** and **Save…**. A file over the size chosen on the phone (Settings ▸ Devices ▸ this phone's card ▸ Texts ▸ **Largest media file brought to your computers**: 10 MB unless you choose another) stays there, and the page says so; carriers keep multimedia messages small, so nearly all come."
+msgstr "**Les messages multimédias** : une image s’affiche dans son message ; un son, une vidéo, une fiche de contact ou un autre fichier dit sa nature et sa taille, avec **Ouvrir** et **Enregistrer…**. Un fichier plus gros que la taille choisie sur le téléphone (Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ SMS ▸ **Plus gros fichier envoyé à vos ordinateurs** : 10 Mo sauf si vous en choisissez une autre) y reste, et la page le dit ; les opérateurs gardent les messages multimédias petits, si bien que presque tous viennent."
 
 #. item
-#: docs/guide/texts.md:37
+#: docs/guide/texts.md:24
 msgid "**A text deleted on your phone** stays here, said so quietly."
 msgstr "**Un SMS effacé sur votre téléphone** reste ici, dit discrètement."
 
 #. item
-#: docs/guide/texts.md:38
+#: docs/guide/texts.md:25
 msgid "**Links** in a text open in your browser when you click them, shown whole as written; Sioul itself opens nothing. **Words** can be selected and copied, a part or the whole text, also from a text's menu (right click)."
 msgstr "**Les liens** d’un SMS s’ouvrent dans votre navigateur quand vous cliquez dessus, montrés en entier tels qu’écrits ; Sioul lui-même n’ouvre rien. **Les mots** se sélectionnent et se copient, une partie ou le SMS entier, aussi depuis le menu d’un SMS (clic droit)."
 
 #. item
-#: docs/guide/texts.md:39
+#: docs/guide/texts.md:26
 msgid "**Archive**, over a conversation, takes it out of the list, its texts kept, until a new text comes; **Archived**, over the list, shows them (**All conversations** shows the others again), and **Put back in the list** restores one. It reaches your other computers."
 msgstr "**Archiver**, au-dessus d’une conversation, la retire de la liste, ses SMS gardés, jusqu’à ce qu’un nouveau SMS arrive ; **Archivées**, au-dessus de la liste, les montre (**Toutes les conversations** montre de nouveau les autres), et **Remettre dans la liste** en rétablit une. Cela atteint vos autres ordinateurs."
 
 #. item
-#: docs/guide/texts.md:40
+#: docs/guide/texts.md:27
 msgid "**New texts** are unread until you open their conversation here: its name in bold, how many said. On the Porch, each conversation with new texts has one short notice, its sender and first words (and when it was sent, for a text that came late), which opens it here; your phone's notification of that text is folded into it, never a second item. Opening the conversation, on any computer, clears the notice everywhere."
 msgstr "**Les nouveaux SMS** restent non lus tant que vous n’ouvrez pas leur conversation ici : son nom en gras, leur nombre dit. Sur le Porche, chaque conversation qui a de nouveaux SMS a une courte annonce, son expéditeur et ses premiers mots (et quand il a été envoyé, pour un SMS arrivé en retard), qui l’ouvre ici ; la notification de votre téléphone pour ce SMS s’y fond, jamais une seconde fois. Ouvrir la conversation, sur n’importe quel ordinateur, efface l’annonce partout."
 
 #. item
-#: docs/guide/texts.md:41
+#: docs/guide/texts.md:28
 msgid "**Read on your phone**: a conversation you read in your phone's own texting app is read here too, and on the Porch of each of your devices, within a few minutes. **Mark read** on a computer reads it here and takes its notification away from your phone; your texting app's own unread mark stays, since only that app may change it."
 msgstr "**Lu sur votre téléphone** : une conversation que vous lisez dans l’application de SMS de votre téléphone est lue ici aussi, et sur le Porche de chacun de vos appareils, en quelques minutes. **Marquer comme lu** sur un ordinateur la lit ici et retire sa notification de votre téléphone ; la marque de non-lu de votre application de SMS reste, car seule cette application peut la changer."
 
 #. item
-#: docs/guide/texts.md:42
+#: docs/guide/texts.md:29
 msgid "**Delete…**, over a conversation, after a sentence that says what it does: Sioul is not your phone's texting app, and Android lets only that app delete texts, so its texts until now leave Sioul on every device, your computers and Sioul's copy on your phone, while your phone's own texting app keeps them. For a code's or a delivery's sender, say. A text that comes later shows again."
 msgstr "**Supprimer…**, au-dessus d’une conversation, après une phrase qui dit ce que cela fait : Sioul n’est pas l’application de SMS de votre téléphone, et Android ne laisse que celle-ci supprimer des SMS ; ses SMS jusqu’à maintenant quittent donc Sioul sur tous vos appareils, vos ordinateurs et la copie de Sioul sur votre téléphone, et l’application de SMS de votre téléphone les garde. Pour l’expéditeur d’un code ou d’une livraison, par exemple. Un SMS qui arrive plus tard s’affiche de nouveau."
 
 #. item
-#: docs/guide/texts.md:43
-msgid "**Writing a text**, under the thread: an AI agent's drafts first, if one left some (**Use it** puts their words in the box, and sending stays yours; **Delete the draft** takes it away), then the box. The page says how many texts yours will take. Accents and signs outside the texts' own alphabet leave fewer characters per text. **Attach**, under **Send**, adds pictures and files ([below](#pictures-and-files))."
-msgstr "**En écrivant un SMS**, sous le fil : d’abord les brouillons d’un agent d’IA, s’il en a laissé (**L’utiliser** met leurs mots dans la zone, et l’envoi reste le vôtre ; **Supprimer le brouillon** le retire), puis la zone. La page dit combien de SMS le vôtre prendra. Les accents et les signes hors de l’alphabet propre aux SMS laissent moins de caractères par SMS. **Joindre**, sous **Envoyer**, ajoute des images et des fichiers ([plus bas](#pictures-and-files))."
+#: docs/guide/texts.md:30
+msgid "**Writing**, under the thread: an AI agent's drafts first, if one left some (**Use it** puts their words in the box, and sending stays yours; **Delete the draft** takes it away), then the box. The page says how many texts yours will take. Accents and signs outside the texts' own alphabet leave fewer characters per text. **Attach**, under **Send**, adds pictures and files ([below](#pictures-and-files))."
+msgstr "**En écrivant**, sous le fil : d’abord les brouillons d’un agent d’IA, s’il en a laissé (**L’utiliser** met leurs mots dans la zone, et l’envoi reste le vôtre ; **Supprimer le brouillon** le retire), puis la zone. La page dit combien de SMS le vôtre prendra. Les accents et les signes hors de l’alphabet propre aux SMS laissent moins de caractères par SMS. **Joindre**, sous **Envoyer**, ajoute des images et des fichiers ([plus bas](#pictures-and-files))."
 
 #. item
-#: docs/guide/texts.md:44
+#: docs/guide/texts.md:31
 msgid "**The keyboard**: Up and Down move in the list and Enter opens a conversation; Escape closes it."
 msgstr "**Au clavier** : Haut et Bas parcourent la liste et Entrée ouvre une conversation ; Échap la ferme."
 
 #. item
-#: docs/guide/texts.md:45
+#: docs/guide/texts.md:32
 msgid "**In a narrow window**, as in Mail: the list, then the conversation, and Back."
 msgstr "**Dans une fenêtre étroite**, comme dans Courriels : la liste, puis la conversation, et Retour."
 
 #. item
-#: docs/guide/texts.md:46
+#: docs/guide/texts.md:33
 msgid "**What became of a text you sent**, in words: waiting for your phone (and when it last shared), sending, sent at, delivered at (only when your carrier says so), not sent and why, expired, or \"Your phone may not have sent it\", when Sioul cannot know. **Send again** makes a new text; nothing is ever sent again by itself."
 msgstr "**Ce qu’il est advenu d’un SMS que vous avez envoyé**, en mots : en attente de votre téléphone (et quand il a partagé pour la dernière fois), en cours d’envoi, envoyé à, remis à (seulement quand votre opérateur le dit), pas envoyé et pourquoi, expiré, ou « Votre téléphone ne l’a peut-être pas envoyé », quand Sioul ne peut pas le savoir. **Renvoyer** fait un nouveau SMS ; rien n’est jamais renvoyé de lui-même."
 
 #. item
-#: docs/guide/texts.md:47
+#: docs/guide/texts.md:34
 msgid "**Not shown**: drafts and texts that failed or wait to leave. Android shows them to your messages app alone. A multimedia message your phone has not downloaded says so."
 msgstr "**Pas affichés** : les brouillons et les SMS qui ont échoué ou attendent de partir. Android ne les montre qu’à votre application de messages. Un message multimédia que votre téléphone n’a pas téléchargé le dit."
 
 #. heading
-#: docs/guide/texts.md:49
-msgid "Who is who"
-msgstr "Qui est qui"
+#: docs/guide/texts.md:36
+msgid "Making something from a text"
+msgstr "Faire quelque chose à partir d’un SMS"
 
 #. paragraph
-#: docs/guide/texts.md:51
-msgid "An author is tied to one of your contact cards in one of three ways, never by a name alone, whatever the service shows:"
-msgstr "Un auteur est relié à l’une de vos fiches de contact de l’une de ces trois façons, jamais par un nom seul, quoi que montre le service :"
+#: docs/guide/texts.md:38
+msgid "A text is a thing of its own in Sioul, as a message is: you can make a task from it, tie it to what it is about, and find it again from there."
+msgstr "Un SMS est une chose à part entière dans Sioul, comme un courriel : vous pouvez en faire une tâche, le lier à ce qu’il concerne, et le retrouver de là."
 
 #. item
-#: docs/guide/texts.md:53
-msgid "**By a phone number** the service gives and a card has, as for texts and calls."
-msgstr "**Par un numéro de téléphone** que le service donne et qu’une fiche porte, comme pour les SMS et les appels."
-
-#. item
-#: docs/guide/texts.md:54
-msgid "**By a line of the card** that names them at that service: their username (Discord's, Signal's) or the service's own id. Nextcloud shows it as **Instant messaging**; your phone's contacts keep it."
-msgstr "**Par une ligne de la fiche** qui le nomme sur ce service : son nom d’utilisateur (celui de Discord, de Signal) ou l’identifiant propre au service. Nextcloud la montre comme **Messagerie instantanée** ; les contacts de votre téléphone la gardent."
-
-#. item
-#: docs/guide/texts.md:55
-msgid "**By your own word**: **That's…**, in a message's menu, a conversation's Add ▾ or on an author's name in a group, opens the cards, those named like the author first; you choose. Sioul writes the line into the card, every other line as it was, or keeps it in its own small table when that address book cannot be written. \"sam_moon is Sam Moon.\", with **Undo**; **That's not…** takes a wrong tie back."
-msgstr "**Par votre propre parole** : **C’est…**, dans le menu d’un message, l’Ajouter ▾ d’une conversation ou sur le nom d’un auteur dans un groupe, ouvre les fiches, celles qui portent le nom de l’auteur d’abord ; vous choisissez. Sioul écrit la ligne dans la fiche, chaque autre ligne telle qu’elle était, ou la garde dans sa propre petite table quand ce carnet d’adresses ne peut pas être écrit. « sam_moon est Sam Moon. », avec **Défaire** ; **Ce n’est pas…** reprend un mauvais lien."
-
-#. paragraph
-#: docs/guide/texts.md:57
-msgid "A group is tied to no card: each member on their own. Once tied, the conversation is that person in [What reaches you](notifications.md), their list and their own row, the phone's notification too once Sioul has recognised the conversation (the same words in the notification and in the archive, within three minutes); their card shows their conversations, one per service; a rule on their card sees them all."
-msgstr "Un groupe n’est relié à aucune fiche : chaque membre l’est à part. Une fois reliée, la conversation est cette personne dans [Ce qui vous joint](notifications.md), sa liste et sa propre ligne, la notification du téléphone aussi une fois que Sioul a reconnu la conversation (les mêmes mots dans la notification et dans l’archive, à trois minutes près) ; sa fiche montre ses conversations, une par service ; une règle sur sa fiche les voit toutes."
-
-#. heading
-#: docs/guide/texts.md:59
-msgid "Making something from a message"
-msgstr "Faire quelque chose à partir d’un message"
-
-#. paragraph
-#: docs/guide/texts.md:61
-msgid "A message of any service is a thing of its own in Sioul, as a mail is: you can make a task from it, tie it to what it is about, and find it again from there. Below, a text stands for a message of any service."
-msgstr "Un message de n’importe quel service est une chose à part entière dans Sioul, comme un courriel : vous pouvez en faire une tâche, le lier à ce qu’il concerne, et le retrouver de là. Plus bas, un SMS vaut pour un message de n’importe quel service."
-
-#. item
-#: docs/guide/texts.md:63
+#: docs/guide/texts.md:40
 msgid "**A text's menu**, by a right click on it (a long press on a phone): **Copy**; **Add**, which makes something new from it; **Link to…**, which ties it to something that exists (a project, a task, a contact…); and **Details…**, which opens its card."
 msgstr "**Le menu d’un SMS**, par un clic droit dessus (un appui long sur un téléphone) : **Copier** ; **Ajouter**, qui en fait quelque chose de nouveau ; **Lier à…**, qui le lie à quelque chose qui existe (un projet, une tâche, un contact…) ; et **Détails…**, qui ouvre sa fiche."
 
 #. item
-#: docs/guide/texts.md:64
+#: docs/guide/texts.md:41
 msgid "**Add** offers what fits a text:"
 msgstr "**Ajouter** propose ce qui convient à un SMS :"
 
 #. item
-#: docs/guide/texts.md:65
+#: docs/guide/texts.md:42
 msgid "**A task**: its title is the text's first words, the text is what it was made from, and whom it is with is in it when they are in your contacts. The task opens as a form: you change it, or close it without a title and nothing is made."
 msgstr "**Une tâche** : son titre est le début du SMS, le SMS est ce à partir de quoi elle est faite, et la personne avec qui vous échangez y figure quand elle est dans vos contacts. La tâche s’ouvre comme un formulaire : vous la modifiez, ou vous la fermez sans titre et rien n’est fait."
 
 #. item
-#: docs/guide/texts.md:66
+#: docs/guide/texts.md:43
 msgid "**An event**, titled the same way."
 msgstr "**Un événement**, titré de la même façon."
 
 #. item
-#: docs/guide/texts.md:67
+#: docs/guide/texts.md:44
 msgid "**A note**: one line saying whose text it is and when, then its words quoted."
 msgstr "**Une note** : une ligne qui dit de qui est le SMS et quand, puis ses mots cités."
 
 #. item
-#: docs/guide/texts.md:68
+#: docs/guide/texts.md:45
 msgid "**Their number, to your contacts**: a new contact with the number, when none of your contacts has it."
 msgstr "**Son numéro, dans vos contacts** : un nouveau contact avec ce numéro, quand aucun de vos contacts ne l’a."
 
 #. item
-#: docs/guide/texts.md:69
+#: docs/guide/texts.md:46
 msgid "**A payment, from what the text says**: a new movement's card where you are, the text's first words as its title and the text tied to it; you give the amount, since anyone can send a text under any name."
 msgstr "**Un paiement, d’après ce que dit le SMS** : la carte d’un nouveau mouvement là où vous êtes, les premiers mots du SMS comme titre et le SMS lié ; vous donnez le montant, car n’importe qui peut envoyer un SMS sous n’importe quel nom."
 
 #. item
-#: docs/guide/texts.md:70
+#: docs/guide/texts.md:47
 msgid "Any other kind Sioul keeps: a person, a project, a paper, a contract, a budget, a supply, a bookmark, a site."
 msgstr "Tout autre type de chose que Sioul garde : une personne, un projet, un papier, un contrat, un budget, un article, un signet, un site."
 
 #. paragraph
-#: docs/guide/texts.md:72
+#: docs/guide/texts.md:49
 msgid "A text gives no mail address, so Add offers no message, client or invoice from it."
 msgstr "Un SMS ne donne pas d’adresse de courriel : Ajouter n’en propose donc ni courriel, ni client, ni facture."
 
 #. item
-#: docs/guide/texts.md:73
+#: docs/guide/texts.md:50
 msgid "**Add**, over a conversation, makes the same from its newest text received."
 msgstr "**Ajouter**, au-dessus d’une conversation, fait de même à partir de son dernier SMS reçu."
 
 #. item
-#: docs/guide/texts.md:74
+#: docs/guide/texts.md:51
 msgid "**What is tied to a text** shows under it in the thread, each a link to its card: a task made from it, a note quoting it, a payment it told of. The task's card says it was **Made from** that text."
 msgstr "**Ce qui est lié à un SMS** s’affiche sous lui dans le fil, chaque chose un lien vers sa fiche : une tâche faite à partir de lui, une note qui le cite, un paiement dont il parlait. La fiche de la tâche dit qu’elle a été **Faite à partir de** ce SMS."
 
 #. item
-#: docs/guide/texts.md:75
+#: docs/guide/texts.md:52
 msgid "**A text's card** says who it is from or to, their number, when it was written and when it arrived, on which phone, its words and its pictures, and what is tied to it, with **Add** and **Link to…**. **Open the conversation** goes back to the text in its thread."
 msgstr "**La fiche d’un SMS** dit de qui il vient ou à qui il va, son numéro, quand il a été écrit et quand il est arrivé, sur quel téléphone, ses mots et ses images, et ce qui lui est lié, avec **Ajouter** et **Lier à…**. **Ouvrir la conversation** ramène au SMS dans son fil."
 
 #. item
-#: docs/guide/texts.md:76
+#: docs/guide/texts.md:53
 msgid "**Nothing is copied by itself.** A text's words go into a task, a note or a payment only when you choose it in Add. A task keeps only the text's address, never a number nor words, so its calendar's server learns nothing of the text."
 msgstr "**Rien n’est copié de soi-même.** Les mots d’un SMS ne vont dans une tâche, une note ou un paiement que quand vous le choisissez dans Ajouter. Une tâche ne garde que l’adresse du SMS, jamais un numéro ni des mots, si bien que le serveur de son agenda n’apprend rien du SMS."
 
 #. item
-#: docs/guide/texts.md:77
+#: docs/guide/texts.md:54
 msgid "**On the Porch**, a new text's row offers **Add** and **Link to…** in its menu too, made from its newest text."
 msgstr "**Sur le Porche**, la ligne d’un nouveau SMS propose aussi **Ajouter** et **Lier à…** dans son menu, à partir de son dernier SMS."
 
 #. item
-#: docs/guide/texts.md:78
-msgid "**AI agents**, while you allow **Conversations** for them (Settings ▸ AI agents), find messages of every service by their words, follow what is tied to them and tie them to other things, as for mail ([AI agents](ai-agent.md))."
-msgstr "**Les agents d’IA**, tant que vous leur autorisez **Conversations** (Paramètres ▸ Agents d’IA), trouvent les messages de tous les services par leurs mots, suivent ce qui leur est lié et les lient à d’autres choses, comme pour les courriels ([Agents d’IA](ai-agent.md))."
+#: docs/guide/texts.md:55
+msgid "**AI agents**, while you allow texts for them (Settings ▸ AI agents), find texts by their words, follow what is tied to them and tie them to other things, as for mail ([AI agents](ai-agent.md))."
+msgstr "**Les agents d’IA**, tant que vous leur autorisez les SMS (Paramètres ▸ Agents d’IA), trouvent les SMS par leurs mots, suivent ce qui leur est lié et les lient à d’autres choses, comme pour les courriels ([Agents d’IA](ai-agent.md))."
 
 #. heading
-#: docs/guide/texts.md:80
+#: docs/guide/texts.md:57
 msgid "Each text once"
 msgstr "Chaque SMS une fois"
 
 #. paragraph
-#: docs/guide/texts.md:82
+#: docs/guide/texts.md:59
 msgid "A text written on a computer waits in your sharing until your phone takes it. The phone writes it down in a private ledger before it hands it to Android, so it is never sent twice, whatever happens to the sharing. A text that waited more than 15 minutes for the phone is not sent: the page says so, and you choose whether to send it again. Android retries by itself when the network fails; Sioul does not."
 msgstr "Un SMS écrit sur un ordinateur attend dans votre partage que votre téléphone le prenne. Le téléphone l’inscrit dans un registre privé avant de le confier à Android : il n’est jamais envoyé deux fois, quoi qu’il arrive au partage. Un SMS qui a attendu le téléphone plus de 15 minutes n’est pas envoyé : la page le dit, et vous choisissez de le renvoyer ou non. Android réessaie de lui-même quand le réseau fait défaut ; Sioul, jamais."
 
 #. paragraph
-#: docs/guide/texts.md:84
+#: docs/guide/texts.md:61
 msgid "**Not sent from a computer**: short numbers, which can cost money; a text to several people at once, which is a multimedia message. Send those from your phone. A text longer than 1,600 characters is not sent either."
 msgstr "**Pas envoyés depuis un ordinateur** : les numéros courts, qui peuvent coûter de l’argent ; un SMS à plusieurs personnes à la fois, qui est un message multimédia. Envoyez-les depuis votre téléphone. Un SMS de plus de 1 600 caractères n’est pas envoyé non plus."
 
 #. heading
-#: docs/guide/texts.md:86
+#: docs/guide/texts.md:63
 msgid "Pictures and files"
 msgstr "Images et fichiers"
 
 #. item
-#: docs/guide/texts.md:88
+#: docs/guide/texts.md:65
 msgid "**Attach**, under **Send**, or files dropped on the page: pictures, videos, sounds, contact cards and calendar entries go with your words as one multimedia message, which your phone sends. **Attach** shows once your phone has said what its carrier takes: its Sioul up to date, after its next share."
 msgstr "**Joindre**, sous **Envoyer**, ou des fichiers déposés sur la page : images, vidéos, sons, fiches de contact et rendez-vous partent avec vos mots en un seul message multimédia, que votre téléphone envoie. **Joindre** apparaît une fois que votre téléphone a dit ce que prend son opérateur : son Sioul à jour, après son prochain partage."
 
 #. item
-#: docs/guide/texts.md:89
+#: docs/guide/texts.md:66
 msgid "**Made fit on your computer, before anything leaves it.** A picture is always written again as a JPEG, at most 1,600 pixels on its long side, its quality lowered, then its size, until it fits; it keeps no detail of where, with what or when it was taken ([Private](#private)). PNG, WebP, TIFF, BMP and still GIF pictures become JPEGs too; a HEIC where your computer can read it (Linux with KDE's image formats, macOS), else it is refused: send it from your phone. An animated GIF keeps its frames alone, its comments and other programs' notes left out. A video, a sound, a card or a calendar entry goes as it is when it fits, with whatever its file holds (a video may hold where it was filmed), else it is refused in words: nothing is converted. Sioul tells each by what it holds, never by its name: other files, a PDF say, even one renamed as a video, are refused: send them by mail."
 msgstr "**Mis à la bonne taille sur votre ordinateur, avant que rien n’en parte.** Une image est toujours réécrite en JPEG, de 1 600 pixels au plus sur son grand côté, sa qualité abaissée, puis sa taille, jusqu’à ce qu’elle tienne ; elle ne garde aucun détail du lieu, de l’appareil ou de l’heure de la prise de vue ([Privé](#private)). Les images PNG, WebP, TIFF, BMP et GIF fixes deviennent aussi des JPEG ; une image HEIC là où votre ordinateur sait la lire (Linux avec les formats d’image de KDE, macOS), sinon elle est refusée : envoyez-la depuis votre téléphone. Un GIF animé ne garde que ses images, ses commentaires et les notes d’autres logiciels laissés de côté. Une vidéo, un son, une fiche ou un rendez-vous part tel quel quand il tient, avec tout ce que son fichier contient (une vidéo peut contenir le lieu où elle a été filmée), sinon il est refusé en mots : rien n’est converti. Sioul reconnaît chacun à ce qu’il contient, jamais à son nom : les autres fichiers, un PDF par exemple, même renommé en vidéo, sont refusés : envoyez-les par courriel."
 
 #. item
-#: docs/guide/texts.md:90
+#: docs/guide/texts.md:67
 msgid "**Five at most** a message, sharing its size: the pictures share what the others leave."
 msgstr "**Cinq au plus** par message, qui se partagent sa taille : les images se partagent ce que les autres laissent."
 
 #. item
-#: docs/guide/texts.md:91
+#: docs/guide/texts.md:68
 msgid "**What you see**: each one as it will go, a picture as it was made, with its size; why any did not go; and under **Send**, \"One multimedia message (412 kB of 600 kB)\"."
 msgstr "**Ce que vous voyez** : chacun tel qu’il partira, une image telle qu’elle a été faite, avec sa taille ; pourquoi un autre n’est pas parti ; et sous **Envoyer**, « Un message multimédia (412 Ko sur 600 Ko) »."
 
 #. item
-#: docs/guide/texts.md:92
+#: docs/guide/texts.md:69
 msgid "**How large**: in this page's ⚙, on each computer: up to your carrier's limit (600 kB with French carriers), or 300 kB, for older phones and some networks abroad. Your phone shows its carrier's values in Settings ▸ Devices ▸ this phone's card ▸ Texts."
 msgstr "**Quelle taille** : dans le ⚙ de cette page, sur chaque ordinateur : jusqu’à la limite de votre opérateur (600 Ko chez les opérateurs français), ou 300 Ko, pour les téléphones plus anciens et certains réseaux à l’étranger. Votre téléphone montre les valeurs de son opérateur dans Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ SMS."
 
 #. item
-#: docs/guide/texts.md:93
+#: docs/guide/texts.md:70
 msgid "**Sent** only when Android and your carrier both said so. Your phone needs mobile data for it: when it is off, the page says so. Android may keep trying for a little over an hour and a half on a network that comes and goes; past 40 minutes the page says until when. When the network failed at each of its tries, perhaps after your carrier took the message, the page says it may have gone, and offers no Send again: ask whether it came. Never \"Delivered\" for a multimedia message: Sioul asks your carrier for no report. Your plan decides what a multimedia message costs, abroad especially."
 msgstr "**Envoyé** seulement quand Android et votre opérateur l’ont dit tous deux. Votre téléphone a besoin des données mobiles pour cela : quand elles sont coupées, la page le dit. Android peut continuer d’essayer un peu plus d’une heure et demie sur un réseau qui va et vient ; passé 40 minutes, la page dit jusqu’à quand. Quand le réseau a fait défaut à chacun de ses essais, peut-être après que votre opérateur a pris le message, la page dit qu’il est peut-être parti, et ne propose pas de le renvoyer : demandez s’il est arrivé. Jamais « Remis » pour un message multimédia : Sioul ne demande aucun accusé à votre opérateur. Votre forfait décide de ce que coûte un message multimédia, à l’étranger surtout."
 
 #. heading
-#: docs/guide/texts.md:95
+#: docs/guide/texts.md:72
 msgid "Private"
 msgstr "Privé"
 
 #. paragraph
-#: docs/guide/texts.md:97
-msgid "Your texts and their media, and the other services' messages, travel through your own sharing folder, sealed with your passphrase, and are sealed again on each computer that keeps them, with a key only your devices hold. The folder's server sees which device wrote and when, never what, nor how long each text is. To show a picture or open a file, the page writes a copy for you alone, and deletes it when the page closes. A picture you attach is written again on your computer before anything leaves it, from its pixels alone: no place, no camera, no time, no comment goes with it, and its file's name never does; a video, a sound or a card goes as it is, with whatever its file holds ([what a sent picture keeps and loses](privacy-security.md#pictures-sent-by-text)). Turn the part off on a computer, and nothing more comes to it."
-msgstr "Vos SMS et leurs médias, et les messages des autres services, passent par votre propre dossier de partage, scellés avec votre phrase de passe, et sont scellés à nouveau sur chaque ordinateur qui les garde, avec une clé que seuls vos appareils détiennent. Le serveur du dossier voit quel appareil a écrit et quand, jamais quoi, ni la longueur de chaque SMS. Pour afficher une image ou ouvrir un fichier, la page en écrit une copie pour vous seul, et l’efface quand elle se ferme. Une image que vous joignez est réécrite sur votre ordinateur avant que rien n’en parte, depuis ses seuls pixels : ni lieu, ni appareil, ni heure, ni commentaire ne partent avec elle, et le nom de son fichier jamais ; une vidéo, un son ou une fiche part tel quel, avec tout ce que son fichier contient ([ce qu’une image envoyée garde et perd](privacy-security.md#pictures-sent-by-text)). Désactivez la partie sur un ordinateur, et plus rien ne lui arrive."
+#: docs/guide/texts.md:74
+msgid "Your texts and their media travel through your own sharing folder, sealed with your passphrase, and are sealed again on each computer that keeps them, with a key only your devices hold. The folder's server sees which device wrote and when, never what, nor how long each text is. To show a picture or open a file, the page writes a copy for you alone, and deletes it when the page closes. A picture you attach is written again on your computer before anything leaves it, from its pixels alone: no place, no camera, no time, no comment goes with it, and its file's name never does; a video, a sound or a card goes as it is, with whatever its file holds ([what a sent picture keeps and loses](privacy-security.md#pictures-sent-by-text)). Turn the part off on a computer, and nothing more comes to it."
+msgstr "Vos SMS et leurs médias passent par votre propre dossier de partage, scellés avec votre phrase de passe, et sont scellés à nouveau sur chaque ordinateur qui les garde, avec une clé que seuls vos appareils détiennent. Le serveur du dossier voit quel appareil a écrit et quand, jamais quoi, ni la longueur de chaque SMS. Pour afficher une image ou ouvrir un fichier, la page en écrit une copie pour vous seul, et l’efface quand elle se ferme. Une image que vous joignez est réécrite sur votre ordinateur avant que rien n’en parte, depuis ses seuls pixels : ni lieu, ni appareil, ni heure, ni commentaire ne partent avec elle, et le nom de son fichier jamais ; une vidéo, un son ou une fiche part tel quel, avec tout ce que son fichier contient ([ce qu’une image envoyée garde et perd](privacy-security.md#pictures-sent-by-text)). Désactivez la partie sur un ordinateur, et plus rien ne lui arrive."
 
 #. heading
-#: docs/guide/texts.md:99
+#: docs/guide/texts.md:76
 msgid "An archive"
 msgstr "Une archive"
 
 #. paragraph
-#: docs/guide/texts.md:101
+#: docs/guide/texts.md:78
 msgid "Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built: the archive serves reading and writing on your computers."
 msgstr "Vos ordinateurs gardent chaque SMS et tout ce dont aurait besoin une restauration future sur un nouveau téléphone : chaque SMS tel que les messages de votre téléphone le gardent, et chaque média. Cette restauration n’est pas construite : l’archive sert à lire et écrire sur vos ordinateurs."
 
 #. heading
-#: docs/guide/texts.md:103
+#: docs/guide/texts.md:80
 msgid "Where to find it"
 msgstr "Où la trouver"
 
 #. item
-#: docs/guide/texts.md:105
+#: docs/guide/texts.md:82
 msgid "**In the places on the left**, under Mail."
 msgstr "**Parmi les lieux à gauche**, sous Courriels."
 
 #. item
-#: docs/guide/texts.md:106
-msgid "**On the Porch**, a new text's notice opens its conversation here (**Open**); its menu makes something from it (**Add**, **Link to…**). A text that shows there as your phone's own notification has **Reply**, which sends one of these texts, and **Open in Conversations**, in its menu, which opens its conversation here (**Text back**, where no Reply is offered)."
-msgstr "**Sur le Porche**, l’annonce d’un nouveau SMS ouvre sa conversation ici (**Ouvrir**) ; son menu en fait quelque chose (**Ajouter**, **Lier à…**). Un SMS qui s’y affiche comme la notification de votre téléphone a **Répondre**, qui envoie l’un de ces SMS, et **Ouvrir dans Conversations**, dans son menu, qui ouvre sa conversation ici (**Répondre par SMS**, là où aucune réponse n’est proposée)."
+#: docs/guide/texts.md:83
+msgid "**On the Porch**, a new text's notice opens its conversation here (**Open**); its menu makes something from it (**Add**, **Link to…**). A text that shows there as your phone's own notification has **Reply**, which sends one of these texts, and **Open on the Texts page**, in its menu, which opens its conversation here (**Text back**, where no Reply is offered)."
+msgstr "**Sur le Porche**, l’annonce d’un nouveau SMS ouvre sa conversation ici (**Ouvrir**) ; son menu en fait quelque chose (**Ajouter**, **Lier à…**). Un SMS qui s’y affiche comme la notification de votre téléphone a **Répondre**, qui envoie l’un de ces SMS, et **Ouvrir dans la page des SMS**, dans son menu, qui ouvre sa conversation ici (**Répondre par SMS**, là où aucune réponse n’est proposée)."
 
 #. item
-#: docs/guide/texts.md:107
-msgid "**On a person's sheet**, **Texts with them…**, and on their card their conversations, one per service."
-msgstr "**Sur la fiche d’une personne**, **SMS avec cette personne…**, et sur sa fiche de contact ses conversations, une par service."
+#: docs/guide/texts.md:84
+msgid "**On a person's sheet**, **Texts with them…**."
+msgstr "**Sur la fiche d’une personne**, **SMS avec cette personne…**."
 
 #. item
-#: docs/guide/texts.md:108
+#: docs/guide/texts.md:85
 msgid "**From what is tied to a text**: a task's **Made from**, opening the text's card."
 msgstr "**Depuis ce qui est lié à un SMS** : le **Faite à partir de** d’une tâche, qui ouvre la fiche du SMS."
 
 #. paragraph
-#: docs/guide/texts.md:110
-msgid "A chat app's message that your phone passes on (Signal, WhatsApp, Telegram…) has **Reply** on the Porch too: your phone sends it through that notification's own Reply ([What reaches you](notifications.md#messages-on-your-computers)). Once Conversations reads that service, the notification is folded into its message."
-msgstr "Le message d’une application de discussion que votre téléphone transmet (Signal, WhatsApp, Telegram…) a lui aussi **Répondre** sur le Porche : votre téléphone l’envoie par la réponse de cette notification elle-même ([Ce qui vous joint](notifications.md#messages-on-your-computers)). Une fois que Conversations lit ce service, la notification se fond dans son message."
+#: docs/guide/texts.md:87
+msgid "A chat app's message that your phone passes on (Signal, WhatsApp, Telegram…) has **Reply** on the Porch too: your phone sends it through that notification's own Reply ([What reaches you](notifications.md#messages-on-your-computers))."
+msgstr "Le message d’une application de discussion que votre téléphone transmet (Signal, WhatsApp, Telegram…) a lui aussi **Répondre** sur le Porche : votre téléphone l’envoie par la réponse de cette notification elle-même ([Ce qui vous joint](notifications.md#messages-on-your-computers))."
 
 #. heading
-#: docs/guide/texts.md:112
+#: docs/guide/texts.md:89
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/texts.md:114
+#: docs/guide/texts.md:91
 msgid "Putting the archive back onto a new phone ([above](#an-archive))."
 msgstr "Remettre l’archive sur un nouveau téléphone ([plus haut](#an-archive))."
 
 #. heading
-#: docs/guide/texts.md:116
+#: docs/guide/texts.md:93
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/texts.md:118
+#: docs/guide/texts.md:95
 msgid "KDE Connect, and GSConnect on GNOME, carries texts at once over a direct link on your home network, and not beyond it; when the phone sends a text, nothing comes back to say so. Sioul's sharing is slower, from about half a minute to a few minutes by its rhythms (not measured), reaches wherever both devices reach your folder's server, and says what became of each text. Microsoft's Phone Link shows the last 30 days and lets nothing be deleted from the computer; Google Messages for web relays through the phone, one computer at a time; Sioul's computers keep every text, sealed, as an archive. Pushbullet sealed texts with a password typed on each device, as Sioul's sharing does with your passphrase."
 msgstr "KDE Connect, et GSConnect sous GNOME, porte les SMS aussitôt par un lien direct sur le réseau de votre domicile, et pas au-delà ; quand le téléphone envoie un SMS, rien ne revient le dire. Le partage de Sioul est plus lent, d’environ une demi-minute à quelques minutes selon ses rythmes (non mesuré), va partout où vos deux appareils atteignent le serveur de votre dossier, et dit ce qu’est devenu chaque SMS. Phone Link, de Microsoft, montre les 30 derniers jours et ne laisse rien supprimer depuis l’ordinateur ; Google Messages pour le web passe par le téléphone, un seul ordinateur à la fois ; les ordinateurs de Sioul gardent chaque SMS, scellé, comme une archive. Pushbullet scellait les SMS avec un mot de passe tapé sur chaque appareil, comme le partage de Sioul le fait avec votre phrase de passe."
 
 #. paragraph
-#: docs/guide/texts.md:120
+#: docs/guide/texts.md:97
 msgid "As of October 2026, from each app's own documentation and code ([the research](../dev/research/sms.md), §1.5 and §5.5)."
 msgstr "En octobre 2026, d’après la documentation et le code de chaque application ([la recherche (en anglais)](../dev/research/sms.md), §1.5 et §5.5)."
 
 #. heading
-#: docs/guide/texts.md:122
+#: docs/guide/texts.md:99
 msgid "For technical readers"
 msgstr "Pour les lecteurs techniques"
 
 #. paragraph
-#: docs/guide/texts.md:124
+#: docs/guide/texts.md:101
 msgid "How it is built, with every rule that keeps a text from being sent twice: [Texts](../dev/texts.md). The research behind it: [Texts and notifications on the computer](../dev/research/sms.md)."
 msgstr "Comment c’est construit, avec chaque règle qui empêche un SMS de partir deux fois : [les notes sur les SMS (en anglais)](../dev/texts.md). La recherche derrière : [Texts and notifications on the computer (en anglais)](../dev/research/sms.md)."
 
-#. item
-#: docs/guide/texts.md:126
-msgid "**One address for a message of any service**: `sioul:text/<fingerprint>`. A text's is made from it as before, so every tie made earlier holds; another service's from what names the message there (Signal's author and first sending time, Discord's id, WhatsApp's chat and key), never its words, so an edit keeps its address and the same message read from two sources shows once."
-msgstr "**Une seule adresse pour un message de n’importe quel service** : `sioul:text/<fingerprint>`. Celle d’un SMS se fait comme avant, si bien que chaque lien fait auparavant tient ; celle d’un autre service se fait de ce qui nomme le message là-bas (l’auteur et la première heure d’envoi pour Signal, l’identifiant pour Discord, la conversation et la clé pour WhatsApp), jamais de ses mots, si bien qu’une modification garde son adresse et que le même message lu par deux sources ne s’affiche qu’une fois."
-
-#. item
-#: docs/guide/texts.md:127
-msgid "**The other services' messages** are a log per device and service, one JSON line each, padded and sealed as texts are; the texts' own log is not rewritten. The sharing's part keeps its name on the wire, `texts`, and goes to its format 2 once every device reads it."
-msgstr "**Les messages des autres services** sont un journal par appareil et par service, une ligne JSON chacun, complétée et scellée comme le sont les SMS ; le journal des SMS lui-même n’est pas réécrit. La partie du partage garde son nom sur le fil, `texts`, et passe à son format 2 une fois que chaque appareil le lit."
-
-#. item
-#: docs/guide/texts.md:128
-msgid "**Signal Desktop's database** is SQLCipher, its key wrapped by Electron's safeStorage in the system's keyring (KWallet, the Secret Service, Keychain, DPAPI); Sioul opens it read only, reads four tables, and checks their shape first. **Signal's on-device backup** is read with the backup key made from the recovery key (HKDF-SHA256), which opens no account. **A card's line** is `IMPP;TYPE=DISCORD:discord:<handle>`, which Nextcloud shows and DAVx⁵ keeps; Sioul also reads `X-SOCIALPROFILE`, RFC 9554's `SOCIALPROFILE` and a profile's address."
-msgstr "**La base de Signal Desktop** est en SQLCipher, sa clé enveloppée par le safeStorage d’Electron dans le trousseau du système (KWallet, le Secret Service, le Trousseau, DPAPI) ; Sioul l’ouvre en lecture seule, lit quatre tables, et vérifie d’abord leur forme. **La sauvegarde sur l’appareil de Signal** se lit avec la clé de sauvegarde faite à partir de la clé de récupération (HKDF-SHA256), qui n’ouvre aucun compte. **La ligne d’une fiche** est `IMPP;TYPE=DISCORD:discord:<handle>`, que Nextcloud montre et que DAVx⁵ garde ; Sioul lit aussi `X-SOCIALPROFILE`, le `SOCIALPROFILE` de la RFC 9554 et l’adresse d’un profil."
-
 #~ msgctxt "front:description"
-#~ msgid "Texts on your computer with Sioul - all your phone's texts and their pictures read on your computer, kept sealed through your own sharing, and texts and pictures written there that your phone sends, each once, with what became of it said plainly."
-#~ msgstr "Les SMS sur votre ordinateur avec Sioul - tous les SMS de votre téléphone et leurs images lus sur votre ordinateur, gardés scellés par votre propre partage, et les SMS et les images écrits là-bas que votre téléphone envoie, chacun une fois, avec ce qu’il en est advenu dit simplement."
+#~ msgid "Conversations in Sioul - your phone's texts, Signal, Discord and WhatsApp on one page, a tab per service, kept sealed as an archive on your devices; texts written on a computer that your phone sends, each once; a conversation and its people tied to your contacts by number, by a line of their card or by your own word, never by a name alone."
+#~ msgstr "Les conversations dans Sioul – les SMS de votre téléphone, Signal, Discord et WhatsApp sur une seule page, un onglet par service, gardés scellés comme une archive sur vos appareils ; les SMS écrits sur un ordinateur que votre téléphone envoie, chacun une fois ; une conversation et ses personnes reliées à vos contacts par un numéro, par une ligne de leur fiche ou par votre propre parole, jamais par un nom seul."
 
-#~ msgid "Texts: read and sent from your computer"
-#~ msgstr "Les SMS : lus et envoyés depuis votre ordinateur"
+#~ msgid "Conversations: texts, Signal, Discord, WhatsApp"
+#~ msgstr "Les conversations : SMS, Signal, Discord, WhatsApp"
 
-#~ msgid "Your phone's texts can be read on your computer, and a text written there can be sent by your phone. Sioul does not become your phone's SMS app: your messages app stays the record of your texts, and keeps working as before. Your computers keep all of them, sealed, as an archive that only grows."
-#~ msgstr "Les SMS de votre téléphone peuvent se lire sur votre ordinateur, et un SMS écrit là-bas peut être envoyé par votre téléphone. Sioul ne devient pas l’application de SMS de votre téléphone : votre application de messages reste le registre de vos SMS, et continue de fonctionner comme avant. Vos ordinateurs les gardent tous, scellés, comme une archive qui ne fait que grandir."
+#~ msgid "**Conversations** holds your conversations of every service on one page, a tab each: your phone's texts (SMS), Signal, Discord and WhatsApp. A message is the same kind of thing whatever its service: you read it, find it, make something from it and tie it, and your devices keep it, sealed, as an archive that only grows. Only texts are written and sent from Sioul: Sioul does not become your phone's SMS app, nor Signal's, Discord's or WhatsApp's, and each keeps working as before."
+#~ msgstr "**Conversations** tient vos conversations de tous les services sur une seule page, un onglet chacun : les SMS de votre téléphone, Signal, Discord et WhatsApp. Un message est la même sorte de chose quel que soit son service : vous le lisez, le retrouvez, en faites quelque chose et le liez, et vos appareils le gardent, scellé, comme une archive qui ne fait que grandir. Seuls les SMS s’écrivent et s’envoient depuis Sioul : Sioul ne devient pas l’application de SMS de votre téléphone, ni celle de Signal, de Discord ou de WhatsApp, et chacune continue de marcher comme avant."
+
+#~ msgid "Signal, Discord, WhatsApp"
+#~ msgstr "Signal, Discord, WhatsApp"
+
+#~ msgid "Each is read on the device that has it, then travels to your other devices with the part **Conversations**, sealed. Nothing is asked of their servers, and no account, token or bot of yours is used. Each service's line is in this page's ⚙, where it asks only what it needs."
+#~ msgstr "Chacun est lu sur l’appareil qui l’a, puis voyage vers vos autres appareils avec la partie **Conversations**, scellé. Rien n’est demandé à leurs serveurs, et aucun compte, jeton ni robot à vous n’est utilisé. La ligne de chaque service est dans le ⚙ de cette page, où elle ne demande que ce dont elle a besoin."
+
+#~ msgid "**Signal, on the phone**: from Signal's own on-device backup, once a day after it, while the phone charges. Turn Signal's on-device backups on in Signal's settings, with their folder and hour, and give Sioul Android's **All files access**; then type your Signal recovery key once on Signal's line. Sioul keeps only a key made from it, which reads the backups and nothing more, in the phone's keyring; the 64 characters are forgotten. It is the complete record, both sides."
+#~ msgstr "**Signal, sur le téléphone** : d’après la sauvegarde sur l’appareil de Signal lui-même, une fois par jour après elle, pendant que le téléphone charge. Activez les sauvegardes sur l’appareil dans les réglages de Signal, avec leur dossier et leur heure, et donnez à Sioul l’**Accès à tous les fichiers** d’Android ; puis tapez une fois votre clé de récupération de Signal sur la ligne de Signal. Sioul ne garde qu’une clé faite à partir d’elle, qui lit les sauvegardes et rien de plus, dans le trousseau du téléphone ; les 64 caractères sont oubliés. C’est l’archive complète, des deux côtés."
+
+#~ msgid "**Signal, on a computer**: by itself, from Signal Desktop's own database, read in place and read only, a few minutes after each message. Its key is asked of your system's keyring at each read and never kept; KWallet asks once whether Sioul may read Signal's entry. When an update of Signal Desktop changes its database, the reading stops without guessing, said in the Signal tab's ⋮; nothing is lost, the phone's backup brings the same messages the next day. **Import an export…**, in that ⋮, takes Signal Desktop's own export for a computer whose database cannot be read."
+#~ msgstr "**Signal, sur un ordinateur** : de lui-même, d’après la base de Signal Desktop, lue sur place et en lecture seule, quelques minutes après chaque message. Sa clé est demandée au trousseau de votre système à chaque lecture et jamais gardée ; KWallet demande une fois si Sioul peut lire l’entrée de Signal. Quand une mise à jour de Signal Desktop change sa base, la lecture s’arrête sans rien deviner, et le ⋮ de l’onglet Signal le dit ; rien n’est perdu, la sauvegarde du téléphone apporte les mêmes messages le lendemain. **Importer un export…**, dans ce ⋮, prend l’export de Signal Desktop pour un ordinateur dont la base ne peut pas être lue."
+
+#~ msgid "**Discord**: your Discord data package once, then a read-only reader in Discord's page among your [Sites](sites.md), as you read it. Your private and group conversations, a server's channel only if you choose it."
+#~ msgstr "**Discord** : votre paquet de données Discord une fois, puis un lecteur en lecture seule dans la page de Discord parmi vos [Sites](sites.md), à mesure que vous lisez. Vos conversations privées et de groupe, le salon d’un serveur seulement si vous le choisissez."
+
+#~ msgid "**WhatsApp**, when you use it: its encrypted backup on the phone, read with its 64-digit key, typed once on WhatsApp's line and kept in the phone's keyring alone."
+#~ msgstr "**WhatsApp**, quand vous vous en servez : sa sauvegarde chiffrée sur le téléphone, lue avec sa clé de 64 chiffres, tapée une fois sur la ligne de WhatsApp et gardée dans le seul trousseau du téléphone."
+
+#~ msgid "**Every conversation comes**, but one you mark **Keep this one out**: its messages are not imported and its lines leave. Disappearing and view-once messages are never written. Media stay in their app, said by their kind and size (\"A picture (2.4 MB), left in Signal\")."
+#~ msgstr "**Chaque conversation arrive**, sauf celle que vous marquez **La laisser de côté** : ses messages ne sont pas importés et ses lignes s’en vont. Les messages éphémères et à vue unique ne sont jamais écrits. Les médias restent dans leur application, dits par leur sorte et leur taille (« Une image (2,4 Mo), restée dans Signal »)."
+
+#~ msgid "**Deleted**: a message its author deletes loses its words on every device; one you delete for yourself in its app stays, as a text deleted on the phone does."
+#~ msgstr "**Supprimé** : un message que son auteur supprime perd ses mots sur chaque appareil ; un message que vous supprimez pour vous-même dans son application reste, comme un SMS effacé sur le téléphone."
+
+#~ msgid "**In a thread of any service**: reactions on one small line under a message (\"👍 Sam\"), \"edited\" beside its time (its earlier wordings in **Details…**), \"Deleted by its author\" where its words were, the first line of the message it answers above it, and in a group each author's name over their messages."
+#~ msgstr "**Dans un fil de n’importe quel service** : les réactions sur une petite ligne sous un message (« 👍 Sam »), « modifié » à côté de son heure (ses formulations d’avant dans **Détails…**), « Supprimé par son auteur » là où étaient ses mots, la première ligne du message auquel il répond au-dessus de lui, et dans un groupe le nom de chaque auteur au-dessus de ses messages."
+
+#~ msgid "**Answering**: a text is written here and sent by your phone (below). For Signal, Discord and WhatsApp, Sioul sends nothing: **Open in Signal** (or Discord, WhatsApp) takes the writing's place, Discord's opening its page in Sites. A message your phone's notification brought keeps its **Reply** on the Porch ([What reaches you](notifications.md#messages-on-your-computers))."
+#~ msgstr "**Répondre** : un SMS s’écrit ici et part par votre téléphone (plus bas). Pour Signal, Discord et WhatsApp, Sioul n’envoie rien : **Ouvrir dans Signal** (ou Discord, WhatsApp) prend la place de la zone d’écriture, celui de Discord ouvrant sa page dans Sites. Un message apporté par la notification de votre téléphone garde son **Répondre** sur le Porche ([Ce qui vous joint](notifications.md#messages-on-your-computers))."
+
+#~ msgid "Who is who"
+#~ msgstr "Qui est qui"
+
+#~ msgid "An author is tied to one of your contact cards in one of three ways, never by a name alone, whatever the service shows:"
+#~ msgstr "Un auteur est relié à l’une de vos fiches de contact de l’une de ces trois façons, jamais par un nom seul, quoi que montre le service :"
+
+#~ msgid "**By a phone number** the service gives and a card has, as for texts and calls."
+#~ msgstr "**Par un numéro de téléphone** que le service donne et qu’une fiche porte, comme pour les SMS et les appels."
+
+#~ msgid "**By a line of the card** that names them at that service: their username (Discord's, Signal's) or the service's own id. Nextcloud shows it as **Instant messaging**; your phone's contacts keep it."
+#~ msgstr "**Par une ligne de la fiche** qui le nomme sur ce service : son nom d’utilisateur (celui de Discord, de Signal) ou l’identifiant propre au service. Nextcloud la montre comme **Messagerie instantanée** ; les contacts de votre téléphone la gardent."
+
+#~ msgid "**By your own word**: **That's…**, in a message's menu, a conversation's Add ▾ or on an author's name in a group, opens the cards, those named like the author first; you choose. Sioul writes the line into the card, every other line as it was, or keeps it in its own small table when that address book cannot be written. \"sam_moon is Sam Moon.\", with **Undo**; **That's not…** takes a wrong tie back."
+#~ msgstr "**Par votre propre parole** : **C’est…**, dans le menu d’un message, l’Ajouter ▾ d’une conversation ou sur le nom d’un auteur dans un groupe, ouvre les fiches, celles qui portent le nom de l’auteur d’abord ; vous choisissez. Sioul écrit la ligne dans la fiche, chaque autre ligne telle qu’elle était, ou la garde dans sa propre petite table quand ce carnet d’adresses ne peut pas être écrit. « sam_moon est Sam Moon. », avec **Défaire** ; **Ce n’est pas…** reprend un mauvais lien."
+
+#~ msgid "A group is tied to no card: each member on their own. Once tied, the conversation is that person in [What reaches you](notifications.md), their list and their own row, the phone's notification too once Sioul has recognised the conversation (the same words in the notification and in the archive, within three minutes); their card shows their conversations, one per service; a rule on their card sees them all."
+#~ msgstr "Un groupe n’est relié à aucune fiche : chaque membre l’est à part. Une fois reliée, la conversation est cette personne dans [Ce qui vous joint](notifications.md), sa liste et sa propre ligne, la notification du téléphone aussi une fois que Sioul a reconnu la conversation (les mêmes mots dans la notification et dans l’archive, à trois minutes près) ; sa fiche montre ses conversations, une par service ; une règle sur sa fiche les voit toutes."
+
+#~ msgid "**One address for a message of any service**: `sioul:text/<fingerprint>`. A text's is made from it as before, so every tie made earlier holds; another service's from what names the message there (Signal's author and first sending time, Discord's id, WhatsApp's chat and key), never its words, so an edit keeps its address and the same message read from two sources shows once."
+#~ msgstr "**Une seule adresse pour un message de n’importe quel service** : `sioul:text/<fingerprint>`. Celle d’un SMS se fait comme avant, si bien que chaque lien fait auparavant tient ; celle d’un autre service se fait de ce qui nomme le message là-bas (l’auteur et la première heure d’envoi pour Signal, l’identifiant pour Discord, la conversation et la clé pour WhatsApp), jamais de ses mots, si bien qu’une modification garde son adresse et que le même message lu par deux sources ne s’affiche qu’une fois."
+
+#~ msgid "**The other services' messages** are a log per device and service, one JSON line each, padded and sealed as texts are; the texts' own log is not rewritten. The sharing's part keeps its name on the wire, `texts`, and goes to its format 2 once every device reads it."
+#~ msgstr "**Les messages des autres services** sont un journal par appareil et par service, une ligne JSON chacun, complétée et scellée comme le sont les SMS ; le journal des SMS lui-même n’est pas réécrit. La partie du partage garde son nom sur le fil, `texts`, et passe à son format 2 une fois que chaque appareil le lit."
+
+#~ msgid "**Signal Desktop's database** is SQLCipher, its key wrapped by Electron's safeStorage in the system's keyring (KWallet, the Secret Service, Keychain, DPAPI); Sioul opens it read only, reads four tables, and checks their shape first. **Signal's on-device backup** is read with the backup key made from the recovery key (HKDF-SHA256), which opens no account. **A card's line** is `IMPP;TYPE=DISCORD:discord:<handle>`, which Nextcloud shows and DAVx⁵ keeps; Sioul also reads `X-SOCIALPROFILE`, RFC 9554's `SOCIALPROFILE` and a profile's address."
+#~ msgstr "**La base de Signal Desktop** est en SQLCipher, sa clé enveloppée par le safeStorage d’Electron dans le trousseau du système (KWallet, le Secret Service, le Trousseau, DPAPI) ; Sioul l’ouvre en lecture seule, lit quatre tables, et vérifie d’abord leur forme. **La sauvegarde sur l’appareil de Signal** se lit avec la clé de sauvegarde faite à partir de la clé de récupération (HKDF-SHA256), qui n’ouvre aucun compte. **La ligne d’une fiche** est `IMPP;TYPE=DISCORD:discord:<handle>`, que Nextcloud montre et que DAVx⁵ garde ; Sioul lit aussi `X-SOCIALPROFILE`, le `SOCIALPROFILE` de la RFC 9554 et l’adresse d’un profil."
 
 #~ msgid "**Texts** is a page of its own, under Mail in the places on the left, laid out as Mail is. A phone has no such page: its own messages app shows its texts."
 #~ msgstr "**SMS** est une page à part entière, sous Courriels parmi les lieux à gauche, disposée comme Courriels. Un téléphone n’a pas cette page : sa propre application de messages montre ses SMS."
