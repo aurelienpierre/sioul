@@ -242,10 +242,29 @@ SioulWindow {
 
     // Each page's name, by its place in the pages' stack.
     readonly property var pageNames: ["ui-porch", "ui-tasks", "ui-mail", "ui-sites", "ui-agenda", "ui-contacts", "ui-notes", "ui-projects", "ui-time", "ui-budgets", "ui-health", "ui-accounts", "ui-parameters", "ui-papers", "texts-page-title", "ui-letters", "ui-ties", "ui-supplies", "ui-bookmarks", "ui-rules"]
-    // Each page is made when it is first shown, then kept: the window opens
-    // with the Porch alone, and a page asked for (a link, "New") is made
-    // before it is used, as the page is set first.
-    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+    // Each page is made when it is first shown, and let go once it has not shown for a while
+    // (PageKeeper.qml: two minutes on a phone, fifteen on a computer), the page shown and the
+    // one before it always kept: the window opens with its first page alone, and a page asked
+    // for (a link, "New") is made before it is used, as the page is set first. Whatever reaches
+    // a page that may not be made, the page unchanged, asks it through `withPage`.
+    property alias made: pageKeeper.made
+    PageKeeper {
+        id: pageKeeper
+
+        loaders: [porchPageLoader, tasksPageLoader, mailPageLoader, sitesPageLoader, agendaPageLoader, contactsPageLoader, notesPageLoader, projectsPageLoader, timePageLoader, budgetsPageLoader, healthPageLoader, accountsPageLoader, parametersPageLoader, papersPageLoader, textsPageLoader, lettersPageLoader, chainPageLoader, suppliesPageLoader, bookmarksPageLoader, rulesPageLoader]
+        files: window.pageFiles
+        // Settings takes no window; Accounts takes it for Bitwarden's key page (`vaultKeys`).
+        given: index => index === 12 ? { sioul: sioul, theme: theme } : { sioul: sioul, theme: theme, window: window }
+        shown: window.page
+        // The documentation's pictures: every page made at once and kept, their steps reach them all.
+        releasing: sioul.grabFolder() === ""
+        made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+    }
+    // `fn(page)` once the page at `index` is made (PageKeeper.qml): at once when it is, else
+    // made first, without showing it; a page loading asynchronously (Sites) calls in order.
+    function withPage(index, fn) {
+        return pageKeeper.withPage(index, fn)
+    }
     // The page shown kept for the next start (`startPage`): on a phone when Sioul goes to the
     // background, where Android may end it (a write at each page change would hold the window's
     // thread); on a computer at each change, as quitting gives no such moment.
@@ -273,30 +292,15 @@ SioulWindow {
         // Sites asked for while it is being made: finished at once.
         if (window.page === 3)
             sitesPageLoader.asynchronous = false
-        if (window.made[window.page] !== true) {
-            const made = Object.assign({}, window.made)
-            made[window.page] = true
-            window.made = made
-        }
+        pageKeeper.make(window.page)
     }
     // Each page's file, read the first time it is made (setSource, for their
     // required properties): what it imports (maps, PDFs, sites, sounds) is
     // loaded then, not as the window opens. Android has its own Sites page.
     readonly property var pageFiles: ["PorchPage.qml", "TasksPage.qml", "MailPage.qml", Qt.platform.os === "android" ? "android/SitesPage.qml" : "SitesPage.qml", "AgendaPage.qml", "ContactsPage.qml", "NotesPage.qml", "ProjectsPage.qml", "TimePage.qml", "BudgetsPage.qml", "HealthPage.qml", "AccountsPage.qml", "ParametersPage.qml", "PapersPage.qml", "TextsPage.qml", "LettersPage.qml", "ChainPage.qml", "SuppliesPage.qml", Qt.platform.os === "android" ? "" : "BookmarksPage.qml", "RulesPage.qml"]
-    onMadeChanged: window.makePages()
+    // The pages asked made and not yet (PageKeeper.qml's `makeAll`), each timed in the log.
     function makePages() {
-        const loaders = [porchPageLoader, tasksPageLoader, mailPageLoader, sitesPageLoader, agendaPageLoader, contactsPageLoader, notesPageLoader, projectsPageLoader, timePageLoader, budgetsPageLoader, healthPageLoader, accountsPageLoader, parametersPageLoader, papersPageLoader, textsPageLoader, lettersPageLoader, chainPageLoader, suppliesPageLoader, bookmarksPageLoader, rulesPageLoader]
-        for (let i = 0; i < loaders.length; i++) {
-            // A computer's page alone (Bookmarks) has no file on a phone.
-            if (window.made[i] !== true || loaders[i].status !== Loader.Null || window.pageFiles[i] === "")
-                continue
-            // Settings takes no window; Accounts takes it for Bitwarden's key page (`vaultKeys`).
-            const given = i === 12 ? { sioul: sioul, theme: theme } : { sioul: sioul, theme: theme, window: window }
-            const began = Date.now()
-            loaders[i].setSource(window.pageFiles[i], given)
-            // How long each page takes to make, in the log (a phone's: adb logcat).
-            console.info("sioul-perf: " + window.pageFiles[i] + " made in " + (Date.now() - began) + " ms")
-        }
+        pageKeeper.makeAll()
     }
     readonly property var porchPage: porchPageLoader.item
     readonly property var tasksPage: tasksPageLoader.item
@@ -465,9 +469,7 @@ SioulWindow {
         onTriggered: {
             if (Qt.platform.os !== "android" && window.made[3] !== true && JSON.parse(sioul.siteList() || "[]").some(s => s.background)) {
                 sitesPageLoader.asynchronous = true
-                const made = Object.assign({}, window.made)
-                made[3] = true
-                window.made = made
+                pageKeeper.make(3)
             }
         }
     }
@@ -537,10 +539,11 @@ SioulWindow {
         contactsPage.openPerson(id)
     }
 
-    // A new contact with a number filled in: a call's line on a computer's Porch (CallsSection.qml);
-    // its card where you are (card-unity step 13e).
+    // A new contact with a number filled in: a call's line on a computer's Porch (CallsSection.qml),
+    // a phone's message (PhoneMessagesSection.qml); its card where you are (card-unity step 13e),
+    // as the Contacts page's `startNew` opens it, which may not be made.
     function newContactWith(number) {
-        contactsPage.startNew(number)
+        cardHost.startNew("contact", number ? { phones: [{ label: "", value: number }] } : {})
     }
 
     // A task's card, where you are (the window's one TaskPanel, in the card host).
@@ -698,6 +701,14 @@ SioulWindow {
         }
     }
 
+    // The folder the Bookmarks page shows, or showed when it was let go (its tree's kept line,
+    // FolderTree.qml's `keptAs`); "" for the top.
+    function bookmarksFolder() {
+        if (window.bookmarksPage)
+            return window.bookmarksPage.folder
+        return typeof sioul.viewText === "function" ? sioul.viewText("bookmarks-folder") : ""
+    }
+
     // Something new from the "New" menu: a type with a card opens it where you are, the page
     // unchanged (creation design, question 3; card-unity step 14); a thing written in its page
     // (a note, a line of the day, a letter, an invoice's draft), and
@@ -740,10 +751,10 @@ SioulWindow {
         } else if (kind === "bookmark-file") {
             // A file's bookmark: its side card where you are, as the web one, its file's chooser
             // first, in the folder the Bookmarks page shows (review 90 R90-3).
-            cardHost.show({ kind: "bookmark", making: true, fill: { folder: window.bookmarksPage ? bookmarksPage.folder : "", title: "", tie: "" }, choose: "file" })
+            cardHost.show({ kind: "bookmark", making: true, fill: { folder: window.bookmarksFolder(), title: "", tie: "" }, choose: "file" })
         } else if (kind === "bookmark" || kind === "bookmark-web") {
             // Its side card where you are, in the folder the Bookmarks page shows (card-unity step 12).
-            cardHost.startNew("bookmark", window.bookmarksPage ? { folder: bookmarksPage.folder } : {})
+            cardHost.startNew("bookmark", { folder: window.bookmarksFolder() })
         } else if (kind === "budget") {
             cardHost.startNew("budget", {})
         } else if (kind === "invoice") {
@@ -2122,15 +2133,10 @@ SioulWindow {
     }
 
     // The work day closed from the sheet: the Tasks page's screen says where
-    // everything went, over the page shown (the Tasks page made if it was not).
+    // everything went, over the page shown (the Tasks page made if it was not, or
+    // made again; kept while its screen is open, PageKeeper.qml).
     function showClosing(closing) {
-        if (window.made[1] !== true) {
-            const made = Object.assign({}, window.made)
-            made[1] = true
-            window.made = made
-        }
-        if (window.tasksPage)
-            window.tasksPage.showClosing(closing)
+        window.withPage(1, page => page.showClosing(closing))
     }
 
     // SIOUL_GRAB=<folder>: each page saved as an image, a message opened on the

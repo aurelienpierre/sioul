@@ -418,6 +418,8 @@ fn main() {
         "qml/ListPlace.qml",
         // A page's scroll kept between starts.
         "qml/KeptScroll.qml",
+        // The pages made and let go after a while unseen.
+        "qml/PageKeeper.qml",
         "qml/Section.qml",
         "qml/BareButton.qml",
         // Sioul's overrides of the Basic style, which cpp/style.cpp gives in place of Basic's own.
