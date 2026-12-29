@@ -52,7 +52,8 @@ packages and its own target selection, so that they share one compile, and
 the manual's (sioul-manual), a command of its own;
 with --part app (its job "window tests"), the window's unit tests (`--lib`,
 filtered by module) and its icons, attach and idle tests, over sioul-app
-alone. --half core or sync cuts the part "tests" in two, a job each; --part
+alone. --half core or sync cuts the part "tests" in two, a job each, and lib
+or cli the first of them in two again; --part
 window is the fast run's (fast.yml): the window's unit tests alone; --shard
 1/3 runs a third of each command's tests, for machines side by side. --all
 runs that whole set (or, without --ci, every test of every crate). --check
@@ -579,7 +580,8 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
     own, the "window tests"). With `half` too, part "tests" cut in two by
     package, a job each: "core" (sioul-core and the command line) or "sync"
     (sioul-sync, whose simulations are the longest), each compiling its own
-    tests alone."""
+    tests alone; "lib" (sioul-core) and "cli" (the command line) are "core"
+    cut in two."""
     out: list[tuple[str, list[str]]] = []
     def state(crate: str, target: str):
         """None: every test of it; a set: those filters; False: nothing."""
@@ -640,19 +642,21 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
         if tests:
             out.append(("sioul-sync", base + [arg for test in sorted(tests) for arg in ("--test", test)]))
         return out
-    if half == "core":
-        base = ["cargo", "test", *cargo_args, "-p", "sioul-core", "-p", "sioul-manual", "-p", "sioul-cli"]
+    if half in ("core", "lib", "cli"):
+        mine = {"core": ["sioul-core", "sioul-manual", "sioul-cli"], "lib": ["sioul-core", "sioul-manual"], "cli": ["sioul-cli"]}[half]
+        base = ["cargo", "test", *cargo_args, *(arg for name in mine for arg in ("-p", name))]
         if plan.everything:
-            return [("sioul-core, sioul-manual, sioul-cli", base)]
-        if state("sioul-manual", "lib") is not False:
+            return [(", ".join(mine), base)]
+        if "sioul-manual" in mine and state("sioul-manual", "lib") is not False:
             out.append(("sioul-manual", ["cargo", "test", *cargo_args, "-p", "sioul-manual"]))
         for crate, target, selector in (("sioul-core", "lib", ["--lib"]), ("sioul-cli", "bin:sioul", ["--bin", "sioul"])):
-            wanted = state(crate, target)
+            wanted = state(crate, target) if crate in mine else False
             if wanted is not False:
                 out.append((crate, base + selector + (["--", *sorted(wanted)] if wanted else [])))
-        tests = integration("sioul-core") | integration("sioul-cli")
+        crates = [crate for crate in ("sioul-core", "sioul-cli") if crate in mine]
+        tests = set().union(*(integration(crate) for crate in crates))
         if tests:
-            out.append(("sioul-core, sioul-cli", base + [arg for test in sorted(tests) for arg in ("--test", test)]))
+            out.append((", ".join(crates), base + [arg for test in sorted(tests) for arg in ("--test", test)]))
         return out
     packages = [arg for name in ("sioul-core", "sioul-sync", "sioul-manual", "sioul-cli") for arg in ("-p", name)]
     base = ["cargo", "test", *cargo_args, *packages]
@@ -778,8 +782,8 @@ def main() -> int:
     parser.add_argument("--part", choices=["tests", "app", "window"], default="tests",
                         help="with --ci: the core, sync and command line's tests, or the window's unit tests and its icons, attach and idle, "
                              "or (the fast run) the window's unit tests alone")
-    parser.add_argument("--half", choices=["core", "sync"],
-                        help="with --ci --part tests: sioul-core and the command line's alone, or sioul-sync's alone (a job each)")
+    parser.add_argument("--half", choices=["core", "lib", "cli", "sync"],
+                        help="with --ci --part tests: sioul-core and the command line's alone (lib and cli: each of the two), or sioul-sync's alone (a job each)")
     parser.add_argument("--shard", help="1/3, 2/3…: one part of each command's tests, for machines side by side")
     parser.add_argument("--all", action="store_true", help="every test (of the CI set with --ci)")
     parser.add_argument("--check", action="store_true", help="check the map, run nothing")
@@ -788,7 +792,7 @@ def main() -> int:
     parser.add_argument("--no-locale-too", action="store_true",
                         help="run sioul-app's commands a second time with no locale (as CI)")
     parser.add_argument("--github-output", action="store_true",
-                        help="with --ci: write tests=, core=, sync=, app=, window= and full= (true or false) to $GITHUB_OUTPUT")
+                        help="with --ci: write tests=, lib=, cli=, sync=, app=, window= and full= (true or false) to $GITHUB_OUTPUT")
     parser.add_argument("--files", nargs="*", help="these files instead of a diff (to try the map)")
     args = parser.parse_args()
 
@@ -818,13 +822,14 @@ def main() -> int:
 
     if args.github_output:
         tests = commands(plan, index, True, "tests", [])
-        core = commands(plan, index, True, "tests", [], "core")
+        lib = commands(plan, index, True, "tests", [], "lib")
+        cli = commands(plan, index, True, "tests", [], "cli")
         sync = commands(plan, index, True, "tests", [], "sync")
         window = commands(plan, index, True, "window", [])
         app = commands(plan, index, True, "app", [])
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write(f"tests={'true' if tests else 'false'}\napp={'true' if app else 'false'}\nfull={'true' if plan.everything else 'false'}\n"
-                      f"core={'true' if core else 'false'}\nsync={'true' if sync else 'false'}\nwindow={'true' if window else 'false'}\n")
+                      f"lib={'true' if lib else 'false'}\ncli={'true' if cli else 'false'}\nsync={'true' if sync else 'false'}\nwindow={'true' if window else 'false'}\n")
     run = commands(plan, index, args.ci, args.part, args.cargo_arg, args.half)
     qml = [] if (args.ci or args.no_qml) else (sorted(p.name for p in QML_TESTS.glob("tst_*.qml")) if plan.everything else sorted(plan.qml))
     checks = [] if args.ci else ([command for _, command in CHECKS] if plan.everything else plan.checks)

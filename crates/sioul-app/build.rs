@@ -637,6 +637,10 @@ fn headers_beside_moc(files: &[&str]) -> Vec<std::path::PathBuf> {
             let copy = out.join(path.file_name().expect("a header's name"));
             if std::fs::read(&copy).ok().as_deref() != Some(text.as_slice()) {
                 std::fs::write(&copy, &text).unwrap_or_else(|e| panic!("{}: {e}", copy.display()));
+                // At its header's time: written later than this script began, a file it
+                // watches has it run again at the next build, for no change at all.
+                let modified = std::fs::metadata(path).and_then(|m| m.modified()).unwrap_or_else(|e| panic!("{file}: {e}"));
+                std::fs::File::options().write(true).open(&copy).and_then(|c| c.set_modified(modified)).unwrap_or_else(|e| panic!("{}: {e}", copy.display()));
             }
             copy
         })

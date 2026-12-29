@@ -72,7 +72,8 @@ jobs:
       actions: read
     outputs:
       base: ${{ steps.scope.outputs.base }}
-      core: ${{ steps.scope.outputs.core }}
+      lib: ${{ steps.scope.outputs.lib }}
+      cli: ${{ steps.scope.outputs.cli }}
       sync: ${{ steps.scope.outputs.sync }}
       window: ${{ steps.scope.outputs.window }}
       qml: ${{ steps.scope.outputs.qml }}
@@ -129,7 +130,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 'Core and command line', half: core, shard: '' }
+          - { name: 'Core', half: lib, shard: '' }
+          - { name: 'Command line', half: cli, shard: '' }
           - { name: 'Sharing and protocols (1/3)', half: sync, shard: 1/3 }
           - { name: 'Sharing and protocols (2/3)', half: sync, shard: 2/3 }
           - { name: 'Sharing and protocols (3/3)', half: sync, shard: 3/3 }
