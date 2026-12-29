@@ -86,5 +86,30 @@ Item {
             tryVerify(() => last.visible, 2000, "one to leave: its frame")
             panel.close()
         }
+
+        // The page's own line under its settings (`about`, the Sites page's web engine): read
+        // each time the panel opens, never before; none without it.
+        function test_the_page_s_own_line_is_read_as_the_panel_opens() {
+            let asked = 0
+            const panel = createTemporaryObject(panelComponent, root, { about: () => { asked += 1; return "Web engine: Chromium 140 (Qt WebEngine 6.11.2)" } })
+            compare(asked, 0, "not read before the panel opens")
+            panel.open()
+            tryCompare(panel, "opened", true)
+            compare(asked, 1)
+            const line = findChild(panel.contentItem, "settingsAbout")
+            verify(line !== null && line.visible)
+            compare(line.text, "Web engine: Chromium 140 (Qt WebEngine 6.11.2)")
+            panel.close()
+            tryCompare(panel, "opened", false)
+            panel.open()
+            tryCompare(panel, "opened", true)
+            compare(asked, 2, "read again at each opening")
+            panel.close()
+            const plain = createTemporaryObject(panelComponent, root)
+            plain.open()
+            tryCompare(plain, "opened", true)
+            verify(!findChild(plain.contentItem, "settingsAbout").visible, "no line without one")
+            plain.close()
+        }
     }
 }
