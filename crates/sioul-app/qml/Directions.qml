@@ -5,7 +5,7 @@
 // event's place, 5 November 2026; a contact's postal address, 6 November
 // 2026; a task's place, 29 December 2026): on a computer, a page, never a
 // `geo:` link, which a desktop's handler may turn into a search (KDE's opens
-// OpenStreetMap's search with the address encoded twice, 15eb):
+// OpenStreetMap's search with the address encoded twice):
 // OpenStreetMap's directions to the point when it is known (the start left
 // to the person), else to the address, encoded once; Apple's maps on macOS.
 // On Android, a `geo:` link (RFC 5870), with its point when one is known,

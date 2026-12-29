@@ -314,7 +314,7 @@ impl Draft {
         if rest.trim_end().ends_with(&format!("{SIGNATURE_LINE}\n{after}")) {
             return rest.to_string();
         }
-        // Written below the text whatever its words hold (review 103, R103-7: « Jane » in « Jane
+        // Written below the text whatever its words hold (« Jane » in « Jane
         // here. » once kept the home address's signature « Jane » out, the message unsigned).
         format!("{}\n\n{SIGNATURE_LINE}\n{after}", rest.trim_end())
     }
@@ -611,8 +611,7 @@ pub fn mail_text(markdown: &str) -> String {
         }
     }
     // A definition goes when a link or a picture written as its words uses it, or when it names a
-    // place (a path, a share): « [Lundi]: 14h », a definition for CommonMark, stays words typed
-    // (review 103, R103-13).
+    // place (a path, a share): « [Lundi]: 14h », a definition for CommonMark, stays words typed.
     for (label, dest, range) in references {
         if names_a_place(&dest) || said.contains(&label) {
             spans.push(Said { range, words: None, instead: String::new() });
@@ -679,7 +678,7 @@ const LINKS_THAT_LEAVE: &[&str] = &["http", "https", "mailto", "tel", "sms", "ge
 /// drive letter "C:/…" or "C:\…", a backslash, "//host/…", no scheme at all:
 /// "cv.pdf", "../a", "/home/…", "#top"), and any scheme but those a
 /// recipient opens (`LINKS_THAT_LEAVE`): a thing of Sioul's (`sioul:`), a
-/// share (`smb:`, `nfs:`), anything else (review 103, R103-6). An empty
+/// share (`smb:`, `nfs:`), anything else. An empty
 /// address is no link to keep from anyone.
 fn path_here(address: &str) -> bool {
     let lower = address.trim().to_ascii_lowercase();
@@ -708,7 +707,7 @@ fn names_a_place(address: &str) -> bool {
 /// "logo.png" of "C:\Users\…\logo.png" or "file:///home/…/my%20logo.png"
 /// ("my logo.png"), never a folder; empty when the address ends with one.
 /// Decoded first, then cut at its last separator: "..%2F..%2Fme%2Flogo.png"
-/// is "logo.png" (review 103, R103-14).
+/// is "logo.png".
 fn file_name_of(address: &str) -> String {
     let path = address.trim().split(['?', '#']).next().unwrap_or_default();
     let decoded = crate::contacts::percent_decoded(path);
@@ -1919,7 +1918,7 @@ mod tests {
         let after = format!("{}\n\nP.S. See you.", draft.body);
         assert_eq!(Draft::signature_swapped(&after, Some("Jane\nArchitect"), Some("Jane")), after);
         assert_eq!(Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some(" Jane\nArchitect ")), draft.body);
-        // The text holds the new signature's words: the new signature is written all the same (R103-7).
+        // The text holds the new signature's words: the new signature is written all the same.
         let mut signed = Draft::new("work");
         signed.body = "Hello, Jane here.".into();
         signed.add_signature(Some("Jane Doe\nArchitect"));
@@ -2098,7 +2097,7 @@ mod tests {
         // As typed, but for the picture: its words, or its file's name.
         assert_eq!(mail_text("See ![our logo](C:/Users/me/logo.png) here."), "See our logo here.");
         assert_eq!(mail_text("![](C:\\Users\\me\\logo.png)"), "logo.png");
-        // Decoded before it is cut (R103-14); a definition of words alone stays, one naming a path goes (R103-13).
+        // Decoded before it is cut; a definition of words alone stays, one naming a path goes.
         assert_eq!(mail_text("![](/home/me/..%2F..%2Fme%2Flogo.png)"), "logo.png");
         assert_eq!(mail_text("[Lundi]: 14h\n\nSee you on Monday."), "[Lundi]: 14h\n\nSee you on Monday.");
         assert!(!mail_text("[cv]: /home/me/cv.pdf\n\nHello.").contains("/home"), "{}", mail_text("[cv]: /home/me/cv.pdf\n\nHello."));
@@ -2111,10 +2110,10 @@ mod tests {
         assert!(html.contains("<a href=\"https://example.org/c.png\">chart</a>"), "{html}");
         assert!(html.contains("<img src=\"data:image/png;base64,AAAA\""), "{html}");
         assert!(html.contains("<a href=\"https://example.org\">site</a>") && html.contains("<a href=\"mailto:a@example.org\">mail</a>"), "{html}");
-        // An address typed between angle brackets keeps its mail link, and its words as typed (review 103, R103-5).
+        // An address typed between angle brackets keeps its mail link, and its words as typed.
         assert!(mail_html("Write to <alex@example.org>.").contains("href=\"mailto:alex@example.org\""), "{}", mail_html("Write to <alex@example.org>."));
         assert_eq!(mail_text("Write to <alex@example.org>."), "Write to <alex@example.org>.");
-        // A link to a thing of Sioul's or to a share of the network leaves as its words alone (R103-6);
+        // A link to a thing of Sioul's or to a share of the network leaves as its words alone;
         // a call, a text and a place keep theirs.
         for (typed, never) in [("[the note](sioul:note/health/visit.md)", "sioul:"), ("[the scan](smb://nas.local/home/scan.pdf)", "smb:"), ("[the folder](nfs://server/share)", "nfs:")] {
             let html = mail_html(typed);

@@ -312,7 +312,7 @@ ColumnLayout {
         if (f.error || f.none) {
             block.lookedUp = f.error || f.line
             // Nothing found for a product with no name yet: its name is to be typed, the field ready
-            // for it; one that has its name keeps its title as it is (review 103, R103-23).
+            // for it; one that has its name keeps its title as it is.
             if (f.none && String(block.shown ? block.shown.name || "" : "").trim() === "")
                 block.nameWanted()
             return

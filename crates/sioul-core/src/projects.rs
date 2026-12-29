@@ -2631,23 +2631,23 @@ mod tests {
 
     /// A conversation brings a message into its project only from its own
     /// people: one who wrote or received the message it cites (your own
-    /// address among them), or a sender the project's routes name. Anyone
-    /// else citing it, a predictable id or not, stays out; so does a sender
-    /// nothing proves (given without its address); a message tied itself is
-    /// its project's whoever sent it.
+    /// address among them), or a sender the project's routes name. A sender
+    /// who neither wrote nor received the message it cites stays out, and so
+    /// does a sender nothing proves (given without its address); a message
+    /// tied itself is its project's.
     #[test]
     fn a_conversation_brings_in_only_its_own_people() {
         let projects = read_projects("[[project]]\nid = \"lumen\"\ntitle = \"Studio Lumen\"\n[[project.route]]\nfrom_addresses = [\"bob@partner.example\"]\nsubject_contains = [\"devis\"]\n").unwrap();
         let mut store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects, ties: Default::default(), people: Default::default() };
         store.ties.insert("q1@lumen.example.net".into(), "lumen".into());
-        store.ties.insert("o/r/issues/7@github.example".into(), "lumen".into());
+        store.ties.insert("n7@lists.example.org".into(), "lumen".into());
         let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let count = std::sync::Arc::clone(&asked);
         store.people = People::of(move |id| {
             count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             match id {
                 "q1@lumen.example.net" => vec!["jane@lumen.example.net".into(), "you@home.example".into()],
-                "o/r/issues/7@github.example" => vec!["notifications@github.example".into(), "you@home.example".into()],
+                "n7@lists.example.org" => vec!["news@lists.example.org".into(), "you@home.example".into()],
                 _ => Vec::new(),
             }
         });
@@ -2658,8 +2658,8 @@ mod tests {
         assert_eq!(project(&citing("You <you@home.example>", "q1@lumen.example.net")), thread, "you received it");
         assert_eq!(project(&citing("Bob <bob@partner.example>", "q1@lumen.example.net")), thread, "the routes name him");
         assert_eq!(project(&citing("Mallory <mallory@else.example>", "q1@lumen.example.net")), None, "a stranger citing it");
-        assert_eq!(project(&citing("Mallory <mallory@else.example>", "o/r/issues/7@github.example")), None, "a predictable id, cited by anyone");
-        assert_eq!(project(&citing("GitHub <notifications@github.example>", "o/r/issues/7@github.example")), thread);
+        assert_eq!(project(&citing("Mallory <mallory@else.example>", "n7@lists.example.org")), None, "a message of the project this sender neither wrote nor received");
+        assert_eq!(project(&citing("News <news@lists.example.org>", "n7@lists.example.org")), thread);
         let unproven = Card { from_address: None, ..citing("Jane <jane@lumen.example.net>", "q1@lumen.example.net") };
         assert_eq!(project(&unproven), None, "nothing proves its sender");
         let own = Card::from_bytes(b"From: Mallory <mallory@else.example>\r\nSubject: Hello\r\nMessage-ID: <m9@else.example>\r\n\r\nHi.\r\n").unwrap();

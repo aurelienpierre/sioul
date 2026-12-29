@@ -1213,7 +1213,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let s = b.push("free_time.latest_after", "free-latest", Kind::Int, SettingValue::Int(i64::from(config.free_time.latest_after)));
             Builder::range(s, 30.0, 360.0, 15.0, "min");
             let s = b.push("free_time.movement", "free-movement", Kind::Bool, SettingValue::Bool(config.free_time.movement(&config.planning)));
-            // The words that make a task movement, said where movement is switched off (magic words, 4).
+            // The words that make a task movement, said where movement is switched off.
             let movement = crate::words::Words::of(config).tasks.movement.join(", ");
             if !movement.is_empty() {
                 let mut args = crate::i18n::args();
@@ -1226,7 +1226,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // What comes during a pause, doses included, is What reaches you's alone (the pause's card).
             b.push("pause.helps", "pause-helps", Kind::Words, SettingValue::Texts(config.pause.helps.clone()));
             b.push("pause.grounding", "pause-grounding", Kind::Text, SettingValue::Text(config.pause.grounding.clone()));
-            // The folder of the notes whose recordings it offers; "" a folder named as the words say (magic words, 8).
+            // The folder of the notes whose recordings it offers; "" a folder named as the words say.
             b.push("pause.sounds", "pause-sounds", Kind::Text, SettingValue::Text(config.pause.sounds_folder().unwrap_or_default().to_string()));
             b.push("pause.breathing", "pause-breathing", Kind::Bool, SettingValue::Bool(config.pause.breathing));
             let s = b.push("pause.pace", "pause-pace", Kind::Int, SettingValue::Int(i64::from(config.pause.pace())));

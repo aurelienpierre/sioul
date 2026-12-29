@@ -119,7 +119,7 @@ Item {
     // read is said at once.
     // The text made `wanted` by changing only what differs at its end (the signature that
     // follows « From »): the words typed before it, the cursor and the field's own undo kept
-    // (review 103, R103-7: setting the whole text emptied the undo and moved the cursor).
+    // (setting the whole text would empty the undo and move the cursor).
     function replaceTail(wanted) {
         const now = body.text
         let same = 0

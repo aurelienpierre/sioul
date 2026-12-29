@@ -750,13 +750,13 @@ mod tests {
         assert_eq!(told(&trash), [Told::UndoTrash("1 message put in the trash.".into())]);
         assert_eq!(told(&Filtered { said: "Filters ran.".into(), ..Filtered::default() }), [Told::Say("Filters ran.".into())]);
         assert!(told(&Filtered::default()).is_empty());
-        // Mail's filters made rules: a line of its own with its own Undo, before the budgets' (15cp a).
+        // Mail's filters made rules: a line of its own with its own Undo, before the budgets'.
         let filters = Filtered { filter_fold: Some(sioul_core::wiring::migrate::Folded::default()), filter_said: "Your mail filters are rules now.".into(), budget_fold: fold(), budget_said: "Your budgets' mail rules are rules now.".into(), said: "Filters ran.".into(), ..Filtered::default() };
         assert_eq!(told(&filters), [Told::Say("Filters ran.".into()), Told::UndoFilters("Your mail filters are rules now.".into()), Told::UndoFold("Your budgets' mail rules are rules now.".into())]);
     }
 
     /// A filter the fold's Undo kept stays kept through the editor: read
-    /// and written back by the Filters page, it keeps its mark (15cp a).
+    /// and written back by the Filters page, it keeps its mark.
     #[test]
     fn a_kept_filter_stays_kept_through_the_editor() {
         let config = Config::default();

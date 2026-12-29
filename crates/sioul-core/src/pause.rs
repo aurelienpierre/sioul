@@ -126,7 +126,7 @@ pub struct PauseSettings {
     /// The folder of the notes whose recordings the pause offers to rest by,
     /// as `a/b`; unsaid or "": the folders named as the words say
     /// (`words.tasks.sounds_folders`: « sounds », « sons »…), as before
-    /// (magic words, 8: a folder chosen, never a name that happens to match).
+    /// (a folder chosen, never a name that happens to match).
     #[serde(default)]
     pub sounds: Option<String>,
 }
@@ -1110,7 +1110,7 @@ mod tests {
         assert!(first.iter().chain(&more).all(|n| !n.label.starts_with("pause-")), "{first:?} {more:?}");
         // The country: the setting, else the phone numbers' country.
         assert_eq!(country(&PauseSettings { country: Some("gb".into()), ..PauseSettings::default() }, Some("FR")), "GB");
-        // The recordings to rest by: in the folder chosen and below it; none chosen, a folder named so (magic words, 8).
+        // The recordings to rest by: in the folder chosen and below it; none chosen, a folder named so.
         let names = vec!["sounds".to_string(), "sons".to_string()];
         let unsaid = PauseSettings::default();
         assert!(unsaid.holds_sound("Calm/sounds", &names) && unsaid.holds_sound("sons", &names) && !unsaid.holds_sound("Calm", &names));

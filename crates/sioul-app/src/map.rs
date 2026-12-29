@@ -69,7 +69,7 @@ pub(crate) fn view(shared: &Shared) -> String {
 /// {"address", "lat", "lon", "tiles", "map"} (`tiles`: the tile server set, which the card's map
 /// draws from as the Map tab does; `map`: whether the card draws its map, which asks the tile
 /// server for the tiles around the point: for a card's own point only when maps are allowed,
-/// `[map] geocode`, review 103 R103-8; the point still gives « Itinéraire » its way), else
+/// `[map] geocode`; the point still gives « Itinéraire » its way), else
 /// "null"; the places' file and the settings read once. Asked off the window's thread
 /// (`ask("contact-place")`, ContactBlock.qml).
 pub(crate) fn first_placed(geo: &str, addresses: &[String]) -> String {
@@ -175,7 +175,7 @@ mod tests {
 
     /// A card's own point (`GEO`) places its first address at once, its address sent to no
     /// search and no place of this device's list read; its map drawn only when maps are allowed
-    /// (review 103, R103-8: the tiles around it are asked of the tile server); a point that does
+    /// (the tiles around it are asked of the tile server); a point that does
     /// not read is no point.
     #[test]
     fn a_card_s_own_point_places_its_address_at_once() {

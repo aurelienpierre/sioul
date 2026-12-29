@@ -432,9 +432,8 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
 const TABLE_PARTS: &[&str] = &["table", "tr", "td", "th"];
 
 /// The widest row a table of data may have, its cells' spans added, and the
-/// cells it may hold, each counted by its spans (review 103, R103-3): past
-/// either, it reads as blocks, so that no sender's table of a million cells
-/// reaches Qt's text view, which makes one block of each.
+/// cells it may hold, each counted by its spans: past either, the table
+/// reads as blocks.
 const MOST_TABLE_COLUMNS: u32 = 40;
 const MOST_TABLE_CELLS: u32 = 2000;
 
@@ -1563,7 +1562,7 @@ mod tests {
     /// with a side over `LARGEST_SIDE`, the third of three photos past
     /// `MOST_PIXELS`, and any picture when pictures are not shown (an agent,
     /// the command line, a reply's quote). A forward embeds what it draws
-    /// and lists the rest (review 103, R103-1).
+    /// and lists the rest.
     #[test]
     fn a_picture_the_text_does_not_draw_stays_listed() {
         use mail_builder::mime::MimePart;
@@ -1614,12 +1613,11 @@ mod tests {
         assert!(odd.contains("<th>A</th>"), "{odd}");
     }
 
-    /// A table too wide or too large to be one of data reads as blocks
-    /// (review 103, R103-3): a row whose spans pass `MOST_TABLE_COLUMNS`,
-    /// cells past `MOST_TABLE_CELLS`; a span of three digits is dropped; a
-    /// table of two hundred cells stays one.
+    /// A table past its bounds reads as blocks: a row whose spans pass
+    /// `MOST_TABLE_COLUMNS`, cells past `MOST_TABLE_CELLS`; a span of three
+    /// digits is dropped; a table of two hundred cells stays one.
     #[test]
-    fn a_hostile_table_reads_as_blocks() {
+    fn a_table_past_its_bounds_reads_as_blocks() {
         let kept = "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">";
         let wide = format!("<table border=\"1\"><tr>{}</tr></table>", "<td colspan=\"99\">x</td>".repeat(10));
         let out = clean_html(&wide, &mut Pictures::none());

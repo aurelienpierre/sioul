@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The writing window's « From » (Compose.qml; review 103, R103-7): another address chosen, its
+// The writing window's « From » (Compose.qml): another address chosen, its
 // signature takes the old one's place below the text, even when the text holds its words; only
 // the end of the text changes, so the words typed before it, the cursor and the field's undo stay.
 // Run by tools/qml-test.sh.

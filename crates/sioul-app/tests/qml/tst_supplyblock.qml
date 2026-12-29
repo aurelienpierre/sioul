@@ -418,7 +418,7 @@ Item {
             compare(block.lookedUp, "supplies-look-up-none")
             compare(spy.count, 1, "the name's field asked for")
             compare(acted("save").length, 0, "nothing written")
-            // A product that has its name: « Chercher » finding nothing leaves its title alone (review 103, R103-23).
+            // A product that has its name: « Chercher » finding nothing leaves its title alone.
             mock.kept = { stamps: root.stamps() }
             const named = made()
             spy.target = named

@@ -2565,7 +2565,7 @@ fn need_key(line: &sioul_core::supplyneeds::Line) -> String {
 /// places by its word in « Vos coordonnées » (« Domicile »), a card's
 /// present name and address through its pointer, else the words; null when
 /// it has none. With the card's point (`GEO`, "lat;lon", "" for none), which
-/// the card's way there opens (15dd, `Directions.qml`). Read from what is
+/// the card's way there opens (`Directions.qml`). Read from what is
 /// loaded, never a file.
 pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> serde_json::Value {
     if task.place.is_empty() && task.location.trim().is_empty() {
@@ -6561,7 +6561,7 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 mod tests {
     use super::*;
 
-    /// A task's place gives its card's point beside its address (15dd): what
+    /// A task's place gives its card's point beside its address: what
     /// its « Itinéraire » opens; a place of yours or words alone give none.
     #[test]
     fn a_task_s_place_gives_its_card_s_point() {

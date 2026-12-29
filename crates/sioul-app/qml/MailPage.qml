@@ -2780,7 +2780,7 @@ Item {
                     // The category's icon before the subject, when its setting is on: what the
                     // message is about goes with its subject; its name in the tooltip. Its room is
                     // kept, empty, on a row whose message has no icon, so that every subject starts
-                    // at the same place (15ee); the setting off, no room at all.
+                    // at the same place; the setting off, no room at all.
                     Item {
                         objectName: "rowTopicSlot"
                         visible: !boxRow.narrow && page.theme.rows.category_icon

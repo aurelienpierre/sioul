@@ -1782,7 +1782,7 @@ CardFrame {
     }
 
     // The pills, in one order: what files it, then its time; each edits itself.
-    // The way to its place (15dd), as an event's and a contact's (Directions.qml): its point
+    // The way to its place, as an event's and a contact's (Directions.qml): its point
     // from the place's card (its GEO) or the places kept (`eventPoint`), else its address.
     readonly property Directions way: Directions {
         sioul: panel.sioul
@@ -2007,7 +2007,7 @@ CardFrame {
         ]
     }
 
-    // Its place's address and « Itinéraire » (15dd), under its pills: the card's address, your
+    // Its place's address and « Itinéraire », under its pills: the card's address, your
     // place's, or its words.
     RowLayout {
         objectName: "taskPlaceLine"

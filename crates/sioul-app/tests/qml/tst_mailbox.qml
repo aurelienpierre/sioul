@@ -1223,7 +1223,7 @@ Item {
             mock.mailFolder = ""
         }
 
-        // 15ee: with the topics' icons on, a wide row keeps the icon's room before its subject
+        // With the topics' icons on, a wide row keeps the icon's room before its subject
         // when its message has none, so that every subject starts at the same place; the
         // setting off, no room at all.
         function test_every_subject_starts_at_the_same_place() {

@@ -551,7 +551,7 @@ const MESSAGE: TypeDecl = TypeDecl {
         FieldDecl { id: "circle", tests: CHOICE_TESTS, choices: CIRCLES, open: false, proof: true, phase: 1 },
         field("card", &[test("is", Value::Contact), test("exists", Value::None), test("missing", Value::None)], true),
         // A sender you deal with, verified (`message::dealt_with`): what a preset that makes something
-        // of yours from a message asks, rather than words its sender may write (hardening, 29 December 2026).
+        // of yours from a message asks (29 December 2026).
         field("dealt-with", &[test("exists", Value::None), test("missing", Value::None)], true),
         field("to", TEXT_TESTS, false),
         field("cc", TEXT_TESTS, false),

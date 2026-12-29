@@ -186,8 +186,8 @@ fn a_message_s_secrets_stay_masked_in_its_html_headers_and_attachments() {
 }
 
 /// A picture a message's text names is among its attachments for an agent,
-/// who reads no picture drawn, and is given by its index (review 103,
-/// R103-1: it was left out of the list as soon as the text named it).
+/// who reads no picture drawn, and is given by its index (until 29 December
+/// 2026 it was left out of the list as soon as the text named it).
 #[test]
 fn a_picture_the_text_names_reaches_an_agent() {
     let _home = home_lock();
@@ -289,7 +289,7 @@ fn every_field_of_a_message_is_asked_of_the_window() {
 /// through the window.
 /// A draft's « From » changed through MCP, its words not: the new
 /// address's signature takes the old one's place below the text, even when
-/// the text holds its words (review 103, R103-7), as in the window.
+/// the text holds its words, as in the window.
 #[test]
 fn a_draft_s_signature_follows_its_address_through_mcp() {
     let _home = home_lock();

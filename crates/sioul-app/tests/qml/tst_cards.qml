@@ -497,7 +497,7 @@ Item {
                 return JSON.stringify(detail)
             }
             if (uid === "t15") {
-                // A task at a shop's card that has its point (15dd).
+                // A task at a shop's card that has its point.
                 const detail = mock.taskDetail(uid, "Buy the bread")
                 Object.assign(detail.edit, { location: "Corner Shop", place: { contact: "sioul:contact/shop", address: "" } })
                 detail.place_shown = { name: "Corner Shop", address: "3 Market Lane, 99999 Exampletown", card: "shop", mine: false, geo: "45.5;4.5" }
@@ -2859,9 +2859,9 @@ Item {
             verify(!root.find(host.taskPanel, "taskOfficeDetail").active)
         }
 
-        // 15dd: a task with a place shows its address and « Itinéraire » under its pills, through
+        // A task with a place shows its address and « Itinéraire » under its pills, through
         // the shared Directions.qml: its card's point when it has one; on a computer the page
-        // (never a geo: link, 15eb), the address encoded once; a task with no place shows neither.
+        // (never a geo: link), the address encoded once; a task with no place shows neither.
         function test_a_task_s_place_gives_its_way_there() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t15" })
