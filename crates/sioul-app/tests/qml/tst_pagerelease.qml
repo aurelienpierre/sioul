@@ -154,7 +154,7 @@ Item {
             keyClick(Qt.Key_B)
             compare(page.field.text, "ab")
             tour()
-            // The others let go first (never a fixed wait: a slow machine, her rule of 24 November).
+            // The others let go first: never a fixed wait, which a slow machine fails (24 November 2026).
             tryCompare(keeper, "released", root.count - 3, 3000)
             verify(keeper.isMade(1), "the page with typed words kept")
             compare(holders.itemAt(1).item.field.text, "ab", "its words there")
