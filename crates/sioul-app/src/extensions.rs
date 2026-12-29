@@ -2254,9 +2254,10 @@ fn apply_from(manifest: &Manifest, address: &str, list: &str) -> Result<Applied,
     state::change(&path, |state| {
         state.accept_from(list, manifest.serial, &manifest.sha256)?;
         // The main list's ids kept with what was accepted: what no private list may offer, even
-        // before the main list is read again after a start (R-RL-9).
+        // before the main list is read again after a start (R-RL-9). Added to, never replaced: an
+        // id the repository's list once held stays claimed after it withdraws it (R103e-13).
         if list.trim().is_empty() {
-            state.listed = listed_ids(manifest);
+            state.listed = listed_with(&state.listed, manifest);
         }
         let at = now();
         match state.lists.iter_mut().find(|l| !list.is_empty() && l.address == list) {
@@ -2374,6 +2375,15 @@ fn listed_in(list: &str, id: &str) -> Option<Offer> {
 /// included, sorted, each once.
 fn listed_ids(manifest: &Manifest) -> Vec<String> {
     let ids: BTreeSet<String> = manifest.offers.iter().map(|o| o.id.clone()).chain(manifest.left_out_ids.iter().cloned()).collect();
+    ids.into_iter().collect()
+}
+
+/// The ids kept as the repository's (`State::listed`): those held already and
+/// the accepted list's, so that an id withdrawn from the list, or a whole set
+/// left behind when the main list's address changes, can never be taken by a
+/// private list afterwards (its keyring entry, its marks on cards and events).
+fn listed_with(held: &[String], manifest: &Manifest) -> Vec<String> {
+    let ids: BTreeSet<String> = held.iter().cloned().chain(listed_ids(manifest)).collect();
     ids.into_iter().collect()
 }
 
@@ -4400,6 +4410,8 @@ mod tests {
         // A main list's ids, its entries this Sioul cannot use included.
         let read = sioul_core::extensions::manifest::parse("format = 1\nserial = 2\n[[extension]]\nid = \"broken\"\n").unwrap();
         assert_eq!(listed_ids(&read), vec!["broken".to_string()]);
+        // Added to, never replaced: an id the list withdrew stays claimed (R103e-13).
+        assert_eq!(listed_with(&["planity".to_string()], &read), vec!["broken".to_string(), "planity".to_string()]);
     }
 
     fn manifest_of(offers: &[(&str, &str, &[&str], Option<&str>)]) -> Manifest {
