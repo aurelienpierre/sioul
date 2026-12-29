@@ -41,7 +41,7 @@ msgstr "**L’extension GitHub, avec un jeton qui lit.** Dans **Paramètres ▸ 
 #. item
 #: docs/guide/for-developers.md:14
 msgid "**What comes.** Four sets, each brought only when you give it a task list on the extension's line: **Assigned to you**, **Reviews asked of you**, **Opened by you**, **Mentioning you**; a set without a list stays **Not brought**. They are refreshed with the other extensions, and soon after GitHub's own notification mail arrives. A list counts as work if you set it so: its tasks then come in your working hours."
-msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vous lui donnez une liste de tâches sur la ligne de l’extension : **Qui vous sont attribués**, **Relectures qui vous sont demandées**, **Ouverts par vous**, **Qui vous mentionnent** ; un ensemble sans liste reste **Pas apporté**. Ils sont mis à jour avec les autres extensions, et peu après l’arrivée des courriels de notification de GitHub. Une liste compte comme du travail si vous la réglez ainsi : ses tâches viennent alors à vos heures de travail."
+msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vous lui donnez une liste de tâches sur la ligne de l’extension : **Qui vous sont attribués**, **Relectures qui vous sont demandées**, **Ouverts par vous**, **Qui vous mentionnent** ; un ensemble sans liste reste **Pas apportées**. Ils sont mis à jour avec les autres extensions, et peu après l’arrivée des courriels de notification de GitHub. Une liste compte comme du travail si vous la réglez ainsi : ses tâches viennent alors à vos heures de travail."
 
 #. item
 #: docs/guide/for-developers.md:15
@@ -50,8 +50,8 @@ msgstr "**Un projet par dépôt**, ou par client : sur la page du projet, **Le
 
 #. item
 #: docs/guide/for-developers.md:16
-msgid "**Look, or plan.** In Tasks ⚙ ▸ **Task lists**, the GitHub list's row has **In your plan**: on, its tasks take time in your plan like any other; off, they stay on the Tasks page to look at, and take no time in **Now**, the Day or the Week. [The Tasks settings](tasks.md#the-tasks-settings)"
-msgstr "**Regarder, ou planifier.** Dans Tâches ⚙ ▸ **Listes de tâches**, la ligne de la liste GitHub a **Dans votre plan** : activé, ses tâches prennent du temps dans votre plan comme les autres ; désactivé, elles restent sur la page Tâches pour être regardées, et ne prennent aucun temps dans **Maintenant**, la Journée ou la Semaine. [Les réglages des tâches](tasks.md#the-tasks-settings)"
+msgid "**Look, or plan.** In Agenda ⚙ ▸ **Your agendas**, the GitHub list's **Details…** has **Its tasks in your plan**: on, its tasks take time in your plan like any other; unticked, they stay on the Tasks page to look at, and take no time in **Now**, the Day or the Week. [Several agendas](agenda.md#several-agendas)"
+msgstr "**Regarder, ou planifier.** Dans Agenda ⚙ ▸ **Vos agendas**, les **Détails…** de la liste GitHub ont **Ses tâches dans votre plan** : activé, ses tâches prennent du temps dans votre plan comme les autres ; décoché, elles restent sur la page Tâches pour être regardées, et ne prennent aucun temps dans **Maintenant**, la Journée ou la Semaine. [Plusieurs agendas](agenda.md#several-agendas)"
 
 #. heading
 #: docs/guide/for-developers.md:18
@@ -130,8 +130,8 @@ msgstr "**14 h.** Un ticket fermé sur GitHub comme non prévu : abandonné ic
 
 #. item
 #: docs/guide/for-developers.md:39
-msgid "**17:00.** **Work done**: the GitHub list waits for tomorrow's working hours."
-msgstr "**17 h.** **Travail fini** : la liste GitHub attend les heures de travail de demain."
+msgid "**17:00.** **Work done for today**: the GitHub list waits for tomorrow's working hours."
+msgstr "**17 h.** **Travail fini pour aujourd’hui** : la liste GitHub attend les heures de travail de demain."
 
 #~ msgid "What Sioul will not do for you"
 #~ msgstr "Ce que Sioul ne fera pas pour vous"

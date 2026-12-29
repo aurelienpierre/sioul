@@ -445,8 +445,8 @@ msgstr "**Un moment de trop** : **C’est trop**, au bout de la ligne d’éta
 
 #. paragraph
 #: docs/guide/for-limited-energy.md:70
-msgid "**At the end of the day**, **Work done**, or **Day done, before sleep** in the evening, asks how the day felt and whether its mix was too much, about right or too empty, each answer optional. That is what the plan learns from: a day said too much after a full one lowers what a day holds at once; it rises only after a week of days that went well, and slowly. A day you did not describe counts for nothing. [The end of the day](tasks.md#the-end-of-the-day), [Before sleep](health.md#before-sleep)"
-msgstr "**À la fin de la journée**, **Travail fini**, ou **Journée finie, avant de dormir** le soir, demande comment la journée a semblé et si son mélange était trop plein, juste ce qu’il faut ou trop vide, chaque réponse facultative. C’est de là que le plan apprend : une journée dite trop pleine après une journée pleine baisse tout de suite ce qu’une journée tient ; cela ne remonte qu’après une semaine de journées qui se sont bien passées, et lentement. Une journée que vous n’avez pas décrite ne compte pas. [La fin de la journée](tasks.md#the-end-of-the-day), [Avant de dormir](health.md#before-sleep)"
+msgid "**At the end of the day**, **Work done for today**, or **Day done, before sleep** in the evening, asks how the day felt and whether its mix was too much, about right or too empty, each answer optional. That is what the plan learns from: a day said too much after a full one lowers what a day holds at once; it rises only after a week of days that went well, and slowly. A day you did not describe counts for nothing. [The end of the day](tasks.md#the-end-of-the-day), [Before sleep](health.md#before-sleep)"
+msgstr "**À la fin de la journée**, **Travail fini pour aujourd’hui**, ou **Journée finie, avant de dormir** le soir, demande comment la journée a semblé et si son mélange était trop plein, juste ce qu’il faut ou trop vide, chaque réponse facultative. C’est de là que le plan apprend : une journée dite trop pleine après une journée pleine baisse tout de suite ce qu’une journée tient ; cela ne remonte qu’après une semaine de journées qui se sont bien passées, et lentement. Une journée que vous n’avez pas décrite ne compte pas. [La fin de la journée](tasks.md#the-end-of-the-day), [Avant de dormir](health.md#before-sleep)"
 
 #. heading
 #: docs/guide/for-limited-energy.md:72
@@ -480,8 +480,8 @@ msgstr "**Lundi, 11:00.** Quatre choses écrites, une ligne chacune : le formu
 
 #. item
 #: docs/guide/for-limited-energy.md:82
-msgid "**Tuesday, 10:00.** **Haze**. Now gives the bill alone: \"Its date is 30 June: three weeks left.\" Fifteen minutes. **Work done**: about right."
-msgstr "**Mardi, 10:00.** **Brume**. Maintenant donne la facture seule : « Sa date est le 30 juin : encore trois semaines. » Quinze minutes. **Travail fini** : juste ce qu’il faut."
+msgid "**Tuesday, 10:00.** **Haze**. Now gives the bill alone: \"Its date is 30 June: three weeks left.\" Fifteen minutes. **Work done for today**: about right."
+msgstr "**Mardi, 10:00.** **Brume**. Maintenant donne la facture seule : « Sa date est le 30 juin : encore trois semaines. » Quinze minutes. **Travail fini pour aujourd’hui** : juste ce qu’il faut."
 
 #. item
 #: docs/guide/for-limited-energy.md:83

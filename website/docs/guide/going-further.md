@@ -198,7 +198,7 @@ A contact is a card for reaching someone. A person is who your papers, your agen
 
 ### A child's agenda {#a-childs-agenda}
 
-Give each child an agenda of their own. In the Agenda ⚙, under **Your agendas**, **New agenda…** makes one, or open one you have already, and say **Whose it is**: the child. On the same line, you say who may take its events, you and the other parent, and how the other parent answers: by an invitation in their mail, or in their own Sioul.
+Give each child an agenda of their own. In the Agenda ⚙, under **Your agendas**, **New agenda…** makes one, or open one you have already, and say **Whose it is**: a child's. On the same line, you say who may take its events, you and the other parent, and how the other parent answers: by an invitation in their mail, or in their own Sioul.
 
 From then on, each event in it has one adult.
 

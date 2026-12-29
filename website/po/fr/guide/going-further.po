@@ -450,7 +450,7 @@ msgstr "**Trois choix en haut de la page Tâches**, **Tous les projets**, **Tous
 #. item
 #: docs/guide/going-further.md:90
 msgid "**What a task is for** follows its tags and its project. In the Tasks ⚙, **What is work** and **What is yours** name the categories that say so. A work task then waits for your working hours on **Now**."
-msgstr "**Ce à quoi sert une tâche** suit ses étiquettes et son projet. Dans le ⚙ des Tâches, **Ce qui est du travail** et **Ce qui est à vous** nomment les catégories qui le disent. Une tâche de travail attend alors vos heures de travail dans **Maintenant**."
+msgstr "**À quoi sert une tâche** suit ses étiquettes et son projet. Dans le ⚙ des Tâches, **Ce qui est du travail** et **Ce qui est à vous** nomment les catégories qui le disent. Une tâche de travail attend alors vos heures de travail dans **Maintenant**."
 
 #. paragraph
 #: docs/guide/going-further.md:92
@@ -919,8 +919,8 @@ msgstr "L’agenda d’un enfant"
 
 #. paragraph
 #: docs/guide/going-further.md:201
-msgid "Give each child an agenda of their own. In the Agenda ⚙, under **Your agendas**, **New agenda…** makes one, or open one you have already, and say **Whose it is**: the child. On the same line, you say who may take its events, you and the other parent, and how the other parent answers: by an invitation in their mail, or in their own Sioul."
-msgstr "Donnez à chaque enfant son propre agenda. Dans le ⚙ de l’Agenda, sous **Vos agendas**, **Nouvel agenda…** en crée un, ou bien ouvrez-en un que vous avez déjà, et dites **À qui il est** : l’enfant. Sur la même ligne, vous dites qui peut se charger de ses événements, vous et l’autre parent, et comment l’autre parent répond : par une invitation dans ses courriels, ou dans son propre Sioul."
+msgid "Give each child an agenda of their own. In the Agenda ⚙, under **Your agendas**, **New agenda…** makes one, or open one you have already, and say **Whose it is**: a child's. On the same line, you say who may take its events, you and the other parent, and how the other parent answers: by an invitation in their mail, or in their own Sioul."
+msgstr "Donnez à chaque enfant son propre agenda. Dans le ⚙ de l’Agenda, sous **Vos agendas**, **Nouvel agenda…** en crée un, ou bien ouvrez-en un que vous avez déjà, et dites **À qui il est** : à un enfant. Sur la même ligne, vous dites qui peut se charger de ses événements, vous et l’autre parent, et comment l’autre parent répond : par une invitation dans ses courriels, ou dans son propre Sioul."
 
 #. paragraph
 #: docs/guide/going-further.md:203

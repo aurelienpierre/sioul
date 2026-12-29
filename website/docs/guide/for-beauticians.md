@@ -27,4 +27,4 @@ Camille, a beautician at an invented salon of Exempleville, takes appointments i
 - **09:00**, the salon opens. Overnight, three "[New sale] Gift card 50 €" came: three tasks "Send: Gift card 50 €", each asked three business days on. **Supplies** says "Gift cards: low", in the same quiet colour as the rest, and "Resupply: Gift cards" is in its list.
 - **11:30**, a free half hour. **Now** gives one of the gift cards; the sale's message is one press away in its ties, everything to print in it. **Done**: "Used 1 Gift cards, 1 Envelopes, 1 Stamps."
 - **14:00.** A client who booked through Planity calls: the phone rings, since the client is one of Camille's contacts.
-- **19:00**, the salon closes. **Work done**; tomorrow's appointments wait for work hours, and none reminds Camille in the evening.
+- **19:00**, the salon closes. **Work done for today**; tomorrow's appointments wait for work hours, and none reminds Camille in the evening.

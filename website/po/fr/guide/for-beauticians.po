@@ -105,8 +105,8 @@ msgstr "**14 h.** Une cliente qui a réservé par Planity appelle : le télép
 
 #. item
 #: docs/guide/for-beauticians.md:30
-msgid "**19:00**, the salon closes. **Work done**; tomorrow's appointments wait for work hours, and none reminds Camille in the evening."
-msgstr "**19 h**, le salon ferme. **Travail fini** ; les rendez-vous de demain attendent les heures de travail, et aucun ne rappelle quoi que ce soit le soir."
+msgid "**19:00**, the salon closes. **Work done for today**; tomorrow's appointments wait for work hours, and none reminds Camille in the evening."
+msgstr "**19 h**, le salon ferme. **Travail fini pour aujourd’hui** ; les rendez-vous de demain attendent les heures de travail, et aucun ne rappelle quoi que ce soit le soir."
 
 #~ msgid "An independent extension, not yet proven"
 #~ msgstr "Une extension indépendante, pas encore éprouvée"
