@@ -240,6 +240,28 @@ jobs:
           exe=; [ "${{ runner.os }}" = Windows ] && exe=.exe
           sh tools/check-test-marks.sh "target/release/sioul-app$exe" "target/release/sioul$exe"
 
+      # The window's QML linted as one module, with the types this build wrote
+      # (tools/lint-qml.sh, docs/qt-quick.md), by the qmllint of the Qt installed
+      # above; its log kept. It fails no run yet: its warnings are cleaned from
+      # this log first, then `continue-on-error` goes.
+      - name: Lint the window's QML
+        id: qml-lint
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p qml-lint
+          QMLLINT="${QT_ROOT_DIR}/bin/qmllint" bash tools/lint-qml.sh 2>&1 | tee qml-lint/lint-qml.log
+
+      - name: Keep the QML lint's log
+        if: runner.os == 'Linux' && steps.qml-lint.outcome != 'skipped' && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: qml-lint
+          path: qml-lint/lint-qml.log
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Build for Intel Macs too, and join both
         if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.universal_mac
         run: |

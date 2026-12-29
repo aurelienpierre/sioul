@@ -30,8 +30,14 @@ cp "$repo"/crates/sioul-app/qml/style/*.qml "$module/qml/style/"
 # The desktop's own pages (the system tray), apart from what the phone's build reads.
 cp "$repo"/crates/sioul-app/qml-desktop/*.qml "$module/qml-desktop/"
 cd "$module"
-# Fedora names the Qt 6 tool qmllint-qt6; a bare qmllint may be Qt 5's.
-qmllint=$(command -v qmllint-qt6 || command -v qmllint6 || echo /usr/lib64/qt6/bin/qmllint)
+# Fedora names the Qt 6 tool qmllint-qt6; a bare qmllint may be Qt 5's. QMLLINT names
+# another: CI gives the one of the Qt it installed (`$QT_ROOT_DIR/bin/qmllint`).
+qmllint=${QMLLINT:-$(command -v qmllint-qt6 || command -v qmllint6 || echo /usr/lib64/qt6/bin/qmllint)}
+if ! command -v "$qmllint" > /dev/null; then
+    echo "Qt 6's qmllint not found at $qmllint (Fedora: qt6-qtdeclarative-devel; Debian: qt6-declarative-dev-tools); QMLLINT may name it." >&2
+    exit 1
+fi
+echo "lint-qml.sh: $("$qmllint" --version 2>/dev/null || echo "$qmllint") on $types"
 status=0
 "$qmllint" -I "$lint" qml/*.qml qml/style/*.qml qml-desktop/*.qml || status=$?
 python3 "$repo/tools/check-plain-text.py" || status=1
