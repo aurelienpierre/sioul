@@ -492,6 +492,7 @@ impl Store {
     /// changed, a copy that does not open, a writer that just took it out)
     /// is read again under the folder's lock, which alone marks a copy
     /// damaged: a copy a writer replaces meanwhile is never taken for one.
+    /// A file of lines reads as its text, whole or not at all (`lines_text`).
     #[track_caller]
     pub fn read(&self, path: &LogicalPath) -> Result<Option<Opened>, Error> {
         self.read_in(path, Via::of(None))
@@ -505,7 +506,18 @@ impl Store {
             match state.entries.get(path.file_name()) {
                 None => return Ok(None),
                 Some(rec) if rec.rm => return Ok(None),
-                Some(rec) if rec.k == 1 => return Err(Error::Refused(format!("{path} only grows: read it with read_lines"))),
+                // Its lines, never kept in memory (`lines_text`): given only as its record counts
+                // them. A writer at work meanwhile (more lines than this list counts, a piece of
+                // one, a generation just replaced) sends it to the lock's way below, which waits for it.
+                Some(rec) if rec.k == 1 => {
+                    if let Ok(text) = self.lines_text(path, rec)
+                        && text.len() as u64 == rec.s
+                    {
+                        counts::add(Counted::ReadOpened, began, Some(path.folder().as_str()));
+                        window::note(Cost::Opened, path.folder().as_str());
+                        return Ok(Some(Opened { bytes: text.into_bytes(), generation: rec.g, from: Source::Current }));
+                    }
+                }
                 Some(rec) => {
                     let key = Contents::key(path.as_str(), rec.g, &rec.h);
                     if let Some(bytes) = key.as_deref().and_then(|key| self.contents.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(key)) {
@@ -526,13 +538,17 @@ impl Store {
             }
         }
         let mut failed = Vec::new();
+        let mut uncounted = false;
         self.count_asks(via.at, 0, true);
         let read = {
             let (_held, state) = self.read_folder(&path.folder())?;
             match state.entries.get(path.file_name()) {
                 None => return Ok(None),
                 Some(rec) if rec.rm => return Ok(None),
-                Some(rec) if rec.k == 1 => return Err(Error::Refused(format!("{path} only grows: read it with read_lines"))),
+                Some(rec) if rec.k == 1 => self.lines_text(path, rec).map(|text| {
+                    uncounted = text.len() as u64 != rec.s;
+                    Opened { bytes: text.into_bytes(), generation: rec.g, from: Source::Current }
+                }),
                 Some(rec) => self.read_rec(path, rec, &mut failed).inspect(|opened| {
                     if opened.from == Source::Current {
                         self.keep_content(Contents::key(path.as_str(), rec.g, &rec.h), &opened.bytes);
@@ -541,6 +557,9 @@ impl Store {
             }
         };
         self.mark_damaged(path, &failed);
+        if uncounted {
+            self.count_lines(path);
+        }
         counts::add(Counted::ReadLocked, began, Some(path.folder().as_str()));
         window::note(Cost::Opened, path.folder().as_str());
         read.map(Some)
@@ -560,7 +579,8 @@ impl Store {
         match state.entries.get(path.file_name()) {
             None => return Ok(None),
             Some(rec) if rec.rm => return Ok(None),
-            Some(rec) if rec.k == 1 => return Err(Error::Refused(format!("{path} only grows: read it with read_lines"))),
+            // A file of lines: read whole as `read` reads it, then cut.
+            Some(rec) if rec.k == 1 => {}
             Some(rec) => {
                 if let Some(bytes) = Contents::key(path.as_str(), rec.g, &rec.h).and_then(|key| self.contents.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key)) {
                     counts::add(Counted::ReadKept, began, None);
@@ -617,7 +637,8 @@ impl Store {
         match state.entries.get(path.file_name()) {
             None => return Ok(None),
             Some(rec) if rec.rm => return Ok(None),
-            Some(rec) if rec.k == 1 => return Err(Error::Refused(format!("{path} only grows: read it with read_lines"))),
+            // A file of lines: read whole as `read` reads it, then cut.
+            Some(rec) if rec.k == 1 => {}
             Some(rec) => {
                 if let Some(bytes) = Contents::key(path.as_str(), rec.g, &rec.h).and_then(|key| self.contents.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key)) {
                     counts::add(Counted::ReadKept, began, None);
@@ -702,6 +723,11 @@ impl Store {
         let read = {
             let (_held, state) = self.read_folder(&path.folder())?;
             let Some(rec) = state.entries.get(path.file_name()).filter(|rec| !rec.rm) else { return Ok(None) };
+            if rec.k == 1 {
+                let text = self.lines_text(path, rec)?;
+                out.write_all(text.as_bytes()).map_err(io(path))?;
+                return Ok(Some(text.len() as u64));
+            }
             let mut done = Err(Error::Damaged { path: path.to_string(), what: "no copy of it opens".to_string() });
             for (generation, copy, source) in Store::candidates(rec) {
                 let mut counted = format::Hashing::new(&mut *out);
@@ -848,6 +874,10 @@ impl Store {
 
     fn expect(rec: Option<&Rec>, expect: Expect) -> Result<(), Error> {
         let now = rec.filter(|rec| !rec.rm).map(|rec| rec.g);
+        // A file of lines grows without changing its generation, which so never says that nobody wrote since: refused, never lines lost.
+        if matches!(expect, Expect::Generation(_)) && rec.is_some_and(|rec| rec.k == 1 && !rec.rm) {
+            return Err(Error::Refused("a file of lines grows meanwhile: it is not written over a generation of it".to_string()));
+        }
         match (expect, now) {
             (Expect::Any, _) | (Expect::Absent, None) => Ok(()),
             (Expect::Generation(g), Some(n)) if g == n => Ok(()),
@@ -937,7 +967,11 @@ impl Store {
             let rec = state.entries.get(path.file_name()).cloned();
             Store::expect(rec.as_ref(), how.expect)?;
             let old = match &rec {
-                Some(rec) if rec.k == 1 && !rec.rm => return Err(Error::Refused(format!("{path} only grows: append to it"))),
+                // A file of lines: its text, every line of it, or no change at all.
+                Some(rec) if rec.k == 1 && !rec.rm => {
+                    window::note(Cost::Opened, path.folder().as_str());
+                    Some(self.lines_text(path, rec)?.into_bytes())
+                }
                 Some(rec) if !rec.rm => {
                     // The content opened to be changed: a decryption, counted as a read on the window's thread.
                     window::note(Cost::Opened, path.folder().as_str());
@@ -959,18 +993,26 @@ impl Store {
 
     /// The write itself, the folder's lock held exclusive: the blob (and its
     /// twin) put in place, the journal's line (the change made), then what
-    /// it made too many taken out. `restored` keeps the generation's own time and origin.
+    /// it made too many taken out. `restored` keeps the generation's own time
+    /// and origin. A file of lines stays one: what is written over it, whole,
+    /// is split at its line ends, every piece a line (`split_whole_lines`),
+    /// and written as its lines anew, whole or not at all
+    /// (`lines_over_locked`); bytes that are not text are refused.
     fn write_locked(&self, path: &LogicalPath, state: &mut Folder, content: &mut dyn Read, size: u64, how: How, restored: Option<&Ver>) -> Result<Written, Error> {
         let only_here = how.only_here;
         let compressed = !how.uncompressed;
         let folder = path.folder();
         let name = path.file_name().to_string();
-        if state.entries.get(&name).is_some_and(|rec| rec.k == 1 && !rec.rm) {
-            return Err(Error::Refused(format!("{path} only grows: append to it")));
-        }
         self.ensure_room(path, size.saturating_mul(if only_here { 2 } else { 1 }), &folder, state)?;
         // Read after the room was made: its earlier versions may have gone for it.
-        let old = self.mended_from_twin(path, self.caught_up(path, state)?);
+        let old = self.caught_up(path, state)?;
+        if old.as_ref().is_some_and(|rec| rec.k == 1 && !rec.rm) {
+            let mut bytes = Vec::new();
+            content.read_to_end(&mut bytes).map_err(io(path))?;
+            let lines_now = split_whole_lines(&bytes).map_err(|_| Error::Refused(format!("{path} is a file of lines: text alone is written over it")))?;
+            return self.lines_over_locked(path, &folder, state, old, &lines_now, how);
+        }
+        let old = self.mended_from_twin(path, old);
         let generation = next_generation(state.top, old.as_ref());
         let written_ms = super::now_ms();
         let (made, twin) = if only_here {
@@ -1194,7 +1236,10 @@ impl Store {
     /// A file under another name: its content sealed again there (each blob
     /// is bound to its path). In one folder, one change; across two, written
     /// at `to` first, then taken from `from`: after a power cut, in both,
-    /// never in neither. The old name keeps no earlier version.
+    /// never in neither. The old name keeps no earlier version. Over a file of
+    /// lines, its content becomes those lines (`write_locked`), then `from`
+    /// goes: two changes, even in one folder. A file of lines itself is never
+    /// renamed (`Refused`): none of Sioul's logs is.
     pub fn rename(&self, from: &LogicalPath, to: &LogicalPath, expect: Expect) -> Result<Written, Error> {
         Store::file_path(from)?;
         Store::file_path(to)?;
@@ -1220,18 +1265,20 @@ impl Store {
             return Err(Error::Damaged { path: from.to_string(), what: "its current copy does not open: put an earlier version back first (restore)".to_string() });
         }
         let bytes = read.bytes;
-        let written = if source_folder == target_folder {
+        let how = How { only_here: old.tw, expect: Expect::Any, unversioned: old.nv, uncompressed: old.nc };
+        let target_old = if source_folder == target_folder { source.entries.get(to.file_name()).cloned() } else { None };
+        let written = if target_old.as_ref().is_some_and(|rec| rec.k == 1 && !rec.rm) {
+            // Over a file of lines, in one folder: its lines first, then the old name taken out.
+            let written = self.write_locked(to, &mut source, &mut bytes.as_slice(), bytes.len() as u64, how, None)?;
+            self.record(&source_folder, &mut source, Op::D(from.file_name().to_string()))?;
+            written
+        } else if source_folder == target_folder {
             // Sealed at `to`, then one line says both: atomic in one folder.
-            let target_old = source.entries.get(to.file_name()).cloned();
-            if target_old.as_ref().is_some_and(|rec| rec.k == 1 && !rec.rm) {
-                return Err(Error::Refused(format!("{to} only grows: a file cannot be renamed over it")));
-            }
             let generation = next_generation(source.top, target_old.as_ref());
             let written_ms = super::now_ms();
             let made = self.seal_blob(to, generation, 0, written_ms, !old.nc, &mut bytes.as_slice())?;
             let twin = if old.tw { Some(self.seal_blob(to, generation, 1, written_ms, !old.nc, &mut bytes.as_slice())?) } else { None };
             disk::crash(disk::Step::BeforeJournal).map_err(io(to))?;
-            let how = How { only_here: old.tw, expect: Expect::Any, unversioned: old.nv, uncompressed: old.nc };
             let (mut rec, after) = self.successor(to, target_old.as_ref(), &made, twin.as_ref(), generation, written_ms, how);
             rec.a = old.a.clone();
             self.record(&source_folder, &mut source, Op::R(from.file_name().to_string(), to.file_name().to_string(), rec))?;
@@ -1239,7 +1286,6 @@ impl Store {
             Written { generation, size: made.plain }
         } else {
             let Loaded::Ready(mut target) = self.load(&target_folder, true)? else { return Err(Error::Damaged { path: target_folder.to_string(), what: "its list".to_string() }) };
-            let how = How { only_here: old.tw, expect: Expect::Any, unversioned: old.nv, uncompressed: old.nc };
             let written = self.write_locked(to, &mut target, &mut bytes.as_slice(), bytes.len() as u64, how, None)?;
             disk::crash(disk::Step::AfterJournal).map_err(io(to))?;
             if !old.a.is_empty()
@@ -1300,6 +1346,9 @@ impl Store {
             return Err(Error::Absent);
         }
         window::note(Cost::Opened, path.folder().as_str());
+        if rec.k == 1 && rec.g == generation {
+            return Ok(Opened { bytes: self.lines_text(path, rec)?.into_bytes(), generation, from: Source::Current });
+        }
         let mut bytes = Vec::new();
         let copies: Vec<u8> = if rec.g == generation && rec.tw { vec![0, 1] } else { vec![0] };
         for copy in copies {
@@ -1530,6 +1579,11 @@ impl Store {
             number = number.max(next);
             at.push((copy, bind, valid));
         }
+        // Lines there that its record does not count (an append cut before its record, a list made
+        // again from its blobs): counted now, so that its size stays its text's, to the byte.
+        if number > rec.lc + 1 || rec.s < rec.lc {
+            rec.s = self.lines_of(path, &rec)?.0.iter().map(|(_, line)| line.len() as u64 + 1).sum();
+        }
         let plain: Vec<&[u8]> = lines_new.iter().map(|line| line.as_bytes()).collect();
         // A test's power cut before the lines are written (`disk::crash`).
         disk::crash(disk::Step::BeforeFlush).map_err(io(path))?;
@@ -1543,10 +1597,10 @@ impl Store {
         disk::crash(disk::Step::BeforeJournal).map_err(io(path))?;
         let last = number + plain.len() as u64 - 1;
         rec.lc = last;
-        // Its size: the bytes of its lines, a line end each, so that its
-        // stamp (`files::metadata`: generation, size, time) moves at each
-        // append, two in one millisecond too. A record made before sizes
-        // were counted (0) counts from here: it only ever grows.
+        // Its size: the bytes of its lines, a line end each, which is the
+        // length of its text (`lines_text`), so that its stamp
+        // (`files::metadata`: generation, size, time) moves at each append,
+        // two in one millisecond too.
         rec.s += plain.iter().map(|line| line.len() as u64 + 1).sum::<u64>();
         rec.t = super::now_ms();
         rec.o = self.origin.clone();
@@ -1626,6 +1680,44 @@ impl Store {
         }
         let damaged = (1..=highest).filter(|n| !by_number.contains_key(n)).collect();
         Ok((by_number.into_iter().collect(), damaged))
+    }
+
+    /// A file of lines as its text: its lines in order, a line end after each,
+    /// as a file written whole with them reads. Every one of them, or none: a
+    /// line that does not open, or that its record counts and is gone, fails
+    /// the read (`Damaged`), since who reads a log by its text (the sharing)
+    /// takes a line not there for one taken out. Never kept in memory
+    /// (`Contents`): the file grows without changing its generation.
+    fn lines_text(&self, path: &LogicalPath, rec: &Rec) -> Result<String, Error> {
+        let (lines, damaged) = self.lines_of(path, rec)?;
+        if !damaged.is_empty() {
+            return Err(Error::Damaged { path: path.to_string(), what: format!("{} of its {} lines do not open, or are missing", damaged.len(), damaged.len() + lines.len()) });
+        }
+        let mut text = String::with_capacity(lines.iter().map(|(_, line)| line.len() + 1).sum());
+        for (_, line) in &lines {
+            text.push_str(line);
+            text.push('\n');
+        }
+        Ok(text)
+    }
+
+    /// A file of lines counted again in its record (its number of lines, its
+    /// size) when a read found more of them there than it says: an append cut
+    /// before its record, a folder's list made again from its blobs. Its
+    /// stamp then says the text a read gives. Left as it is where a line is
+    /// damaged, or its folder's lock cannot be taken: the next read tries again.
+    fn count_lines(&self, path: &LogicalPath) {
+        let folder = path.folder();
+        let Ok((_profile, _held, mut state)) = self.change_folder(&folder) else { return };
+        let Some(mut rec) = state.entries.get(path.file_name()).cloned().filter(|rec| rec.k == 1 && !rec.rm) else { return };
+        let Ok((lines, damaged)) = self.lines_of(path, &rec) else { return };
+        let (count, size) = (lines.len() as u64, lines.iter().map(|(_, line)| line.len() as u64 + 1).sum::<u64>());
+        if damaged.is_empty() && (rec.lc, rec.s) != (count, size) {
+            rec.lc = count;
+            rec.s = size;
+            rec.t = super::now_ms();
+            let _ = self.record(&folder, &mut state, Op::P(path.file_name().to_string(), rec));
+        }
     }
 
     /// A file that only grows: every line that opens, by number; the numbers

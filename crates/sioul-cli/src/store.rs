@@ -289,14 +289,13 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
                         opened.bytes
                     }
                     Ok(None) => return Err(said(s, &path, &Error::Absent)),
-                    Err(Error::Refused(_)) => match store.read_lines(&logical).map_err(|e| said(s, &path, &e))? {
-                        Some(lines) => {
-                            if !lines.damaged.is_empty() {
-                                eprintln!("{}", s.say("store-cat-lines-lost", &[("path", path.clone()), ("count", lines.damaged.len().to_string())]));
-                            }
+                    // A log of lines with one that does not open or is gone: said, and the others given.
+                    Err(e @ Error::Damaged { .. }) => match store.read_lines(&logical) {
+                        Ok(Some(lines)) => {
+                            eprintln!("{}", s.say("store-cat-lines-lost", &[("path", path.clone()), ("count", lines.damaged.len().to_string())]));
                             lines.lines.into_iter().map(|(_, l)| l + "\n").collect::<String>().into_bytes()
                         }
-                        None => return Err(said(s, &path, &Error::Absent)),
+                        _ => return Err(said(s, &path, &e)),
                     },
                     Err(e) => return Err(said(s, &path, &e)),
                 },
@@ -524,6 +523,10 @@ fn edit(s: &Session, path: &str, any: bool, clients: bool) -> Result<(), String>
     let logical = reached(s, path, any, clients)?;
     let Some(runtime) = memory_folder() else { return Err(s.say("store-edit-elsewhere", &[])) };
     let store = open(s)?;
+    // A log of lines grows while it is edited: refused before the editor opens, not after.
+    if store.stat(&logical).map_err(|e| said(s, path, &e))?.is_some_and(|entry| entry.kind == sealed::Kind::Lines) {
+        return Err(said(s, path, &Error::Refused(format!("{path}: a log of lines grows while it is edited"))));
+    }
     let (bytes, generation) = match store.read(&logical) {
         Ok(Some(opened)) if opened.from == sealed::Source::Current || opened.from == sealed::Source::Twin => (opened.bytes, Some(opened.generation)),
         // An earlier version is never edited as the file: put it back first.
@@ -595,11 +598,8 @@ fn unseal(s: &Session, to: &Path, any: bool, clients: bool) -> Result<(), String
                     left += 1;
                     continue;
                 }
-                let bytes = match entry.kind {
-                    sealed::Kind::File => store.read(&entry.path).map_err(|e| said(s, entry.path.as_str(), &e))?.map(|o| o.bytes),
-                    sealed::Kind::Lines => store.read_lines(&entry.path).map_err(|e| said(s, entry.path.as_str(), &e))?.map(|l| l.lines.into_iter().map(|(_, l)| l + "\n").collect::<String>().into_bytes()),
-                };
-                let Some(bytes) = bytes else { continue };
+                // A log of lines reads as its text, every line of it.
+                let Some(bytes) = store.read(&entry.path).map_err(|e| said(s, entry.path.as_str(), &e))?.map(|o| o.bytes) else { continue };
                 let target = entry.path.as_str().split('/').fold(to.to_path_buf(), |path, part| path.join(part));
                 if let Some(parent) = target.parent() {
                     crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;

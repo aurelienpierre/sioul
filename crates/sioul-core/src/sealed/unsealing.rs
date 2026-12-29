@@ -28,7 +28,7 @@
 //! processes before and after, and its own.
 
 use super::disk::{self, Step, crash};
-use super::{Error, Folders, Kind, LogicalPath, ProfileLock, Root, Store};
+use super::{Error, Folders, LogicalPath, ProfileLock, Root, Store};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -103,7 +103,8 @@ impl Store {
             let _lock = ProfileLock::exclusive(&folders)?;
             roll_back(&folders)?;
         }
-        let mut staged_at: BTreeMap<LogicalPath, u64> = BTreeMap::new();
+        // Each file's generation and size as it was copied: a file of lines grows without changing its generation.
+        let mut staged_at: BTreeMap<LogicalPath, (u64, u64)> = BTreeMap::new();
         let mut damaged = Vec::new();
         let result = (|| -> Result<usize, Error> {
             // First every file staged without the profile's lock: the window goes on meanwhile
@@ -120,7 +121,7 @@ impl Store {
             let now = self.every_file()?;
             let present: std::collections::BTreeSet<&LogicalPath> = now.iter().map(|e| &e.path).collect();
             for entry in &now {
-                if staged_at.get(&entry.path) != Some(&entry.generation) {
+                if staged_at.get(&entry.path) != Some(&(entry.generation, entry.size)) {
                     self.stage_one(&folders, entry, &mut staged_at, &mut damaged)?;
                 }
             }
@@ -174,17 +175,15 @@ impl Store {
         Ok(all)
     }
 
-    /// One file written in clear beside, its generation noted; one that does not open noted as damaged.
-    fn stage_one(&self, folders: &Folders, entry: &super::Entry, staged_at: &mut BTreeMap<LogicalPath, u64>, damaged: &mut Vec<String>) -> Result<(), Error> {
-        let bytes = match entry.kind {
-            Kind::File => self.read(&entry.path).map(|o| o.map(|o| o.bytes)),
-            Kind::Lines => self.read_lines(&entry.path).map(|l| l.map(|l| l.lines.into_iter().map(|(_, line)| line + "\n").collect::<String>().into_bytes())),
-        };
-        match bytes {
+    /// One file written in clear beside, its generation and size as listed before it was read noted (one written to since is staged again); one that does not open noted as damaged.
+    fn stage_one(&self, folders: &Folders, entry: &super::Entry, staged_at: &mut BTreeMap<LogicalPath, (u64, u64)>, damaged: &mut Vec<String>) -> Result<(), Error> {
+        // A file of lines reads as its text, or is damaged: written without the
+        // line that does not open, a log would read as one that line was taken out of.
+        match self.read(&entry.path).map(|o| o.map(|o| o.bytes)) {
             Ok(Some(bytes)) => {
                 let target = staged_place(folders, &entry.path).ok_or_else(|| Error::Io(format!("{}: no folder for it", entry.path)))?;
                 disk::place(&target, |out| out.write_all(&bytes)).map_err(io)?;
-                staged_at.insert(entry.path.clone(), entry.generation);
+                staged_at.insert(entry.path.clone(), (entry.generation, entry.size));
             }
             Ok(None) => {}
             Err(_) => damaged.push(entry.path.to_string()),
@@ -375,6 +374,44 @@ mod tests {
         assert_eq!(told.lock().unwrap().last().copied(), Some((count, count)), "the progress told to the end");
         in_clear(&folders);
         assert_eq!(finish_unsealing(&folders).unwrap(), Unsealing::None, "nothing left to do");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// A line added to a log while the files are copied (the window goes on meanwhile) is in clear
+    /// at the end with the others: a file of lines keeps its generation as it grows, its size says it.
+    #[test]
+    fn a_line_added_while_the_files_are_copied_goes_back_in_clear_too() {
+        let (base, folders) = made("grown");
+        let other = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        let log = LogicalPath::new("state/calls/log.jsonl").unwrap();
+        let once = std::cell::Cell::new(false);
+        // After the last file's copy, before the lock is taken for the second look.
+        let progress = |done: usize, of: usize| {
+            if done == of && !once.replace(true) {
+                other.append_line(&log, "{\"at\":3}", How::default()).unwrap();
+            }
+        };
+        store.unseal_in_place(&progress, &|| {}).unwrap();
+        assert!(once.get());
+        assert_eq!(plain(&folders, "state/calls/log.jsonl").as_deref(), Some("{\"at\":1}\n{\"at\":2}\n{\"at\":3}\n"));
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// A log with a line that does not open stops it all: written without that line, it would read
+    /// as one the line was taken out of, on every device once it is shared.
+    #[test]
+    fn a_log_with_a_damaged_line_is_never_put_back_shortened() {
+        let (base, folders) = made("damaged-line");
+        let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        let log = LogicalPath::new("state/calls/log.jsonl").unwrap();
+        let place = store.blob_place(&log, super::super::format::Role::Lines, 1, 0);
+        let mut lines: Vec<String> = std::fs::read_to_string(&place).unwrap().lines().map(str::to_string).collect();
+        lines[2] = format!("1 {}", "A".repeat(60));
+        std::fs::write(&place, lines.join("\n") + "\n").unwrap();
+        let refused = store.unseal_in_place(&|_, _| {}, &|| {}).unwrap_err();
+        assert!(matches!(&refused, Error::Io(why) if why.contains("log.jsonl")), "{refused:?}");
+        still_sealed(&folders);
         let _ = std::fs::remove_dir_all(base);
     }
 

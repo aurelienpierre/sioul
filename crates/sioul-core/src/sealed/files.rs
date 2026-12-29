@@ -45,7 +45,7 @@
 //! removed. A file opened for writing (`File`) is held in memory and sealed
 //! at `flush`, `sync_all`, `sync_data` and when it is dropped.
 
-use super::{Error, Expect, Folders, How, LogicalPath, Root, Store};
+use super::{Error, Expect, Folders, How, Kind, LogicalPath, Root, Store};
 /// Many reads for one result, each folder's list asked of the disk once (`pass.rs`).
 pub use super::pass::Pass;
 use super::pass::Via;
@@ -713,7 +713,9 @@ pub fn read_with(store: &Arc<Store>, path: &Path) -> io::Result<Vec<u8>> {
 }
 
 /// The whole file and what `metadata` says of the very content read (one
-/// generation in a store, never the bytes of one and the stamp of the next).
+/// generation in a store, never the bytes of one and the stamp of the next;
+/// a file of lines, which grows without changing its generation, its size
+/// too: never the lines read and the stamp of a line more).
 pub fn read_with_metadata<P: AsRef<Path>>(path: P) -> io::Result<(Vec<u8>, Metadata)> {
     let path = path.as_ref();
     match route(path) {
@@ -722,7 +724,7 @@ pub fn read_with_metadata<P: AsRef<Path>>(path: P) -> io::Result<(Vec<u8>, Metad
             for _ in 0..8 {
                 let Some(opened) = store.read(&logical).map_err(io_error)? else { return Err(not_found(path)) };
                 let entry = store.stat(&logical).map_err(io_error)?.ok_or_else(|| not_found(path))?;
-                if entry.generation == opened.generation {
+                if entry.generation == opened.generation && (entry.kind == Kind::File || entry.size == opened.bytes.len() as u64) {
                     return Ok((opened.bytes, Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })));
                 }
             }
@@ -1104,20 +1106,14 @@ pub fn read_lines(path: &Path) -> io::Result<Option<LinesRead>> {
         },
         Route::Sealed(store, logical) => {
             let store = settle_then(&store, &logical);
-            // Twice at most: a file written whole may become one of lines between the two reads.
-            let mut tries = 0;
-            loop {
-                match store.read_lines(&logical) {
-                    Ok(None) => return Ok(None),
-                    Ok(Some(read)) => return Ok(Some(LinesRead { lines: read.lines.into_iter().map(|(_, line)| line).collect(), damaged: !read.damaged.is_empty() })),
-                    Err(Error::Refused(_)) => match store.read(&logical) {
-                        Ok(None) => return Ok(None),
-                        Ok(Some(opened)) => return super::store::split_whole_lines(&opened.bytes).map(|lines| Some(LinesRead { lines, damaged: false })).map_err(io_error),
-                        Err(Error::Refused(_)) if tries < 2 => tries += 1,
-                        Err(e) => return Err(io_error(e)),
-                    },
-                    Err(e) => return Err(io_error(e)),
-                }
+            match store.read_lines(&logical) {
+                Ok(read) => Ok(read.map(|read| LinesRead { lines: read.lines.into_iter().map(|(_, line)| line).collect(), damaged: !read.damaged.is_empty() })),
+                // Written whole; one that becomes a file of lines meanwhile reads as its text, split the same.
+                Err(Error::Refused(_)) => match store.read(&logical).map_err(io_error)? {
+                    Some(opened) => super::store::split_whole_lines(&opened.bytes).map(|lines| Some(LinesRead { lines, damaged: false })).map_err(io_error),
+                    None => Ok(None),
+                },
+                Err(e) => Err(io_error(e)),
             }
         }
         Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
@@ -2267,6 +2263,17 @@ fn write_held(held: &mut Held, buf: &[u8]) -> io::Result<usize> {
         // the writer's.
         let mut how = how_for(&held.path);
         how.only_here = held.only_here;
+        // A file of lines, given whole lines: they are appended as lines, never the file sealed whole again.
+        if let Some(text) = buf.strip_suffix(b"\n").and_then(|text| std::str::from_utf8(text).ok())
+            && held.store.stat(&held.path).map_err(io_error)?.is_some_and(|entry| entry.kind == Kind::Lines)
+        {
+            held.store.append_lines(&held.path, &text.split('\n').collect::<Vec<_>>(), how).map_err(io_error)?;
+            let content = held.content.get_mut();
+            content.extend_from_slice(buf);
+            let end = content.len() as u64;
+            held.content.set_position(end);
+            return Ok(buf.len());
+        }
         let added = buf.to_vec();
         let written = held
             .store
@@ -2471,7 +2478,8 @@ impl Probe for std::fs::FileType {
 /// Every file of `store` written in clear under `to`, at its logical path
 /// (`config/config.toml` as `<to>/config/config.toml`): the layout Sioul
 /// has always used, each file in its standard format (TOML, iCalendar,
-/// vCard, Maildir, JSON). A file that only grows is written as its lines.
+/// vCard, Maildir, JSON). A file of lines is written as its lines; one with a
+/// line that does not open is written with the others and said damaged too.
 /// `keep` says which logical paths go (the command line leaves clients'
 /// files out unless asked). Returns how many files were written, and the
 /// paths that could not be read (damaged), which are said and skipped.
@@ -2509,8 +2517,15 @@ pub fn export_told(store: &Store, to: &Path, keep: &dyn Fn(&LogicalPath) -> bool
         }
         let target: PathBuf = std::iter::once(to.to_path_buf()).chain(entry.path.as_str().split('/').map(PathBuf::from)).collect();
         let bytes = match entry.kind {
-            super::Kind::File => store.read(&entry.path).map(|o| o.map(|o| o.bytes)),
-            super::Kind::Lines => store.read_lines(&entry.path).map(|l| l.map(|l| l.lines.into_iter().map(|(_, line)| line + "\n").collect::<String>().into_bytes())),
+            Kind::File => store.read(&entry.path).map(|o| o.map(|o| o.bytes)),
+            Kind::Lines => store.read_lines(&entry.path).map(|l| {
+                l.map(|l| {
+                    if !l.damaged.is_empty() {
+                        damaged.push(entry.path.to_string());
+                    }
+                    l.lines.into_iter().map(|(_, line)| line + "\n").collect::<String>().into_bytes()
+                })
+            }),
         };
         match bytes {
             Ok(Some(bytes)) => {

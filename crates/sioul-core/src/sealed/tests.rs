@@ -512,9 +512,8 @@ fn a_file_that_only_grows_with_a_damaged_line() {
     assert_eq!(again(&base).append_line(&path, "{\"n\":6}", How::default()).unwrap(), 6);
     let read = again(&base).read_lines(&path).unwrap().unwrap();
     assert_eq!(read.lines.last().unwrap().1, "{\"n\":6}");
-    // Never read or written whole.
-    assert!(matches!(store.read(&path), Err(Error::Refused(_))));
-    assert!(matches!(store.write(&path, b"whole", How::default()), Err(Error::Refused(_))));
+    // Read whole, it is its text or nothing: never the text without the damaged line.
+    assert!(matches!(store.read(&path), Err(Error::Damaged { .. })));
     let rewritten = store.rewrite_lines(&path, &["{\"n\":5}".to_string(), "{\"n\":6}".to_string()], How::default()).unwrap();
     assert_eq!(rewritten.generation, 2);
     assert_eq!(store.read_lines(&path).unwrap().unwrap().lines.len(), 2);
@@ -1195,4 +1194,244 @@ fn the_folders_below_one_are_found_without_looking_at_every_folder() {
     let looked = super::store::FOLDERS_LOOKED.with(std::cell::Cell::get);
     assert!(looked <= 400, "{looked} folders looked at for 400 calls of one folder each: every folder of the root at each call");
     let _ = std::fs::remove_dir_all(&base);
+}
+
+// Files of lines read and written as their text (the logs that travel between devices).
+
+const LOG: &str = "state/calls/log/phone-a.jsonl";
+
+/// A log of three lines, appended one by one.
+fn three_lines(name: &str) -> (PathBuf, Store) {
+    let (base, store) = made(name);
+    for line in ["{\"at\":1}", "{\"at\":2,\"who\":\"é\"}", "{\"at\":3}"] {
+        store.append_line(&p(LOG), line, How::default()).unwrap();
+    }
+    (base, store)
+}
+
+const THREE: &str = "{\"at\":1}\n{\"at\":2,\"who\":\"é\"}\n{\"at\":3}\n";
+
+/// Line `n` of a file of lines (its first copy) made one that does not open: one character of it changed.
+fn flip(store: &Store, path: &str, generation: u64, n: usize) {
+    let place = store.blob_place(&p(path), format::Role::Lines, generation, 0);
+    let mut lines: Vec<String> = std::fs::read_to_string(&place).unwrap().lines().map(str::to_string).collect();
+    let mut chars: Vec<char> = lines[n + 1].chars().collect();
+    let middle = chars.len() / 2;
+    chars[middle] = if chars[middle] == 'A' { 'B' } else { 'A' };
+    lines[n + 1] = chars.into_iter().collect();
+    std::fs::write(&place, lines.join("\n") + "\n").unwrap();
+}
+
+#[test]
+fn a_file_of_lines_reads_as_its_text() {
+    let (base, store) = three_lines("lines-text");
+    let path = p(LOG);
+    let opened = store.read(&path).unwrap().unwrap();
+    assert_eq!((opened.bytes.as_slice(), opened.generation, opened.from), (THREE.as_bytes(), 1, Source::Current));
+    assert_eq!(text(&again(&base), LOG).as_deref(), Some(THREE), "by another process");
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, THREE.len() as u64, "its size is its text's, to the byte");
+    assert_eq!(store.read_head(&path, 12).unwrap().unwrap(), &THREE.as_bytes()[..12]);
+    assert_eq!(store.read_head(&path, 4096).unwrap().unwrap(), THREE.as_bytes());
+    for (from, len) in [(0, 9), (9, 1_000), (3, 4), (THREE.len() as u64, 5), (1_000, 5)] {
+        let expected: Vec<u8> = THREE.bytes().skip(from as usize).take(len as usize).collect();
+        assert_eq!(store.read_range(&path, from, len).unwrap().unwrap(), expected, "{from} and {len} more");
+    }
+    let mut out = Vec::new();
+    assert_eq!(store.read_into(&path, &mut out).unwrap(), Some(THREE.len() as u64));
+    assert_eq!(out, THREE.as_bytes());
+    assert_eq!(store.read_version(&path, 1).unwrap().bytes, THREE.as_bytes());
+    // With no line at all: an empty text, there.
+    store.rewrite_lines(&path, &[], How::default()).unwrap();
+    assert_eq!(text(&store, LOG).as_deref(), Some(""));
+    assert_eq!(store.stat(&path).unwrap().unwrap().size, 0);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_whole_file_turned_into_lines_reads_as_the_same_lines() {
+    for (n, whole) in ["one\n\nwith a return\r\nlast without its end", "one\ntwo\n", "\n\n", "", "alone", "  spaces kept \n\ttab\n"].into_iter().enumerate() {
+        let (base, store) = made(&format!("lines-same-{n}"));
+        store.write(&p(LOG), whole.as_bytes(), How::default()).unwrap();
+        let before = text(&store, LOG).unwrap();
+        // Turned by a line added.
+        store.append_line(&p(LOG), "added", How::default()).unwrap();
+        assert_eq!(store.stat(&p(LOG)).unwrap().unwrap().kind, Kind::Lines);
+        let after = text(&again(&base), LOG).unwrap();
+        let mut expected: Vec<&str> = before.lines().collect();
+        expected.push("added");
+        assert_eq!(after.lines().collect::<Vec<_>>(), expected, "case {n}: the lines a reader finds are those it found");
+        // Turned again by a text written whole over it: the same text, its last line given its end.
+        store.write(&p(LOG), whole.as_bytes(), How::default()).unwrap();
+        assert_eq!(store.stat(&p(LOG)).unwrap().unwrap().kind, Kind::Lines);
+        let after = text(&store, LOG).unwrap();
+        assert_eq!(after.lines().collect::<Vec<_>>(), whole.lines().collect::<Vec<_>>(), "case {n}");
+        assert_eq!(after.len() as u64, store.stat(&p(LOG)).unwrap().unwrap().size, "case {n}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn a_file_of_lines_with_a_line_that_does_not_open_does_not_read() {
+    // A line in the middle that does not open, one that is gone, the last one cut at its line's end.
+    for damage in ["flipped", "gone", "cut"] {
+        let (base, store) = three_lines(&format!("lines-broken-{damage}"));
+        let path = p(LOG);
+        let place = store.blob_place(&path, format::Role::Lines, 1, 0);
+        match damage {
+            "flipped" => flip(&store, LOG, 1, 2),
+            _ => {
+                let mut lines: Vec<String> = std::fs::read_to_string(&place).unwrap().lines().map(str::to_string).collect();
+                lines.remove(if damage == "gone" { 3 } else { 4 });
+                std::fs::write(&place, lines.join("\n") + "\n").unwrap();
+            }
+        }
+        for store in [&store, &again(&base)] {
+            let damaged = |e: Error| matches!(e, Error::Damaged { .. });
+            assert!(damaged(store.read(&path).unwrap_err()), "{damage}: read");
+            assert!(damaged(store.read_text(&path).unwrap_err()), "{damage}: read_text");
+            assert!(damaged(store.read_head(&path, 5).unwrap_err()), "{damage}: read_head, even of what is before the damage");
+            assert!(damaged(store.read_range(&path, 0, 5).unwrap_err()), "{damage}: read_range");
+            let mut out = Vec::new();
+            assert!(damaged(store.read_into(&path, &mut out).unwrap_err()), "{damage}: read_into");
+            assert!(out.is_empty(), "{damage}: nothing given of it");
+            assert!(damaged(store.read_version(&path, 1).unwrap_err()), "{damage}: read_version");
+            // Never changed from a text with a line less.
+            let changed = store.update(&path, How::default(), &mut |old| Ok(old.map(<[u8]>::to_vec)));
+            assert!(damaged(changed.unwrap_err()), "{damage}: update");
+            // The lines that open, and which do not: for who shows them, said as such.
+            assert_eq!(store.read_lines(&path).unwrap().unwrap().damaged, [if damage == "cut" { 3 } else { 2 }], "{damage}");
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn a_whole_write_over_a_file_of_lines_rewrites_its_lines() {
+    let new = "{\"at\":2}\n{\"at\":3}\n{\"at\":4}\n";
+    for step in [None, Some(Step::BeforeFlush), Some(Step::BeforeRename), Some(Step::AfterRename), Some(Step::BeforeJournal), Some(Step::AfterJournal)] {
+        for way in ["write", "write_from", "update", "rename here", "rename there"] {
+            let (base, store) = three_lines(&format!("lines-whole-{way}-{step:?}"));
+            let path = p(LOG);
+            let beside = p(if way == "rename here" { "state/calls/log/.new" } else { "state/other/.new" });
+            if way.starts_with("rename") {
+                store.write(&beside, new.as_bytes(), How::default()).unwrap();
+            }
+            if let Some(step) = step {
+                CRASH.with(|c| c.set(Some((step, 0))));
+            }
+            let done = match way {
+                "write" => store.write(&path, new.as_bytes(), How::default()).map(|w| w.generation),
+                "write_from" => store.write_from(&path, &mut new.as_bytes(), How::default()).map(|w| w.generation),
+                "update" => store.update(&path, How::default(), &mut |old| {
+                    assert_eq!(old, Some(THREE.as_bytes()), "given its text");
+                    Ok(Some(new.as_bytes().to_vec()))
+                }).map(|w| w.unwrap().generation),
+                _ => store.rename(&beside, &path, Expect::Any).map(|w| w.generation),
+            };
+            CRASH.with(|c| c.set(None));
+            assert_eq!(done.is_ok(), step.is_none(), "{way} {step:?}: {done:?}");
+            drop(store);
+            let store = again(&base);
+            let now = text(&store, LOG).unwrap();
+            let expected = if matches!(step, None | Some(Step::AfterJournal)) { new } else { THREE };
+            assert_eq!(now, expected, "{way} {step:?}: the old lines or the new, whole");
+            let entry = store.stat(&path).unwrap().unwrap();
+            assert_eq!((entry.kind, entry.size, entry.versions), (Kind::Lines, expected.len() as u64, 0), "{way} {step:?}: still a file of lines");
+            if step.is_none() {
+                assert!(!store.blob_place(&path, format::Role::Lines, 1, 0).exists(), "{way}: the old lines taken out");
+                assert!(!way.starts_with("rename") || store.read(&beside).unwrap().is_none(), "{way}: under one name");
+            } else if way.starts_with("rename") {
+                assert_eq!(text(&store, beside.as_str()).as_deref(), Some(new), "{way} {step:?}: never in neither");
+            }
+            // A collection, then a line added: whole still, and one line more.
+            store.collect().unwrap();
+            let collected = text(&store, LOG).unwrap();
+            assert!(collected == THREE || collected == new, "{way} {step:?}: {collected}");
+            store.append_line(&path, "{\"at\":9}", How::default()).unwrap();
+            assert_eq!(text(&store, LOG).unwrap(), format!("{collected}{{\"at\":9}}\n"), "{way} {step:?}");
+            assert_eq!(store.check(false).unwrap().folders.iter().map(|f| f.lost_lines).sum::<usize>(), 0);
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+    let (base, store) = three_lines("lines-whole-refused");
+    let path = p(LOG);
+    assert!(matches!(store.write(&path, b"\xff\xfe\n", How::default()), Err(Error::Refused(_))), "bytes that are no text");
+    // Its generation never says that no line came since: a write over one is refused.
+    assert!(matches!(store.write(&path, b"mine\n", How::over(1)), Err(Error::Refused(_))));
+    assert!(matches!(store.rename(&path, &p("state/calls/log/other.jsonl"), Expect::Any), Err(Error::Refused(_))), "never renamed itself");
+    assert_eq!(text(&store, LOG).as_deref(), Some(THREE));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn two_stores_on_one_folder_append_in_turn() {
+    let (base, first) = made("lines-two");
+    let second = again(&base);
+    let path = p(LOG);
+    let mut expected = String::new();
+    for n in 0..20 {
+        let store = if n % 3 == 0 { &second } else { &first };
+        let lines = [format!("line {n}"), format!("beside {n}")];
+        store.append_lines(&path, &[&lines[0], &lines[1]], How::default()).unwrap();
+        expected.push_str(&format!("{}\n{}\n", lines[0], lines[1]));
+        assert_eq!(text(&first, LOG).unwrap(), expected, "after {n}, by the first");
+        assert_eq!(text(&second, LOG).unwrap(), expected, "after {n}, by the second");
+        assert_eq!(first.stat(&path).unwrap().unwrap().size, expected.len() as u64);
+    }
+    // At once: every line of both, each whole, in each one's order.
+    std::thread::scope(|scope| {
+        for (store, name) in [(&first, "a"), (&second, "b")] {
+            crate::thread_names::spawn_scoped(scope, "appending", move || {
+                for n in 0..100 {
+                    store.append_line(&p(LOG), &format!("{name} {n}"), How::default()).unwrap();
+                }
+            });
+        }
+    });
+    let all = text(&again(&base), LOG).unwrap();
+    for name in ["a ", "b "] {
+        let mine: Vec<&str> = all.lines().filter(|l| l.starts_with(name)).collect();
+        assert_eq!(mine, (0..100).map(|n| format!("{name}{n}")).collect::<Vec<_>>());
+    }
+    assert_eq!(all.lines().count(), 240, "none lost, none twice");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_file_of_lines_keeps_no_text_in_the_store_s_memory() {
+    let (base, store) = three_lines("lines-memory");
+    let held = store.contents_held();
+    assert_eq!(text(&store, LOG).as_deref(), Some(THREE));
+    assert_eq!(store.contents_held(), held, "read: nothing kept");
+    store.append_line(&p(LOG), "more", How::default()).unwrap();
+    assert_eq!(store.stat(&p(LOG)).unwrap().unwrap().generation, 1, "the same generation");
+    assert_eq!(text(&store, LOG).unwrap(), format!("{THREE}more\n"), "the second read has the new line");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Lines written whose record was cut count, and are counted again by the
+/// next read or the next append: the file's size is its text's again, so
+/// that who compares the two never takes the log for one still being written.
+#[test]
+fn lines_their_record_missed_are_counted_again() {
+    for read_first in [true, false] {
+        let (base, store) = three_lines(&format!("lines-counted-{read_first}"));
+        let path = p(LOG);
+        CRASH.with(|c| c.set(Some((Step::BeforeJournal, 0))));
+        assert!(store.append_lines(&path, &["four", "five"], How::default()).is_err());
+        CRASH.with(|c| c.set(None));
+        drop(store);
+        let store = again(&base);
+        assert_eq!(store.stat(&path).unwrap().unwrap().size, THREE.len() as u64, "its record says three lines");
+        let mut expected = format!("{THREE}four\nfive\n");
+        if read_first {
+            assert_eq!(text(&store, LOG).unwrap(), expected, "every line that opens");
+            assert_eq!(store.stat(&path).unwrap().unwrap().size, expected.len() as u64, "counted by the read");
+        }
+        store.append_line(&path, "six", How::default()).unwrap();
+        expected.push_str("six\n");
+        assert_eq!(store.stat(&path).unwrap().unwrap().size, expected.len() as u64, "read first {read_first}: counted by the append");
+        assert_eq!(text(&again(&base), LOG).unwrap(), expected);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

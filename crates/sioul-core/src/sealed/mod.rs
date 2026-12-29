@@ -352,8 +352,8 @@ pub struct Entry {
     pub path: LogicalPath,
     pub generation: u64,
     /// Its size before sealing; for a file that only grows, the bytes of its
-    /// lines, a line end each, so that its stamp moves at each append (0 in
-    /// a record made before they were counted, which counts on from there).
+    /// lines, a line end each: the length of its text, to the byte, so that
+    /// its stamp moves at each append.
     pub size: u64,
     pub sealed_size: u64,
     pub written_ms: i64,
@@ -430,7 +430,8 @@ pub enum Error {
     NoRoom,
     /// The store would be in a folder a sync app carries.
     Synced(PathBuf),
-    /// A hostile or malformed path, a file that only grows written whole, a newer format.
+    /// A hostile or malformed path, bytes that are no text written over a file
+    /// of lines, one renamed or written over a generation of it, a newer format.
     Refused(String),
     /// The caller's change (`update`) said no.
     Change(String),

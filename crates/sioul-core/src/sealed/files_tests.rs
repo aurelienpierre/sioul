@@ -826,3 +826,144 @@ fn a_line_that_does_not_open_is_said_damaged() {
         let _ = std::fs::remove_dir_all(&base);
     }
 }
+
+// Files of lines through the calls every other file is read and written with.
+
+/// A sealed log of two lines, appended.
+fn sealed_log(name: &str) -> (PathBuf, PathBuf, Arc<Store>, files::Mounted) {
+    let base = scratch(name);
+    let (store, mounted) = mounted(&base);
+    let path = base.join("state/calls/log/phone-a.jsonl");
+    files::append_lines(&path, &["{\"at\":1}", "{\"at\":2}"]).unwrap();
+    (base, path, store, mounted)
+}
+
+fn log_entry(store: &Store) -> Entry {
+    store.stat(&LogicalPath::new("state/calls/log/phone-a.jsonl").unwrap()).unwrap().unwrap()
+}
+
+const TWO: &str = "{\"at\":1}\n{\"at\":2}\n";
+
+/// Every reader of a log goes on reading it as the text it was, with the
+/// calls it always used: what they say of its size and time is that text's.
+#[test]
+fn a_file_of_lines_reads_as_its_text_through_every_call() {
+    let (base, path, store, _mounted) = sealed_log("log-reads");
+    assert_eq!(files::read_to_string(&path).unwrap(), TWO);
+    assert_eq!(files::read(&path).unwrap(), TWO.as_bytes());
+    assert_eq!(files::Pass::new().read_to_string(&path).unwrap(), TWO);
+    assert_eq!(files::metadata(&path).unwrap().len(), TWO.len() as u64);
+    let (bytes, meta) = files::read_with_metadata(&path).unwrap();
+    assert_eq!((bytes.as_slice(), meta.len()), (TWO.as_bytes(), TWO.len() as u64));
+    let (bytes, meta) = crate::filelock::read_whole_with(&path).unwrap();
+    assert_eq!((bytes.len() as u64, bytes.as_slice()), (meta.len(), TWO.as_bytes()));
+    assert_eq!(files::read_head(&path, 9).unwrap(), b"{\"at\":1}\n"[..9].to_vec());
+    assert_eq!(files::read_range(&path, 9, 100).unwrap(), b"{\"at\":2}\n");
+    assert_eq!(files::read_with(&store, &path).unwrap(), TWO.as_bytes());
+    let mut text = String::new();
+    File::open(&path).unwrap().read_to_string(&mut text).unwrap();
+    assert_eq!(text, TWO);
+    let copy = base.join("state/kept/phone-a");
+    files::copy(&path, &copy).unwrap();
+    assert_eq!(files::read_to_string(&copy).unwrap(), TWO, "copied: another file, written whole");
+    let listed: Vec<u64> = files::read_dir(path.parent().unwrap()).unwrap().map(|e| e.unwrap().metadata().unwrap().len()).collect();
+    assert_eq!(listed, [TWO.len() as u64]);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Whatever call writes a log whole, it stays a file of lines, its text what was written.
+#[test]
+fn a_log_written_whole_through_any_call_stays_a_file_of_lines() {
+    let new = "{\"at\":2}\n{\"at\":3}\n";
+    type Way = (&'static str, fn(&Path, &str));
+    let ways: [Way; 6] = [
+        ("write", |path, text| files::write(path, text).unwrap()),
+        ("write_whole", |path, text| files::write_whole(path, &path.with_extension("new"), text).unwrap()),
+        ("a handle made anew", |path, text| File::create(path).unwrap().write_all(text.as_bytes()).unwrap()),
+        ("a handle, in pieces", |path, text| {
+            let mut file = File::create(path).unwrap();
+            for piece in text.as_bytes().chunks(4) {
+                file.write_all(piece).unwrap();
+            }
+            file.sync_all().unwrap();
+        }),
+        ("a rename over it", |path, text| {
+            let beside = path.with_file_name(".beside");
+            files::write(&beside, text).unwrap();
+            files::rename(&beside, path).unwrap();
+            assert!(!files::exists(&beside));
+        }),
+        ("a copy over it", |path, text| {
+            let from = path.parent().unwrap().parent().unwrap().join("from");
+            files::write(&from, text).unwrap();
+            files::copy(&from, path).unwrap();
+        }),
+    ];
+    for (n, (way, write)) in ways.into_iter().enumerate() {
+        let (base, path, store, _mounted) = sealed_log(&format!("log-writes-{n}"));
+        write(&path, new);
+        assert_eq!(files::read_to_string(&path).unwrap(), new, "{way}");
+        let entry = log_entry(&store);
+        assert_eq!((entry.kind, entry.size, entry.versions), (Kind::Lines, new.len() as u64, 0), "{way}");
+        files::append_lines(&path, &["{\"at\":4}"]).unwrap();
+        assert_eq!(files::read_to_string(&path).unwrap(), format!("{new}{{\"at\":4}}\n"), "{way}: appended to after");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+/// A handle opened to append on a file of lines adds lines, its generation
+/// the same: nothing sealed whole again. What does not end a line is taken
+/// all the same, as a line of its own.
+#[test]
+fn a_handle_opened_to_append_on_a_file_of_lines_appends_a_line() {
+    let (base, path, store, _mounted) = sealed_log("log-append");
+    let before = log_entry(&store);
+    let blob = store.blob_place(&before.path, format::Role::Lines, before.generation, 0);
+    let on_disk = std::fs::read(&blob).unwrap();
+    let mut file = OpenOptions::new().create(true).append(true).open(&path).unwrap();
+    file.write_all(b"{\"at\":3}\n{\"at\":4}\n").unwrap();
+    file.write_all(b"{\"at\":5}\n").unwrap();
+    drop(file);
+    let after = log_entry(&store);
+    assert_eq!((after.kind, after.generation), (Kind::Lines, before.generation), "the same file, grown");
+    assert!(std::fs::read(&blob).unwrap().starts_with(&on_disk), "added at its end on the disk");
+    assert_eq!(files::read_to_string(&path).unwrap(), format!("{TWO}{{\"at\":3}}\n{{\"at\":4}}\n{{\"at\":5}}\n"));
+    crate::calls::append_private(&path, "{\"at\":6}\n").unwrap();
+    assert_eq!(log_entry(&store).generation, before.generation, "a writer that knows nothing of lines too");
+    assert_eq!(files::read_to_string(&path).unwrap().lines().count(), 6);
+    let mut file = OpenOptions::new().append(true).open(&path).unwrap();
+    file.write_all(b"no end").unwrap();
+    drop(file);
+    assert!(files::read_to_string(&path).unwrap().ends_with("{\"at\":6}\nno end\n"));
+    assert_eq!(log_entry(&store).kind, Kind::Lines);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A log with a line that does not open reads by no call that gives its
+/// text, and no handle appends to a text it could not read; its lines that
+/// open are given by `read_lines` alone, which says it.
+#[test]
+fn a_damaged_log_reads_by_no_call_that_gives_its_text() {
+    let (base, path, store, _mounted) = sealed_log("log-damaged");
+    let blob = store.blob_place(&log_entry(&store).path, format::Role::Lines, 1, 0);
+    let mut lines: Vec<String> = std::fs::read_to_string(&blob).unwrap().lines().map(str::to_string).collect();
+    lines[2] = format!("1 {}", "A".repeat(60));
+    std::fs::write(&blob, lines.join("\n") + "\n").unwrap();
+    let refused = |e: std::io::Error| assert_eq!(e.kind(), std::io::ErrorKind::InvalidData, "{e}");
+    refused(files::read(&path).unwrap_err());
+    refused(files::read_to_string(&path).unwrap_err());
+    refused(files::read_with_metadata(&path).unwrap_err());
+    refused(files::read_head(&path, 4).unwrap_err());
+    refused(files::read_range(&path, 0, 4).unwrap_err());
+    refused(File::open(&path).unwrap_err());
+    refused(OpenOptions::new().append(true).open(&path).unwrap_err());
+    refused(files::copy(&path, base.join("state/kept/phone-a")).unwrap_err());
+    let read = files::read_lines(&path).unwrap().unwrap();
+    assert_eq!((read.lines, read.damaged), (vec!["{\"at\":2}".to_string()], true));
+    // Exported, it is said, its other lines written.
+    let to = base.join("exported");
+    let (written, damaged) = files::export(&store, &to, &|_| true).unwrap();
+    assert_eq!((written, damaged), (1, vec!["state/calls/log/phone-a.jsonl".to_string()]));
+    assert_eq!(std::fs::read_to_string(to.join("state/calls/log/phone-a.jsonl")).unwrap(), "{\"at\":2}\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
