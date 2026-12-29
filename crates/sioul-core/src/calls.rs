@@ -1426,7 +1426,12 @@ impl Held {
 
 /// The calls of one file, oldest first; a line that does not read (half written) is passed over.
 pub fn read_held(path: &Path) -> Vec<Held> {
-    held_of(&crate::files::read_to_string(path).unwrap_or_default().lines().map(str::to_string).collect::<Vec<_>>())
+    held_in(&log_text(path).unwrap_or_default())
+}
+
+/// The calls screened of a log's text (`read_held`).
+fn held_in(text: &str) -> Vec<Held> {
+    held_of(&text.lines().map(str::to_string).collect::<Vec<_>>())
 }
 
 /// The calls screened of Java's lines (`read_held`), wherever they were read.
@@ -1439,7 +1444,31 @@ pub fn held_of(lines: &[String]) -> Vec<Held> {
 /// Every line of a file of JSON lines that reads; a line cut by a crash, or
 /// written by a later Sioul in a shape this one does not know, is passed over.
 pub(crate) fn read_lines<T: serde::de::DeserializeOwned>(path: &Path) -> Vec<T> {
-    crate::files::read_to_string(path).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).filter_map(|l| serde_json::from_str(l).ok()).collect()
+    lines_in(&log_text(path).unwrap_or_default())
+}
+
+/// Every line of a log's text that reads (`read_lines`).
+pub(crate) fn lines_in<T: serde::de::DeserializeOwned>(text: &str) -> Vec<T> {
+    text.lines().filter(|l| !l.trim().is_empty()).filter_map(|l| serde_json::from_str(l).ok()).collect()
+}
+
+/// A log's text, for who shows its lines or compares what comes with them;
+/// "" when there is no log yet. A sealed log with a line that does not open
+/// gives none of its text to the calls that read a file (the sharing's: a
+/// line not there would be one taken out): here the lines that do open are
+/// given, as they are shown, and what is compared with them is at worst
+/// written once more. A log that does not read at all is an error, never an
+/// empty one: taken for empty, everything still known elsewhere would be
+/// written into it again, at each look.
+pub(crate) fn log_text(path: &Path) -> Result<String, String> {
+    match crate::files::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => match crate::files::read_lines(path) {
+            Ok(Some(read)) if read.damaged => Ok(read.lines.iter().map(|line| format!("{line}\n")).collect()),
+            _ => Err(format!("{}: {e}", path.display())),
+        },
+    }
 }
 
 /// A device's own file in one of the calls' shared folders (`LOG`,
@@ -1497,7 +1526,7 @@ pub fn carry_into(own: &Path, java: &[Held], region: Option<&Region>, now_ms: i6
         return Ok(0);
     }
     crate::filelock::with_lock(own, || {
-        let mut known: BTreeSet<String> = read_held(own).iter().map(Held::id).collect();
+        let mut known: BTreeSet<String> = held_in(&log_text(own)?).iter().map(Held::id).collect();
         let mut text = String::new();
         let mut written = 0;
         for line in fresh {
@@ -1508,7 +1537,7 @@ pub fn carry_into(own: &Path, java: &[Held], region: Option<&Region>, now_ms: i6
             }
         }
         if written > 0 {
-            append_private(own, &text)?;
+            append_log(own, &text)?;
         }
         Ok(written)
     })
@@ -1524,13 +1553,7 @@ pub fn carry_into(own: &Path, java: &[Held], region: Option<&Region>, now_ms: i6
 pub fn append_private(path: &Path, text: &str) -> Result<(), String> {
     use std::io::Write;
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
-    if let Some(folder) = path.parent() {
-        let mut builder = crate::files::DirBuilder::new();
-        builder.recursive(true);
-        #[cfg(unix)]
-        builder.mode(0o700);
-        builder.create(folder).map_err(fail)?;
-    }
+    private_folder_of(path)?;
     if let Some(whole) = unfinished(path) {
         crate::files::OpenOptions::new().write(true).open(path).and_then(|file| file.set_len(whole)).map_err(fail)?;
     }
@@ -1539,6 +1562,34 @@ pub fn append_private(path: &Path, text: &str) -> Result<(), String> {
     #[cfg(unix)]
     options.mode(0o600);
     options.open(path).and_then(|mut file| file.write_all(text.as_bytes())).map_err(fail)
+}
+
+/// The folder a file of this device's own is in, made with its parents, yours alone (0700, on Unix).
+fn private_folder_of(path: &Path) -> Result<(), String> {
+    let Some(folder) = path.parent() else { return Ok(()) };
+    let mut builder = crate::files::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.create(folder).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Adds lines (`text`, a line end after each) at the end of one of the logs
+/// that travel between devices a line at a time: the calls' (screened, seen,
+/// history), the phone's messages' and those seen, the notices' words, the
+/// rules' acts, the texts'. On a sealed profile each line is sealed alone and
+/// added at the end (`files::append_lines`): a line costs a line, where
+/// `append_private` reads the whole log and seals it again. The first one
+/// turns a log sealed whole into a file of lines, its own lines first, one
+/// for one, whole or not at all; its readers go on reading the same text. In
+/// clear, `append_private`. The caller holds the log's lock.
+pub fn append_log(path: &Path, text: &str) -> Result<(), String> {
+    if !crate::files::is_sealed(path) {
+        return append_private(path, text);
+    }
+    private_folder_of(path)?;
+    let lines: Vec<&str> = text.strip_suffix('\n').unwrap_or(text).split('\n').collect();
+    crate::files::append_lines(path, &lines).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Where a file's last whole line ends, when it does not end one: its end
@@ -1671,7 +1722,7 @@ pub fn read_seen(root: &Path) -> Seen {
 pub fn mark_seen(root: &Path, device: &str, ids: &[String], now_ms: i64) -> Result<i64, String> {
     let path = own_file(root, SEEN_LOG, device);
     let text = serde_json::to_string(&SeenLine { at: now_ms, ids: ids.to_vec() }).map_err(|e| e.to_string())? + "\n";
-    crate::filelock::with_lock(&path, || append_private(&path, &text))?;
+    crate::filelock::with_lock(&path, || append_log(&path, &text))?;
     Ok(now_ms)
 }
 
@@ -2403,7 +2454,7 @@ pub fn carry_history(own: &Path, rows: &[HistoryRow], region: Option<&Region>, b
     }
     fresh.sort_by_key(|l| l.at);
     crate::filelock::with_lock(own, || {
-        let mut known: BTreeSet<String> = read_lines::<Logged>(own).iter().map(Logged::id).collect();
+        let mut known: BTreeSet<String> = lines_in::<Logged>(&log_text(own)?).iter().map(Logged::id).collect();
         let mut text = String::new();
         let mut written = Vec::new();
         for line in fresh {
@@ -2414,7 +2465,7 @@ pub fn carry_history(own: &Path, rows: &[HistoryRow], region: Option<&Region>, b
             }
         }
         if !written.is_empty() {
-            append_private(own, &text)?;
+            append_log(own, &text)?;
         }
         Ok(written)
     })

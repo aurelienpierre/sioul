@@ -342,7 +342,7 @@ pub fn say(folder: &Path, device: &str, ids: &[String], mark: Mark, now_ms: i64)
     }
     let path = own_file(folder, device);
     let text = serde_json::to_string(&Line { at: now_ms, ids: ids.to_vec(), state: mark }).map_err(|e| e.to_string())? + "\n";
-    crate::filelock::with_lock(&path, || calls::append_private(&path, &text))?;
+    crate::filelock::with_lock(&path, || calls::append_log(&path, &text))?;
     Ok(now_ms)
 }
 
@@ -355,7 +355,7 @@ pub fn say_seen(root: &Path, device: &str, source_ids: &[String], mark: Mark, at
     }
     let path = calls::own_file(root, calls::SEEN_LOG, device);
     let text = serde_json::to_string(&Line { at, ids: source_ids.to_vec(), state: mark }).map_err(|e| e.to_string())? + "\n";
-    crate::filelock::with_lock(&path, || calls::append_private(&path, &text))
+    crate::filelock::with_lock(&path, || calls::append_log(&path, &text))
 }
 
 /// A press taken back: this device's own line written at `at` taken out of

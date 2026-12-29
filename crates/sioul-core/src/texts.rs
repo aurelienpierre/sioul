@@ -594,7 +594,7 @@ pub fn own_file(root: &Path, store: &str, device: &str) -> PathBuf {
 
 /// Every line of a file that opens and reads, in order; the rest passed over.
 pub fn read_file<T: for<'de> Deserialize<'de>>(path: &Path, sealer: &dyn Sealer) -> Vec<T> {
-    read_lines(&crate::files::read_to_string(path).unwrap_or_default(), sealer)
+    read_lines(&calls::log_text(path).unwrap_or_default(), sealer)
 }
 
 /// Every line of a file's text that opens and reads, in order; the rest passed over.
@@ -678,6 +678,18 @@ struct LogRead {
     upto: u64,
     before: Vec<u8>,
     seen: Stamp,
+}
+
+impl LogRead {
+    /// Lines read of `device`'s log, after those read before.
+    fn take(&mut self, lines: Vec<Text>, device: &str) {
+        for t in lines {
+            if t.deleted == 0 {
+                self.plain.entry(t.id.clone()).or_insert_with(|| Print::of(&t));
+            }
+            self.lines.push(Text { device: device.to_string(), fields: BTreeMap::new(), addrs: Vec::new(), ..t });
+        }
+    }
 }
 
 /// What tells a file unchanged since it was read: its size and time, and on
@@ -805,7 +817,9 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> (
     // log's pieces that hold them: `files::read_range`), never the file again
     // whole, unless it is not that file grown.
     let from = read.upto - read.before.len() as u64;
-    let grown = if seen.len > read.upto { crate::files::read_range(path, from, seen.len - from).ok() } else { None };
+    // Read last from a log with a line that does not open (below): no place in it to go on from.
+    let broken = read.upto == 0 && !read.lines.is_empty();
+    let grown = if seen.len > read.upto && !broken { crate::files::read_range(path, from, seen.len - from).ok() } else { None };
     let same = grown.as_ref().is_some_and(|bytes| bytes.len() as u64 == seen.len - from && bytes.starts_with(&read.before));
     let mut changed = false;
     let bytes = if same {
@@ -815,7 +829,17 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> (
         *read = LogRead::default();
         match crate::files::read_range(path, 0, seen.len) {
             Ok(bytes) => bytes,
-            Err(_) => return (changed, true),
+            // A sealed log with a line that does not open: its others are shown all the same, read
+            // again whole once the log changes (`upto` left at its start).
+            Err(_) => {
+                let lines = calls::log_text(path).map(|text| read_lines::<Text>(&text, sealer)).unwrap_or_default();
+                if !lines.is_empty() {
+                    changed = true;
+                    read.take(lines, device);
+                    read.seen = seen;
+                }
+                return (changed, true);
+            }
         }
     };
     // Whole lines only: one being written is read at the next look.
@@ -826,12 +850,7 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> (
     let whole = &bytes[..=end];
     let lines: Vec<Text> = read_lines(&String::from_utf8_lossy(whole), sealer);
     changed |= !lines.is_empty();
-    for t in lines {
-        if t.deleted == 0 {
-            read.plain.entry(t.id.clone()).or_insert_with(|| Print::of(&t));
-        }
-        read.lines.push(Text { device: device.to_string(), fields: BTreeMap::new(), addrs: Vec::new(), ..t });
-    }
+    read.take(lines, device);
     let mut tail = std::mem::take(&mut read.before);
     tail.extend_from_slice(whole);
     read.before = tail[tail.len().saturating_sub(LOG_CHECK as usize)..].to_vec();
@@ -876,7 +895,7 @@ pub fn append<T: Serialize + for<'de> Deserialize<'de>>(own: &Path, values: &[T]
     }
     crate::filelock::with_lock(own, || {
         let mut known: BTreeSet<String> = match id_of {
-            Some(id) => read_file::<T>(own, sealer).iter().map(id).collect(),
+            Some(id) => read_lines::<T>(&calls::log_text(own)?, sealer).iter().map(id).collect(),
             None => BTreeSet::new(),
         };
         let mut text = String::new();
@@ -892,7 +911,14 @@ pub fn append<T: Serialize + for<'de> Deserialize<'de>>(own: &Path, values: &[T]
             count += 1;
         }
         if count > 0 {
-            calls::append_private(own, &text)?;
+            // A phone's log of texts, alone of these files, is one of the logs kept line by line
+            // on a sealed profile; the requests, outcomes and marks stay whole.
+            let log = own.parent().and_then(Path::file_name).is_some_and(|folder| folder == LOG);
+            if log {
+                calls::append_log(own, &text)?;
+            } else {
+                calls::append_private(own, &text)?;
+            }
         }
         Ok(count)
     })

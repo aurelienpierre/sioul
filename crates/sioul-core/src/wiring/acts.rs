@@ -182,7 +182,7 @@ pub fn append(path: &Path, acts: &[Act]) -> Result<(), String> {
         text.push_str(&serde_json::to_string(act).map_err(|e| e.to_string())?);
         text.push('\n');
     }
-    crate::filelock::with_lock(path, || crate::calls::append_private(path, &text))?;
+    crate::filelock::with_lock(path, || crate::calls::append_log(path, &text))?;
     crate::changes::said(crate::changes::Kind::Rules);
     Ok(())
 }
@@ -223,7 +223,7 @@ impl Acts {
         let mut all = Vec::new();
         for file in files {
             let device = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let Ok(text) = crate::files::read_to_string(&file) else { continue };
+            let Ok(text) = crate::calls::log_text(&file) else { continue };
             all.extend(text.lines().filter_map(lenient).map(|act| Act { device: device.clone(), ..act }));
         }
         Acts::of(all)

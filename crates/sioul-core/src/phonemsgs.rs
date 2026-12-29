@@ -558,9 +558,14 @@ fn messages_of(n: &Notice, line: Line, heard: i64) -> Vec<Line> {
 /// earliest time it shows (written again when its phone let it through
 /// earlier: `carry_into`); a line that does not read (half written) is passed over.
 pub fn read_file(path: &Path) -> Vec<Line> {
+    each_once(&calls::log_text(path).unwrap_or_default())
+}
+
+/// The messages of a log's text (`read_file`).
+fn each_once(text: &str) -> Vec<Line> {
     let mut lines: Vec<Line> = Vec::new();
     let mut place: BTreeMap<String, usize> = BTreeMap::new();
-    for line in calls::read_lines::<Line>(path).into_iter().filter(|l| l.at > 0 && !l.id.is_empty()) {
+    for line in calls::lines_in::<Line>(text).into_iter().filter(|l| l.at > 0 && !l.id.is_empty()) {
         match place.get(&line.id) {
             Some(&i) => lines[i].shows = lines[i].shows.min(line.shows),
             None => {
@@ -652,7 +657,7 @@ pub fn carry_into(own: &Path, lines: &[Line], now_ms: i64) -> Result<usize, Stri
         return Ok(0);
     }
     crate::filelock::with_lock(own, || {
-        let mut known: BTreeMap<String, i64> = read_file(own).into_iter().map(|l| (l.id, l.shows)).collect();
+        let mut known: BTreeMap<String, i64> = each_once(&calls::log_text(own)?).into_iter().map(|l| (l.id, l.shows)).collect();
         let mut text = String::new();
         for line in fresh {
             if known.get(&line.id).is_none_or(|shows| line.shows + EARLIER_MS < *shows) {
@@ -663,7 +668,7 @@ pub fn carry_into(own: &Path, lines: &[Line], now_ms: i64) -> Result<usize, Stri
         }
         let written = text.lines().count();
         if written > 0 {
-            calls::append_private(own, &text)?;
+            calls::append_log(own, &text)?;
         }
         Ok(written)
     })
