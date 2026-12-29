@@ -1004,6 +1004,9 @@ fn a_refused_payment_makes_a_task_only_from_a_sender_you_deal_with() {
     let bulk = |n: u32| format!("Authentication-Results: mx.provider.example; {STRANGER}\r\nFrom: Billing <billing@other.example>\r\nTo: you@you.example.org\r\nMessage-ID: <sale-{n}@other.example>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nPrecedence: bulk\r\nList-Unsubscribe: <mailto:leave@other.example>\r\nSubject: Votre paiement a été rejeté\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMettez à jour votre carte.\r\n");
     let engine_with = |dealings: crate::spam::vouched::Dealings| {
         let mut engine = desk.engine(&[], Scanned::Clean);
+        // The French and English packs on every machine (its message is French): never the
+        // machine's languages, which read English alone on an English one.
+        engine.words = crate::words::Words::builtin();
         engine.senders = Senders::default();
         engine.config.presets.insert("payment-refused-asks".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
         engine.dealings = std::cell::OnceCell::from(std::sync::Arc::new(dealings));
