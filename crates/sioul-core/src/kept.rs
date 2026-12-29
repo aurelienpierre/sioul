@@ -1528,12 +1528,23 @@ impl Kept {
     /// (and at once the first time). Its bytes, written by the caller off any
     /// lock (`save_snapshot`); none when not due.
     pub fn snapshot_due(&mut self) -> Option<Vec<u8>> {
-        if !self.unsaved || self.loaded.is_none() || self.saved.is_some_and(|at| at.elapsed() < SAVE_EVERY) {
+        self.snapshot_due_at(Instant::now(), false)
+    }
+
+    /// The same at once, whenever the last copy was made, when something was
+    /// read since: Sioul put away (Android may end it then) or closing.
+    pub fn snapshot_now(&mut self) -> Option<Vec<u8>> {
+        self.snapshot_due_at(Instant::now(), true)
+    }
+
+    /// `snapshot_due` at `now`; `at_once`, whenever the last copy was made (`snapshot_now`).
+    pub fn snapshot_due_at(&mut self, now: Instant, at_once: bool) -> Option<Vec<u8>> {
+        if !self.unsaved || self.loaded.is_none() || (!at_once && self.saved.is_some_and(|at| now.saturating_duration_since(at) < SAVE_EVERY)) {
             return None;
         }
         let bytes = self.snapshot()?;
         self.unsaved = false;
-        self.saved = Some(Instant::now());
+        self.saved = Some(now);
         Some(bytes)
     }
 
@@ -1963,8 +1974,13 @@ fn check_notes_after(kept: &std::sync::Mutex<Kept>, ahead: Duration) -> bool {
 /// The copy's format: another one is not read, the reading made whole instead.
 const SNAPSHOT_FORMAT: u32 = 1;
 
-/// The copy is written at most this often while things change.
-pub const SAVE_EVERY: Duration = Duration::from_secs(30);
+/// The copy is written at most this often while things change, and at once
+/// when Sioul is put away or closes (`snapshot_now`). A copy older than the
+/// last reading costs the next start a few more files read again by their
+/// stamps, never a wrong reading. Thirty seconds until 29 December 2026:
+/// written whole after nearly every update (1.5 MB sealed on a computer, up
+/// to 6 MB a minute in clear on a phone).
+pub const SAVE_EVERY: Duration = Duration::from_secs(600);
 
 /// Where the copy of what is kept lives: the cache folder, which the sealed
 /// store seals as every file of a sealed profile (`files::write`'s door),

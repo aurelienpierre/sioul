@@ -1188,3 +1188,38 @@ fn a_waiting_walk_is_dropped_when_a_later_look_finds_nothing_moved() {
     assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "ghost.pdf")), "the file made and removed does not come back");
     place.same(&after, "a waiting walk dropped");
 }
+
+/// The task's file written again under another title, its stamp trusted at
+/// once, and the reading updated: something read since the last copy.
+fn retitled(kept: &mut Kept, place: &Place, title: &str) {
+    let path = place.task("rent", title, None);
+    settled(&path);
+    let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(done.files > 0, "{done:?}");
+}
+
+/// The copy for the next start is written at most every ten minutes while
+/// things change (`SAVE_EVERY`: thirty seconds until 29 December 2026, 1.5 MB
+/// sealed after nearly every update on a computer), at once the first time,
+/// and at once when Sioul is put away or closes (`snapshot_now`) if anything
+/// was read since the last copy; never when nothing was.
+#[test]
+fn the_kept_index_is_written_at_most_every_ten_minutes_and_at_once_when_put_away() {
+    assert_eq!(SAVE_EVERY, Duration::from_secs(600));
+    let place = Place::new("copy-pace");
+    let path = place.task("rent", "Pay the rent", None);
+    settled(&path);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let start = Instant::now();
+    assert!(kept.snapshot_due_at(start, false).is_some(), "the first copy at once");
+    retitled(&mut kept, &place, "Pay the rent today");
+    assert!(kept.snapshot_due_at(start + Duration::from_secs(30), false).is_none(), "thirty seconds on: not yet");
+    assert!(kept.snapshot_due_at(start + SAVE_EVERY - Duration::from_secs(1), false).is_none(), "nor a moment before ten minutes");
+    assert!(kept.snapshot_due_at(start + SAVE_EVERY, false).is_some(), "ten minutes on");
+    retitled(&mut kept, &place, "Rent paid");
+    let later = start + SAVE_EVERY + Duration::from_secs(60);
+    assert!(kept.snapshot_due_at(later, false).is_none(), "a minute after the last copy: not yet");
+    assert!(kept.snapshot_due_at(later, true).is_some(), "put away, or closing: at once");
+    assert!(kept.snapshot_due_at(later + Duration::from_secs(1), true).is_none(), "nothing read since: nothing written");
+}

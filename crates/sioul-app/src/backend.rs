@@ -9284,6 +9284,8 @@ impl qobject::Sioul {
         // How the pages were left, written by its own thread at once (`viewstate`).
         let views = self.shared().view_writer.clone();
         views.flush();
+        // The kept reading's copy for the next start, on its own thread, waited for below.
+        let copied = crate::work::keep_copy_now(&self.shared());
         // The settings asked a moment ago: written before Sioul goes, three seconds at most
         // (`settingswriter`; they are written at once, so mostly done by now).
         // What is still not written then is kept on disk for the next start (review 10 R10-5).
@@ -9305,6 +9307,8 @@ impl qobject::Sioul {
         self.shared().share_acts.wait_idle(std::time::Duration::from_secs(10));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
+        // The kept reading's copy: two seconds at most; cut by the end, the last copy stays whole.
+        let _ = copied.recv_timeout(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
         // A text's Read waiting for its ten seconds: read in Texts now.
         crate::notices::flush();
@@ -11713,6 +11717,9 @@ impl qobject::Sioul {
                 crate::porchcopy::write_now(&shared);
             });
         }
+        // The kept reading's copy for the next start, at once when anything was read since the
+        // last one (else at most every ten minutes): Android may end Sioul put away.
+        let _ = crate::work::keep_copy_now(&self.shared());
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
         let hours_kept = self.shared().hours.clone();
         crate::spawn_named("backend", move || crate::eventalarms::schedule(&hours_kept));
@@ -14674,6 +14681,26 @@ mod tests {
         assert!(changes.find("if !shared.closing.load(Ordering::SeqCst) {").is_some_and(|at| at < changes.find("crate::backend::face_ready();").unwrap()), "the listener skips it at closing");
         let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(flush.find("closing.store(true, Ordering::SeqCst);").is_some_and(|at| at < flush.find("settle_settings(").unwrap()), "said before anything closes");
+    }
+
+    /// The kept reading's copy for the next start is written at most every ten minutes while
+    /// the window runs, and at once when Sioul is put away or closes, on a thread of its own
+    /// (`work::keep_copy_now`); closing waits two seconds at most for it.
+    #[test]
+    fn the_kept_reading_s_copy_is_written_when_put_away_and_at_closing() {
+        let source = include_str!("backend.rs");
+        let away = source.split("\n    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(away.contains("crate::work::keep_copy_now(&self.shared());"), "put away: at once");
+        let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        let (asked, waited) = (flush.find("let copied = crate::work::keep_copy_now(&self.shared());").expect("closing: asked"), flush.find("copied.recv_timeout(std::time::Duration::from_secs(2));").expect("closing: waited for"));
+        assert!(asked < waited, "asked first, waited for at the end");
+        let work = include_str!("work.rs");
+        let now = work.split("\npub(crate) fn keep_copy_now(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(now.contains("crate::spawn_named(\"kept-copy\"") && now.contains("kept.snapshot_now()"), "on a thread of its own");
+        assert_eq!(sioul_core::kept::SAVE_EVERY, std::time::Duration::from_secs(600));
+        // Asked: said done on its channel, written or not (never in the tests).
+        let shared = Arc::new(Shared::default());
+        assert!(crate::work::keep_copy_now(&shared).recv_timeout(std::time::Duration::from_secs(10)).is_ok());
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the

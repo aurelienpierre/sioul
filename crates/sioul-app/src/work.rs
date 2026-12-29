@@ -235,7 +235,8 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
     if refreshed.notes_look_due {
         shared.notes_check_due.store(true, Ordering::SeqCst);
     }
-    // The copy for the next run, written off every lock, at most twice a minute.
+    // The copy for the next run, written off every lock, at most every ten minutes
+    // (`sioul_core::kept::SAVE_EVERY`), and at once when Sioul is put away or closes (`keep_copy_now`).
     if let Some(bytes) = copy {
         crate::spawn_named("kept-copy", move || {
             if let Err(e) = sioul_core::kept::save_snapshot(&bytes) {
@@ -244,6 +245,27 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
         });
     }
     loaded
+}
+
+/// The kept reading's copy for the next start written now, on a thread of
+/// its own, when anything was read since the last one (`Kept::snapshot_now`):
+/// Sioul put away on a phone, which Android may end then, or closing.
+/// Otherwise it is written at most every ten minutes (`kept::SAVE_EVERY`).
+/// Said on the channel once done, written or not: closing waits a moment for it.
+pub(crate) fn keep_copy_now(shared: &Arc<Shared>) -> std::sync::mpsc::Receiver<()> {
+    let (done, waited) = std::sync::mpsc::channel();
+    let shared = Arc::clone(shared);
+    crate::spawn_named("kept-copy", move || {
+        // Not in the tests: the copy would land in the stand-in folders other tests share and clear.
+        let copy = if cfg!(test) { None } else { shared.kept.lock().ok().and_then(|mut kept| kept.snapshot_now()) };
+        if let Some(bytes) = copy
+            && let Err(e) = sioul_core::kept::save_snapshot(&bytes)
+        {
+            eprintln!("sioul: the kept reading's copy for the next start: {e}");
+        }
+        let _ = done.send(());
+    });
+    waited
 }
 
 /// The kept reading's next update looks at every file by its stamp: the
