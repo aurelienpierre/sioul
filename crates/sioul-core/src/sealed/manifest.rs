@@ -554,7 +554,7 @@ impl Store {
             state.journal = JournalState::Current;
         }
         let line = serde_json::to_vec(&op).map_err(|e| Error::Io(e.to_string()))?;
-        state.valid = lines::append(&place, state.valid, &self.keys.lines, &bind, state.generation, state.count, &line).map_err(io)?;
+        state.valid = lines::append(&place, state.valid, &self.keys.lines, &bind, state.generation, state.count, &[line.as_slice()]).map_err(io)?;
         state.count += 1;
         state.changes += 1;
         // The file written, heard (`sealed::set_on_written`): never the store's own files.
