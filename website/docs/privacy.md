@@ -1,13 +1,13 @@
 ---
 title: Privacy policy
-description: Sioul's privacy policy - Sioul runs on your device and has no server; what it reads and writes in your Google account and your Microsoft mailbox, where it is kept, what is shared and how to take the access back.
+description: Sioul's privacy policy - Sioul runs on your device and has no server; what it reads and writes in your Google account and your Microsoft, Yahoo or AOL mailbox, where it is kept, what is shared and how to take the access back.
 ---
 
 # Privacy policy
 
-*Last updated on 14 December 2026 (2026-12-14).*
+*Last updated on 29 December 2026 (2026-12-29).*
 
-Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, and from Microsoft when you sign in with a Microsoft account for your mail.
+Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, from Microsoft when you sign in with a Microsoft account for your mail, and from Yahoo when you sign in on Yahoo's page for a Yahoo or AOL address.
 
 ## In short
 
@@ -124,6 +124,45 @@ Sioul's use of the Microsoft APIs adheres to the [Microsoft APIs Terms of Use](h
 
 Removing the account leaves your mailbox at Microsoft as it is.
 
+## Yahoo and AOL mail
+
+A Yahoo or AOL address added with an app password is a mail account like any other ([The window and signing in](guide/first-steps.md#yahoo-mail)). This section is about the other way: signing in on Yahoo's own page, in your browser, through Sioul's application at Yahoo. Yahoo gives that sign-in only to the applications it has reviewed, and Sioul offers it only once Yahoo has approved Sioul's. Yahoo then asks your permission for one scope:
+
+| Scope | What Sioul does with it |
+|---|---|
+| `mail-w` | Reads your mailbox over IMAP, as any mail program does: fetches your mail onto your device, and does on the server what you do in Sioul (archive, delete, move, mark as read), when you do it. Sends the messages you send, over SMTP, when you press Send. |
+
+Sioul asks nothing more: not your calendars, not your contacts, not your profile.
+
+### How Yahoo data is used
+
+Only to show your mail in Sioul, on your device, and to do on your mailbox what you do in Sioul, when you do it. Within Sioul, it serves the features you see: the Porch, the checks of who sent each message, reminders, the ties you make between your things, and the spam filter you train yourself on your own devices (below, [Other data](#other-data)), whose learning serves you alone. Yahoo data is not used for advertising, not sold or transferred, not used to build profiles or to track what you do, and not used to develop, improve or train any general artificial-intelligence or machine-learning model. Nobody working on Sioul can read it: it never reaches them.
+
+### Where Yahoo data is kept
+
+- **On your device**: your mail, as any account's, in Sioul's data folder (on Linux, `~/.local/share/sioul/mail/`, in a folder named after the account).
+- **In your own Yahoo or AOL mailbox**, where it already is.
+- **The sign-in**: the refresh token Yahoo gives, in your system's keyring only. When Yahoo gives a new refresh token, Sioul keeps it in place of the one before. The access token stays in memory only, an hour at most.
+
+Nothing is kept on any server of the developer: there is none.
+
+### Sharing of Yahoo data
+
+Sioul does not send data received from Yahoo to its developer, or to any third party. That data leaves your device only in these cases, each chosen by you:
+
+1. **Back to Yahoo**, when you act on your mail, and when you send a message.
+2. **To your other devices**, only if you turn on [sharing between your devices](guide/sharing.md): what Sioul keeps about your things, encrypted on your device with your passphrase, and, from your own spam filter, what you said is spam or not and, for a device that does not learn itself, its table (below, [Other data](#other-data)). Each device fetches the mail itself from Yahoo.
+3. **To an AI agent you connect yourself**, only once you open that address to agents in Settings ▸ AI agents: until then its mail is kept from them, whatever its projects. Yahoo does not let applications share its users' data with third parties, and the company behind an agent's model receives what the agent reads.
+
+**Never to Anthropic through the AI shield**: Sioul does not offer it for these addresses, whatever their settings say.
+
+### Taking Yahoo's access back
+
+- **In Sioul**: Accounts ▸ Your accounts, on the address's card, **Remove**. Sioul gives the access back to Yahoo (it revokes the token), forgets its sign-in on this device, and asks whether to delete the mail it keeps on this device for that account: yes, unless you untick it.
+- **At Yahoo or AOL**: in your account's settings, where you can remove Sioul's access at any time.
+
+Removing the account leaves your mailbox at Yahoo or AOL as it is.
+
 ## Other data
 
 Sioul reads and keeps your mail, calendars, contacts, tasks, notes, budgets, papers and the other things you give it, on your device, as described above. Besides your own providers, it reaches other services only to find your servers, to check who sent your mail, or for a feature you choose:
@@ -144,7 +183,7 @@ Sioul reads and keeps your mail, calendars, contacts, tasks, notes, budgets, pap
 - **Your guests, and those you share with**: an invitation to a meeting you organise (its title, times, place, notes and who else is invited), then its changes, goes to its guests from your drafts, which you send, or from your calendar's server when it schedules meetings itself; an agenda or an availability you share goes, through your calendar server or Google, to those you share it with (of an availability, your busy times alone), and your working hours to a Nextcloud while **Send my working hours** is on.
 - **Finding someone's encryption key**, when you ask: their domain's Web Key Directory, then keys.openpgp.org, receive the address you write to.
 - **Your security key's public key**, when you ask: **Look for it** and **Look for a newer version** ask the address written on the key, the key directory of your addresses' domain (which receives your address), then keys.openpgp.org (your key's fingerprint); **Send it to keys.openpgp.org** gives keys.openpgp.org your public key, and it then mails each address the key names a link to confirm.
-- **The AI shield**, only for an address you protect against harassment, and only once you turn on **Let the AI read it first** on its card in Accounts and give your own key for Anthropic's API: every message in that address's inbox that the AI has not read yet, from anyone, those already there when you turn it on included, is sent to Anthropic, the newest first, twenty at a time, to tell its tone and topic. For each, Anthropic receives the subject and the first 4,000 characters of its text, masked as an AI agent gets them: one-time codes, sign-in links, bank account (IBAN), card and French social security numbers are hidden, and a message that gives a password is withheld whole. A message whose answer comes back malformed is sent again later. The answer (a tone, a topic, one neutral line) stays on your device; what Anthropic does with what it receives falls under your own agreement with Anthropic. To stop it, turn **Let the AI read it first** off, or choose **Forget the key** in Accounts. It reads mail only, never Google data, and never the mail of a work or school Microsoft account.
+- **The AI shield**, only for an address you protect against harassment, and only once you turn on **Let the AI read it first** on its card in Accounts and give your own key for Anthropic's API: every message in that address's inbox that the AI has not read yet, from anyone, those already there when you turn it on included, is sent to Anthropic, the newest first, twenty at a time, to tell its tone and topic. For each, Anthropic receives the subject and the first 4,000 characters of its text, masked as an AI agent gets them: one-time codes, sign-in links, bank account (IBAN), card and French social security numbers are hidden, and a message that gives a password is withheld whole. A message whose answer comes back malformed is sent again later. The answer (a tone, a topic, one neutral line) stays on your device; what Anthropic does with what it receives falls under your own agreement with Anthropic. To stop it, turn **Let the AI read it first** off, or choose **Forget the key** in Accounts. It reads mail only, never Google data, and never the mail of a work or school Microsoft account or of an address signed in on Yahoo's page.
 - **GitHub**, if you turn it on: your issues and pull requests are read with your own token. Nothing is written to GitHub.
 - **Bitwarden**, when you unlock your vault: your Bitwarden server, with your account, and its own security-key page when your security key is your second step.
 - **The sites you pin**, as any browser: each is also asked for its own icon, about once a week.
@@ -166,7 +205,7 @@ Sioul has no analytics, no advertising and no tracking, and sends no crash repor
 
 ## Security
 
-Connections to Google and Microsoft use HTTPS. Each sign-in follows the provider's guidance for installed applications: its page opens in your browser, and Sioul receives the answer on your own device only (a loopback address), checked with PKCE and a state value. With Microsoft, Sioul holds no secret at all, and its tokens go to Microsoft's sign-in service and to Microsoft's own mail servers, named exactly, never elsewhere. A Nextcloud's sign-in follows its own login flow: its page opens in your browser, and Sioul asks that server alone for the result; an answer that names another server is refused, and nothing of it is kept. Passwords and tokens are kept in your system's keyring. What you share between your devices is encrypted on your device before it leaves it.
+Connections to Google, Microsoft and Yahoo use HTTPS. Each sign-in follows the provider's guidance for installed applications: its page opens in your browser, and Sioul receives the answer on your own device only (a loopback address), checked with PKCE and a state value. With Microsoft, Sioul holds no secret at all, and its tokens go to Microsoft's sign-in service and to Microsoft's own mail servers, named exactly, never elsewhere; a Yahoo or AOL sign-in's tokens go likewise only to Yahoo's or AOL's sign-in service and their own mail servers. A Nextcloud's sign-in follows its own login flow: its page opens in your browser, and Sioul asks that server alone for the result; an answer that names another server is refused, and nothing of it is kept. Passwords and tokens are kept in your system's keyring. What you share between your devices is encrypted on your device before it leaves it.
 
 ## This website
 
