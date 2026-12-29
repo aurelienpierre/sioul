@@ -231,7 +231,10 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     // A watch's reading of this morning that sets the day, the person's own health open: the day's
     // weather, what the watch gave and its own line (the closed side: `mcp/tests.rs`,
     // the_day_s_weather_is_read_and_written_at_the_person_s_word).
-    let today_path = sioul_core::today::Today::default_path();
+    // The server's own today's file: its XDG_STATE_HOME is the test's `state` folder (`FOLDERS`),
+    // not this test process's own.
+    let today_path = root.join("state/sioul/today.toml");
+    std::fs::create_dir_all(today_path.parent().unwrap()).unwrap();
     let mut today = sioul_core::today::Today::load(&today_path, sioul_core::zone::now().date());
     today.said.clear();
     today.tapped = sioul_core::today::Weather::Clear;
