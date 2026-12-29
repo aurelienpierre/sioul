@@ -93,6 +93,15 @@ Item {
             mock.timeView = JSON.stringify({ title: period + " " + anchor, sentence: "", total: "", most: "", bars: [], entries: [], projects: [] })
         }
         function viewFlag(key) { return false }
+        // Sioul's acts made off the window's thread (`actOff`, answered by `actedOff`): set
+        // by a test to a function that keeps what was asked; unset, the old doors answer at once.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
+        property int imports: 0
+        function importBank(file) {
+            mock.imports += 1
+            return JSON.stringify({ ok: true, said: "imported at once" })
+        }
     }
 
     QtObject {
@@ -321,6 +330,31 @@ Item {
                 compare(all(view, "bankBalance")[0].kind, "amount")
             } finally {
                 mock.accounts = []
+            }
+        }
+
+        // A bank's export chosen on a phone is taken in off the window's thread (`actOff`
+        // "bank-import"): the reading said meanwhile, nothing taken in by the window itself, the
+        // answer said, the section read again.
+        function test_a_bank_export_is_taken_in_off_the_window_s_thread() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                const view = test.createTemporaryObject(bankComponent, root)
+                test.waitForRendering(view)
+                const doc = "content://org.example.cloud.documents/document/export.ofx"
+                view.importFile(doc, "")
+                compare(asked.length, 1)
+                compare(asked[0].act, "bank-import")
+                compare(asked[0].json, { file: doc, account: "" })
+                compare(view.said, "import-reading", "the reading said")
+                compare(mock.imports, 0, "nothing taken in on the window's thread")
+                const reads = mock.count("bank")
+                mock.actedOff(asked[0].token, JSON.stringify({ ok: false, said: "Not an export this Sioul reads." }))
+                compare([view.said, view.saidWell], ["Not an export this Sioul reads.", false])
+                verify(mock.count("bank") > reads, "read again")
+            } finally {
+                mock.actOff = undefined
             }
         }
 
