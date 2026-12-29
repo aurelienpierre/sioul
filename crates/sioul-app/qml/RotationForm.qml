@@ -154,7 +154,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             // First its own pattern as written, then the presets.
-            model: [form.view && form.view.exists ? form.sioul.text("rotation-pattern") : "—"].concat(form.view ? (form.view.presets || []).map(p => p.words) : [])
+            model: [form.view && form.view.exists ? form.sioul.text("rotation-pattern") : "—"].concat(form.view ? (form.view.presets || []).map(p => form.theme.plain(p.words)) : [])
             currentIndex: form.view && form.view.exists ? 0 : 1
             Accessible.name: form.sioul.text("rotation-pattern")
         }

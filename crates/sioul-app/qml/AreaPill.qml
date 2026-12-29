@@ -53,7 +53,7 @@ Pill {
                     visible: pill.head !== ""
                     height: visible ? implicitHeight : 0
                     enabled: false
-                    text: pill.head
+                    text: pill.theme.plain(pill.head)
                 }
                 Repeater {
                     model: pill.theme.areaIds
@@ -78,7 +78,7 @@ Pill {
                     visible: pill.backWord !== ""
                     height: visible ? implicitHeight : 0
                     enabled: pill.backOn
-                    text: pill.backWord
+                    text: pill.theme.plain(pill.backWord)
                     onTriggered: pill.backAsked()
                 }
             }

@@ -320,7 +320,7 @@ Panel {
                 font.pixelSize: 19
                 wrapMode: TextInput.Wrap
                 Accessible.name: frame.titlePlaceholder !== "" ? frame.titlePlaceholder : frame.sioul.text("event-title")
-                placeholderText: frame.titlePlaceholder
+                placeholderText: frame.theme.plain(frame.titlePlaceholder)
                 background: Rectangle {
                     color: frame.theme.field
                     radius: frame.theme.radius

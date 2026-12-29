@@ -317,7 +317,7 @@ ColumnLayout {
                 Button {
                     objectName: "viewSelectAll"
                     visible: head.selectionCount < head.selectionTotal
-                    text: head.sioul.textArgs("view-select-all-counted", JSON.stringify({ n: head.selectionTotal }))
+                    text: head.theme.plain(head.sioul.textArgs("view-select-all-counted", JSON.stringify({ n: head.selectionTotal })))
                     onClicked: head.selectEverything()
                 }
                 Item {
@@ -360,7 +360,7 @@ ColumnLayout {
 
                 objectName: "viewStopRecording"
                 focus: head.recording
-                text: head.sioul.textWith("note-memo-stop", "time", head.clock(head.recordingSeconds))
+                text: head.theme.plain(head.sioul.textWith("note-memo-stop", "time", head.clock(head.recordingSeconds)))
                 onClicked: head.stopRecording()
                 Keys.onReturnPressed: head.stopRecording()
                 Keys.onEnterPressed: head.stopRecording()

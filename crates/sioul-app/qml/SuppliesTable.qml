@@ -421,7 +421,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         // Never set by hand: what was typed lives in the table's `pending`.
                         text: table.shownOf(line.row, slot.field)
-                        placeholderText: table.paleOf(line.row, slot.field) !== "" ? table.paleOf(line.row, slot.field) : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : ""
+                        placeholderText: table.theme.plain(table.paleOf(line.row, slot.field) !== "" ? table.paleOf(line.row, slot.field) : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : "")
                         inputMethodHints: slot.modelData.kind === "number" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
                         Accessible.name: slot.modelData.word + (line.row.name ? ", " + line.row.name : "")
                         Component.onCompleted: {

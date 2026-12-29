@@ -51,7 +51,7 @@ SioulMenu {
             required property var modelData
 
             objectName: "add:" + modelData.kind
-            text: modelData.words
+            text: String(modelData.words ?? "").replace(/</g, "<\u2060")
             icon.name: addMenu.kindIcons[modelData.kind] || addMenu.ownIcons[modelData.kind] || "list-add"
             onTriggered: {
                 addMenu.window.addLinked(modelData.kind, addMenu.source)

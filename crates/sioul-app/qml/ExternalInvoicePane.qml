@@ -109,7 +109,7 @@ ScrollView {
                     objectName: "externalNotThis"
                     visible: row.end.tie === "found" || row.end.tie === "offered"
                     flat: true
-                    text: row.notThis
+                    text: card.theme.plain(row.notThis)
                     onClicked: row.asked("not", row.take === "client" ? "sioul:client/" + tied.modelData.address : tied.modelData.address)
                 }
             }

@@ -20,7 +20,7 @@ SafeDialog {
 
     // Its tags shown, `title` naming the thing.
     function edit(title, kind, tags, save) {
-        dialog.title = title
+        dialog.title = dialog.theme.plain(title)
         tagField.kind = kind
         tagField.tags = (tags || []).slice()
         dialog.save = save

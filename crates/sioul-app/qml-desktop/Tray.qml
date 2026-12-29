@@ -128,7 +128,7 @@ Platform.SystemTrayIcon {
             readonly property var first: (need.first || []).length > 0 ? need.first[0] : null
 
             visible: first !== null || meal.offered === true
-            text: first !== null ? first.text : meal.eating === true ? tray.sioul.text("meal-done") : tray.sioul.text("meal-now")
+            text: String(first !== null ? first.text : meal.eating === true ? tray.sioul.text("meal-done") : tray.sioul.text("meal-now") ?? "").replace(/</g, "<\u2060")
             onTriggered: {
                 if (first !== null) {
                     tray.sioul.sayNeed(first.action, need.key || "")

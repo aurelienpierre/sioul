@@ -159,7 +159,7 @@ Dialog {
 
                 objectName: "prepareList"
                 Layout.fillWidth: true
-                model: sheet.offered ? sheet.offered.lists : []
+                model: (sheet.offered ? sheet.offered.lists : []).map(list => Object.assign({}, list, { name: sheet.theme.plain(list.name) }))
                 textRole: "name"
                 valueRole: "id"
                 currentIndex: sheet.offered ? Math.max(0, sheet.offered.lists.findIndex(l => l.id === sheet.list)) : -1

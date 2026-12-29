@@ -681,12 +681,12 @@ Item {
 
             Button {
                 objectName: "dayMakeTask"
-                text: page.offer ? page.offer.task : page.sioul.text("day-offer-task")
+                text: page.theme.plain(page.offer ? page.offer.task : page.sioul.text("day-offer-task"))
                 onClicked: page.writeField("task")
             }
             Button {
                 objectName: "dayMakeEvent"
-                text: page.offer ? page.offer.event : page.sioul.text("day-offer-event")
+                text: page.theme.plain(page.offer ? page.offer.event : page.sioul.text("day-offer-event"))
                 onClicked: page.writeField("event")
             }
             Item {
@@ -700,7 +700,7 @@ Item {
             objectName: "dayField"
             visible: page.pageShown
             Layout.fillWidth: true
-            placeholderText: page.shown && !page.shown.today ? page.sioul.textWith("day-write-for", "day", page.shown.title) : page.sioul.text("day-write")
+            placeholderText: page.theme.plain(page.shown && !page.shown.today ? page.sioul.textWith("day-write-for", "day", page.shown.title) : page.sioul.text("day-write"))
             onTextChanged: offerTimer.restart()
             onAccepted: page.writeField(page.shown && page.shown.enter === "task" ? "task" : "add")
         }

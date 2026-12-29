@@ -1474,7 +1474,7 @@ SafeDialog {
                                 delegate: MenuItem {
                                     required property var modelData
 
-                                    text: modelData.label
+                                    text: dialog.theme.plain(modelData.label)
                                     onTriggered: dialog.alsoRemind = dialog.alsoRemind.concat([modelData.own])
                                 }
 

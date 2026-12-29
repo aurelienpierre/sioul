@@ -34,7 +34,7 @@ Item {
     Accessible.role: Accessible.Graphic
     Accessible.name: level.name
     ToolTip.visible: hover.hovered && level.name !== ""
-    ToolTip.text: level.name
+    ToolTip.text: level.theme.plain(level.name)
     ToolTip.delay: 300
 
     HoverHandler {

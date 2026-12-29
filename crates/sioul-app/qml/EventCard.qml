@@ -949,7 +949,7 @@ CardFrame {
                     objectName: "eventTurnHolder"
                     visible: card.turn !== null && card.event !== null && card.event.read_only !== true
                     Layout.minimumWidth: 0
-                    model: card.turn ? card.turn.holders : []
+                    model: (card.turn ? card.turn.holders : []).map(holder => card.theme.plain(holder))
                     currentIndex: card.turn ? card.turn.holder : -1
                     Accessible.name: card.turn ? card.turn.line : ""
                     onActivated: index => {
@@ -1747,7 +1747,7 @@ CardFrame {
                         objectName: "eventNeedsPrepare"
                         visible: card.there && (card.event.needs || []).length > 0
                         flat: true
-                        text: card.gathering === null ? card.sioul.text("needs-prepare") : card.gathering.missing > 0 ? card.sioul.textArgs("needs-missing-count", JSON.stringify({ n: card.gathering.missing })) : card.sioul.text("needs-all-there")
+                        text: card.theme.plain(card.gathering === null ? card.sioul.text("needs-prepare") : card.gathering.missing > 0 ? card.sioul.textArgs("needs-missing-count", JSON.stringify({ n: card.gathering.missing })) : card.sioul.text("needs-all-there"))
                         onClicked: {
                             if (card.gathering !== null)
                                 card.host.follow({ kind: "task", owner: card.gathering.uid, title: "" })
@@ -2120,7 +2120,7 @@ CardFrame {
                 enabled: card.event.busy_writable === true
                 // Busy, yet left out of an availability's busy times by a word of its agenda (Agenda ⚙ ▸
                 // Your availability ▸ What these busy times show): said in the switch's own words, no row.
-                text: card.event.marked_busy === true && (card.event.busy_left_out || "") !== "" ? card.event.busy_left_out : card.sioul.text("busy")
+                text: card.theme.plain(card.event.marked_busy === true && (card.event.busy_left_out || "") !== "" ? card.event.busy_left_out : card.sioul.text("busy"))
                 checked: card.there && card.event.marked_busy === true
                 onToggled: {
                     card.add("busy")
@@ -2602,7 +2602,7 @@ CardFrame {
                     required property var modelData
 
                     objectName: "eventJourneyFor:" + modelData.key
-                    text: modelData.when + "  " + card.theme.plain(modelData.title)
+                    text: card.theme.plain(modelData.when + "  " + card.theme.plain(modelData.title))
                     onTriggered: card.sioul.tieJourney(card.event.key, modelData.key)
                 }
 

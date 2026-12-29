@@ -344,6 +344,7 @@ SafeDialog {
         Label {
             Layout.fillWidth: true
             text: field.label
+            textFormat: Text.PlainText
             color: field.host.theme.muted
             wrapMode: Text.Wrap
         }
@@ -352,7 +353,7 @@ SafeDialog {
             objectName: "letterField_" + field.key
             Layout.fillWidth: true
             enabled: !field.host.frozen
-            placeholderText: field.hint
+            placeholderText: editor.theme.plain(field.hint)
             text: field.host.fields[field.key] !== undefined ? String(field.host.fields[field.key]) : ""
             onTextEdited: field.host.setField(field.key, text)
         }
@@ -363,7 +364,7 @@ SafeDialog {
             Layout.preferredHeight: Math.max(implicitHeight, 3 * font.pixelSize * 1.6)
             enabled: !field.host.frozen
             wrapMode: TextEdit.Wrap
-            placeholderText: field.hint
+            placeholderText: editor.theme.plain(field.hint)
             text: field.host.fields[field.key] !== undefined ? String(field.host.fields[field.key]) : ""
             onTextChanged: if (activeFocus)
                 field.host.setField(field.key, text)
@@ -392,6 +393,7 @@ SafeDialog {
             Label {
                 Layout.fillWidth: true
                 text: editor.title
+                textFormat: Text.PlainText
                 font.bold: true
                 elide: Text.ElideRight
             }
@@ -484,6 +486,7 @@ SafeDialog {
             visible: editor.problem !== ""
             Layout.fillWidth: true
             text: editor.problem
+            textFormat: Text.PlainText
             color: editor.theme.warm
             wrapMode: Text.Wrap
         }
@@ -650,9 +653,10 @@ SafeDialog {
                             Layout.fillWidth: true
                             enabled: !editor.frozen
                             editable: true
-                            model: editor.usual.openings
+                            model: (editor.usual.openings || []).map(words => editor.theme.plain(words))
                             editText: editor.fields.opening || ""
-                            onActivated: editor.setField("opening", currentText)
+                            // The words as Sioul gave them, never as drawn (a "<" drawn with a word joiner after it).
+                            onActivated: index => editor.setField("opening", (editor.usual.openings || [])[index] || currentText)
                             onAccepted: editor.setField("opening", editText)
                         }
                         Label {
@@ -665,9 +669,10 @@ SafeDialog {
                             Layout.fillWidth: true
                             enabled: !editor.frozen
                             editable: true
-                            model: editor.usual.closings
+                            model: (editor.usual.closings || []).map(words => editor.theme.plain(words))
                             editText: editor.fields.closing || ""
-                            onActivated: editor.setField("closing", currentText)
+                            // The words as Sioul gave them, never as drawn (a "<" drawn with a word joiner after it).
+                            onActivated: index => editor.setField("closing", (editor.usual.closings || [])[index] || currentText)
                             onAccepted: editor.setField("closing", editText)
                         }
                         Field {
@@ -737,7 +742,7 @@ SafeDialog {
                             enabled: !editor.frozen
                             textRole: "name"
                             valueRole: "id"
-                            model: envelopeBox.choices
+                            model: envelopeBox.choices.map(choice => Object.assign({}, choice, { name: editor.theme.plain(choice.name) }))
                             currentIndex: Math.max(0, envelopeBox.choices.findIndex(e => e.id === (editor.fields.envelope || "")))
                             onActivated: editor.setField("envelope", currentValue)
                         }
@@ -889,6 +894,7 @@ SafeDialog {
 
                         Layout.fillWidth: true
                         text: modelData
+                        textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                     }
                 }
@@ -1233,6 +1239,7 @@ SafeDialog {
                     id: sentProblem
 
                     visible: text !== ""
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: editor.theme.warm
                     wrapMode: Text.Wrap

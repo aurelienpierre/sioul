@@ -773,7 +773,7 @@ Item {
                         sioul: page.sioul
                         theme: page.theme
                         view: "porch"
-                        ToolTip.text: (page.view.status || "") !== "" ? page.view.status + "\n" + page.sioul.text("ui-settings") : page.sioul.text("ui-settings")
+                        ToolTip.text: page.theme.plain((page.view.status || "") !== "" ? page.view.status + "\n" + page.sioul.text("ui-settings") : page.sioul.text("ui-settings"))
                         Accessible.name: page.sioul.text("ui-settings")
                         Accessible.description: page.view.status || ""
                     }

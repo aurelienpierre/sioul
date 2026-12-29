@@ -148,7 +148,7 @@ Dialog {
 
                     objectName: "findTime:" + time.index
                     Layout.fillWidth: true
-                    text: finder.line(time.modelData)
+                    text: finder.theme.plain(finder.line(time.modelData))
                     onClicked: {
                         finder.picked(time.modelData.start, time.modelData.end)
                         finder.close()

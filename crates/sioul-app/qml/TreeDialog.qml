@@ -131,7 +131,7 @@ SafeDialog {
 
                     width: placeField.width
                     leftPadding: 8 + 16 * (modelData.depth || 0)
-                    text: modelData.title
+                    text: dialog.theme.plain(modelData.title)
                     highlighted: placeField.highlightedIndex === index
                 }
             }

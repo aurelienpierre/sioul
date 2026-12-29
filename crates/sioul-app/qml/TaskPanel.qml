@@ -1575,7 +1575,7 @@ CardFrame {
                 // Its icon's width alone, the style's least width for a button with words aside.
                 Layout.preferredWidth: acts.iconsOnly ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
                 ToolTip.visible: acts.iconsOnly && hovered
-                ToolTip.text: text
+                ToolTip.text: panel.theme.plain(text)
                 icon.name: "task-complete"
                 icon.color: panel.theme.text
                 // While a change is written, a second order waits for it (a click sends nothing).
@@ -1593,7 +1593,7 @@ CardFrame {
                 icon.name: acts.iconsOnly ? "chronometer-pause" : ""
                 icon.color: panel.theme.text
                 ToolTip.visible: acts.iconsOnly && hovered
-                ToolTip.text: text
+                ToolTip.text: panel.theme.plain(text)
                 enabled: panel.canEdit && !panel.fresh
                 checked: putOffMenu.item !== null && putOffMenu.item.visible
                 onClicked: putOffMenu.now().popup(panel, panel.width - putOffMenu.now().implicitWidth - panel.pad / 2, panel.barItem.height)
@@ -2953,7 +2953,7 @@ CardFrame {
                     opacity: panel.keeps("waits") ? 1 : 0.45
                     flat: true
                     readonly property string said: panel.gapWords(panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
-                    text: panel.sioul.text("task-waits-gap") + (thenWait.said === "" ? "" : " · " + thenWait.said)
+                    text: panel.theme.plain(panel.sioul.text("task-waits-gap") + (thenWait.said === "" ? "" : " · " + thenWait.said))
                     Accessible.name: text
                     onClicked: thenWaitPopup.open()
 
@@ -3218,7 +3218,7 @@ CardFrame {
                     enabled: panel.canEdit
                     icon.name: "mark-location"
                     icon.color: panel.theme.text
-                    text: panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.name : (panel.edit !== null && (panel.edit.location || "") !== "" ? panel.edit.location : panel.sioul.text("task-place-none"))
+                    text: panel.theme.plain(panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.name : (panel.edit !== null && (panel.edit.location || "") !== "" ? panel.edit.location : panel.sioul.text("task-place-none")))
                     Accessible.name: panel.sioul.text("task-detail-where")
                     onClicked: placeEditor.now().ask(placeButton)
                 }
@@ -3696,6 +3696,7 @@ CardFrame {
                     objectName: "taskNeedsCount"
                     visible: needsSection.gathered !== null
                     text: needsSection.gathered === null ? "" : needsSection.gathered.to_buy > 0 ? panel.sioul.textArgs("needs-to-buy", JSON.stringify({ n: needsSection.gathered.to_buy })) : panel.sioul.text("needs-all-there")
+                    textFormat: Text.PlainText
                     color: panel.theme.muted
                     Layout.topMargin: 10
                 }
@@ -3727,6 +3728,7 @@ CardFrame {
                         Label {
                             visible: row.modelData.missing !== ""
                             text: row.modelData.missing
+                            textFormat: Text.PlainText
                             color: panel.theme.muted
                         }
                     }
@@ -4412,7 +4414,7 @@ CardFrame {
                                     delegate: MenuItem {
                                         required property var modelData
 
-                                        text: modelData.label
+                                        text: panel.theme.plain(modelData.label)
                                         onTriggered: panel.change("also_remind", taskReminders.own.concat([modelData.own]))
                                     }
 

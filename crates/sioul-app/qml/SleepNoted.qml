@@ -106,6 +106,7 @@ SafePopup {
                 objectName: "sleepNotedTitle"
                 Layout.fillWidth: true
                 text: view.shown.title || view.sioul.text("sleep-noted-title")
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.pixelSize: view.doctor ? 26 : 20
                 font.weight: Font.DemiBold
@@ -115,7 +116,7 @@ SafePopup {
                 objectName: "sleepNotedPeriod"
                 visible: !view.doctor
                 // A filter: what is shown, never an action (square, as every drop-down).
-                model: (view.shown.periods || []).map(p => p[1])
+                model: (view.shown.periods || []).map(p => view.theme.plain(p[1]))
                 currentIndex: Math.max(0, (view.shown.periods || []).findIndex(p => p[0] === view.period))
                 Accessible.name: view.sioul.text("sleep-period")
                 onActivated: index => view.period = view.shown.periods[index][0]
@@ -157,6 +158,7 @@ SafePopup {
                     visible: view.doctor
                     Layout.fillWidth: true
                     text: view.shown.note || ""
+                    textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 19
                     color: view.theme.muted
@@ -177,6 +179,7 @@ SafePopup {
                         Label {
                             Layout.preferredWidth: view.doctor ? 120 : 84
                             text: line.modelData.label
+                            textFormat: Text.PlainText
                             font.pixelSize: view.doctor ? 19 : 13
                             color: view.theme.muted
                         }
@@ -234,7 +237,7 @@ SafePopup {
                                     enabled: !view.doctor
                                     padding: 2
                                     font.pixelSize: view.doctor ? 19 : 13
-                                    text: words.modelData.words
+                                    text: view.theme.plain(words.modelData.words)
                                     Accessible.name: words.modelData.title + " · " + words.modelData.words
                                     onClicked: view.editing = words.modelData
                                 }
@@ -300,6 +303,7 @@ SafePopup {
             Label {
                 Layout.fillWidth: true
                 text: view.editing ? view.editing.title : ""
+                textFormat: Text.PlainText
                 font.weight: Font.DemiBold
                 color: view.theme.text
             }

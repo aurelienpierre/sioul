@@ -318,7 +318,7 @@ Item {
                 visible: filter.manageText !== ""
                 Layout.fillWidth: true
                 flat: true
-                text: filter.manageText
+                text: filter.theme.plain(filter.manageText)
                 onClicked: {
                     list.close()
                     filter.manage()

@@ -1508,7 +1508,7 @@ CardFrame {
 
                         objectName: "thingDetail-" + line.modelData.field
                         Layout.fillWidth: true
-                        text: line.modelData.word
+                        text: card.theme.plain(line.modelData.word)
                         onClicked: {
                             details.close()
                             card.addDetail(line.modelData.field)
@@ -1975,7 +1975,7 @@ CardFrame {
                 required property var modelData
 
                 Layout.fillWidth: true
-                text: one.modelData.word
+                text: card.theme.plain(one.modelData.word)
                 checked: editor.value === one.modelData.value
                 onClicked: {
                     editor.written(one.modelData.value)
@@ -2006,7 +2006,7 @@ CardFrame {
             objectName: "thingNewCategory"
             visible: editor.kind === "category"
             Layout.fillWidth: true
-            placeholderText: editor.spot ? editor.spot.word : ""
+            placeholderText: card.theme.plain(editor.spot ? editor.spot.word : "")
             onAccepted: {
                 const word = text.trim()
                 if (word !== "" && (editor.value || []).indexOf(word) < 0)

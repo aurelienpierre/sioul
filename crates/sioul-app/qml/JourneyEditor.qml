@@ -147,7 +147,7 @@ Popup {
                     objectName: "journeyLength" + modelData
                     checkable: true
                     checked: editor.minutes === modelData
-                    text: modelData < 60 ? editor.sioul.textWith("task-minutes-short", "minutes", String(modelData)) : editor.sioul.text("journey-length-hour")
+                    text: editor.theme.plain(modelData < 60 ? editor.sioul.textWith("task-minutes-short", "minutes", String(modelData)) : editor.sioul.text("journey-length-hour"))
                     onClicked: editor.setLength(modelData)
                 }
             }

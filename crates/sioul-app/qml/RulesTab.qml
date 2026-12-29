@@ -1608,7 +1608,7 @@ ColumnLayout {
             enabled: headMenu.section !== null && (headMenu.section.type || "") !== "" && !tab.view.readOnly
             height: enabled ? implicitHeight : 0
             visible: enabled
-            text: headMenu.section ? headMenu.section.add || "" : ""
+            text: tab.theme.plain(headMenu.section ? headMenu.section.add || "" : "")
             onTriggered: tab.addAbout(headMenu.section.type)
         }
     }

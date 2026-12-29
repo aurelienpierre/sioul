@@ -287,7 +287,7 @@ Popup {
 
                             objectName: "now-need-" + modelData.action
                             width: Math.min(implicitWidth, backRow.width)
-                            text: modelData.text
+                            text: card.theme.plain(modelData.text)
                             onClicked: card.sioul.sayNeed(modelData.action, modelData.key || card.need.key || "")
                         }
                     }
@@ -404,7 +404,7 @@ Popup {
                         text: "⇕"
                         Accessible.name: visible ? card.theme.plain(card.need.rest[1].text) : ""
                         ToolTip.visible: hovered
-                        ToolTip.text: Accessible.name
+                        ToolTip.text: card.theme.plain(Accessible.name)
                         ToolTip.delay: 600
                         onClicked: restMenu.popup()
 

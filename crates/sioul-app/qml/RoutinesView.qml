@@ -78,6 +78,7 @@ ColumnLayout {
             visible: view.today.length > 0
             Layout.fillWidth: true
             text: view.model.today_said || ""
+            textFormat: Text.PlainText
             font.bold: true
             color: view.theme.text
             elide: Text.ElideRight
@@ -112,7 +113,7 @@ ColumnLayout {
             }
             ItemDelegate {
                 Layout.fillWidth: true
-                text: todayRow.modelData.title
+                text: view.theme.plain(todayRow.modelData.title)
                 onClicked: view.opened(todayRow.modelData.uid)
             }
             PlayButton {
@@ -125,6 +126,7 @@ ColumnLayout {
             Label {
                 visible: !view.theme.compact
                 text: todayRow.modelData.word
+                textFormat: Text.PlainText
                 color: view.theme.muted
                 elide: Text.ElideRight
                 Layout.maximumWidth: 180
@@ -151,7 +153,7 @@ ColumnLayout {
 
             ItemDelegate {
                 Layout.fillWidth: true
-                text: restRow.modelData.title
+                text: view.theme.plain(restRow.modelData.title)
                 onClicked: view.opened(restRow.modelData.uid)
             }
             PlayButton {
@@ -159,6 +161,7 @@ ColumnLayout {
             }
             Label {
                 text: restRow.modelData.word
+                textFormat: Text.PlainText
                 color: view.theme.muted
                 elide: Text.ElideRight
                 Layout.maximumWidth: view.theme.compact ? 140 : 240
@@ -224,7 +227,7 @@ ColumnLayout {
         ItemDelegate {
             required property var modelData
             Layout.fillWidth: true
-            text: modelData.title
+            text: view.theme.plain(modelData.title)
             onClicked: view.opened(modelData.uid)
         }
     }
@@ -256,18 +259,21 @@ ColumnLayout {
                     // Its group, before its first row.
                     visible: offeredRow.index === 0 || view.offered[offeredRow.index - 1].group !== offeredRow.modelData.group
                     text: offeredRow.modelData.group
+                    textFormat: Text.PlainText
                     color: view.theme.muted
                     topPadding: 6
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.title
+                    textFormat: Text.PlainText
                     color: view.theme.text
                     elide: Text.ElideRight
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.said
+                    textFormat: Text.PlainText
                     color: view.theme.muted
                     elide: Text.ElideRight
                 }

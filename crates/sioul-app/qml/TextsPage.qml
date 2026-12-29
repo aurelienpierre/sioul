@@ -558,7 +558,7 @@ Item {
                 onShowAll: page.showArchived(false)
                 moreActions: [
                     Action {
-                        text: page.listed.can && page.listed.phone ? page.listed.phone.said : ""
+                        text: page.theme.plain(page.listed.can && page.listed.phone ? page.listed.phone.said : "")
                         enabled: false
                     }
                 ]
