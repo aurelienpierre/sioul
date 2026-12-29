@@ -5,8 +5,9 @@
 // « Maintenant » (NowCard.qml; until the redesign of « now » of 15 December
 // 2026, a card of its own behind the bell, ReachCard.qml; part 5 of "What
 // reaches you"). In order:
-// 1. now in two sentences: what the time is for, and what comes at once
-//    (`reaches::now_card`);
+// 1. what comes at once (`reaches::now_card`'s second sentence; the first,
+//    what the time is for, is the status line's own button: never repeated
+//    here, Settings ▸ What reaches you keeps it);
 // 2. the three states side by side, Reachable, As usual, Do not disturb:
 //    choosing Reachable or Do not disturb shows its lengths, in rows that
 //    wrap; As usual applies at once; why it holds, and on each of your
@@ -17,7 +18,7 @@
 //    held conversations by their titles, each with Let it through now and
 //    Let them through then (part 6; the titles never leave the phone); on a
 //    computer, Let what your phone holds through, without saying what;
-// 5. Mail every minute (Real time);
+// 5. Fetch mail every minute (Real time);
 // 6. the call screening, under its own heading, while a phone of yours
 //    screens calls: its rule in a sentence, Expecting a call (1 h) or Screen
 //    calls again, and, on the phone, its settings. Its on/off switch stays in
@@ -111,9 +112,10 @@ ColumnLayout {
 
     spacing: 8
 
-    // 1. Now.
+    // 1. What comes at once; what the time is for is the status line's button, never said again.
     Repeater {
-        model: part.view.now || []
+        objectName: "reach-now"
+        model: (part.view.now || []).slice(1)
 
         delegate: CopyText {
             required property string modelData
@@ -304,8 +306,9 @@ ColumnLayout {
             visible: part.through !== null
             flat: true
             width: Math.min(implicitWidth, throughRow.width)
-            text: part.sioul.text("through-stop")
-            Accessible.name: part.theme.plain(part.sioul.text("through-stop"))
+            // The short word beside the line that says what passes; its name says it whole.
+            text: part.sioul.text("through-stop-short")
+            Accessible.name: part.theme.plain(part.sioul.text("through-stop-short") + ", " + part.sioul.text("through-stop"))
             onClicked: part.sioul.letEverythingThrough(false, 0)
         }
         Button {

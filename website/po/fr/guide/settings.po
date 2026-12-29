@@ -332,8 +332,8 @@ msgstr "**Le filtrage des appels sur ce téléphone**, sur un téléphone qui re
 
 #. item
 #: docs/guide/settings.md:103
-msgid "**Do not disturb on this phone**: Android's Do Not Disturb access and what each mode lets through; who of your Always through people is starred there; **Keep this phone in step in the background**; and, off unless you turn it on, **Fetch mail every two minutes after an unlock, for a code on its way** (more battery and data, not measured yet). See [What each system does](notifications.md#what-each-system-does)."
-msgstr "**« Ne pas déranger » sur ce téléphone** : l’accès « Ne pas déranger » d’Android et ce que chaque mode laisse passer ; qui, parmi les personnes qui passent toujours, y est en favori ; **Garder ce téléphone à jour en arrière-plan** ; et, désactivé tant que vous ne l’activez pas, **Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route** (plus de batterie et de données, pas encore mesuré). Voir [Ce que fait chaque système](notifications.md#what-each-system-does)."
+msgid "**Do not disturb on this phone**: Android's Do Not Disturb access and what each mode lets through; who of your Always through people is starred there; **Keep this phone in step in the background**; and, off unless you turn it on, **Fetch mail every two minutes after an unlock, for a code you are waiting for** (more battery and data, not measured yet). See [What each system does](notifications.md#what-each-system-does)."
+msgstr "**« Ne pas déranger » sur ce téléphone** : l’accès « Ne pas déranger » d’Android et ce que chaque mode laisse passer ; qui, parmi les personnes qui passent toujours, y est en favori ; **Garder ce téléphone à jour en arrière-plan** ; et, désactivé tant que vous ne l’activez pas, **Relever les courriels toutes les deux minutes après un déverrouillage, pour un code attendu** (plus de batterie et de données, pas encore mesuré). Voir [Ce que fait chaque système](notifications.md#what-each-system-does)."
 
 #. item
 #: docs/guide/settings.md:104

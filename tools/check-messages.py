@@ -11,6 +11,9 @@
   so a second one is never shown).
 - French follows its typography: a narrow no-break space (U+202F) before
   `:` `;` `?` `!` and inside « », the apostrophe ’.
+- French says « courrier » for paper letters only, e-mail being « courriels »:
+  « courrier » is refused in the French of a key that is not about paper
+  letters (its id names a letter, or it is listed in `PAPER_KEYS`).
 
 Keys built at run time ("area-" + kind) cannot be checked here: they are
 listed as prefixes, for a reader to look at. One kind is checked: a QML key
@@ -147,6 +150,35 @@ def french_typography(values):
     return problems
 
 
+# « courrier » is paper letters only, e-mail is « courriels » (the owner's word of 28 December
+# 2026: « Le courrier chaque minute » read as paper mail). Allowed in the French of a key whose id
+# names a letter (letters-, set-letters-, download-…-letters, words-line-letters…), or of one of
+# these, which speak of paper letters beside other things, or quote another program's own menu.
+PAPER_KEYS = (
+    "storage-", "set-plain-", "share-part-papers-carries", "share-part-projects-carries", "payment-unread",
+    "movement-refused-told", "movement-form-told", "mode-admin", "set-windows-admin-help", "store-first-",
+    "bookmarks-help", "cli-move-lists",
+    # Outlook.com's own French menu, quoted: « Courrier ▸ Transfert et IMAP ».
+    "sync-said-microsoft-not-connected-personal", "microsoft-mailbox-refused", "ui-microsoft-imap-switch",
+)
+
+
+def courrier_for_mail(language="fr"):
+    """« courrier » in the French of a key not about paper letters: e-mail said with paper's word."""
+    problems = []
+    for path in sorted((LOCALES / language).glob("*.ftl")):
+        key = None
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found = re.match(r"^([a-z][a-zA-Z0-9-]*)\s*=", line)
+            if found:
+                key = found.group(1)
+            if line.startswith("#") or key is None:
+                continue
+            if re.search(r"\bcourriers?\b", line, re.IGNORECASE) and "letter" not in key and not key.startswith(PAPER_KEYS):
+                problems.append(f"{language}/{path.name}:{number}: {key}: « courrier » is for paper letters only, e-mail is « courriels »: {line.strip()[:90]}")
+    return problems
+
+
 def self_test():
     """The checks' own test (review 23 R23-13): a message defined twice is found, once is not;
     keys built from lists of words (review 37 R37-3)."""
@@ -164,6 +196,14 @@ def self_test():
             # December 2026: fourteen such lines); a narrow no-break one is right.
             said = french_typography([("t.ftl", 1, "Téléchargé { $when } : la suite."), ("t.ftl", 2, "Téléchargé { $when }\u202f: la suite.")])
             assert len(said) == 1 and "t.ftl:1" in said[0], said
+            # « courrier » for e-mail is found, on a key's line and on its next lines; paper's keys,
+            # the listed ones and comments are not.
+            (LOCALES / "yy").mkdir()
+            (LOCALES / "yy" / "c.ftl").write_text(
+                "# Le courrier, dans un commentaire.\nreach-card-mail = Le courrier chaque minute\nletters-inbox = Le courrier papier\n"
+                "storage-move = Vos courriers partent.\ntopics-day = Rangé\n    [one] votre courrier\n    *[other] vos courriels\nmail-ok = Vos courriels\n", encoding="utf-8")
+            said = courrier_for_mail("yy")
+            assert [line.split(": ")[0] for line in said] == ["yy/c.ftl:2", "yy/c.ftl:6"], said
         finally:
             LOCALES = kept
         # A key built from a declared list of words: the member with no message is found, the
@@ -216,7 +256,7 @@ def main():
             failed = True
             print(f"missing in {language}: {key}  (built from a list of words, {where})")
     if "fr" in known:
-        for problem in french_typography(known["fr"][1]):
+        for problem in french_typography(known["fr"][1]) + courrier_for_mail("fr"):
             failed = True
             print(problem)
     if show_unused:

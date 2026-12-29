@@ -242,6 +242,40 @@ Item {
             mock.calls = { shown: false, through: false, line: "" }
         }
 
+        // The card never repeats what the time is for (the status line's button says it): the
+        // reach part draws what comes at once alone; « Tout laisser passer » lit stops with
+        // « Arrêter », its name saying what it stops.
+        function test_the_reach_part_never_says_the_time() {
+            const button = door()
+            const card = cardOf(button)
+            const now = find(card.contentItem, "reach-now")
+            verify(now !== null)
+            compare(now.count, 1)
+            compare(now.itemAt(0).text, "The people you know reach you at once.")
+            const said = []
+            const walk = item => {
+                if (!item)
+                    return
+                if (item.visible && typeof item.text === "string")
+                    said.push(item.text)
+                for (const kid of item.children || [])
+                    walk(kid)
+                if (item.contentItem && item.contentItem !== item)
+                    walk(item.contentItem)
+            }
+            walk(card.contentItem)
+            verify(said.every(text => text.indexOf("Work and admin until 17:00.") < 0), said.join(" | "))
+            card.close()
+            // Everything let through: « Arrêter » beside its line, named whole.
+            const lit = door({ moment: { dnd: { on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, through: { line: "Everything passes until 15:30." } } } })
+            const open = cardOf(lit)
+            const stop = find(open.contentItem, "through-stop")
+            verify(stop !== null && stop.visible)
+            compare(stop.text, "through-stop-short")
+            compare(stop.Accessible.name, "through-stop-short, through-stop", "the visible word first, then what it stops")
+            open.close()
+        }
+
         // The held conversations by their titles (on the phone; part 6): each let through now, or then.
         function test_held_conversations_are_let_through() {
             mock.talked = []
