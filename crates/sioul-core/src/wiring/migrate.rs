@@ -380,9 +380,13 @@ pub fn unfold_routes_here(config: &crate::config::Config, applied: &Applied) -> 
 /// every rule it added is as it wrote it or gone (one changed since:
 /// `undo-too-late`, nothing changes). The routes it folded are marked to
 /// stay routes first (`projects::keep_routes`), so that no fetch folds them
-/// again by itself; then its rules are taken out (`undo`), and the ids it
-/// gave taken off. The rules not taken out (changed meanwhile, a list of a
-/// newer format), the marks are taken off again and nothing has changed.
+/// again by itself; then its rules are taken out (`undo`). The ids it gave
+/// stay: worked out from each route's words, the same on every device, they
+/// are how a later edit of the project's routes finds each route's table and
+/// keeps its mark (without them every route is written new, the mark lost,
+/// and the next fetch would fold it again after the person said no). The
+/// rules not taken out (changed meanwhile, a list of a newer format), the
+/// marks are taken off again and nothing has changed.
 pub fn unfold_routes_at(root: &std::path::Path, rules_path: &std::path::Path, applied: &Applied) -> Result<(), String> {
     if applied.added.is_empty() {
         return Err("undo-too-late".into());
@@ -401,7 +405,7 @@ pub fn unfold_routes_at(root: &std::path::Path, rules_path: &std::path::Path, ap
         let _ = crate::projects::keep_routes(&file, &routes, false);
         return Err(e);
     }
-    crate::projects::take_route_ids(&file, &applied.ids)
+    Ok(())
 }
 
 // ---------------------------------------------------------------- mail's filters, folded (phase 7)

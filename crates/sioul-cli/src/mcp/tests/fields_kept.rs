@@ -628,12 +628,14 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
     }
     // A route kept a route by the routes' fold's Undo says so (`stays`, read only): given back, nothing changes.
     let route = again["routes"][0]["id"].as_str().unwrap().to_string();
-    sioul_core::projects::keep_routes(&file, &[(id.clone(), route)], true).unwrap();
+    sioul_core::projects::keep_routes(&file, &[(id.clone(), route.clone())], true).unwrap();
     let again = complete(&call(&mut server, "get_project", json!({ "project": id }))["structuredContent"]["fields"], "project");
     assert_eq!(again["routes"][0]["stays"], json!(true), "{again:?}");
     let same = call(&mut server, "update_project", json!({ "project": id, "fields": again }));
     assert_eq!(same["structuredContent"]["changed"], false, "the whole record given back changes nothing: {same}");
     assert!(sioul_core::projects::ProjectStore::load(&store).unwrap().projects.iter().flat_map(|p| &p.routes).all(|r| r.stays), "the mark kept");
+    // The mark taken off again, so that the file is as the agent left it: its Undo puts back only such a file.
+    sioul_core::projects::keep_routes(&file, &[(id.clone(), route)], false).unwrap();
     assert!(said_about("changed the project “Community garden, spring”").put_back(), "Undo");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "put back");
     // Refused, nothing written.

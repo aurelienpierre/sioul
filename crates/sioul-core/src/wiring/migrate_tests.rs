@@ -318,20 +318,21 @@ fn a_fold_of_routes_is_undone_whole() {
     assert!(ProjectStore::load(&dir).unwrap().projects[0].routes.iter().filter(|r| r.id != "kept").all(|r| !r.stays), "no route marked");
     changed.on = true;
     Rules::change(&rules_path, |rules| rules.put(changed, 1_795_260_000)).unwrap().unwrap();
-    // Undone: the rules out, yours left, the routes kept routes, the ids off.
+    // Undone: the rules out, yours left, the routes kept routes, the ids it gave kept.
     unfold_routes_at(&dir, &rules_path, &applied).unwrap();
     let list = Rules::load(&rules_path).unwrap();
     assert_eq!(list.rules.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["mine"]);
     let mut store = ProjectStore::load(&dir).unwrap();
     store.retire_converted(&list);
     assert!(store.projects[0].routes.iter().all(|r| r.stays && !r.retired), "{:?}", store.projects[0].routes);
-    assert_eq!(store.projects[0].routes.iter().filter(|r| r.id.is_empty()).count(), 2, "the ids it gave taken off");
+    assert!(store.projects[0].routes.iter().all(|r| !r.id.is_empty()), "the ids it gave kept: an edit finds each route's table");
     assert!(fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_300_000).unwrap().is_none(), "kept routes: no fold");
-    // An edit of the routes keeps the mark.
+    // An edit of the routes keeps the mark, on the routes that had no id before the fold too.
     let routes: Vec<crate::projects::RouteValue> = store.projects[0].routes.iter().map(crate::projects::RouteValue::from).collect();
     assert!(routes.iter().all(|r| r.stays), "the mark read through the routes' values");
     crate::projects::set_routes(&file, "taxes", &routes).unwrap();
-    assert!(ProjectStore::load(&dir).unwrap().projects[0].routes.iter().all(|r| r.stays));
+    assert!(ProjectStore::load(&dir).unwrap().projects[0].routes.iter().all(|r| r.stays), "the mark kept through an edit");
+    assert!(fold_routes_at(&dir, &rules_path, &names, &tr, true, 1_795_350_000).unwrap().is_none(), "edited, still kept routes: no fold");
     // Let go: they fold again.
     let all: Vec<(String, String)> = ProjectStore::load(&dir).unwrap().projects[0].routes.iter().map(|r| ("taxes".to_string(), r.id.clone())).collect();
     crate::projects::keep_routes(&file, &all, false).unwrap();
