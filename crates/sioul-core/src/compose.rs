@@ -671,7 +671,7 @@ fn written_in(address: &str) -> bool {
 /// The schemes a link of a message keeps (the design's rule 3: no `href`
 /// holds a path): the web's, and those of a mail, a call, a text, a place
 /// and a chat, which a recipient opens wherever they are.
-const LINKS_THAT_LEAVE: &[&str] = &["http", "https", "mailto", "tel", "sms", "geo", "xmpp"];
+const LINKS_THAT_LEAVE: &[&str] = &["http", "https", "mailto", "tel", "sms", "geo", "xmpp", "ftp", "sftp", "webcal", "sip", "matrix", "magnet"];
 
 /// Whether a link's address stays here, as its words, rather than leave in a
 /// message: a path of this computer or of its network (a `file:` address, a
@@ -688,19 +688,27 @@ fn path_here(address: &str) -> bool {
     if lower.starts_with("file:") || lower.contains('\\') || lower.starts_with("//") {
         return true;
     }
-    // A scheme: a letter, then letters, digits, "+", "-" or "."; a single letter is a drive.
-    let scheme = lower.split_once(':').map(|(scheme, _)| scheme).filter(|scheme| {
+    !scheme_of(&lower).is_some_and(|scheme| LINKS_THAT_LEAVE.contains(&scheme))
+}
+
+/// An address's scheme, when it reads as one: a letter, then letters,
+/// digits, "+", "-" or "."; two characters at least (a single letter is a
+/// drive). "14:30" has none.
+fn scheme_of(address: &str) -> Option<&str> {
+    address.split_once(':').map(|(scheme, _)| scheme).filter(|scheme| {
         scheme.len() > 1 && scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
-    });
-    !scheme.is_some_and(|scheme| LINKS_THAT_LEAVE.contains(&scheme))
+    })
 }
 
 /// Whether an address that stays here (`path_here`) names a place: a path
 /// with a slash or a backslash, a drive letter, `file:`, or a scheme no
-/// recipient opens (`sioul:`, `smb:`); not words alone ("14h", "cv.pdf").
+/// recipient opens (`sioul:`, `smb:`); not words alone ("14h", "14:30",
+/// "cv.pdf"), nor a site written without its scheme ("www.example.org/page").
 fn names_a_place(address: &str) -> bool {
     let address = address.trim();
-    path_here(address) && (address.contains('/') || address.contains('\\') || address.split_once(':').is_some_and(|(scheme, _)| !scheme.is_empty()))
+    let drive = address.len() >= 2 && address.as_bytes()[0].is_ascii_alphabetic() && address.as_bytes()[1] == b':';
+    let site = address.to_ascii_lowercase().starts_with("www.");
+    path_here(address) && !site && (address.contains('/') || address.contains('\\') || drive || scheme_of(address).is_some())
 }
 
 /// The file a picture's address names, for its words when it has none:
@@ -2100,6 +2108,10 @@ mod tests {
         // Decoded before it is cut; a definition of words alone stays, one naming a path goes.
         assert_eq!(mail_text("![](/home/me/..%2F..%2Fme%2Flogo.png)"), "logo.png");
         assert_eq!(mail_text("[Lundi]: 14h\n\nSee you on Monday."), "[Lundi]: 14h\n\nSee you on Monday.");
+        assert_eq!(mail_text("[Lundi]: 14:30\n\nSee you on Monday."), "[Lundi]: 14:30\n\nSee you on Monday.", "an hour is no scheme");
+        assert_eq!(mail_text("[1]: www.example.org/page\n\nSee the page."), "[1]: www.example.org/page\n\nSee the page.", "a site without its scheme is no place here");
+        assert!(!mail_text("[scan]: C:notes.pdf\n\nHello.").contains("C:"), "a drive letter names a place");
+        assert!(!mail_text("[note]: sioul:note/a.md\n\nHello.").contains("sioul:"), "a scheme no recipient opens");
         assert!(!mail_text("[cv]: /home/me/cv.pdf\n\nHello.").contains("/home"), "{}", mail_text("[cv]: /home/me/cv.pdf\n\nHello."));
         assert_eq!(mail_text("[cv](/home/me/cv.pdf), [site](https://example.org)"), "cv, [site](https://example.org)");
         assert_eq!(mail_text("[![logo](/home/me/logo.png)](https://example.org)"), "[logo](https://example.org)");
@@ -2122,6 +2134,12 @@ mod tests {
         }
         let kept = mail_html("[call](tel:+33100000000) [text](sms:+33100000000) [place](geo:45.5,4.5)");
         assert!(kept.contains("href=\"tel:+33100000000\"") && kept.contains("href=\"sms:+33100000000\"") && kept.contains("href=\"geo:45.5,4.5\""), "{kept}");
+        // Files on a server, a calendar to subscribe to, a call, a chat room and a torrent keep theirs too.
+        for address in ["ftp://ftp.example.org/pub/", "sftp://files.example.org/in/", "webcal://cal.example.org/club.ics", "sip:desk@example.org", "matrix:r/room:example.org", "magnet:?xt=urn:btih:0123456789abcdef"] {
+            let typed = format!("[it]({address})");
+            assert!(mail_html(&typed).contains(&format!("href=\"{address}\"")), "{address}: {}", mail_html(&typed));
+            assert!(mail_text(&typed).contains(address), "{address}: {}", mail_text(&typed));
+        }
         // A note's pictures of this computer still draw.
         assert!(markdown_html("![x](photo.png)").contains("<img src=\"photo.png\" alt=\"x\""));
         assert!(markdown_html("<img src=\"file:///notes/photo.png\">").contains("<img src=\"file:///notes/photo.png\">"));
