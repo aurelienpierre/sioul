@@ -8445,7 +8445,7 @@ impl qobject::Sioul {
         let (action, args) = (action.to_string(), args.to_string());
         // The list leaves out a bookmark whose removal waits for its Undo's seconds (in memory).
         let args = if action == "page" { crate::bookmarks::args_hiding(&args, &crate::mail::hidden_later(&self.shared())) } else { args };
-        crate::bookmarks::call(&self.qt_thread(), &action, &args)
+        crate::bookmarks::call(&self.qt_thread(), &self.shared(), &action, &args)
     }
 
     fn capture_hold(&self) -> QString {
@@ -10748,7 +10748,7 @@ impl qobject::Sioul {
     }
 
     fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
-        QString::from(&crate::letters::new_folder(&state.to_string(), &folder.to_string()))
+        QString::from(&crate::letters::new_folder(&self.qt_thread(), &self.shared(), &state.to_string(), &folder.to_string()))
     }
 
     fn letter_move_folder(self: Pin<&mut Self>, state: &QString, from: &QString, to: &QString) {

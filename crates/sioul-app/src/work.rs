@@ -5048,33 +5048,53 @@ pub(crate) fn make_note(qt: &QtThread, shared: &Arc<Shared>, folder: &str, title
     (made, lines)
 }
 
-/// A new folder in `parent`; returns what went wrong, else "".
+/// A new folder in `parent`, said with Undo (the owner's decision of 28
+/// December 2026: a folder's act has its Undo, never « the inverse act »),
+/// which takes it out again while it holds nothing; returns what went wrong, else "".
 pub(crate) fn make_folder(qt: &QtThread, shared: &Arc<Shared>, parent: &str, name: &str) -> String {
     let Some(root) = load_config().notes_root_path() else { return tr().text("error-no-store", None) };
     match notes::make_folder(&root, parent, name) {
-        Ok(_) => {
+        Ok(made) => {
             links_changed(qt, shared);
+            let leaf = made.rsplit('/').next().unwrap_or(&made).to_string();
+            mail::offer_back(qt, shared, say("tree-folder-made", &[("name", leaf)]), move |qt, shared| {
+                // Something put in it since: too late, it stays.
+                let back = notes::remove_folder(&root, &made).map_or_else(|_| tr().text("undo-too-late", None), |()| String::new());
+                links_changed(qt, shared);
+                back
+            });
             String::new()
         }
         Err(e) => e,
     }
 }
 
-/// A folder renamed, its notes with it, and everything naming them following;
-/// returns {"path"} or {"error"}.
+/// A folder renamed, its notes with it, and everything naming them following,
+/// said with Undo, which gives it its name again the same way; returns
+/// {"path"} or {"error"}.
 pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
-    let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
-    let (new_path, moved) = match notes::with_lock(|| notes::rename_folder(vault, path, name)) {
-        Ok(done) => done,
+    let new_path = match renamed_folder(qt, shared, path, name) {
+        Ok(new_path) => new_path,
         Err(e) => return answer(Err(e)),
     };
+    let leaf = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
+    let (was, now) = (leaf(path), new_path.clone());
+    let said = say("tree-folder-renamed", &[("from", was.clone()), ("to", leaf(&new_path))]);
+    mail::offer_back(qt, shared, said, move |qt, shared| renamed_folder(qt, shared, &now, &was).err().unwrap_or_default());
+    serde_json::json!({ "path": new_path }).to_string()
+}
+
+/// `rename_folder`'s work: the folder's new path, or what went wrong.
+fn renamed_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> Result<String, String> {
+    let loaded = loaded(shared);
+    let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
+    let (new_path, moved) = notes::with_lock(|| notes::rename_folder(vault, path, name))?;
     crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
     for (from, to) in &moved {
         retarget_note(qt, shared, &loaded, from, to);
     }
     links_changed(qt, shared);
-    serde_json::json!({ "path": new_path }).to_string()
+    Ok(new_path)
 }
 
 /// What a folder of notes holds, for the one question before it goes
@@ -5148,34 +5168,36 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
 /// server told (`plainsync`); said in the status line.
 pub(crate) fn move_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) {
     let (qt, shared, path, into) = (qt.clone(), Arc::clone(shared), path.to_string(), into.to_string());
-    crate::spawn_named("notes", move || {
-        let said = match moved_in_notes(&qt, &shared, &path, &into, folder) {
-            Ok(said) => said,
-            Err(e) => e,
-        };
-        tell(&qt, &shared, said);
+    crate::spawn_named("notes", move || match moved_in_notes(&qt, &shared, &path, &into, folder) {
+        // Said with Undo, which moves it back where it was, the same way.
+        Ok((said, now)) => {
+            let back_into = path.trim_end_matches('/').rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string());
+            mail::offer_back(&qt, &shared, said, move |qt, shared| moved_in_notes(qt, shared, &now, &back_into, folder).err().unwrap_or_default());
+        }
+        Err(e) => tell(&qt, &shared, e),
     });
 }
 
-/// `move_in_notes`' work: the sentence it says, or what went wrong.
-pub(crate) fn moved_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) -> Result<String, String> {
+/// `move_in_notes`' work: the sentence it says and the path it now has, or what went wrong.
+pub(crate) fn moved_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) -> Result<(String, String), String> {
     let loaded = loaded(shared);
     let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
-    let moved: Vec<(String, String)> = if folder {
+    let (now, moved): (String, Vec<(String, String)>) = if folder {
         let (new_path, moved) = notes::with_lock(|| notes::move_folder(vault, path, into))?;
         crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-        moved
+        (new_path, moved)
     } else {
         let (new_path, _) = notes::with_lock(|| notes::move_note(vault, path, into))?;
         crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-        vec![(path.to_string(), new_path)]
+        (new_path.clone(), vec![(path.to_string(), new_path)])
     };
     for (from, to) in &moved {
         retarget_note(qt, shared, &loaded, from, to);
     }
     links_changed(qt, shared);
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_string();
-    Ok(if folder { say("tree-folder-moved", &[("name", name)]) } else { say("note-moved", &[("title", notes::text_stem(&name).to_string())]) })
+    let said = if folder { say("tree-folder-moved", &[("name", name)]) } else { say("note-moved", &[("title", notes::text_stem(&name).to_string())]) };
+    Ok((said, now))
 }
 
 /// How a page was left: a column folded, a section open.

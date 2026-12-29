@@ -777,14 +777,40 @@ pub(crate) fn move_to(id: &str, state: &str, folder: &str) -> String {
     with_letter(id, |letters, letter| letters.file_into(letter, state, folder).map(|()| String::new()))
 }
 
-/// A folder of the person's own made under a state's folder (`Letters::make_folder`); what went wrong, else "".
-pub(crate) fn new_folder(state: &str, folder: &str) -> String {
+/// A folder of the person's own made under a state's folder (`Letters::make_folder`), said with
+/// Undo (the owner's decision of 28 December 2026: a folder's act has its Undo), which takes it
+/// out again while no letter is in it; what went wrong, else "".
+pub(crate) fn new_folder(qt: &QtThread, shared: &Arc<Shared>, state: &str, folder: &str) -> String {
     let Some(places) = load_config().places() else { return tr().text("papers-no-store", None) };
-    let state = sioul_core::letters::State::of(state).unwrap_or_default();
-    match Letters::load_at(&places).and_then(|letters| letters.make_folder(state, folder)) {
-        Ok(_) => String::new(),
+    let parsed = sioul_core::letters::State::of(state).unwrap_or_default();
+    match Letters::load_at(&places).and_then(|letters| letters.make_folder(parsed, folder)) {
+        Ok(made) => {
+            let leaf = made.rsplit('/').next().unwrap_or(&made).to_string();
+            let state = parsed.id().to_string();
+            crate::mail::offer_back(qt, shared, say("tree-folder-made", &[("name", leaf)]), move |_, _| match load_config().places() {
+                Some(places) => unmake_folder_now(&places, &state, &made).err().unwrap_or_default(),
+                None => tr().text("papers-no-store", None),
+            });
+            String::new()
+        }
         Err(e) => e,
     }
+}
+
+/// The Undo of a folder made (`new_folder`): taken out while no letter is in
+/// it; one filed there since, or a file put there by hand, keeps it (too late).
+pub(crate) fn unmake_folder_now(places: &Places, state: &str, folder: &str) -> Result<(), String> {
+    let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
+    Letters::try_change_at(places, |letters| {
+        let inside = |f: &str| f == folder || f.starts_with(&format!("{folder}/"));
+        if letters.list.iter().any(|l| l.state == state && !l.linked && inside(&letters.folder_of(l))) {
+            return Err(tr().text("undo-too-late", None));
+        }
+        match letters.delete_folder(state, folder)? {
+            (_, 0) => Ok(()),
+            _ => Err(tr().text("undo-too-late", None)),
+        }
+    })
 }
 
 /// A folder of the person's own renamed or moved inside its state's folder
@@ -806,39 +832,86 @@ pub(crate) fn move_folder_now(places: &Places, state: &str, from: &str, to: &str
 /// letters up to their state's own level, never lost; the sentence the
 /// status line says, or what went wrong.
 pub(crate) fn delete_folder_now(places: &Places, state: &str, folder: &str) -> Result<String, String> {
+    delete_folder_placed(places, state, folder).map(|(said, _)| said)
+}
+
+/// `delete_folder_now`, with where each letter it took out was (by id, its
+/// folder), for its Undo (`undelete_folder_now`).
+fn delete_folder_placed(places: &Places, state: &str, folder: &str) -> Result<(String, Vec<(String, String)>), String> {
     let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
-    let (out, left) = Letters::try_change_at(places, |letters| letters.delete_folder(state, folder))?;
+    let (out, left, placed) = Letters::try_change_at(places, |letters| {
+        let inside = |f: &str| f == folder || f.starts_with(&format!("{folder}/"));
+        let placed: Vec<(String, String)> = letters.list.iter().filter(|l| l.state == state && !l.linked).map(|l| (l.id.clone(), letters.folder_of(l))).filter(|(_, f)| inside(f)).collect();
+        letters.delete_folder(state, folder).map(|(out, left)| (out, left, placed))
+    })?;
     let name = folder.rsplit('/').next().unwrap_or(folder).to_string();
-    Ok(if left > 0 {
+    let said = if left > 0 {
         say("letters-folder-kept", &[("name", name)])
     } else if out.is_empty() {
         say("tree-folder-deleted", &[("name", name)])
     } else {
         say("letters-folder-emptied", &[("name", name)])
+    };
+    Ok((said, placed.into_iter().filter(|(id, _)| out.contains(id)).collect()))
+}
+
+/// The Undo of a folder taken out: made again, and each letter it took out
+/// filed back where it was, while it is still at its state's own level (one
+/// filed elsewhere since stays there).
+pub(crate) fn undelete_folder_now(places: &Places, state: &str, folder: &str, placed: &[(String, String)]) -> Result<(), String> {
+    let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
+    Letters::try_change_at(places, |letters| {
+        letters.make_folder(state, folder)?;
+        let mut list = std::mem::take(&mut letters.list);
+        let mut failed = None;
+        for letter in list.iter_mut().filter(|l| l.state == state && !l.linked) {
+            let Some((_, was)) = placed.iter().find(|(id, _)| *id == letter.id) else { continue };
+            if letters.folder_of(letter).is_empty()
+                && let Err(e) = letters.file_into(letter, state, was)
+            {
+                failed = Some(e);
+            }
+        }
+        letters.list = list;
+        failed.map_or(Ok(()), Err)
     })
 }
 
-/// `move_folder_now` on a thread of its own, said in the status line.
+/// `move_folder_now` on a thread of its own, said in the status line with
+/// Undo, which moves it back the same way.
 pub(crate) fn move_folder(qt: &QtThread, shared: &Arc<Shared>, state: &str, from: &str, to: &str) {
     let (qt, shared, state, from, to) = (qt.clone(), shared.clone(), state.to_string(), from.to_string(), to.to_string());
     crate::spawn_named("letters", move || {
-        let said = match load_config().places() {
-            Some(places) => move_folder_now(&places, &state, &from, &to).unwrap_or_else(|e| e),
-            None => tr().text("papers-no-store", None),
+        let Some(places) = load_config().places() else {
+            crate::backend::tell(&qt, &shared, tr().text("papers-no-store", None));
+            return;
         };
-        crate::backend::tell(&qt, &shared, said);
+        match move_folder_now(&places, &state, &from, &to) {
+            Ok(said) => crate::mail::offer_back(&qt, &shared, said, move |_, _| match load_config().places() {
+                Some(places) => move_folder_now(&places, &state, &to, &from).err().unwrap_or_default(),
+                None => tr().text("papers-no-store", None),
+            }),
+            Err(e) => crate::backend::tell(&qt, &shared, e),
+        }
     });
 }
 
-/// `delete_folder_now` on a thread of its own, said in the status line.
+/// `delete_folder_now` on a thread of its own, said in the status line with
+/// Undo (`undelete_folder_now`).
 pub(crate) fn delete_folder(qt: &QtThread, shared: &Arc<Shared>, state: &str, folder: &str) {
     let (qt, shared, state, folder) = (qt.clone(), shared.clone(), state.to_string(), folder.to_string());
     crate::spawn_named("letters", move || {
-        let said = match load_config().places() {
-            Some(places) => delete_folder_now(&places, &state, &folder).unwrap_or_else(|e| e),
-            None => tr().text("papers-no-store", None),
+        let Some(places) = load_config().places() else {
+            crate::backend::tell(&qt, &shared, tr().text("papers-no-store", None));
+            return;
         };
-        crate::backend::tell(&qt, &shared, said);
+        match delete_folder_placed(&places, &state, &folder) {
+            Ok((said, placed)) => crate::mail::offer_back(&qt, &shared, said, move |_, _| match load_config().places() {
+                Some(places) => undelete_folder_now(&places, &state, &folder, &placed).err().unwrap_or_default(),
+                None => tr().text("papers-no-store", None),
+            }),
+            Err(e) => crate::backend::tell(&qt, &shared, e),
+        }
     });
 }
 
@@ -1020,6 +1093,57 @@ mod tests {
         assert_eq!(folder(&places), "", "its letter stays, with no folder");
         let letters = Letters::load_at(&places).unwrap();
         assert!(letters.file_path(letters.get("b1").unwrap()).exists(), "its scan is where the list says");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Each act of the tree on a folder of letters has its Undo (the owner's
+    /// decision of 28 December 2026): a move put back the same way; a folder
+    /// taken out made again with its letter filed back where it was; a
+    /// folder made taken out again while empty, kept (too late) once a
+    /// letter is filed in it.
+    #[test]
+    fn a_folder_of_letters_act_is_undone() {
+        use sioul_core::letters::{Letter, Letters, State};
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-tree-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("Notes");
+        std::fs::create_dir_all(&root).unwrap();
+        let places = Places::under(&root);
+        let letters = Letters::load_at(&places).unwrap();
+        letters.make_folder(State::Received, "Health/Insurer").unwrap();
+        std::fs::create_dir_all(&letters.docs.folder).unwrap();
+        let scan = letters.docs.folder.join("scan.pdf");
+        std::fs::write(&scan, b"%PDF stand-in").unwrap();
+        Letters::change_at(&places, |letters| {
+            let mut letter = Letter { id: "h1".into(), file: letters.docs.named(&scan), received: Some(jiff::civil::date(2026, 5, 6)), ..Letter::default() };
+            letters.file_into(&mut letter, State::Received, "Health/Insurer").unwrap();
+            letters.put(letter);
+        })
+        .unwrap();
+        let folder = |places: &Places| {
+            let letters = Letters::load_at(places).unwrap();
+            letters.folder_of(letters.get("h1").unwrap())
+        };
+        // A move, then its Undo: the reverse move.
+        super::move_folder_now(&places, "received", "Health", "Care").unwrap();
+        assert_eq!(folder(&places), "Care/Insurer");
+        super::move_folder_now(&places, "received", "Care", "Health").unwrap();
+        assert_eq!(folder(&places), "Health/Insurer");
+        // Taken out, then put back: the folder made again, the letter where it was.
+        let (_, placed) = super::delete_folder_placed(&places, "received", "Health").unwrap();
+        assert_eq!(placed, [("h1".to_string(), "Health/Insurer".to_string())]);
+        assert_eq!(folder(&places), "");
+        super::undelete_folder_now(&places, "received", "Health", &placed).unwrap();
+        assert_eq!(folder(&places), "Health/Insurer", "filed back where it was");
+        let letters = Letters::load_at(&places).unwrap();
+        assert!(letters.file_path(letters.get("h1").unwrap()).exists(), "its scan is where the list says");
+        // A folder made, taken out by its Undo while empty; kept once a letter is in it.
+        letters.make_folder(State::Received, "Empty").unwrap();
+        super::unmake_folder_now(&places, "received", "Empty").unwrap();
+        assert!(!Letters::load_at(&places).unwrap().folders_in(State::Received).contains(&"Empty".to_string()));
+        assert!(super::unmake_folder_now(&places, "received", "Health").is_err(), "a letter in it: too late");
+        assert_eq!(folder(&places), "Health/Insurer", "nothing changed");
         let _ = std::fs::remove_dir_all(&base);
     }
 

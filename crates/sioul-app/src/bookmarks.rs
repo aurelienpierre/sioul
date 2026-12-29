@@ -12,7 +12,7 @@
 //! A capture under way lives in this process (`RUNS`), by a key the window
 //! keeps; one at a time per window, as the bar allows one.
 
-use crate::backend::{QtThread, json, load_config, say, tr};
+use crate::backend::{QtThread, Shared, json, load_config, say, tr};
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
 use sioul_core::bookmarks::{self, Edit, Error, New, capture};
@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, mpsc};
 static RUNS: Mutex<Option<HashMap<String, capture::Run>>> = Mutex::new(None);
 
 /// One call waiting for the bookmarks' thread: its ticket, what, with what, where the answer goes.
-type Job = (i32, String, Value, QtThread);
+type Job = (i32, String, Value, QtThread, Arc<Shared>);
 
 /// The bookmarks' own thread, made at the first call and kept: every call
 /// opens the sealed store (a list read, a page's archive gzipped and
@@ -37,11 +37,11 @@ static TICKETS: AtomicI32 = AtomicI32::new(0);
 
 /// A call handed to the bookmarks' thread: its ticket, whose answer comes by
 /// `bookmarks_answered(ticket, answer)` once made.
-pub(crate) fn call(qt: &QtThread, action: &str, args: &str) -> i32 {
+pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, action: &str, args: &str) -> i32 {
     let ticket = TICKETS.fetch_add(1, Ordering::Relaxed) + 1;
     let args: Value = serde_json::from_str(args).unwrap_or(Value::Null);
     let mut worker = WORKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut job = Some((ticket, action.to_string(), args, qt.clone()));
+    let mut job = Some((ticket, action.to_string(), args, qt.clone(), Arc::clone(shared)));
     if let Some(sender) = worker.as_ref() {
         match sender.send(job.take().expect("a job")) {
             Ok(()) => return ticket,
@@ -57,9 +57,9 @@ pub(crate) fn call(qt: &QtThread, action: &str, args: &str) -> i32 {
 }
 
 fn work(jobs: &mpsc::Receiver<Job>) {
-    while let Ok((ticket, action, args, qt)) = jobs.recv() {
+    while let Ok((ticket, action, args, qt, shared)) = jobs.recv() {
         // A panic on bad data still answers: the window never waits for nothing.
-        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(&action, &args))).unwrap_or_else(|_| json(&json!({ "step": "error", "problem": tr().text("bookmarks-capture-not-saved", None) })));
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| if action == "folder" { folder_undone_by(&qt, &shared, &args) } else { answer(&action, &args) })).unwrap_or_else(|_| json(&json!({ "step": "error", "problem": tr().text("bookmarks-capture-not-saved", None) })));
         let _ = qt.queue(move |mut sioul| sioul.as_mut().bookmarks_answered(ticket, QString::from(&answer)));
     }
 }
@@ -361,6 +361,54 @@ pub(crate) fn remove_later(id: &str) -> Option<String> {
     Some(remove(id)).filter(|problem| !problem.is_empty())
 }
 
+/// `folder` asked from the Bookmarks page's tree, said in the status line
+/// with Undo where it can be put back (the owner's decision of 28 December
+/// 2026: a folder's act has its Undo, never « the inverse act »): a folder
+/// made is taken out again while it holds nothing; one renamed or moved
+/// gets its name and place back; one taken out holding no bookmark is made
+/// again, with the folders that were inside it. One taken out with its
+/// bookmarks has no Undo (its question was asked first). "" or what went wrong.
+fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String {
+    let text = |name: &str| args[name].as_str().unwrap_or_default().trim().trim_matches('/').to_string();
+    let (action, path, to, with) = (text("action"), text("path"), text("to"), args["with"].as_bool().unwrap_or(false));
+    let inside = |f: &str, folder: &str| f == folder || f.starts_with(&format!("{folder}/"));
+    let listed = door().and_then(|door| bookmarks::list(door.as_ref())).ok();
+    let held = listed.as_ref().is_some_and(|l| l.bookmarks.iter().any(|b| inside(&b.folder, &path)));
+    let below: Vec<String> = listed.map(|l| l.folders.into_iter().filter(|f| inside(f, &path)).collect()).unwrap_or_default();
+    let problem = folder(&action, &path, &to, with);
+    if !problem.is_empty() {
+        return problem;
+    }
+    let leaf = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
+    let parent = |p: &str| p.rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string());
+    // The page read again once an Undo put something back.
+    let reread = |qt: &QtThread| {
+        let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
+    };
+    match action.as_str() {
+        "add" => crate::mail::offer_back(qt, shared, say("tree-folder-made", &[("name", leaf(&path))]), move |qt, _| {
+            let back = folder("remove", &path, "", false);
+            reread(qt);
+            back
+        }),
+        "rename" => {
+            let said = if parent(&path) == parent(&to) { say("tree-folder-renamed", &[("from", leaf(&path)), ("to", leaf(&to))]) } else { say("tree-folder-moved", &[("name", leaf(&path))]) };
+            crate::mail::offer_back(qt, shared, said, move |qt, _| {
+                let back = folder("rename", &to, &path, false);
+                reread(qt);
+                back
+            });
+        }
+        "remove" if !held => crate::mail::offer_back(qt, shared, say("tree-folder-deleted", &[("name", leaf(&path))]), move |qt, _| {
+            let back = below.iter().map(|f| folder("add", f, "", false)).find(|p| !p.is_empty()).unwrap_or_default();
+            reread(qt);
+            back
+        }),
+        _ => {}
+    }
+    String::new()
+}
+
 /// A folder made, renamed, removed (with its bookmarks when `with`). "" or what went wrong.
 pub(crate) fn folder(action: &str, path: &str, to: &str, with: bool) -> String {
     let outcome = door().and_then(|door| match action {
@@ -567,6 +615,30 @@ pub(crate) fn export(folder: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every act of the three folder trees on a folder offers its Undo in
+    /// the status line (the owner's decision of 28 December 2026, never
+    /// « the inverse act undoes »): notes made, renamed, moved, deleted;
+    /// letters' folders made, moved, deleted; bookmarks' folders made,
+    /// renamed or moved, removed.
+    #[test]
+    fn every_folder_act_offers_its_undo() {
+        let body = |source: &str, function: &str| -> String { source.split(function).nth(1).unwrap_or_else(|| panic!("{function}")).split("\n}\n").next().unwrap().to_string() };
+        let (work, letters, bookmarks) = (include_str!("work.rs"), include_str!("letters.rs"), include_str!("bookmarks.rs"));
+        for (source, function) in [
+            (work, "pub(crate) fn make_folder("),
+            (work, "pub(crate) fn rename_folder("),
+            (work, "pub(crate) fn move_in_notes("),
+            (work, "pub(crate) fn remove_folder("),
+            (letters, "pub(crate) fn new_folder("),
+            (letters, "pub(crate) fn move_folder("),
+            (letters, "pub(crate) fn delete_folder("),
+            (bookmarks, "fn folder_undone_by("),
+        ] {
+            assert!(body(source, function).contains("offer_back("), "{function} offers no Undo");
+        }
+        assert!(body(bookmarks, "fn work(").contains("folder_undone_by(&qt, &shared, &args)"), "the page's folder acts go through it");
+    }
 
     /// A bookmark's side card (card-unity step 12): a new one's address takes « https:// » when
     /// typed without it, one not the web's is refused in words; its title, folder, categories
