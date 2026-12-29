@@ -179,7 +179,7 @@ Item {
         const extra = more || {}
         return JSON.stringify({ reading: false, where: extra.own === false ? "" : "From example.org.", problem: extra.problem || "", offers: offers,
             own: extra.own !== false, listRead: extra.listRead || "",
-            list: extra.list || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", private: extra.private || { trusted: [], asked: [], preview: null }, updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
+            list: extra.list || "", leftOut: extra.leftOut || "", trust: extra.trust || "", trustAddress: extra.trustAddress || "", private: extra.private || { trusted: [], asked: [], preview: null }, updates: extra.updates || 0, updateAll: "Update all (" + (extra.updates || 0) + ")", asks: extra.asks || [],
             calendars: extra.calendars || [{ choice: "new:cloud", label: "A new calendar on cloud.example.org" }, { choice: "new:local", label: "A new calendar on this device" }, { choice: "place:local/kids", label: "Kids · this computer" }],
             books: [{ choice: "new:cloud", label: "A new address book on cloud.example.org" }, { choice: "place:cloud/clients", label: "Clients · example.org" }, { choice: "new:local", label: "A new address book on this device" }],
             lists: [{ choice: "", label: "Not brought" }, { choice: "place:local/github", label: "GitHub · this computer" }, { choice: "new:cloud", label: "A new list on cloud.example.org" }, { choice: "new:local", label: "A new list on this device" }],
@@ -908,7 +908,7 @@ Item {
                 offer({ installed: true, enabled: true, versionLine: "Version 0.2.0 runs here; 0.2.1 is offered.", update: "0.2.1", updateLabel: "Update to version 0.2.1" }),
                 offer({ id: "asks", installed: true, enabled: true, versionLine: "Version 1.0 runs here; 1.1 is offered.", waiting: "Version 1.1 asks for more than the one in use: these sites: new.example.org." }),
                 offer({ id: "fresh", versionLine: "Version 0.1.0 is offered." })
-            ], { list: "The list in use is number 2, read today at 10:15, from the address below over a checked connection.", updates: 2, asks: ["Asks: Version 1.1 asks for more than the one in use: these sites: new.example.org."] })
+            ], { list: "The list in use is number 2, read today at 10:15, from the address below over a checked connection.", leftOut: "One extension of the list cannot be used by this version of Sioul: watch. A newer version may read it.", updates: 2, asks: ["Asks: Version 1.1 asks for more than the one in use: these sites: new.example.org."] })
             mock.extensionSignInForm = ""
             mock.asked = []
             const tab = createTemporaryObject(tabComponent, root)
@@ -923,6 +923,8 @@ Item {
             compare(mock.asked[mock.asked.length - 1], "update timetable")
             // The list in use, said at the foot, and read again on demand.
             compare(find(tab, "extensionsList").text, "The list in use is number 2, read today at 10:15, from the address below over a checked connection.")
+            // An entry this Sioul cannot use is named there too, never only missing.
+            verify(find(tab, "extensionsLeftOut").visible && find(tab, "extensionsLeftOut").text.indexOf("watch") > 0)
             find(tab, "extensionsReadList").clicked()
             compare(mock.asked[mock.asked.length - 1], "read list")
             // The repository's address: nothing to trust, nothing asked.

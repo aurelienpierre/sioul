@@ -170,12 +170,23 @@ Item {
         width: tab.width
         spacing: 6
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: tab.sioul.text("extensions-intro")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: tab.theme.muted
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: tab.sioul.text("extensions-intro-short")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: tab.theme.muted
+            }
+            ManualButton {
+                sioul: tab.sioul
+                theme: tab.theme
+                about: tab.sioul.text("settings-tab-extensions")
+                notes: [{ text: tab.sioul.text("extensions-intro") }]
+            }
         }
         Label {
             Layout.fillWidth: true
@@ -850,6 +861,17 @@ Item {
             font.pixelSize: 12
             color: tab.theme.muted
         }
+        // The list's entries this Sioul cannot use, by their names in the list.
+        Label {
+            objectName: "extensionsLeftOut"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: tab.view.leftOut || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: tab.theme.warm
+        }
         Label {
             Layout.fillWidth: true
             visible: text !== ""
@@ -1042,13 +1064,23 @@ Item {
             Layout.maximumWidth: 560
             spacing: 6
 
-            Label {
-                Layout.fillWidth: true
+            RowLayout {
                 visible: !tab.privateLists.preview
-                text: tab.sioul.text("extensions-private-intro")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: tab.theme.muted
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: tab.sioul.text("extensions-private-intro-short")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: tab.theme.muted
+                }
+                ManualButton {
+                    sioul: tab.sioul
+                    theme: tab.theme
+                    notes: [{ text: tab.sioul.text("extensions-private-intro") }]
+                }
             }
             TextField {
                 id: listAddress

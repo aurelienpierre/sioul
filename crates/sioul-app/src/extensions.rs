@@ -1291,6 +1291,13 @@ fn list_line(state: &State) -> String {
     say("extensions-list-in-use", &[("serial", state.serial.to_string()), ("when", when(state.checked))])
 }
 
+/// The entries of the list this Sioul cannot use (`Manifest::left_out_ids`),
+/// named in one sentence at the page's foot: before 29 December 2026 the
+/// terminal alone said so, and an extension announced was simply not there.
+fn left_out_line(ids: &[String]) -> String {
+    if ids.is_empty() { String::new() } else { say("extensions-list-left-out", &[("count", ids.len().to_string()), ("names", ids.join(", "))]) }
+}
+
 /// The sentence of a list that did not read, in Sioul's language alone (P3):
 /// an address this device was not told to trust, one that sent Sioul
 /// elsewhere, an older list than the one accepted here, or a list that could
@@ -1441,6 +1448,7 @@ fn page_json() -> String {
         "trust": if untrusted { say("extensions-trust-ask", &[("address", set.clone())]) } else { String::new() },
         "trustAddress": if untrusted { set } else { String::new() },
         "list": list_line(&state),
+        "leftOut": listed.and_then(|l| l.manifest.as_ref()).map(|m| left_out_line(&m.left_out_ids)).unwrap_or_default(),
         "updates": updates.len(),
         "updateAll": say("extensions-update-all", &[("count", updates.len().to_string())]),
         "asks": asks,
@@ -4884,6 +4892,10 @@ mod tests {
         assert_eq!(version_line(&wider, Some(&installed)), say("extension-version-offered", &[("version", "0.2.0".into()), ("offered", "0.3.0".into())]));
         // The list in use, and what reading it again found.
         assert_eq!(list_line(&State::default()), say("extensions-list-none", &[]));
+        // What this Sioul cannot use of it is named; nothing otherwise.
+        assert_eq!(left_out_line(&[]), "");
+        let said = left_out_line(&["watch".to_string(), "bank".to_string()]);
+        assert!(said.contains("watch, bank") && said.contains('2'), "{said}");
         let mut state = State::default();
         let floor = sioul_core::extensions::LOWEST_SERIAL;
         state.accept(floor, "abc").unwrap();

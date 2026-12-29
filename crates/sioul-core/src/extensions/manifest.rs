@@ -494,11 +494,14 @@ fn under_hosts(domain: &str, hosts: &[String]) -> bool {
 }
 
 /// A page to make a token: `https`, 1,024 characters at most, no user name,
-/// no space, its host one of `hosts` or a domain one of them is under.
+/// no space, its host one of `hosts`, a domain one of them is under, or
+/// another host of the same organisational domain (since 29 December 2026:
+/// `connect.garmin.com` beside `personal.connectapi.garmin.com`, a service
+/// whose settings and API are two hosts of one name, `trust::aligned`).
 pub fn make_token_named(address: &str, hosts: &[String]) -> bool {
     let Some(rest) = address.strip_prefix("https://") else { return false };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    address.len() <= 1024 && !authority.contains('@') && !authority.contains(':') && !address.bytes().any(|b| b.is_ascii_whitespace() || b.is_ascii_control()) && under_hosts(authority, hosts)
+    address.len() <= 1024 && !authority.contains('@') && !authority.contains(':') && !address.bytes().any(|b| b.is_ascii_whitespace() || b.is_ascii_control()) && host_name(authority) && hosts.iter().any(|host| crate::trust::aligned(authority, host))
 }
 
 /// The host of a page to make a token, as Sioul's button says it ("github.com").
@@ -846,6 +849,10 @@ woken_by = ["notifications@example.org"]"#))
         assert!(!make_token_named("https://github.io/new", &["octo--x.github.io".to_string()]));
         assert!(!make_token_named("https://co.uk/new", &["api.example.co.uk".to_string()]));
         assert!(make_token_named("https://example.co.uk/new", &["api.example.co.uk".to_string()]));
+        // Another host of the same organisational domain: a service's settings beside its API.
+        assert!(make_token_named("https://connect.garmin.com/app/settings/personalApiToken", &["personal.connectapi.garmin.com".to_string()]));
+        assert!(!make_token_named("https://garmin.example.com/new", &["personal.connectapi.garmin.com".to_string()]));
+        assert!(!make_token_named("https://someone.github.io/new", &["octo--x.github.io".to_string()]), "two people's names under a public suffix");
         // A token beside a password is fine.
         assert_eq!(parse(&credentials_sample(r#""username", "token""#)).unwrap().offers.len(), 1);
     }
