@@ -226,6 +226,20 @@ Item {
         // `dated::act`): nothing on the window's thread, a second press while it is asked makes
         // nothing more, the papers read again on its answer alone and its problem said there;
         // another asker's answer is not the page's.
+        // Let go after a while unseen (PageKeeper.qml), Papers made again gives back the persons
+        // ticked and its words searched; a paper matched then by what it gave back.
+        function test_papers_made_again_give_back_their_persons_and_words() {
+            const first = createTemporaryObject(papersComponent, root)
+            first.forIds = ["p1", "p2"]
+            first.query = "passport"
+            const state = JSON.parse(JSON.stringify(first.keptState()))
+            const again = createTemporaryObject(papersComponent, root)
+            again.restoreState(state)
+            compare([JSON.stringify(again.forIds), again.query], [JSON.stringify(["p1", "p2"]), "passport"])
+            verify(again.matches({ title: "Passport", holder: "", kind: "" }), "asked a paper: matched by the words given back")
+            verify(!again.matches({ title: "Rent", holder: "", kind: "" }))
+        }
+
         function test_a_paper_s_renewal_waits_for_its_answer_once() {
             const view = test.createTemporaryObject(papersComponent, root)
             test.waitForRendering(view)

@@ -387,6 +387,26 @@ Item {
             dialog.close()
         }
 
+        // Let go after a while unseen (PageKeeper.qml), the Rules page made again gives back its
+        // words, its filter, its order and the rows chosen; asked to let them go then, it does.
+        function test_the_rules_page_made_again_gives_back_its_table() {
+            const first = createTemporaryObject(rulesPageComponent, root)
+            first.table.search("impots")
+            first.table.thenFilter = "task/make"
+            first.table.sortKey = "then"
+            first.table.sortUp = false
+            first.table.selected = { r1: true }
+            const state = JSON.parse(JSON.stringify(first.keptState()))
+            const again = createTemporaryObject(rulesPageComponent, root)
+            again.restoreState(state)
+            const table = again.table
+            compare([table.query, table.thenFilter, table.sortKey, table.sortUp, JSON.stringify(table.selected)], ["impots", "task/make", "then", false, JSON.stringify({ r1: true })])
+            compare(find(table, "rulesSearch").text, "impots", "the words in the field")
+            table.search("")
+            table.selected = ({})
+            compare(table.chosen.length, 0, "let go when asked")
+        }
+
         function test_one_row_per_rule_sorted_by_its_columns() {
             compare(tab.shown.length, 8)
             compare(tab.shown.map(r => r.id).join(","), "r3,preset:payment-refused-task,r2,r5,read:route:1,r1,r4,preset:missed-call-task", "section by section; inside one, by what happens, then what it does, then the conditions")

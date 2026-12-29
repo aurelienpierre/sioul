@@ -311,14 +311,15 @@ Item {
 
     // Let go after a while unseen (PageKeeper.qml): never while an act asked waits for its answer
     // (asked when the keeper looks: `waiting` changes in place); made again with the words
-    // searched (which the tasks' view still holds) and the parts unfolded as they were; its tab
+    // searched (which the tasks' view still holds), the parts unfolded and the selection as they
+    // were, held in the keeper's memory (never written); its tab
     // and its scroll are kept as at a start (`tasks-mode`, KeptScroll), the task open is the card
     // host's.
     function keepMade() {
         return Object.keys(page.taskActs.waiting).length > 0
     }
     function keptState() {
-        return { query: page.query, others: page.othersShown, started: page.startedShown, done: page.doneShown, joy: page.joyShown, later: page.laterShown }
+        return { query: page.query, others: page.othersShown, started: page.startedShown, done: page.doneShown, joy: page.joyShown, later: page.laterShown, picked: page.picked, anchor: page.pickAnchor, selecting: page.selecting }
     }
     function restoreState(state) {
         if (!state)
@@ -330,6 +331,9 @@ Item {
         page.laterShown = state.later !== false
         if (state.query)
             page.search(state.query)
+        page.picked = state.picked || ({})
+        page.pickAnchor = state.anchor || ""
+        page.selecting = state.selecting === true
     }
     Timer {
         id: typing

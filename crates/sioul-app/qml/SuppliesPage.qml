@@ -39,9 +39,11 @@ Item {
     property bool uncountedOnly: false
     // The archived, unfolded under the full view.
     property bool archivedShown: false
-    // Let go after a while unseen (PageKeeper.qml): made again at the tab it showed.
+    // Let go after a while unseen (PageKeeper.qml): made again at the tab it showed, with its
+    // words searched, its categories ticked and its place, held in the keeper's memory (never
+    // written).
     function keptState() {
-        return { tab: page.tab, archived: page.archivedShown, uncounted: page.uncountedOnly }
+        return { tab: page.tab, archived: page.archivedShown, uncounted: page.uncountedOnly, query: page.query, categories: page.categories, scroll: suppliesScroll.place() }
     }
     function restoreState(state) {
         if (!state)
@@ -49,6 +51,16 @@ Item {
         page.tab = state.tab || "now"
         page.archivedShown = state.archived === true
         page.uncountedOnly = state.uncounted === true
+        page.query = state.query || ""
+        page.categories = state.categories || []
+        suppliesScroll.restore(state.scroll)
+    }
+    KeptScroll {
+        id: suppliesScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
     }
     // A narrow screen (a phone): a supply's numbers under its name.
     readonly property bool narrow: page.width < 560

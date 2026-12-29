@@ -564,6 +564,24 @@ ColumnLayout {
         searchField.text = words
     }
 
+    // What the table shows, held by the Rules page while it is let go (PageKeeper.qml) and given
+    // back when it is made again: the words, the filter, the order, the sections closed while
+    // narrowed and the rows chosen. The sections open are this device's already.
+    function shownState() {
+        return { query: tab.query, then: tab.thenFilter, sort: tab.sortKey, up: tab.sortUp, closed: tab.narrowClosed, selected: tab.selected, anchor: tab.anchorId }
+    }
+    function showState(state) {
+        if (!state)
+            return
+        tab.search(state.query || "")
+        tab.thenFilter = state.then || ""
+        tab.sortKey = state.sort || "when"
+        tab.sortUp = state.up !== false
+        tab.narrowClosed = state.closed || ({})
+        tab.selected = state.selected || ({})
+        tab.anchorId = state.anchor || ""
+    }
+
     // After a save (the editor's answer: the rule's id, its section, the status line's words): its
     // section opened, its row current and in view, tinted two seconds; a change from another device
     // never comes here, so it moves without a tint or a word. Hidden by the search or the filter,

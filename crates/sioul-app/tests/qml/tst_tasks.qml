@@ -181,6 +181,25 @@ Item {
             mock.texts = {}
         }
 
+        // Let go after a while unseen (PageKeeper.qml), Tasks made again gives back the
+        // selection (the rows picked, Select on) and its parts unfolded; asked then to let the
+        // selection go, it does.
+        function test_tasks_made_again_give_back_the_selection() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.selecting = true
+            page.picked = { "uid-1": { uid: "uid-1", title: "Call the plumber" } }
+            page.doneShown = true
+            const state = page.keptState()
+            const again = createTemporaryObject(pageComponent, root)
+            again.restoreState(JSON.parse(JSON.stringify(state)))
+            compare([again.selecting, again.choosing, again.pickedList.length, again.doneShown], [true, true, 1, true])
+            compare(again.pickedList[0].uid, "uid-1")
+            again.picked = ({})
+            again.selecting = false
+            verify(!again.choosing, "let go when asked")
+        }
+
         function test_no_line_types_a_task() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

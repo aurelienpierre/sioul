@@ -51,8 +51,27 @@ Item {
     // its paper. A press while its paper is asked makes nothing more; the answer's problem is
     // said, and the papers are read again.
     property var renewalPending: ({})
-    // Let go after a while unseen (PageKeeper.qml): never while a renewal asked waits for its answer.
+    // Let go after a while unseen (PageKeeper.qml): never while a renewal asked waits for its
+    // answer; made again, the persons ticked, the words searched and the place in the page given
+    // back, held in the keeper's memory (never written).
     readonly property bool keepMade: Object.keys(page.renewalPending).length > 0
+    function keptState() {
+        return { persons: page.forIds, query: page.query, scroll: papersScroll.place() }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        page.forIds = state.persons || []
+        page.query = state.query || ""
+        papersScroll.restore(state.scroll)
+    }
+    KeptScroll {
+        id: papersScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
+    }
     function planRenewal(id) {
         if (Object.keys(page.renewalPending).some(token => page.renewalPending[token] === id))
             return

@@ -35,6 +35,25 @@ Item {
         bar.position = Math.max(0, Math.min(1 - bar.size, bar.position + part))
     }
 
+    // Let go after a while unseen (PageKeeper.qml): made again with what its table showed and
+    // the place in the page, held in the keeper's memory (never written).
+    function keptState() {
+        return { table: rulesTable.shownState(), scroll: rulesScroll.place() }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        rulesTable.showState(state.table)
+        rulesScroll.restore(state.scroll)
+    }
+    KeptScroll {
+        id: rulesScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
+    }
+
     // Shown again: the table read again, made off the window's thread.
     onVisibleChanged: {
         if (page.visible)

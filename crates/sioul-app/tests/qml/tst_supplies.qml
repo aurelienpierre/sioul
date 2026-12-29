@@ -257,6 +257,24 @@ Item {
             waitForRendering(page)
         }
 
+        // Let go after a while unseen (PageKeeper.qml), Supplies made again gives back its tab, its
+        // words searched and its categories ticked; asked another tab then, it shows it.
+        function test_supplies_made_again_give_back_their_filters() {
+            page.tab = "all"
+            page.query = "rice"
+            page.categories = ["food"]
+            const state = JSON.parse(JSON.stringify(page.keptState()))
+            page.tab = "now"
+            page.query = ""
+            page.categories = []
+            page.restoreState(state)
+            compare([page.tab, page.query, JSON.stringify(page.categories)], ["all", "rice", JSON.stringify(["food"])])
+            page.tab = "now"
+            compare(page.tab, "now", "asked another tab: shown")
+            page.query = ""
+            page.categories = []
+        }
+
         // The calm view first: what now is for, by category, each line its name and what is free;
         // "low" a quiet word in the line's own muted colour, never a colour of its own.
         function test_the_calm_view_first() {
