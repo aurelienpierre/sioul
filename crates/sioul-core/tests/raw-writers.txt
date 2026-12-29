@@ -212,7 +212,6 @@ sioul-app/src/reviews.rs	mark_told	1	crate::files::write(told_path(), format!("w
 
 # sioul-app/src/share.rs: the sharing's memory and its copy of the server's folder, as you stop or start them: no item.
 sioul-app/src/share.rs	stop	1	crate::files::remove_dir_all(sioul_sync::remote::mirror_of(&memory))
-sioul-app/src/share.rs	stop	1	crate::files::remove_file(file)
 sioul-app/src/share.rs	begin_on_server	3	crate::files::remove_dir_all(&mirror)
 sioul-app/src/share.rs	begin_on_server	1	share::write_atomically(&mirror.join("seal.toml"), seal)
 
@@ -1198,11 +1197,12 @@ sioul-sync/src/share.rs	put_whole	1	crate::files::remove_file(&temporary)
 sioul-sync/src/share.rs	commit	1	crate::files::rename(&temporary, &target)
 sioul-sync/src/share.rs	commit	1	crate::files::remove_file(&temporary)
 sioul-sync/src/share.rs	commit	1	crate::files::write_whole(&target, &temporary(&target), &bytes)
-sioul-sync/src/share.rs	commit	1	crate::files::append_lines(&target, &[line.as_str()])
+sioul-sync/src/share.rs	commit	1	crate::files::append_lines_after(&target, after, &[line.as_str()])
 sioul-sync/src/share.rs	commit	1	crate::files::rewrite_lines(&target, &temporary(&target), &lines)
 sioul-sync/src/share.rs	commit	1	crate::files::purge(&target)
 sioul-sync/src/share.rs	drop	1	crate::files::remove_file(temporary)
 #   give_ids: ids given to the lines of a file of entries (money, sessions).
+sioul-sync/src/share.rs	forget_memory	1	crate::files::remove_file(file)
 sioul-sync/src/share.rs	give_ids	1	write_atomically(path, written.as_bytes())
 #   write_set_asides: the set-asides a press asked of the next exchange (state/share/set-aside.toml, the sharing's own): no item.
 sioul-sync/src/share.rs	write_set_asides	1	crate::files::remove_file(&path)

@@ -174,6 +174,39 @@ fn a_profile_sealed_between_two_saves_reads_its_changes_and_appends_to_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A sealed profile put back in clear between two saves: its files' part
+/// reads as before, every line of its changes there, and the next save adds
+/// its line to them, in clear.
+#[test]
+fn a_profile_put_back_in_clear_between_two_saves_reads_its_changes_and_appends_to_them() {
+    let base = scratch("unsealed-part");
+    let desk = Computer::new(&base, "desk");
+    std::fs::create_dir_all(base.join("desk").join("cache")).unwrap();
+    let store = Arc::new(Store::create(&Folders::under(&base.join("desk")), &RootKey::from_bytes([12; 32]), Options::default()).unwrap());
+    let mounted = files::mount(store.clone());
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    memory.save(&desk.memory).unwrap();
+    for name in ["sealed-a", "sealed-b"] {
+        memory.sealed.mine.insert(name.into(), (NOW, 1));
+        memory.save(&desk.memory).unwrap();
+    }
+    let before = serde_json::to_string(&read_files_part(&desk.memory)).unwrap();
+    assert_eq!(store.stat(&share_file(files_part::CHANGES)).unwrap().unwrap().kind, sioul_core::sealed::Kind::Lines);
+    store.unseal_in_place(&|_, _| {}, &|| {}).unwrap();
+    drop(mounted);
+    let changes = files_part::changes_path(&desk.memory);
+    assert_eq!(std::fs::read_to_string(&changes).unwrap().lines().count(), 3, "in clear: its head and two lines");
+    assert_eq!(serde_json::to_string(&read_files_part(&desk.memory)).unwrap(), before, "read as before");
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    assert_eq!(memory.files_was.as_ref().map(|was| was.at.n), Some(2), "taken, never lost for it");
+    memory.sealed.mine.insert("sealed-c".into(), (NOW, 1));
+    memory.save(&desk.memory).unwrap();
+    assert_eq!(std::fs::read_to_string(&changes).unwrap().lines().count(), 4, "one line more");
+    let back = read_files_part(&desk.memory);
+    assert!(["sealed-a", "sealed-b", "sealed-c"].iter().all(|name| back.mine.contains_key(*name)));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 // The logs that only grow, as the sharing writes them on a sealed profile.
 
 /// The stores of logs a line is added to (`Store::appended`).

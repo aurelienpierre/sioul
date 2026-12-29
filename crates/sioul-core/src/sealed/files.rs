@@ -1073,6 +1073,21 @@ pub struct LinesRead {
 /// one line.
 #[track_caller]
 pub fn append_lines(path: &Path, lines: &[&str]) -> io::Result<()> {
+    append_lines_at(path, None, lines)
+}
+
+/// `append_lines` after line `after`, the file's last as its caller read it.
+/// In a store, a file that holds another count refuses them
+/// (`InvalidInput`), nothing written (`Store::append_lines_after`). In
+/// clear they are added all the same: a line another process wrote there
+/// moved the file's stamp, by which its caller knows to read it again.
+#[track_caller]
+pub fn append_lines_after(path: &Path, after: u64, lines: &[&str]) -> io::Result<()> {
+    append_lines_at(path, Some(after), lines)
+}
+
+#[track_caller]
+fn append_lines_at(path: &Path, after: Option<u64>, lines: &[&str]) -> io::Result<()> {
     if lines.iter().any(|line| line.contains('\n')) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "a line holds no line end"));
     }
@@ -1082,7 +1097,12 @@ pub fn append_lines(path: &Path, lines: &[&str]) -> io::Result<()> {
     create_parent(path)?;
     again(path, |routed| match routed {
         Route::Plain(p) => plain_write(&[&p], || append_plain(&p, lines)),
-        Route::Sealed(store, logical) => store.append_lines(&logical, lines, How::default()).map(|_| ()).map_err(io_error),
+        Route::Sealed(store, logical) => match after {
+            Some(after) => store.append_lines_after(&logical, after, lines, How::default()),
+            None => store.append_lines(&logical, lines, How::default()),
+        }
+        .map(|_| ())
+        .map_err(io_error),
         Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
         Route::Closed => Err(closed()),
     })

@@ -83,11 +83,23 @@ pub(super) struct Head {
     /// `files.json` on a base made from an older single file; else empty. On the base's head alone.
     #[serde(default)]
     pub(super) from: String,
+    /// How many lines of the fold before it this base took in (0 for a new
+    /// lineage). On the base's head alone. A base written by a fold cut
+    /// before `memory.json` can come back later, once more lines were added
+    /// to the fold before (the sealed store takes a newer content no list
+    /// names when it is mended): it is known by them (`taken`).
+    #[serde(default)]
+    pub(super) over: u64,
 }
 
 impl Head {
     pub(super) fn new(id: &str, fold: u64, from: &str) -> Head {
-        Head { sioul: SIOUL.to_string(), format: FORMAT, id: id.to_string(), fold, from: from.to_string() }
+        Head { sioul: SIOUL.to_string(), format: FORMAT, id: id.to_string(), fold, from: from.to_string(), over: 0 }
+    }
+
+    /// The head of the base that takes in the base and the lines at `at`: the same lineage, the next fold.
+    pub(super) fn folding(at: &FilesAt) -> Head {
+        Head { over: at.n, ..Head::new(&at.id, at.fold + 1, "") }
     }
 
     /// A head read: none when it does not read, or is of another kind or format.
@@ -581,15 +593,20 @@ fn fields_index(names: &[&'static str], name: &str) -> Result<usize, &'static st
     names.iter().position(|known| *known == name).ok_or(if KEYED.contains(&name) { "a line names a field not kept by key now" } else { "a line names a field this Sioul does not know" })
 }
 
-/// Whether the files' part at `place` is taken with a `memory.json` that
-/// says `said` (`from`: what the base's head says it was made from): at or
-/// after the place it says, in its lineage; or, when it says none, a base
-/// made from an older `files.json` (a first save cut between that file's
-/// removal and `memory.json`). Never with no memory of this computer's.
-pub(super) fn taken(place: &FilesAt, from: &str, said: &Said) -> bool {
+/// Whether the base of `head` and its `n` lines are taken with a
+/// `memory.json` that says `said`: in the lineage it says, at its fold with as
+/// many lines or more; or one fold ahead, when that base took in every line
+/// `memory.json` says of the fold before (`Head::over`): one that took in fewer
+/// was left by a cut fold, and lines came beside it since. Two folds ahead or
+/// more is never taken: no cut save leaves that. Or, when `memory.json` says no
+/// place, a base made from an older `files.json` (a first save cut between that
+/// file's removal and `memory.json`). Never with no memory of this computer's.
+pub(super) fn taken(head: &Head, n: u64, said: &Said) -> bool {
     match said {
-        Said::At(at) => place.id == at.id && (place.fold, place.n) >= (at.fold, at.n),
-        Said::Nothing => from == FROM_OLDER,
+        Said::At(at) if head.id != at.id => false,
+        Said::At(at) if head.fold == at.fold => n >= at.n,
+        Said::At(at) => at.fold.checked_add(1) == Some(head.fold) && head.over >= at.n,
+        Said::Nothing => head.from == FROM_OLDER,
         Said::NoMemory => false,
     }
 }
@@ -699,7 +716,7 @@ pub(super) fn read(memory: &Path, computer: &str, said: &Said) -> Read {
         }
     }
     let place = FilesAt { id: disk.head.id.clone(), fold: disk.head.fold, n: disk.lines.len() as u64 };
-    if !taken(&place, &disk.head.from, said) {
+    if !taken(&disk.head, place.n, said) {
         return Read::Lost(match said {
             Said::NoMemory => "its memory is not there",
             _ => "it is behind its memory",
@@ -786,8 +803,7 @@ pub(super) fn read_small(memory: &Path, computer: &str) -> Option<Small> {
             }
         }
     }
-    let place = FilesAt { id: disk.head.id.clone(), fold: disk.head.fold, n: disk.lines.len() as u64 };
-    taken(&place, &disk.head.from, &said).then_some(small)
+    taken(&disk.head, disk.lines.len() as u64, &said).then_some(small)
 }
 
 #[cfg(test)]
@@ -902,6 +918,8 @@ mod tests {
         let value: Value = serde_json::to_value(filled()).unwrap();
         for name in KEYED {
             assert!(value.get(name).is_some(), "{name}");
+            // A save compares only the fields whose part moved, found by the field's name.
+            assert!(SEALED_PARTS.contains(&name), "{name}: a part of its own name");
         }
     }
 
@@ -1047,19 +1065,28 @@ mod tests {
 
     #[test]
     fn the_place_is_taken_only_at_or_after_what_the_memory_says() {
-        let at = |id: &str, fold: u64, n: u64| FilesAt { id: id.into(), fold, n };
-        let said = Said::At(at("aaaa", 3, 5));
-        assert!(taken(&at("aaaa", 3, 5), "", &said), "the same place");
-        assert!(taken(&at("aaaa", 3, 6), "", &said), "a line ahead");
-        assert!(taken(&at("aaaa", 4, 0), "", &said), "a fold ahead");
-        assert!(!taken(&at("aaaa", 3, 4), "", &said), "a line behind");
-        assert!(!taken(&at("aaaa", 2, 9), "", &said), "a fold behind, whatever its lines");
-        assert!(!taken(&at("bbbb", 9, 9), "", &said), "another lineage");
-        assert!(!taken(&at("bbbb", 1, 0), FROM_OLDER, &said), "another lineage, from an older file");
-        assert!(taken(&at("bbbb", 1, 0), FROM_OLDER, &Said::Nothing), "no place said, a base from an older file: a first save cut before memory.json");
-        assert!(!taken(&at("bbbb", 1, 0), "", &Said::Nothing), "no place said, any other base");
-        assert!(!taken(&at("bbbb", 1, 0), FROM_OLDER, &Said::NoMemory), "no memory of this computer's");
-        assert!(!taken(&at("aaaa", 3, 5), "", &Said::NoMemory));
+        let head = |id: &str, fold: u64| Head::new(id, fold, "");
+        let folded = |id: &str, fold: u64, n: u64| Head::folding(&FilesAt { id: id.into(), fold, n });
+        let older = Head::new("bbbb", 1, FROM_OLDER);
+        let said = Said::At(FilesAt { id: "aaaa".into(), fold: 3, n: 5 });
+        assert!(taken(&head("aaaa", 3), 5, &said), "the same place");
+        assert!(taken(&head("aaaa", 3), 6, &said), "a line ahead");
+        assert!(!taken(&head("aaaa", 3), 4, &said), "a line behind");
+        assert!(!taken(&head("aaaa", 2), 9, &said), "a fold behind, whatever its lines");
+        assert!(taken(&folded("aaaa", 3, 5), 0, &said), "a fold ahead, that took in those lines");
+        assert!(taken(&folded("aaaa", 3, 6), 2, &said), "a fold ahead, that took in one more, and two lines since");
+        assert!(!taken(&folded("aaaa", 3, 4), 0, &said), "a fold ahead, that took in fewer: left by a cut fold");
+        assert!(!taken(&folded("aaaa", 3, 4), 9, &said), "whatever its own lines");
+        assert!(!taken(&folded("aaaa", 4, 9), 0, &said), "two folds ahead");
+        assert!(!taken(&folded("bbbb", 3, 9), 9, &said), "another lineage");
+        assert!(!taken(&older, 0, &said), "another lineage, from an older file");
+        assert!(taken(&older, 0, &Said::Nothing), "no place said, a base from an older file: a first save cut before memory.json");
+        assert!(!taken(&head("bbbb", 1), 0, &Said::Nothing), "no place said, any other base");
+        assert!(!taken(&older, 0, &Said::NoMemory), "no memory of this computer's");
+        assert!(!taken(&head("aaaa", 3), 5, &Said::NoMemory));
+        // Every head reads back as written, one without `over` as none taken in.
+        assert_eq!(Head::read(&folded("aaaa", 3, 5).text()), Some(folded("aaaa", 3, 5)));
+        assert_eq!(Head::read(r#"{"sioul":"share-files","format":1,"id":"aaaa","fold":4}"#).map(|head| head.over), Some(0));
     }
 
     impl Sealed {

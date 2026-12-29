@@ -682,3 +682,81 @@ fn the_small_readers_follow_the_changes_and_give_nothing_when_lost() {
     assert_eq!(needed_sealed(&desk.memory, &desk.id), None, "lost: nothing let go");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A base written by a fold cut before `memory.json`, then come back once
+/// more lines were added to the fold before (what a store mended can do with
+/// a content no list names): it holds less than `memory.json` says, though its
+/// fold is ahead. Lost, never taken, by the whole read and the small one.
+#[test]
+fn a_base_left_by_a_cut_fold_is_never_taken_after_more_lines() {
+    for sealed in [false, true] {
+        let base = scratch(if sealed { "save-fold-left-sealed" } else { "save-fold-left" });
+        let desk = Computer::new(&base, "desk");
+        let mounted = sealed.then(|| sealed_store(&base, "desk", 7));
+        let mut memory = Memory::read_all(&desk.memory, &desk.id);
+        memory.sealed.needed = Some(BTreeSet::new());
+        memory.save(&desk.memory).unwrap();
+        for n in 0..2 {
+            memory.sealed.mine.insert(format!("sealed-{n}"), (NOW, n));
+            memory.save(&desk.memory).unwrap();
+        }
+        let place = files_part::base_path(&desk.memory);
+        let current = crate::files::read(&place).unwrap();
+        // The fold, cut after its base.
+        memory.sealed.tables.push("table-a".into());
+        SAVE_CUT_AFTER.with(|cut| *cut.borrow_mut() = Some(place.clone()));
+        assert!(memory.save(&desk.memory).is_err(), "sealed {sealed}");
+        SAVE_CUT_AFTER.with(|cut| *cut.borrow_mut() = None);
+        let left = crate::files::read(&place).unwrap();
+        assert_ne!(left, current, "sealed {sealed}: a new base");
+        assert!(matches!(part_read(&desk.memory, &desk.id), files_part::Read::Taken(..)), "sealed {sealed}: at once, it holds every line: taken");
+        // The base before it is the current one again, and a line is added beside it.
+        crate::files::write(&place, &current).unwrap();
+        let mut memory = Memory::read_all(&desk.memory, &desk.id);
+        memory.sealed.mine.insert("after-the-cut".into(), (NOW, 9));
+        memory.save(&desk.memory).unwrap();
+        assert_eq!(memory.files_at.as_ref().map(|at| (at.fold, at.n)), Some((1, 3)), "sealed {sealed}");
+        assert!(needed_sealed(&desk.memory, &desk.id).is_some());
+        // The cut fold's base comes back.
+        crate::files::write(&place, &left).unwrap();
+        assert!(matches!(part_read(&desk.memory, &desk.id), files_part::Read::Lost(_)), "sealed {sealed}: behind its memory");
+        assert_eq!(needed_sealed(&desk.memory, &desk.id), None, "sealed {sealed}: the small readers too");
+        assert!(own_sealed(&desk.memory, &desk.id).is_empty(), "sealed {sealed}");
+        assert!(Memory::read_all(&desk.memory, &desk.id).files_was.is_none(), "sealed {sealed}: joined again");
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+/// A memory forgotten (the sharing stopped): each of its files gone, sealed
+/// or in clear, an older Sioul's `files.json` and the journal too, and the
+/// next read starts from nothing.
+#[test]
+fn a_memory_forgotten_leaves_none_of_its_files() {
+    let beside = Path::new("state").join("share").join("memory.json");
+    let names: Vec<String> = memory_files(&beside).iter().map(|file| file.file_name().unwrap().to_string_lossy().to_string()).collect();
+    assert_eq!(names, ["files.json", "files-base.jsonl", "files-changes.jsonl", "journal.jsonl", "memory.json"], "the memory last");
+    assert!(memory_files(&beside).iter().all(|file| file.parent() == beside.parent()), "beside the memory");
+    for sealed in [false, true] {
+        let base = scratch(if sealed { "save-forgotten-sealed" } else { "save-forgotten" });
+        let desk = Computer::new(&base, "desk");
+        let mounted = sealed.then(|| sealed_store(&base, "desk", 8));
+        saved_with_lines(&desk, 2);
+        for file in [sealed_path(&desk.memory), journal::journal_path(&desk.memory)] {
+            crate::files::write(&file, "{}\n").unwrap();
+        }
+        for file in memory_files(&desk.memory) {
+            assert!(crate::files::read(&file).is_ok(), "sealed {sealed}: {} there before", file.display());
+        }
+        forget_memory(&desk.memory);
+        for file in memory_files(&desk.memory) {
+            assert_eq!(crate::files::read(&file).map_err(|e| e.kind()), Err(std::io::ErrorKind::NotFound), "sealed {sealed}: {}", file.display());
+        }
+        let read = Memory::read_all(&desk.memory, &desk.id);
+        assert!(read.sealed.mine.is_empty() && read.files_was.is_none(), "sealed {sealed}: from nothing");
+        // A file not there is no failure.
+        forget_memory(&desk.memory);
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

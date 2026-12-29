@@ -1525,6 +1525,24 @@ impl Store {
     /// taken first (`caught_up`), as for any write: lines appended to an older
     /// generation would be lost once the newer one is taken.
     pub fn append_lines(&self, path: &LogicalPath, lines_new: &[&str], how: How) -> Result<u64, Error> {
+        self.append_lines_at(path, None, lines_new, how)
+    }
+
+    /// Lines appended after line `after`, the file's last as the caller
+    /// knows it (0: no line yet): refused, nothing written, when the file
+    /// holds another count. A line flushed whose record was cut moves neither
+    /// the list nor the file's stamp, so that a caller holding what it read
+    /// before would number its own as that one.
+    pub fn append_lines_after(&self, path: &LogicalPath, after: u64, lines_new: &[&str], how: How) -> Result<u64, Error> {
+        self.append_lines_at(path, Some(after), lines_new, how)
+    }
+
+    fn append_lines_at(&self, path: &LogicalPath, after: Option<u64>, lines_new: &[&str], how: How) -> Result<u64, Error> {
+        // The lines the file holds, against those the caller said.
+        let expected = |holds: u64| match after {
+            Some(after) if after != holds => Err(Error::Refused(format!("{path} holds {holds} lines, not the {after} its writer read"))),
+            _ => Ok(()),
+        };
         Store::file_path(path)?;
         if lines_new.iter().any(|line| line.contains('\n')) {
             return Err(Error::Refused("a line holds no line end".to_string()));
@@ -1540,6 +1558,7 @@ impl Store {
         let mut rec = match old {
             Some(rec) if rec.k == 0 && !rec.rm => {
                 let mut lines_now = self.whole_as_lines(path, &rec)?;
+                expected(lines_now.len() as u64)?;
                 lines_now.extend(lines_new.iter().map(|line| (*line).to_string()));
                 self.lines_over_locked(path, &folder, &mut state, Some(rec), &lines_now, how)?;
                 counts::add(Counted::Write, began, Some(folder.as_str()));
@@ -1547,6 +1566,7 @@ impl Store {
             }
             Some(rec) if !rec.rm => rec,
             old => {
+                expected(0)?;
                 let generation = next_generation(state.top, old.as_ref());
                 self.begin_lines(path, generation, 0, &[])?;
                 Rec { g: generation, k: 1, ..Rec::default() }
@@ -1579,6 +1599,7 @@ impl Store {
             number = number.max(next);
             at.push((copy, bind, valid));
         }
+        expected(number - 1)?;
         // Lines there that its record does not count (an append cut before its record, a list made
         // again from its blobs): counted now, so that its size stays its text's, to the byte.
         if number > rec.lc + 1 || rec.s < rec.lc {

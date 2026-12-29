@@ -1435,3 +1435,34 @@ fn lines_their_record_missed_are_counted_again() {
         let _ = std::fs::remove_dir_all(&base);
     }
 }
+
+/// Two processes over one store: a line of the first flushed and cut before
+/// its record moves no stamp. The second, holding the count it read before,
+/// is refused, nothing written; having read again, it goes on after it.
+#[test]
+fn a_line_appended_after_a_count_that_is_behind_is_refused() {
+    let (base, first) = made("lines-after");
+    let path = p("state/share/changes");
+    assert!(matches!(first.append_lines_after(&path, 1, &["none before"], How::default()), Err(Error::Refused(_))), "no file: no line");
+    assert_eq!(first.stat(&path).unwrap().map(|entry| entry.generation), None, "nothing made");
+    assert_eq!(first.append_lines_after(&path, 0, &["head", "one"], How::default()).unwrap(), 2);
+    let second = again(&base);
+    let known = second.stat(&path).unwrap().unwrap();
+    CRASH.with(|c| c.set(Some((Step::BeforeJournal, 0))));
+    assert!(first.append_lines_after(&path, 2, &["two, cut before its record"], How::default()).is_err());
+    CRASH.with(|c| c.set(None));
+    let now = second.stat(&path).unwrap().unwrap();
+    assert_eq!((now.generation, now.size, now.written_ms), (known.generation, known.size, known.written_ms), "no stamp moved");
+    assert!(matches!(second.append_lines_after(&path, 2, &["two, of the second"], How::default()), Err(Error::Refused(_))));
+    let lines = |store: &Store| store.read_lines(&path).unwrap().unwrap().lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>();
+    assert_eq!(lines(&second), ["head", "one", "two, cut before its record"], "nothing written, the first's line there");
+    assert_eq!(second.append_lines_after(&path, 3, &["three"], How::default()).unwrap(), 4);
+    assert_eq!(lines(&again(&base)), ["head", "one", "two, cut before its record", "three"]);
+    // Written whole (a profile sealed by the move): its lines counted the same.
+    let whole = p("state/share/whole");
+    first.write(&whole, b"head\none\n", How::default()).unwrap();
+    assert!(matches!(first.append_lines_after(&whole, 1, &["two"], How::default()), Err(Error::Refused(_))));
+    assert_eq!(first.stat(&whole).unwrap().unwrap().kind, Kind::File, "left as it was");
+    assert_eq!(first.append_lines_after(&whole, 2, &["two"], How::default()).unwrap(), 3);
+    let _ = std::fs::remove_dir_all(&base);
+}

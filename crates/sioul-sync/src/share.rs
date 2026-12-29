@@ -6088,7 +6088,7 @@ impl Memory {
                     prepared.puts.push(Put::Lines(changes, vec![head, line.clone()]));
                     written
                 } else {
-                    prepared.puts.push(Put::Line(changes, line.clone()));
+                    prepared.puts.push(Put::Line(changes, line.clone(), was.at.n + 1));
                     line.len() + 1
                 };
                 prepared.saved.sealed = Some(line.len());
@@ -6102,17 +6102,16 @@ impl Memory {
                 SEALED_MADE.with(|n| n.set(n.get() + 1));
                 // The lineage goes on; a new one when nothing is known of the disk, so that no
                 // line left from before can ever apply to this base.
-                let (id, fold, from) = match &was {
-                    Some(was) => (was.at.id.clone(), was.at.fold + 1, ""),
-                    None => (files_part::new_id(), 1, if self.files_older { files_part::FROM_OLDER } else { "" }),
+                let head = match &was {
+                    Some(was) => files_part::Head::folding(&was.at),
+                    None => files_part::Head::new(&files_part::new_id(), 1, if self.files_older { files_part::FROM_OLDER } else { "" }),
                 };
-                let head = files_part::Head::new(&id, fold, from);
                 let text = files_part::base_text(&head, &self.sealed)?;
-                let at = files_part::FilesAt { id, fold, n: 0 };
+                let at = files_part::FilesAt { id: head.id, fold: head.fold, n: 0 };
                 let mut after = files_part::was_of(&self.sealed, at.clone(), text.len() as u64, 0);
                 after.parts = Some(parts);
                 prepared.saved.sealed = Some(text.len());
-                prepared.saved.fold = Some(fold);
+                prepared.saved.fold = Some(at.fold);
                 put_whole(&mut prepared, base, text.into_bytes())?;
                 // The older single file, for good, after the base and before `memory.json`: an
                 // older Sioul then finds none and joins again; it never reads a stale one.
@@ -6382,8 +6381,11 @@ enum Put {
     Renamed(PathBuf, PathBuf),
     /// In the sealed store: the file, and its bytes, written once in place.
     InPlace(PathBuf, Vec<u8>),
-    /// One line added to the files' part's changes (`files::append_lines`), flushed.
-    Line(PathBuf, String),
+    /// One line added to the files' part's changes, flushed, and how many
+    /// lines they hold before it, their head counted: a sealed file that holds
+    /// another count (a line another process wrote, cut before the store said
+    /// so) refuses it, and the save fails (`files::append_lines_after`).
+    Line(PathBuf, String, u64),
     /// The changes written anew with these lines, their head first, whole or
     /// nothing (`files::rewrite_lines`): the first line after a fold.
     Lines(PathBuf, Vec<String>),
@@ -6474,7 +6476,7 @@ impl SavePrepared {
                     let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::write_whole(&target, &temporary(&target), &bytes) };
                     (done, target)
                 }
-                Put::Line(target, line) => {
+                Put::Line(target, line, after) => {
                     #[cfg(test)]
                     let cut = save_cut(&SAVE_CUT, &target);
                     #[cfg(not(test))]
@@ -6484,7 +6486,7 @@ impl SavePrepared {
                         // In clear, a line cut while it is written: half of it, without its end.
                         let _ = crate::files::OpenOptions::new().append(true).open(&target).and_then(|mut file| file.write_all(&line.as_bytes()[..line.len() / 2]));
                     }
-                    let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::append_lines(&target, &[line.as_str()]) };
+                    let done = if cut { Err(std::io::Error::other("cut short (a test's)")) } else { crate::files::append_lines_after(&target, after, &[line.as_str()]) };
                     (done, target)
                 }
                 Put::Lines(target, lines) => {
@@ -6569,6 +6571,16 @@ pub fn set_keeping(on: bool) {
 /// them all, so that starting again reads the others first, as the first time.
 pub fn memory_files(memory: &Path) -> [PathBuf; 5] {
     [sealed_path(memory), files_part::base_path(memory), files_part::changes_path(memory), journal::journal_path(memory), memory.to_path_buf()]
+}
+
+/// Those files taken out, `memory.json` last (the sharing stopped here):
+/// starting again reads the others first, and no line left from this sharing
+/// ever applies to another. One that cannot be taken out is passed over: a
+/// base or changes beside no `memory.json` are never taken (`files_part::taken`).
+pub fn forget_memory(memory: &Path) {
+    for file in memory_files(memory) {
+        let _ = crate::files::remove_file(file);
+    }
 }
 
 /// Tests only: the files' part beside `memory` as the sharing reads it
