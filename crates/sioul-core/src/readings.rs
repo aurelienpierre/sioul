@@ -419,7 +419,7 @@ pub fn preset_of(config: &crate::config::Config) -> (bool, bool) {
 /// an extension's readings are taken in, never on the window's thread.
 pub fn weigh(today: &mut crate::today::Today, dir: &Path, preset: (bool, bool), now: &Zoned) -> bool {
     let (on, set) = preset;
-    if !on || !today.reading.is_empty() || today.chosen_by_person() || today.date != now.date().to_string() {
+    if !on || today.weighed() || today.chosen_by_person() || today.date != now.date().to_string() {
         return false;
     }
     let reading = get_in(dir, &now.date().to_string());
@@ -560,7 +560,7 @@ mod tests {
         let mut today = Today { date: "2026-12-28".into(), ..Today::default() };
         assert!(!weigh(&mut today, &dir, (false, true), &now), "off: nothing");
         assert!(weigh(&mut today, &dir, (true, true), &now));
-        assert_eq!(today.weather, Weather::Haze);
+        assert_eq!((today.weather_now(), today.tapped), (Weather::Haze, Weather::Clear), "the reading's leaf, never the tap");
         assert!(!weigh(&mut today, &dir, (true, true), &now), "once");
         let mut yesterday = Today { date: "2026-12-27".into(), ..Today::default() };
         assert!(!weigh(&mut yesterday, &dir, (true, true), &now), "another day's file");

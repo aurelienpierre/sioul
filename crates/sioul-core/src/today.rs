@@ -72,16 +72,32 @@ impl Weather {
 /// The steps a fog day shows: this long at most.
 pub const FOG_MINUTES: u32 = 15;
 
-/// `Today::weather_from` when the morning's reading set the weather.
-pub const FROM_READING: &str = "reading";
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Today {
     /// The day these choices are for.
     #[serde(default)]
     pub date: String,
-    #[serde(default)]
-    pub weather: Weather,
+    /// The day's weather as a tap wrote it (the key `weather`, which every
+    /// version reads and writes): this Sioul's `choose`, or an older Sioul's
+    /// tap. The morning's reading never writes it. The day's weather is
+    /// `weather_now`.
+    #[serde(default, rename = "weather")]
+    pub tapped: Weather,
+    /// The person's own word on today's weather (« Comment est aujourd'hui ? »,
+    /// the command line, an agent at their word), with its day:
+    /// "<YYYY-MM-DD> <clear|haze|fog>". Written by `choose` alone, so that
+    /// under the sharing's merge, leaf by leaf, it is whole by itself; one of
+    /// another day is no word of today (an older Sioul carries the key across
+    /// midnight as the file holds it). Reviews R-RL-2 and R-RL-3.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub said: String,
+    /// The morning's reading weighed (`lighten`), with its day:
+    /// "<YYYY-MM-DD> <none|haze|fog> <set|say>", what its zone gives and
+    /// whether the preset sets the weather or only says it. Written by
+    /// `lighten` alone, once a morning; it travels with the rest of today, so
+    /// that a second device never weighs it again.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub watch: String,
     /// UIDs put off for today, their streams with them ("Not today").
     #[serde(default)]
     pub aside: BTreeSet<String>,
@@ -115,22 +131,16 @@ pub struct Today {
     /// change only adds.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub until: BTreeMap<String, Until>,
-    /// The person chose today's weather themselves (« Comment est
-    /// aujourd'hui ? », the command line, an agent at their word): their word
-    /// stands, and the morning's reading never sets it. An older Sioul keeps
-    /// the key as the file holds it (`filelock::save_state_merged`); its own
-    /// tap is known by a weather other than the reading's (`chosen_by_person`).
+    /// The three marks a build before `said` and `watch` wrote, without
+    /// their day (the person chose; what the reading gave; where the weather
+    /// came from): known only to be taken out, whatever the day (`load`
+    /// clears them, so the next save removes their keys), never written nor
+    /// read. A key this type did not know would stay in the file, and travel,
+    /// for ever (`filelock::merge`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chosen: bool,
-    /// What the morning's reading gave today, weighed once a morning
-    /// (`lighten`): "" not weighed yet; "none" a morning that lowers nothing;
-    /// "haze" or "fog" the weather its zone gives. Travels with the rest of
-    /// today, so that a second device never weighs it again.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reading: String,
-    /// Where today's weather comes from when not from the person: `FROM_READING`
-    /// when the morning's reading set it (the source mark of the design). The
-    /// person's own choice clears it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub weather_from: String,
     /// The file as it was read: saved, only what changed since is written (`filelock::save_merged`).
@@ -227,6 +237,9 @@ impl Today {
         let text = crate::files::read_to_string(path).unwrap_or_default();
         let saved: Today = toml::from_str(&text).unwrap_or_default();
         let read = crate::filelock::Read::of(&text);
+        // The marks without their day, taken out whatever the day (R-RL-3): never migrated, since
+        // nothing says which day they were written.
+        let saved = Today { chosen: false, reading: String::new(), weather_from: String::new(), ..saved };
         if saved.date == today.to_string() {
             // A moment of another day (an older Sioul kept the table across midnight): ignored, and
             // taken out at the next write.
@@ -256,40 +269,71 @@ impl Today {
         true
     }
 
-    /// The person's own choice of today's weather: it stands for the day, the
-    /// reading's mark goes, and the reading never sets it again.
+    /// The person's own choice of today's weather: it stands for the day, and
+    /// the reading never sets it. Written as the tap every version reads
+    /// (`tapped`) and as the word of today (`said`).
     pub fn choose(&mut self, weather: Weather) {
-        self.weather = weather;
-        self.chosen = true;
-        self.weather_from.clear();
+        self.tapped = weather;
+        self.said = format!("{} {}", self.date, weather.word());
     }
 
-    /// Whether today's weather stands as the morning's reading set it.
+    /// The day's weather: the person's own word, else the weather the
+    /// morning's reading set (preset J.4), else clear. An older Sioul's tap
+    /// is the person's word too (`tapped`): of another weather than clear, or
+    /// later than the word said here, it stands.
+    pub fn weather_now(&self) -> Weather {
+        match self.watch_today() {
+            Some((Some(gave), true)) if self.set_by_reading() => gave,
+            _ => self.tapped,
+        }
+    }
+
+    /// The person's word of today, as `said` holds it; none for another day's.
+    pub fn said_today(&self) -> Option<Weather> {
+        let (day, word) = self.said.split_once(' ')?;
+        (day == self.date).then(|| Weather::parse(word.trim()))
+    }
+
+    /// The morning's reading of today, as `watch` holds it: the weather it
+    /// gave (none for a morning that lowers nothing) and whether it sets the
+    /// day's weather (else it only says it). None before it is weighed, or
+    /// for another day's.
+    pub fn watch_today(&self) -> Option<(Option<Weather>, bool)> {
+        let mut parts = self.watch.split(' ');
+        let (day, gave, how) = (parts.next()?, parts.next()?, parts.next()?);
+        (day == self.date).then(|| (Some(Weather::parse(gave)).filter(|w| gave != "none" && *w != Weather::Clear), how == "set"))
+    }
+
+    /// Whether the morning's reading was weighed today.
+    pub fn weighed(&self) -> bool {
+        self.watch_today().is_some()
+    }
+
+    /// Whether today's weather stands as the morning's reading set it: no
+    /// word of the person's today, no tap of another weather, and a reading
+    /// that sets one.
     pub fn set_by_reading(&self) -> bool {
-        !self.chosen && self.weather_from == FROM_READING && self.reading == self.weather.word()
+        self.said_today().is_none() && self.tapped == Weather::Clear && matches!(self.watch_today(), Some((Some(_), true)))
     }
 
-    /// Whether today's weather is the person's own: chosen here, or another
-    /// weather than clear that the reading did not set (an older Sioul's tap).
+    /// Whether today's weather is the person's own: said here today, or a
+    /// tap of another weather than clear (an older Sioul's).
     pub fn chosen_by_person(&self) -> bool {
-        self.chosen || (self.weather != Weather::Clear && !self.set_by_reading())
+        self.said_today().is_some() || self.tapped != Weather::Clear
     }
 
     /// The morning's reading weighed, once a morning (the preset J.4): `gave`,
     /// the weather its zone gives (none for a morning that lowers nothing);
     /// `set` false for « Le dire seulement », which only says it. Nothing
     /// after the person's own choice, whichever weather they chose, nor a
-    /// second time the same day; never a lighter day than they said. Whether
-    /// something changed: the caller saves.
+    /// second time the same day; never a lighter day than they said. It
+    /// writes its own leaf alone (`watch`), never the tap. Whether something
+    /// changed: the caller saves, under the file's lock.
     pub fn lighten(&mut self, gave: Option<Weather>, set: bool) -> bool {
-        if !self.reading.is_empty() || self.chosen_by_person() {
+        if self.weighed() || self.chosen_by_person() {
             return false;
         }
-        self.reading = gave.map_or("none", Weather::word).to_string();
-        if let (Some(weather), true) = (gave, set) {
-            self.weather = weather;
-            self.weather_from = FROM_READING.to_string();
-        }
+        self.watch = format!("{} {} {}", self.date, gave.map_or("none", Weather::word), if set { "set" } else { "say" });
         true
     }
 
@@ -298,14 +342,15 @@ impl Today {
     /// it by a tap; or, said only, the weather it offers. None once the
     /// person chose, or when the reading lowers nothing.
     pub fn reading_note(&self, tr: &crate::i18n::Translator) -> Option<String> {
-        if self.chosen {
+        if self.said_today().is_some() {
             return None;
         }
-        if self.set_by_reading() {
-            return Some(tr.text(&format!("task-weather-reading-set-{}", self.reading), None));
+        let (Some(gave), set) = self.watch_today()? else { return None };
+        if set {
+            self.set_by_reading().then(|| tr.text(&format!("task-weather-reading-set-{}", gave.word()), None))
+        } else {
+            (self.tapped == Weather::Clear).then(|| tr.text(&format!("task-weather-reading-offer-{}", gave.word()), None))
         }
-        let offered = matches!(self.reading.as_str(), "haze" | "fog");
-        (offered && self.weather == Weather::Clear && self.weather_from.is_empty()).then(|| tr.text(&format!("task-weather-reading-offer-{}", self.reading), None))
     }
 
     /// "Not now": `uid` comes back after the day's other steps. A task put off
@@ -496,58 +541,124 @@ mod tests {
 
     /// The preset J.4: the morning's reading sets the weather once, never
     /// after the person's own choice nor an older Sioul's tap, never a second
-    /// time; « Le dire seulement » only says it; the person's tap takes the
-    /// mark off; the marks travel in the file and an older Sioul keeps them.
+    /// time; « Le dire seulement » only says it; the person's tap takes it
+    /// back; each writer writes its own leaf, and an older Sioul keeps them.
     #[test]
     fn the_morning_s_reading_lowers_the_day_once() {
         let tr = crate::i18n::Translator::new("en");
         let mut today = Today { date: "2026-12-28".into(), ..Today::default() };
         assert!(today.lighten(Some(Weather::Fog), true));
-        assert_eq!((today.weather, today.weather_from.as_str(), today.reading.as_str()), (Weather::Fog, FROM_READING, "fog"));
+        assert_eq!((today.weather_now(), today.tapped, today.watch.as_str()), (Weather::Fog, Weather::Clear, "2026-12-28 fog set"), "the tap never written by the reading");
         assert!(today.set_by_reading() && !today.chosen_by_person());
         assert!(today.reading_note(&tr).is_some_and(|n| !n.chars().any(|c| c.is_ascii_digit())), "words, never a number");
         assert!(!today.lighten(Some(Weather::Haze), true), "weighed once a morning");
         today.choose(Weather::Clear);
-        assert_eq!((today.weather, today.weather_from.as_str(), today.reading_note(&tr)), (Weather::Clear, "", None), "a tap undoes it");
+        assert_eq!((today.weather_now(), today.said.as_str(), today.reading_note(&tr)), (Weather::Clear, "2026-12-28 clear", None), "a tap undoes it");
         // The person's own choice first, whichever: nothing set, nothing weighed.
         let mut chose = Today { date: "2026-12-28".into(), ..Today::default() };
         chose.choose(Weather::Clear);
         assert!(!chose.lighten(Some(Weather::Fog), true));
-        assert_eq!((chose.weather, chose.reading.as_str()), (Weather::Clear, ""));
+        assert_eq!((chose.weather_now(), chose.watch.as_str()), (Weather::Clear, ""));
         // An older Sioul's tap (a weather the reading did not set): the person's word.
-        let mut older = Today { date: "2026-12-28".into(), weather: Weather::Haze, ..Today::default() };
+        let mut older = Today { date: "2026-12-28".into(), tapped: Weather::Haze, ..Today::default() };
         assert!(older.chosen_by_person() && !older.lighten(Some(Weather::Fog), true));
         // A good morning: weighed, nothing set, nothing said.
         let mut good = Today { date: "2026-12-28".into(), ..Today::default() };
         assert!(good.lighten(None, true));
-        assert_eq!((good.weather, good.reading.as_str(), good.reading_note(&tr)), (Weather::Clear, "none", None));
+        assert_eq!((good.weather_now(), good.watch.as_str(), good.reading_note(&tr)), (Weather::Clear, "2026-12-28 none set", None));
+        assert!(good.weighed());
         // Said only: the weather stays, the line offers it; the person's tap of it takes the line off.
         let mut said = Today { date: "2026-12-28".into(), ..Today::default() };
         assert!(said.lighten(Some(Weather::Haze), false));
-        assert_eq!((said.weather, said.weather_from.as_str()), (Weather::Clear, ""));
+        assert_eq!(said.weather_now(), Weather::Clear);
         assert_eq!(said.reading_note(&tr), Some(tr.text("task-weather-reading-offer-haze", None)));
         said.choose(Weather::Haze);
-        assert_eq!(said.reading_note(&tr), None);
-        // In the file, and through an older Sioul's save: the marks stay; its tap of another weather stands.
+        assert_eq!((said.weather_now(), said.reading_note(&tr)), (Weather::Haze, None));
+        // In the file, and through an older Sioul's save: the leaves stay; its tap of another weather stands.
         let path = std::env::temp_dir().join(format!("sioul-today-reading-{}.toml", std::process::id()));
         let day: Date = "2026-12-28".parse().unwrap();
         let mut lowered = Today::load(&path, day);
         lowered.lighten(Some(Weather::Haze), true);
         lowered.save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        #[derive(Debug, Default, Serialize, Deserialize)]
-        struct Older {
-            #[serde(default)]
-            date: String,
-            #[serde(default)]
-            weather: Weather,
-        }
         let mut older: Older = toml::from_str(&text).unwrap();
-        older.weather = Weather::Clear;
+        older.weather = Weather::Fog;
         crate::filelock::save_state_merged(&path, &crate::filelock::Read::of(&text), &older).unwrap();
         let read = Today::load(&path, day);
-        assert_eq!((read.weather, read.reading.as_str(), read.weather_from.as_str()), (Weather::Clear, "haze", FROM_READING), "kept by an older Sioul");
-        assert!(!read.set_by_reading() && read.reading_note(&tr).is_none(), "its tap of Clear stands, nothing said");
+        assert_eq!((read.weather_now(), read.watch.as_str()), (Weather::Fog, "2026-12-28 haze set"), "kept by an older Sioul; its tap stands");
+        assert!(!read.set_by_reading() && read.reading_note(&tr).is_none(), "nothing said of the reading");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// An older Sioul's view of today.toml: it knows the date and the tap alone.
+    #[derive(Debug, Default, Serialize, Deserialize)]
+    struct Older {
+        #[serde(default)]
+        date: String,
+        #[serde(default)]
+        weather: Weather,
+    }
+
+    /// The person's tap on one device and the morning's reading weighed on
+    /// another before they exchanged: merged leaf by leaf, the day ends on the
+    /// tap, and nothing says the watch set it (review R-RL-2).
+    #[test]
+    fn a_tap_on_one_device_and_a_reading_on_another_end_on_the_tap() {
+        let tr = crate::i18n::Translator::new("en");
+        let path = std::env::temp_dir().join(format!("sioul-today-two-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let day: Date = "2026-12-29".parse().unwrap();
+        // B loaded the day before A's tap was written; A taps Clear; B weighs fog and saves over A's file.
+        let mut b = Today::load(&path, day);
+        let mut a = Today::load(&path, day);
+        a.choose(Weather::Clear);
+        a.save(&path).unwrap();
+        assert!(b.lighten(Some(Weather::Fog), true), "B had not seen the tap");
+        b.save(&path).unwrap();
+        let both = Today::load(&path, day);
+        assert_eq!((both.weather_now(), both.reading_note(&tr)), (Weather::Clear, None));
+        assert!(both.chosen_by_person() && both.weighed());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// An older Sioul's save across midnight keeps the keys it does not know
+    /// as the file holds them: yesterday's word and reading are no word of
+    /// today, and the day is weighed again (review R-RL-3).
+    #[test]
+    fn an_older_sioul_s_save_across_midnight_leaves_no_mark_of_yesterday() {
+        let path = std::env::temp_dir().join(format!("sioul-today-midnight-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let day: Date = "2026-12-28".parse().unwrap();
+        let mut yesterday = Today::load(&path, day);
+        yesterday.lighten(Some(Weather::Fog), true);
+        yesterday.choose(Weather::Haze);
+        yesterday.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let older = Older { date: "2026-12-29".into(), weather: Weather::Clear };
+        crate::filelock::save_state_merged(&path, &crate::filelock::Read::of(&text), &older).unwrap();
+        let kept = std::fs::read_to_string(&path).unwrap();
+        assert!(kept.contains("2026-12-28 haze") && kept.contains("2026-12-28 fog set"), "carried by the older Sioul:\n{kept}");
+        let mut today = Today::load(&path, "2026-12-29".parse().unwrap());
+        assert_eq!((today.weather_now(), today.said_today(), today.set_by_reading(), today.weighed()), (Weather::Clear, None, false, false));
+        assert!(today.lighten(Some(Weather::Haze), true), "weighed again today");
+        assert_eq!(today.weather_now(), Weather::Haze);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// The three marks a build wrote before the leaves of their own, without
+    /// their day, are taken out at the next save, whatever the day.
+    #[test]
+    fn the_three_old_marks_are_taken_out() {
+        let path = std::env::temp_dir().join(format!("sioul-today-old-marks-{}.toml", std::process::id()));
+        std::fs::write(&path, "date = \"2026-12-28\"\nweather = \"fog\"\nchosen = true\nreading = \"fog\"\nweather_from = \"reading\"\n").unwrap();
+        let day: Date = "2026-12-28".parse().unwrap();
+        let mut today = Today::load(&path, day);
+        assert_eq!((today.weather_now(), today.chosen, today.reading.as_str(), today.weather_from.as_str()), (Weather::Fog, false, "", ""), "a tap of this morning still stands");
+        today.aside.insert("letter".into());
+        today.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("chosen") && !text.contains("reading") && !text.contains("weather_from"), "{text}");
+        assert!(text.contains("weather = \"fog\""), "{text}");
         std::fs::remove_file(&path).unwrap();
     }
 
@@ -556,12 +667,12 @@ mod tests {
         let path = std::env::temp_dir().join(format!("sioul-today-{}.toml", std::process::id()));
         let day: Date = "2026-10-03".parse().unwrap();
         let mut today = Today::load(&path, day);
-        today.weather = Weather::Fog;
+        today.tapped = Weather::Fog;
         today.aside.insert("letter".into());
         today.save(&path).unwrap();
         assert_eq!(Today::load(&path, day), today);
         let tomorrow = Today::load(&path, "2026-10-04".parse().unwrap());
-        assert_eq!((tomorrow.weather, tomorrow.aside.len()), (Weather::Clear, 0));
+        assert_eq!((tomorrow.weather_now(), tomorrow.aside.len()), (Weather::Clear, 0));
         std::fs::remove_file(&path).unwrap();
     }
 

@@ -582,12 +582,20 @@ pub(crate) fn take_in_readings(dir: &std::path::Path, today_path: &std::path::Pa
     }
     lines.push(format!("readings: {} days handed, {kept} kept anew", reply.readings.len()));
     let Some(preset) = preset else { return lines };
-    let mut today = sioul_core::today::Today::load(today_path, now.date());
-    if sioul_core::readings::weigh(&mut today, dir, preset, now) {
-        match today.save(today_path) {
-            Ok(_) => lines.push(format!("readings: today weighed: {}", today.reading)),
-            Err(why) => lines.push(format!("readings: today weighed, not kept: {why}")),
+    // Read, weighed and written under the file's lock, so that a tap saved meanwhile is seen (R-RL-2).
+    let weighed = sioul_core::filelock::with_lock(today_path, || -> Result<Option<String>, String> {
+        let mut today = sioul_core::today::Today::load(today_path, now.date());
+        if !sioul_core::readings::weigh(&mut today, dir, preset, now) {
+            return Ok(None);
         }
+        Ok(Some(match today.save(today_path) {
+            Ok(_) => format!("readings: today weighed: {}", today.watch.split(' ').nth(1).unwrap_or_default()),
+            Err(why) => format!("readings: today weighed, not kept: {why}"),
+        }))
+    });
+    match weighed {
+        Ok(line) => lines.extend(line),
+        Err(why) => lines.push(format!("readings: today not weighed: {why}")),
     }
     lines
 }
@@ -4239,10 +4247,10 @@ mod tests {
         let lines = take_in_readings(&dir, &today_path, "watch", &reply, true, None, &now);
         assert_eq!(sioul_core::readings::all_in(&dir).len(), 2, "{lines:?}");
         assert_eq!(sioul_core::readings::get_in(&dir, "2026-12-28").unwrap().stored.source, "watch");
-        assert_eq!(sioul_core::today::Today::load(&today_path, now.date()).weather, sioul_core::today::Weather::Clear, "settings that do not read: nothing set");
+        assert_eq!(sioul_core::today::Today::load(&today_path, now.date()).weather_now(), sioul_core::today::Weather::Clear, "settings that do not read: nothing set");
         let lines = take_in_readings(&dir, &today_path, "watch", &reply, true, Some((true, true)), &now);
         let today = sioul_core::today::Today::load(&today_path, now.date());
-        assert_eq!((today.weather, today.reading.as_str()), (sioul_core::today::Weather::Haze, "haze"), "{lines:?}");
+        assert_eq!((today.weather_now(), today.tapped, today.watch.as_str()), (sioul_core::today::Weather::Haze, sioul_core::today::Weather::Clear, "2026-12-28 haze set"), "{lines:?}");
         assert!(lines.iter().all(|l| !l.contains("40")), "never a value in the log: {lines:?}");
         sioul_core::readings::change_in(&dir, "2026-12-28", "morning", "80").unwrap();
         take_in_readings(&dir, &today_path, "watch", &reply, true, Some((true, true)), &now);

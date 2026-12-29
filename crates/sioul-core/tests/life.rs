@@ -380,7 +380,7 @@ impl Life<'_> {
             stopped: &stopped,
             outings: &outings,
         };
-        let view = taskview::now(&cx, today.weather, &today.aside);
+        let view = taskview::now(&cx, today.weather_now(), &today.aside);
         let offered: BTreeSet<String> = view.now.iter().chain(view.then.iter()).chain(view.others.iter()).map(|c| c.uid.clone()).collect();
         let shown_done: BTreeSet<String> = view.done_week.iter().map(|c| c.uid.clone()).collect();
         // The projects' « Where things stand », each project the scenario names.

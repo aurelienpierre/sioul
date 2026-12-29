@@ -407,14 +407,21 @@ impl Desk {
     fn new(loaded: Arc<Loaded>, shared: &Shared) -> Desk {
         let now = sioul_core::zone::now();
         let date = now.date();
-        let mut today = Today::load(&Today::default_path(), date);
         // The morning's reading of a watch weighed once (preset J.4, `readings::weigh`), here where
         // the day's plan is made, off the window's thread: a reading that came through the sharing too.
-        if sioul_core::readings::weigh(&mut today, &sioul_core::readings::folder(), sioul_core::readings::preset_of(&load_config()), &now) {
-            if let Err(why) = today.save(&Today::default_path()) {
+        // Read, weighed and written under the file's lock, so that a tap saved meanwhile is seen (R-RL-2).
+        let preset = sioul_core::readings::preset_of(&load_config());
+        let path = Today::default_path();
+        let today = sioul_core::filelock::with_lock(&path, || -> Result<Today, String> {
+            let mut today = Today::load(&path, date);
+            if sioul_core::readings::weigh(&mut today, &sioul_core::readings::folder(), preset, &now)
+                && let Err(why) = today.save(&path)
+            {
                 eprintln!("sioul: the day's weather by the watch's reading not kept: {why}");
             }
-        }
+            Ok(today)
+        })
+        .unwrap_or_else(|_| Today::load(&path, date));
         let sessions = timelog::sessions();
         let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
@@ -425,7 +432,7 @@ impl Desk {
         let (removed, skipped) = mail::hidden_pim(shared);
         let live = pim::without_waiting(read.as_ref().clone(), &removed, &skipped);
         // What your record says: ratings said after tasks, corrected lengths, what a day holds (docs/capacity.md).
-        let mut settings = crate::capacity::planned(settings(today.weather, &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
+        let mut settings = crate::capacity::planned(settings(today.weather_now(), &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
         // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
         let planning = load_config().planning;
         settings.kept = today.kept_for(&planning);
@@ -1248,10 +1255,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             filter_categories,
             assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
             not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
-            weather: desk.today.weather,
+            weather: desk.today.weather_now(),
             now: {
                 // The morning's reading speaks in words, in the weather's own line (no row of its own).
-                let mut now = taskview::now(&cx, desk.today.weather, &desk.today.aside);
+                let mut now = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
                 if let Some(note) = desk.today.reading_note(cx.tr) {
                     now.weather_note = note;
                 }
@@ -1544,9 +1551,9 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
     // As the day's plan is made: today's order kept, in a steady plan.
     let kept = today.kept_for(&load_config().planning);
-    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -7631,7 +7638,7 @@ mod tests {
         assert!(!hiding_work().keeps(&task), "the hours hide it now");
         let laid = today_laid_out(&desk, &shared);
         assert!(laid.blocks.iter().any(|b| b.kind == "task" && b.key == "hidden-work"), "today's step laid: {:?}", laid.blocks);
-        let now = |desk: &Desk| serde_json::to_string(&taskview::now(&desk.context(), desk.today.weather, &desk.today.aside)).unwrap();
+        let now = |desk: &Desk| serde_json::to_string(&taskview::now(&desk.context(), desk.today.weather_now(), &desk.today.aside)).unwrap();
         assert!(!now(&desk).contains("Quarterly figures"), "Now leaves it out: {}", now(&desk));
         // The hours' filter gone (work's hours): Now may choose it.
         desk.filter.quiet = None;

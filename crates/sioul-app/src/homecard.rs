@@ -1139,7 +1139,7 @@ fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned) -> Option<Ste
     let situation = quiet::Situation::now(m.config, m.overrides, m.blocks, at, m.tr, &input.loaded.projects, &sioul_core::opening::Cards::of(&input.loaded.contacts)).on(&crate::dispatch::lines());
     let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
     let today = input.today.date == at.date().to_string();
-    let (weather, aside) = if today { (input.today.weather, input.today.aside.clone()) } else { (Weather::Clear, BTreeSet::new()) };
+    let (weather, aside) = if today { (input.today.weather_now(), input.today.aside.clone()) } else { (Weather::Clear, BTreeSet::new()) };
     let outings = sioul_core::pairs::outings(&input.loaded.events);
     let cx = taskview::Context { filter: &filter, offices: situation.offices.clone(), tasks: &input.loaded.tasks, plan: &input.plan, today: at.date(), tr: m.tr, projects: &input.loaded.projects, spent: &input.spent, stopped: &input.stopped, outings: &outings };
     let now = taskview::now(&cx, weather, &aside);

@@ -679,7 +679,7 @@ impl Desk {
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
-        let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
+        let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &sioul_core::background::stretches_of(&loaded.tasks, now.timestamp().as_second()), &settings, &s.config.planning, &own, &now).planning;
@@ -960,7 +960,7 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
 
 fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     let cx = desk.context(s);
-    let mut view = taskview::now(&cx, desk.today.weather, &desk.today.aside);
+    let mut view = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
     // What cannot wait today (docs/tasks.md, "Not negotiable"): said only when one such task is open to
     // agents, so that a task kept from them is not told by its hour.
     if !cx.plan.firm.iter().any(|(uid, firm)| firm.date == cx.today && desk.allows(uid)) {

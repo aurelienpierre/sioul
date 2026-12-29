@@ -301,7 +301,7 @@ impl Desk {
         // (docs/areas.md, "What each device is for"); the plan reads the hours alone. Agents have their own desk (mcp/read.rs).
         let lines = sioul_sync::dispatch::Known::read(&s.config, &sioul_core::config::state_dir(), now.timestamp().as_second()).lines();
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts)).on(&lines);
-        let mut settings = settings(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
+        let mut settings = settings(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &sioul_core::background::stretches_of(&loaded.tasks, now.timestamp().as_second()), &settings, &s.config.planning, &own, &now).planning;
@@ -405,7 +405,11 @@ fn print_card(card: &CardView, indent: usize) {
 fn now(s: &Session) -> Result<(), String> {
     let desk = Desk::read(s);
     let cx = desk.context(s);
-    let view = taskview::now(&cx, desk.today.weather, &desk.today.aside);
+    let mut view = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
+    // The morning's reading speaks in words, in the weather's own line, as the window says it.
+    if let Some(note) = desk.today.reading_note(&s.tr) {
+        view.weather_note = note;
+    }
     if !view.weather_note.is_empty() {
         println!("{}\n", one_line(&view.weather_note));
     }
@@ -848,7 +852,7 @@ fn set_weather(s: &Session, weather: &str) -> Result<(), String> {
     said_moved(s, today.save(&Today::default_path())?);
     // The morning's weather, kept with the day's reviews (docs/reviews.md).
     let said = sioul_core::zone::now();
-    let _ = sioul_core::reviews::note_weather(&sioul_core::reviews::Reviews::default_path(), said.date(), today.weather, said.timestamp().as_second(), said.time_zone());
+    let _ = sioul_core::reviews::note_weather(&sioul_core::reviews::Reviews::default_path(), said.date(), today.weather_now(), said.timestamp().as_second(), said.time_zone());
     now(s)
 }
 
