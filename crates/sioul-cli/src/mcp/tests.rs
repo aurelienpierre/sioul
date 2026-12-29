@@ -4234,9 +4234,11 @@ fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
 
 /// How today is, through MCP (review R-RL-4): `day_weather` refused without
 /// the person's word, nothing written; with it, `list_tasks` now gives the
-/// day's weather and the person's word; Undo puts today.toml back; a watch's
-/// reading of this morning gives `weather_watch` and the watch's own line
-/// (the person's own health open to agents, as by default).
+/// day's weather and the person's word; Undo puts today.toml back. This
+/// home keeps the person's own health from agents (`[me] health_to_agents =
+/// false`): a watch's reading of this morning that sets the day gives the
+/// day's weather, never the watch's reading (`weather_watch` null) nor its
+/// line. The open side is in `tests/own_health.rs`, whose home opens it.
 #[test]
 fn the_day_s_weather_is_read_and_written_at_the_person_s_word() {
     home();
@@ -4263,9 +4265,11 @@ fn the_day_s_weather_is_read_and_written_at_the_person_s_word() {
     today.save(&path).unwrap();
     let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
     assert_eq!((now["structuredContent"]["weather"].as_str(), now["structuredContent"]["weather_said"].as_str()), (Some("fog"), Some("")), "{now}");
-    assert_eq!(now["structuredContent"]["weather_watch"], json!({ "gave": "fog", "set": true }), "{now}");
-    let line = sioul_core::i18n::Translator::new("en").text("task-weather-reading-set-fog", None);
-    assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(line.as_str()), "{now}");
+    // The person's own health kept from agents: nothing of the watch.
+    assert!(now["structuredContent"]["weather_watch"].is_null(), "{now}");
+    let tr = sioul_core::i18n::Translator::new("en");
+    assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(tr.text("task-weather-fog-note", None).as_str()), "the day's own line: {now}");
+    assert!(!text(&now).contains(&tr.text("task-weather-reading-set-fog", None)), "{now}");
     // Left as found for the other tests.
     match kept {
         Some(text) => std::fs::write(&path, text).unwrap(),
