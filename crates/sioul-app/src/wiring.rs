@@ -1348,20 +1348,41 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, given: &str, also: bool)
         undone
     });
     if also && saved.runs() {
-        let (qt, shared) = (qt.clone(), Arc::clone(shared));
-        spawn("rules-past", move || {
-            let config = load_config();
-            let (mut engine, judged) = recent(&config);
-            // A file a rule keeps as a paper, once the antivirus found it clean, as at arrival;
-            // where none can be asked (a phone), kept marked "Not checked by an antivirus".
-            engine.scan = Box::new(|file: &std::path::Path| sioul_sync::antivirus::for_rules(file, crate::attachments::phone()));
-            engine.can_scan = !crate::attachments::phone() && sioul_sync::antivirus::present();
-            let outcome = engine.for_already_here(&saved.id, &judged, tr());
-            let done = tr().text("rules-done-past", Some(&tr().counted(outcome.done.len())));
-            crate::backend::tell(&qt, &shared, say("rules-saved-past", &[("sentence", sentence), ("done", done)]));
-        });
+        run_on_what_is_here(qt, shared, saved, sentence, true);
     }
     json(&serde_json::json!({ "id": id, "error": "", "section": section, "said": line }))
+}
+
+/// `saved` run once over the mail of the last 30 days, each message once,
+/// never where a rule doing the same acted already (`Engine::for_already_here`),
+/// off the window's thread; what it did said after `sentence`, and when it
+/// did nothing only if `said_when_none`. The Rules page's « Also for what is
+/// already here », and a project's mail card's block, which ties the mail
+/// already here (`ties_what_is_here`). Each act is in the rule's history
+/// with its Undo.
+fn run_on_what_is_here(qt: &QtThread, shared: &Arc<Shared>, saved: Rule, sentence: String, said_when_none: bool) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    spawn("rules-past", move || {
+        let config = load_config();
+        let (mut engine, judged) = recent(&config);
+        // A file a rule keeps as a paper, once the antivirus found it clean, as at arrival;
+        // where none can be asked (a phone), kept marked "Not checked by an antivirus".
+        engine.scan = Box::new(|file: &std::path::Path| sioul_sync::antivirus::for_rules(file, crate::attachments::phone()));
+        engine.can_scan = !crate::attachments::phone() && sioul_sync::antivirus::present();
+        let outcome = engine.for_already_here(&saved.id, &judged, tr());
+        if outcome.done.is_empty() && !said_when_none {
+            return;
+        }
+        let done = tr().text("rules-done-past", Some(&tr().counted(outcome.done.len())));
+        crate::backend::tell(&qt, &shared, say("rules-saved-past", &[("sentence", sentence), ("done", done)]));
+    });
+}
+
+/// Whether a project's mail card's block, once saved, also ties the mail
+/// already here (the bindings audit's row 13, as a route changed in the
+/// settings re-tied it): a rule that runs and ties to a project.
+fn ties_what_is_here(saved: &Rule) -> bool {
+    saved.runs() && saved.then.kind == "message" && saved.then.action == "tie-to-project"
 }
 
 /// A save undone: the rule as it was before put back in its place (its id,
@@ -1639,6 +1660,7 @@ pub(crate) fn set_project_mail(qt: &QtThread, shared: &Arc<Shared>, project: &st
     let sentence = words::sentence(&saved, &names(&config, projects.as_ref(), &list, Some(shared)), tr());
     let said = said_on_save(before.as_ref(), &saved, &sentence);
     let back_id = written.clone();
+    let ran = saved.clone();
     crate::mail::offer_back(qt, shared, said, move |_, _| {
         let undone = undo_save(&back_id, before.clone(), &saved);
         if !undone.is_empty() || applied.count() == 0 {
@@ -1650,6 +1672,10 @@ pub(crate) fn set_project_mail(qt: &QtThread, shared: &Arc<Shared>, project: &st
             Err(e) => worded(&e),
         }
     });
+    // The mail already here that the block takes, tied too (said only when there is some).
+    if ties_what_is_here(&ran) {
+        run_on_what_is_here(qt, shared, ran, sentence, false);
+    }
     json(&serde_json::json!({ "id": written, "error": "" }))
 }
 
@@ -2273,6 +2299,27 @@ mod tests {
         // Another project's card: its own route alone.
         let shop = mail_card(&list, &read, "shop", &names);
         assert_eq!((shop.blocks.len(), shop.routes, shop.others.len()), (1, 1, 0));
+    }
+
+    /// A block saved on a project's mail card also ties the mail already
+    /// here (the bindings audit's row 13): a rule that runs and ties to a
+    /// project, through the one pass the Rules page's « Also for what is
+    /// already here » runs (`run_on_what_is_here`, never a copy); a rule
+    /// that is off, or does something else, runs nothing.
+    #[test]
+    fn a_block_saved_ties_the_mail_already_here() {
+        use sioul_core::wiring::store::{Condition, Join, Param, Then, When};
+        let when = When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions: vec![Condition { field: "sender-domain".into(), test: "is".into(), value: vec!["notary.example".into()], until: String::new() }] };
+        let tie = Rule { id: "m1".into(), on: true, when, then: Then { kind: "message".into(), action: "tie-to-project".into(), with: BTreeMap::from([("project".to_string(), Param::Text("taxes".into()))]) }, ..Rule::default() };
+        assert!(ties_what_is_here(&tie));
+        assert!(!ties_what_is_here(&Rule { on: false, ..tie.clone() }), "off: nothing");
+        assert!(!ties_what_is_here(&Rule { then: Then { action: "give-topic".into(), ..tie.then.clone() }, ..tie.clone() }));
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/wiring.rs")).unwrap();
+        let code = source.split("\n#[cfg(test)]\nmod tests {").next().unwrap();
+        let body = |head: &str| code.split(head).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_else(|| panic!("{head}")).to_string();
+        assert!(body("pub(crate) fn set_project_mail(").contains("if ties_what_is_here(&ran) {\n        run_on_what_is_here(qt, shared, ran, sentence, false);"), "the card's block");
+        assert!(body("pub(crate) fn save(").contains("run_on_what_is_here(qt, shared, saved, sentence, true);"), "the Rules page's « Also for… »");
+        assert_eq!(code.matches(".for_already_here(").count(), 1, "one pass over what is already here");
     }
 
     /// A budget's mail card (phase 10): its rules as blocks, each with its

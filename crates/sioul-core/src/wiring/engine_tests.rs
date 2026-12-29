@@ -1487,3 +1487,31 @@ fn a_message_s_mark_is_made_once_and_undone() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+
+/// A project's mail card's block saved, its rule run over the mail already
+/// here (« Also for what is already here », `for_already_here`): a message
+/// that came before the rule is tied to its project, once; asked again,
+/// nothing more; a rule turned off runs nothing.
+#[test]
+fn a_block_saved_ties_the_mail_already_here() {
+    crate::config::stand_ins_only();
+    let base = scratch("block-past");
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    let mail = desk.store(1, "Shop <shop@shop.example.org>", GENUINE, "Your order 4 is ready", "2026-11-20", &[]);
+    let tie = Rule { since: 1_796_000_000, ..rule("r-tie", vec![condition("sender-domain", "is", "example.org")], "message", "tie-to-project", &[("project", Param::Text("gift-cards".into()))]) };
+    let tied = || desk.ties().links.iter().filter(|e| e.how == "project" && e.from == "mid:sale-1@shop.example.org" && e.to == "sioul:project/gift-cards").count();
+    let engine = desk.engine(std::slice::from_ref(&tie), Scanned::Clean);
+    let judged = engine.judge(std::slice::from_ref(&mail));
+    assert_eq!(tied(), 0);
+    let out = engine.for_already_here("r-tie", &judged, &tr);
+    assert_eq!(out.done.len(), 1, "{out:?}");
+    assert_eq!(tied(), 1, "tied to its project");
+    let engine = desk.engine(std::slice::from_ref(&tie), Scanned::Clean);
+    assert!(engine.for_already_here("r-tie", &engine.judge(std::slice::from_ref(&mail)), &tr).done.is_empty(), "once");
+    assert_eq!(tied(), 1);
+    let off = Rule { on: false, ..tie.clone() };
+    let engine = desk.engine(std::slice::from_ref(&off), Scanned::Clean);
+    assert!(engine.for_already_here("r-tie", &engine.judge(std::slice::from_ref(&mail)), &tr).done.is_empty(), "off: nothing");
+    let _ = std::fs::remove_dir_all(&base);
+}
