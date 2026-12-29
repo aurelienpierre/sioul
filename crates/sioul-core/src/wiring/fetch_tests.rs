@@ -590,3 +590,25 @@ fn a_whole_fold_is_undone_whole() {
     assert!(read().mail.filters.is_empty(), "no filter put back");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A rule that acts on the server reads « a sender you deal with » at the
+/// fetch as the engine does (`message::dealt_with`, the dealings gathered
+/// once for the fetch): it flags mail from a domain you deal with, not from
+/// one whose mail you only read, nor from a stranger.
+#[test]
+fn a_server_rule_reads_whether_you_deal_with_the_sender() {
+    let config = config();
+    let senders = Senders::default();
+    let dealt = vec![Condition { field: "dealt-with".into(), test: "exists".into(), value: Vec::new(), until: String::new() }];
+    let flag = rule("flag-dealt", "flag", &[], dealt);
+    let mut dealings = crate::spam::vouched::Dealings::default();
+    dealings.with("friend.example", crate::spam::vouched::Dealing::Sent);
+    dealings.with("read.example", crate::spam::vouched::Dealing::Kept);
+    let flagged = |message: &Triaged| {
+        let here = Here { dealings: std::cell::OnceCell::from(std::sync::Arc::new(dealings.clone())), ..Here::new(&config, &[], vec![flag.clone()], Acts::default(), &senders, None, noon()) };
+        plan(&here, message, &mut BTreeSet::new()).flag
+    };
+    assert!(flagged(&friend(1)), "a domain you wrote to");
+    assert!(!flagged(&judged(mail(2, "news@read.example", ""), Lane::People)), "a domain whose mail you only read");
+    assert!(!flagged(&judged(mail(3, "someone@else.example", ""), Lane::People)), "a stranger");
+}
