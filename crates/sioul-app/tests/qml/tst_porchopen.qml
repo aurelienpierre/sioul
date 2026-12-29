@@ -329,6 +329,25 @@ Item {
             porch.held = []
         }
 
+        // Made again, the Porch is asked another message before it is read (the home-screen card):
+        // that message wins over the one it had open; Back meanwhile opens nothing either.
+        function test_a_card_asked_after_the_porch_is_made_again_wins() {
+            const other = "/stand-in/mail/alice/cur/1777000009.U1-9.sioul:2,S"
+            porch.porchText = ""
+            porch.restoreState({ open: root.shownKey })
+            compare(porch.keptOpen, root.shownKey, "waits for the Porch")
+            porch.openCardMessage("mid:other@example.org", other)
+            compare(porch.keptOpen, "", "the card's ask clears it")
+            porch.porchText = mock.porch
+            compare(porch.openKey, "", "the message kept does not open")
+            compare(JSON.stringify(fakeWindow.mailAsked), JSON.stringify([{ address: "mid:other@example.org", file: other }]), "the card's message, through the opener")
+            porch.porchText = ""
+            porch.restoreState({ open: root.shownKey })
+            porch.back()
+            porch.porchText = mock.porch
+            compare(porch.openKey, "", "Back: nothing opens")
+        }
+
         // A code's row: its message through the opener, by its address, its file a hint.
         function test_a_code_s_row_opens_its_message_by_its_address() {
             // The same row reached by two ways (an item's children and its contentItem): once.

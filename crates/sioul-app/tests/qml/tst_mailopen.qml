@@ -36,6 +36,18 @@ Item {
     // Made up: no real address, no real message.
     readonly property string messageKey: "/stand-in/mail/alice/cur/1777000000.U1-1.sioul:2,S"
     readonly property string accountsJson: JSON.stringify([{ id: "alice", label: "alice@example.org", resting: false, folders: [{ name: "INBOX", display: "Inbox", role: "inbox" }] }])
+    // Two more messages of the inbox, made up: the one open when Mail was let go, and the one asked after.
+    readonly property string keptKey: "/stand-in/mail/alice/cur/1777000002.U1-2.sioul:2,S"
+    readonly property string askedKey: "/stand-in/mail/alice/cur/1777000003.U1-3.sioul:2,S"
+
+    // A folder's rows as `view::folder` gives them, by their files.
+    function folderOf(keys) {
+        return JSON.stringify({ items: keys.map((k, i) => ({ key: k, uri: "mid:f" + i + "@example.org", who: "Ben", address: "ben@example.org", subject: "Message " + i, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false })), title: "Inbox", sentence: "", role: "inbox", more: false })
+    }
+    // The mailbox's first page as `mailbox_page` gives it, by the rows' files.
+    function boxOf(keys) {
+        mock.mailboxPage(JSON.stringify({ start: 0, more: false, rows: keys.map((k, i) => ({ key: k, account: "alice", folder: "INBOX", uri: "mid:b" + i + "@example.org", who: "Ben", address: "ben@example.org", subject: "Message " + i, day: "today", time: "09:00" })), addresses: [], hidden: [], sentence: "", chip: "all", prefix: "" }))
+    }
 
     QtObject {
         id: mock
@@ -143,6 +155,10 @@ Item {
         property bool compact: false
         property var cardRef: null
         property var opened: []
+        // Where a message the opener brought returns (main.qml's `mailFrom`, `mailBack`).
+        property var mailFrom: null
+        function mailBack() {
+        }
 
         function openThing(item) {
             fakeWindow.opened = fakeWindow.opened.concat([item])
@@ -472,6 +488,66 @@ Item {
             const drafts = createTemporaryObject(mailComponent, root)
             drafts.restoreState({ account: "", folder: "", drafts: true, open: "" })
             verify(drafts.draftsShown && !drafts.boxShown, "the drafts")
+        }
+
+        // The message open in a folder when Mail was let go opens again once the folder's rows come.
+        function test_the_message_open_comes_back_once_its_folder_is_read() {
+            mock.mailFolder = ""
+            mock.mailAccounts = root.accountsJson
+            const first = createTemporaryObject(mailComponent, root)
+            tryCompare(first, "boxShown", true)
+            first.openFolder("alice", "INBOX")
+            mock.mailFolder = root.folderOf([root.askedKey, root.keptKey])
+            first.clickRow(1, root.keptKey, 0)
+            compare(first.openKey, root.keptKey, "opened from the list")
+            const state = first.keptState()
+            compare(state.open, root.keptKey, "kept as Mail goes")
+            first.destroy()
+            mock.mailFolder = ""
+            const again = createTemporaryObject(mailComponent, root)
+            again.restoreState(state)
+            compare([again.keptOpen, again.openKey], [root.keptKey, ""], "waits for its folder's rows")
+            mock.mailFolder = root.folderOf([root.askedKey, root.keptKey])
+            tryCompare(again, "openKey", root.keptKey)
+            compare(again.keptOpen, "", "given back once")
+            mock.mailFolder = ""
+        }
+
+        // Mail made again by the very ask that needs it (a link, the window's opener, a
+        // notification): what was asked wins over the message it had open, whichever comes first.
+        function test_an_ask_after_mail_is_made_again_wins_over_what_it_showed() {
+            mock.mailAccounts = ""
+            const found = createTemporaryObject(mailComponent, root)
+            found.restoreState({ account: "", folder: "", drafts: false, open: root.keptKey })
+            compare(found.keptOpen, root.keptKey, "the mailbox's rows are not there yet")
+            found.openFound(1)
+            compare(found.keptOpen, "", "the opener's ask clears it")
+            found.answered(1, { state: "here", file: root.askedKey, place: "", reused: false })
+            compare(found.openKey, root.askedKey, "the message asked")
+            mock.mailAccounts = root.accountsJson
+            tryCompare(found, "boxShown", true)
+            root.boxOf([root.keptKey, root.askedKey])
+            compare(found.openKey, root.askedKey, "the rows come: the message asked stays")
+            // New mail's notification of several messages: the mailbox at its top, nothing open.
+            const top = createTemporaryObject(mailComponent, root)
+            top.restoreState({ account: "", folder: "", drafts: false, open: root.keptKey })
+            top.openBoxTop()
+            compare(top.keptOpen, "", "the notification clears it")
+            root.boxOf([root.keptKey, root.askedKey])
+            wait(0)
+            compare(top.openKey, "", "the mailbox's top, no message over it")
+            // A link's message (`openMessage`), and a folder asked: the same.
+            const link = createTemporaryObject(mailComponent, root)
+            link.restoreState({ account: "", folder: "", drafts: false, open: root.keptKey })
+            link.openMessage(root.askedKey)
+            root.boxOf([root.keptKey, root.askedKey])
+            compare(link.openKey, root.askedKey, "the link's message")
+            const folder = createTemporaryObject(mailComponent, root)
+            folder.restoreState({ account: "", folder: "", drafts: false, open: root.keptKey })
+            folder.openFolder("alice", "INBOX")
+            mock.mailFolder = root.folderOf([root.keptKey])
+            compare(folder.openKey, "", "the folder asked, nothing open")
+            mock.mailFolder = ""
         }
 
         // A message that does not read here: the reader says so in its place, never blank.

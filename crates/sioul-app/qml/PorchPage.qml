@@ -44,6 +44,7 @@ Item {
     // A message row opened: in the Reader, by its file; from the last view kept, by its address
     // through the window's one opener, which finds the message wherever it is now.
     function openRow(item) {
+        page.keptOpen = ""
         if (page.kept) {
             page.window.openMail({ address: item.uri || "", file: item.key })
             return
@@ -91,7 +92,9 @@ Item {
     // Let go after a while unseen (PageKeeper.qml): never while an act on the last view kept
     // waits to be said on the fresh Porch, nor while an act asked waits for its answer (asked
     // when the keeper looks: `waiting` changes in place); the message that was open opens again
-    // once the Porch is read, while the Porch still shows it; its place in the list is KeptScroll's.
+    // once the Porch is read, while the Porch still shows it, unless another was asked meanwhile
+    // (a row, the home-screen card, Back: each clears `keptOpen`); its place in the list is
+    // KeptScroll's.
     function keepMade() {
         return page.held.length > 0 || Object.keys(page.conflictsAsked).length > 0 || Object.keys(page.actsOff.waiting).length > 0
     }
@@ -105,10 +108,15 @@ Item {
             page.reopenKept()
         }
     }
-    // Once the view is parsed (`onViewChanged`), as a card's message is.
+    // Once the view is parsed (`onViewChanged`), before a card's message is looked for: a card's
+    // message asked, or one open, wins.
     function reopenKept() {
         if (page.keptOpen === "" || page.porchText === "")
             return
+        if (page.cardKey !== "" || page.cardAddress !== "" || page.openKey !== "") {
+            page.keptOpen = ""
+            return
+        }
         const item = page.findItem(page.keptOpen)
         page.keptOpen = ""
         if (item !== null)
@@ -444,8 +452,8 @@ Item {
     // could still be the last one (a card tapped before the Porch was read went to Mail).
     onViewChanged: {
         page.reloadDoses()
-        page.lookForCard()
         page.reopenKept()
+        page.lookForCard()
     }
     Component.onCompleted: {
         page.takeShown()
@@ -494,6 +502,7 @@ Item {
     // On a phone, the message open takes the page; Back closes it (main.qml).
     readonly property bool canGoBack: page.openKey !== ""
     function back() {
+        page.keptOpen = ""
         page.openKey = ""
     }
 
@@ -505,6 +514,7 @@ Item {
     property string cardKey: ""
     property string cardAddress: ""
     function openCardMessage(address, key) {
+        page.keptOpen = ""
         page.cardAddress = address
         page.cardKey = key
         page.openKey = key

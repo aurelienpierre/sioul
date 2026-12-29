@@ -317,6 +317,7 @@ Item {
         return false
     }
     function chooseView(line) {
+        page.keptOpen = ""
         if (line.kind === "all")
             page.openBox(false)
         else if (line.kind === "drafts")
@@ -331,14 +332,17 @@ Item {
 
     // The column's Drafts: Sioul's own, kept until sent.
     function openDrafts() {
+        page.keptOpen = ""
         page.draftsShown = true
         page.openKey = ""
         page.foldersShown = false
     }
 
     // Let go after a while unseen (PageKeeper.qml): made again on the folder, the mailbox or the
-    // drafts it showed, and the message open in its list opens again once the list holds it; one
-    // a link brought, and a search, are not kept.
+    // drafts it showed, and the message open in its list opens again once the list holds it,
+    // unless something else was asked of Mail meanwhile (a link, a notification, a folder, the
+    // search: each such ask clears `keptOpen`; `openBox` does not, being the mailbox's own
+    // restore); one a link brought, and a search, are not kept.
     property string keptOpen: ""
     function keptState() {
         return { account: page.boxShown ? "" : page.account, folder: page.boxShown ? "" : page.folder, drafts: page.draftsShown, open: page.fromLink ? "" : page.openKey }
@@ -458,6 +462,7 @@ Item {
         page.selected = ({})
         page.choosing = false
         page.anchorIndex = index
+        page.keptOpen = ""
         page.fromLink = false
         // Chosen in Mail's own list: Mail's, its Back Mail's own.
         page.answer = null
@@ -587,6 +592,7 @@ Item {
 
     // New mail's notification of several messages: the mailbox at its top (decision 3).
     function openBoxTop() {
+        page.keptOpen = ""
         page.openBox(false)
         boxList.positionViewAtBeginning()
     }
@@ -937,6 +943,7 @@ Item {
 
     // The search opens in the folders' place, with what the quick search held.
     function openSearch() {
+        page.keptOpen = ""
         page.searchMade = true
         page.searchOpen = true
         page.searchFormShown = page.window.compact
@@ -948,6 +955,7 @@ Item {
 
     // The same, its conditions given (the window's pictures): [{field, test, value, until}].
     function searchWith(conditions, any) {
+        page.keptOpen = ""
         page.searchMade = true
         page.searchOpen = true
         page.searchFormShown = page.window.compact
@@ -979,6 +987,7 @@ Item {
 
     // A folder of an address; `keepOpen`: the message a link opened stays open beside it.
     function openFolder(account, folder, keepOpen) {
+        page.keptOpen = ""
         if (page.searchOpen)
             page.closeSearch()
         page.clearSelection()
@@ -1022,6 +1031,7 @@ Item {
     property bool fromLink: false
 
     function openMessage(key) {
+        page.keptOpen = ""
         page.fromLink = true
         page.answer = null
         page.openKey = key
@@ -1031,6 +1041,7 @@ Item {
     // message…" at once, never the folder's first message; `answered` brings what
     // Rust found under `ticket`.
     function openFound(ticket) {
+        page.keptOpen = ""
         page.askedTicket = ticket
         page.fromLink = true
         page.openKey = ""
@@ -1051,6 +1062,7 @@ Item {
     // The message left (Back, Escape, filed away): a message the opener brought
     // from another page returns there; else the list again.
     function leaveMessage() {
+        page.keptOpen = ""
         const elsewhere = page.answer !== null && page.window.mailFrom !== null
         page.openKey = ""
         page.answer = null
