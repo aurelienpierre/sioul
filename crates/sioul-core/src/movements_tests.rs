@@ -274,6 +274,21 @@ fn a_line_left_out_then_completed_by_its_export_counts_again() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A feed's merchant category and the ids a second source gave its line
+/// reach the movement, which agents read (review of the money R-MONEY-9).
+#[test]
+fn a_feed_s_category_and_aliases_reach_the_movement() {
+    let ledger = ledger(&format!("{BUDGETS}[[bank_account]]\nid = 'main'\ntitle = 'My bank'\nfills = ['home']\nexports = ['0123456A']\n"));
+    let mut bank = Bank::default();
+    bank.movements = vec![line("0123456A", "E1", "2026-12-11", -5200, "PRLV SEPA EDF"), line("0123456A", "E2", "2026-12-12", -700, "CB CAFE")];
+    bank.marks.insert(("0123456A".into(), "E1".into()), crate::bank::LineMark { origin: String::new(), aliases: vec!["f-edf".into()], category: "4900".into() });
+    let all = derived(&ledger, &bank, &[], &[], &Store::default(), "2026-12-01", "2026-12-31", "2026-12-20");
+    let edf = one(&all, "bank:main/E1");
+    assert_eq!((edf.category.as_str(), edf.aliases.clone(), edf.origin.as_str()), ("4900", vec!["f-edf".to_string()], ""));
+    let cafe = one(&all, "bank:main/E2");
+    assert!(cafe.category.is_empty() && cafe.aliases.is_empty(), "{cafe:#?}");
+}
+
 /// The store says its format; what it says holds ("Not the same", a source
 /// joined by hand, a movement moved or in parts, the holds of one account);
 /// an entry keeps what a later Sioul wrote in it; a store of a later format

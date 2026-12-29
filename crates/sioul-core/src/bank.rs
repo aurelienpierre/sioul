@@ -616,8 +616,9 @@ pub struct LineMark {
     /// (`Bank::take`): given again, it is this line.
     pub aliases: Vec<String>,
     /// A card payment's merchant category code (four digits, ISO 18245) as
-    /// a feed gave it (`mcc`): what places an everyday card payment by its
-    /// category (`accounts::place`). Empty when unknown.
+    /// a feed gave it (`mcc`), given with its movement (`Movement::category`)
+    /// and kept for a later placing by category: `accounts::place` reads none
+    /// yet. Empty when unknown.
     pub category: String,
 }
 

@@ -351,6 +351,8 @@ pub fn data(ledger: &Ledger, m: &Movement) -> serde_json::Value {
         "fees": m.fees.iter().map(fee).collect::<Vec<_>>(),
         "fees_unknown": m.fees_unknown,
         "origin": m.origin,
+        "category": m.category,
+        "aliases": m.aliases,
         "paid_on": m.paid_on.map(|d| d.to_string()),
         "budgets": budgets,
         "account": m.account,

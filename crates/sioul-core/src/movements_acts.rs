@@ -946,13 +946,14 @@ pub(super) fn settle_fees(out: &mut [Movement], input: &Input, lines: &HashMap<S
         let card = input.ledger.bank_accounts.iter().find(|a| Some(a.id.as_str()) == account)?;
         processors.by_id(card.kind())
     };
-    // Where each line came from, by its key, when not from an export taken in by hand (`bank::LineMark`).
-    let origins: HashMap<String, String> = input
+    // Where each line came from, by its key, when not from an export taken in by hand, its
+    // category and its other ids (`bank::LineMark`).
+    let marks: HashMap<String, &crate::bank::LineMark> = input
         .bank
         .marks
         .iter()
-        .filter(|(_, mark)| !mark.origin.is_empty())
-        .map(|((account, id), mark)| (bank_key(&accounts::account_of(input.ledger, account).map_or_else(|| account.clone(), |a| a.id.clone()), id), mark.origin.clone()))
+        .filter(|(_, mark)| **mark != crate::bank::LineMark::default())
+        .map(|((account, id), mark)| (bank_key(&accounts::account_of(input.ledger, account).map_or_else(|| account.clone(), |a| a.id.clone()), id), mark))
         .collect();
     // Each account's own rate: the median of its past year's exact fees, as a share of what was paid.
     let mut rates: HashMap<String, Vec<f64>> = HashMap::new();
@@ -1049,7 +1050,10 @@ pub(super) fn settle_fees(out: &mut [Movement], input: &Input, lines: &HashMap<S
         m.gross = gross.as_ref().map(|(g, _)| *g).filter(|g| *g != net || !fees.is_empty() || m.fees_unknown);
         m.gross_currency = gross.and_then(|(_, c)| c);
         m.fees = fees;
-        m.origin = m.sources.iter().filter(|s| s.kind == Kind::Bank).find_map(|s| origins.get(&s.key)).cloned().unwrap_or_default();
+        let mark = m.sources.iter().filter(|s| s.kind == Kind::Bank).find_map(|s| marks.get(&s.key));
+        m.origin = mark.map(|k| k.origin.clone()).unwrap_or_default();
+        m.category = mark.map(|k| k.category.clone()).unwrap_or_default();
+        m.aliases = mark.map(|k| k.aliases.clone()).unwrap_or_default();
         // Told by a processor's message alone: what the payer paid, its fee not known yet, until its export or a feed completes the line.
         if m.fees.is_empty() && m.gross.is_none() && m.origin == crate::bank::FROM_MAIL {
             m.fees_unknown = true;

@@ -422,6 +422,14 @@ pub struct Movement {
     /// extension that brings money. Empty otherwise.
     #[serde(default)]
     pub origin: String,
+    /// Its bank line's merchant category code (four digits, ISO 18245), as a
+    /// feed gave it (`bank::LineMark::category`); empty when unknown.
+    #[serde(default)]
+    pub category: String,
+    /// The other ids its bank line is known by, when a second source gave the
+    /// same line (`bank::LineMark::aliases`).
+    #[serde(default)]
+    pub aliases: Vec<String>,
     /// The day it was paid at its processor, which a declaration counts
     /// (BOFiP, BOI-BNC-BASE-20-10-10 §80); none: its day.
     #[serde(default)]
@@ -1302,6 +1310,8 @@ fn bare(id: String, sum: Sum, day: Date, label: String, place: Place, sources: V
         fees: Vec::new(),
         fees_unknown: false,
         origin: String::new(),
+        category: String::new(),
+        aliases: Vec::new(),
         paid_on: None,
         note: String::new(),
         made: None,
