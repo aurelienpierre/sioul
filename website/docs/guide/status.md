@@ -33,8 +33,8 @@ These changes are on `main` and come with the next version; each is covered by S
 |---|---|---|---|---|
 | Linux (AppImage, Flatpak) | yes | yes | in daily use, on one computer (Fedora) | — |
 | Android 9 and later (an APK) | yes | yes | in daily use, on one phone (Android 16) | — |
-| Windows 10 and 11 | yes | yes | run by a person on Windows 10 since late November 2026, with the Planity and Skolengo extensions, a Yahoo mailbox and Claude Desktop; the problems met are in [GitHub's issues](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows) | built by GitHub at each change, tested on what each change reaches, every test before each release |
-| macOS 13 and later | yes | yes | not yet run by a person | built by GitHub at each change, tested on what each change reaches, every test before each release |
+| Windows 10 and 11 | yes | yes | run by a person on Windows 10 since late November 2026, with the Planity and Skolengo extensions, a Yahoo mailbox and Claude Desktop; the problems met are in [GitHub's issues](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows) | tested by GitHub each night, built and tested whole before each release |
+| macOS 13 and later | yes | yes | not yet run by a person | tested by GitHub each night, built and tested whole before each release |
 | iPhone and iPad | no | no | — | — |
 
 On a phone, some parts of Sioul are missing or different: sites gather no notifications and get no camera, microphone or security key, scanned letters are not read, attachments are not checked by an antivirus, Bitwarden cannot be unlocked with a security key, and what Sioul keeps is sealed on the phone's disk only when you choose it. Each limit, system by system: [Platform limits](compatibility.md#platform-limits).

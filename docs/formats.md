@@ -119,7 +119,7 @@ Another program's change to an item on a CalDAV or CardDAV server comes to Sioul
 
 ## Systems
 
-Built by GitHub on each push to `main` that changes the code: Linux, Windows and macOS, with the tests that can see the change, and every test once a week and before a release (`.github/workflows/build.yml:1-17`, `140-153`); Android's APK is built (`.github/workflows/android.yml`), its tests not run there. In daily use on Linux and on one Android phone; Windows run by a person since late November 2026, macOS not yet ([architecture.md](architecture.md#platforms); the guide's [Works with](https://sioul.aurelienpierre.com/guide/compatibility.html#systems)). iOS: not yet; the sharing's format is plain enough for another phone's app to read it, and none does yet ([database.md](database.md#not-built)).
+Tested by GitHub on Linux at each push that changes the code, on Windows and macOS each night, and built and tested whole on the three before a release ([building.md](building.md#the-tests-on-github)); Android's APK is built (`.github/workflows/android.yml`), its tests not run there. In daily use on Linux and on one Android phone; Windows run by a person since late November 2026, macOS not yet ([architecture.md](architecture.md#platforms); the guide's [Works with](https://sioul.aurelienpierre.com/guide/compatibility.html#systems)). iOS: not yet; the sharing's format is plain enough for another phone's app to read it, and none does yet ([database.md](database.md#not-built)).
 
 ## Where it does not hold yet
 

@@ -1,6 +1,6 @@
 # Sioul
 
-[![Build on three systems](https://github.com/aurelienpierre/sioul/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/aurelienpierre/sioul/actions/workflows/build.yml)
+[![Fast tests](https://github.com/aurelienpierre/sioul/actions/workflows/fast.yml/badge.svg?branch=main)](https://github.com/aurelienpierre/sioul/actions/workflows/fast.yml)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=aurelienpierre_sioul&metric=coverage)](https://sonarcloud.io/summary/new_code?id=aurelienpierre_sioul)
 
 <img src="data/icons/sioul.svg" width="96" height="96" alt="Sioul's icon: a quill with a pen nib, cream on green.">

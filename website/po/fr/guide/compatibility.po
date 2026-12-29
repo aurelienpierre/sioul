@@ -335,8 +335,8 @@ msgstr "la même fenêtre que sous Linux ; sous Windows, la fenêtre fermée, 
 #. cell
 #: docs/guide/compatibility.md:41
 msgctxt "column: How sure"
-msgid "built and tested by GitHub at each change; Windows **run by a person** (the Planity and Skolengo extensions, late November and December 2026), macOS **not yet**; the antivirus on Windows built, never run there"
-msgstr "construits et testés par GitHub à chaque changement ; Windows **lancé par une personne** (les extensions Planity et Skolengo, fin novembre et décembre 2026), macOS **pas encore** ; l’antivirus sous Windows construit, jamais lancé là"
+msgid "tested by GitHub each night, built and tested whole before each release; Windows **run by a person** (the Planity and Skolengo extensions, late November and December 2026), macOS **not yet**; the antivirus on Windows built, never run there"
+msgstr "testés par GitHub chaque nuit, construits et testés en entier avant chaque version ; Windows **lancé par une personne** (les extensions Planity et Skolengo, fin novembre et décembre 2026), macOS **pas encore** ; l’antivirus sous Windows construit, jamais lancé là"
 
 #. cell
 #: docs/guide/compatibility.md:42
@@ -2630,8 +2630,8 @@ msgstr "utilisé chaque jour, sur Fedora"
 #. cell
 #: docs/guide/compatibility.md:232
 msgctxt "column: Windows"
-msgid "built and tested by GitHub at each change, run by a person with the extensions"
-msgstr "construit et testé par GitHub à chaque changement, lancé par une personne avec les extensions"
+msgid "tested by GitHub each night and before each release, run by a person with the extensions"
+msgstr "testé par GitHub chaque nuit et avant chaque version, lancé par une personne avec les extensions"
 
 #. cell
 #: docs/guide/compatibility.md:232 docs/guide/compatibility.md:235

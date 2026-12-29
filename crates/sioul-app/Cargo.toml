@@ -40,11 +40,6 @@ name = "pdf"
 path = "tests/pdf.rs"
 harness = false
 
-[features]
-# To try the window by hand, never in a release (tools/try-window.sh): its QML
-# read from the folder SIOUL_QML names, so that a change to a page needs no build.
-qml-from-folder = []
-
 [dependencies]
 sioul-core = { path = "../sioul-core" }
 sioul-sync = { path = "../sioul-sync" }
@@ -96,3 +91,6 @@ sioul-core = { path = "../sioul-core", features = ["test-hooks", "stand-in-guard
 [features]
 # For tests against a local mail server only (see sioul-sync's feature of the same name).
 insecure-test-tls = ["sioul-sync/insecure-test-tls", "sioul-learn/insecure-test-tls"]
+# To try the window by hand, never in a release (tools/try-window.sh): its QML
+# read from the folder SIOUL_QML names, so that a change to a page needs no build.
+qml-from-folder = []

@@ -38,7 +38,7 @@ Sioul runs on Linux, Windows, macOS and Android, but not the same everywhere, an
 
 | Where | What is different or missing | How sure |
 |---|---|---|
-| **Windows and macOS** | the same window as on Linux; on Windows, with the window closed, reminders come only while Sioul runs in the tray | built and tested by GitHub at each change; Windows **run by a person** (the Planity and Skolengo extensions, late November and December 2026), macOS **not yet**; the antivirus on Windows built, never run there |
+| **Windows and macOS** | the same window as on Linux; on Windows, with the window closed, reminders come only while Sioul runs in the tray | tested by GitHub each night, built and tested whole before each release; Windows **run by a person** (the Planity and Skolengo extensions, late November and December 2026), macOS **not yet**; the antivirus on Windows built, never run there |
 | **Android: calls** | Sioul screens calls by your rules (an Android phone only; it never answers nor listens) | built, **not yet tried on a phone**: only checks on a computer |
 | **Android: sites** | a site opens in a screen of Sioul's own, logged in once, or in your browser where the phone's web engine cannot carry it; Sioul gathers no site's notifications there, and gives no site the camera, the microphone, a security key or a passkey ([Sites](sites.md#on-a-phone-or-a-tablet)) | built |
 | **Android: paper letters** | scans are not read (no OCR): the phone shows the letters a computer read | — |
@@ -229,7 +229,7 @@ How to connect one, and what it may see: [Using an AI agent](ai-agent.md).
 | | Linux | Windows | macOS | Android |
 |---|---|---|---|---|
 | Package | AppImage, Flatpak, or from the sources | an installer, Windows 10 and 11 (64-bit) | a disk image, macOS 13 and later | an APK from the releases page, installed by hand (Android 9 and later, 64-bit) |
-| How sure | in daily use, on Fedora | built and tested by GitHub at each change, run by a person with the extensions | the same | in daily use on one phone (Android 16) |
+| How sure | in daily use, on Fedora | tested by GitHub each night and before each release, run by a person with the extensions | the same | in daily use on one phone (Android 16) |
 | Passwords kept in | your keyring (GNOME Keyring, KWallet) | the Credential Manager | the Keychain | Android's KeyStore |
 | Reminders with the window closed | yes | while Sioul runs in the tray; none once it has quit | yes | doses, the wake-up alarm and events' reminders; new mail and codes while the phone shares and keeps in step in the background |
 | Mail sorted on the server | at once while you use Sioul there; else while Sioul or `sioul watch` runs, unless a phone does it | the same | the same | every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone while you are away from them |

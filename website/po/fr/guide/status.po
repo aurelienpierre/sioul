@@ -228,8 +228,8 @@ msgstr "lancé par une personne sous Windows 10 depuis fin novembre 2026, avec l
 #. cell
 #: docs/guide/status.md:36 docs/guide/status.md:37
 msgctxt "column: Stand-ins only"
-msgid "built by GitHub at each change, tested on what each change reaches, every test before each release"
-msgstr "construit par GitHub à chaque changement, testé sur ce que chaque changement touche, tous les tests avant chaque version"
+msgid "tested by GitHub each night, built and tested whole before each release"
+msgstr "testé par GitHub chaque nuit, construit et testé en entier avant chaque version"
 
 #. cell
 #: docs/guide/status.md:37

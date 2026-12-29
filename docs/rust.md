@@ -226,7 +226,7 @@ Running them:
 | `cargo test -p sioul-sync --features insecure-test-tls -- --ignored stand_in` | the ignored test against the stand-in of Google Tasks, which must be running ([building.md](building.md)) |
 | `cargo test -p sioul-app homecard` | the window's tests: they need Qt to build |
 
-CI (`.github/workflows/build.yml`) runs `cargo test --release --locked -p sioul-core -p sioul-sync -p sioul-cli` on Linux, Windows and macOS; the window's own tests run only where someone runs them.
+On GitHub, each push runs on Linux the tests that can see the change, the window's own among them, with the profile `fast`; before a version, every one runs in release on Linux, Windows and macOS ([building.md](building.md#the-tests-on-github)).
 
 The Book: [chapter 11](https://doc.rust-lang.org/book/ch11-00-testing.html).
 

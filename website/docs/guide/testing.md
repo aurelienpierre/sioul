@@ -1,20 +1,22 @@
 ---
-description: How Sioul is tested - four systems built and tested by GitHub at each change, unit and integration tests against stand-in servers, the phone through adb, the sealed store's power-cut and full-disk tests, and the sharing's interrupted exchanges.
+description: How Sioul is tested - each change tested by GitHub, four systems before each release, unit and integration tests against stand-in servers, the phone through adb, the sealed store's power-cut and full-disk tests, and the sharing's interrupted exchanges.
 ---
 
 # How Sioul is tested {#testing}
 
 Sioul keeps your mail, your appointments, your money and your medicines. This page says how its code is checked before it reaches you, and where the checks stop. What each part has been tried with for real, part by part: [What is built, and how far it was tried](status.md).
 
-## At each change, on four systems {#ci}
+## On GitHub, on four systems {#ci}
 
-Each change to Sioul's code is built and tested by GitHub on its own machines (`.github/workflows/`):
+Sioul's code is tested by GitHub on its own machines (`.github/workflows/`):
 
-- **Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and the tests that can see the change run, each system on folders made empty for the run. Every test runs once a week, by hand, and on the commit of each release, which is refused without that whole run; the sharing's longest simulations run before a release alone. Before the build, three checks: every sentence exists in every language and reads, the sealed store is reached only through its door, and the word packs read. The developers' documentation is built with the website, its warnings counted as errors.
+- **At each change, on Linux** ("Fast tests"): the tests that can see the change run, on folders made empty for the run, and the window's pages; before them, the checks that read the files alone: every sentence exists in every language and reads, the sealed store is reached only through its door, no page prints a long text. A change lands once they pass. Every test runs each night.
+- **Each night, on Windows and macOS** ("Night tests"): every test but the window's, when something changed. What fails there is mended the next day.
+- **Before each release, on Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and every test runs, the sharing's longest simulations among them. The release is refused without it.
 - **Android** ("Android"): the phone's package (an APK) is built and signed, checked for Android's 16 KB memory pages, and checked to hold no test build.
 - **Coverage**: a run of its own, once a week, measures which lines the tests reach, and SonarQube Cloud reads the code for bugs and weak spots.
 
-A failure on any of the four systems is fixed before anything else lands.
+The developers' documentation is built with the website, its warnings counted as errors.
 
 ## Unit and integration tests {#tests}
 
@@ -39,7 +41,7 @@ What is tried with a real service or device, and which, is said part by part on 
 
 ## The phone, through adb {#android}
 
-GitHub builds, signs and checks the phone's package at each change (above); what the phone does is tried on real devices instead, since Android's own behaviour (alarms, its background service, notifications, the texts' provider) cannot be imitated well. A trial package, under an application id of its own, is installed beside the Sioul in use, so that nothing of a trial reaches its data:
+GitHub builds, signs and checks the phone's package (above); what the phone does is tried on real devices instead, since Android's own behaviour (alarms, its background service, notifications, the texts' provider) cannot be imitated well. A trial package, under an application id of its own, is installed beside the Sioul in use, so that nothing of a trial reaches its data:
 
 - **Installed and driven over USB** with Android's own tool, adb: each screen looked at from a fresh screenshot, nothing tapped blind.
 - **Its log read** with logcat, where Sioul writes under the tag `sioul`; with **Settings ▸ Devices ▸ Diagnosis** turned on, a computer may read Sioul's files on the phone for a diagnosis, until it is turned off.
@@ -85,5 +87,5 @@ Sioul is made for people whom admin costs most, and it has not yet been tried by
 - Real services change without notice: a server that answers differently from its stand-in is found only in use, and said on the [status page](status.md).
 - iPhones and iPads are not supported, so not tested.
 - No trial with assistive technologies or with disabled users is on record yet; one automated pass read the window as a screen reader would be told it ([Accessibility](#accessibility)).
-- macOS is built and tested by GitHub at each change, but no person has run Sioul on it yet.
+- macOS is tested by GitHub each night and before each release, but no person has run Sioul on it yet.
 - The tests are written by the people and agents who write the code: an independent review of each larger change looks for what they missed, and its findings are fixed or listed.
