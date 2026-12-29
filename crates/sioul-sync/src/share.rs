@@ -5873,12 +5873,18 @@ impl Memory {
         // Which parts moved since the last save in this process, for the line.
         let moved = self.sealed_parts.as_ref().map(|before| SEALED_PARTS.iter().zip(before.iter().zip(&parts)).filter(|(_, (was, is))| was != is).map(|(name, _)| *name).collect::<Vec<_>>());
         if !sealed_same {
+            // Split into `Sealed`, added to what a save before split there
+            // (a memory saved twice without being kept between, as tests do),
+            // never over it: else a second save would write those entries away.
             let (sealed, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.entries).into_iter().partition(|(key, _)| apart(key));
-            (self.sealed.entries, self.entries) = (sealed, kept);
+            self.entries = kept;
+            self.sealed.entries.extend(sealed);
             let (sealed, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.files).into_iter().partition(|(file, _)| apart(file));
-            (self.sealed.files, self.files) = (sealed, kept);
+            self.files = kept;
+            self.sealed.files.extend(sealed);
             let (sealed, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.pending).into_iter().partition(|(key, _)| apart(key));
-            (self.sealed.pending, self.pending) = (sealed, kept);
+            self.pending = kept;
+            self.sealed.pending.extend(sealed);
         }
         let in_store = crate::files::is_sealed(path);
         let mut prepared = SavePrepared { path: path.to_path_buf(), puts: Vec::new(), saved: Saved { in_store, ..Saved::default() }, began };

@@ -238,3 +238,22 @@ fn an_exchange_that_changed_nothing_writes_no_memory() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A memory saved twice in a row without being kept between (only tests
+/// do it) keeps what `files.json` holds: the second save, something else
+/// changed, adds to what the first split off, never writes it away.
+#[test]
+fn a_memory_saved_twice_keeps_what_files_json_holds() {
+    let base = scratch("save-twice");
+    let desk = Computer::new(&base, "desk");
+    let mut memory = Memory::read_all(&desk.memory, &desk.id);
+    let key = format!("{FILES}notes/lease.md{SEP}");
+    memory.entries.insert(key.clone(), Known { c: 1, w: desk.id.clone(), h: "a".repeat(64), b: String::new() });
+    memory.save(&desk.memory).unwrap();
+    memory.sealed.mine.insert("sealed-a".into(), (NOW, 120));
+    memory.save(&desk.memory).unwrap();
+    let back = Memory::read_all(&desk.memory, &desk.id);
+    assert!(back.entries.contains_key(&key), "{:?}", back.entries.keys().collect::<Vec<_>>());
+    assert!(back.sealed.mine.contains_key("sealed-a"));
+    let _ = std::fs::remove_dir_all(&base);
+}
