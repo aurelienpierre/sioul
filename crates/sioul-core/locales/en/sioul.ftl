@@ -2606,6 +2606,7 @@ agent-timer-paused = An AI agent paused the timer on “{ $what }”.
 agent-timer-resumed = An AI agent started the timer again on “{ $what }”.
 agent-timer-extended = An AI agent gave the timer on “{ $what }” { $minutes } more min.
 agent-timer-stopped = An AI agent stopped the timer on “{ $what }”: { $minutes } min noted.
+agent-timer-unread-set-aside = An AI agent stopped the timer, whose session could not be read: it was set aside, its file kept.
 agent-background-put = An AI agent put “{ $what }” in the background.
 agent-background-back = An AI agent took “{ $what }” back in hand: the timer runs on it.
 agent-background-more = An AI agent gave “{ $what }” { $minutes } more min in the background.

@@ -182,6 +182,46 @@ fn the_timer_s_preset_is_listed_among_the_rules() {
     assert!(preset["name"].as_str().is_some_and(|n| n.contains("timer")), "{preset}");
 }
 
+/// A session file that does not read (half written, a newer Sioul's) is
+/// never written over by an agent's `timer start`, refused in plain words,
+/// its bytes unchanged; `timer stop` sets it aside beside it, its bytes
+/// kept, said in the window; a Start then goes through.
+#[test]
+fn an_agent_never_starts_over_a_session_that_does_not_read() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let uid = task(&mut server, "Zz unread, sort the papers", json!({}));
+    let dir = sioul_core::timelog::folder();
+    let file = sioul_core::timelog::running_path(&dir);
+    let kept = std::fs::read(&file).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    let broken = "task = \"a\"\nstart = \"half written";
+    std::fs::write(&file, broken).unwrap();
+    let refused = call(&mut server, "timer", json!({ "action": "start", "task": uid }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(text(&refused).contains("could not be read") && !text(&refused).contains("running.toml"), "plain words: {refused}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), broken, "never written over");
+    let stopped = call(&mut server, "timer", json!({ "action": "stop" }));
+    assert_eq!(stopped["isError"], false, "{stopped}");
+    assert!(!file.exists(), "set aside");
+    let aside: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("running.unread-"))).collect();
+    assert_eq!(aside.len(), 1, "{aside:?}");
+    assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), broken, "its bytes kept");
+    let started = call(&mut server, "timer", json!({ "action": "start", "task": uid }));
+    assert_eq!(started["isError"], false, "{started}");
+    call(&mut server, "timer", json!({ "action": "stop" }));
+    for path in aside {
+        let _ = std::fs::remove_file(path);
+    }
+    match kept {
+        Some(bytes) => std::fs::write(&file, bytes).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(&file);
+        }
+    }
+}
+
 /// The timer through `timer`, as its buttons work it: started on a task,
 /// which the window's next pass then starts (preset B.16, never the agent's
 /// call, TODO 15w); read whole through `time`'s `running`; paused,

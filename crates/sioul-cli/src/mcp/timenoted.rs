@@ -334,7 +334,8 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
             return Err(access::kept("This task"));
         }
         super::items::may_change(&consent, &links::task_uri(&task.uid))?;
-        if running.is_some() {
+        // Read strictly, as every Start: a session file that does not read is never written over.
+        if timelog::running_read_in(&dir)?.is_some() {
             return Err("The timer runs already: stop it first (timer stop), then start it on this task.".into());
         }
         let planned = u32::try_from(args.number("minutes", 25, 0, 600)?).unwrap_or(25);
@@ -365,6 +366,12 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
         let text = said(s.say("agent-timer-started", &[("what", one_line(&task.title))]), files);
         let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(&loaded, &r)));
         return Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": shown }) });
+    }
+    // Stop over a session file that does not read: set aside beside it, its bytes kept, so that a Start goes through.
+    if action == "stop" && timelog::running_read_in(&dir).is_err() {
+        timelog::set_aside_unread_in(&dir, now)?;
+        let text = said(s.say("agent-timer-unread-set-aside", &[]), changes_since(&dir, &before));
+        return Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": Value::Null }) });
     }
     let Some(running) = running else {
         return Err("No timer runs now; nothing was changed.".into());

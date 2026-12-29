@@ -2635,6 +2635,7 @@ agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what
 agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
 agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
 agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-timer-unread-set-aside = Un agent d’IA a arrêté le minuteur, dont la session ne se lisait pas : elle a été mise de côté, son fichier gardé.
 agent-background-put = Un agent d’IA a mis « { $what } » en fond.
 agent-background-back = Un agent d’IA a repris « { $what } » en main : le minuteur tourne dessus.
 agent-background-more = Un agent d’IA a donné à « { $what } » { $minutes } min de plus en fond.
