@@ -1245,7 +1245,9 @@ pub mod qobject {
         /// worker (`Shared::mail_acts`), never on the window's thread (`act_off_made`): "conflict"
         /// {key, answer} (`answer_conflict`'s JSON), "aside" {keys} ({problem}: `set_overlap_aside`),
         /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON),
-        /// "batch" {things, asked} (`change_things`' JSON). A file chosen in a dialog is read on a
+        /// "batch" {things, asked} (`change_things`' JSON), "phone-messages" {verb, args} (the
+        /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"). A file
+        /// chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
         /// "pgp-import" {url, passphrase} ({problem}), "letters-add" {files} ({said}),
         /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
@@ -3683,8 +3685,9 @@ pub mod qobject {
         fn calls_setup(self: &Sioul) -> QString;
 
         /// The phone's messages on your computers (`phonemsgs::call`): "view"
-        /// (the Porch's section), "seen", "unseen", "block", "setup" (the
-        /// phone's tab), "set", "part"; their JSON.
+        /// (the Porch's section), "seen", "unseen", "block"; their JSON. The
+        /// phone's tab's "setup", "set" and "part" go through `act_off`
+        /// ("phone-messages"), off the window's thread.
         #[qinvokable]
         fn phone_messages(self: Pin<&mut Sioul>, verb: &QString, json: &QString) -> QString;
 
@@ -6661,6 +6664,16 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             serde_json::json!({ "said": said }).to_string()
         }
         "bring-back" => work::bring_back(qt, shared, &text("uid")),
+        // The phone's tab « Par application » (PhoneMessagesSetup.qml): its choices' file read
+        // and written, Android asked for its SMS app, off the window's thread; your other
+        // devices told at once when what travels changed.
+        "phone-messages" => {
+            let (answer, travels) = crate::phonemsgs::call(&shared.hours, &text("verb"), &asked["args"].to_string());
+            if travels {
+                crate::share::exchange(qt, shared);
+            }
+            answer
+        }
         // Several tasks or events changed in one act (the lists' selection bar, `batch::apply`):
         // every file read and written here, never on the window's thread (data-loss brief 3).
         "batch" => crate::batch::apply(qt, shared, &asked["things"].to_string(), &asked["asked"].to_string()),
@@ -15892,6 +15905,23 @@ mod tests {
             assert!(door_at > at || page[door_at..].contains(act), "{name}: {door}");
         }
         assert!(!include_str!("../qml/main.qml").contains("sioul.importBank("), "the demo's step asks the act too");
+    }
+
+    /// The phone's tab « Par application » (PhoneMessagesSetup.qml) reads and writes its choices'
+    /// file and asks Android for its SMS app off the window's thread: an act of `act_off`
+    /// ("phone-messages", on the acts' worker), your other devices told when what travels
+    /// changed; the tab asks through ActsOff.qml, its old door only in a stand-in's place.
+    #[test]
+    fn the_phone_s_tab_reads_and_writes_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let made = source.split("\nfn act_off_made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let arm = made.split("\"phone-messages\" =>").nth(1).expect("the tab's act").split("\n        }\n").next().unwrap();
+        assert!(arm.contains("crate::phonemsgs::call(&shared.hours, &text(\"verb\"), &asked[\"args\"].to_string())") && arm.contains("crate::share::exchange(qt, shared)"), "{arm}");
+        let tab = include_str!("../qml/PhoneMessagesSetup.qml");
+        let act = tab.split("    function act(verb, args) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(act.contains("setup.actsOff.act(\"phone-messages\""), "{act}");
+        assert_eq!(tab.matches("setup.sioul.phoneMessages(").count(), 1, "the old door only as the stand-in's");
+        assert!(act.find("setup.actsOff.act(").unwrap() < act.find("setup.sioul.phoneMessages(").unwrap(), "{act}");
     }
 
     /// Implementer 97's leftovers: the Porch's conflict answered, an overlap set aside, the spam

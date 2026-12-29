@@ -500,7 +500,8 @@ fn set_answers(package: &str, on: bool) -> Result<(), String> {
     })
 }
 
-/// What the window asks (`Sioul::phone_messages`): "view" (the Porch's
+/// What the window asks (`Sioul::phone_messages`; the phone's tab through `Sioul::act_off`
+/// "phone-messages", off the window's thread): "view" (the Porch's
 /// section; Dismiss and Mark read are the notices', `notices::call`), "block"
 /// {number}, "setup" (the phone's tab), "set" {key: `app.<package>` or `answers.<package>`, value}, "part" {on};
 /// "reply" {phone, verb ("reply", "read"), notice, app, line, words, again}

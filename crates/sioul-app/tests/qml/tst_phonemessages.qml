@@ -101,6 +101,10 @@ Item {
         }
         // Answers made off the window's thread (`ask`, `answered`): given at once here.
         signal answered(string key, string answer)
+        // Sioul's acts made off the window's thread (`actOff`, answered by `actedOff`): set
+        // by a test to a function that keeps what was asked; unset, the old doors answer at once.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
         function ask(kind, json) {
             if (kind === "phone-messages-view")
                 return phoneMessages("view", "{}")
@@ -445,6 +449,30 @@ Item {
             wait(50)
             const read = last("reply")
             compare([read.verb, read.notice, read.words], ["read", "0123456789abcdef", ""])
+        }
+
+        // The phone's tab reads and writes its choices off the window's thread (`actOff`
+        // "phone-messages"): nothing written by the window itself; the answer shows the tab again.
+        function test_the_phone_s_tab_asks_off_the_window_s_thread() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                const before = mock.asked.length
+                mock.pharmacy = "words"
+                setup.act("set", { key: "app.foundation.e.message", value: "off" })
+                compare(asked.length, 1)
+                compare(asked[0].act, "phone-messages")
+                compare(asked[0].json.verb, "set")
+                compare(asked[0].json.args, { key: "app.foundation.e.message", value: "off" })
+                compare(mock.asked.length, before, "nothing asked on the window's thread")
+                compare(mock.pharmacy, "words", "nothing written yet")
+                const tab = JSON.parse(mock.phoneMessages("setup", "{}"))
+                tab.said = "Asked."
+                mock.actedOff(asked[0].token, JSON.stringify(tab))
+                compare(setup.said, "Asked.")
+            } finally {
+                mock.actOff = undefined
+            }
         }
 
         function test_the_phone_s_tab_hands_its_choices_to_rust() {

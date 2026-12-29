@@ -26,12 +26,20 @@ ColumnLayout {
     property var shown: ({ android: false, sharing: false, part: null, apps: [] })
     property string said: ""
 
+    // Acts whose answer the tab waits for, made off the window's thread (ActsOff.qml).
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: setup.sioul
+    }
+
+    // "setup", "set", "part": the choices' file read or written and Android asked off the
+    // window's thread (`actOff` "phone-messages"); the tab shown again from the answer.
     function act(verb, args) {
-        const answer = JSON.parse(setup.sioul.phoneMessages(verb, JSON.stringify(args || {})) || "null")
-        if (answer && answer.apps !== undefined) {
-            setup.shown = answer
-            setup.said = answer.said || ""
-        }
+        setup.actsOff.act("phone-messages", { verb: verb, args: args || {} }, () => setup.sioul.phoneMessages(verb, JSON.stringify(args || {})), answer => {
+            if (answer && answer.apps !== undefined) {
+                setup.shown = answer
+                setup.said = answer.said || ""
+            }
+        })
     }
 
     visible: setup.shown.android === true
