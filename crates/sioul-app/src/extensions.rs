@@ -1132,12 +1132,15 @@ fn when(at: i64) -> String {
     jiff::Timestamp::from_second(at).map(|t| tr().date(&t.to_zoned(sioul_core::zone::current()), true)).unwrap_or_default()
 }
 
-/// What an offer brings, said: a sentence for each kind its list names, in the interface's order.
-fn brings_line(offer: &Offer) -> String {
+/// What an offer brings, said: a sentence for each kind its list names, in
+/// the interface's order. Its tasks in the manifest's own words when the
+/// entry says what they are (`Offer::tasks_are`), then where they go.
+fn brings_line(offer: &Offer, fr: bool) -> String {
     let mut said = Vec::new();
-    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks"), ("invoices", "extension-brings-invoices"), ("money", "extension-brings-money")] {
+    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks"), ("invoices", "extension-brings-invoices"), ("readings", "extension-brings-readings"), ("money", "extension-brings-money")] {
         if offer.brings.iter().any(|b| b == kind) {
-            said.push(say(id, &[]));
+            let tasks = offer.tasks_are.said(fr).trim();
+            said.push(if kind == "tasks" && !tasks.is_empty() { say("extension-brings-tasks-named", &[("tasks", tasks.to_string())]) } else { say(id, &[]) });
         }
     }
     said.join(" ")
@@ -1220,7 +1223,7 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "versionLine": version_line(offer, installed),
         "update": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| o.version.clone()).unwrap_or_default(),
         "updateLabel": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| say("extension-update", &[("version", o.version.clone())])).unwrap_or_default(),
-        "brings": brings_line(offer),
+        "brings": brings_line(offer, fr),
         "sites": sites_line(offer),
         "signIn": if !offer.credentials.is_empty() { say("extension-keeps-credentials", &[]) } else if offer.sign_in.is_some() { say("extension-keeps-sign-in", &[]) } else { say("extension-keeps-no-sign-in", &[]) },
         "needsSignIn": needs_sign_in,
@@ -4342,12 +4345,20 @@ mod tests {
             offer
         };
         let (agenda, contacts) = (say("extension-brings-agenda", &[]), say("extension-brings-contacts", &[]));
-        assert_eq!(brings_line(&offer(&["agenda"])), agenda);
-        assert_eq!(brings_line(&offer(&["contacts"])), contacts);
-        assert_eq!(brings_line(&offer(&["contacts", "agenda"])), format!("{agenda} {contacts}"));
+        assert_eq!(brings_line(&offer(&["agenda"]), false), agenda);
+        assert_eq!(brings_line(&offer(&["contacts"]), false), contacts);
+        assert_eq!(brings_line(&offer(&["contacts", "agenda"]), false), format!("{agenda} {contacts}"));
+        // A watch's readings are said; its tasks in the manifest's words, never as the service's tasks.
+        let mut watch = offer(&["readings", "tasks"]);
+        assert_eq!(brings_line(&watch, false), format!("{} {}", say("extension-brings-tasks", &[]), say("extension-brings-readings", &[])));
+        watch.tasks_are = sioul_core::extensions::manifest::Words { en: "One reminder.".into(), fr: "Un rappel.".into() };
+        for (fr, own) in [(false, "One reminder."), (true, "Un rappel.")] {
+            let said = brings_line(&watch, fr);
+            assert!(said.contains(own) && !said.contains(&say("extension-brings-tasks", &[])), "{said}");
+        }
         for lang in ["en", "fr"] {
             let words = sioul_core::i18n::Translator::new(lang);
-            for key in ["extension-brings-contacts", "extension-contacts-choose", "extension-contacts-gone", "extension-contacts-too-large", "extension-book-choose", "extension-book-new-here", "extension-remove-contacts-stay"] {
+            for key in ["extension-brings-contacts", "extension-brings-readings", "extension-brings-tasks-named", "extension-contacts-choose", "extension-contacts-gone", "extension-contacts-too-large", "extension-book-choose", "extension-book-new-here", "extension-remove-contacts-stay"] {
                 assert!(words.own(key).is_some_and(|l| !l.is_empty()), "{key} in {lang}");
             }
         }
