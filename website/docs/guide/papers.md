@@ -39,7 +39,7 @@ In words, never in red:
 
 ### Adding a paper {#adding-a-paper}
 
-**Add a paper** (or **New ▾ ▸ A paper**), then:
+**New ▾ ▸ A paper** (on a phone, **+** on the head's line), then:
 
 - **What**: an identity card, a passport, a residence permit, a driving licence, a health insurance card or attestation, a health cover, an insurance certificate, a tax notice, a rent receipt, bank details, a payslip, an attestation or certificate, a warranty, a procuration, a legal protection measure (a mandat de protection future, an habilitation familiale, a curatelle, a tutelle), or another paper;
 - **Name**: "Passport", "Rent receipt September";
@@ -53,7 +53,7 @@ From a message, **Keep in papers** beside an attachment does the same: the antiv
 
 A click on a paper opens its card where you are: where it stands, **Open** for its file, **Plan the renewal**, and its **Ties** ([Ties](ties.md)). **Edit** there opens the paper's card, where each field changes in place with **Undo**, and **Delete** takes the paper out of the wallet, with **Undo** too.
 
-When some papers are for others, chips above the list show **Everyone**'s, or one person's: you, Léa, Odile. A person's page in Contacts shows their papers too, and **What Sioul keeps about …** there saves them, with that person's agendas and letters, in one PDF and a folder, for you to hand over: nothing is sent ([Your people](contacts.md#household)).
+When some papers are for others, the filter **Person**, above the list, shows everyone's, or the papers of those you tick: you, Léa, Odile. A person's page in Contacts shows their papers too, and **What Sioul keeps about …** there saves them, with that person's agendas and letters, in one PDF and a folder, for you to hand over: nothing is sent ([Your people](contacts.md#household)).
 
 To send one, the writing window has **A paper**, beside **Attach**. One that has ended, or is older than usually asked, says so in the list.
 
@@ -97,9 +97,9 @@ In the letters' folder, the scans are kept as `received/`, `sent/` and `draft/`,
 
 1. In the Letters page's ⚙, **Where scans arrive**: the folder your scans come to. Unset, it is `inbox` in the letters' folder (above it, **The letters' folder**: `Documents/Letters` unless you choose another; `letters/inbox` in your notes folder until you move Sioul's lists, [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). A phone's scanner app syncing into it works too. A folder you chose earlier in the Porch's settings stays the one used. Once Sioul's lists have moved, and unless you chose a folder yourself, scans that still arrive in the old `letters/inbox` of your notes folder are read too, as long as that folder is there. Choosing another letters' folder after the move copies its scans there, each checked, under the same rules as the papers' folder ([Where papers live](#where-papers-live)).
 2. Sioul reads scans with two programs of your system. Without them, the scans wait, unread, and the page says how to install them, under its bar and in its ⚙ ([Install](install.md#the-packages)).
-3. **Add a letter…** asks first which one: **A letter I received** copies a PDF or a picture into that folder, and **A letter to write** opens the editor ([Writing a letter](#writing-a-letter)). The keyboard moves between the two answers and **Return** chooses one; a screen reader says each answer and what it does. On the page's bar, **Link scans…** links scans you keep elsewhere, where they are: they are read like the others and never copied, and if one is later moved or deleted, its card says so; **Open the folder** opens it (with no folder yet, **Choose the folder…** opens the ⚙ instead). The **New** menu's **A paper letter…** asks the same from any page.
+3. **New ▾ ▸ A paper letter**, from any page, asks first which one: **A letter I received…** copies a PDF or a picture into that folder, and **A letter to write** opens the editor ([Writing a letter](#writing-a-letter)). On the page's bar, **Link scans…** links scans you keep elsewhere, where they are: they are read like the others and never copied, and if one is later moved or deleted, its card says so; **Open the folder** opens it (with no folder yet, **Choose the folder…** opens the ⚙ instead).
 
-PDF, PNG, JPEG, TIFF and WebP files are read. A file still being written is read the next minute. Nothing leaves your device. Sioul on Android shows the letters a computer read, without linking; there, **Add a letter…** offers to write one, and says that a letter received is added on a computer.
+PDF, PNG, JPEG, TIFF and WebP files are read. A file still being written is read the next minute. Nothing leaves your device. Sioul on Android shows the letters a computer read, without linking; there, **A letter to write** opens the editor, and **A letter I received…** says that a letter received is added on a computer.
 
 ### The card {#the-card}
 
@@ -131,7 +131,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 ### Writing a letter {#writing-a-letter}
 
-**Add a letter…** on the Letters page, then **A letter to write**, opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
+**New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
 
 1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
 2. **From**: your name and address as they print.
