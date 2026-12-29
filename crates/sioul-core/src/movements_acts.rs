@@ -134,7 +134,9 @@ pub fn count_processor_mails(root: &Path, words: &crate::words::Words, mail: &[M
     // By card: its lines, and each message with the line it tells of.
     let mut by_card: std::collections::BTreeMap<String, (Statement, Vec<(String, String, Money, Date, String)>)> = std::collections::BTreeMap::new();
     for l in mail {
-        if l.state != MailState::Proposed || l.doubtful || !l.proven || l.payment.kind != PaymentKind::Received || linked.contains(l.key.as_str()) || carried.contains(l.key.as_str()) {
+        // Received said by the subject itself: a money request's text says « paiement reçu »
+        // and gives a transaction number while nothing came in (R-MONEY-2).
+        if l.state != MailState::Proposed || l.doubtful || !l.proven || l.payment.kind != PaymentKind::Received || !crate::payments::received_in_subject(words, &l.subject) || linked.contains(l.key.as_str()) || carried.contains(l.key.as_str()) {
             continue;
         }
         let (Some(id), Some(amount)) = (l.transaction.as_deref(), l.payment.amount.as_ref()) else { continue };

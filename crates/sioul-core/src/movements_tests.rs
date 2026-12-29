@@ -1254,6 +1254,31 @@ fn the_payers_ties_are_written_once_and_kept_apart_when_corrected() {
 /// proposed. The service's export later gives the same id and completes the
 /// line: one line, its fee the export's.
 #[test]
+fn a_processor_s_message_whose_text_alone_says_received_is_not_counted() {
+    // A money request: « paiement reçu » and a transaction number in its text, a
+    // subject that says nothing came in. Not counted (R-MONEY-2); the same line
+    // whose subject says it was received is.
+    let root = folder("paypal-request");
+    std::fs::write(root.join(crate::budget::LEDGER), format!("{BUDGETS}[[bank_account]]\nid = 'paypal'\ntitle = 'PayPal'\nkind = 'paypal'\nfills = ['work']\n")).unwrap();
+    let words = crate::words::Words::builtin();
+    let today = day("2026-10-02");
+    let told = |key: &str, subject: &str, id: &str| {
+        let mut l = mail(key, "2026-10-01", PaymentKind::Received, 4200, "EUR", "Client Exemple");
+        l.sender_domain = Some("paypal.fr".into());
+        l.subject = subject.into();
+        l.transaction = Some(id.into());
+        l.proven = true;
+        l
+    };
+    let request = told("mid:request@paypal.example", "Client Exemple vous a envoyé une demande de paiement", "3AB12345CD6789012");
+    assert_eq!(acts::count_processor_mails(&root, &words, std::slice::from_ref(&request), today, "test").unwrap(), 0);
+    assert!(Bank::load(&root).unwrap().movements.is_empty(), "nothing written for a request");
+    let received = told("mid:received-now@paypal.example", "Vous avez reçu un paiement", "4AB12345CD6789012");
+    assert_eq!(acts::count_processor_mails(&root, &words, &[request, received], today, "test").unwrap(), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_processor_s_proven_message_counts_by_itself() {
     let root = folder("paypal-message");
     std::fs::write(
@@ -1266,6 +1291,7 @@ fn a_processor_s_proven_message_counts_by_itself() {
     let told = |key: &str, kind: PaymentKind, id: Option<&str>, proven: bool, doubtful: bool| {
         let mut l = mail(key, "2026-10-01", kind, 5200, "EUR", "Client Exemple");
         l.sender_domain = Some("paypal.fr".into());
+        l.subject = "Vous avez reçu un paiement".into();
         l.transaction = id.map(str::to_string);
         l.proven = proven;
         l.doubtful = doubtful;

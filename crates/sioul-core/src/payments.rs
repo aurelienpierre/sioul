@@ -287,6 +287,15 @@ fn kind_in(words: &Words, folded: &Indexed) -> Option<PaymentKind> {
         .map(|(kind, _)| kind)
 }
 
+/// Whether a message's subject itself says money was received (`kind_in`
+/// over the subject alone: a refund or a payment made named there wins, as
+/// `kind_of` reads it). A payment service's money request carries « paiement
+/// reçu » and a transaction number in its text while nothing was received:
+/// the subject alone tells it apart (review of the money R-MONEY-2).
+pub fn received_in_subject(words: &Words, subject: &str) -> bool {
+    kind_in(words, &Indexed::new(fold(subject))) == Some(PaymentKind::Received)
+}
+
 /// Whether a message's subject is your bank saying it took your transfer in
 /// (`Payments::transfer`): a payment made, which may settle one planned weeks
 /// later, of its amount exactly (`movements::acts::join_mails`).
@@ -492,6 +501,19 @@ mod tests {
         assert!(detect(&card("Banque <notification@bank.example>", "Message de notification", "Un nouveau message vous attend.\r\nBanque Exemple, SA au capital de 1 000 000 €")).is_none());
         assert!(detect(&card("Ami <ami@example.org>", "Samedi ?", "On se voit samedi ?")).is_none());
         assert!(detect(&card("Opérateur <factures@telecom.example>", "Votre mandat SEPA a bien été signé", "Les prélèvements commenceront le mois prochain.")).is_none());
+    }
+
+    /// A money request says « paiement reçu » in its text; the subject alone
+    /// says whether money came in (R-MONEY-2).
+    #[test]
+    fn received_is_read_in_the_subject_alone() {
+        let words = crate::words::Words::builtin();
+        for subject in ["Vous avez reçu un paiement", "Notification de paiement reçu", "Vous avez reçu de l’argent", "Réception de don", "You received a payment"] {
+            assert!(received_in_subject(&words, subject), "{subject}");
+        }
+        for subject in ["Client Exemple vous a envoyé une demande de paiement", "Votre reçu", "Remboursement : paiement reçu annulé", ""] {
+            assert!(!received_in_subject(&words, subject), "{subject}");
+        }
     }
 
     /// A payment service's transaction number, after its label on its line
