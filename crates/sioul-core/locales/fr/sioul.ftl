@@ -6451,8 +6451,8 @@ subscribe-title = S’abonner à un agenda par son adresse
 subscribe-address = L’adresse de l’agenda
 subscribe-address-hint = https://…, ou une adresse webcal
 subscribe-where-moodle = Moodle : dans le calendrier, « Import or export calendars », puis « Export calendar », puis « Get calendar URL », et « Copy URL » (les mots de Moodle en anglais).
-subscribe-where-pronote = PRONOTE : « Communication > Agenda », puis « Exporter l’agenda au format iCal » en haut à droite, là où l’établissement le permet. Pas encore essayé avec une vraie adresse.
-subscribe-where-pronote-short = PRONOTE : « Communication > Agenda », puis « Exporter l’agenda au format iCal ».
+subscribe-where-pronote = PRONOTE a deux adresses, chacune là où l’établissement le permet. Les cours : « Vie scolaire > Emploi du temps », le bouton iCal, les semaines à prendre, puis « lien », jamais « fichier », qui n’est pas mis à jour. Les événements de l’établissement : « Communication > Agenda », puis « Exporter l’agenda au format iCal » en haut à droite. Les devoirs ne sont dans aucune des deux. Pas encore essayé avec une vraie adresse.
+subscribe-where-pronote-short = PRONOTE, les cours : « Vie scolaire > Emploi du temps », le bouton iCal, les semaines, puis « lien ». Les événements de l’établissement : « Communication > Agenda ».
 # Les agendas officiels de jours fériés et de vacances (23 novembre 2026), ceux du pays de la personne d’abord : son nom dans la langue de la personne.
 subscribe-official = Ou un agenda officiel de jours fériés ou de vacances, pour votre pays ({ $country }) :
 subscribe-official-by-country = Ou un agenda officiel de jours fériés ou de vacances, par pays :

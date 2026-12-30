@@ -6425,8 +6425,8 @@ subscribe-title = Subscribe to a calendar by its address
 subscribe-address = The calendar's address
 subscribe-address-hint = https://… or webcal://…
 subscribe-where-moodle = Moodle: in the calendar, “Import or export calendars”, then “Export calendar”, then “Get calendar URL”, and “Copy URL”.
-subscribe-where-pronote = PRONOTE: “Communication > Agenda”, then “Exporter l'agenda au format iCal” at the top right, where the school allows it (its French screens' words). Not tried with a real address yet.
-subscribe-where-pronote-short = PRONOTE: “Communication > Agenda”, then “Exporter l'agenda au format iCal”.
+subscribe-where-pronote = PRONOTE has two addresses, each where the school allows it (its French screens' words). The lessons: “Vie scolaire > Emploi du temps”, the iCal button, the weeks to take, then “lien”, never “fichier”, which is not brought up to date. The school's events: “Communication > Agenda”, then “Exporter l'agenda au format iCal” at the top right. Homework is in neither. Not tried with a real address yet.
+subscribe-where-pronote-short = PRONOTE, the lessons: “Vie scolaire > Emploi du temps”, the iCal button, the weeks, then “lien”. The school's events: “Communication > Agenda”.
 # The official calendars of holidays (23 November 2026), the person's country's first: its name in the person's language.
 subscribe-official = Or an official calendar of holidays, for your country ({ $country }):
 subscribe-official-by-country = Or an official calendar of holidays, by country:
