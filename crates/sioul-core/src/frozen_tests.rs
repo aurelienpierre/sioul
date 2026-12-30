@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 const FROZEN: [&str; 5] = ["health.toml", "health-state.toml", "health-doses.toml", "health-reminders.toml", "health-back.toml"];
 
 /// The new parts' sources, beside this file.
-const SOURCES: [&str; 3] = ["healthsupplies.rs", "medicine_extras.rs", "dosemeals.rs"];
+const SOURCES: [&str; 4] = ["healthsupplies.rs", "medicine_extras.rs", "dosemeals.rs", "dose_repeats.rs"];
+// `notify.rs` is the reminder's own code and writes through `DoseRecord`, as before: the change made there
+// (the bus asked before a try after the first) only ever removes writes.
 
 /// The writers of the frozen files, as a source would name them.
 const WRITERS: [&str; 6] = ["DoseRecords::update", "HealthState::update", "HealthState::save", "Health::save", "Health::change", "DoseReminders::update"];
@@ -91,6 +93,32 @@ fn the_new_parts_never_write_the_dose_files() {
         all.apply(&health.medicines[0], &crate::medicine_extras::Edit { needs_prescription: Some(Some(false)), ahead_days: Some(5), ..Default::default() }, &[])
     })
     .unwrap();
+    // The takes tied to a meal, the days' meals laid, and every dose read with them.
+    let extras = crate::medicine_extras::Extras::change_in(&dir.join(crate::medicine_extras::FILE), Some(&health), |all| {
+        let takes = vec![crate::medicine_extras::TakeEdit { time: "12:00".into(), meal: "1".into(), when: "with".into(), minutes: None }];
+        all.apply(&health.medicines[1], &crate::medicine_extras::Edit { takes: Some(takes), ..Default::default() }, &["0".to_string(), "1".to_string(), "2".to_string()])
+    })
+    .unwrap();
+    let needs = crate::needs::Needs { meals_on: true, ..health.needs.clone() };
+    let days = crate::needs::Days::default();
+    let with_meals = Health { needs: needs.clone(), ..health.clone() }.with_meals(extras.clone(), || crate::dosemeals::laid_around(&needs, &days, &|_| Vec::new(), &crate::needs::ChainRules::none(), &now));
+    assert!(with_meals.doses(&now.checked_sub(jiff::Span::new().hours(24)).unwrap(), &now).iter().any(|d| d.set.is_some()), "a take follows its meal");
+    // The repeats, each minute for twelve hours, every slot noted in this device's own file.
+    let reminders = crate::dose_reminders::DoseReminders::read(&dir.join("health-reminders.toml")).unwrap();
+    let memory = dir.join("state").join(crate::dose_repeats::FILE);
+    let mut repeated = 0;
+    for minute in 0..=12 * 60 {
+        let now = now.checked_add(jiff::Span::new().minutes(minute)).unwrap();
+        let last = crate::dose_repeats::Repeats::load(&memory);
+        for look in crate::dose_repeats::reminded_around(&with_meals, &state, &records, Some(&reminders), &last, &now) {
+            if look.decision == crate::dose_repeats::Decision::Repeat {
+                crate::dose_repeats::Repeats::note(&memory, &look.dose.key, now.timestamp().as_second()).unwrap();
+                repeated += 1;
+            }
+        }
+    }
+    // Thyrolan's morning dose of the 10th, reminded at 08:00 and open: every 30 minutes from 13:00 until its evening dose falls due at 20:00.
+    assert_eq!(repeated, 14, "the open dose reminded is repeated at each of its slots, once");
     assert_eq!(bytes_of(&dir), before, "the dose files are byte for byte what they were");
     let _ = std::fs::remove_dir_all(&dir);
 }

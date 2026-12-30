@@ -305,6 +305,7 @@ pub mod draftcopies;
 pub mod draftserver;
 pub mod dose_backs;
 pub mod dose_reminders;
+pub mod dose_repeats;
 pub mod faces;
 // fields: each data type's fields and how agents reach each one (the standing rule of 12 December 2026).
 pub mod fields;
