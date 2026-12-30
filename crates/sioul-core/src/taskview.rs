@@ -1771,6 +1771,13 @@ pub struct DetailView {
     pub steps: Vec<CardView>,
     /// The steps' minutes added up, when they say: "Its steps add up to about 45 minutes".
     pub steps_total: String,
+    /// What is said under each step, in the order of `steps`: the wait that starts once it is
+    /// done, « then 30 min, at most 1 h », and, while it runs, until when at most the next one
+    /// can be done, « by 14:40 at the latest »; "" for a step with neither (TODO 15at.3; `step_waits`).
+    pub step_waits: Vec<String>,
+    /// A task whose steps have waits between them, both its sizes: « 45 min of work over 26 h »
+    /// (`spread_said`); "" for any other.
+    pub spread_said: String,
     /// What it waits for: (uid, title, its gap in words: "two weeks after
     /// it", "" without one); what waits for it: (uid, title).
     pub waits_for: Vec<(String, String, String)>,
@@ -1962,6 +1969,79 @@ fn gap_words(cx: &Context, gap: crate::tasks::Gap) -> String {
     [Some(least).filter(|l| !l.is_empty()), most, end].into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 
+/// What each of a task's `steps` says of the waits between them (`DetailView::step_waits`).
+fn step_waits(cx: &Context, steps: &[&Task]) -> Vec<String> {
+    let (zone, now) = moment(cx);
+    let waits = |gap: &crate::tasks::Gap| gap.minutes > 0 || gap.at_most().is_some();
+    steps
+        .iter()
+        .map(|step| {
+            let mut said = Vec::new();
+            // The step before is done and its wait has a longest time: until when. Past it, nothing is said.
+            if step.status.is_open() {
+                let until = steps.iter().filter(|before| before.uid != step.uid && before.status == Status::Completed).filter_map(|before| before.completed?.checked_add(wait_gap(cx, step, &before.uid).at_most()?.checked_mul(60)?)).min();
+                if let Some(at) = until.filter(|at| *at > now).and_then(|at| Timestamp::from_second(at).ok()).map(|at| at.to_zoned(zone.clone())) {
+                    let hour = at.strftime("%H:%M").to_string();
+                    let time = if at.date() == cx.today { hour } else { format!("{} {hour}", cx.tr.day(at.date())) };
+                    said.push(cx.say("task-step-until", &[("time", time)]));
+                }
+                // The wait its end starts: the first step that follows it so.
+                if let Some(gap) = steps.iter().filter(|next| next.uid != step.uid).map(|next| wait_gap(cx, next, &step.uid)).find(waits) {
+                    let most = gap.at_most().map(|m| cx.say("task-waits-at-most", &[("time", span_words(cx, m))]));
+                    let least = if gap.months > 0 && gap.minutes > 0 {
+                        let months = usize::try_from(gap.months).unwrap_or(0);
+                        Some(format!("{months} {}", cx.counted("task-waits-gap-months", months, &[])))
+                    } else {
+                        Some(gap.minutes).filter(|m| *m > 0).map(|m| span_words(cx, m))
+                    };
+                    let end = (gap.end == crate::tasks::GapEnd::Ring).then(|| cx.tr.text("task-waits-end-ring", None));
+                    let wait: Vec<String> = [least, most, end].into_iter().flatten().collect();
+                    said.push(cx.say("task-step-then", &[("wait", wait.join(", "))]));
+                }
+            }
+            said.join("  ·  ")
+        })
+        .collect()
+}
+
+/// A task spread by the waits between its `steps`, both its sizes (tasks-model §4.1): the
+/// minutes of hands added up, over the time from the first step to the end of the last, each
+/// step at its estimate and each wait at its least. "" without such a wait, with a step that says
+/// no estimate, or with a wait of calendar months.
+fn spread_said(cx: &Context, steps: &[&Task]) -> String {
+    let gaps: Vec<(usize, usize, i64)> = steps
+        .iter()
+        .enumerate()
+        .flat_map(|(to, step)| steps.iter().enumerate().filter(move |(from, _)| *from != to).map(move |(from, before)| (from, to, wait_gap(cx, step, &before.uid))))
+        .filter(|(_, _, gap)| gap.minutes > 0)
+        .map(|(from, to, gap)| (from, to, if gap.months > 0 { -1 } else { gap.minutes }))
+        .collect();
+    if gaps.is_empty() || gaps.iter().any(|(_, _, minutes)| *minutes < 0) || steps.iter().any(|s| s.estimate == 0) {
+        return String::new();
+    }
+    let hands: u32 = steps.iter().fold(0u32, |sum, s| sum.saturating_add(s.estimate));
+    // The end of each step, counted from the start of the first: done in their sequence, one after
+    // the other, each no sooner than its waits let it.
+    let mut ends = vec![0i64; steps.len()];
+    let mut clock = 0i64;
+    for (at, step) in steps.iter().enumerate() {
+        let start = gaps.iter().filter(|(from, to, _)| *to == at && *from < at).map(|(from, _, minutes)| ends[*from].saturating_add(*minutes)).fold(clock, i64::max);
+        clock = start.saturating_add(i64::from(step.estimate));
+        ends[at] = clock;
+    }
+    if clock <= i64::from(hands) {
+        return String::new();
+    }
+    // To the hour from an hour, to the day from two days: a size, not a schedule.
+    let rounded = match clock {
+        m if m < 60 => m,
+        m if m < 2 * 1440 => (m + 30) / 60 * 60,
+        m => (m + 720) / 1440 * 1440,
+    };
+    let span = if (1440..2 * 1440).contains(&rounded) { short_minutes(cx, u32::try_from(rounded).unwrap_or(u32::MAX)) } else { span_words(cx, rounded) };
+    cx.say("task-spread", &[("hands", short_minutes(cx, hands)), ("span", span)])
+}
+
 /// A span in a word or two: "45 min", "1 h 30" under a day; "3 days" in
 /// whole days; "26 h" otherwise.
 fn span_words(cx: &Context, minutes: i64) -> String {
@@ -2075,6 +2155,8 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         edit: TaskEdit::of(task),
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
+        step_waits: step_waits(cx, &steps),
+        spread_said: spread_said(cx, &steps),
         given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
@@ -2930,6 +3012,47 @@ mod tests {
         assert_eq!(said(&tasks[0]), ("care".to_string(), true), "self-care today: the long version");
         assert_eq!(said(&yesterday), (String::new(), false), "yesterday's turn says nothing of today's");
         assert_eq!(said(&tasks[2]), ("chore".to_string(), false));
+    }
+
+    /// A task spread by the waits between its steps (tasks-model §4.1, §9.1): each step says the
+    /// wait its end starts; once done, the next one until when at most, and nothing past it; the
+    /// task its minutes of hands and the time they take in all. A task without such a wait says nothing.
+    #[test]
+    fn a_spread_task_says_its_waits_and_both_its_sizes() {
+        let zone = crate::zone::current();
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |hm: &str| today.to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap();
+        let step = |uid: &str, place: i64, estimate: u32, after: Option<(&str, i64, i64)>| {
+            let mut made = Task { estimate, sort_order: Some(place), ..task(uid, uid) };
+            made.relations.push(Relation { kind: "PARENT".into(), uid: "bread".into(), ..Default::default() });
+            if let Some((before, least, most)) = after {
+                made.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: before.into(), gap: least, most, ..Default::default() });
+            }
+            made
+        };
+        let open = vec![task("bread", "Bread"), step("mix", 1, 10, None), step("fold", 2, 5, Some(("mix", 30, 60))), step("bake", 3, 30, Some(("fold", 1440, 0)))];
+        let mut going = open.clone();
+        going[1].status = Status::Completed;
+        going[1].completed = Some(at("13:40").timestamp().as_second());
+        let mut plain = open.clone();
+        for made in &mut plain {
+            made.relations.retain(|r| r.kind == "PARENT");
+        }
+        let said = |tasks: &[Task], hour: &str, language: &str| {
+            let now = at(hour);
+            let plan = plan(tasks, today, &Settings { now: Some(now.timestamp().as_second()), ..Settings::default() }, &BTreeMap::new(), &BTreeSet::new());
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices { now: Some(now), ..Offices::always() }, tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let view = detail(&cx, &tasks[0], &[], &[], 30);
+            assert_eq!(view.steps.len(), view.step_waits.len());
+            (view.step_waits, view.spread_said)
+        };
+        assert_eq!(said(&open, "13:00", "en"), (vec!["then 30 min, at most 1 h".into(), "then 1 day".into(), String::new()], "45 min of work over 25 h".to_string()));
+        assert_eq!(said(&open, "13:00", "fr"), (vec!["puis 30 min, au plus 1 h".into(), "puis 1 jour".into(), String::new()], "45 min de gestes sur 25 h".to_string()));
+        assert_eq!(said(&going, "13:50", "en").0, [String::new(), "by 14:40 at the latest  ·  then 1 day".into(), String::new()]);
+        assert_eq!(said(&going, "14:41", "en").0, [String::new(), "then 1 day".into(), String::new()], "its longest time passed: nothing said of it");
+        assert_eq!(said(&plain, "13:00", "en"), (vec![String::new(); 3], String::new()));
     }
 
     /// A wait counted to the minute (TODO 15ad) says its hour on the card

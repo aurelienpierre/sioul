@@ -528,8 +528,14 @@ fn show(s: &Session, wanted: &str) -> Result<(), String> {
             println!("  {}", one_line(&s.say("supplies-task-used", &[("what", words(sioul_core::supplies::used_by(task)))])));
         }
     }
-    for step in &view.steps {
+    for (step, wait) in view.steps.iter().zip(&view.step_waits) {
         print_card(step, 1);
+        if !wait.is_empty() {
+            println!("    {}", one_line(wait));
+        }
+    }
+    if !view.spread_said.is_empty() {
+        println!("  {}", one_line(&view.spread_said));
     }
     if !view.steps_total.is_empty() {
         println!("  {}", one_line(&view.steps_total));

@@ -1766,6 +1766,8 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
         "proposed": proposed,
         "steps": [],
         "steps_total": "",
+        "step_waits": [],
+        "spread_said": "",
         "waits_for": [],
         // What it will free, held until it is made (« Une tâche à faire avant »): [uid, title].
         "frees": edit.frees.iter().map(|u| serde_json::json!([u, loaded.tasks.iter().find(|t| t.uid == *u).map(|t| t.title.clone()).unwrap_or_default()])).collect::<Vec<_>>(),

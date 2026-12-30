@@ -436,6 +436,8 @@ Item {
         }
         // A task's title as another program left it since the card opened (live refresh, `items_changed`).
         property string retitled: ""
+        // The first of t3's steps starts a wait (taskview.rs `step_waits`, `spread_said`).
+        property bool spread: false
         function task(uid) {
             const titles = { t1: "Write the letter", t2: mock.retitled !== "" ? mock.retitled : "Call the office", t9: "Book the room", t3: "Going to the doctor", t4: "Bring the form", t5: "Fill the form", t6: "On a list of Google's", t7: "Bring the keys", t8: "Bring the key" }
             if (uid === "t4") {
@@ -565,6 +567,10 @@ Item {
                 detail.card.due = "Asked for Thursday 29 October"
                 const step = (id, title) => ({ uid: id, title: title, status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false })
                 detail.steps = [step("s1", "Brush teeth"), step("s2", "Check the bag")]
+                if (mock.spread) {
+                    detail.step_waits = ["then 30 min, at most 1 h", ""]
+                    detail.spread_said = "45 min of work over 2 h"
+                }
                 detail.appointment = { uid: "dentist", key: "/c/dentist.ics", title: "Doctor", when: "on Thursday 29 October at 14:00", here: true, leave_at: 0, leave: "Leave at 13:10 · Bus 24", line: "" }
                 return JSON.stringify(detail)
             }
@@ -3806,6 +3812,30 @@ Item {
             mouseClick(play)
             verify(shell.played !== null)
             compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
+        }
+
+        // A task spread by the waits between its steps (tasks-model §9.1): the wait under the step
+        // whose end starts it, its two sizes under « Steps »; nothing more on a task without one.
+        function test_a_spread_task_says_its_waits() {
+            const waits = panel => root.all(panel, c => c.objectName === "taskStepWait" && c.visible).map(c => c.text).filter((t, i, every) => every.indexOf(t) === i)
+            const plain = makeHost()
+            plain.show({ kind: "step", owner: "t3" })
+            wait(50)
+            compare(waits(plain.taskPanel), [])
+            verify(!root.find(plain.taskPanel, "taskSpread").visible)
+            mock.spread = true
+            try {
+                const host = makeHost()
+                host.show({ kind: "step", owner: "t3" })
+                wait(50)
+                compare(waits(host.taskPanel), ["then 30 min, at most 1 h"])
+                compare(root.find(host.taskPanel, "taskSpread").text, "45 min of work over 2 h")
+                const steps = root.all(host.taskPanel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
+                const said = root.find(host.taskPanel, "taskStepWait")
+                verify(said.mapToItem(steps[1], 0, said.height).y <= 0, "above the next step, never over it")
+            } finally {
+                mock.spread = false
+            }
         }
 
         // A date asked's card (the unified agenda, part 4): a letter's, read from
