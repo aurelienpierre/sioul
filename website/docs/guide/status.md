@@ -39,6 +39,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **From the terminal**, `sioul refresh` and `sioul extensions` ask Sioul's open window to refresh everything, or one extension.
 - **Invoices for care** exempt from VAT, in France, say their own article ([Your country's rules](time.md#your-countrys-rules)).
 - **The invoices of a long history**, brought by an extension, all get their PDF.
+- **With a keyboard**, Alt+Left and Alt+Right move an event or a block of time by a day in the Agenda, and Ctrl+Up and Ctrl+Down go from conversation to conversation in Mail ([The keys](first-steps.md#keys)). Tried with stand-ins only.
 - **On a phone, a notification about a setting** (do not disturb, the people who reach you, address books, languages) opens that setting. Tried with stand-ins only.
 - **What agents changed**: a dated list of the last 30 days in Settings ▸ AI agents, with Undo while it can be ([An AI agent](ai-agent.md)). Tried with stand-ins only.
 - **Connecting an AI agent**: Settings ▸ AI agents gives the command this computer needs, with Copy, and the AppImage serves agents without being unpacked. The window says once when an agent was refused a project you keep ([An AI agent](ai-agent.md#connecting)). Tried with stand-ins only.

@@ -36,6 +36,8 @@ Item {
         property bool replanDue: false
         // The status line's Undo line, as a write sets it.
         property string undoLine: ""
+        // The time zone shown, when a test gives one (ms at an instant).
+        property var zoneOffset: undefined
         function text(key) { return key }
         function textWith(key, name, value) { return key + "(" + value + ")" }
         // The arguments last given to words, for the checks of what a layer says.
@@ -1239,6 +1241,39 @@ Item {
             keyClick(Qt.Key_Right)
             keyClick(Qt.Key_Return)
             compare(asked, "2099-01-06 615 645")
+        }
+
+        // Alt+→ and Alt+←: a day later, a day before, at the same hour, one write once the keys rest;
+        // on a day not shown, drawn where it was and its times saying the day; a meal stays on its day.
+        function test_timeline_the_keyboard_moves_a_thing_by_days() {
+            const planning = makeWeek()
+            const days = planning.days
+            planning.forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            compare(planning.timesKey, "event:a.ics|2099-01-05")
+            keyClick(Qt.Key_Left, Qt.AltModifier)
+            verify(planning.plus === null, "not the + of an empty stretch")
+            verify(planning.nudged().text.indexOf(", ") > 0, "its day said: " + planning.nudged().text)
+            compare(planning.nudged().start + planning.nudged().drawn, days[0].start + 600 * 60, "drawn at its hour")
+            keyClick(Qt.Key_Right, Qt.AltModifier)
+            keyClick(Qt.Key_Right, Qt.AltModifier)
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            compare(planning.nudged().column, 1)
+            compare(mock.calls.length, 0, "not while the keys go")
+            tryVerify(() => mock.calls.length === 1, 3000)
+            compare([mock.calls[0].what, mock.calls[0].newStart - days[1].start, mock.calls[0].newEnd - days[1].start].join(" "), ["moveEvent", 605 * 60, 665 * 60].join(" "))
+        }
+
+        // The hour stays across a change of hour (the last Sunday of October: a day of 25 hours).
+        function test_timeline_a_day_away_keeps_its_hour() {
+            const planning = makeWeek()
+            const change = 1792890000 // 2026-10-25 01:00 UTC
+            mock.zoneOffset = at => at < change ? 7200000 : 3600000
+            const morning = 1792828800 // 2026-10-24 10:00 in Paris (08:00 UTC)
+            compare(planning.dayAway(morning, 1) - morning, 25 * 3600)
+            compare(planning.dayAway(planning.dayAway(morning, 1), -1), morning)
+            compare(planning.dayAway(morning, -1) - morning, -24 * 3600)
+            mock.zoneOffset = undefined
         }
 
         // A move watched until the plan answers (decision 7): the tasks of its day whose

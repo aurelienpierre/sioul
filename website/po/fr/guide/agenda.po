@@ -634,8 +634,8 @@ msgstr "**À la souris** : appuyez et faites glisser ; la molette fait défi
 
 #. item
 #: docs/guide/agenda.md:203
-msgid "**With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end; it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same."
-msgstr "**Au clavier** : choisissez-la (Haut et Bas, ou un clic), puis Alt+Haut et Alt+Bas la déplacent de cinq minutes, Alt+Maj+Haut et Alt+Maj+Bas sa fin ; elle est enregistrée une fois que vous vous arrêtez, et chaque pas est dit à votre lecteur d’écran. Les heures de sa carte font de même."
+msgid "**With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end, and Alt+Left and Alt+Right move it to the day before or after, at the same hour (a meal, a nap and the night stay on their day); it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same."
+msgstr "**Au clavier** : choisissez-la (Haut et Bas, ou un clic), puis Alt+Haut et Alt+Bas la déplacent de cinq minutes, Alt+Maj+Haut et Alt+Maj+Bas sa fin, et Alt+Gauche et Alt+Droite la mettent au jour d’avant ou d’après, à la même heure (un repas, une sieste et la nuit restent à leur jour) ; elle est enregistrée une fois que vous vous arrêtez, et chaque pas est dit à votre lecteur d’écran. Les heures de sa carte font de même."
 
 #. item
 #: docs/guide/agenda.md:204

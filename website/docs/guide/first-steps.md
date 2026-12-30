@@ -66,7 +66,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++page-up++ ++page-down++ | About a screen up or down |
 | ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
 | ++ctrl+enter++ | On a task, ticks it, as its circle does; on a Porch line that offers ✓, marks it read |
-| ++ctrl+up++ ++ctrl+down++ | The first row of the group before or after: a section of the Porch, a day of What comes, a project's tasks |
+| ++ctrl+up++ ++ctrl+down++ | The first row of the group before or after: a section of the Porch, a day of What comes, a project's tasks, a conversation in Mail (**By conversation**) |
 | ++ctrl+space++ | In Mail, Contacts and Tasks' full list, selects the row, or takes it out of the selection; there, ++shift+up++ and ++shift+down++ select from row to row |
 | ++alt++ with an arrow | Moves the thing itself. In Tasks' full list, Up and Down move a step in its task, Right makes a task a step of the one above, Left makes a step a task of its own again; on the board, Left and Right take the card to the next column; in Mail, Left or Right asks which folder the message goes to, starting on the one you last moved mail to (Enter moves it) |
 | ++delete++ | In Mail, puts the row's message in the trash, or all the selection it is in, with **Undo**; in the trash itself it does nothing |

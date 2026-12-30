@@ -417,8 +417,8 @@ msgstr "++ctrl+up++ ++ctrl+down++"
 #. cell
 #: docs/guide/first-steps.md:69
 msgctxt "column: What they do"
-msgid "The first row of the group before or after: a section of the Porch, a day of What comes, a project's tasks"
-msgstr "La première ligne du groupe d’avant ou d’après : une section du Porche, un jour de Ce qui vient, les tâches d’un projet"
+msgid "The first row of the group before or after: a section of the Porch, a day of What comes, a project's tasks, a conversation in Mail (**By conversation**)"
+msgstr "La première ligne du groupe d’avant ou d’après : une section du Porche, un jour de Ce qui vient, les tâches d’un projet, une conversation dans Courriels (**Par conversation**)"
 
 #. cell
 #: docs/guide/first-steps.md:70

@@ -986,8 +986,10 @@ ColumnLayout {
         return planning.shifted(grab.row, grab.part, Math.round((planning.minuteAt(p.y) - grab.pressMinute) / 5) * 5 * 60, p.x)
     }
 
-    // `row` moved by `shift` seconds, `part` "body", "top" or "bottom"; to the day at `x` when it may go there.
-    function shifted(row, part, shift, x) {
+    // `row` moved by `shift` seconds, `part` "body", "top" or "bottom"; to the day at `x` when it may go there,
+    // or `days` days away (the keyboard's), at the same hour: `away` when that day is not shown,
+    // its column then the one it leaves.
+    function shifted(row, part, shift, x, days) {
         const snap = s => Math.round(s / 300) * 300
         const least = 15 * 60
         const whole = row.kind === "meal" || row.kind === "nap" || row.kind === "night"
@@ -1001,13 +1003,31 @@ ColumnLayout {
         if (part === "top")
             return { start: Math.min(to - least, snap(from + shift)), end: to, column: row.day }
         // A meal, a nap and the night stay on their day; an event or a step goes to another day of the week.
-        const column = !whole && daysModel.count > 1 && x !== undefined ? Math.max(0, Math.min(daysModel.count - 1, planning.columnAt(x))) : row.day
-        const moved = planning.dayStart(column) - planning.dayStart(row.day)
-        let start = snap(from + moved + shift)
+        const by = !whole && days ? days : 0
+        const shown = by !== 0 ? planning.columnOf(planning.dayAway(planning.dayStart(row.day), by)) : -1
+        const column = shown >= 0 ? shown : !whole && daysModel.count > 1 && x !== undefined ? Math.max(0, Math.min(daysModel.count - 1, planning.columnAt(x))) : row.day
+        const apart = by !== 0 ? by : Math.round((planning.dayStart(column) - planning.dayStart(row.day)) / 86400)
+        let start = snap(planning.dayAway(from, apart) + shift)
         // A step is given a time from now on (its writer's rule, `blocks::pin`).
         if (row.mover === "pin")
             start = Math.max(start, Math.ceil(planning.now / 300) * 300)
-        return { start: start, end: start + (to - from), column: column }
+        return { start: start, end: start + (to - from), column: column, away: by !== 0 && shown < 0 }
+    }
+
+    // `seconds` some `days` later (or before), the same hour on the clock shown, a change of
+    // hour between the two or not.
+    function dayAway(seconds, days) {
+        const offset = at => typeof planning.sioul.zoneOffset === "function" ? planning.sioul.zoneOffset(at) / 1000 : -60 * new Date(at * 1000).getTimezoneOffset()
+        const plain = seconds + days * 86400
+        return plain - (offset(plain) - offset(seconds))
+    }
+
+    // The column of the day that starts at `start` (Unix seconds); -1 when it is not shown.
+    function columnOf(start) {
+        for (let i = 0; i < daysModel.count; i++)
+            if (daysModel.get(i).start === start)
+                return i
+        return -1
     }
 
     // An instant (ms) as a date whose own clock reads the time zone Sioul shows
@@ -1023,7 +1043,7 @@ ColumnLayout {
     // "09:00 – 10:30"; on another day, its day first: "Tue 6, 09:00 – 10:30".
     function said(grab, to) {
         const times = planning.clock(to.start) + " – " + planning.clock(to.end)
-        if (to.column === grab.row.day)
+        if (to.column === grab.row.day && to.away !== true)
             return times
         return planning.wall(to.start * 1000).toLocaleDateString(planning.locale, "ddd d") + ", " + times
     }
@@ -1209,16 +1229,19 @@ ColumnLayout {
             planning.Accessible.announce(text)
     }
 
-    // ---- The keyboard's moves: Alt+↑ and Alt+↓ by five minutes, with Shift its end;
+    // ---- The keyboard's moves: Alt+↑ and Alt+↓ by five minutes, with Shift its end, Alt+← and
+    // Alt+→ by a day (an event or a step: a meal, a nap and the night stay on theirs);
     // drawn where it goes, written once the keys rest (one write, one Undo).
 
-    function nudgeBy(steps, end) {
+    function nudgeBy(steps, end, days) {
         const row = planning.chosenRow() || planning.focused()
         if (!row || !planning.movable(row) || (end && !(row.ends && planning.endsHere(row))))
             return
+        if (days && (row.kind === "meal" || row.kind === "nap" || row.kind === "night"))
+            return
         const part = end ? "bottom" : "body"
         const same = planning.nudge !== null && planning.nudge.row.key === row.key && planning.nudge.part === part
-        planning.nudge = { row: same ? planning.nudge.row : planning.copyOf(row), part: part, shift: (same ? planning.nudge.shift : 0) + steps * 300 }
+        planning.nudge = { row: same ? planning.nudge.row : planning.copyOf(row), part: part, shift: (same ? planning.nudge.shift : 0) + steps * 300, days: (same ? planning.nudge.days : 0) + (days || 0) }
         nudgeRest.restart()
         const shown = planning.nudged()
         planning.announce(row.title + ", " + shown.text)
@@ -1227,13 +1250,15 @@ ColumnLayout {
     // Where the keyboard's move goes: as `landed` says it.
     function nudged() {
         const nudge = planning.nudge
-        const to = planning.shifted(nudge.row, nudge.part, nudge.shift)
+        const to = planning.shifted(nudge.row, nudge.part, nudge.shift, undefined, nudge.days)
         if (nudge.row.mover === "pin" && nudge.part === "body") {
             const from = Math.max(to.start, Math.ceil(planning.now / 300) * 300)
             to.end += from - to.start
             to.start = from
         }
-        return { row: nudge.row, part: nudge.part, column: to.column, start: to.start, end: to.end, text: planning.said({ row: nudge.row }, to) }
+        // On a day not shown, drawn at its hour where it was, its times saying the day.
+        const drawn = to.away ? planning.dayAway(to.start, -nudge.days) - to.start : 0
+        return { row: nudge.row, part: nudge.part, column: to.column, start: to.start, end: to.end, drawn: drawn, text: planning.said({ row: nudge.row }, to) }
     }
 
     Timer {
@@ -1475,7 +1500,7 @@ ColumnLayout {
     // times shown; Left and Right show the "+" there, which
     // the arrows then move by quarters and days; Enter opens the thing, or
     // makes the "+"'s event; Alt+↑ and Alt+↓ move the thing by five minutes,
-    // Alt+Shift its end; Esc lets go of the "+" and the times; Ctrl+E its
+    // Alt+← and Alt+→ by a day, Alt+Shift its end; Esc lets go of the "+" and the times; Ctrl+E its
     // form, Page Up and Page Down the day or the week before and after; Ctrl and + or −
     // the zoom.
     Keys.onUpPressed: event => planning.arrow(event, 0, -1)
@@ -1547,6 +1572,8 @@ ColumnLayout {
         if (event.modifiers & Qt.AltModifier) {
             if (dy !== 0)
                 planning.nudgeBy(dy, (event.modifiers & Qt.ShiftModifier) !== 0)
+            else if (!(event.modifiers & Qt.ShiftModifier))
+                planning.nudgeBy(0, false, dx)
             return
         }
         if (planning.plus !== null) {
@@ -2675,7 +2702,7 @@ ColumnLayout {
                 readonly property var going: planning.grab !== null && drag.dragging ? planning.target(planning.grab, planning.pointer) : null
                 // A drag under way, a move by the keyboard, or what was let go.
                 readonly property var shownAt: ghost.going ? { row: planning.grab.row, column: ghost.going.column, start: ghost.going.start, end: ghost.going.end, text: planning.said(planning.grab, ghost.going) } : planning.nudge !== null ? planning.nudged() : planning.landed
-                readonly property real dayStart: ghost.shownAt ? planning.dayStart(ghost.shownAt.column) : 0
+                readonly property real dayStart: ghost.shownAt ? planning.dayStart(ghost.shownAt.column) - (ghost.shownAt.drawn || 0) : 0
                 readonly property real from: ghost.shownAt ? Math.max(planning.frame.from, (ghost.shownAt.start - ghost.dayStart) / 60) : 0
                 readonly property real until: ghost.shownAt ? Math.min(planning.frame.to, (ghost.shownAt.end - ghost.dayStart) / 60) : 0
 

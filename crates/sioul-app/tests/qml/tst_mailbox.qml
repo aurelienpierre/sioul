@@ -1800,6 +1800,28 @@ Item {
             page.applyBoxPage(JSON.stringify(Object.assign({}, pages[0], { start: 0, more: false, rows: [head, first, mine, other] })))
         }
 
+        // Ctrl+Down and Ctrl+Up go from conversation to conversation, over its messages unfolded.
+        function test_ctrl_arrows_go_by_conversation() {
+            const page = made()
+            page.chooseView({ kind: "threads" })
+            conversationPage(page)
+            tryVerify(() => rowItem(page, "Re: Plans") !== null)
+            mouseClick(find(rowItem(page, "Re: Plans"), "conversation"))
+            tryVerify(() => rowItem(page, "Plans") !== null)
+            const on = subject => tryVerify(() => rowItem(page, subject) !== null && rowItem(page, subject).activeFocus, 2000, subject)
+            focusedRow(page, "Re: Plans")
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            on("Alone")
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            on("Alone")
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Up)
+            on("Plans")
+            keyClick(Qt.Key_Up, Qt.ControlModifier)
+            on("Re: Plans")
+            page.chooseView({ kind: "threads" })
+        }
+
         // Your answers among the messages, by conversation (9 December
         // 2026): the switch in the title's menu, kept for this list
         // and asked of Rust; the conversation's first row says its size, the

@@ -200,7 +200,7 @@ Let go, and it is saved; an event is sent to your calendar server. Your plan lay
 - **A meeting you organise** moves too, once you answer **Move** to "Moving it tells every guest"; your server or a draft tells them ([Inviting people](#inviting-people)).
 - **A calendar you can only read**, a meeting someone else organises (its organiser's server would tell every guest), whole-day events and doses do not move. Dragged, they say why in the status line.
 - **With a mouse**: press and drag; the wheel scrolls. **On a touch screen**: hold the thing until it lifts, then slide it; a plain swipe scrolls. Held and let go without moving, it opens its menu, and its two grips show at its edges: slide a grip to change its start or its end.
-- **With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end; it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same.
+- **With a keyboard**: choose it (Up and Down, or a click), then Alt+Up and Alt+Down move it by five minutes, Alt+Shift+Up and Alt+Shift+Down its end, and Alt+Left and Alt+Right move it to the day before or after, at the same hour (a meal, a nap and the night stay on their day); it is saved once you stop pressing, and each step is said to your screen reader. Its card's times do the same.
 - Only within the hours shown; further, use **Edit**.
 - If you would now be in two places, it stands beside the other, a thin bracket joining them, and its card says so ([Two events at once](#two-events-at-once)).
 

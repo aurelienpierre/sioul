@@ -40,6 +40,9 @@ T.ItemDelegate {
     // The first row of its group (a Porch section's title, the first task of a project, of a
     // day): where Ctrl+Up and Ctrl+Down stop. The row's own file may declare it too.
     property bool startsGroup: false
+    // Its ListView's rows are in groups now (Mail's, by conversation): else Ctrl with an arrow is
+    // not the row's there, rather than a walk through the whole list for a group it has not.
+    property bool inGroups: false
     // The ListView the row is a row of: its delegate's own root only; null in a
     // Repeater, a column, or a row laid inside a delegate (the Agenda's days).
     readonly property var listedIn: control.ListView.view && control.parent === control.ListView.view.contentItem ? control.ListView.view : null
@@ -90,8 +93,8 @@ T.ItemDelegate {
     function moveTo(event, to) {
         const sideways = control.listedIn !== null && control.listedIn.orientation !== ListView.Vertical
         const grouped = to === "groupBefore" || to === "groupAfter"
-        // Groups are of rows in a column: a ListView's own rows have none.
-        if ((grouped && control.listedIn !== null) || (!grouped && (event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier) || control.Window.activeFocusItem !== control || sideways) {
+        // Groups are of rows in a column; a ListView's own rows say when they have some.
+        if ((grouped && control.listedIn !== null && !control.inGroups) || (!grouped && (event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier) || control.Window.activeFocusItem !== control || sideways) {
             event.accepted = false
             return
         }
@@ -114,7 +117,8 @@ T.ItemDelegate {
         const count = view.count
         if (here < 0 || count === 0)
             return null
-        const back = to === "previous" || to === "first" || to === "pageUp"
+        const grouped = to === "groupBefore" || to === "groupAfter"
+        const back = to === "previous" || to === "first" || to === "pageUp" || to === "groupBefore"
         const step = back ? -1 : 1
         const from = to === "first" ? 0 : to === "last" ? count - 1 : here + step
         const along = to === "first" || to === "last" ? -step : step
@@ -127,7 +131,7 @@ T.ItemDelegate {
                 view.currentIndex = i
                 row = view.currentItem
             }
-            if (!control.reachable(row))
+            if (!control.reachable(row) || (grouped && row.startsGroup !== true))
                 continue
             found = i
             if (to !== "pageUp" && to !== "pageDown")

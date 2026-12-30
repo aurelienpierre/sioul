@@ -23,6 +23,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "style"
 
 Item {
     id: page
@@ -2861,7 +2862,7 @@ Item {
     Component {
         id: oneLine
 
-        ItemDelegate {
+        StyleItemDelegate {
             id: boxRow
 
             required property var model
@@ -2880,6 +2881,9 @@ Item {
             readonly property bool closing: boxRow.item.member && page.closesConversation(boxRow.ListView.view ? boxRow.ListView.view.model : null, boxRow.index)
 
             objectName: "mailboxRow:" + boxRow.item.subject
+            // Ctrl+Up and Ctrl+Down go from conversation to conversation, while the list shows them.
+            inGroups: page.threadsOn
+            startsGroup: page.threadsOn && boxRow.item.member !== true
             // Folded inside its conversation: no room taken.
             visible: page.rowShown(boxRow.item)
             height: visible ? implicitHeight : 0
@@ -3285,7 +3289,7 @@ Item {
     Component {
         id: twoLines
 
-        ItemDelegate {
+        StyleItemDelegate {
             id: phoneRow
 
             required property var model
@@ -3298,6 +3302,9 @@ Item {
             readonly property bool closing: phoneRow.item.member && page.closesConversation(phoneRow.ListView.view ? phoneRow.ListView.view.model : null, phoneRow.index)
 
             objectName: "mailboxRow:" + phoneRow.item.subject
+            // Ctrl+Up and Ctrl+Down go from conversation to conversation, while the list shows them.
+            inGroups: page.threadsOn
+            startsGroup: page.threadsOn && phoneRow.item.member !== true
             // Folded inside its conversation: no room taken.
             visible: page.rowShown(phoneRow.item)
             height: visible ? implicitHeight : 0
