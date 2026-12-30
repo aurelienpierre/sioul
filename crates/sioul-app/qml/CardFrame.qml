@@ -112,6 +112,11 @@ Panel {
     // What the bar's parts need at their full width, when they give way below it (the task's
     // words); -1: their laid width (CardBar's `actionsNeed`).
     property real barNeed: -1
+    // A light card's actions side by side, each at its own width, and the widest of them: never
+    // their row's width, which is the whole room it is given (no light card said its type's word,
+    // nor most their « ? », until 30 December 2026).
+    readonly property var actionWidths: frame.light ? Array.from(actionsRow.children).filter(a => a.visible && a.implicitWidth > 0).map(a => a.implicitWidth) : []
+    readonly property real actionsWide: frame.actionWidths.reduce((sum, w) => sum + w, 0) + Math.max(0, frame.actionWidths.length - 1) * actionsRow.spacing
     // The room the bar leaves its parts, the type's mark and ✕ kept (CardBar's `actionsRoom`).
     readonly property real barRoom: bar.actionsRoom
     // The kind's own title, in the title's place (`pad` from each side, `cardTitleGap` under the
@@ -239,7 +244,8 @@ Panel {
             backShown: frame.backShown
             backText: frame.host.previous ? frame.host.previous.title || "" : ""
             actionsFill: frame.light
-            actionsNeed: frame.barNeed >= 0 ? frame.barNeed : bar.actionsSlot.childrenRect.width
+            actionsNeed: frame.barNeed >= 0 ? frame.barNeed : frame.light ? frame.actionsWide : bar.actionsSlot.childrenRect.width
+            actionsWidest: frame.barNeed < 0 ? Math.max(0, ...frame.actionWidths) : 0
             // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it (one
             // way back; the real profile's review of 24 December 2026 found both).
             closeShown: frame.closeShown
@@ -282,7 +288,8 @@ Panel {
             spacing: 8
 
             Icon {
-                visible: frame.iconName !== "" && !frame.pilled
+                // Its type's mark stands on the bar: never a second time beside the title.
+                visible: frame.iconName !== "" && !frame.pilled && frame.typeKind === ""
                 Layout.alignment: Qt.AlignTop
                 iconName: frame.iconName || "view-calendar"
                 size: 18

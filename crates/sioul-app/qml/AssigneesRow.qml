@@ -79,6 +79,8 @@ Flow {
             required property var modelData
             required property int index
 
+            // As high as the field: the words of the row on one line, whatever their button.
+            height: field.visible ? field.implicitHeight : implicitHeight
             spacing: 2
 
             PersonText {
@@ -94,6 +96,7 @@ Flow {
             }
             Button {
                 objectName: "assignedRemove"
+                anchors.verticalCenter: parent.verticalCenter
                 visible: row.editable
                 flat: true
                 text: "×"

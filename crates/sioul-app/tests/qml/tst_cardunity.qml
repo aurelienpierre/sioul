@@ -388,6 +388,69 @@ Item {
             compare(problems, [])
         }
 
+        // Every type's card says its type by its icon and its word, with its « ? » after them, on a
+        // computer (a report of 30 December 2026: a task's did, a message's not): the light cards
+        // measured their actions' row, never their actions, and said neither at any width. Each has
+        // an icon and a section of the guide of its own, never the agenda's icon for want of one.
+        function test_every_card_says_its_type_and_has_its_help_data() {
+            return [{ tag: "440 fr", width: 440 }, { tag: "520 fr", width: 520 }, { tag: "900 fr", width: 900 }]
+        }
+        function test_every_card_says_its_type_and_has_its_help(data) {
+            thingMock.words = root.french
+            worded.words = root.french
+            const problems = []
+            const look = (kind, card) => {
+                const bar = card.barItem
+                const [word, ask, icon] = ["cardTypeWord", "manualButton", "cardTypeIcon"].map(name => root.findIn(bar, name))
+                if (!word.visible || word.text === "" || word.text.startsWith("chain-kind-"))
+                    problems.push(kind + ": no word")
+                if (!ask.visible || ask.place === "")
+                    problems.push(kind + ": no « ? »")
+                if (!icon.visible || icon.iconName === "view-calendar")
+                    problems.push(kind + ": no icon of its own")
+                const close = bar.closeItem
+                if (close.mapToItem(card, 0, 0).x + close.width > card.width)
+                    problems.push(kind + ": ✕ past the edge")
+            }
+            const host = createTemporaryObject(thingHost, root, { width: data.width, height: 800 })
+            for (const kind of host.thingKinds) {
+                verify(host.show({ kind: kind, itemId: "x" }), kind + ": opened")
+                tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === kind && host.thingCard.toolbarItem !== null, 5000, kind + ": its card")
+                waitForRendering(host.thingCard)
+                look(kind, host.thingCard)
+                host.close()
+            }
+            for (const [kind, component] of [["event", pilledCard], ["call", lightCard], ["text", plainCard], ["mail", messageCard]]) {
+                const card = createTemporaryObject(component, root, { width: data.width, height: 800, sioul: worded })
+                waitForRendering(card)
+                look(kind, card)
+            }
+            compare(problems, [])
+        }
+
+        // On a phone the window's bar holds the « ? », and the type is its icon alone.
+        function test_a_phone_keeps_the_message_s_icon_alone() {
+            shell.compact = true
+            testTheme.compact = true
+            const card = createTemporaryObject(messageCard, root, { width: 412, height: 800 })
+            waitForRendering(card)
+            verify(root.findIn(card.barItem, "cardTypeIcon").visible)
+            verify(!root.findIn(card.barItem, "cardTypeWord").visible)
+            verify(!root.findIn(card.barItem, "manualButton").visible)
+        }
+
+        // The pictures of the network: small words on one line and two links, no button.
+        function test_the_pictures_offer_is_one_quiet_line() {
+            worded.words = root.english
+            const card = createTemporaryObject(messageCard, root, { width: 700, height: 800, reading: { subject: "A calm title", uri: "mid:a@example.org", parts: [], html: { main: "<p>Hello</p>", remote: ["https://example.org/a.png"] }, images_sender: true, to: [], cc: [], from: "Ana", from_address: "" } })
+            waitForRendering(card)
+            const [line, load, always] = ["readerImages", "readerImagesLoad", "readerImagesAlways"].map(name => root.findIn(card, name))
+            verify(line.visible && load.visible && always.visible)
+            verify(line.height < 24, "one line of small words: " + line.height)
+            compare([load.y, always.y], [0, 0])
+            compare(load.Accessible.role, Accessible.Link)
+        }
+
         // The message's card stands where the event's does (the owner's word of 24 December 2026: « Email
         // cards still have wrong margins … the same shared code »): the same frame (CardFrame), no
         // margin of its own around it (its padding 0, as the event's), and its bar, the line under

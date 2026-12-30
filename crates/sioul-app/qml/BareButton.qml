@@ -61,8 +61,9 @@ T.Button {
     spacing: 6
     flat: true
 
-    icon.width: 24
-    icon.height: 24
+    // 16 beside words, as a button's (StyleButton.qml, 30 December 2026).
+    icon.width: control.text !== "" && control.display !== T.AbstractButton.IconOnly ? 16 : 24
+    icon.height: control.text !== "" && control.display !== T.AbstractButton.IconOnly ? 16 : 24
     icon.color: control.ink
 
     contentItem: IconLabel {

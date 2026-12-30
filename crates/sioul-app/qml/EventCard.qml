@@ -979,7 +979,9 @@ CardFrame {
             visible: card.there && (!card.mine || card.calendars.length > 1 || (card.event.whose || "") !== "")
             readOnly: !card.mine
             dot: card.there && card.event.color ? card.event.color : card.theme.accent
-            word: !card.there ? "" : card.isTask ? card.event.list : card.event.calendar
+            // The one chosen by its short name (`vdir::short_names`): no owner nor place, unless two are the same.
+            readonly property var held: card.there && card.mine && !card.isTask && card.form !== null ? card.calendars.find(c => c.id === card.form.calendar) || null : null
+            word: !card.there ? "" : card.isTask ? card.event.list : agendaPill.held && agendaPill.held.short ? agendaPill.held.short : card.event.calendar
             Accessible.name: card.sioul.text("event-calendar") + ": " + agendaPill.word
             Accessible.description: agendaPill.readOnly ? card.reason : ""
             chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
@@ -2492,12 +2494,12 @@ CardFrame {
                         required property var modelData
 
                         objectName: "eventAgenda:" + modelData.id
-                        text: card.theme.plain(modelData.name)
+                        text: card.theme.plain(modelData.short || modelData.name)
                         checkable: true
                         checked: card.form !== null && card.form.calendar === modelData.id
                         onTriggered: {
                             if (card.form === null || card.form.calendar !== modelData.id)
-                                card.change({ field: "calendar", value: modelData.id }, { calendar: modelData.name, color: modelData.color || null })
+                                card.change({ field: "calendar", value: modelData.id }, { calendar: modelData.short || modelData.name, color: modelData.color || null })
                         }
                     }
 

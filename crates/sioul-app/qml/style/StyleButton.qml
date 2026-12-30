@@ -24,7 +24,11 @@
 // Disabled, it shows it: muted words, a fainter outline, no fill. A colour
 // icon (Theme.qml's `ownColours`) keeps its own colours; a symbolic one is
 // tinted as the words, and in the words' colour whatever the page asks on the
-// selected tint and the accent's fill. Every size is Basic's.
+// selected tint and the accent's fill. Slimmer than Basic's since 30 December
+// 2026 ("action buttons … are all bulky (too much inner padding)"): 32 points
+// drawn, as a field, its icon 16 beside words, as wide as its words and 8 points
+// each side; on a touch screen 44 to the finger, the drawing still 32, the rest
+// room around it (`topInset`, `bottomInset`), as a field's.
 
 import QtQuick
 import QtQuick.Controls.impl
@@ -78,12 +82,16 @@ T.Button {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
 
-    padding: 6
-    horizontalPadding: padding + 2
+    // `Theme.touch`, as StyleTextField.qml reads it.
+    readonly property bool touchScreen: control.sioulTheme !== undefined && control.sioulTheme.touch === true
+    topInset: control.touchScreen ? 6 : 0
+    bottomInset: control.touchScreen ? 6 : 0
+    padding: 4
+    horizontalPadding: padding + 4
     spacing: 6
 
-    icon.width: 24
-    icon.height: 24
+    icon.width: control.hasWords ? 16 : 24
+    icon.height: control.hasWords ? 16 : 24
     icon.color: control.ink
 
     contentItem: Item {
@@ -134,8 +142,9 @@ T.Button {
         // Nothing drawn at rest: an icon or an arrow alone.
         readonly property bool bare: !control.mainAction && !control.selected && !control.hasWords
 
-        implicitWidth: 100
-        implicitHeight: 40
+        // An icon alone is square; a short word ("OK") keeps a pointer's room.
+        implicitWidth: control.hasWords ? 48 : control.touchScreen ? 44 : 32
+        implicitHeight: 32
         // Rounded for an action, square for a filter (Theme.qml's `corners`, by the control's own `chooses`).
         radius: theme ? theme.corners(control) : 0
         visible: !bare || control.down || control.visualFocus || highContrast || (control.hovered && control.enabled)

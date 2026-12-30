@@ -193,6 +193,8 @@ QtObject {
                 item.implicitHeight = Qt.binding(() => theme.controlHeight)
             } else if (item.icon !== undefined && item.display !== undefined && item.checkable !== undefined) {
                 const button = item
+                button.topInset = 0
+                button.bottomInset = 0
                 button.implicitHeight = Qt.binding(() => theme.controlHeight)
                 button.topPadding = theme.controlPadding
                 button.bottomPadding = theme.controlPadding
@@ -205,6 +207,8 @@ QtObject {
                 button.icon.width = theme.controlIcon
                 button.icon.height = theme.controlIcon
             } else if (item.displayText !== undefined && item.indicator !== undefined) {
+                item.topInset = 0
+                item.bottomInset = 0
                 item.implicitHeight = Qt.binding(() => theme.controlHeight)
                 item.topPadding = theme.controlPadding
                 item.bottomPadding = theme.controlPadding
@@ -264,7 +268,8 @@ QtObject {
             "mail": "mail-message",
             "draft": "document-edit",
             "note": "view-pim-notes",
-            "contact": "contact-new",
+            // The Contacts page's own: « contact-new » is a plain + at this size, and read as « add ».
+            "contact": "user-properties",
             "person": "user-identity",
             "budget": "view-filter",
             "movement": "view-financial-account",
@@ -284,7 +289,16 @@ QtObject {
             "date": "milestone",
             "day-off": "view-calendar",
             "agenda": "view-calendar",
-            "other": "insert-link"
+            "other": "insert-link",
+            // Drawn as an agenda or a link until 30 December 2026, for want of a line here.
+            "supply": "sioul-supplies",
+            "bookmark": "bookmark-new",
+            "client": "address-book-new",
+            "routine": "view-refresh",
+            "call": "call-start",
+            "text": "sioul-texts",
+            "dose": "love",
+            "prescription": "love"
         })
 
     // The guide's section about a card, by its kind (CardFrame.qml's « ? »); a kind without one, none.
@@ -304,7 +318,16 @@ QtObject {
             "project": "projects#a-projects-page",
             "meal": "health#meals-rest-and-sleep",
             "nap": "health#meals-rest-and-sleep",
-            "night": "health#meals-rest-and-sleep"
+            "night": "health#meals-rest-and-sleep",
+            "text": "texts#what-you-see",
+            "dose": "agenda#a-dose-s-card",
+            "contact": "contacts#a-contact",
+            "person": "contacts#household",
+            "client": "time#your-clients",
+            "time": "time#where-time-comes-from",
+            "supply": "supplies#a-supply",
+            "bookmark": "bookmarks#the-page",
+            "routine": "tasks#routines"
         })
 
     // The chain of ties' families (ChainBadge.qml), each told by its shape

@@ -62,7 +62,7 @@ On a child's page, once each and in your admin hours, a line says what passes to
 
 **Where they come from.** The first time, Sioul reads the names your agendas and papers already gave: a child's agenda gives that child, and its other parent; a paper "for Odile" gives Odile. A paper with no name, or with yours, is yours. These persons count from then on; a wrong one is changed on its page. Nothing else is written.
 
-## A contact
+## A contact {#a-contact}
 
 A contact opens on its card, on the right; on a phone, it takes the page:
 

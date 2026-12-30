@@ -9,7 +9,8 @@
 // ComboBox of the window is one of these; one that brings its own delegate
 // doubles the "&" itself (TaskPanel's list of task lists). Drawn as a field,
 // not as a button: the theme's `field` and its firmer `edge`, as every text
-// field (qml/style/StyleTextField.qml); Basic's size.
+// field (qml/style/StyleTextField.qml), and at a field's height: 32 points
+// drawn, 44 to the finger on a touch screen (30 December 2026).
 
 pragma ComponentBehavior: Bound
 
@@ -30,6 +31,16 @@ ComboBox {
     // Its list kept inside the window's safe area, never under the system's
     // bars, 6 points within it as Basic's own (review of 4c77d0c, L9).
     readonly property var safeArea: box.Overlay.overlay ? box.Overlay.overlay.SafeArea.margins : null
+
+    readonly property var shownIn: box.Window.window
+    readonly property bool touchScreen: !!box.shownIn && !!box.shownIn.theme && box.shownIn.theme.touch === true
+    topInset: box.touchScreen ? 6 : 0
+    bottomInset: box.touchScreen ? 6 : 0
+    // What is written in it, and an editable one's own ground, inside its drawing.
+    topPadding: box.topInset
+    bottomPadding: box.bottomInset
+    // Its words and 4 points above and below, as a field's (Basic's content has 6).
+    implicitHeight: Math.max(implicitBackgroundHeight, implicitContentHeight - 4) + topInset + bottomInset
 
     popup.topMargin: 6 + (box.safeArea ? box.safeArea.top : 0)
     popup.bottomMargin: 6 + (box.safeArea ? box.safeArea.bottom : 0)
@@ -57,7 +68,7 @@ ComboBox {
         readonly property var theme: shownIn ? shownIn.theme : undefined
 
         implicitWidth: 140
-        implicitHeight: 40
+        implicitHeight: 32
         visible: !box.flat || box.down
         color: box.down ? box.palette.mid : box.palette.base
         // With the focus, 2 points of the theme's `focusEdge`, as a text field.

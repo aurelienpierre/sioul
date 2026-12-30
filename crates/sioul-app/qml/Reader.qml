@@ -212,8 +212,9 @@ CardFrame {
         // One bar, one line, on a computer too (the cards' design, 16 December 2026): what has no room waits in ⋮.
         folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
-        // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (reader.barItem.closeItem.visible ? reader.barItem.closeItem.implicitWidth : 0) - reader.barItem.spacing - reader.barItem.typeItem.implicitWidth - reader.barItem.spacing
+        // What the bar leaves beside the type's mark, its « ? » and ✕, less ⋮ and the two gaps around
+        // the space between the two groups.
+        room: reader.barRoom - moreButton.implicitWidth - 2 * actionRow.spacing
         spacing: actionRow.spacing
     }
 
@@ -468,8 +469,10 @@ CardFrame {
     lineName: "readerBarLine"
     titleName: "readerSubject"
     bodyName: "readerBody"
-    // The type's word gone on a phone and in a narrow card: the actions keep the room.
-    barCompact: reader.theme.compact || reader.width < 560
+    // The type's word and the « ? » stand as on every card while Reply and Archive, the last to go
+    // into ⋮, fit beside them; the other actions give way first (30 December 2026).
+    barCompact: reader.theme.compact
+    barNeed: [replyButton, archiveButton].reduce((sum, b) => sum + (b.offered ? b.wideWidth + actionRow.spacing : 0), 0) + moreButton.implicitWidth + 2 * actionRow.spacing
     // Its subject, plain text: a "<" opens no tag. None shown for a hostile message, one not here, or none yet.
     title: !reader.gated && !reader.missing && !reader.waiting && reader.reading ? reader.reading.subject || "" : ""
     titleShown: reader.title !== ""
@@ -1717,52 +1720,52 @@ CardFrame {
         // Its pictures of the network, not loaded until asked (docs/client.md, "Pictures"): how
         // many, then Load them (this message) and Always for this sender (one that can be
         // judged); with Settings ▸ Mail's "never", how many alone. A tracking picture is never counted.
-        ColumnLayout {
+        // One line of small words, the two choices as links after the sentence (30 December 2026:
+        // two buttons on a line of their own were « much too bulky »); a finger's room on a phone.
+        Flow {
+            id: imagesLine
+
+            readonly property bool offered: !reader.imagesNever && !reader.imagesLoading
+            readonly property real lineHeight: reader.theme.touch && imagesLine.offered ? 40 : imagesSaid.implicitHeight
+
             objectName: "readerImages"
             visible: reader.remoteImages.length > 0
             Layout.fillWidth: true
-            spacing: 2
+            spacing: reader.theme.cardHeadGap
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            Label {
+                id: imagesSaid
 
-                Icon {
-                    iconName: "image-x-generic"
-                    size: 14
-                }
-                Label {
-                    objectName: "readerImagesSaid"
-                    Layout.fillWidth: true
-                    text: reader.imagesLoading ? reader.sioul.text("images-loading") : reader.sioul.textCounted("images-remote", reader.remoteImages.length) + (reader.imagesNever ? " " + reader.sioul.text("images-never") : "")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                    font.pixelSize: 13
-                }
+                objectName: "readerImagesSaid"
+                width: Math.min(imagesSaid.implicitWidth, imagesLine.width)
+                height: Math.max(imagesLine.lineHeight, imagesSaid.contentHeight)
+                verticalAlignment: Text.AlignVCenter
+                text: reader.imagesLoading ? reader.sioul.text("images-loading") : reader.sioul.textCounted("images-remote", reader.remoteImages.length) + (reader.imagesNever ? " " + reader.sioul.text("images-never") : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: reader.theme.muted
+                font.pixelSize: 13
             }
-            Flow {
-                visible: !reader.imagesNever && !reader.imagesLoading
-                Layout.fillWidth: true
-                Layout.leftMargin: 24
-                spacing: 4
-
-                Button {
-                    objectName: "readerImagesLoad"
-                    flat: true
-                    font.pixelSize: 13
-                    text: reader.sioul.textCounted("images-load", reader.remoteImages.length)
-                    onClicked: reader.loadImages(false)
-                }
-                Button {
-                    objectName: "readerImagesAlways"
-                    // Offered for a proven sender alone (`images_sender`): an address anyone may write asks each time.
-                    visible: reader.reading !== null && reader.reading.images_sender === true
-                    flat: true
-                    font.pixelSize: 13
-                    text: reader.sioul.text("images-always-sender")
-                    onClicked: reader.loadImages(true)
-                }
+            Link {
+                objectName: "readerImagesLoad"
+                visible: imagesLine.offered
+                theme: reader.theme
+                height: imagesLine.lineHeight
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: 13
+                text: reader.sioul.textCounted("images-load", reader.remoteImages.length)
+                onActivated: reader.loadImages(false)
+            }
+            Link {
+                objectName: "readerImagesAlways"
+                // Offered for a proven sender alone (`images_sender`): an address anyone may write asks each time.
+                visible: imagesLine.offered && reader.reading !== null && reader.reading.images_sender === true
+                theme: reader.theme
+                height: imagesLine.lineHeight
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: 13
+                text: reader.sioul.text("images-always-sender")
+                onActivated: reader.loadImages(true)
             }
         }
 
