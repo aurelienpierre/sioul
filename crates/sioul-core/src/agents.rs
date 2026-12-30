@@ -160,7 +160,7 @@ pub fn type_of_setting(key: &str) -> Option<&'static str> {
     let id = match section {
         "account" | "accounts" | "accounts_off" | "mail" | "known_senders" | "blocked_senders" | "porch" | "filed_words" => "mail",
         "spam" => "spam",
-        "tasks" | "planning" | "routines" => "tasks",
+        "tasks" | "planning" | "routines" | "travel" => "tasks",
         "agenda" | "office_hours" | "time_off" | "vacations" => "agenda",
         "contacts" => "contacts",
         // The notes folder's place, written `case_store` in the file (`Config::notes_root`): what

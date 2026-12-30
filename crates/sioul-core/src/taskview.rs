@@ -1056,8 +1056,19 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let stamp = cx.offices.now.as_ref().map_or_else(|| Timestamp::now().as_second(), |z| z.timestamp().as_second());
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
     // A cooking tied to a meal waits for its meal's getting-ready time the same way (`Plan::cooking`).
-    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).or_else(|| cx.plan.cooking.get(&t.uid)).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
-    let free: Vec<&Task> = sooner.into_iter().chain(later).collect();
+    // An errand waits the same way for the hour today's layout gives it, or for another day when it
+    // gives none (`Plan::errand_hours`; docs/tasks.md, "Errands and places"): never one under way or
+    // not negotiable, nor those of the place the person is supposed to be at, which come first.
+    let soon = stamp + 15 * 60;
+    let stop = |t: &Task| cx.plan.items.get(&t.uid).map_or("", |p| p.stop.as_str());
+    let here = crate::itinerary::supposed_at(cx.tasks, stamp, stop);
+    let at_hand = |t: &Task| here.contains(stop(t)) && !cx.plan.later.contains(&t.uid);
+    let hours = cx.plan.errand_hours.as_ref().filter(|(date, _)| *date == cx.today).map(|(_, hours)| hours);
+    let errand_waits = |t: &Task| hours.is_some_and(|hours| cx.planned(&t.uid).is_some_and(|p| !p.errand.is_empty()) && hours.get(&t.uid).is_none_or(|at| *at > soon)) && t.status != Status::InProcess && !firm_today(t) && !at_hand(t);
+    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).or_else(|| cx.plan.cooking.get(&t.uid)).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).map_or_else(|| errand_waits(t), |at| at > soon));
+    let (first, sooner): (Vec<&Task>, Vec<&Task>) = if here.is_empty() { (Vec::new(), sooner) } else { sooner.into_iter().partition(|t| firm_today(t) || at_hand(t)) };
+    let (firm, there): (Vec<&Task>, Vec<&Task>) = first.into_iter().partition(|t| firm_today(t));
+    let free: Vec<&Task> = firm.into_iter().chain(there).chain(sooner).chain(later).collect();
     // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {
         let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(*t)).collect();
@@ -2426,6 +2437,38 @@ mod tests {
         // 10:00: open all day long, nothing said.
         let morning = now_at("2026-11-23T10:00[Europe/Paris]");
         assert!(morning.office_note.is_empty() && !morning.why.iter().any(|w| w.starts_with("Closes soon")), "{:?}", morning.why);
+    }
+
+    /// An errand waits for the hour today's layout gives it, behind what is for now; proposed a
+    /// quarter of an hour before, alone, under way, or where the person is supposed to be.
+    #[test]
+    fn an_errand_waits_for_its_hour() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let at = |when: &str| when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let first = |when: &str, tasks: &[Task], hour: Option<&str>| {
+            let today = "2026-11-23".parse().unwrap();
+            let settings = Settings { places: Some(crate::itinerary::Known { leg: 20, ..Default::default() }), ..Settings::default() };
+            let mut plan = plan(tasks, today, &settings, &BTreeMap::new(), &BTreeSet::new());
+            plan.errand_hours = Some((today, hour.map(|h| ("shop".to_string(), at(h).timestamp().as_second())).into_iter().collect()));
+            let offices = Offices { open: true, next: String::new(), now: Some(at(when)), cards: Default::default(), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() };
+            let cx = Context { filter: &filter, offices, tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new()).now.map(|card| card.uid).unwrap_or_default()
+        };
+        let shop = Task { location: "Exemple Market".into(), priority: 1, ..task("shop", "Buy bread") };
+        let desk = task("desk", "Sort the letters");
+        let both = [shop.clone(), desk.clone()];
+        let six = Some("2026-11-23T18:00");
+        assert_eq!(first("2026-11-23T16:30", &both, six), "desk");
+        assert_eq!(first("2026-11-23T17:50", &both, six), "shop");
+        assert_eq!(first("2026-11-23T16:30", &both, None), "desk", "today gives it no time");
+        assert_eq!(first("2026-11-23T16:30", &[shop.clone()], six), "shop", "nothing else is free");
+        let started = Task { status: Status::InProcess, ..shop.clone() };
+        assert_eq!(first("2026-11-23T16:30", &[started, desk.clone()], six), "shop");
+        // Another errand there ticked ten minutes ago: this one comes first, whatever its rank.
+        let ticked = Task { status: Status::Completed, completed: Some(at("2026-11-23T16:20").timestamp().as_second()), location: "exemple market".into(), ..task("milk", "Buy milk") };
+        assert_eq!(first("2026-11-23T16:30", &[Task { priority: 9, ..shop }, Task { priority: 1, ..desk }, ticked], six), "shop");
     }
 
     /// Conditions §3: Now offers a step in daylight and dry weather with until when they hold,

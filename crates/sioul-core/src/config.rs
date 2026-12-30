@@ -128,6 +128,10 @@ pub struct Config {
     /// Task lists, estimates and alarms: how Sioul presents and schedules your tasks.
     #[serde(default)]
     pub tasks: TaskSettings,
+    /// Getting to places Sioul compares and never locates (`[travel]`, docs/tasks.md, "Errands
+    /// and places"). An older Sioul ignores the table.
+    #[serde(default)]
+    pub travel: TravelSettings,
     /// What a day holds, as the plan learns it (`[planning]`, docs/capacity.md).
     #[serde(default)]
     pub planning: PlanningSettings,
@@ -1095,6 +1099,15 @@ pub struct DrySettings {
     /// The gusts must be under this, km/h (40 when unsaid).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub gusts: Option<u32>,
+}
+
+/// The time to get to a place (`itinerary`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct TravelSettings {
+    /// Minutes kept to go to an errand's place, and as many to come back, where the task says
+    /// none itself (20 when unsaid, 0 for none, 120 at most).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub unknown: Option<u32>,
 }
 
 /// A threshold as written by hand or by a later Sioul (review 20, R20-9.3): a

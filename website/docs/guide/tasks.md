@@ -177,6 +177,8 @@ The day spreads what it asks:
 - after a heavy step, a light one, or a quarter of an hour's break first;
 - two steps that weigh on the same thing (thinking, feelings, anxiety, the body) are kept apart when another step can come between.
 
+What you do elsewhere goes together by place: the steps of one shop follow each other, with the time to get there and back around them (twenty minutes each way, unless the task says its own), and never between two things that happen somewhere else. **Now** offers such a step when its time comes.
+
 It keeps two slots of **Time for you**, half an hour each:
 
 - one right after the day's heaviest step or appointment;

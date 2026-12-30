@@ -281,6 +281,9 @@ pub struct Settings {
     /// (`agendas::out_of_plan`, review R7): none of their tasks is laid or
     /// proposed; the Tasks page still lists them, each in its column.
     pub out_of_plan: BTreeSet<String>,
+    /// What places are compared by (`itinerary`, docs/tasks.md, "Errands and places"): errands
+    /// gathered by place, with the way there and back. None: nothing is an errand.
+    pub places: Option<crate::itinerary::Known>,
     /// Today's order as first planned, in a steady plan (`[planning] pace =
     /// "steady"`, `today::Today::kept`): these tasks first, in this order,
     /// after a task that must start today for its date to hold. Empty: an
@@ -370,6 +373,7 @@ impl Settings {
             records: BTreeMap::new(),
             appointments: None,
             out_of_plan: BTreeSet::new(),
+            places: None,
             kept: Vec::new(),
             later: BTreeSet::new(),
             now: None,
@@ -624,13 +628,23 @@ impl Settings {
         self.week_best(&followed, own) < need && self.week_best(&followed, Area::ALL) >= need
     }
 
+    /// Why `task` is an errand (`itinerary::errand_of`); None when it is none.
+    pub fn errand(&self, task: &Task) -> Option<crate::itinerary::Errand> {
+        self.places.as_ref().and_then(|known| crate::itinerary::errand_of(task, known))
+    }
+
+    /// Where `task` is done, as places are compared (`itinerary::spot_of`).
+    pub fn spot(&self, task: &Task) -> Option<crate::itinerary::Spot> {
+        self.places.as_ref().and_then(|known| crate::itinerary::spot_of(task, known))
+    }
+
     /// The minutes a step needs on one day at its place: its estimate (and
-    /// its margins) when it is done in one go (an hour or less, or with
-    /// margins), else a piece of `SHORTEST`.
+    /// its margins) when it is done in one go (an hour or less, with
+    /// margins, or an errand), else a piece of `SHORTEST`.
     pub fn place_need(&self, task: &Task) -> u32 {
         let estimate = if task.estimate > 0 { task.estimate } else { self.default_estimate };
         let minutes = estimate + task.margins.before + task.margins.after;
-        if minutes <= WHOLE || !task.margins.is_empty() { minutes } else { SHORTEST }
+        if minutes <= WHOLE || !task.margins.is_empty() || self.errand(task).is_some() { minutes } else { SHORTEST }
     }
 
     /// The longest run of a usual week (any week: Monday 1 January 2024, on
@@ -816,6 +830,9 @@ pub struct Inputs<'a> {
     /// by each program off the window's thread: what « Par temps sec » is
     /// laid by. None: nothing known, nothing held back.
     pub forecast: Option<crate::weather::Forecast>,
+    /// What words may call the person's own places (`itinerary::own_names`), read by each program
+    /// off the window's thread.
+    pub own_places: BTreeSet<String>,
 }
 
 /// The room for tasks: your hours, each kind for its own tasks, less the
@@ -825,7 +842,7 @@ pub struct Inputs<'a> {
 /// days off closed. What the record says of you (`capacity`) is each
 /// program's to add.
 pub fn settings_from(inputs: Inputs) -> Settings {
-    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments, forecast } = inputs;
+    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments, forecast, own_places } = inputs;
     // Meals move past the blocks as past any event, as the window moves them.
     let held = event_spans(read, 0);
     // A block is its task's time, never an event of its own (docs/tasks.md, "Pinned to a time").
@@ -852,6 +869,10 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     settings.appointments = appointments;
     // The lists you keep out of your plan (review R7): your word, whatever your hours.
     settings.out_of_plan = crate::agendas::out_of_plan(config);
+    // Places compared, never located: the words of the open tasks and of the events that point at none.
+    let words = tasks.iter().filter(|t| t.status.is_open() && t.place.is_empty()).map(|t| t.location.as_str());
+    let words = words.chain(events.iter().filter(|e| e.place.as_ref().is_none_or(crate::location::Place::is_empty)).map(|e| e.location.as_str()));
+    settings.places = Some(crate::itinerary::Known::of(own_places, config.travel.unknown, words));
     // The sky of « De jour » and « Par temps sec »: the home's point, the weather's place
     // (a task done elsewhere has no forecast of its own).
     settings.sky = crate::conditions::Sky { forecast, point: home_point(config), limits: config.tasks.dry_limits(), now: now.timestamp().as_second() };
@@ -1002,6 +1023,13 @@ pub struct Planned {
     /// (done, optional, others', a bigger task, whose steps say it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why_not_today: Option<WhyNot>,
+    /// Done elsewhere (`itinerary::Errand::id`): "card", "out" or "words"; "" for none.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub errand: &'static str,
+    /// An errand's place, as places are compared (`itinerary::Spot::key`): one stop holds those of
+    /// one key; "" for a place equal to no other.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub stop: String,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -1071,6 +1099,11 @@ pub struct Plan {
     pub later_from: BTreeMap<String, i64>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub later_after: BTreeMap<String, String>,
+    /// The hour today's layout gives each errand, its way there included, and the day it was laid
+    /// for (`dayview::errand_hours`): Now waits for it. None where no layout is at hand, or there
+    /// is no errand to wait for. Set by who lays the day, after the plan.
+    #[serde(skip)]
+    pub errand_hours: Option<(Date, BTreeMap<String, i64>)>,
 }
 
 /// The time budget until a date asked (Shovel's "cushion"): what must be done
@@ -1477,6 +1510,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
 
     // Minutes left, and the day each can start from: as you estimated (shown,
     // the focus timer's), and as the plan lays it (its corrected length).
+    // Done elsewhere (docs/tasks.md, "Errands and places"), and where: errands of one place are one
+    // stop, with the way there and back; one put back for later is gathered with none.
+    let errand: Vec<Option<crate::itinerary::Errand>> = tasks.iter().map(|t| settings.errand(t)).collect();
+    let stop: Vec<String> = (0..n).map(|i| errand[i].and_then(|_| settings.spot(tasks[i])).map(|s| s.key().to_string()).unwrap_or_default()).collect();
+    let gathered = |i: usize| if settings.later.contains(&tasks[i].uid) { String::new() } else { stop[i].clone() };
     let minutes_left = |i: usize, corrected: bool| -> u32 {
         if open_steps[i] > 0 {
             return 0;
@@ -1493,6 +1531,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let today_s = tasks[i].estimate_for(today);
         let own = if today_s > 0 {
             today_s
+        } else if step && errand[i].is_some() {
+            // Going somewhere is never five minutes: the least a step takes in a day.
+            SHORTEST
         } else if step {
             STEP_MINUTES
         } else {
@@ -1716,6 +1757,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Of the day: asked for today (up its chain), starting today, or it must start today.
     let day_owns = |i: usize| must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()) == Some(today);
     let ready = crate::today::put_back_in(&ready, |&i| later(i), |&i| day_owns(i));
+    // The errands of one place one after the other, at the first of them.
+    let ready = crate::itinerary::gather(ready, |&i| gathered(i), |_, _| false);
     // Streams: tasks tied by waiting or by being steps of one bigger task (union-find).
     let mut root: Vec<usize> = (0..n).collect();
     fn find(root: &mut [usize], mut i: usize) -> usize {
@@ -1792,9 +1835,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // A step given a time today by a drag before blocks (`Task::at`, read still): today, whatever the room.
     let pinned: Vec<bool> = tasks.iter().enumerate().map(|(i, t)| pins[i].is_none() && t.at_on(today, &plan_zone).is_some()).collect();
     // Runs: short steps of one bigger task one after the other in the order
-    // (shorter than `SHORTEST`, without margins, not pinned to a time), laid
+    // (shorter than `SHORTEST`, without margins, not pinned to a time, not an errand), laid
     // back to back at their own length; `joins`: the next one of its run follows it.
-    let short = |i: usize| open[i] && graph.parent[i].is_some() && open_steps[i] == 0 && laid[i] < SHORTEST && tasks[i].margins.is_empty() && pins[i].is_none() && !pinned[i] && !optional[i];
+    let short = |i: usize| open[i] && graph.parent[i].is_some() && open_steps[i] == 0 && laid[i] < SHORTEST && tasks[i].margins.is_empty() && pins[i].is_none() && !pinned[i] && !optional[i] && errand[i].is_none();
     let mut joins: Vec<Option<usize>> = vec![None; n];
     let mut in_run = vec![false; n];
     for pair in order.windows(2) {
@@ -1902,6 +1945,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let mut heavy_used: BTreeMap<Date, u32> = BTreeMap::new();
         // Today's minutes for light steps only, taken by them first.
         let mut light_used: u32 = 0;
+        // The places each day goes to already: the way there and back is counted once.
+        let mut gone_to: BTreeSet<(Date, &str)> = BTreeSet::new();
         // What the tasks laid each day weigh (`capacity::Load`).
         let mut loaded: BTreeMap<Date, Load> = BTreeMap::new();
         // The minutes laid each day, summed and squared: what its free time grows with.
@@ -2142,7 +2187,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 out.why[i] = Some(WhyNot::Waits);
             }
             let (mut day, mut minutes) = (earliest, minutes_all);
-            let margins = !tasks[i].margins.is_empty();
+            // Never cut, nor is an errand: going there twice is not the same step.
+            let margins = !tasks[i].margins.is_empty() || errand[i].is_some();
             // A turn that can be skipped gives way on its own day or not at all; never the next step.
             let skips = tight_group(i) == 2;
             // A long version tries its own day whole, then its short one there, before moving.
@@ -2158,6 +2204,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let whole = (minutes <= WHOLE || margins || skips || shortens) && minutes <= biggest;
             // With margins and longer than any day's room: a day of its own.
             let alone = margins && minutes > biggest;
+            // The way there and back beside its own minutes (`itinerary::legs`), as far as any day's room goes.
+            let way = settings.places.as_ref().filter(|_| errand[i].is_some()).map_or(0, |known| {
+                let (there, back) = crate::itinerary::legs(tasks[i].margins, tasks[i].margins, known);
+                (there + back).min(biggest.saturating_sub(minutes))
+            });
             let per_hour = rates[i].per_hour();
             // Its place's minutes are tested until `minutes_until`; when no day of the window held
             // it, it starts again from its first day with the weekday's test alone (review 21,
@@ -2213,7 +2264,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     // The next step of its run follows it at once: no pause between them.
                     let after = if joins[i].is_some() { 0 } else { settings.pause };
                     let pause = if first { 0 } else { after };
-                    let open_here: u32 = kinds.iter().map(|&k| free_in(k, taken)).sum::<u32>().saturating_sub(pause);
+                    let way = if !stop[i].is_empty() && gone_to.contains(&(day, stop[i].as_str())) { 0 } else { way };
+                    let open_here: u32 = kinds.iter().map(|&k| free_in(k, taken)).sum::<u32>().saturating_sub(pause + way);
                     // No more than its place and its sky leave of the day.
                     let open_here = at_place.filter(|_| !alone).map_or(open_here, |m| open_here.min(m));
                     // What its hours still have, before what is kept free in them.
@@ -2231,7 +2283,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     if let Some((spread, effect)) = spread_on(day) {
                         let total = room_for_tasks(day);
                         let cap = crate::capacity::SLACK_SHARE * total as f32;
-                        let day_left = total.saturating_sub(taken.iter().sum::<u32>()).saturating_sub(pause).saturating_sub(gain_kept(day)) as f32;
+                        let day_left = total.saturating_sub(taken.iter().sum::<u32>()).saturating_sub(pause + way).saturating_sub(gain_kept(day)) as f32;
                         let (sum, squares) = sums.get(&day).copied().unwrap_or((0.0, 0.0));
                         let fits = |p: u32| p as f32 + crate::capacity::slack_estimate(sum + p as f32, squares + (p as f32).powi(2), spread, effect).min(cap) <= day_left + 1e-3;
                         let upper = free.min(minutes);
@@ -2298,7 +2350,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                         out.eased.insert(day);
                     }
                     if day == today {
-                        let all: u32 = kinds.iter().map(|&k| room.0[k].1 * percent / 100).sum();
+                        let all = kinds.iter().map(|&k| room.0[k].1 * percent / 100).sum::<u32>().saturating_sub(way);
                         out.why[i] = Some(if held_by_hours && part == 0 {
                             WhyNot::DayHeavy
                         } else if all < need {
@@ -2310,7 +2362,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                         });
                     }
                     if part > 0 && (part >= minutes.min(SHORTEST) || alone) {
-                        let mut owed = part + after;
+                        if !stop[i].is_empty() {
+                            gone_to.insert((day, stop[i].as_str()));
+                        }
+                        let mut owed = part + after + way;
                         for &k in &kinds {
                             let take = free_in(k, taken).min(owed);
                             taken[k] += take;
@@ -2408,6 +2463,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     if let Some(steps) = placed_days.get_mut(&today) {
         steps.sort_by_key(|&(i, _)| later(i));
     }
+    // Each day's errands of one place one after the other, none before what it waits for.
+    for steps in placed_days.values_mut() {
+        *steps = crate::itinerary::gather(std::mem::take(steps), |&(i, _)| gathered(i), |&(i, _), &(p, _)| waits_for[i].contains(&p));
+    }
 
     let depth = |i: usize| graph.ancestors(i).len();
     let mut items = BTreeMap::new();
@@ -2459,6 +2518,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 budget_waived: budget_waived[i],
                 dated_by: dated[i].filter(|at| dated_laid[i] && *at < i64::MAX),
                 why_not_today,
+                errand: errand[i].map_or("", crate::itinerary::Errand::id),
+                stop: stop[i].clone(),
             },
         );
     }
@@ -2479,6 +2540,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         later: settings.later.iter().filter(|uid| index.contains_key(uid.as_str())).cloned().collect(),
         later_from: settings.later_from.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, at)| (u.clone(), *at)).collect(),
         later_after: settings.later_after.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, w)| (u.clone(), w.clone())).collect(),
+        errand_hours: None,
     }
 }
 
@@ -3123,6 +3185,30 @@ mod tests {
         let tasks = vec![task("doctor", 0), task("other", 0), step_of("a", 1), other];
         let planned = plan(&tasks, today(), &Settings::flat([480; 7]), &BTreeMap::new(), &BTreeSet::new());
         assert!(!planned.items["a"].run_next && !planned.items["x"].run_next);
+    }
+
+    /// An errand (`itinerary`): out of its siblings' run, a quarter of an hour at least, its way there
+    /// and back in the day's room, once for a place, never beside a typed side.
+    #[test]
+    fn an_errand_takes_its_way_in_the_day_s_room() {
+        let with = |minutes: u32, leg: u32| Settings { places: Some(crate::itinerary::Known { leg, ..Default::default() }), ..Settings::flat([minutes; 7]) };
+        let at = |uid: &str, minutes: u32, place: &str| Task { location: place.into(), ..task(uid, minutes) };
+        let made = |tasks: &[Task], settings: &Settings| plan(tasks, today(), settings, &BTreeMap::new(), &BTreeSet::new());
+        let on_today = |tasks: &[Task], settings: &Settings| made(tasks, settings).days.get(&today()).map_or(0, Vec::len);
+        // Written as a step between two at home.
+        let tasks = [task("doctor", 0), step_of("a", 1), Task { location: "Exemple Market".into(), ..step_of("b", 2) }, step_of("c", 3)];
+        let planned = made(&tasks, &with(480, 20));
+        assert_eq!((planned.items["b"].errand, planned.items["b"].in_run, planned.items["b"].left), ("words", false, SHORTEST));
+        assert_eq!((planned.items["a"].errand, planned.items["a"].run_next), ("", false));
+        // Two at one place take one way there and back; at two places, two.
+        let one = [at("a", 15, "Exemple Market"), at("b", 15, "exemple market")];
+        let two = [at("a", 15, "Exemple Market"), at("b", 15, "Exemple Bank")];
+        assert_eq!(made(&one, &with(480, 20)).items["a"].stop, made(&one, &with(480, 20)).items["b"].stop);
+        assert_eq!((on_today(&one, &with(70, 20)), on_today(&one, &with(69, 20))), (2, 1));
+        assert_eq!((on_today(&two, &with(70, 20)), on_today(&two, &with(110, 20)), on_today(&two, &with(30, 0))), (1, 2, 2));
+        // Ten minutes typed to get there are in its own minutes: twenty more to come back, and no other.
+        let typed = Task { margins: crate::demands::Margins { before: 10, after: 0 }, priority: 1, ..at("a", 15, "Exemple Market") };
+        assert_eq!(on_today(&[typed, task("desk", 15)], &with(60, 20)), 2);
     }
 
     /// An hour on a date asked: "done by" then, so an hour that leaves no room that morning

@@ -647,6 +647,8 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("tasks.dry.rain_mm", json!(1)),
         ("tasks.dry.min_temperature", json!(5)),
         ("tasks.dry.gusts", json!(30)),
+        // The way to an errand's place, where the task says none.
+        ("travel.unknown", json!(0)),
     ];
     for (key, value) in &written {
         let answer = set(json!({ "key": key, "value": value })).unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -690,6 +692,7 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("reading.family", json!("a\nb"), "on one line"),
         ("tasks.dry.rain_chance", json!(150), "a whole number from 0 to 100"),
         ("tasks.dry.gusts", json!(300), "a whole number from 0 to 200"),
+        ("travel.unknown", json!(121), "a whole number from 0 to 120"),
         ("tasks.dry.min_temperature", json!(-40), "a whole number from -30 to 40"),
     ] {
         let refused = set(json!({ "key": key, "value": value })).err().expect("refused");

@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Errands and places (docs/tasks.md, "Errands and places"): what a step done
+//! elsewhere is, which steps share a place, and where a stop may stand in a
+//! day. Places are compared, never located: no map, no distance, nothing
+//! sent; one number, the flat leg (`[travel] unknown`). Pure functions, read
+//! by the plan (`plan`), the day's layout (`dayview`), Now (`taskview`) and
+//! the agents.
+
+use crate::demands::Margins;
+use crate::location::Place;
+use crate::tasks::Task;
+use std::collections::BTreeSet;
+
+/// The flat leg, minutes, when `[travel] unknown` says nothing.
+pub const FLAT_LEG: u32 = 20;
+/// The longest flat leg taken, minutes.
+pub const LONGEST_LEG: u32 = 120;
+/// For so long after a step of a stop was ticked, the person is supposed to be there still, seconds.
+pub const STILL_THERE: i64 = 15 * 60;
+
+/// What Sioul knows before it compares places, made once per plan (`plan::settings_from`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Known {
+    /// The person's own places, as words may name them (`own_names`), folded (`communes::key`).
+    pub own: BTreeSet<String>,
+    /// The words met that are only a town's name, folded: elsewhere, equal to nothing.
+    pub towns: BTreeSet<String>,
+    /// The flat leg, minutes; 0 keeps none.
+    pub leg: u32,
+}
+
+/// Where a step or an event happens, as places are compared.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Spot {
+    /// One of the person's own places.
+    Base,
+    /// Elsewhere, at this key.
+    At(String),
+    /// Elsewhere, nobody can say where: equal to nothing, itself included.
+    Somewhere,
+}
+
+impl Spot {
+    /// Whether both are one place elsewhere.
+    pub fn same(&self, other: &Spot) -> bool {
+        matches!((self, other), (Spot::At(a), Spot::At(b)) if a == b)
+    }
+
+    /// Its key as text; "" for a place that has none.
+    pub fn key(&self) -> &str {
+        match self {
+            Spot::At(key) => key,
+            Spot::Base | Spot::Somewhere => "",
+        }
+    }
+}
+
+/// Why a step is an errand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Errand {
+    /// Its place is a card's address.
+    Card,
+    /// It is of the type « Going out ».
+    Out,
+    /// Its place is words that name none of the person's own places.
+    Words,
+}
+
+impl Errand {
+    /// Its word, as agents read it.
+    pub fn id(self) -> &'static str {
+        match self {
+            Errand::Card => "card",
+            Errand::Out => "out",
+            Errand::Words => "words",
+        }
+    }
+}
+
+/// What words may call the person's own places (`persons::Persons::me`): each
+/// one's label as stored and as `tr` says it, its name, its address on one
+/// line, with its name and without. An address that is a town alone names no
+/// place: a dinner in that town is not at home.
+pub fn own_names(me: &crate::persons::Person, tr: &crate::i18n::Translator) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut keep = |words: &str| {
+        let key = crate::communes::key(words);
+        if !key.is_empty() {
+            out.insert(key);
+        }
+    };
+    for label in crate::location::LABELS {
+        keep(label);
+        keep(&tr.text(&format!("person-label-place-{label}"), None));
+    }
+    for place in me.places_in_order() {
+        keep(&place.label);
+        keep(&place.name);
+        let address = place.address();
+        if !address.lines.is_empty() {
+            keep(&place.one_line());
+            keep(&address.text(&place.country, "en").lines().collect::<Vec<_>>().join(", "));
+        }
+    }
+    out
+}
+
+/// The words a town's name may be, folded, its postal code aside; None for words that name no town
+/// alone (a number that is no postal code, too many words).
+fn town_words(words: &str) -> Option<String> {
+    let key = crate::communes::key(words);
+    let postcode = |w: &&str| w.len() == 5 && w.chars().all(|c| c.is_ascii_digit());
+    let rest: Vec<&str> = key.split_whitespace().filter(|w| !postcode(w)).collect();
+    (!rest.is_empty() && rest.len() <= 8 && !rest.iter().any(|w| w.chars().any(|c| c.is_ascii_digit()))).then(|| rest.join(" "))
+}
+
+/// Words that name a place, not a link to a call.
+fn names_a_place(words: &str) -> bool {
+    !words.contains("://") && !crate::communes::key(words).is_empty()
+}
+
+impl Known {
+    /// What is known for these words of places (tasks' and events' without a pointer): the towns
+    /// among them, from the shipped table, unpacked only when some words may be a town's name.
+    pub fn of<'a>(own: BTreeSet<String>, leg: Option<u32>, words: impl IntoIterator<Item = &'a str>) -> Known {
+        let leg = leg.unwrap_or(FLAT_LEG).min(LONGEST_LEG);
+        let wanted: BTreeSet<(String, String)> = words.into_iter().filter(|w| names_a_place(w)).filter_map(|w| Some((town_words(w)?, crate::communes::key(w)))).filter(|(_, key)| !own.contains(key)).collect();
+        if wanted.is_empty() {
+            return Known { own, towns: BTreeSet::new(), leg };
+        }
+        let names: BTreeSet<&str> = wanted.iter().map(|(name, _)| name.as_str()).collect();
+        let found: BTreeSet<String> = crate::communes::all().iter().map(|c| crate::communes::key(&c.name)).filter(|name| names.contains(name.as_str())).collect();
+        let towns = wanted.iter().filter(|(name, _)| found.contains(name)).map(|(_, key)| key.clone()).collect();
+        Known { own, towns, leg }
+    }
+}
+
+/// Where a pointer and words say something is; None when they say nothing.
+pub fn key_of(place: &Place, words: &str, known: &Known) -> Option<Spot> {
+    let key = crate::communes::key(words);
+    if !place.mine.is_empty() || (!key.is_empty() && known.own.contains(&key)) {
+        return Some(Spot::Base);
+    }
+    if !place.contact.trim().is_empty() {
+        let card = place.card_key().unwrap_or_else(|| place.contact.trim().to_string());
+        return Some(Spot::At(format!("card:{card}:{}", crate::communes::key(&place.address))));
+    }
+    if !names_a_place(words) {
+        return None;
+    }
+    Some(if known.towns.contains(&key) { Spot::Somewhere } else { Spot::At(format!("words:{key}")) })
+}
+
+/// Why `task` is done elsewhere, by its own fields alone (never its bigger task's); None when it is
+/// not: a call (its place is whom it calls), one of the person's places, no place and another type.
+pub fn errand_of(task: &Task, known: &Known) -> Option<Errand> {
+    if task.kind == "call" {
+        return None;
+    }
+    match key_of(&task.place, &task.location, known) {
+        Some(Spot::Base) => None,
+        Some(_) if !task.place.contact.trim().is_empty() => Some(Errand::Card),
+        _ if task.kind == "out" => Some(Errand::Out),
+        Some(_) => Some(Errand::Words),
+        None => None,
+    }
+}
+
+/// Where a step is done: `key_of`, never for a call; going out with no place is somewhere.
+pub fn spot_of(task: &Task, known: &Known) -> Option<Spot> {
+    if task.kind == "call" {
+        return None;
+    }
+    key_of(&task.place, &task.location, known).or_else(|| (task.kind == "out").then_some(Spot::Somewhere))
+}
+
+/// The places where the person is supposed to be at `now` (Unix seconds): those of an errand under
+/// way, or ticked less than `STILL_THERE` ago. `stop`: an errand's place (`plan::Planned::stop`),
+/// "" for none.
+pub fn supposed_at<'a>(tasks: &[Task], now: i64, stop: impl Fn(&Task) -> &'a str) -> BTreeSet<&'a str> {
+    use crate::tasks::Status;
+    let there = |t: &&Task| match t.status {
+        Status::InProcess => true,
+        Status::Completed => t.completed.is_some_and(|at| at <= now && now - at < STILL_THERE),
+        _ => false,
+    };
+    tasks.iter().filter(there).map(stop).filter(|key| !key.is_empty()).collect()
+}
+
+/// Each errand after the last one of its key already in the list, everything else in its place;
+/// `key`: "" for what is not gathered; `waits(a, b)`: a waits for b. A step is never moved before
+/// one it waits for: it stays where it was.
+pub fn gather<T>(list: Vec<T>, key: impl Fn(&T) -> String, waits: impl Fn(&T, &T) -> bool) -> Vec<T> {
+    let mut out: Vec<(String, T)> = Vec::with_capacity(list.len());
+    for item in list {
+        let own = key(&item);
+        let after = if own.is_empty() { None } else { out.iter().rposition(|(k, _)| *k == own) };
+        match after {
+            Some(at) if !out[at + 1..].iter().any(|(_, crossed)| waits(&item, crossed)) => out.insert(at + 1, (own, item)),
+            _ => out.push((own, item)),
+        }
+    }
+    out.into_iter().map(|(_, item)| item).collect()
+}
+
+/// The minutes to add before a stop's first step and after its last: the flat leg, or none on a
+/// side whose time is typed (`Task::margins`), which the step's own minutes hold already.
+pub fn legs(first: Margins, last: Margins, known: &Known) -> (u32, u32) {
+    (if first.before > 0 { 0 } else { known.leg }, if last.after > 0 { 0 } else { known.leg })
+}
+
+/// A thing of a day that has a place: when, where, and whether it keeps a way (a journey, a typed
+/// margin, a leg) before and after it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub start: i64,
+    pub end: i64,
+    pub spot: Spot,
+    pub before: bool,
+    pub after: bool,
+}
+
+/// Whether a stop at `spot`, from `start` to `end`, would stand between two other places: the
+/// nearest thing with a place on each side is elsewhere, at another key, and keeps no way on the
+/// side that faces the stop. Nothing on a side, or one of the person's places: the base.
+pub fn between_others(held: &[Held], start: i64, end: i64, spot: &Spot) -> bool {
+    let other = |h: &Held, way: bool| !way && h.spot != Spot::Base && !h.spot.same(spot);
+    let before = held.iter().filter(|h| h.end <= start).max_by_key(|h| h.end);
+    let after = held.iter().filter(|h| h.start >= end).min_by_key(|h| h.start);
+    before.is_some_and(|h| other(h, h.after)) && after.is_some_and(|h| other(h, h.before))
+}
+
+/// The stretches both lists hold, their bounds included.
+pub fn both(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut out: Vec<(i64, i64)> = a.iter().flat_map(|&(from, to)| b.iter().map(move |&(f, t)| (from.max(f), to.min(t)))).filter(|(from, to)| from <= to).collect();
+    out.sort_unstable();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn known(own: &[&str], towns: &[&str]) -> Known {
+        Known { own: own.iter().map(|w| crate::communes::key(w)).collect(), towns: towns.iter().map(|w| crate::communes::key(w)).collect(), leg: FLAT_LEG }
+    }
+
+    fn at_card(uid: &str) -> Place {
+        Place { contact: uid.into(), ..Place::default() }
+    }
+
+    /// Rule 1: a card's address, the type « Going out », words that name none of the person's
+    /// places; never a call, one of their places by pointer or by words, nor a step with no place.
+    #[test]
+    fn what_an_errand_is() {
+        let known = known(&["home", "Maison", "3 rue des Essais, 99999 Exempleville"], &[]);
+        let of = |task: Task| errand_of(&task, &known);
+        assert_eq!(of(Task { place: at_card("sioul:contact/shop"), location: "2 rue du Test".into(), ..Task::default() }), Some(Errand::Card));
+        assert_eq!(of(Task { kind: "out".into(), ..Task::default() }), Some(Errand::Out));
+        assert_eq!(of(Task { location: "Exemple Market".into(), ..Task::default() }), Some(Errand::Words));
+        assert_eq!(of(Task { kind: "call".into(), place: at_card("sioul:contact/shop"), ..Task::default() }), None);
+        assert_eq!(of(Task { kind: "out".into(), place: Place { mine: vec!["home".into()], ..Place::default() }, ..Task::default() }), None);
+        assert_eq!(of(Task { location: "maison".into(), ..Task::default() }), None);
+        assert_eq!(of(Task { location: "3, Rue des Essais 99999 EXEMPLEVILLE".into(), ..Task::default() }), None);
+        assert_eq!(of(Task { kind: "make".into(), ..Task::default() }), None);
+        assert_eq!(of(Task { location: "https://visio.example.org/r/a".into(), ..Task::default() }), None, "a link is no place");
+    }
+
+    /// Rule 2: the same words folded are one place; a card by either form of its pointer is one;
+    /// a town's name alone is elsewhere and equal to nothing.
+    #[test]
+    fn places_are_one_or_not() {
+        let known = known(&[], &["Exempleville"]);
+        let words = |w: &str| key_of(&Place::default(), w, &known).unwrap();
+        assert!(words("Exemple Market").same(&words("  exemple-MARKET ")));
+        assert!(!words("Exemple Market").same(&words("Another market")));
+        assert_eq!(words("Exempleville"), Spot::Somewhere);
+        assert!(!words("Exempleville").same(&words("Exempleville")));
+        let card = |c: &str| key_of(&at_card(c), "", &known).unwrap();
+        assert!(card("sioul:contact/shop").same(&card("urn:uuid:shop")), "{:?} {:?}", card("sioul:contact/shop"), card("urn:uuid:shop"));
+        assert_eq!(key_of(&Place::default(), " ", &known), None);
+    }
+
+    /// The shipped table says which words are a town's name alone, with its postal code or not.
+    #[test]
+    fn a_town_is_found_among_the_words() {
+        let known = Known::of(BTreeSet::new(), Some(500), ["Grenoble", "38000 Grenoble", "Exemple Market, Grenoble", "12 rue des Essais"]);
+        assert_eq!(known.towns, [crate::communes::key("Grenoble"), crate::communes::key("38000 Grenoble")].into());
+        assert_eq!(known.leg, LONGEST_LEG);
+        let own = Known::of(["grenoble".to_string()].into(), None, ["Grenoble"]);
+        assert!(own.towns.is_empty() && own.leg == FLAT_LEG);
+    }
+
+    /// Rule 3: each errand joins the first of its key, the rest keeps its order; none moves before
+    /// what it waits for.
+    #[test]
+    fn errands_of_one_place_are_gathered() {
+        let key = |s: &&str| s.split_once(':').map(|(k, _)| k.to_string()).unwrap_or_default();
+        let list = vec!["m:one", "home", "p:post", "m:two", "desk", "p:parcel", "m:three"];
+        assert_eq!(gather(list.clone(), key, |_, _| false), ["m:one", "m:two", "m:three", "home", "p:post", "p:parcel", "desk"]);
+        let held = gather(list, key, |a, b| *a == "m:two" && *b == "home");
+        assert_eq!(held, ["m:one", "home", "p:post", "p:parcel", "m:two", "m:three", "desk"]);
+    }
+
+    /// Rule 5: between two other places, whatever the room; never beside the base, a way kept on
+    /// the facing side, or the same place.
+    #[test]
+    fn a_stop_between_two_other_places() {
+        let spot = |s: &str| Spot::At(s.into());
+        let held = |start: i64, end: i64, spot: Spot, before: bool, after: bool| Held { start, end, spot, before, after };
+        let day = [held(0, 10, spot("a"), false, false), held(100, 110, Spot::Somewhere, false, false)];
+        assert!(between_others(&day, 20, 30, &spot("b")));
+        assert!(!between_others(&day, 20, 30, &spot("a")), "the same place on a side");
+        assert!(!between_others(&day, 120, 130, &spot("b")), "nothing after: the base");
+        assert!(!between_others(&[held(0, 10, spot("a"), false, true), day[1].clone()], 20, 30, &spot("b")), "a way back is kept");
+        assert!(!between_others(&[day[0].clone(), held(100, 110, spot("c"), true, false)], 20, 30, &spot("b")), "a way there is kept");
+        assert!(!between_others(&[day[0].clone(), held(50, 60, Spot::Base, false, false), day[1].clone()], 20, 30, &spot("b")), "home comes next");
+    }
+
+    /// Rule 4: typed time wins on its side.
+    #[test]
+    fn a_typed_side_has_no_flat_leg() {
+        let known = known(&[], &[]);
+        assert_eq!(legs(Margins::default(), Margins::default(), &known), (20, 20));
+        assert_eq!(legs(Margins { before: 10, after: 0 }, Margins { before: 10, after: 0 }, &known), (0, 20));
+        assert_eq!(both(&[(0, 10), (20, 30)], &[(5, 25)]), [(5, 10), (20, 25)]);
+    }
+}

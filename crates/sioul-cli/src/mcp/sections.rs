@@ -88,6 +88,8 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("tasks.dry.rain_mm", Takes::Whole(0, 50)),
     ("tasks.dry.min_temperature", Takes::Whole(-30, 40)),
     ("tasks.dry.gusts", Takes::Whole(0, 200)),
+    // The way to an errand's place, where the task says none (docs/tasks.md, "Errands and places").
+    ("travel.unknown", Takes::Whole(0, 120)),
     ("planning.window_days", Takes::Whole(14, 90)),
     ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
     // « La journée » (bullet journal 15o): its pages' folder, one line, and what Enter does.

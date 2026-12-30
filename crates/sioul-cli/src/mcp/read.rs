@@ -700,6 +700,15 @@ impl Desk {
         Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings }
     }
 
+    /// The plan told the hours today's layout gives its errands: Now waits for them, as the window's.
+    fn wait_for_errands(&mut self) {
+        let now = sioul_core::zone::now();
+        let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+        let next = now.date().tomorrow().ok().and_then(|d| d.to_zoned(now.time_zone().clone()).ok()).map_or(midnight + 86_400, |z| z.timestamp().as_second());
+        let events: Vec<agenda::Occurrence> = self.read.iter().filter(|o| o.end > midnight && o.start < next).cloned().collect();
+        sioul_core::dayview::give_errand_hours(&mut self.plan, &now, || events, &self.loaded.tasks, &self.settings);
+    }
+
     /// Whether a task reaches the agent.
     pub fn allows(&self, uid: &str) -> bool {
         self.consent.allows(&links::task_uri(uid))
@@ -953,7 +962,10 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     if sioul_core::tasks::lists().is_empty() {
         return Ok(Answer { text: s.tr.text("task-no-list-yet", None), data: Value::Null });
     }
-    let desk = Desk::read(s);
+    let mut desk = Desk::read(s);
+    if wanted == "now" {
+        desk.wait_for_errands();
+    }
     Ok(match wanted.as_str() {
         "now" => tasks_now(s, &desk),
         "today" => tasks_today(s, &desk),
@@ -1165,6 +1177,8 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     // put back, done; the plan's own marks beside (`budget_waived`, `tight`).
     let laid = sioul_core::dayview::lay_on(now.date(), &now, &occurrences, &desk.plan, &desk.loaded.tasks, &desk.settings, sioul_core::dayview::Drawn::ADMIN);
     // And what was asked before today and is still open, as « D'avant » on the day's page (`days::from_before`).
+    // The stops, numbered from 1 in the rows' order: a place's own key names a card, and stays here.
+    let mut stops: Vec<&str> = Vec::new();
     let of_the_day: Vec<Value> = sioul_core::days::of_the_day(now.date(), &zone, Some(&laid), &desk.loaded.tasks, &desk.today.later)
         .into_iter()
         .chain(sioul_core::days::from_before(now.date(), Some(&laid), &desk.loaded.tasks, &desk.today.later, &desk.today.aside, &desk.settings.out_of_plan))
@@ -1172,6 +1186,10 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
         .map(|of| {
             let title = desk.loaded.tasks.iter().find(|t| t.uid == of.uid).map(|t| t.title.clone()).unwrap_or_default();
             let planned = desk.plan.items.get(&of.uid);
+            let key = planned.map_or("", |p| p.stop.as_str());
+            if !key.is_empty() && !stops.contains(&key) {
+                stops.push(key);
+            }
             json!({
                 "uid": of.uid, "title": title,
                 "at": if of.at > 0 { instant(of.at) } else { String::new() },
@@ -1180,6 +1198,8 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                 "dated_today": of.dated_today, "fits": of.fits, "minutes": of.minutes, "put_back": of.put_back, "done": of.done,
                 "asked_before": of.asked_before.map(|d| d.to_string()).unwrap_or_default(),
                 "budget_waived": planned.is_some_and(|p| p.budget_waived), "tight": planned.is_some_and(|p| p.tight),
+                // Done elsewhere, and with which others (docs/tasks.md, "Errands and places").
+                "errand_by": planned.map_or("", |p| p.errand), "stop": stops.iter().position(|s| *s == key).map_or(0, |k| k + 1),
                 // Why the day gives it no time: the plan's reason; laid today by the plan, the day's gaps
                 // are too short for it; "" too for one the plan never lays (optional, a bigger task).
                 "why": if of.fits || of.done { "" } else { planned.map_or("", |p| p.why_not_today.map_or(if p.open_steps == 0 && p.start == Some(now.date()) { "too-short" } else { "" }, sioul_core::plan::WhyNot::id)) },
@@ -1192,6 +1212,11 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
 /// Why the plan gives a task no time today, as agents read it (`plan::WhyNot::id`); None when it does.
 pub(super) fn why_not_today(desk: &Desk, uid: &str) -> Option<&'static str> {
     desk.plan.items.get(uid)?.why_not_today.map(sioul_core::plan::WhyNot::id)
+}
+
+/// Why a task is an errand, as agents read it (`itinerary::Errand::id`); "" when it is none.
+pub(super) fn errand_by(desk: &Desk, uid: &str) -> &'static str {
+    desk.plan.items.get(uid).map_or("", |p| p.errand)
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {

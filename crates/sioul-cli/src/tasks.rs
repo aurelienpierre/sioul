@@ -283,6 +283,7 @@ pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_cor
         appointments: None,
         // The forecast the window keeps: « Par temps sec » laid as the window lays it.
         forecast: sioul_core::weather::read_kept(&sioul_core::weather::cache_in(&sioul_core::config::state_dir())),
+        own_places: sioul_core::itinerary::own_names(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), &s.tr),
     });
     (settings, reach, read)
 }
@@ -403,7 +404,11 @@ fn print_card(card: &CardView, indent: usize) {
 }
 
 fn now(s: &Session) -> Result<(), String> {
-    let desk = Desk::read(s);
+    let mut desk = Desk::read(s);
+    // An errand waits for the hour today's layout gives it, as in the window.
+    let at = sioul_core::zone::now();
+    let midnight = at.date().to_zoned(at.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+    sioul_core::dayview::give_errand_hours(&mut desk.plan, &at, || sioul_core::agenda::occurrences(midnight, midnight + 86_400), &desk.loaded.tasks, &desk.settings);
     let cx = desk.context(s);
     let mut view = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
     // The morning's reading speaks in words, in the weather's own line, as the window says it.

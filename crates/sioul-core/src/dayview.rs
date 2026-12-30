@@ -17,11 +17,14 @@
 //! two steps weighing on the same cost apart when another can come between
 //! (criteria 29–30). A step given a time by hand keeps it. Two slots of time
 //! for you are kept, silent: one after the day's costliest block, one in the
-//! evening (G11, G15, G18). Free time is kept after the last step for steps
+//! evening (G11, G15, G18). What is done elsewhere is gathered by place
+//! (docs/tasks.md, "Errands and places"): a stop stands whole, the way there
+//! and back around it, never between two other places. Free time is kept after the last step for steps
 //! running long (`plan::Plan::slack`).
 
 use crate::agenda::Occurrence;
 use crate::areas::Area;
+use crate::itinerary::{Held, Spot};
 use crate::plan::{Plan, Planned, SHORTEST, Settings, WHOLE};
 use crate::tasks::Task;
 use jiff::Zoned;
@@ -162,6 +165,32 @@ struct Step<'a> {
     dominant: Option<usize>,
 }
 
+/// When a step may be laid that day (`lay_on`), as things stand.
+struct Openings {
+    /// Your hours of its kinds, whether its place is open then or not.
+    hours: Vec<(i64, i64, Area)>,
+    /// The hours open to it, one run where they follow each other.
+    runs: Vec<(i64, i64, Area)>,
+    /// What is still free of them, after what it waits for.
+    free: Vec<(i64, i64)>,
+    /// Its conditions are set aside that day (`Planned::sky_waived`).
+    waived: bool,
+}
+
+/// A thing of the day that errands of its place go next to (`lay_on`): a
+/// pinned step or an event.
+struct Anchor<'a> {
+    /// Its place (`itinerary::Spot::key`).
+    key: String,
+    /// The pinned step's UID; "" for an event.
+    uid: &'a str,
+    /// Its span, and the same as kept among what is held, its pauses with it.
+    span: (i64, i64),
+    kept: (i64, i64),
+    /// Whether it keeps a way before and after it.
+    ways: (bool, bool),
+}
+
 /// Today's steps in the plan's order, moved only to keep two heavy ones, or
 /// two weighing on the same cost, apart, when one of the next few can come
 /// between; never before what it waits for.
@@ -199,6 +228,28 @@ fn spread_out<'a>(mut rest: Vec<Step<'a>>) -> Vec<Step<'a>> {
 fn step_of<'a>(task: &'a Task, planned: &'a crate::plan::Planned, minutes: u32, capacity: &crate::capacity::Planning) -> Step<'a> {
     let rates = capacity.rates_of(task);
     Step { task, planned, minutes, level: rates.level(), dominant: rates.dominant() }
+}
+
+/// The hour a day laid gives each errand, the way there included, and that
+/// day: Now waits for it (`Plan::errand_hours`). None when it lays no errand
+/// and leaves none out: nothing to wait for.
+pub fn errand_hours(date: Date, view: &DayView, plan: &Plan) -> Option<(Date, BTreeMap<String, i64>)> {
+    let errand = |uid: &str| plan.items.get(uid).is_some_and(|p| !p.errand.is_empty());
+    let mut hours: BTreeMap<String, i64> = BTreeMap::new();
+    for block in view.blocks.iter().filter(|b| (b.kind == "task" || b.kind == "margin") && errand(&b.key)) {
+        hours.entry(block.key.clone()).and_modify(|at| *at = (*at).min(block.start)).or_insert(block.start);
+    }
+    (!hours.is_empty() || plan.ready.iter().any(|uid| errand(uid))).then_some((date, hours))
+}
+
+/// `plan` told the hours today's layout gives its errands (`errand_hours`), for a program that shows
+/// Now and does not lay the day: nothing read nor laid while no step ready is an errand. `events`:
+/// today's.
+pub fn give_errand_hours(plan: &mut Plan, now: &Zoned, events: impl FnOnce() -> Vec<Occurrence>, tasks: &[Task], settings: &Settings) {
+    if plan.ready.iter().any(|uid| plan.items.get(uid).is_some_and(|p| !p.errand.is_empty())) {
+        let view = lay_on(now.date(), now, &events(), plan, tasks, settings, Drawn::ADMIN);
+        plan.errand_hours = errand_hours(now.date(), &view, plan);
+    }
 }
 
 /// The first stretch of `free` from `from` on, `least` long at least, `most` at most.
@@ -475,6 +526,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // Pinned to a block that day, or given a time that day by a drag before blocks (`Task::at`): laid there first,
     // its margins before and after, whatever else is.
     let (pinned, others): (Vec<Step>, Vec<Step>) = steps.into_iter().partition(|s| block_today(&s.task.uid).is_some() || s.task.at_on(date, &zone).is_some());
+    let mut anchors: Vec<Anchor> = Vec::new();
     for step in &pinned {
         let (from, to) = match block_today(&step.task.uid) {
             // Its block, as the calendar has it: under way, it shows from its start.
@@ -489,7 +541,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         };
         lay(&mut view, step, from, to, 0, true);
-        busy.push((from - if block_today(&step.task.uid).is_some() { pause } else { 0 }, to + pause));
+        let kept = (from - if block_today(&step.task.uid).is_some() { pause } else { 0 }, to + pause);
+        busy.push(kept);
+        if !step.planned.stop.is_empty() {
+            anchors.push(Anchor { key: step.planned.stop.clone(), uid: step.task.uid.as_str(), span: (from, to), kept, ways: (step.task.margins.before > 0, step.task.margins.after > 0) });
+        }
         if step.level == crate::demands::Level::Heavy {
             heavy_laid.push((from, to));
         }
@@ -714,14 +770,14 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
     }
     let (chores, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| chores.contains(s.task.uid.as_str()));
-    for step in by_hour.into_iter().chain(spread_out(chores)).chain(spread_out(others)) {
+    // When a step may be laid, as things stand; None when it waits for a step not laid that day, or
+    // has no hours. `with`: the steps it follows at once, at the same place, with no pause.
+    let openings = |step: &Step, laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], joined: Option<i64>, with: &[&str]| -> Option<Openings> {
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
         // day: what the plan gives an earlier day is done by then).
-        if planned.waits_for.iter().any(|w| (is_today || of_the_day.contains(w.as_str())) && !laid.contains_key(w.as_str())) {
-            view.more += 1;
-            view.unlaid.push(task.uid.clone());
-            continue;
+        if planned.waits_for.iter().any(|w| (is_today || of_the_day.contains(w.as_str())) && !laid.contains_key(w.as_str()) && !with.contains(&w.as_str())) {
+            return None;
         }
         // The hours open to it, one run where they follow each other.
         let kinds = settings.usable(task);
@@ -731,7 +787,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             let until = hour_of(task, planned).unwrap_or(next_midnight);
             // What its kinds' hours still hold before it: less the appointments, meals and steps laid.
             let own: Vec<(i64, i64, Area)> = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.0.max(start_at), h.1.min(until), h.2)).filter(|h| h.1 > h.0).collect();
-            let left: i64 = crate::plan::less(&own, &busy).iter().map(|h| h.1 - h.0).sum();
+            let left: i64 = crate::plan::less(&own, busy).iter().map(|h| h.1 - h.0).sum();
             if left < i64::from(step.minutes) * 60 { Area::ALL } else { kinds }
         } else {
             kinds
@@ -748,6 +804,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // they hold, unless its date asked came with no good hour before it (`Planned::sky_waived`):
         // then its least bad hour (below).
         let waived = planned.sky_waived == Some(date);
+        let of_its_kinds = runs.clone();
         runs = settings.open_to(task, date, &zone, &runs, waived);
         // The end of work moved by free time: light steps only, and those there first (docs/pauses.md).
         let light = matches!(step.level, crate::demands::Level::Light | crate::demands::Level::Rest);
@@ -755,9 +812,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             runs = crate::plan::less(&runs, &moved);
         }
         if runs.is_empty() {
-            view.more += 1;
-            view.unlaid.push(task.uid.clone());
-            continue;
+            return None;
         }
         // After what it waits for, laid that day, and its wait counted to the minute after it (TODO
         // 15ad: "30 min after"); never before the hour a wait after a task done ends: the day lays other
@@ -765,26 +820,255 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let after = planned
             .waits_for
             .iter()
-            .filter_map(|w| laid.get(w.as_str()).map(|end| end + planned.wait_minutes.get(w).map_or(pause, |m| m.saturating_mul(60).max(pause))))
+            .filter_map(|w| {
+                let pause = if with.contains(&w.as_str()) { 0 } else { pause };
+                laid.get(w.as_str()).map(|end| end + planned.wait_minutes.get(w).map_or(pause, |m| m.saturating_mul(60).max(pause)))
+            })
             .max()
             .unwrap_or(i64::MIN)
             .max(planned.not_before_at.unwrap_or(i64::MIN));
         // A heavy step is followed by a light one or a quarter of an hour's break, and two heavy ones never touch.
-        let mut held = busy.clone();
+        let mut held = busy.to_vec();
         if step.level != crate::demands::Level::Light && step.level != crate::demands::Level::Rest {
             held.extend(heavy_laid.iter().map(|&(_, end)| (end, end + BREAK_AFTER_HEAVY * 60)));
         }
         if step.level == crate::demands::Level::Heavy {
             held.extend(heavy_laid.iter().map(|&(start, _)| (start - BREAK_AFTER_HEAVY * 60, start)));
         }
-        // A step of a run starts where the one before it ends, not at the next five minutes.
-        let start_of = |from: i64| if joined == Some(from) && planned.in_run { from.max(after) } else { rounded(from.max(after)) };
+        // A step of a run, or of a stop, starts where the one before it ends, not at the next five minutes.
+        let start_of = |from: i64| if joined == Some(from) && (planned.in_run || !planned.errand.is_empty()) { from.max(after) } else { rounded(from.max(after)) };
         let mut free: Vec<(i64, i64)> = crate::plan::less(&runs, &held).into_iter().map(|(from, to, _)| (start_of(from), to)).filter(|(from, to)| to > from).collect();
         if light && !moved.is_empty() {
             let inside: Vec<(i64, i64)> = free.iter().flat_map(|&(a, b)| moved.iter().filter_map(move |&(m, n)| (a.max(m) < b.min(n)).then_some((a.max(m), b.min(n))))).collect();
             let outside = crate::plan::less(&free.iter().map(|&(a, b)| (a, b, Area::ALL)).collect::<Vec<_>>(), &moved).into_iter().map(|(a, b, _)| (a, b));
             free = inside.into_iter().chain(outside).collect();
         }
+        Some(Openings { hours: of_its_kinds, runs, free, waived })
+    };
+    // What holds a place that day, for the errands (docs/tasks.md, "Errands and places"): the events
+    // that hold time, a journey aside (its appointment keeps the way), and each step laid so far.
+    let known = settings.places.as_ref();
+    let spot_of_event = |event: &Occurrence| known.and_then(|known| crate::itinerary::key_of(&event.place.clone().unwrap_or_default(), &event.location, known));
+    let mut places: Vec<Held> = Vec::new();
+    if known.is_some() {
+        for event in timed.iter().filter(|e| e.holds_time() && e.leg_of.is_empty()) {
+            let Some(spot) = spot_of_event(event) else { continue };
+            let ways = (event.margins.before > 0, event.margins.after > 0);
+            let own = |pause: u32| crate::plan::event_spans(std::slice::from_ref(*event), pause).first().copied();
+            if let (false, Some(span), Some(kept)) = (spot.key().is_empty(), own(0), own(settings.pause)) {
+                anchors.push(Anchor { key: spot.key().to_string(), uid: "", span, kept, ways });
+            }
+            places.push(Held { start: event.start, end: event.end.max(event.start + 15 * 60), spot, before: ways.0, after: ways.1 });
+        }
+        for block in view.blocks.iter().filter(|b| b.kind == "task") {
+            let Some(task) = tasks.iter().find(|t| t.uid == block.key) else { continue };
+            if let Some(spot) = settings.spot(task) {
+                places.push(Held { start: block.start, end: block.end, spot, before: task.margins.before > 0, after: task.margins.after > 0 });
+            }
+        }
+    }
+    // Where the person is supposed to be: the place of an errand under way, or ticked a moment ago.
+    let here = if is_today { crate::itinerary::supposed_at(tasks, real_now, |t| plan.items.get(&t.uid).map_or("", |p| p.stop.as_str())) } else { BTreeSet::new() };
+    // The errands of one place, one after the other, those of where the person is first; one put
+    // back for later is gathered with none.
+    let stop_of = |step: &Step| if settings.later.contains(&step.task.uid) { String::new() } else { step.planned.stop.clone() };
+    let at_hand = |step: &Step| is_today && !step.planned.errand.is_empty() && (step.task.status == crate::tasks::Status::InProcess || here.contains(stop_of(step).as_str()));
+    let list: Vec<Step> = by_hour.into_iter().chain(spread_out(chores)).chain(spread_out(others)).collect();
+    let (now_there, list): (Vec<Step>, Vec<Step>) = list.into_iter().partition(|s| at_hand(s) && !s.planned.waits_for.iter().any(|w| of_the_day.contains(w.as_str()) && !laid.contains_key(w.as_str())));
+    let list: Vec<Step> = now_there.into_iter().chain(list).collect();
+    let mut list = crate::itinerary::gather(list, &stop_of, |a, b| a.planned.waits_for.contains(&b.task.uid));
+    // Beside what is at the same place already: right after it, else right before it, never on a
+    // side that keeps a way, in the hours open to it, before its own hour.
+    anchors.sort_by_key(|a| a.span);
+    for anchor in &anchors {
+        let mut wanted: Vec<usize> = (0..list.len()).filter(|&i| !at_hand(&list[i]) && stop_of(&list[i]) == anchor.key).collect();
+        if wanted.is_empty() {
+            continue;
+        }
+        let mut around: Vec<(i64, i64)> = busy.clone();
+        if let Some(i) = around.iter().position(|span| *span == anchor.kept) {
+            around[i] = anchor.span;
+        }
+        let mut with: Vec<&str> = vec![anchor.uid];
+        let mut placed: Vec<(usize, i64, i64)> = Vec::new();
+        if !anchor.ways.1 {
+            let mut end = anchor.span.1;
+            wanted.retain(|&i| {
+                let step = &list[i];
+                let length = i64::from(step.minutes) * 60;
+                let Some(open) = openings(step, &laid, &around, &heavy_laid, (end > anchor.span.1).then_some(end), &with) else { return true };
+                let from = if end > anchor.span.1 { end } else { rounded(end) };
+                if !open.free.iter().any(|&(a, b)| a <= from && from + length <= b) || hour_of(step.task, step.planned).is_some_and(|at| from + length > at) {
+                    return true;
+                }
+                end = from + length;
+                around.push((from, end));
+                placed.push((i, from, end));
+                laid.insert(step.task.uid.as_str(), end);
+                with.push(step.task.uid.as_str());
+                false
+            });
+        }
+        if !anchor.ways.0 {
+            let mut start = anchor.span.0;
+            for &i in wanted.iter().rev() {
+                let step = &list[i];
+                let from = start - i64::from(step.minutes) * 60;
+                let Some(open) = openings(step, &laid, &around, &heavy_laid, None, &[]) else { continue };
+                if open.free.iter().any(|&(a, b)| a <= from && start <= b) && hour_of(step.task, step.planned).is_none_or(|at| start <= at) {
+                    around.push((from, start));
+                    placed.push((i, from, start));
+                    laid.insert(step.task.uid.as_str(), start);
+                    start = from;
+                }
+            }
+        }
+        for &(i, from, to) in &placed {
+            let step = &list[i];
+            lay(&mut view, step, from, to, 0, false);
+            busy.push((from, to + pause));
+            if step.level == crate::demands::Level::Heavy {
+                heavy_laid.push((from, to));
+            }
+            places.push(Held { start: from, end: to, spot: Spot::At(anchor.key.clone()), before: step.task.margins.before > 0, after: step.task.margins.after > 0 });
+        }
+        let last = placed.iter().map(|p| p.2).max();
+        if gain_on
+            && placed.iter().any(|&(i, _, _)| after_step == Some(list[i].task.uid.as_str()))
+            && let Some(end) = last.map(|end| end.max(anchor.span.1))
+            && let Some((from, to)) = first_gap(&anywhere(&busy), end + pause, GAIN_LEAST * 60, gain_length).filter(|gap| gap.0 < end + 2 * 3600)
+        {
+            gains.push((from, to, "gain:after"));
+            busy.push((from, to + pause));
+        }
+        placed.sort_unstable_by_key(|p| std::cmp::Reverse(p.0));
+        for (i, _, _) in placed {
+            list.remove(i);
+        }
+    }
+    // Where a stop goes, its steps back to back and the way there and back around them: its first
+    // step's start, and the seconds of each way. In its hours, the ways too while they hold them;
+    // before the hour asked while the day holds it there; never between two other places.
+    let stop_at = |members: &[&Step], laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], places: &[Held]| -> Option<(i64, i64, i64)> {
+        let (first, last) = (members.first()?, members.last()?);
+        let mut with: Vec<&str> = Vec::new();
+        let (mut whole, mut latest, mut waived) = (0, None::<i64>, false);
+        let (mut allowed, mut in_hours) = (None::<Vec<(i64, i64)>>, Vec::new());
+        for step in members {
+            // A wait counted to the minute between two of them: they are not back to back.
+            if step.planned.waits_for.iter().any(|w| with.contains(&w.as_str()) && step.planned.wait_minutes.get(w).is_some_and(|m| *m > 0)) {
+                return None;
+            }
+            let open = openings(step, laid, busy, heavy_laid, None, &with)?;
+            let length = i64::from(step.minutes) * 60;
+            // The starts of the stop's first step that put this one in its own free time.
+            let starts: Vec<(i64, i64)> = open.free.iter().map(|&(a, b)| (a - whole, b - whole - length)).filter(|(a, b)| a <= b).collect();
+            if allowed.is_none() {
+                in_hours = open.hours;
+            }
+            allowed = Some(allowed.map_or_else(|| starts.clone(), |before| crate::itinerary::both(&before, &starts)));
+            if let Some(at) = hour_of(step.task, step.planned) {
+                latest = Some(latest.unwrap_or(i64::MAX).min(at - whole - length));
+            }
+            waived |= open.waived;
+            whole += length;
+            with.push(step.task.uid.as_str());
+        }
+        let allowed = allowed?;
+        let spot = settings.spot(first.task).unwrap_or(Spot::Somewhere);
+        let in_hours: Vec<(i64, i64)> = crate::plan::less(&in_hours, busy).into_iter().map(|(a, b, _)| (a, b)).collect();
+        let wide = [in_hours, anywhere(busy)];
+        let (there, back) = known.map_or((0, 0), |known| crate::itinerary::legs(first.task.margins, last.task.margins, known));
+        let (there, back) = (i64::from(there) * 60, i64::from(back) * 60);
+        let pick = |there: i64, supposed_there: bool| -> Option<i64> {
+            for until in [latest, Some(i64::MAX)].into_iter().flatten() {
+                for stretches in &wide {
+                    let around: Vec<(i64, i64)> = stretches.iter().map(|&(a, b)| (a + there, b - whole - back)).filter(|(a, b)| a <= b).collect();
+                    let starts = crate::itinerary::both(&allowed, &around).into_iter().map(|(a, b)| (rounded(a), b.min(until))).filter(|(a, b)| a <= b);
+                    let starts: Vec<(i64, i64)> = starts.filter(|&(a, _)| if supposed_there { a <= start_at + crate::itinerary::STILL_THERE } else { !crate::itinerary::between_others(places, a - there, a + whole + back, &spot) }).collect();
+                    // Its conditions set aside: a step alone goes at its least bad hour, as any does.
+                    let least_bad = || crate::plan::least_bad(first.task, &starts.iter().map(|&(a, b)| (a, b + whole)).collect::<Vec<_>>(), whole, &settings.sky, &zone);
+                    let least = if waived && members.len() == 1 { least_bad() } else { None };
+                    if let Some(at) = least.or_else(|| starts.first().map(|s| s.0)) {
+                        return Some(at);
+                    }
+                }
+            }
+            None
+        };
+        // Supposed there already: from now, with no way there.
+        if members.iter().any(|s| at_hand(s))
+            && let Some(at) = pick(0, true)
+        {
+            return Some((at, 0, back));
+        }
+        pick(there, false).map(|at| (at, there, back))
+    };
+    let mut next = 0;
+    while next < list.len() {
+        let step = &list[next];
+        if !step.planned.errand.is_empty() {
+            let own = stop_of(step);
+            let count = if own.is_empty() { 1 } else { list[next..].iter().take_while(|s| stop_of(s) == own).count() };
+            let mut members: Vec<&Step> = Vec::new();
+            for step in &list[next..next + count] {
+                let with: Vec<&str> = members.iter().map(|s| s.task.uid.as_str()).collect();
+                if openings(step, &laid, &busy, &heavy_laid, None, &with).is_some() {
+                    members.push(step);
+                } else {
+                    view.more += 1;
+                    view.unlaid.push(step.task.uid.clone());
+                }
+            }
+            next += count;
+            joined = None;
+            // Whole; else one step after the other, each a stop of its own.
+            let whole = members.len() > 1 && stop_at(&members, &laid, &busy, &heavy_laid, &places).is_some();
+            let stops: Vec<Vec<&Step>> = if whole { vec![members] } else { members.into_iter().map(|s| vec![s]).collect() };
+            for stop in stops {
+                let (Some((at, there, back)), Some(first), Some(last)) = (stop_at(&stop, &laid, &busy, &heavy_laid, &places), stop.first(), stop.last()) else {
+                    view.more += stop.len();
+                    view.unlaid.extend(stop.iter().map(|s| s.task.uid.clone()));
+                    continue;
+                };
+                // The way there and back, drawn as the lighter ends of the steps they touch.
+                if there > 0 {
+                    view.blocks.push(block_of(first.task, first.level, at - there, at, "margin", 0, false));
+                }
+                let mut end = at;
+                for step in &stop {
+                    let from = end;
+                    end = from + i64::from(step.minutes) * 60;
+                    lay(&mut view, step, from, end, 0, false);
+                    laid.insert(step.task.uid.as_str(), end);
+                    if step.level == crate::demands::Level::Heavy {
+                        heavy_laid.push((from, end));
+                    }
+                }
+                if back > 0 {
+                    view.blocks.push(block_of(last.task, last.level, end, end + back, "margin", 0, false));
+                }
+                let spot = settings.spot(first.task).unwrap_or(Spot::Somewhere);
+                places.push(Held { start: at, end, spot, before: there > 0 || first.task.margins.before > 0, after: back > 0 || last.task.margins.after > 0 });
+                let end = end + back;
+                busy.push((at - there, end + pause));
+                if gain_on
+                    && stop.iter().any(|s| after_step == Some(s.task.uid.as_str()))
+                    && let Some((from, to)) = first_gap(&anywhere(&busy), end + pause, GAIN_LEAST * 60, gain_length).filter(|gap| gap.0 < end + 2 * 3600)
+                {
+                    gains.push((from, to, "gain:after"));
+                    busy.push((from, to + pause));
+                }
+            }
+            continue;
+        }
+        next += 1;
+        let (task, planned) = (step.task, step.planned);
+        let Some(Openings { runs, free, waived, .. }) = openings(step, &laid, &busy, &heavy_laid, joined, &[]) else {
+            view.more += 1;
+            view.unlaid.push(task.uid.clone());
+            continue;
+        };
         let length = i64::from(step.minutes) * 60;
         // A step up to an hour in one go, in the first gap that holds it; a longer
         // one (or one the plan already cut) from the first gap on, in parts of a
@@ -836,13 +1120,17 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let pause_after = if planned.run_next { 0 } else { pause };
         joined = planned.run_next.then(|| pieces.last().map_or(0, |p| p.1));
         for (k, &(from, to)) in pieces.iter().enumerate() {
-            lay(&mut view, &step, from, to, if count > 1 { k as u32 + 1 } else { 0 }, false);
+            lay(&mut view, step, from, to, if count > 1 { k as u32 + 1 } else { 0 }, false);
             busy.push((from, to + pause_after));
             if step.level == crate::demands::Level::Heavy {
                 heavy_laid.push((from, to));
             }
         }
         let end = pieces.last().map_or(0, |p| p.1);
+        // At one of the person's places: an errand beside it leaves from there.
+        if let (Some(spot), Some(first)) = (settings.spot(task), pieces.first()) {
+            places.push(Held { start: first.0, end, spot, before: false, after: false });
+        }
         laid.insert(task.uid.as_str(), end);
         // Right after the day's costliest step: time for you, within its hours when they hold it.
         if gain_on && after_step == Some(task.uid.as_str()) {
@@ -1407,6 +1695,120 @@ mod tests {
         // The rest of the day goes around it, a pause on each side: 9:00–9:55, then from 10:50.
         let free: Vec<(i64, i64)> = steps_of(&view).into_iter().filter(|s| s.0 == "free").map(|s| (s.1, s.2)).collect();
         assert_eq!(free, vec![(540, 595), (650, 685)]);
+    }
+
+    /// Monday 5 October 2026 from `now`, work's hours from `from` to `to`, laid with places compared
+    /// (`itinerary`), `leg` minutes each way: each block's kind, title, start and end, in minutes
+    /// from midnight; and what has no time that day.
+    fn with_places(now: &str, hours: &[(&str, &str)], leg: u32, events: &[Occurrence], tasks: &[Task]) -> (Vec<(&'static str, String, i64, i64)>, Vec<String>) {
+        let now = at(now);
+        let hours: Vec<AdminWindow> = hours.iter().map(|(from, to)| window("monday", from, to, "work")).collect();
+        let blocks = crate::blocks::Blocks::of(events, tasks, now.timestamp().as_second(), now.time_zone());
+        let own = crate::blocks::without_blocks(events.to_vec(), tasks);
+        let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_pins(blocks).with_events(&now, &own);
+        settings.places = Some(crate::itinerary::Known { own: ["home".to_string()].into(), towns: BTreeSet::new(), leg });
+        let made = plan(tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, events, &made, tasks, &settings);
+        let midnight = at("2026-10-05T00:00").timestamp().as_second();
+        let blocks = view.blocks.iter().filter(|b| b.kind != "done").map(|b| (b.kind, b.title.clone(), (b.start - midnight) / 60, (b.end - midnight) / 60)).collect();
+        (blocks, view.unlaid)
+    }
+
+    fn errand(uid: &str, estimate: u32, location: &str) -> Task {
+        Task { location: location.into(), ..task(uid, estimate, "") }
+    }
+
+    fn appointment(from: &str, to: &str, location: &str) -> Occurrence {
+        Occurrence { key: "seen.ics".into(), uid: "seen".into(), summary: "seen".into(), start: at(from).timestamp().as_second(), end: at(to).timestamp().as_second(), location: location.into(), ..Occurrence::default() }
+    }
+
+    fn block(kind: &'static str, title: &str, from: i64, to: i64) -> (&'static str, String, i64, i64) {
+        (kind, title.to_string(), from, to)
+    }
+
+    /// The errands of one place are one stop: back to back, one way there and one back; a typed side
+    /// keeps its own time; the step at the desk comes after them.
+    #[test]
+    fn errands_of_one_place_make_one_stop() {
+        let tasks = [errand("a", 15, "Exemple Market"), task("b", 15, ""), errand("c", 15, "exemple market")];
+        let (blocks, unlaid) = with_places("2026-10-05T08:00", &[("09:00", "12:00")], 20, &[], &tasks);
+        assert_eq!(blocks, [block("margin", "a", 540, 560), block("task", "a", 560, 575), block("task", "c", 575, 590), block("margin", "c", 590, 610), block("task", "b", 615, 630)]);
+        assert!(unlaid.is_empty());
+        let typed = Task { margins: crate::demands::Margins { before: 10, after: 0 }, ..tasks[0].clone() };
+        let (blocks, _) = with_places("2026-10-05T08:00", &[("09:00", "12:00")], 20, &[], &[typed, tasks[1].clone(), tasks[2].clone()]);
+        assert_eq!(blocks[..4], [block("margin", "a", 540, 550), block("task", "a", 550, 565), block("task", "c", 565, 580), block("margin", "c", 580, 600)]);
+    }
+
+    /// Never between two other places, however long the gap: laid before them, or after, or that day
+    /// gives it no time.
+    #[test]
+    fn an_errand_never_stands_between_two_other_places() {
+        let bank = Task { location: "Exemple Bank".into(), ..task("bank", 30, "") };
+        let events = [block_of("bank", "2026-10-05T10:00", "2026-10-05T10:45"), appointment("2026-10-05T12:05", "2026-10-05T13:00", "Exemple Clinic")];
+        let tasks = [bank, errand("shop", 15, "Exemple Market")];
+        let shop = |now: &str, until: &str| {
+            let (blocks, unlaid) = with_places(now, &[("09:00", until)], 20, &events, &tasks);
+            (blocks.into_iter().find(|b| b.0 == "task" && b.1 == "shop").map(|b| b.2), unlaid)
+        };
+        assert_eq!(shop("2026-10-05T08:00", "18:00"), (Some(560), vec![]), "before the first, its way there and back in the gap");
+        assert_eq!(shop("2026-10-05T09:30", "18:00"), (Some(805), vec![]), "never in the 75 minutes between them: after the last");
+        // At home between them, or the same place on a side: that gap is as any other.
+        let home = Occurrence { location: "Home".into(), ..events[1].clone() };
+        let (blocks, _) = with_places("2026-10-05T09:30", &[("09:00", "18:00")], 20, &[events[0].clone(), home], &tasks);
+        assert!(blocks.contains(&block("task", "shop", 670, 685)), "{blocks:?}");
+    }
+
+    /// Beside an appointment at the same place: right after it, else right before it, never on a side
+    /// that keeps a way; both sides kept, a stop of its own.
+    #[test]
+    fn errands_go_beside_what_is_at_their_place() {
+        let seen = appointment("2026-10-05T10:00", "2026-10-05T10:30", "Exemple Market");
+        let shop = [errand("shop", 15, "Exemple Market")];
+        let laid = |before: u32, after: u32| {
+            let event = Occurrence { margins: crate::demands::Margins { before, after }, ..seen.clone() };
+            with_places("2026-10-05T08:00", &[("09:00", "12:00")], 20, &[event], &shop).0.into_iter().filter(|b| b.1 == "shop").collect::<Vec<_>>()
+        };
+        assert_eq!(laid(0, 0), [block("task", "shop", 630, 645)]);
+        assert_eq!(laid(0, 10), [block("task", "shop", 585, 600)]);
+        assert_eq!(laid(5, 10), [block("margin", "shop", 645, 665), block("task", "shop", 665, 680), block("margin", "shop", 680, 700)]);
+    }
+
+    /// The way there may stand before the day's hours when they cannot hold it; two steps no free time
+    /// holds together are laid one by one; with no way kept, none is drawn.
+    #[test]
+    fn a_stop_that_does_not_fit_whole_is_tried_step_by_step() {
+        let (blocks, _) = with_places("2026-10-05T08:00", &[("09:00", "10:00")], 20, &[], &[errand("a", 45, "Exemple Market")]);
+        assert_eq!(blocks, [block("margin", "a", 520, 540), block("task", "a", 540, 585), block("margin", "a", 585, 605)]);
+        let tasks = [errand("a", 40, "Exemple Market"), errand("c", 40, "Exemple Market")];
+        let (blocks, unlaid) = with_places("2026-10-05T08:00", &[("09:00", "09:45"), ("11:00", "11:45")], 0, &[], &tasks);
+        assert_eq!((blocks, unlaid), (vec![block("task", "a", 540, 580), block("task", "c", 660, 700)], vec![]));
+    }
+
+    /// Ticked a moment ago, the person is there still: the next errand of the place follows from now
+    /// with no way there, before what the plan puts first; a quarter of an hour after, as any stop.
+    #[test]
+    fn the_next_errand_of_a_place_follows_a_tick() {
+        let laid = |ticked: &str| {
+            let done = Task { status: crate::tasks::Status::Completed, completed: Some(at(ticked).timestamp().as_second()), ..errand("a", 15, "Exemple Market") };
+            with_places("2026-10-05T10:00", &[("09:00", "12:00")], 20, &[], &[done, Task { priority: 1, ..task("b", 15, "") }, errand("c", 15, "Exemple Market")]).0
+        };
+        assert_eq!(laid("2026-10-05T09:50"), [block("task", "c", 600, 615), block("margin", "c", 615, 635), block("task", "b", 640, 655)]);
+        assert_eq!(laid("2026-10-05T09:30"), [block("task", "b", 600, 615), block("margin", "c", 620, 640), block("task", "c", 640, 655), block("margin", "c", 655, 675)]);
+    }
+
+    /// The hours Now waits for: each errand's, its way there included; none without an errand.
+    #[test]
+    fn now_is_told_the_errands_hours() {
+        let now = at("2026-10-05T08:00");
+        let told = |tasks: &[Task]| {
+            let mut settings = Settings::of_hours(&[window("monday", "09:00", "12:00", "work")], TaskAreas::usual()).with_events(&now, &[]);
+            settings.places = Some(crate::itinerary::Known { leg: 20, ..Default::default() });
+            let mut made = plan(tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+            give_errand_hours(&mut made, &now, Vec::new, tasks, &settings);
+            made.errand_hours
+        };
+        assert_eq!(told(&[task("b", 15, "")]), None);
+        assert_eq!(told(&[errand("a", 15, "Exemple Market"), task("b", 15, "")]), Some((now.date(), [("a".to_string(), at("2026-10-05T09:00").timestamp().as_second())].into())));
     }
 
     #[test]

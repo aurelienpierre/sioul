@@ -7870,6 +7870,19 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     assert!(row["minutes"].as_u64().is_some_and(|m| m >= 25) && row.get("fits").is_some() && row.get("budget_waived").is_some(), "{row}");
     // Laid, nothing to say; at no time today, why (`plan::WhyNot`).
     assert_eq!(row["why"].as_str().unwrap().is_empty(), row["fits"].as_bool().unwrap(), "{row}");
+    // Done elsewhere (docs/tasks.md, "Errands and places"): why, and with which others, as a number.
+    assert_eq!((row["errand_by"].as_str(), row["stop"].as_u64()), (Some(""), Some(0)), "{row}");
+    let there: Vec<String> = ["Zz Market", "zz market"]
+        .iter()
+        .map(|place| call(&mut server, "add_task", json!({ "title": "Zz at the market", "due": today.to_string(), "estimate": 15, "fields": { "location": place } }))["structuredContent"]["uid"].as_str().unwrap().to_string())
+        .collect();
+    let day = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    let stops: Vec<(String, u64)> = day["structuredContent"]["of_the_day"].as_array().unwrap().iter().filter(|t| there.iter().any(|uid| t["uid"] == uid.as_str())).map(|t| (t["errand_by"].as_str().unwrap().to_string(), t["stop"].as_u64().unwrap())).collect();
+    assert!(stops.len() == 2 && stops[0] == stops[1] && stops[0].0 == "words" && stops[0].1 > 0, "{day}");
+    assert_eq!(call(&mut server, "get_task", json!({ "task": there[0] }))["structuredContent"]["errand_by"], "words");
+    for uid in there {
+        let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+    }
     // Asked two days ago and still open: on today's list, the date it was asked for said (15ed).
     let before = today.checked_sub(jiff::Span::new().days(2)).unwrap().to_string();
     let passed = call(&mut server, "add_task", json!({ "title": "Zz asked before today", "due": before, "estimate": 25 }));
