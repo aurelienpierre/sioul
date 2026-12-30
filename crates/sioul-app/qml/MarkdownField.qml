@@ -5,7 +5,9 @@
 // Qt's Markdown, which would rewrite characters nobody touched), in the reading font and
 // spacing, with the border every field has. Ctrl+Enter (the keypad's Enter too) says the writing
 // is finished (`finished`): the field's owner saves and shows the text read, as its « Lire » or
-// its Escape does. Enter alone starts a new line. Used by a card's notes (CardNotes.qml) and the
+// its Escape does. Enter alone starts a new line. Tab on an item of a list puts it one level in,
+// under the item above, Shift+Tab one level out; anywhere else, or where the item can go no
+// further, they go to the next field and the one before. Used by a card's notes (CardNotes.qml) and the
 // Notes page's editor (NotesPage.qml).
 
 pragma ComponentBehavior: Bound
@@ -40,6 +42,60 @@ TextArea {
         document: field.textDocument
         spacing: field.theme.readingSpacing
     }
+
+    // Its Tab is its own: StyleTextArea.qml leaves it alone.
+    readonly property bool ownTab: true
+
+    // The list's item a line writes: {indent, marker} in characters ("- " is 2, "10. " is 4); null for any other.
+    function itemOf(line) {
+        const read = /^( *)((?:[-*+]|\d{1,9}[.)]) +)/.exec(line)
+        return read ? { indent: read[1].length, marker: read[2].length } : null
+    }
+
+    // The item the cursor is in, one level in or out; false when there is none, or nowhere for it to go.
+    function nest(inward): bool {
+        if (field.readOnly || field.selectedText !== "")
+            return false
+        const start = field.text.lastIndexOf("\n", field.cursorPosition - 1) + 1
+        const end = field.text.indexOf("\n", start)
+        const item = field.itemOf(field.text.slice(start, end < 0 ? field.text.length : end))
+        if (!item)
+            return false
+        // The items above it in the same list, the nearest first.
+        const above = []
+        for (const line of field.text.slice(0, start).split("\n").slice(0, -1).reverse()) {
+            const read = field.itemOf(line)
+            if (read)
+                above.push(read)
+            else if (line.trim() === "" || !line.startsWith(" "))
+                break
+        }
+        if (inward) {
+            // Under the nearest item of its own level or of one further out.
+            const parent = above.find(a => a.indent <= item.indent)
+            const to = parent ? parent.indent + parent.marker : 0
+            if (to <= item.indent)
+                return false
+            field.insert(start, " ".repeat(to - item.indent))
+            return true
+        }
+        if (item.indent === 0)
+            return false
+        const outer = above.find(a => a.indent < item.indent)
+        field.remove(start, start + item.indent - (outer ? outer.indent : 0))
+        return true
+    }
+
+    function tabPressed(forward, event) {
+        event.accepted = true
+        if (field.nest(forward))
+            return
+        const next = field.nextItemInFocusChain(forward)
+        if (next && next !== field)
+            next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+    }
+    Keys.onTabPressed: event => field.tabPressed(true, event)
+    Keys.onBacktabPressed: event => field.tabPressed(false, event)
 
     // The key is this field's before any shortcut's: in a dialog, it finishes the writing, never the dialog.
     Keys.onShortcutOverride: event => {

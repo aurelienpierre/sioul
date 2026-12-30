@@ -5,7 +5,7 @@
 // Every TextArea of Sioul's windows: cpp/style.cpp gives this file wherever
 // Qt would load the Basic style's own TextArea.qml (docs/qt-quick.md, "Sioul's
 // overrides of the Basic style"). Basic's text area as Qt 6.9 to 6.11 write it,
-// with nothing newer than 6.9, but for its background and its menu. Basic
+// with nothing newer than 6.9, but for its background, its menu and its Tab. Basic
 // draws a text area as bare words, with no ground and no border but in high
 // contrast; here one you can type in is a field, as a TextField: the
 // palette's `base` (the theme's `field`), a border in the theme's `edge`, and
@@ -45,6 +45,18 @@ T.TextArea {
     Accessible.name: control.placeholderText
     selectionColor: control.palette.highlight
     selectedTextColor: control.palette.highlightedText
+
+    // Tab goes on to the next field, Shift+Tab back to the one before, never typed into a text:
+    // a keyboard alone could not leave one (WCAG 2.1.2). A text with a Tab of its own
+    // (`ownTab`: MarkdownField.qml) says so and does both.
+    function leaveByTab(forward, event) {
+        const next = control["ownTab"] === true ? null : control.nextItemInFocusChain(forward)
+        event.accepted = control["ownTab"] !== true
+        if (next && next !== control)
+            next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+    }
+    Keys.onTabPressed: event => control.leaveByTab(true, event)
+    Keys.onBacktabPressed: event => control.leaveByTab(false, event)
 
     // Connected only where the menu exists (StyleTextField.qml).
     Connections {

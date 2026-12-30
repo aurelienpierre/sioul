@@ -20,12 +20,24 @@ Item {
         id: testTheme
     }
 
+    TextInput {
+        id: before
+
+        activeFocusOnTab: true
+    }
+
     MarkdownField {
         id: field
 
         theme: testTheme
         width: 300
         height: 120
+    }
+
+    TextInput {
+        id: after
+
+        activeFocusOnTab: true
     }
 
     SignalSpy {
@@ -57,6 +69,45 @@ Item {
             keyClick(Qt.Key_Enter, Qt.ControlModifier | Qt.KeypadModifier)
             compare(finished.count, 2, "the keypad's Enter too")
             compare(field.text, "a\nb")
+        }
+
+        // Tab leaves the text, both ways, and types nothing.
+        function test_tab_leaves_the_text() {
+            for (const words of ["", "Words", "- one item, nothing above it", "- one\n\nWords"]) {
+                field.text = words
+                field.cursorPosition = field.length
+                field.forceActiveFocus()
+                keyClick(Qt.Key_Tab)
+                compare([field.text, after.activeFocus], [words, true])
+                field.forceActiveFocus()
+                keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+                compare([field.text, before.activeFocus], [words, true])
+            }
+        }
+
+        // On a list's item, Tab puts it under the item above, once; the next one leaves the text.
+        // Shift+Tab takes it out a level. One undo each.
+        function test_tab_nests_an_item() {
+            const typed = "1. Papers\n2. Forms\n   - One\n- [ ] Call"
+            field.text = "1. Papers\n2. Forms\n- One\n- [ ] Call"
+            field.cursorPosition = field.text.indexOf("One") + 1
+            keyClick(Qt.Key_Tab)
+            compare(field.text, typed)
+            compare(field.cursorPosition, field.text.indexOf("One") + 1, "the cursor where it was in the words")
+            keyClick(Qt.Key_Tab)
+            compare([field.text, after.activeFocus], [typed, true], "no deeper than under the one above: left")
+            field.forceActiveFocus()
+            field.cursorPosition = field.length
+            keyClick(Qt.Key_Tab)
+            compare(field.text, "1. Papers\n2. Forms\n   - One\n   - [ ] Call")
+            keyClick(Qt.Key_Tab)
+            compare(field.text, "1. Papers\n2. Forms\n   - One\n     - [ ] Call")
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+            compare(field.text, "1. Papers\n2. Forms\n   - One\n   - [ ] Call")
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+            compare(field.text, typed)
+            field.undo()
+            compare(field.text, "1. Papers\n2. Forms\n   - One\n   - [ ] Call")
         }
 
         // Each field written in place is this one.

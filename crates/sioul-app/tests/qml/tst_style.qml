@@ -803,6 +803,21 @@ Item {
             compare(focusedAfter(Qt.Key_Up), "porchOpen1")
         }
 
+        // Tab leaves a text of several lines, forward and back, and types nothing in it.
+        function test_tab_leaves_a_text_area() {
+            const typed = area.text
+            focusOn(area)
+            verify(area.activeFocus)
+            keyClick(Qt.Key_Tab)
+            verify(!area.activeFocus, "on to the next")
+            compare(area.text, typed)
+            area.forceActiveFocus()
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+            verify(!area.activeFocus, "back to the one before")
+            verify(field.activeFocus)
+            compare(area.text, typed)
+        }
+
         // Home and End: the first and the last row; Page Down and Page Up: the
         // farthest row within a page of the view (200 points less the row's 40).
         function test_home_end_and_the_pages() {

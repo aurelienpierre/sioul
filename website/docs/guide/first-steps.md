@@ -42,6 +42,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++ctrl+n++ | New ▾ |
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
 | ++ctrl+z++ | Undo, while it is offered |
+| ++tab++, ++shift+tab++ | The next field, the one before, from a long text too; while writing notes, on an item of a list, one level in under the item above, one level out |
 | ++escape++ | One step back, from where the keyboard is: clears a search, gives back a title being written as it was, leaves the notes being written, saved; then closes the card, or what the page opened |
 | ++f1++ | The manual, at the part of the window you are in ([below](#the-manual)) |
 | ++f5++ | [Refresh everything](accounts.md#refresh-everything) |
