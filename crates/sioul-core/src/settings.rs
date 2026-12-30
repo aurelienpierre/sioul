@@ -77,6 +77,9 @@ pub enum Kind {
     /// does one thing when pressed, never by itself; pressing it saves `true`
     /// under its key (the projects' file renamed: `projects::rename_file`).
     Action,
+    /// Nothing to change: words to take elsewhere (`value`: a command, the
+    /// lines of a file), shown whole, with **Copy**. Nothing saved.
+    Copy,
     /// Nothing to change here: a door to a setting that lives in its one
     /// place elsewhere (`value`, its key), named as it is there; pressing it
     /// opens that place (the reminders' rows in Settings ▸ Reminders, from a
@@ -340,6 +343,12 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
         if !seen.is_empty() {
             s.help = format!("{} {seen}", s.help);
             s.line = seen;
+        }
+        // How a program connects, as this computer has Sioul: nothing on a phone, which serves none.
+        if on && !cfg!(target_os = "android") {
+            let sioul = agents::connection(&|name| std::env::var_os(name), std::env::current_exe().ok().as_deref());
+            b.push("connect.claude-code", "ai-connect-code", Kind::Copy, SettingValue::Text(agents::claude_code_command(&sioul)));
+            b.push("connect.program", "ai-connect-program", Kind::Copy, SettingValue::Text(agents::json_entry(&sioul)));
         }
     }
     // A row per type: as the person set it, the general switch aside.
@@ -2554,7 +2563,7 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "window.household", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.sounds", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.care_folder", "invoice.rate", "features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
+                "invoice.folder", "invoice.care_folder", "invoice.rate", "features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
                 "features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"
             ]
         );
@@ -3067,7 +3076,7 @@ mod tests {
         }
         assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability"]);
+        assert_eq!(keys, ["features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }

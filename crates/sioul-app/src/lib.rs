@@ -746,7 +746,8 @@ fn gate(made: bool) -> bool {
 }
 
 /// The AppImage's hand-over (Linux): `sioul-app remind …` is `sioul remind
-/// …`, the program beside this one, with the same arguments. linuxdeploy's
+/// …`, the program beside this one, with the same arguments, and `sioul-app
+/// mcp` is `sioul mcp`, the agents' door (`agents::connection`). linuxdeploy's
 /// AppRun starts `sioul-app` alone, and the session's entry for the
 /// reminders' watcher names the AppImage itself
 /// (`reminders::watcher_place`), never the program inside its mount, gone
@@ -755,7 +756,7 @@ fn gate(made: bool) -> bool {
 /// with which arguments; None for the window.
 #[doc(hidden)]
 pub fn remind_handover(exe: &std::path::Path, args: &[std::ffi::OsString]) -> Option<(std::path::PathBuf, Vec<std::ffi::OsString>)> {
-    if args.first().and_then(|a| a.to_str()) != Some("remind") {
+    if !matches!(args.first().and_then(|a| a.to_str()), Some("remind" | "mcp")) {
         return None;
     }
     Some((exe.parent()?.join(format!("sioul{}", std::env::consts::EXE_SUFFIX)), args.to_vec()))

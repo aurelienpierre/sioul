@@ -221,8 +221,50 @@ pub fn calls_open(config: &sioul_core::config::Config) -> bool {
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
 pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Calls”; until set, the calls follow the texts' row). A missed call the person is to return comes as a task.";
 
+thread_local! {
+    /// The project the call answered now was refused for (`closed_project`).
+    static REFUSED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The project a call was refused for since last asked, forgotten here.
+pub fn take_refused() -> Option<String> {
+    REFUSED.with(|refused| refused.borrow_mut().take())
+}
+
+/// Where the projects whose refusal the window said are kept (`mcp/refused.json`, by id: when, ms).
+pub fn refused_path() -> std::path::PathBuf {
+    sioul_core::config::state_dir().join("mcp").join("refused.json")
+}
+
+/// A call refused for a project the person keeps from agents, said to the
+/// person in the window's status line, once for each project, and only while
+/// their window is open: they may be the one who asked the agent. A line, no
+/// notification; the agent reads nothing of it. Whether it was said.
+pub fn say_refused(s: &Session, id: &str) -> bool {
+    if !sioul_core::reminders::window_alive(&sioul_core::reminders::window_lock()) {
+        return false;
+    }
+    let path = refused_path();
+    let now = jiff::Timestamp::now().as_millisecond();
+    let first = sioul_core::filelock::with_lock(&path, || {
+        let mut said: std::collections::BTreeMap<String, i64> = crate::files::read_to_string(&path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        if said.insert(id.to_string(), now).is_some() {
+            return Ok(false);
+        }
+        sioul_core::filelock::replace(&path, serde_json::to_string(&said).unwrap_or_default().as_bytes()).map(|()| true).map_err(|e| e.to_string())
+    });
+    if first != Ok(true) {
+        return false;
+    }
+    let title = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok()).and_then(|store| store.projects.into_iter().find(|p| p.id == id)).map(|p| p.title).filter(|title| !title.trim().is_empty()).unwrap_or_else(|| id.to_string());
+    let mut args = sioul_core::i18n::args();
+    args.set("project", title);
+    sioul_core::agentwrites::note(&sioul_core::agentwrites::Said { at: now, line: s.tr.text("agent-refused-project", Some(&args)), files: Vec::new() }).is_ok()
+}
+
 /// A project named by the agent, closed to agents.
 pub fn closed_project(id: &str) -> String {
+    REFUSED.with(|refused| *refused.borrow_mut() = Some(id.to_string()));
     format!("The project “{}” is closed to agents: Sioul neither reads it nor writes into it for an agent. The person opens it in Settings ▸ AI agents.", crate::one_line(id))
 }
 

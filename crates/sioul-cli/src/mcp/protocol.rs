@@ -363,9 +363,15 @@ impl Server {
     fn run(&self, tool: &Tool, arguments: &Value) -> Result<Answer, String> {
         let session = self.session();
         let masked = session.as_ref().map_or(mask::Mask::ALL, mask::of);
+        let _ = super::access::take_refused();
         let outcome = session.and_then(|session| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tools::call(tool, &session, arguments)))
-                .unwrap_or_else(|_| Err(format!("{} failed inside Sioul; what happened went to its standard error.", tool.name)))
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tools::call(tool, &session, arguments)))
+                .unwrap_or_else(|_| Err(format!("{} failed inside Sioul; what happened went to its standard error.", tool.name)));
+            // Refused for a project kept from agents: the person reads it once, in their window.
+            if let (Err(_), Some(project)) = (&answer, super::access::take_refused()) {
+                super::access::say_refused(&session, &project);
+            }
+            answer
         });
         let outcome = match outcome {
             Ok(answer) => Ok(Answer { text: mask::text_as(&answer.text, masked), data: mask::json_as(answer.data, masked) }),

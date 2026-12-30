@@ -2381,6 +2381,39 @@ fn where_things_stand_is_read_and_written_by_agents() {
     let _ = std::fs::remove_file(&config);
 }
 
+/// A call refused for a project kept from agents: said once in the person's
+/// window, by the project's title, while it is open; never with it closed,
+/// and nothing of it in the agent's answer.
+#[test]
+fn a_refusal_for_a_closed_project_is_said_once_in_the_window() {
+    use sioul_core::reminders::{WindowHeld, window_alive, window_lock};
+    let _home = home_lock();
+    let _ = home();
+    let mut server = server();
+    let _ = std::fs::remove_file(super::access::refused_path());
+    let said = || sioul_core::agentwrites::since(0).0.into_iter().filter(|s| s.line.contains("which you keep from agents")).map(|s| (s.line, s.files.len())).collect::<Vec<_>>();
+    let before = said().len();
+    let ask = |server: &mut Server| call(server, "list_projects", json!({ "id": "taxes" }));
+    let answer = ask(&mut server);
+    assert!(answer["isError"] == true && text(&answer).contains("closed to agents"), "{answer}");
+    assert_eq!(said().len(), before, "no window: nothing said, and nothing kept for later");
+    let held = WindowHeld::take(window_lock());
+    for _ in 0..200 {
+        if window_alive(&window_lock()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(text(&ask(&mut server)), text(&answer), "the agent reads the same");
+    let now = said();
+    assert_eq!(now.len(), before + 1, "{now:?}");
+    assert!(now.last().unwrap().1 == 0, "nothing to undo");
+    ask(&mut server);
+    assert_eq!(said().len(), before + 1, "once");
+    drop(held);
+    let _ = std::fs::remove_file(super::access::refused_path());
+}
+
 /// What an answer must never hold: the closed project's word, as its titles, subjects and notes write it.
 fn never_zeugma(answer: &Value, what: &str) {
     assert!(!answer.to_string().contains("Zeugma"), "{what}: {answer}");

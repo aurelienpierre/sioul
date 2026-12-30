@@ -278,6 +278,43 @@ ColumnLayout {
         }
     }
 
+    // Words to take elsewhere (the command that connects a program), whole and as they are, with Copy.
+    Loader {
+        active: field.setting.kind === "copy"
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            RowLayout {
+                spacing: 8
+
+                CopyText {
+                    objectName: "copyWords"
+                    sioul: field.sioul
+                    theme: field.theme
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    copyButton: false
+                    text: field.setting.kind === "copy" ? String(field.value) : ""
+                    wrapMode: TextEdit.WrapAnywhere
+                    font.family: field.theme.mono
+                }
+                Button {
+                    objectName: "copyIt"
+                    Layout.alignment: Qt.AlignTop
+                    icon.name: "edit-copy"
+                    icon.color: field.theme.text
+                    text: field.theme.plain(field.sioul.text("ui-copy"))
+                    Accessible.name: text + ", " + field.setting.label
+                    onClicked: {
+                        if (field.sioul.copyText(String(field.value)))
+                            field.sioul.status = field.sioul.text("ui-copied")
+                    }
+                }
+            }
+        }
+    }
+
     // A door to a setting whose one place is elsewhere (the reminders' rows,
     // Settings ▸ Reminders, from a page's ⚙): named as it is there, a flat
     // link; pressed, the window opens it there, as a notice's

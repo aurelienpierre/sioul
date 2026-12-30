@@ -399,6 +399,52 @@ pub fn clients_said(tr: &crate::i18n::Translator, seen: &[(String, i64)], zone: 
     tr.text("set-ai-general-clients", Some(&args))
 }
 
+/// What a program starts to reach this Sioul: `sioul mcp`, where this
+/// computer has it, from the environment `env` gives and this program's own
+/// path (`exe`): the Flatpak through `flatpak run`, an AppImage itself (it
+/// hands `mcp` over to the `sioul` inside it: `sioul-app`'s
+/// `remind_handover`), else the `sioul` beside this program, by its name
+/// alone when that is the one the PATH finds, or when none is beside.
+pub fn connection(env: &dyn Fn(&str) -> Option<std::ffi::OsString>, exe: Option<&Path>) -> Vec<String> {
+    let given = |name: &str| env(name).and_then(|v| v.into_string().ok()).filter(|v| !v.trim().is_empty());
+    let mcp = "mcp".to_string();
+    // An application id is letters, digits, dots, `-` and `_`, as Flatpak has them.
+    if let Some(id) = given("FLATPAK_ID").filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))) {
+        return vec!["flatpak".into(), "run".into(), "--command=sioul".into(), id, mcp];
+    }
+    if let Some(image) = given("APPIMAGE") {
+        return vec![image, mcp];
+    }
+    let name = format!("sioul{}", std::env::consts::EXE_SUFFIX);
+    let there = |path: PathBuf| crate::files::metadata(&path).is_ok_and(|m| m.is_file()).then_some(path);
+    let found = env("PATH").and_then(|paths| std::env::split_paths(&paths).find_map(|dir| there(dir.join(&name))));
+    let same = |a: &Path, b: &Path| a == b || std::fs::canonicalize(a).ok().zip(std::fs::canonicalize(b).ok()).is_some_and(|(a, b)| a == b);
+    let beside = exe.and_then(Path::parent).and_then(|dir| there(dir.join(&name))).filter(|beside| !found.is_some_and(|found| same(beside, &found)));
+    vec![beside.map_or_else(|| "sioul".to_string(), |beside| beside.to_string_lossy().into_owned()), mcp]
+}
+
+/// The command that connects Claude Code to it, for every folder, to be
+/// pasted in a terminal: a word that holds more than plain characters quoted
+/// as the system's shells read it.
+pub fn claude_code_command(connection: &[String]) -> String {
+    let plain = |word: &str| !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/' | '=' | ':') || (cfg!(windows) && c == '\\'));
+    let quoted = |word: &String| match plain(word) {
+        true => word.clone(),
+        false if cfg!(windows) => format!("\"{word}\""),
+        false => format!("'{}'", word.replace('\'', "'\\''")),
+    };
+    format!("claude mcp add --scope user sioul -- {}", connection.iter().map(quoted).collect::<Vec<_>>().join(" "))
+}
+
+/// The entry of a program that keeps its servers in a JSON file (Claude
+/// Desktop's `claude_desktop_config.json`, and others in its form): a whole
+/// file for one that holds none.
+pub fn json_entry(connection: &[String]) -> String {
+    let (command, args) = connection.split_first().map_or(("sioul", &[][..]), |(command, args)| (command.as_str(), args));
+    let text = |value: &str| serde_json::to_string(value).unwrap_or_default();
+    format!("{{\n  \"mcpServers\": {{\n    \"sioul\": {{ \"command\": {}, \"args\": [{}] }}\n  }}\n}}", text(command), args.iter().map(|arg| text(arg)).collect::<Vec<_>>().join(", "))
+}
+
 /// Your own health's switch, as the page shows it (the owner's decision of
 /// 12 December 2026): as set in the persons' store (`[me]
 /// health_to_agents`), else as "What you have not set yet" says
@@ -535,6 +581,41 @@ pub fn mask_of(mcp: &McpSettings) -> Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a program starts to reach Sioul, as each package has it, and the
+    /// two forms the page gives of it.
+    #[test]
+    fn a_program_is_told_the_command_this_computer_has() {
+        let dir = std::env::temp_dir().join(format!("sioul-agents-connection-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (bin, other) = (dir.join("my bin"), dir.join("other"));
+        for at in [&bin, &other] {
+            std::fs::create_dir_all(at).unwrap();
+        }
+        let name = format!("sioul{}", std::env::consts::EXE_SUFFIX);
+        let asked = |vars: &[(&str, &Path)], exe: Option<&Path>| connection(&|name| vars.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_os_str().to_owned()), exe);
+        let exe = bin.join("sioul-app");
+        assert_eq!(asked(&[], Some(&exe)), ["sioul", "mcp"], "none beside: by its name");
+        std::fs::write(bin.join(&name), "").unwrap();
+        let beside = bin.join(&name).to_str().unwrap().to_string();
+        assert_eq!(asked(&[("PATH", &other)], Some(&exe)), [beside.clone(), "mcp".into()], "beside, not on the PATH: its whole path");
+        assert_eq!(asked(&[("PATH", &bin)], Some(&exe)), ["sioul", "mcp"]);
+        std::fs::write(other.join(&name), "").unwrap();
+        assert_eq!(asked(&[("PATH", &other)], Some(&exe))[0], beside, "another Sioul on the PATH is not this one");
+        let flatpak = asked(&[("FLATPAK_ID", Path::new("org.example.Sioul"))], Some(&exe));
+        assert_eq!(claude_code_command(&flatpak), "claude mcp add --scope user sioul -- flatpak run --command=sioul org.example.Sioul mcp");
+        assert_eq!(asked(&[("FLATPAK_ID", Path::new("x; rm")), ("PATH", &bin)], Some(&exe))[0], "sioul", "an id Flatpak would refuse is none");
+        assert_eq!(asked(&[("APPIMAGE", Path::new("/home/u/Sioul.AppImage"))], None), ["/home/u/Sioul.AppImage", "mcp"]);
+        let command = claude_code_command(&["/o'pt/my bin/sioul".to_string(), "mcp".to_string()]);
+        if cfg!(windows) {
+            assert_eq!(command, "claude mcp add --scope user sioul -- \"/o'pt/my bin/sioul\" mcp");
+        } else {
+            assert_eq!(command, "claude mcp add --scope user sioul -- '/o'\\''pt/my bin/sioul' mcp");
+        }
+        let entry: serde_json::Value = serde_json::from_str(&json_entry(&["C:\\Programs\\sioul.exe".to_string(), "mcp".to_string()])).unwrap();
+        assert_eq!((entry["mcpServers"]["sioul"]["command"].as_str(), entry["mcpServers"]["sioul"]["args"][0].as_str()), (Some("C:\\Programs\\sioul.exe"), Some("mcp")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// B9b: each client's given name kept with its last connection, the latest first, at most
     /// `CLIENTS_KEPT`; said in words for Settings ▸ AI agents, a name not given said as such.

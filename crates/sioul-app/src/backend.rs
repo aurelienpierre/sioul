@@ -994,6 +994,12 @@ pub mod qobject {
         #[qinvokable]
         fn client_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
+        /// A change an agent made, undone from the list in Settings ▸ AI agents, by its
+        /// `{at, line}` (`agents::undo_listed`), made by the forms' thread and told by
+        /// `thing_written` with its token.
+        #[qinvokable]
+        fn agent_undo(self: &Sioul, token: &QString, json: &QString);
+
         /// An appointment as part F says it, for its card (`agenda::appointment_card`):
         /// when to leave, what prepares it, Before and Bring. Reads only.
         #[qinvokable]
@@ -9858,6 +9864,22 @@ impl qobject::Sioul {
         );
     }
 
+    fn agent_undo(&self, token: &QString, json: &QString) {
+        let (qt, shared, token, json) = (self.qt_thread(), self.shared(), token.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let (at, line) = (asked["at"].as_i64().unwrap_or_default(), asked["line"].as_str().unwrap_or_default().to_string());
+                // An act that breaks is still answered, so that its button never waits for good.
+                let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::agents::undo_listed(&qt, &shared, at, &line))).unwrap_or_else(|_| tr().text("task-save-failed-unknown", None));
+                let answer = serde_json::json!({ "kind": "agent-undo", "problem": problem }).to_string();
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
+    }
+
     fn client_act(&self, token: &QString, act: &QString, json: &QString) {
         let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
         let queue = shared.form_writes.clone();
@@ -13375,6 +13397,8 @@ impl qobject::Sioul {
                 Arc::new(move || crate::issues::view(&asked))
             }
             "issues-report" => Arc::new(crate::issues::report),
+            // What agents changed these 30 days, from Settings ▸ AI agents (AgentChangesPopup.qml).
+            "agent-changes" => Arc::new(crate::agents::changes_json),
             // The last connections, from the status line and Settings ▸ Problems (ConnectionsPopup.qml).
             "connections" => Arc::new(|| {
                 use sioul_core::connections::{Asked, Log, SHOWN, shown};

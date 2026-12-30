@@ -233,6 +233,28 @@ impl Said {
         true
     }
 
+    /// Whether Undo would put it back now, looked at and nothing written:
+    /// it says its files, and each is still as the change left it. Undone
+    /// once, or written since, it is not.
+    pub fn undoable(&self) -> bool {
+        !self.files.is_empty()
+            && self.files.iter().all(|f| {
+                if let Some(path) = crate::clients::record::undone_record(&f.path) {
+                    return crate::clients::door::opened().ok().and_then(|door| door.read_text(&path).ok()).is_some_and(|now| now.map(|(text, _)| text) == f.after);
+                }
+                if let Some(path) = crate::bookmarks::store_path(&f.path) {
+                    return crate::bookmarks::opened().is_ok_and(|door| crate::bookmarks::text_now(door.as_ref(), path).ok().flatten() == f.after);
+                }
+                if f.marks_collection() {
+                    return f.path.present();
+                }
+                if crate::meeting_lines::is_store(&f.path) {
+                    return crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref());
+                }
+                f.as_left()
+            })
+    }
+
     /// The kinds its files hold, as putting them back changes them
     /// (`changes::kinds_of_file`): what Undo tells the views, which no
     /// writer of each store said when the files went back raw.
@@ -296,6 +318,31 @@ pub fn unseen(journal: &Path, seen: i64) -> Vec<Said> {
     text.lines().filter_map(|l| serde_json::from_str::<Said>(l).ok()).filter(|s| s.at > seen).collect()
 }
 
+/// One line of what agents changed, for the list in Settings ▸ AI agents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Dated {
+    /// When (ms), and the line the window said then.
+    pub at: i64,
+    pub line: String,
+    /// Whether it can still be undone (`Said::undoable`).
+    pub undo: bool,
+}
+
+/// The lines the list shows at most.
+pub const LISTED: usize = 200;
+
+/// What agents changed in the last 30 days, the latest first: this journal's
+/// lines, and those of what they asked of mail (`asked`: when, the line),
+/// which the window undoes only as it does it.
+pub fn dated(said: &[Said], asked: Vec<(i64, String)>, now_ms: i64) -> Vec<Dated> {
+    let mut all: Vec<(i64, String, Option<&Said>)> = said.iter().map(|s| (s.at, s.line.clone(), Some(s))).chain(asked.into_iter().map(|(at, line)| (at, line, None))).filter(|(at, line, _)| now_ms - at <= KEPT_MS && !line.trim().is_empty()).collect();
+    // The latest written first among those of one moment.
+    all.reverse();
+    all.sort_by_key(|(at, _, _)| std::cmp::Reverse(*at));
+    all.truncate(LISTED);
+    all.into_iter().map(|(at, line, said)| Dated { at, line, undo: said.is_some_and(Said::undoable) }).collect()
+}
+
 /// What is older than `KEPT_MS` taken out; how many went.
 pub fn trim(now_ms: i64) -> Result<usize, String> {
     crate::calls::rewrite_lines(&path(), |line| serde_json::from_str::<Said>(line).is_ok_and(|s| now_ms - s.at > KEPT_MS))
@@ -320,6 +367,28 @@ mod tests {
         let found: Vec<String> = unseen(&journal, seen(&seen_file).unwrap()).into_iter().map(|s| s.line).collect();
         assert_eq!(found, ["while closed", "also while closed"]);
         assert!(KEPT_MS >= 30 * 86_400_000);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The list of Settings ▸ AI agents: the latest first, a month of them, mail's among them;
+    /// Undo only where each file is still as the change left it, so the last change of a file
+    /// first, then the one before it.
+    #[test]
+    fn the_list_says_what_can_still_be_undone() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-dated-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("one.ics");
+        std::fs::write(&file, "three").unwrap();
+        let change = |at: i64, line: &str, before: &str, after: &str| Said { at, line: line.into(), files: vec![FileChange { path: file.clone(), before: Some(before.into()), after: Some(after.into()) }] };
+        let now = 100 * 86_400_000;
+        let said = [change(now - KEPT_MS - 1, "old", "zero", "one"), change(now - 30, "first", "one", "two"), change(now - 10, "second", "two", "three"), Said { at: now - 5, line: "refused".into(), files: Vec::new() }];
+        let list = || dated(&said, vec![(now - 20, "a message moved".into())], now).into_iter().map(|d| (d.line, d.undo)).collect::<Vec<_>>();
+        let lines = |undo: [bool; 4]| ["refused", "second", "a message moved", "first"].map(String::from).into_iter().zip(undo).collect::<Vec<_>>();
+        assert_eq!(list(), lines([false, true, false, false]));
+        std::fs::write(&file, "two").unwrap();
+        assert_eq!(list(), lines([false, false, false, true]), "the last undone, the one before can be");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

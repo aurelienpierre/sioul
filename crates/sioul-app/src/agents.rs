@@ -139,6 +139,30 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accou
     String::new()
 }
 
+/// What agents changed these 30 days, for Settings ▸ AI agents
+/// (AgentChangesPopup.qml), the latest first: `[{at, line, when, undo}]`.
+pub(crate) fn changes_json() -> String {
+    let now = sioul_core::zone::now();
+    let asked = agentmail::since(0).0.into_iter().filter(|a| !matches!(a.ask, agentmail::Ask::Refresh { .. })).map(|a| (a.at, a.line)).collect();
+    let rows: Vec<serde_json::Value> = agentwrites::dated(&agentwrites::since(0).0, asked, now.timestamp().as_millisecond())
+        .into_iter()
+        .map(|d| {
+            let when = jiff::Timestamp::from_millisecond(d.at).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            serde_json::json!({ "at": d.at, "line": d.line, "when": when, "undo": d.undo })
+        })
+        .collect();
+    serde_json::Value::Array(rows).to_string()
+}
+
+/// One of them undone from that list, found again by when it was made and
+/// its line: "" once done, else why not.
+pub(crate) fn undo_listed(qt: &QtThread, shared: &Arc<Shared>, at: i64, line: &str) -> String {
+    match agentwrites::since(0).0.into_iter().find(|s| s.at == at && s.line == line && !s.files.is_empty()) {
+        Some(said) => put_back(qt, shared, &said, &accounts_of(&said)),
+        None => tr().text("undo-too-late", None),
+    }
+}
+
 fn refresh(qt: &QtThread, shared: &Arc<Shared>) {
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = None;

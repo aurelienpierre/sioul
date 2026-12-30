@@ -25,8 +25,15 @@ Item {
     QtObject {
         id: mock
 
+        property string copied: ""
+        property string status: ""
+
         function text(key) {
             return key
+        }
+        function copyText(words) {
+            mock.copied = words
+            return true
         }
     }
 
@@ -44,6 +51,17 @@ Item {
         sioul: mock
         theme: testTheme
         onSave: (key, value, shown) => root.saved = root.saved.concat([[key, value]])
+    }
+
+    // Words to take elsewhere (Settings ▸ AI agents, the command that connects a program).
+    SettingRow {
+        id: words
+
+        y: 150
+        width: parent.width
+        setting: ({ key: "connect.claude-code", kind: "copy", label: "Connect Claude Code", help: "", value: "claude mcp add --scope user sioul -- sioul mcp", choices: [] })
+        sioul: mock
+        theme: testTheme
     }
 
     TestCase {
@@ -81,6 +99,15 @@ Item {
             tryVerify(() => detailed.checked && !sober.checked)
             root.setting = Object.assign({}, root.setting, { value: "" })
             tryVerify(() => !detailed.checked && !sober.checked, 2000, "set by hand: neither lit")
+        }
+
+        function test_words_to_take_elsewhere_are_shown_whole_and_copied() {
+            tryVerify(() => find(words, "copyIt") !== null)
+            const shown = find(words, "copyWords")
+            compare(shown.text, words.setting.value)
+            verify(shown.readOnly && shown.width > 200)
+            find(words, "copyIt").clicked()
+            compare([mock.copied, mock.status], [words.setting.value, "ui-copied"])
         }
     }
 }

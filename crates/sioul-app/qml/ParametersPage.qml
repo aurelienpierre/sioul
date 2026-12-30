@@ -400,7 +400,7 @@ Item {
             // A door into a device's card: its Details opened, its section unfolded, brought into
             // view by the tab once laid out (DevicesTab.reveal, `shown`); else the tab.
             const devices = devicesLoader.item as DevicesTab
-            if (devices && (["devices.here", "devices.calls", "devices.apps"].includes(toSetting.key) || toSetting.key.startsWith("devices.calls/"))) {
+            if (devices && (["devices.here", "devices.calls", "devices.apps", "devices.messages"].includes(toSetting.key) || toSetting.key.startsWith("devices.calls/"))) {
                 devices.reveal(toSetting.key.slice("devices.".length))
                 return
             }
@@ -662,6 +662,29 @@ Item {
                                 theme: page.theme
                                 onSave: (key, value, shown) => page.save(key, value, shown)
                             }
+                        }
+                    }
+                }
+
+                // What AI agents changed these 30 days, each with Undo while it can be (docs/mcp.md).
+                Loader {
+                    active: page.section === "ai"
+                    visible: active
+
+                    sourceComponent: Component {
+                        Button {
+                            id: agentChanges
+
+                            readonly property AgentChangesPopup list: AgentChangesPopup {
+                                anchor: agentChanges
+                                below: true
+                                sioul: page.sioul
+                                theme: page.theme
+                            }
+
+                            objectName: "agentChanges"
+                            text: page.sioul.text("agent-changes-open")
+                            onClicked: agentChanges.list.open()
                         }
                     }
                 }

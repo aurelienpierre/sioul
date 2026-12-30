@@ -1044,6 +1044,9 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
             lines.push(format!("{} <{id}>: known only by the settings, not in the sharing seen from here.", one_line(name)));
             out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, ""), "code_fetch": code_fetch_json(&s.config, id, false), "fields": device_record(s, id, None, sharing) }));
         }
+        if rows.iter().any(|row| tells_messages(&row.form)) && !reads_phone(s) {
+            lines.push("What each app of a phone sends to the computers is left out: agents do not read the phone's messages (the person opens that in Settings ▸ AI agents, if they want it).".to_string());
+        }
         if !sharing {
             lines.push("No sharing folder is set on this computer: it lists itself alone.".to_string());
         }
@@ -1068,24 +1071,43 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
             return Err("A device's change is given in `fields`, or as one `field` and its `value`: not both (given twice). Nothing was changed.".into());
         }
         let record = device_record(s, &id, rows.iter().find(|row| row.id == id), sharing);
-        let changes = super::fields::changed("device", &record, &given)?;
-        if changes.is_empty() {
+        let mut changes = super::fields::changed("device", &record, &given)?;
+        let row = rows.iter().find(|row| row.id == id);
+        let apps = changes.remove("messages").map(|given| messages_asked(s, row, &name, &record, &given)).transpose()?.unwrap_or_default();
+        if changes.is_empty() && apps.is_empty() {
             return Ok(Answer { text: told(None), data: json!({ "device": id, "changed": false, "fields": record }) });
         }
         let region = sioul_core::reach::region(&s.config);
         let asked = device_asked(&changes, region)?;
         let path = writable_config(s)?;
-        let what = asked.iter().map(|(field, _)| field.as_str()).collect::<Vec<_>>().join(", ");
-        let values = asked.iter().map(|(_, value)| if value.is_empty() { "its default".to_string() } else { value.clone() }).collect::<Vec<_>>().join(", ");
-        let line = s.say("agent-device-changed", &[("field", what), ("device", one_line(&name)), ("value", one_line(&values))]);
-        let said = change_and_say(&path, || device_written(&path, &id, &asked, region), |_| line)?;
-        return Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "changed": said.is_some() }) });
+        let words = asked.iter().map(|(field, value)| (field.clone(), if value.is_empty() { "its default".to_string() } else { value.clone() })).chain(apps.iter().flat_map(|app| app.words(s))).collect::<Vec<_>>();
+        let what = words.iter().map(|(field, _)| field.as_str()).collect::<Vec<_>>().join(", ");
+        let values = words.iter().map(|(_, value)| value.as_str()).collect::<Vec<_>>().join(", ");
+        let line = s.say("agent-device-changed", &[("field", one_line(&what)), ("device", one_line(&name)), ("value", one_line(&values))]);
+        let said = change_and_say(&path, || device_written(&path, &id, &asked, region).and_then(|()| messages_written(&path, &id, &apps)), |_| line)?;
+        let follows = if apps.is_empty() { String::new() } else { format!(" {}", follows_when(row)) };
+        return Ok(Answer { text: format!("{}{follows}", told(said.clone())), data: json!({ "device": id, "changed": said.is_some() }) });
     }
     let field = args.needed("field")?;
     let value = args.line("value")?.unwrap_or_default();
     if let Some(part) = field.strip_prefix("shares.") {
         let here = rows.iter().any(|row| row.id == id && row.here);
         return set_part(s, &id, &name, here, part, &value);
+    }
+    // An app of a phone's: as the same change given in `fields`.
+    if let Some((key, app)) = field.strip_prefix("messages.").and_then(|rest| rest.split_once('.')) {
+        let given = match (key, value.to_lowercase().as_str()) {
+            ("send", "") => json!({ "send": "usual" }),
+            ("send", send) => json!({ "send": send }),
+            ("answers", "on" | "true" | "") => json!({ "answers": true }),
+            ("answers", "off" | "false") => json!({ "answers": false }),
+            _ => return Err("messages.send.<app> is off, who, words or usual; messages.answers.<app> is on or off; nothing was changed.".into()),
+        };
+        let mut again = args.joined(serde_json::Map::new());
+        again.remove("field");
+        again.remove("value");
+        again.insert("fields".into(), json!({ "messages": { app: given } }));
+        return devices(s, &Args::of(&again));
     }
     // Each field read and checked before anything is written.
     let calls = field.starts_with("calls.");
@@ -1122,7 +1144,7 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 return Err(format!("{} is no phone: the faster fetch for codes after an unlock is a phone's (Settings ▸ Devices, the phone's card). Nothing was changed.", one_line(&name)));
             }
         }
-        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep), shares.<part> (what this computer shares), code_fetch (a phone's faster fetch for codes after an unlock: on, off, usual) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
+        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep), shares.<part> (what this computer shares), messages.send.<app> and messages.answers.<app> (what an app of a phone sends to the computers), code_fetch (a phone's faster fetch for codes after an unlock: on, off, usual) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
     }
     let path = writable_config(s)?;
     let shown = if value.is_empty() { "its default".to_string() } else { value.clone() };
@@ -1177,8 +1199,148 @@ pub(super) fn device_record(s: &Session, id: &str, row: Option<&sioul_sync::devi
         ("reads_calls_lines", json!(row.is_some_and(|r| !r.no_lines))),
         ("dnd", dnd),
         ("shares", shares_json(s, row)),
+        ("messages", messages_json(s, id, row)),
+        ("messages_applied", messages_applied_json(s, row)),
     ];
     super::shared::record("device", serde_json::to_value(&said).unwrap_or(Value::Null), facts, super::mask::of(s))
+}
+
+/// Whether agents read the phone's messages: what its apps send is behind that row too.
+fn reads_phone(s: &Session) -> bool {
+    sioul_core::agents::Access::of(&s.config).reach("phone").reads()
+}
+
+/// Whether a device of this form has notifications of other apps to send: an Android.
+fn tells_messages(form: &str) -> bool {
+    matches!(form, "phone" | "tablet")
+}
+
+/// What is said of each app a phone knows (`device_said::Said::messages`), by its package, the
+/// usual said too; empty for another device, or while the phone's messages are closed to agents.
+fn messages_json(s: &Session, id: &str, row: Option<&sioul_sync::device_table::Row>) -> Value {
+    let said = s.config.devices.get(id).map(|said| said.messages.clone()).unwrap_or_default();
+    if !reads_phone(s) || (said.is_empty() && !row.is_some_and(|r| tells_messages(&r.form))) {
+        return json!({});
+    }
+    let applied = row.map(|r| r.apps.clone()).unwrap_or_default();
+    let packages: std::collections::BTreeSet<&String> = said.keys().chain(applied.keys()).collect();
+    Value::Object(
+        packages
+            .into_iter()
+            .map(|package| {
+                let word = said.get(package).cloned().unwrap_or_default();
+                let name = applied.get(package).map(|app| app.name.clone()).filter(|name| !name.is_empty()).unwrap_or(word.name);
+                (package.clone(), json!({ "name": if name.is_empty() { package.clone() } else { name }, "send": word.send.unwrap_or_default().id(), "answers": word.answers.unwrap_or(true) }))
+            })
+            .collect(),
+    )
+}
+
+/// What a phone last said it applies to its apps' messages (`devices::Entry::apps`).
+fn messages_applied_json(s: &Session, row: Option<&sioul_sync::device_table::Row>) -> Value {
+    match row.filter(|r| tells_messages(&r.form) && reads_phone(s)) {
+        Some(row) => json!({ "part": shares_messages(row), "follows": row.follows_messages, "sms_app": row.sms_app, "asks_on_phone": row.asks_on_phone, "apps": row.apps }),
+        None => Value::Null,
+    }
+}
+
+/// Whether a phone shares its messages, as its entry says: its own switch, whatever its line says.
+fn shares_messages(row: &sioul_sync::device_table::Row) -> bool {
+    row.parts.as_ref().is_some_and(|parts| parts.iter().any(|part| part == sioul_core::phonemsgs::PART))
+}
+
+/// One app of a phone's, as an agent asks it to be: what differs from what is said of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct AppAsked {
+    package: String,
+    name: String,
+    send: Option<sioul_core::phonemsgs::Send>,
+    answers: Option<bool>,
+}
+
+impl AppAsked {
+    /// What changes and to what, in the window's words, for its line there.
+    fn words(&self, s: &Session) -> Vec<(String, String)> {
+        let send = self.send.map(|send| (self.name.clone(), s.tr.text(&format!("phonemsgs-send-{}", send.id()), None)));
+        let answers = self.answers.map(|on| (format!("{} ({})", self.name, s.tr.text("phonemsgs-setup-answers", None)), if on { "on" } else { "off" }.to_string()));
+        send.into_iter().chain(answers).collect()
+    }
+}
+
+/// The `messages` a call gives, each app found among those the phone knows (`record`'s), by its
+/// package or by a name one app alone bears; refused in words, nothing written, for a device that
+/// is no phone, one that does not follow its line or does not share its settings, an app the phone
+/// has not seen, a name two apps bear, a value of another shape.
+pub(super) fn messages_asked(s: &Session, row: Option<&sioul_sync::device_table::Row>, device: &str, record: &serde_json::Map<String, Value>, given: &Value) -> Result<Vec<AppAsked>, String> {
+    use sioul_core::phonemsgs::Send;
+    let device = one_line(device);
+    if !super::gates::writes(s, "phone") {
+        return Err(super::gates::closed_to_writes("phone"));
+    }
+    let Some(row) = row.filter(|row| tells_messages(&row.form)) else {
+        return Err(format!("{device} is no phone seen in the sharing from here: only a phone's apps send messages to the computers. Nothing was changed."));
+    };
+    if !row.follows_messages {
+        return Err(format!("The Sioul on {device} is too old to follow this from another device: set it on the phone (Settings ▸ Devices ▸ its card), or update it. Nothing was changed."));
+    }
+    if !row.parts.as_ref().is_some_and(|parts| parts.iter().any(|part| part == "settings")) {
+        return Err(format!("{device} does not share its settings, so it would never read this: set it on the phone, or turn its settings' part on there. Nothing was changed."));
+    }
+    let known = record.get("messages").and_then(Value::as_object).cloned().unwrap_or_default();
+    let name_of = |package: &str| known[package]["name"].as_str().unwrap_or(package).to_string();
+    let Value::Object(given) = given else { return Err("“messages” is an object: by app, its package or its name, {\"send\": …, \"answers\": …}; nothing was changed.".into()) };
+    let mut out: Vec<AppAsked> = Vec::new();
+    for (app, said) in given {
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let found: Vec<&String> = match known.keys().find(|package| *package == app) {
+            Some(package) => vec![package],
+            None => known.keys().filter(|package| same(&name_of(package), app)).collect(),
+        };
+        let package = match found.as_slice() {
+            [one] => (*one).clone(),
+            [] if known.is_empty() => return Err(format!("{device} has not said which apps it has: it says them once “Messages from your phone” is on there (Settings ▸ Devices ▸ its card). Nothing was changed.")),
+            [] => return Err(format!("{device} has seen no app “{}” these last thirty days. It has seen: {}. Nothing was changed.", one_line(app), one_line(&known.keys().map(|package| name_of(package)).collect::<Vec<_>>().join(", ")))),
+            several => return Err(format!("Several apps are named “{}”: give its package, one of {}. Nothing was changed.", one_line(app), several.iter().map(|package| package.as_str()).collect::<Vec<_>>().join(", "))),
+        };
+        // null: as usual again.
+        let usual = json!({ "send": "usual", "answers": true });
+        let Value::Object(said) = (if said.is_null() { &usual } else { said }) else { return Err(format!("“{}” is an object: send (off, who, words, usual), answers (true, false); nothing was changed.", one_line(app))) };
+        let mut asked = AppAsked { name: name_of(&package), package, send: None, answers: None };
+        for (key, value) in said {
+            if known[&asked.package].get(key) == Some(value) {
+                continue;
+            }
+            match (key.as_str(), value) {
+                ("send", Value::String(send)) => asked.send = Some(Send::read(send).ok_or("“send” is off, who, words or usual; nothing was changed.")?),
+                ("send", _) => return Err("“send” is off, who, words or usual; nothing was changed.".into()),
+                ("answers", Value::Bool(on)) => asked.answers = Some(*on),
+                ("answers", _) => return Err("“answers” is true or false; nothing was changed.".into()),
+                ("name", _) => return Err("An app's name is the phone's own: read only. Nothing was changed.".into()),
+                (other, _) => return Err(format!("An app takes `send` and `answers`, not “{}”; nothing was changed.", one_line(other))),
+            }
+        }
+        if out.iter().any(|before| before.package == asked.package) {
+            return Err(format!("“{}” is given twice, by its name and by its package; nothing was changed.", one_line(&asked.name)));
+        }
+        if asked.send.is_some() || asked.answers.is_some() {
+            out.push(asked);
+        }
+    }
+    Ok(out)
+}
+
+/// The apps' changes written into the phone's line of `path` (`device_said::set_messages`).
+pub(super) fn messages_written(path: &Path, id: &str, apps: &[AppAsked]) -> Result<(), String> {
+    apps.iter().try_for_each(|app| sioul_core::device_said::set_messages(path, id, &app.package, app.send, app.answers, &app.name))
+}
+
+/// When a phone follows what was just said of its apps, for the agent to tell the person.
+fn follows_when(row: Option<&sioul_sync::device_table::Row>) -> String {
+    let Some(row) = row else { return String::new() };
+    let last = if row.shared.is_empty() { String::new() } else { format!(" It last shared: {}.", one_line(&row.shared)) };
+    let off = if shares_messages(row) { "" } else { " Its switch “Messages from your phone” is off there: nothing leaves it until the person turns it on, on the phone." };
+    let follows = if row.asks_on_phone { "asks for the person's yes there at its next exchange, and applies nothing before it: the person asked it to" } else { "follows at its next exchange" };
+    format!("{} {follows}.{last}{off}", one_line(&row.name))
 }
 
 /// What a device's `fields` write, each checked before anything is: in the

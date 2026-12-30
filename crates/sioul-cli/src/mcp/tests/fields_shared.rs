@@ -472,11 +472,13 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
     // The devices' writers, on a configuration of the test's own.
     let path = home.root.join("config/sioul/devices-fields.toml");
     std::fs::write(&path, "language = \"en\"\n").unwrap();
-    let changed = json!({ "name": "Pocket", "area": "admin+leisure", "at": { "meals": "leisure", "sleep": "none" }, "number": "+33 1 99 00 12 34" });
-    let changed = changed.as_object().unwrap().clone();
+    let changed = json!({ "name": "Pocket", "area": "admin+leisure", "at": { "meals": "leisure", "sleep": "none" }, "number": "+33 1 99 00 12 34", "messages": { "org.signal": { "send": "words", "answers": false } } });
+    let mut changed = changed.as_object().unwrap().clone();
     for name in fields::writable("device") {
         assert!(changed.contains_key(&name), "the guard's change leaves out {name}");
     }
+    // What its apps send has a door of its own, tried below (`a_phone_s_apps_are_set_from_a_computer`).
+    changed.remove("messages");
     let asked = super::super::settings::device_asked(&changed, None).unwrap();
     super::super::settings::device_written(&path, "phone-fields", &asked, None).unwrap();
     let config = sioul_core::config::Config::load(&path).unwrap();
@@ -487,6 +489,82 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
     let session = crate::Session { config, config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
     let record = super::super::settings::device_record(&session, "phone-fields", None, false);
     assert_eq!((record["name"].as_str(), record["number"].as_str()), (Some("Pocket"), Some("+33199001234")), "{record:?}");
+    let _ = std::fs::remove_file(&path);
+}
+
+/// What each app of a phone sends to the computers (TODO 15cw's design): read with
+/// what the phone says it applies, set by the app's package or its name, read
+/// back as written; behind the row of the phone's messages too; each refusal in
+/// its words, before anything is written.
+#[test]
+fn a_phone_s_apps_are_set_from_a_computer() {
+    use super::super::settings::{device_record, messages_asked, messages_written};
+    use sioul_sync::devices::AppApplied;
+    let home = home();
+    let path = home.root.join("config/sioul/devices-messages.toml");
+    let session = |more: &str| {
+        std::fs::write(&path, format!("[mcp]\nopen_unsaid = true\n{more}")).unwrap();
+        crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") }
+    };
+    let app = |name: &str, send: &str| AppApplied { name: name.into(), send: send.into(), answers: true };
+    let parts = |parts: &[&str]| Some(parts.iter().map(|p| (*p).to_string()).collect::<Vec<_>>());
+    let phone = sioul_sync::device_table::Row {
+        id: "phone-apps".into(),
+        name: "Pocket".into(),
+        form: "phone".into(),
+        follows_messages: true,
+        parts: parts(&["settings", sioul_core::phonemsgs::PART]),
+        sms_app: "sms".into(),
+        apps: [("org.signal".to_string(), app("Signal", "off")), ("sms".to_string(), app("Message", "words")), ("a.chat".to_string(), app("Chat", "off")), ("b.chat".to_string(), app("Chat", "off"))].into(),
+        ..Default::default()
+    };
+    let open = session("");
+    let record = device_record(&open, "phone-apps", Some(&phone), true);
+    assert_eq!(record["messages"]["org.signal"], json!({ "name": "Signal", "send": "usual", "answers": true }), "{record:?}");
+    assert_eq!((record["messages_applied"]["part"].as_bool(), record["messages_applied"]["sms_app"].as_str(), record["messages_applied"]["apps"]["org.signal"]["send"].as_str()), (Some(true), Some("sms"), Some("off")), "{record:?}");
+    let asked = messages_asked(&open, Some(&phone), "Pocket", &record, &json!({ "signal": { "send": "words", "answers": false }, "sms": { "send": "off" }, "a.chat": { "name": "Chat", "send": "usual", "answers": true } })).unwrap();
+    assert_eq!(asked.len(), 2, "one given as it reads changes nothing: {asked:?}");
+    messages_written(&path, "phone-apps", &asked).unwrap();
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    let written = crate::Session { config, config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let after = device_record(&written, "phone-apps", Some(&phone), true);
+    assert_eq!((&after["messages"]["org.signal"], &after["messages"]["sms"]["send"]), (&json!({ "name": "Signal", "send": "words", "answers": false }), &json!("off")), "{after:?}");
+    assert_eq!(after["messages_applied"]["apps"]["org.signal"]["send"], "off", "the phone has not read it yet");
+    // As usual again: nothing left of it in the settings.
+    let back = messages_asked(&written, Some(&phone), "Pocket", &after, &json!({ "org.signal": null, "Message": { "send": "usual" } })).unwrap();
+    messages_written(&path, "phone-apps", &back).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("phone-apps"));
+    // Refused, each in its words.
+    let refused = |session: &crate::Session, row: &sioul_sync::device_table::Row, given: serde_json::Value| messages_asked(session, Some(row), "Pocket", &device_record(session, "phone-apps", Some(row), true), &given).unwrap_err();
+    for (given, said) in [
+        (json!({ "Discord": { "send": "words" } }), "has seen no app “Discord”"),
+        (json!({ "Chat": { "send": "words" } }), "a.chat, b.chat"),
+        (json!({ "Signal": { "send": "all" } }), "off, who, words or usual"),
+        (json!({ "Signal": { "answers": "no" } }), "true or false"),
+        (json!({ "Signal": { "name": "Other" } }), "read only"),
+        (json!({ "Signal": { "sound": true } }), "not “sound”"),
+        (json!({ "Signal": { "send": "who" }, "org.signal": { "send": "off" } }), "given twice"),
+        (json!("words"), "is an object"),
+    ] {
+        let why = refused(&open, &phone, given.clone());
+        assert!(why.contains(said), "{given}: {why}");
+    }
+    let one = json!({ "Signal": { "send": "who" } });
+    for (row, said) in [
+        (sioul_sync::device_table::Row { form: "computer".into(), ..phone.clone() }, "is no phone"),
+        (sioul_sync::device_table::Row { follows_messages: false, ..phone.clone() }, "too old"),
+        (sioul_sync::device_table::Row { parts: parts(&["texts"]), ..phone.clone() }, "does not share its settings"),
+        (sioul_sync::device_table::Row { apps: Default::default(), ..phone.clone() }, "has not said which apps"),
+    ] {
+        let why = refused(&open, &row, one.clone());
+        assert!(why.contains(said), "{why}");
+    }
+    let read_only = session("[mcp.reach]\nphone = \"read\"\n");
+    assert!(refused(&read_only, &phone, one.clone()).contains("do not change it"));
+    let closed = session("[mcp.reach]\nphone = \"off\"\n");
+    let record = device_record(&closed, "phone-apps", Some(&phone), true);
+    assert!(record["messages"] == json!({}) && record["messages_applied"].is_null(), "{record:?}");
+    assert!(refused(&closed, &phone, one).contains("do not change it"));
     let _ = std::fs::remove_file(&path);
 }
 
