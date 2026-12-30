@@ -1091,3 +1091,166 @@ fn a_preparation_cancelled_frees_its_block_and_leaves_another_s_steps() {
         let _ = std::fs::remove_dir_all(gone);
     }
 }
+
+/// A pass of `device` over the lists as they are now: the tasks of `tasks`, and the events of `calendar`.
+fn pass_here(dir: &Path, device: &str, on: &[&str], calendar: &Collection, tasks: &Collection, pull: crate::moves::Pull, memory: &mut Memory) -> engine::Outcome {
+    let of = format!("{}/{}", calendar.account, calendar.id);
+    let mut items = steps_counted(&tasks_of(tasks));
+    items.extend(crate::agenda::event_refs_of(std::slice::from_ref(calendar)).iter().map(|e| objects::of_event(e, &of)));
+    let kinds = std::collections::BTreeSet::from(["event", "task"]);
+    let mut engine = engine_of(dir, device, &only(on));
+    engine.local_pull = pull;
+    let again = items.clone();
+    engine.reread = Box::new(move |_: &std::collections::BTreeSet<&'static str>| again.clone());
+    engine.on_items(&items, &kinds, memory, &Translator::new("en"))
+}
+
+const BOTH: [&str; 2] = [crate::pairs::PREPARATION_CANCELLED, crate::pairs::PREPARATION_BACK];
+
+/// An appointment deleted, or gone from its calendar once its organizer's
+/// cancellation was accepted (TODO 15aw): nothing before its calendar was read
+/// whole since; then what prepares it is cancelled, once, even when that
+/// calendar holds nothing more. Back in it, all is open again.
+#[test]
+fn a_preparation_is_cancelled_with_an_appointment_deleted() {
+    let dir = scratch("deleted");
+    let (calendar, path) = appointment_alone("deleted");
+    let tasks = preparation_of("deleted");
+    let uid = "deleted-dentist";
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let pull = |t: &str| crate::moves::Pull { syncs: true, began: Some(at(t).timestamp().as_second()) };
+    let before = noon().checked_sub(jiff::Span::new().hours(1)).unwrap().strftime("%Y-%m-%dT%H:%M").to_string();
+    let after = noon().checked_add(jiff::Span::new().hours(1)).unwrap().strftime("%Y-%m-%dT%H:%M").to_string();
+    stands(&calendar, uid, false, "2026-11-23T08:00");
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&before), &mut memory).done.is_empty());
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    // Kept from one pass to the next, on the disk.
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&before), &mut memory).done.is_empty(), "its calendar not read since");
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    assert!(status(&tasks, "deleted-go").is_open());
+    let out = pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&after), &mut memory);
+    let mut did: Vec<&str> = out.done.iter().map(|d| d.act.result.as_str()).collect();
+    did.sort_unstable();
+    assert_eq!(did, ["sioul:task/deleted-floss", "sioul:task/deleted-go"], "{:?} {:?}", out.refused, out.problems);
+    assert_eq!(out.done[0].line, "“Visit” is cancelled: what prepared it too.");
+    let go = tasks_of(&tasks).into_iter().find(|t| t.uid == "deleted-go").unwrap();
+    assert_eq!((go.status, go.set_aside.as_str(), go.cancelled_with, go.set_aside_end), (Status::Cancelled, uid, true, at("2026-11-25T14:00").timestamp().as_second()));
+    assert_eq!(status(&tasks, "deleted-book"), Status::Completed, "a step done stays done");
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&after), &mut memory).done.is_empty(), "once");
+    crate::vdir::write_item(&path, &text).unwrap();
+    let out = pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&after), &mut memory);
+    assert_eq!(out.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["prepared-again", "prepared-again"], "{:?}", out.refused);
+    assert!(status(&tasks, "deleted-go").is_open() && status(&tasks, "deleted-floss").is_open());
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, pull(&after), &mut memory).done.is_empty());
+    for gone in [&calendar.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// An appointment moved to another calendar, one put back before its calendar
+/// was read, one over, and a whole calendar gone: nothing is cancelled.
+#[test]
+fn an_appointment_moved_or_over_cancels_nothing_once_gone() {
+    let dir = scratch("gone-not");
+    let (calendar, path) = appointment_alone("gone-not");
+    let other = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "gone-not other", None, &["VEVENT"]).unwrap();
+    let tasks = preparation_of("gone-not");
+    let uid = "gone-not-dentist";
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let waits = crate::moves::Pull { syncs: true, began: None };
+    let here = crate::moves::Pull::default();
+    stands(&calendar, uid, false, "2026-11-23T08:00");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, waits, &mut memory).done.is_empty());
+    std::fs::remove_file(&path).unwrap();
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, waits, &mut memory).done.is_empty());
+    crate::vdir::write_item(&other.dir.join("gone-not-dentist.ics"), &text).unwrap();
+    assert!(pass_here(&dir, "desk", &BOTH, &other, &tasks, here, &mut memory).done.is_empty() && memory.gone.is_empty(), "in another calendar");
+    // Over, then deleted: it happened.
+    crate::vdir::write_item(&other.dir.join("gone-not-dentist.ics"), &visit(uid, "2026-11-20T13:00", "2026-11-23T09:00")).unwrap();
+    pass_here(&dir, "desk", &BOTH, &other, &tasks, here, &mut memory);
+    std::fs::remove_file(other.dir.join("gone-not-dentist.ics")).unwrap();
+    assert!(pass_here(&dir, "desk", &BOTH, &other, &tasks, here, &mut memory).done.is_empty() && memory.gone.is_empty(), "over");
+    // Its calendar gone with it: an account switched off is no cancellation.
+    crate::vdir::write_item(&path, &text).unwrap();
+    pass_here(&dir, "desk", &BOTH, &calendar, &tasks, here, &mut memory);
+    std::fs::remove_dir_all(&calendar.dir).unwrap();
+    assert!(pass_here(&dir, "desk", &BOTH, &calendar, &tasks, here, &mut memory).done.is_empty() && memory.gone.is_empty(), "no calendar");
+    assert!(status(&tasks, "gone-not-go").is_open());
+    for gone in [&other.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// One time of a repeating appointment left out, or cancelled (TODO 15aw):
+/// what prepares that time is cancelled, never the next one's nor the
+/// appointment's own; that time back, it is open again. The whole series
+/// cancelled: what prepares each time to come, all back with it.
+#[test]
+fn a_preparation_is_cancelled_with_its_own_time_of_a_series() {
+    let dir = scratch("one-time");
+    let (calendar, path) = appointment_alone("weekly");
+    let tasks = preparation_of("weekly");
+    let uid = "weekly-dentist";
+    let made = at("2026-11-22T09:00");
+    for (name, rid) in [("first", "20261125T130000Z"), ("second", "20261202T130000Z")] {
+        let task = format!("weekly-{name}");
+        let tie = crate::tasks::Link { uri: format!("sioul:event/{uid}"), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
+        write(&tasks, &task, TaskEdit { links: vec![tie], ..TaskEdit::default() }, &made);
+        let file = tasks.dir.join(format!("{task}.ics"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        crate::vdir::write_item(&file, &text.replace("LINK;", &format!("LINK;{}={rid};", crate::pairs::OCCURRENCE))).unwrap();
+        assert_eq!(tasks_of(&tasks).into_iter().find(|t| t.uid == task).unwrap().occurrence, rid);
+        write(&tasks, &format!("{task}-step"), TaskEdit { parent: task, ..TaskEdit::default() }, &made);
+    }
+    let series = |left: &str, status: &str, more: &str, stamp: &str| {
+        let text = visit(uid, "2026-11-25T13:00", stamp).replace("SUMMARY:Visit", &format!("RRULE:FREQ=WEEKLY;COUNT=6\r\n{left}{status}SUMMARY:Visit")).replace("END:VCALENDAR", &format!("{more}END:VCALENDAR"));
+        crate::vdir::write_item(&path, &text).unwrap();
+    };
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = || {
+        let out = pass_here(&dir, "desk", &BOTH, &calendar, &tasks, crate::moves::Pull::default(), &mut memory);
+        assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+        let mut did: Vec<String> = out.done.iter().map(|d| format!("{} {}", d.act.act, d.act.result.trim_start_matches("sioul:task/weekly-"))).collect();
+        did.sort();
+        (did, out.done.first().map(|d| d.line.clone()).unwrap_or_default())
+    };
+    series("", "", "", "2026-11-23T08:00");
+    assert!(look().0.is_empty());
+    series("EXDATE:20261125T130000Z\r\n", "", "", "2026-11-23T10:00");
+    let (did, line) = look();
+    assert_eq!(did, ["unprepared first", "unprepared first-step"]);
+    assert_eq!(line, "One time of “Visit” is cancelled: what prepared it too.");
+    assert!(status(&tasks, "weekly-second").is_open() && status(&tasks, "weekly-go").is_open());
+    assert!(look().0.is_empty(), "once");
+    series("", "", "", "2026-11-23T10:30");
+    assert_eq!(look().0, ["prepared-again first", "prepared-again first-step"]);
+    // Cancelled by its organizer: a changed time that says so.
+    let cancelled = format!("BEGIN:VEVENT\r\nUID:{uid}\r\nRECURRENCE-ID:20261202T130000Z\r\nDTSTAMP:20261123T110000Z\r\nDTSTART:20261202T130000Z\r\nDTEND:20261202T140000Z\r\nSTATUS:CANCELLED\r\nSUMMARY:Visit\r\nEND:VEVENT\r\n");
+    series("", "", &cancelled, "2026-11-23T11:00");
+    assert_eq!(look().0, ["unprepared second", "unprepared second-step"]);
+    // The whole series, then all of it back but the time still cancelled.
+    series("", "STATUS:CANCELLED\r\n", &cancelled, "2026-11-23T11:20");
+    assert_eq!(look().0, ["unprepared first", "unprepared first-step", "unprepared floss", "unprepared go"]);
+    series("", "", &cancelled, "2026-11-23T11:40");
+    assert_eq!(look().0, ["prepared-again first", "prepared-again first-step", "prepared-again floss", "prepared-again go"]);
+    assert!(!status(&tasks, "weekly-second").is_open());
+    // The series deleted: what prepares it and each time to come.
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(look().0, ["unprepared first", "unprepared first-step", "unprepared floss", "unprepared go"]);
+    for gone in [&calendar.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// The times a series no longer holds, by their names: left out in its own
+/// clock, in UTC, by the day; cancelled by a changed time; a time moved stands.
+#[test]
+fn the_times_left_out_of_a_series_are_named_as_its_times_are() {
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;TZID=Europe/Paris:20261104T100000\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;TZID=Europe/Paris:20261111T100000,20261118T100000\r\nEXDATE:20261125T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID;TZID=Europe/Paris:20261202T100000\r\nDTSTART;TZID=Europe/Paris:20261203T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID;TZID=Europe/Paris:20261209T100000\r\nDTSTART;TZID=Europe/Paris:20261209T100000\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assert_eq!(crate::agenda::times_out(text, &zone), ["20261111T090000Z", "20261118T090000Z", "20261125T090000Z", "20261209T090000Z"]);
+    let days = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;VALUE=DATE:20261104\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;VALUE=DATE:20261111\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assert_eq!(crate::agenda::times_out(days, &zone), ["20261111"]);
+}

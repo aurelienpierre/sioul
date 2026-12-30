@@ -443,13 +443,25 @@ fn appointment_told(e: &Engine<'_>, c: &Call<'_, '_>, tied: impl Fn(&str) -> boo
 /// `unprepared`, its Undo the one of an appointment over (`back_prepared`).
 pub fn run_cancel_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let tasks = every_task(e);
-    let Some((event, _)) = appointment_told(e, c, |_| tasks.iter().any(|t| t.status.is_open()))? else { return Ok(Vec::new()) };
+    let object = c.base.object.clone();
+    let rid = objects::time_cancelled(&object);
+    let told = appointment_told(e, c, |_| tasks.iter().any(|t| t.status.is_open()))?.map(|(event, _)| event);
+    let event = match (told, c.subject.item()) {
+        (Some(event), _) => event,
+        // Gone from its calendar (`objects::Gone`): as this device kept it.
+        (None, Some(item)) if item.cancelled && item.source.is_empty() && tasks.iter().any(|t| t.status.is_open()) => {
+            crate::agenda::EventRef { uid: links::id_of(&item.address), summary: item.title.clone(), start: item.start, end: item.end, recurring: item.recurring, cancelled: true, ..Default::default() }
+        }
+        _ => return Ok(Vec::new()),
+    };
+    // One time of it, put back in the series since: nothing left to cancel.
+    let stands = rid.is_some_and(|rid| crate::files::read_to_string(&event.key).is_ok_and(|text| !crate::agenda::times_out(&text, &e.zone).iter().any(|out| out == rid)));
     let now = e.now.timestamp().as_second();
     let at = match objects::change_stamp(event.modified, now) {
         stamp if stamp == event.modified => stamp,
         _ => c.at.unwrap_or(now),
     };
-    let (written, waiting) = crate::pairs::cancelling(&tasks, &event, at, &e.now, e.local_pull);
+    let (written, waiting) = if stands { (Vec::new(), false) } else { crate::pairs::cancelling_time(&tasks, &event, rid, at, &e.now, e.local_pull) };
     if waiting {
         return Err("rules-refused-not-yet");
     }
@@ -467,7 +479,12 @@ pub fn run_cancel_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Ve
 pub fn run_restore_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let tasks = every_task(e);
     let Some((event, events)) = appointment_told(e, c, |uid| tasks.iter().any(|t| t.set_aside == uid))? else { return Ok(Vec::new()) };
-    let written = crate::pairs::back_with(&tasks, &events, &e.now, &event.uid);
+    let written = if event.recurring {
+        let text = crate::files::read_to_string(&event.key).map_err(|_| "rules-refused-not-yet")?;
+        crate::pairs::times_back(&tasks, &event, objects::time_cancelled(&c.base.object), &crate::agenda::times_out(&text, &e.zone), &e.now)
+    } else {
+        crate::pairs::back_with(&tasks, &events, &e.now, &event.uid)
+    };
     write_prepared(e, c, "prepared-again", written)
 }
 

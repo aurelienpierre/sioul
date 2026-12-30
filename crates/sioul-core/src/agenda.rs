@@ -1014,6 +1014,40 @@ pub fn turns(text: &str, from: i64, to: i64, zone: &TimeZone) -> Vec<Turn> {
     found
 }
 
+/// The times a repeating event's file no longer holds as they were, by their
+/// names (`Turn::rid`), sorted: those left out (EXDATE) and those cancelled
+/// (a changed time whose STATUS is CANCELLED). Read from its lines alone,
+/// nothing expanded. A time moved stands.
+pub fn times_out(text: &str, zone: &TimeZone) -> Vec<String> {
+    let source = lines::unfold(text);
+    let mut out: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for range in event_ranges(&source) {
+        let (mut nested, mut rid, mut cancelled) = (0usize, None, false);
+        let mut left: Vec<String> = Vec::new();
+        for line in &source[range.start + 1..range.end.saturating_sub(1)] {
+            match lines::name(line).as_str() {
+                "BEGIN" => nested += 1,
+                "END" => nested = nested.saturating_sub(1),
+                _ if nested > 0 => {}
+                "RECURRENCE-ID" => rid = rid_of_line(line, zone),
+                "STATUS" => cancelled = lines::value(line).trim().eq_ignore_ascii_case("CANCELLED"),
+                "EXDATE" => {
+                    let value = lines::value(line);
+                    let head = &line[..line.len() - value.len()];
+                    left.extend(value.split(',').filter_map(|v| rid_of_line(&format!("{head}{v}"), zone)));
+                }
+                _ => {}
+            }
+        }
+        match rid {
+            Some(rid) if cancelled => _ = out.insert(rid),
+            Some(_) => {}
+            None => out.extend(left),
+        }
+    }
+    out.into_iter().collect()
+}
+
 /// When a time named `rid` (`Turn::rid`) first was, Unix seconds, and whether
 /// it lasts the whole day: what is left to say of a time the series no longer holds.
 pub fn rid_instant(rid: &str, zone: &TimeZone) -> Option<(i64, bool)> {

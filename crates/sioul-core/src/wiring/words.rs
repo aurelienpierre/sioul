@@ -384,7 +384,9 @@ pub fn act_line(act: &Act, names: &Names, tr: &Translator) -> String {
     let result = names.subjects.get(&act.result).filter(|t| !t.trim().is_empty()).map_or_else(|| tr.text("rule-a-task", None), |t| quoted(tr, t));
     // What it replaced: a status set says which way it went (phase 24, `rule-act-status-set`).
     let pairs = [("Subject", subject), ("Result", result), ("project", project), ("topic", topic), ("paper", paper), ("wrote", wrote.to_string()), ("act", act.act.clone()), ("was", act.was.clone())];
-    said(tr, &format!("rule-act-{}", act.act), Some(&args(&pairs))).unwrap_or_else(|| tr.text("rule-act-other", Some(&args(&pairs))))
+    // One time of a repeating event, not the event: said so.
+    let time = if matches!(act.act.as_str(), "unprepared" | "prepared-again") && crate::wiring::objects::time_cancelled(&act.object).is_some() { "-time" } else { "" };
+    said(tr, &format!("rule-act-{}{time}", act.act), Some(&args(&pairs))).unwrap_or_else(|| tr.text("rule-act-other", Some(&args(&pairs))))
 }
 
 #[cfg(test)]

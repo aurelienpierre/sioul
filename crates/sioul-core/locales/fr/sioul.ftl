@@ -13737,8 +13737,8 @@ rule-preset-turn-skipped-frees-first = Quand un tour est sauté, ce qu’il atte
 rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
-rule-preset-preparation-cancelled = Quand un rendez-vous est annulé, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
-rule-preset-preparation-back = Quand un rendez-vous annulé est rétabli, les tâches annulées avec lui sont rouvertes.
+rule-preset-preparation-cancelled = Quand un rendez-vous est annulé ou supprimé, ou une date d’un rendez-vous qui se répète, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
+rule-preset-preparation-back = Quand un rendez-vous annulé ou supprimé est rétabli, ou une date d’un rendez-vous qui se répète, les tâches annulées avec lui sont rouvertes.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
 rule-preset-conflict-said = Quand le changement de quelqu’un d’autre fait se chevaucher deux événements, c’est dit une fois.
@@ -14880,6 +14880,11 @@ rule-act-unprepared = { $wrote ->
        *[yes] { $Subject } est annulé : ce qui le préparait aussi.
     }
 rule-act-prepared-again = { $Subject } est rétabli : ce qui le prépare aussi.
+rule-act-unprepared-time = { $wrote ->
+        [no] Une date de { $Subject } a été annulée : rien de ce qui la préparait n’était à annuler.
+       *[yes] Une date de { $Subject } est annulée : ce qui la préparait aussi.
+    }
+rule-act-prepared-again-time = Une date de { $Subject } est rétablie : ce qui la prépare aussi.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.

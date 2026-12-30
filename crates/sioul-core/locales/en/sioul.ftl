@@ -13268,8 +13268,8 @@ rule-preset-turn-skipped-frees-first = When a turn is skipped, what it waited fo
 rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
 rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
-rule-preset-preparation-cancelled = When an appointment is cancelled, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
-rule-preset-preparation-back = When a cancelled appointment is back, the tasks cancelled with it are open again.
+rule-preset-preparation-cancelled = When an appointment is cancelled or deleted, or one time of a repeating one, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
+rule-preset-preparation-back = When an appointment cancelled or deleted is back, or one time of a repeating one, the tasks cancelled with it are open again.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
 rule-preset-conflict-said = When someone else's change makes two events clash, it is said once.
@@ -14415,6 +14415,11 @@ rule-act-unprepared = { $wrote ->
        *[yes] { $Subject } is cancelled: what prepared it too.
     }
 rule-act-prepared-again = { $Subject } is back: what prepares it too.
+rule-act-unprepared-time = { $wrote ->
+        [no] One time of { $Subject } was cancelled: nothing of what prepared it was left to cancel.
+       *[yes] One time of { $Subject } is cancelled: what prepared it too.
+    }
+rule-act-prepared-again-time = One time of { $Subject } is back: what prepares it too.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.

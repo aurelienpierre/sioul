@@ -1252,11 +1252,18 @@ pub const PREPARATION_BACK: &str = "preparation-back";
 /// cancellation (`moves::Pull`), so that a step done elsewhere is read first:
 /// with the change, whether something waits for it. Stamped with `at`, the
 /// appointment's own stamp of its change, or the task's last change when that
-/// is later: the same bytes on every device. Nothing for an appointment that
-/// repeats (its times are cancelled one by one), nor one cancelled once over.
+/// is later: the same bytes on every device. An appointment that
+/// repeats, cancelled whole: what prepares each of its times still to come,
+/// too. Nothing for one over by then.
 pub fn cancelling(tasks: &[Task], event: &EventRef, at: i64, now: &Zoned, local: crate::moves::Pull) -> (Vec<(PathBuf, String)>, bool) {
+    cancelling_time(tasks, event, None, at, now, local)
+}
+
+/// `cancelling`; `rid`: for that one time of a repeating event alone (its
+/// `agenda::Turn::rid`), left out or cancelled while the event stands.
+pub fn cancelling_time(tasks: &[Task], event: &EventRef, rid: Option<&str>, at: i64, now: &Zoned, local: crate::moves::Pull) -> (Vec<(PathBuf, String)>, bool) {
     let (mut written, mut waiting) = (Vec::new(), false);
-    if !event.cancelled || event.recurring || event.anchor.is_some() || event.uid.is_empty() || (event.end > 0 && event.end <= at) {
+    if !(event.cancelled || (rid.is_some() && event.recurring)) || event.anchor.is_some() || event.uid.is_empty() || (!event.recurring && event.end > 0 && event.end <= at) {
         return (written, waiting);
     }
     let zone = now.time_zone();
@@ -1264,9 +1271,23 @@ pub fn cancelling(tasks: &[Task], event: &EventRef, at: i64, now: &Zoned, local:
         let pull = crate::moves::Pull::of_with(Path::new(path), local);
         !pull.syncs || pull.began.is_some_and(|began| began > at)
     };
-    let end = if event.end > 0 { event.end } else { at };
-    let mark = format!("{SET_ASIDE};END={};CANCELLED=TRUE:{}", crate::moves::utc(end), event.uid);
-    for preparation in preparations_of(tasks, event).into_iter().filter(|t| t.status.is_open() && !t.after) {
+    let preparations: Vec<&Task> = match rid {
+        Some(rid) => before_turn(tasks, &event.uid, rid),
+        None if event.recurring => {
+            let of_times = tasks.iter().filter(|t| !t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str()));
+            preparations_of(tasks, event).into_iter().chain(of_times).collect()
+        }
+        None => preparations_of(tasks, event),
+    };
+    for preparation in preparations.into_iter().filter(|t| t.status.is_open() && !t.after) {
+        // The end its mark keeps: the appointment's, or its own time's.
+        let end = match time_end(event, &preparation.occurrence, zone) {
+            Some(end) if end <= at => continue,
+            Some(end) => end,
+            None if event.end > 0 && !event.recurring => event.end,
+            None => at,
+        };
+        let mark = format!("{SET_ASIDE};END={};CANCELLED=TRUE:{}", crate::moves::utc(end), event.uid);
         // It, then its steps, then theirs, each with its file as it is now; none for one left open,
         // whose own steps are left as they are.
         let mut family: Vec<(&Task, Option<(String, Task)>)> = Vec::new();
@@ -1313,6 +1334,48 @@ pub fn cancelling(tasks: &[Task], event: &EventRef, at: i64, now: &Zoned, local:
         }
     }
     (written, waiting)
+}
+
+/// When the time `rid` of a repeating event ends, as its series has it
+/// (Unix seconds); none for "" (the whole event) or a name that does not read.
+fn time_end(event: &EventRef, rid: &str, zone: &TimeZone) -> Option<i64> {
+    let (start, _) = agenda::rid_instant(rid, zone)?;
+    Some(start + (event.end - event.start).max(0))
+}
+
+/// What a repeating event cancelled had set aside, open again now that it
+/// stands (`rid`: that one time alone; none: every time to come that is not
+/// left out itself, `out`, `agenda::times_out`): each task tied to such a
+/// time, and the steps cancelled with it, as `back_with` gives them back.
+pub fn times_back(tasks: &[Task], event: &EventRef, rid: Option<&str>, out: &[String], now: &Zoned) -> Vec<(PathBuf, String)> {
+    let zone = now.time_zone();
+    let stamp = now.timestamp().as_second();
+    if event.cancelled || !event.recurring || event.anchor.is_some() {
+        return Vec::new();
+    }
+    let with_it = |t: &Task| t.status == Status::Cancelled && t.cancelled_with && t.set_aside == event.uid && !t.brought_back;
+    let mut written = Vec::new();
+    for task in tasks.iter().filter(|t| with_it(t) && !t.read_only) {
+        // The task tied to the event, itself or above it: whose time it is.
+        let (mut top, mut seen, mut under_closed) = (task, vec![task.uid.as_str()], false);
+        while appointment_of(top).as_deref() != Some(event.uid.as_str())
+            && let Some(above) = top.parent().and_then(|p| tasks.iter().find(|t| t.uid == p)).filter(|t| !seen.contains(&t.uid.as_str()))
+        {
+            under_closed |= !above.status.is_open() && !with_it(above);
+            seen.push(&above.uid);
+            top = above;
+        }
+        let time = top.occurrence.as_str();
+        // Never an open step under a task done or set aside since.
+        if under_closed || rid.is_some_and(|rid| rid != time) || out.iter().any(|o| o == time) || time_end(event, time, zone).is_some_and(|end| end <= stamp) {
+            continue;
+        }
+        let Some((text, fresh)) = crate::files::read_to_string(&task.key).ok().and_then(|t| tasks::task_of_text(&t, zone).map(|f| (t, f))).filter(|(_, fresh)| with_it(fresh)) else { continue };
+        let Ok(at) = jiff::Timestamp::from_second(fresh.modified).map(|t| t.to_zoned(zone.clone())) else { continue };
+        let back = tasks::set_status(&text, Status::NeedsAction, zone, &at).ok().and_then(|t| tasks::remove_lines(&t, |l| crate::lines::name(l) == SET_ASIDE, &at).ok());
+        written.extend(back.map(|back| (PathBuf::from(&task.key), back)));
+    }
+    written
 }
 
 /// What an appointment cancelled had set aside, given back now that it

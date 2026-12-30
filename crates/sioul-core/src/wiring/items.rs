@@ -32,9 +32,10 @@ use crate::wiring::acts::{self, Act};
 use crate::wiring::declare;
 use crate::wiring::dispatch::{Mode, Pass, Signal, Subject};
 use crate::wiring::engine::{self, Engine, Outcome, Would};
-use crate::wiring::objects::{self, Mark, Moment};
+use crate::wiring::objects::{self, Ahead, Gone, Mark, Moment};
 use crate::wiring::store::Rule;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// The object a move is: the event's address and its new start
 /// (`sioul:event/<UID>#moved-<start>`), so that each move is one of its own.
@@ -175,6 +176,11 @@ impl Engine<'_> {
         let mut pass = Pass::new(&self.place);
         let mut present: BTreeSet<String> = BTreeSet::new();
         let mut places: BTreeSet<(&'static str, String)> = BTreeSet::new();
+        // What prepares an appointment is cancelled with it (phase 28): an appointment gone from its calendar, or
+        // one time of it left out, is a cancellation to those rules alone; to the others, a removal or a change.
+        let cancels = rules.iter().any(|(r, _)| r.when.kind == "event" && r.then.action == "cancel-preparation");
+        let prepared: BTreeSet<&str> = if cancels { items.iter().map(|i| i.time_of.as_str()).filter(|a| !a.is_empty()).collect() } else { BTreeSet::new() };
+        let mut returned: Vec<(Item, &'static str, String, i64)> = Vec::new();
         for item in items.iter().filter(|i| kinds.contains(i.kind)) {
             present.insert(item.address.clone());
             places.insert((item.kind, item.list.clone()));
@@ -183,7 +189,26 @@ impl Engine<'_> {
             let new_place = !matches!(item.kind, "note" | "text") && !known.contains(&(item.kind.to_string(), item.list.clone()));
             let first = *memory.first.entry(item.address.clone()).or_insert(if first_look || new_place { 0 } else { now });
             let before = memory.seen.get(&item.address).cloned();
-            memory.seen.insert(item.address.clone(), Mark::of(item, whole.contains(item.kind)));
+            let mut mark = Mark::of(item, whole.contains(item.kind));
+            if item.kind == "event" {
+                if cancels && !item.cancelled && (item.recurring || item.end > now) {
+                    mark.ahead = Some(Ahead { title: item.title.clone(), start: item.start, end: item.end, repeats: item.recurring });
+                }
+                // Back in a calendar after it was gone from them: what it had cancelled is open again.
+                if memory.gone.remove(&item.address).is_some_and(|gone| gone.confirmed) && !item.cancelled {
+                    returned.push((item.clone(), "is-restored", "gone".into(), now));
+                }
+                if item.recurring && prepared.contains(item.address.as_str()) && let Ok(text) = crate::files::read_to_string(&item.source) {
+                    let out = crate::agenda::times_out(&text, &self.zone);
+                    if let Some(was) = before.as_ref().and_then(|b| b.out.as_ref()).filter(|_| !item.cancelled) {
+                        let at = objects::change_stamp(item.modified, now);
+                        returned.extend(out.iter().filter(|rid| !was.contains(rid)).map(|rid| (item.clone(), "is-cancelled", objects::time_key(rid), at)));
+                        returned.extend(was.iter().filter(|rid| !out.contains(rid)).map(|rid| (item.clone(), "is-restored", objects::time_key(rid), now)));
+                    }
+                    mark.out = Some(out);
+                }
+            }
+            memory.seen.insert(item.address.clone(), mark);
             if rules.is_empty() {
                 continue;
             }
@@ -215,6 +240,44 @@ impl Engine<'_> {
             .filter(|(address, mark)| kinds.iter().any(|k| *k == mark.kind) && !present.contains(*address) && (mark.digest.is_empty() || places.iter().any(|(k, l)| *k == mark.kind && *l == mark.list)))
             .map(|(a, m)| (a.clone(), m.clone()))
             .collect();
+        // An appointment to come, gone while its calendar is still here (the last one of it too): kept until its
+        // calendar was read whole since, so that one moved to another calendar, or half fetched, cancels nothing.
+        let calendars: Vec<(String, PathBuf)> = if cancels { crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().map(|c| (format!("{}/{}", c.account, c.id), c.dir.clone())).collect() } else { Vec::new() };
+        if kinds.contains("event") && !baselines.contains("event") {
+            for (address, mark) in memory.seen.iter().filter(|(address, mark)| mark.kind == "event" && !present.contains(*address)) {
+                if let Some(ahead) = mark.ahead.as_ref().filter(|a| a.repeats || a.end > now)
+                    && calendars.iter().any(|(id, _)| *id == mark.list)
+                {
+                    memory.gone.entry(address.clone()).or_insert_with(|| Gone { list: mark.list.clone(), ahead: ahead.clone(), at: now, confirmed: false });
+                }
+            }
+        }
+        memory.gone.retain(|_, gone| now - gone.at < objects::GONE_KEPT);
+        for (address, gone) in memory.gone.iter_mut().filter(|(_, gone)| cancels && !gone.confirmed) {
+            let Some((_, dir)) = calendars.iter().find(|(id, _)| *id == gone.list) else { continue };
+            let pull = crate::moves::Pull::of_with(&dir.join("gone.ics"), self.local_pull);
+            if !pull.syncs || pull.began.is_some_and(|began| began > gone.at) {
+                gone.confirmed = true;
+                returned.push((gone.item(address), "is-cancelled", "gone".into(), gone.at));
+            }
+        }
+        for (item, event, key, at) in &returned {
+            if baselines.contains(item.kind) {
+                continue;
+            }
+            let action = if *event == "is-cancelled" { "cancel-preparation" } else { "restore-preparation" };
+            let signal = Signal { kind: "event", event, object: objects::moment_object(&item.address, event, key), at: Some(*at), only: Some(("task", action)) };
+            let hooked = self.hooked(&signal, &rules, Mode::Arrival, &pass.work);
+            if !hooked.is_empty() {
+                self.dispatch(&signal, &Subject::Item(item), &hooked, Mode::Arrival, &mut pass, tr);
+            }
+        }
+        // Seen gone for good only once kept above: one whose calendar holds nothing more is no removal to the others.
+        for address in memory.gone.keys().filter(|a| !present.contains(*a)) {
+            if let Some(mark) = memory.seen.get_mut(address) {
+                mark.ahead = None;
+            }
+        }
         for (address, mark) in gone {
             memory.seen.remove(&address);
             memory.first.remove(&address);
@@ -238,7 +301,9 @@ impl Engine<'_> {
                 continue;
             }
             let Some((rule, same)) = rules.iter().find(|(r, _)| r.id == act.rule) else { continue };
-            let Some(item) = items.iter().find(|i| i.address == base && kinds.contains(i.kind)) else { continue };
+            // An appointment gone from its calendar: as this device kept it.
+            let kept = memory.gone.get(base).filter(|gone| gone.confirmed && rule.then.action == "cancel-preparation").map(|gone| gone.item(base));
+            let Some(item) = items.iter().find(|i| i.address == base && kinds.contains(i.kind)).or(kept.as_ref()) else { continue };
             let Some(event) = declare::of(item.kind).and_then(|t| t.event(&rule.when.event)).map(|e| e.id) else { continue };
             // A moment's own act (`dispatch::once_object`) keeps its moment: what it stamps is the same at each try.
             let signal = Signal { kind: item.kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
@@ -276,7 +341,9 @@ impl Engine<'_> {
                 }
                 memory.first.entry(item.address.clone()).or_insert(now);
                 if !cancelled.contains(item.address.as_str()) || !memory.seen.contains_key(&item.address) {
-                    memory.seen.insert(item.address.clone(), Mark::of(item, whole.contains(item.kind)));
+                    let was = memory.seen.get(&item.address);
+                    let mark = Mark { ahead: was.and_then(|m| m.ahead.clone()), out: was.and_then(|m| m.out.clone()), ..Mark::of(item, whole.contains(item.kind)) };
+                    memory.seen.insert(item.address.clone(), mark);
                 }
             }
             if let Err(e) = acts::append(&self.place.log(), &own) {

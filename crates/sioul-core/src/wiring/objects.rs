@@ -88,6 +88,10 @@ pub struct Item {
     /// An event: its file, where its times to come are read (`event_happened`,
     /// "a time of it comes"); outside its digest.
     pub source: String,
+    /// A task tied to one time of a repeating event, open or set aside: that
+    /// event's address; outside its digest. The events some task waits on
+    /// so are those whose times left out are read (`Memory`, `Mark::out`).
+    pub time_of: String,
     /// Every field its declaration names, by the field's id, as words: what
     /// a condition reads (`holds`). A flag is `["yes"]` when it holds, absent otherwise.
     pub fields: BTreeMap<&'static str, Vec<String>>,
@@ -369,6 +373,7 @@ pub fn of_task(task: &Task) -> Item {
         cancelled: task.status == Status::Cancelled,
         errand: !task.errand.is_empty(),
         modified: task.modified,
+        time_of: if task.occurrence.is_empty() || task.status == Status::Completed { String::new() } else { crate::pairs::appointment_of(task).map(|uid| crate::links::event_uri(&uid)).unwrap_or_default() },
         fields,
         memo,
         ..Item::default()
@@ -941,6 +946,19 @@ pub fn moment_object(address: &str, event: &str, key: &str) -> String {
     if event == "moves" { format!("{address}#moved-{key}") } else { format!("{address}#{event}-{key}") }
 }
 
+/// The key of a moment of one time of a repeating event (`moment_object`): `time-<rid>`.
+pub fn time_key(rid: &str) -> String {
+    format!("time-{rid}")
+}
+
+/// The one time of a repeating event an act about its cancellation, or its
+/// return, names (`time_key`): its RECURRENCE-ID's form; none for the whole event.
+pub fn time_cancelled(object: &str) -> Option<&str> {
+    let (_, tail) = object.rsplit_once('#')?;
+    let rid = tail.strip_prefix("is-cancelled-time-").or_else(|| tail.strip_prefix("is-restored-time-"))?;
+    Some(rid.split_once("-at-").map_or(rid, |(rid, _)| rid)).filter(|rid| !rid.is_empty())
+}
+
 /// The moment a moment's own act names (`dispatch::once_object`: the part
 /// after its last `#` ends in `-at-<at>`); none for any other object.
 pub fn at_of(object: &str) -> Option<i64> {
@@ -1292,6 +1310,44 @@ pub struct Mark {
     /// that rule's conditions read once it is gone.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, Vec<String>>,
+    /// An appointment to come, or one that repeats, while what prepares it is
+    /// cancelled with it (phase 28): its first start and end (Unix seconds, 0
+    /// unreadable) and its title, so that it can still be named once its file is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead: Option<Ahead>,
+    /// A repeating event some task prepares one time of: its times left out or
+    /// cancelled when last seen (`agenda::times_out`); none when never read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out: Option<Vec<String>>,
+}
+
+/// What is kept of an appointment to come (`Mark::ahead`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ahead {
+    pub title: String,
+    pub start: i64,
+    pub end: i64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeats: bool,
+}
+
+/// An appointment whose file is no longer in its calendar (phase 28): what
+/// this device kept of it, when it saw it gone, and whether that was confirmed
+/// by its calendar read whole since, so that what prepares it was cancelled.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gone {
+    pub list: String,
+    pub ahead: Ahead,
+    pub at: i64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub confirmed: bool,
+}
+
+impl Gone {
+    /// The appointment as a rule about its cancellation reads it: cancelled, with no file.
+    pub fn item(&self, address: &str) -> Item {
+        Item { kind: "event", address: address.to_string(), title: self.ahead.title.clone(), list: self.list.clone(), start: self.ahead.start, end: self.ahead.end, recurring: self.ahead.repeats, cancelled: true, ..Item::default() }
+    }
 }
 
 impl Mark {
@@ -1307,6 +1363,8 @@ impl Mark {
             memo: item.memo.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
             // A task's notes stay out: their words are long, and theirs.
             fields: if whole { item.fields.iter().filter(|(k, _)| **k != "notes").map(|(k, v)| ((*k).to_string(), v.clone())).collect() } else { BTreeMap::new() },
+            ahead: None,
+            out: None,
         }
     }
 
@@ -1331,7 +1389,12 @@ pub struct Memory {
     /// When each type was last looked at (Unix seconds): a pass after a rule
     /// newer than it only records, and acts on no change nor first sight.
     pub looked: BTreeMap<String, i64>,
+    /// The appointments gone from their calendars, by address (`Gone`), kept `GONE_KEPT`.
+    pub gone: BTreeMap<String, Gone>,
 }
+
+/// How long an appointment gone is remembered, to know it when it comes back: a month.
+pub const GONE_KEPT: i64 = 31 * 86_400;
 
 #[derive(Serialize, Deserialize, Default)]
 struct MemoryFile {
@@ -1343,6 +1406,8 @@ struct MemoryFile {
     first: BTreeMap<String, i64>,
     #[serde(default)]
     looked: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    gone: BTreeMap<String, Gone>,
 }
 
 /// The file the memory replaced (before phase 3): each event's start, as `Starts` kept it.
@@ -1369,9 +1434,9 @@ impl Memory {
     /// first sight, tasks and events looked at then, so that no move is missed.
     pub fn load(path: &Path) -> Memory {
         if let Some(file) = crate::files::read_to_string(path).ok().and_then(|t| serde_json::from_str::<MemoryFile>(&t).ok()) {
-            return Memory { path: path.to_path_buf(), seen: file.seen, first: file.first, looked: file.looked };
+            return Memory { path: path.to_path_buf(), seen: file.seen, first: file.first, looked: file.looked, gone: file.gone };
         }
-        let mut memory = Memory { path: path.to_path_buf(), seen: BTreeMap::new(), first: BTreeMap::new(), looked: BTreeMap::new() };
+        let mut memory = Memory { path: path.to_path_buf(), seen: BTreeMap::new(), first: BTreeMap::new(), looked: BTreeMap::new(), gone: BTreeMap::new() };
         let starts = path.with_file_name("starts.json");
         if let Some(old) = crate::files::read_to_string(&starts).ok().and_then(|t| serde_json::from_str::<StartsFile>(&t).ok()) {
             for (address, start) in old.seen {
@@ -1392,7 +1457,7 @@ impl Memory {
         if let Some(parent) = self.path.parent() {
             crate::files::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        let text = serde_json::to_string(&MemoryFile { format: Memory::FORMAT, seen: self.seen.clone(), first: self.first.clone(), looked: self.looked.clone() }).map_err(|e| e.to_string())?;
+        let text = serde_json::to_string(&MemoryFile { format: Memory::FORMAT, seen: self.seen.clone(), first: self.first.clone(), looked: self.looked.clone(), gone: self.gone.clone() }).map_err(|e| e.to_string())?;
         let temporary = self.path.with_extension("json.tmp");
         crate::files::write_whole(&self.path, &temporary, text).map_err(|e| format!("{}: {e}", self.path.display()))
     }
