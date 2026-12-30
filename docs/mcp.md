@@ -62,7 +62,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 
 **One table per data type** (`sioul_core::fields`). It starts from the struct the window's form writes (`tasks::TaskEdit`, `agenda::EventEdit`, `contacts::ContactEdit`, and for a person `persons::Person`, which the household's store writes whole), read when Sioul is built with each field's documentation (`crates/sioul-core/build.rs`, `record-fields.json`), so a field added to the form is in the table at once, read and written. Beside the form's fields come the facts of the record the form does not hold, so that every field of the struct Sioul reads from the item's file (`tasks::Task`, `agenda::EventRef`) has its place, under its own name or the record's. Each field is read and written; read only, with the reason (computed, stamped by Sioul, or written by a tool of its own); or internal, with the reason (Sioul's own handle, never the person's data). Where a field read and written is not written by the form's own change, the table says where it is written.
 
-**Generic tools.** `get_task`, `get_event` and `get_contact` give the whole record in `fields`, and `profile` gives a person's (`persons` too). `add_task`, `update_task`, `add_event` and `update_event` take a `fields` object merged over the record as JSON Merge Patch merges (RFC 7396: an object's keys one by one; null gives the field its default), each field written through the window's own path: the form's change (`tasks::apply`, `agenda::apply`), the move journal for a list or a calendar, a time block for a task's time (`items::plan_pin`), the task waited for for a wait's gap (`tasks::set_gap`, as the window's `work::set_waits`), today's rating for how it went (`tasks::set_felt`), the event's main component for its status, categories and projects (`agenda::with_status`, `with_lists`). Each change is said in the window with Undo, and sent at the next sync. The named arguments stay, as shortcuts.
+**Generic tools.** `get_task`, `get_event` and `get_contact` give what the record is in a few keys, and its other fields in `fields`, by the `groups` asked for (["The groups"](#groups)); `profile` gives a person's (`persons` too). `add_task`, `update_task`, `add_event` and `update_event` take a `fields` object merged over the record as JSON Merge Patch merges (RFC 7396: an object's keys one by one; null gives the field its default), each field written through the window's own path: the form's change (`tasks::apply`, `agenda::apply`), the move journal for a list or a calendar, a time block for a task's time (`items::plan_pin`), the task waited for for a wait's gap (`tasks::set_gap`, as the window's `work::set_waits`), today's rating for how it went (`tasks::set_felt`), the event's main component for its status, categories and projects (`agenda::with_status`, `with_lists`). Each change is said in the window with Undo, and sent at the next sync. The named arguments stay, as shortcuts.
 - **A field given as it reads changes nothing.** The whole record read can be given back with one field changed: its notes as masked, its read-only facts, its ties are compared with what the agent was shown, and only what differs is written.
 - **What was read masked keeps what the mask hides**, on every type (`fields::unmasked`, review 82): a field given back as it was read (« [link hidden] », « [code hidden] », « [IBAN …1234] », a calendar's address by its domain) is the record's own; in a list, an entry given back masked is the entry it was read from, the entries masked alike taken in order, so a web address can be added beside a hidden sign-in link (`update_contact`'s `urls`); an object's field by its key, a list's object by its `id`, never by its place (review 83 R83-2): an object changed with no `id` that matches no read entry whole is taken as given, so a mark left in it is refused. Several entries of different texts masked alike, given back another number of times, are refused (which one is meant is not known). Entries masked alike come back in the order they were read (review 83 R83-N3). A text changed around a mark, or a mark that matches nothing read, is refused, nothing written; so is the person's own text that is itself one of the marks' words (« [code hidden] » quoted), changed by an agent: it is changed in Sioul's window (R83-N4). An external invoice's and a rotation's `fields` take the same rule (review 83 R83-1). A writing tool's `fields` is left to the tool only when the tool is in `tools::FIELDS_CHECKED` (its fields through `fields::changed`); any other's holding a mark is refused before it runs. Outside `fields`, a writing tool refuses any argument holding a mark before it runs (`tools::marks_refused`), except `was` (only compared) and `update_task`'s and `update_event`'s `title`, `location` and `notes`, which given back as read leave the text as it is (`items::named_as_read`).
 - **Refused, saying why, nothing written**: a field the type does not have (its fields listed), a read-only one changed (its reason), a field given both in `fields` and as a named argument, a text holding a mask's mark, a tie or a wait to a thing kept from agents, a project closed to them, a value the window refuses (a kind of task the person does not have, an end of repeat before its start).
@@ -78,284 +78,302 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 
 **The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task, a sample event, a contact card as a CardDAV server gives one and a person of the household, each with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo (the card where it was, byte for byte; the household's store byte for byte). An external invoice likewise, the service's fields refused in words (`every_field_of_an_external_invoice_is_read_and_its_own_written_through_mcp`). A change of a card's notes alone leaves every other line as the server wrote it. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (its `health` tool reads every field but the doses; a table that writes comes with the health tools' writes). Time, the timer, routines, reminders, projects, calendars and ties are guarded in `tests/fields_kept.rs`, papers, letters, contracts and supplies in `tests/fields_filed.rs`, money's records, invoices, clients, rules and the settings in `tests/fields_money.rs`, texts, text drafts, calls, the phones' other messages, notes, bookmarks, captures, sites and devices in `tests/fields_shared.rs` (below). Each step takes its types out of that list, and the guard then holds them too: a message and a draft since step 7, in `tests/fields_mail.rs` ("Mail: every field", below). The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
 
+#### The groups {#groups}
+
+A model reads the whole list of tools at each connection, and every answer stays in its memory for the rest of the conversation. A task has over a hundred fields; most tasks use ten. So each type's fields are in named groups (`sioul_core::fields::groups`), and an agent reads and is told only those it needs. Every field stays read and written.
+
+- **Reading.** A tool that reads records (`mcp/groups.rs`, `READERS`) takes `groups`, a list of names, or `["all"]`.
+  - Without it: what the record is, in a few keys, an unset key left out, and `holds`, the groups that say something more.
+  - With it: `fields` holds those groups whole, their unset fields too. The money's records and the rules, which have no `fields`, give the groups' fields in their place.
+  - A type of one group (a note, a tie, a routine, a reserve, a bank account, the timer) is read whole.
+- **The cut is made once**, on what the tool answers (`groups::cut`, called by `tools::call`), after every consent and mask. No tool decides alone what it leaves out, and a group never gives what a switch keeps back.
+- **Writing does not change.** `fields` stays flat: a group's name is no part of a field's, so a field moved to another group breaks no call.
+- **What a tool says of `fields`.** Described in full up to 2,500 characters of its schema (`fields::IN_FULL`); longer, it names its groups and their fields, and `field_groups` describes them.
+- **`field_groups`** says a type's groups with their fields' names, or, for the groups asked, each field's shape and whole words. It reads Sioul's own tables, never the person's data, so it is open whatever the switches say.
+- **A wrong name is told the right one**, nothing written: a group's name given as a field is answered with its fields; a name no field has, with the three nearest and the groups; a value of the wrong shape, with what the field takes.
+
+The rules, held by the tests of `fields/groups.rs`: each field is in one group of its type, and one only, so a field added to a form fails them until it is placed; a group holds thirteen fields at most; none has the name of a field of its type; the same word means the same thing in every type. The tables below give each field's group, and `the_developers_note_gives_each_field_its_group` checks them.
+
+**How heavy the tools may be** (`tests/groups.rs`): the whole list 275,000 characters at most, one tool 6,000, one `fields` argument 2,500. A failure names the longest tools and the heaviest arguments: a field's words go to its table, where `field_groups` reads them, not to its tool.
+
 #### A task's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written | |
-| `notes` | read and written | The whole text, its checklist with it; masked as any text. |
-| `location` | read and written | |
-| `status` | read and written | As the window ticks it: a repeating task done moves to its next turn. |
-| `start` | read and written | |
-| `due` | read and written | |
-| `at` | read and written | As its time block, as the window's "Do at…": the time it is planned at; "" leaves it to the plan. |
-| `estimate` | read and written | |
-| `priority` | read and written | |
-| `categories` | read and written | Topics only, as "Garden" or "Taxes" (decided 14 December 2026): a date goes into `start` or `due`, a state into `status`. `add_task` and `update_task` say it in their `tags` too. |
-| `kind` | read and written | One of the person's kinds. |
-| `office_hours` | read and written | |
-| `office_times` | read and written | |
-| `office_hours_from` | read only | Where the hours it follows while `office_hours` is set come from, as the plan, the day and its card read them (`opening::hours_for`): `{from, card, name, phone}`, `from` "own" (its `office_times`), "card" (its place's card, else the first office it involves whose card has hours: `card` its address, `name` its name, `phone` true for the hours it answers the phone, a call's), "usual" (offices' usual hours) or "unknown" (its place is a card that says no hours: nothing held back, never the usual hours). `office_times: ""` alone says only that it has no hours of its own. A card kept from agents is named by neither address nor name. Computed, never stored: change `office_times`, `place`, `contacts` or the card's hours. |
-| `non_negotiable` | read and written | Kept, with its steps in their order, on its date asked and before its hour, whatever the day holds (tasks.md, "Not negotiable"). |
-| `area` | read and written | What it is for, which decides the hours the plan lays it in: `work`, `admin`, `household` (the home's chores, laid in « Ménage » hours; any hours while none are set) or `leisure`, each in its own hours, or `personal` (admin and leisure), several joined by `+`; "" goes by its categories and projects. A step that says none takes its bigger task's (`parent_area`). |
-| `billable` | read and written | null: as its project says. |
-| `busy` | read and written | |
-| `energy` | read and written | Follows its costs once one is rated. |
-| `margins` | read and written | |
-| `demands` | read and written | |
-| `felt` | read and written | As today's rating, as the window's "How was it?". |
-| `parent` | read and written | As the window makes a step: into the bigger task's list with its steps; "" a task of its own again. |
-| `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. `add_task`'s `after` is the same wait, its tasks found by UID or words of their titles: a gap, a longest time or an end given in `fields` goes with it (`wait_gaps`, `wait_months`, `wait_at_most`, `wait_at_end`, by the UIDs); `after` and `fields.waits_for` both given is refused. |
-| `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. A wait that would close a loop (a task it frees already waited for by it, directly or through others; likewise a `waits_for`) is refused, and `frees`, `appointment`, `waits_for` and an event's `before` are checked before anything of the call is written (`items::other_ends_checked`, `before_checked`): a refused call leaves every file as it was. |
-| `links` | read and written | |
-| `contacts` | read and written | |
-| `assigned_to` | read and written | |
-| `projects` | read and written | Each open to agents. |
-| `repeat` | read and written | |
-| `every` | read and written | Every so many of `repeat`'s unit (INTERVAL); 1 for every one. |
-| `rhythm` | read and written | "fixed" (each turn from the day the series was made for), "since-done" (a delay from the day the last turn ended), or "when-wanted": a template, with no repeat of its own, at rest out of the plan and the lists until `call_template` calls it. |
-| `tight` | read and written | "", "waits" or "skips": what a tight day does to its turn; "skips" makes « Not today » skip the turn. |
-| `meaning` | read and written | "", "care" (self-care) or "chore", for a task done once; a turn's own is `meaning_on`. |
-| `estimate_long` | read and written | The long version's length, minutes; 0 for none. |
-| `wait_gaps` | read and written | In the task waited for (FINISHTOSTART with its GAP). |
-| `wait_months` | read and written | In the task waited for, in calendar months. |
-| `wait_at_most` | read and written | In the task waited for, beside its gap (`X-SIOUL-GAP-MAX`): the wait's longest time in minutes, by the UID waited for; unsaid, the wait can stretch (since 16 December 2026). |
-| `wait_at_end` | read and written | In the task waited for (`X-SIOUL-GAP-END`): what happens when the wait ends, `tell` (unsaid), `ring` or `quiet`, by the UID waited for. |
-| `sort_order` | read only | A step's place: move_step changes it. |
-| `supplies` | read and written | Each line {id, quantity, by}: `by` whose stock it is (an address); left out, a line keeps the owner its file says; `""` hands it back to the list's owner (`supplies::LIST_OWNER`); a line new to a task in a list someone shares with the person names them (`supplies::owned_in`). Two owners' lines of one supply stay two. |
-| `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. |
-| `also_remind` | read and written | Its own reminders, counted from its date asked (a day alone: from its start), each as an event's `also_remind`. Unsaid: kept; `[]` takes them off. One that rings, newly asked, needs `mcp.ring`. |
-| `alarms` | read only | Other programs' alarms on it (`VALARM`), as instants in Unix seconds, told as an event's are; Sioul's own for other programs (`X-SIOUL-ALARM`) left out. |
-| `uid` | read only | Sioul makes it with the task. |
-| `file` | internal | Its file on this computer: its address names it. |
-| `list` | read and written | Through the move journal, with its steps. |
-| `list_name` | read only | The list's own. |
-| `list_color` | read only | The list's own. |
-| `read_only` | read only | Its server's. |
-| `done_on` | read and written | Its COMPLETED time, for a task done, never later than now. |
-| `block_minutes` | read and written | Its time block's length. |
-| `estimate_first` | read only | Written once, with its first estimate. |
-| `felt_days` | read only | `felt` writes today's rating. |
-| `relations` | read only | `parent` and `waits_for` write a step's and the waits' own. |
-| `created` | read only | Stamped by Sioul. |
-| `modified` | read only | Stamped by Sioul. |
-| `appointment` | read and written | The appointment it prepares, `sioul:event/<uid>`. Tied as attach_to_event ties it (the next time of a repeating one), beside any other task before it; `null` unties it as detach_from_event. In `add_task` too. |
-| `occurrence` | read only | The pairing's. |
-| `due_written` | read only | The pairing's. |
-| `after_appointment` | read only | The pairing's. |
-| `appointment_from` | read and written | From when it can be done, relative to its appointment: `START`, `END`, or a day from the appointment's own and an hour (`-P1D@1900` the day before at 19:00); `""` unsaid. On its anchor line (`X-SIOUL-ANCHOR;FROM=…`); its start (DTSTART) is written from it and follows the appointment's time (`pairs::set_window`). Refused for a task tied to nothing, and on a new task. |
-| `appointment_by` | read and written | By when it is done, as `appointment_from` (`P0D@1000` the same day at 10:00); `""` unsaid, by the appointment's start. Its date asked (DUE) is written from it. A window that closes before it opens is refused. |
-| `meal` | read and written | The meal it is tied « Avant » (a cooking), by the meal's own name: `"meal@2"` (a usual meal's id, which never changes when another meal is added or taken out) or a meal added for one day (`"added-…"`); `"meal:2"` read for a tie written before meals had ids (re-keyed once); `""` for none. Written: a usual meal by its id or by its place (`"meal:2"`, as `health` gives them), stored by its id; its link to `sioul:need/<key>` and `X-SIOUL-ANCHOR;BY=END:BEFORE` (`mealtie::tied`). `""` unties it. Refused for a meal the settings do not hold, on a task tied to an appointment or a step its bigger task's appointment places, on a step set after its appointment or given a window (its anchor line is kept), and for each day's meal on a task that does not come back. Untied, only the meal's link and its `BY=END:BEFORE` line go. |
-| `meal_on` | read and written | The day of that meal (`X-SIOUL-ON` on its link), `YYYY-MM-DD`; `null` for each day's meal, which only a routine takes (a rhythm, or « quand je veux »). A day given with no meal is refused. |
-| `template` | read only | The template it is a turn of (`X-SIOUL-TEMPLATE`), written once by the rule « Avant chaque fois » ([rules.md](rules.md)). |
-| `firm_by_tie` | read only | The pairing's: its mark "not negotiable" was set by the rule of what prepares an appointment; it goes with the tie, and stays off once taken off. |
-| `set_aside` | read only | The pairing's. |
-| `brought_back` | read only | The pairing's. |
-| `set_aside_end` | read only | The pairing's. |
-| `cancelled_with` | read only | The pairing's: set aside because its appointment was cancelled, not because it was over. |
-| `untied` | read only | The pairing's. |
-| `holder` | read and written | As the child's page answers who takes it, in a child's list only; the other parent is never asked by mail from here. |
-| `elsewhere` | read only | Computed from the child's holders. |
-| `named_above` | read only | It names nobody, and a bigger task up its line names someone, whose people are its own; computed, left out of `assigned: "nobody"`. |
-| `for_others` | read only | Assigned to others alone, computed from `assigned_to` and your own cards and addresses; change `assigned_to` to change it. Never in the plan ([tasks.md](tasks.md#assigned-to)). |
-| `not_yours` | read only | Computed: assigned to others alone, or to nobody in a list someone else shares with the person. |
-| `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. `by` as for `supplies`. |
-| `used_said` | read only | Noted with `supplies_used`. |
-| `supplies_needed` | read and written | What it needs (« Ce qu'il faut », shared supplies B1): `[{name, quantity, unit}]`, its `RESOURCES` lines; given, it replaces them, `[]` empties them; a unit other than mg, g, kg, ml, cl, l or "" refused. On an event too: in the event where it may be written, else the person's own file (`own_time`), never a meeting with others. |
-| `gathers` | read and written | It gathers what the things it is before need (« Les courses »): the concept `…/supplies/gathers`. |
-| `brings` | read and written | A list to bring (« La liste à emporter »): the concept `…/supplies/brings`; its checklist follows what the things it is before need and what people have (preset `bring-list-follows`, rules phase 21). `prepare_supplies` with `what: bring` sets it. |
-| `supplies_held` | read and written | What each person has, in a task that gathers: `[{by, who, name, quantity, unit, bought, since}]`, one per person and thing (`X-SIOUL-HAS`); each given replaces that person's word on that thing, stamped now without `since`; `by` left out is the person; another person's may be written, the later word winning. |
-| `supplies_list` | read only | The sum of what its set needs (its appointment, what it is tied to as gathering for, the tasks that wait for it) and its own needs, with what people have and what is missing; computed, never stored; a thing kept from agents left out. |
-| `turn_used`, `turn_used_at` | read only | What its last turn used, written into it when the turn ended, and that turn's end: each person's Sioul settles its own stock from them. |
-| `resupply` | read only | Written when Sioul makes the resupply task. |
-| `resupply_by` | read only | Whose stock a resupply task fills: an address (`X-SIOUL-BY` on its line), "" for the owner of its list; written when Sioul makes the resupply task in a list someone shares with the person. |
-| `origin` | read only | Written once by the route that made it. |
-| `brought` | read only | The extension's service's own. |
-| `series_day` | read only | Written when a turn ends: the day a series on fixed dates was made for; editing the dates or the repeat starts a new series. |
-| `turn` | read only | Its last turn (how it ended, the day it was for, when), written when a turn ends: complete_task, put_off until tomorrow on a turn that skips. |
-| `done_today` | read only | A routine whose turn was done today and none is open today: `call_template` opens one more turn today (« Refaire »). |
-| `meaning_on` | read and written | Self-care or chore said for one turn, `[day, "care" or "chore"]`, as the card's pill writes it (`X-SIOUL-MEANING;X-SIOUL-ON=<day>`); null takes it off (since 16 December 2026). |
-| `long_on` | read and written | The version chosen for one turn, `[day, true]` for the long one, `[day, false]` for the short; null takes it off. |
-| `put_back` | read only | Put back for later today (« Pas maintenant », `today.toml`'s `[until]`): `{after, from, put}`, what it waits for the end of (an event's or a task's address, `need:<key>` for a meal or a nap, "" for none), the instant it comes back (0: after the day's other steps), when it was said; null when not put back. Written by `put_off` (`until` "later" or an hour of today, with `after`), taken out by `put_off` until "now" or "tomorrow" (tasks-availability T7). |
-| `stopped` | read only | Where the person stopped on it (« Où j'en étais »): the note of its last stretch of time that has one, "" for none, and "" while the person keeps their time from agents (a stretch's note is time's: the `time` row of Settings ▸ AI agents, which `list_tasks`' cards follow too); written with a stretch of time, by the timer's stop (`timer`'s `note`) or `update_time`'s `note`. |
-| `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). |
-| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it (journeys and offices). |
-| `daylight` | read and written | Done in daylight only (« De jour »): laid between sunrise and sunset at its place. |
-| `dry` | read and written | Done in dry weather only (« Par temps sec »): laid in hours the forecast says dry. |
-| `dry_after` | read and written | Minutes it must stay dry after it (X-SIOUL-DRY-AFTER), at most a day; 0 none; only with `dry`. |
-| `play_auto` | read and written | Played step by step, each step moving on by itself when its time is up. |
-| `every_winter` | read and written | A delay that follows the season: its winter value, `every` its summer one; 0 none. |
-| `south` | read and written | Its seasons are the south's; set from the weather's place when the delay follows the season. |
-| `turn_used` | read only | Written when a turn ends, from what it planned (X-SIOUL-TURN-USED). |
-| `turn_used_at` | read only | Written with `turn_used`: the end of that turn. |
-| `brought_from` | read only | Written when « Faire aujourd'hui » or « Refaire » brings a turn to today (X-SIOUL-BROUGHT): left undone, the turn goes back to that day. |
-| `preset` | read only | Written once, when the routine is taken (add_routine with preset). |
-| `amount_on` | read and written | What waits of a routine's open turn as the person said it, with its day (X-SIOUL-AMOUNT). |
-| `amount` | read only | Computed from its rhythm, its usual length and the minutes worked on its turns. |
-| `turns` | read only | Its turns kept in the record (turns/<year>.toml): written when a turn ends. |
-| `parent_area` | read only | A step that says no domain of its own: its bigger task's, read at each reading (review 24 R24-9), never written in its file. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written | | what |
+| `notes` | read and written | The whole text, its checklist with it; masked as any text. | what |
+| `location` | read and written | | where |
+| `status` | read and written | As the window ticks it: a repeating task done moves to its next turn. | what |
+| `start` | read and written | | when |
+| `due` | read and written | | when |
+| `at` | read and written | As its time block, as the window's "Do at…": the time it is planned at; "" leaves it to the plan. | when |
+| `estimate` | read and written | | duration |
+| `priority` | read and written | | what |
+| `categories` | read and written | Topics only, as "Garden" or "Taxes" (decided 14 December 2026): a date goes into `start` or `due`, a state into `status`. `add_task` and `update_task` say it in their `tags` too. | what |
+| `kind` | read and written | One of the person's kinds. | what |
+| `office_hours` | read and written | | conditions |
+| `office_times` | read and written | | conditions |
+| `office_hours_from` | read only | Where the hours it follows while `office_hours` is set come from, as the plan, the day and its card read them (`opening::hours_for`): `{from, card, name, phone}`, `from` "own" (its `office_times`), "card" (its place's card, else the first office it involves whose card has hours: `card` its address, `name` its name, `phone` true for the hours it answers the phone, a call's), "usual" (offices' usual hours) or "unknown" (its place is a card that says no hours: nothing held back, never the usual hours). `office_times: ""` alone says only that it has no hours of its own. A card kept from agents is named by neither address nor name. Computed, never stored: change `office_times`, `place`, `contacts` or the card's hours. | conditions |
+| `non_negotiable` | read and written | Kept, with its steps in their order, on its date asked and before its hour, whatever the day holds (tasks.md, "Not negotiable"). | when |
+| `area` | read and written | What it is for, which decides the hours the plan lays it in: `work`, `admin`, `household` (the home's chores, laid in « Ménage » hours; any hours while none are set) or `leisure`, each in its own hours, or `personal` (admin and leisure), several joined by `+`; "" goes by its categories and projects. A step that says none takes its bigger task's (`parent_area`). | what |
+| `billable` | read and written | null: as its project says. | what |
+| `busy` | read and written | | duration |
+| `energy` | read and written | Follows its costs once one is rated. | costs |
+| `margins` | read and written | | duration |
+| `demands` | read and written | | costs |
+| `felt` | read and written | As today's rating, as the window's "How was it?". | costs |
+| `parent` | read and written | As the window makes a step: into the bigger task's list with its steps; "" a task of its own again. | steps |
+| `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. `add_task`'s `after` is the same wait, its tasks found by UID or words of their titles: a gap, a longest time or an end given in `fields` goes with it (`wait_gaps`, `wait_months`, `wait_at_most`, `wait_at_end`, by the UIDs); `after` and `fields.waits_for` both given is refused. | waits |
+| `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. A wait that would close a loop (a task it frees already waited for by it, directly or through others; likewise a `waits_for`) is refused, and `frees`, `appointment`, `waits_for` and an event's `before` are checked before anything of the call is written (`items::other_ends_checked`, `before_checked`): a refused call leaves every file as it was. | waits |
+| `links` | read and written | | tied_to |
+| `contacts` | read and written | | people |
+| `assigned_to` | read and written | | people |
+| `projects` | read and written | Each open to agents. | what |
+| `repeat` | read and written | | recurrence |
+| `every` | read and written | Every so many of `repeat`'s unit (INTERVAL); 1 for every one. | recurrence |
+| `rhythm` | read and written | "fixed" (each turn from the day the series was made for), "since-done" (a delay from the day the last turn ended), or "when-wanted": a template, with no repeat of its own, at rest out of the plan and the lists until `call_template` calls it. | recurrence |
+| `tight` | read and written | "", "waits" or "skips": what a tight day does to its turn; "skips" makes « Not today » skip the turn. | recurrence |
+| `meaning` | read and written | "", "care" (self-care) or "chore", for a task done once; a turn's own is `meaning_on`. | what |
+| `estimate_long` | read and written | The long version's length, minutes; 0 for none. | duration |
+| `wait_gaps` | read and written | In the task waited for (FINISHTOSTART with its GAP). | waits |
+| `wait_months` | read and written | In the task waited for, in calendar months. | waits |
+| `wait_at_most` | read and written | In the task waited for, beside its gap (`X-SIOUL-GAP-MAX`): the wait's longest time in minutes, by the UID waited for; unsaid, the wait can stretch (since 16 December 2026). | waits |
+| `wait_at_end` | read and written | In the task waited for (`X-SIOUL-GAP-END`): what happens when the wait ends, `tell` (unsaid), `ring` or `quiet`, by the UID waited for. | waits |
+| `sort_order` | read only | A step's place: move_step changes it. | steps |
+| `supplies` | read and written | Each line {id, quantity, by}: `by` whose stock it is (an address); left out, a line keeps the owner its file says; `""` hands it back to the list's owner (`supplies::LIST_OWNER`); a line new to a task in a list someone shares with the person names them (`supplies::owned_in`). Two owners' lines of one supply stay two. | uses |
+| `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. | health |
+| `also_remind` | read and written | Its own reminders, counted from its date asked (a day alone: from its start), each as an event's `also_remind`. Unsaid: kept; `[]` takes them off. One that rings, newly asked, needs `mcp.ring`. | reminders |
+| `alarms` | read only | Other programs' alarms on it (`VALARM`), as instants in Unix seconds, told as an event's are; Sioul's own for other programs (`X-SIOUL-ALARM`) left out. | reminders |
+| `uid` | read only | Sioul makes it with the task. | identity |
+| `file` | internal | Its file on this computer: its address names it. | identity |
+| `list` | read and written | Through the move journal, with its steps. | identity |
+| `list_name` | read only | The list's own. | identity |
+| `list_color` | read only | The list's own. | identity |
+| `read_only` | read only | Its server's. | identity |
+| `done_on` | read and written | Its COMPLETED time, for a task done, never later than now. | what |
+| `block_minutes` | read and written | Its time block's length. | when |
+| `estimate_first` | read only | Written once, with its first estimate. | duration |
+| `felt_days` | read only | `felt` writes today's rating. | costs |
+| `relations` | read only | `parent` and `waits_for` write a step's and the waits' own. | waits |
+| `created` | read only | Stamped by Sioul. | identity |
+| `modified` | read only | Stamped by Sioul. | identity |
+| `appointment` | read and written | The appointment it prepares, `sioul:event/<uid>`. Tied as attach_to_event ties it (the next time of a repeating one), beside any other task before it; `null` unties it as detach_from_event. In `add_task` too. | prepares |
+| `occurrence` | read only | The pairing's. | prepares |
+| `due_written` | read only | The pairing's. | when |
+| `after_appointment` | read only | The pairing's. | prepares |
+| `appointment_from` | read and written | From when it can be done, relative to its appointment: `START`, `END`, or a day from the appointment's own and an hour (`-P1D@1900` the day before at 19:00); `""` unsaid. On its anchor line (`X-SIOUL-ANCHOR;FROM=…`); its start (DTSTART) is written from it and follows the appointment's time (`pairs::set_window`). Refused for a task tied to nothing, and on a new task. | prepares |
+| `appointment_by` | read and written | By when it is done, as `appointment_from` (`P0D@1000` the same day at 10:00); `""` unsaid, by the appointment's start. Its date asked (DUE) is written from it. A window that closes before it opens is refused. | prepares |
+| `meal` | read and written | The meal it is tied « Avant » (a cooking), by the meal's own name: `"meal@2"` (a usual meal's id, which never changes when another meal is added or taken out) or a meal added for one day (`"added-…"`); `"meal:2"` read for a tie written before meals had ids (re-keyed once); `""` for none. Written: a usual meal by its id or by its place (`"meal:2"`, as `health` gives them), stored by its id; its link to `sioul:need/<key>` and `X-SIOUL-ANCHOR;BY=END:BEFORE` (`mealtie::tied`). `""` unties it. Refused for a meal the settings do not hold, on a task tied to an appointment or a step its bigger task's appointment places, on a step set after its appointment or given a window (its anchor line is kept), and for each day's meal on a task that does not come back. Untied, only the meal's link and its `BY=END:BEFORE` line go. | prepares |
+| `meal_on` | read and written | The day of that meal (`X-SIOUL-ON` on its link), `YYYY-MM-DD`; `null` for each day's meal, which only a routine takes (a rhythm, or « quand je veux »). A day given with no meal is refused. | prepares |
+| `template` | read only | The template it is a turn of (`X-SIOUL-TEMPLATE`), written once by the rule « Avant chaque fois » ([rules.md](rules.md)). | prepares |
+| `firm_by_tie` | read only | The pairing's: its mark "not negotiable" was set by the rule of what prepares an appointment; it goes with the tie, and stays off once taken off. | when |
+| `set_aside` | read only | The pairing's. | prepares |
+| `brought_back` | read only | The pairing's. | prepares |
+| `set_aside_end` | read only | The pairing's. | prepares |
+| `cancelled_with` | read only | The pairing's: set aside because its appointment was cancelled, not because it was over. | prepares |
+| `untied` | read only | The pairing's. | prepares |
+| `holder` | read and written | As the child's page answers who takes it, in a child's list only; the other parent is never asked by mail from here. | people |
+| `elsewhere` | read only | Computed from the child's holders. | people |
+| `named_above` | read only | It names nobody, and a bigger task up its line names someone, whose people are its own; computed, left out of `assigned: "nobody"`. | people |
+| `for_others` | read only | Assigned to others alone, computed from `assigned_to` and your own cards and addresses; change `assigned_to` to change it. Never in the plan ([tasks.md](tasks.md#assigned-to)). | people |
+| `not_yours` | read only | Computed: assigned to others alone, or to nobody in a list someone else shares with the person. | people |
+| `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. `by` as for `supplies`. | uses |
+| `used_said` | read only | Noted with `supplies_used`. | uses |
+| `supplies_needed` | read and written | What it needs (« Ce qu'il faut », shared supplies B1): `[{name, quantity, unit}]`, its `RESOURCES` lines; given, it replaces them, `[]` empties them; a unit other than mg, g, kg, ml, cl, l or "" refused. On an event too: in the event where it may be written, else the person's own file (`own_time`), never a meeting with others. | uses |
+| `gathers` | read and written | It gathers what the things it is before need (« Les courses »): the concept `…/supplies/gathers`. | uses |
+| `brings` | read and written | A list to bring (« La liste à emporter »): the concept `…/supplies/brings`; its checklist follows what the things it is before need and what people have (preset `bring-list-follows`, rules phase 21). `prepare_supplies` with `what: bring` sets it. | uses |
+| `supplies_held` | read and written | What each person has, in a task that gathers: `[{by, who, name, quantity, unit, bought, since}]`, one per person and thing (`X-SIOUL-HAS`); each given replaces that person's word on that thing, stamped now without `since`; `by` left out is the person; another person's may be written, the later word winning. | uses |
+| `supplies_list` | read only | The sum of what its set needs (its appointment, what it is tied to as gathering for, the tasks that wait for it) and its own needs, with what people have and what is missing; computed, never stored; a thing kept from agents left out. | uses |
+| `turn_used`, `turn_used_at` | read only | What its last turn used, written into it when the turn ended, and that turn's end: each person's Sioul settles its own stock from them. | uses |
+| `resupply` | read only | Written when Sioul makes the resupply task. | uses |
+| `resupply_by` | read only | Whose stock a resupply task fills: an address (`X-SIOUL-BY` on its line), "" for the owner of its list; written when Sioul makes the resupply task in a list someone shares with the person. | uses |
+| `origin` | read only | Written once by the route that made it. | tied_to |
+| `brought` | read only | The extension's service's own. | tied_to |
+| `series_day` | read only | Written when a turn ends: the day a series on fixed dates was made for; editing the dates or the repeat starts a new series. | recurrence |
+| `turn` | read only | Its last turn (how it ended, the day it was for, when), written when a turn ends: complete_task, put_off until tomorrow on a turn that skips. | each_turn |
+| `done_today` | read only | A routine whose turn was done today and none is open today: `call_template` opens one more turn today (« Refaire »). | each_turn |
+| `meaning_on` | read and written | Self-care or chore said for one turn, `[day, "care" or "chore"]`, as the card's pill writes it (`X-SIOUL-MEANING;X-SIOUL-ON=<day>`); null takes it off (since 16 December 2026). | each_turn |
+| `long_on` | read and written | The version chosen for one turn, `[day, true]` for the long one, `[day, false]` for the short; null takes it off. | each_turn |
+| `put_back` | read only | Put back for later today (« Pas maintenant », `today.toml`'s `[until]`): `{after, from, put}`, what it waits for the end of (an event's or a task's address, `need:<key>` for a meal or a nap, "" for none), the instant it comes back (0: after the day's other steps), when it was said; null when not put back. Written by `put_off` (`until` "later" or an hour of today, with `after`), taken out by `put_off` until "now" or "tomorrow" (tasks-availability T7). | when |
+| `stopped` | read only | Where the person stopped on it (« Où j'en étais »): the note of its last stretch of time that has one, "" for none, and "" while the person keeps their time from agents (a stretch's note is time's: the `time` row of Settings ▸ AI agents, which `list_tasks`' cards follow too); written with a stretch of time, by the timer's stop (`timer`'s `note`) or `update_time`'s `note`. | what |
+| `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). | when |
+| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it (journeys and offices). | where |
+| `daylight` | read and written | Done in daylight only (« De jour »): laid between sunrise and sunset at its place. | conditions |
+| `dry` | read and written | Done in dry weather only (« Par temps sec »): laid in hours the forecast says dry. | conditions |
+| `dry_after` | read and written | Minutes it must stay dry after it (X-SIOUL-DRY-AFTER), at most a day; 0 none; only with `dry`. | conditions |
+| `play_auto` | read and written | Played step by step, each step moving on by itself when its time is up. | steps |
+| `every_winter` | read and written | A delay that follows the season: its winter value, `every` its summer one; 0 none. | recurrence |
+| `south` | read and written | Its seasons are the south's; set from the weather's place when the delay follows the season. | recurrence |
+| `turn_used` | read only | Written when a turn ends, from what it planned (X-SIOUL-TURN-USED). | uses |
+| `turn_used_at` | read only | Written with `turn_used`: the end of that turn. | uses |
+| `brought_from` | read only | Written when « Faire aujourd'hui » or « Refaire » brings a turn to today (X-SIOUL-BROUGHT): left undone, the turn goes back to that day. | each_turn |
+| `preset` | read only | Written once, when the routine is taken (add_routine with preset). | recurrence |
+| `amount_on` | read and written | What waits of a routine's open turn as the person said it, with its day (X-SIOUL-AMOUNT). | each_turn |
+| `amount` | read only | Computed from its rhythm, its usual length and the minutes worked on its turns. | each_turn |
+| `turns` | read only | Its turns kept in the record (turns/<year>.toml): written when a turn ends. | each_turn |
+| `parent_area` | read only | A step that says no domain of its own: its bigger task's, read at each reading (review 24 R24-9), never written in its file. | steps |
 
 #### An event's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written | |
-| `location` | read and written | |
-| `notes` | read and written | The whole text, its checklist with it; masked as any text. |
-| `start` | read and written | In the person's time zone; its own clock is `clock`. |
-| `end` | read and written | In the person's time zone. |
-| `all_day` | read and written | |
-| `repeat` | read and written | |
-| `every` | read and written | |
-| `ends` | read and written | "", until or count. |
-| `until` | read and written | |
-| `count` | read and written | |
-| `pauses` | read and written | |
-| `margins` | read and written | For a meeting with others, in the person's own file. |
-| `demands` | read and written | For a meeting with others, in the person's own file. |
-| `remind` | read and written | For a meeting with others, in the person's own file. |
-| `clock` | read and written | |
-| `geo` | read and written | |
-| `busy` | read and written | null: its kind's own. |
-| `for_you` | read and written | Its own line, Sioul's; for a meeting with others, in the person's own file. |
-| `remind_rings` | read and written | Its usual reminder rings (« Sonner », `HOW=RING` on `X-SIOUL-REMIND`). Unsaid: kept. Setting it true is the special permission “Reminders that ring” (`mcp.ring`). |
-| `also_remind` | read and written | Its further reminders set by hand, each `{when, how}`: `{"when": "before", "minutes": 60}`, `{"when": "days-before", "days": 1, "at": 1140}` (minutes from midnight), `{"when": "leave"}`; how `tell` or `ring` (`ring` new on the event needs `mcp.ring`). Unsaid: kept; `[]` takes them all off. One `X-SIOUL-ALSO-REMIND` line each. |
-| `uid` | read only | Sioul makes it with the event. |
-| `file` | internal | Its file on this computer: its address names it. |
-| `calendar` | read and written | Through the move journal. |
-| `calendar_name` | read only | The calendar's own. |
-| `read_only` | read only | Its server's. |
-| `status` | read and written | Its main event's STATUS. |
-| `categories` | read and written | Through one door (`event_categories`): its main event's CATEGORIES; for a meeting with others, a calendar read only or a Google calendar, the person's own file (`own-time.toml`), never the event. Read: the person's own when their file has some, else the event's. |
-| `categories_from` | read only | Where `categories` comes from: `set` (its CATEGORIES line), `set:own-file` (the person's own file), "" for none. |
-| `area` | read and written | What it is for (`work`, `admin`, `household`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. |
-| `area_own` | read only | Its area is the person's own word, not its agenda's. |
-| `meaning` | read and written | Self-care or chore (`care`, `chore`, "" unsaid) of an event that does not repeat, read as its card reads it (a repeating event reads ""): the person's own word in their own file (`own_time`), for any event and never in the event's file. "" or null takes it away on either kind; a word on a repeating event is refused before anything is written: `meaning_on`. It binds nothing (`care` is not time for you); a rule can. |
-| `meaning_on` | read and written | A repeating event's self-care or chore for each of its times said, `{"<rid>": "care"}` (`rid` as Sioul keys that time: `20261110T100000Z`, or `20261110` for a whole day); null for none and for an event that does not repeat. Written time by time, the other times kept: each rid given is set, "" or null takes that time's away, `{rid, meaning}` says one time, null takes every time's away. A rid of no time of the event, or a word on an event that does not repeat, is refused before anything is written. Same file (`meaning_on = { "<rid>" = "care" }`; a shape a later Sioul writes is kept). add_event refuses a word: an event that exists is needed. |
-| `before` | read and written | Every task to do before it (« À faire avant »), `sioul:task/<uid>` each, the one its own line names first (`get_event`'s `preparation` stays that first one). A task added is tied as attach_to_event ties it, one taken out untied as detach_from_event, never deleted; a meeting with others keeps its file, the tasks' lines alone hold the tie. Those kept from agents are left out and left as they are. In `add_event` too. |
-| `projects` | read and written | Its main event's REFID lines, each project open to agents. |
-| `links` | read only | `link` and `unlink` make and undo ties. |
-| `relations` | read only | The pairing's, and other programs'. |
-| `contacts` | read only | `link` and `unlink` tie and untie a contact. |
-| `participants` | read only | A meeting's organizer and guests: never written here. |
-| `with_others` | read only | Computed from its guests and organizer. |
-| `task_block` | read only | Written with its task. |
-| `leg_of` | read only | Made by add_event with `anchor`. |
-| `recurring` | read only | Computed. |
-| `repeats` | read only | Whether it repeats as the agenda reads it: a rule or dates of its own, or one changed time of a series alone (a guest's invitation to one time): `meaning` applies while false, `meaning_on` while true (`agenda::repeats_in`). |
-| `created` | read only | Stamped by Sioul. |
-| `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. |
-| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it. |
-| `supplies_needed` | read and written | What it needs (RESOURCES); for an event that may not be written, kept in the person's own file (own-time.toml). |
-| `way` | read and written | A journey's way (X-SIOUL-WAY): its id, "" unsaid. |
-| `driver` | read and written | Who drives a journey, as the form sets it. |
-| `own_needs` | read only | What it needs in the person's own words (own-time.toml), for an event that may not be written; written through supplies_needed. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written | | what |
+| `location` | read and written | | where |
+| `notes` | read and written | The whole text, its checklist with it; masked as any text. | what |
+| `start` | read and written | In the person's time zone; its own clock is `clock`. | when |
+| `end` | read and written | In the person's time zone. | when |
+| `all_day` | read and written | | when |
+| `repeat` | read and written | | recurrence |
+| `every` | read and written | | recurrence |
+| `ends` | read and written | "", until or count. | recurrence |
+| `until` | read and written | | recurrence |
+| `count` | read and written | | recurrence |
+| `pauses` | read and written | | recurrence |
+| `margins` | read and written | For a meeting with others, in the person's own file. | when |
+| `demands` | read and written | For a meeting with others, in the person's own file. | costs |
+| `remind` | read and written | For a meeting with others, in the person's own file. | reminders |
+| `clock` | read and written | | when |
+| `geo` | read and written | | where |
+| `busy` | read and written | null: its kind's own. | when |
+| `for_you` | read and written | Its own line, Sioul's; for a meeting with others, in the person's own file. | what |
+| `remind_rings` | read and written | Its usual reminder rings (« Sonner », `HOW=RING` on `X-SIOUL-REMIND`). Unsaid: kept. Setting it true is the special permission “Reminders that ring” (`mcp.ring`). | reminders |
+| `also_remind` | read and written | Its further reminders set by hand, each `{when, how}`: `{"when": "before", "minutes": 60}`, `{"when": "days-before", "days": 1, "at": 1140}` (minutes from midnight), `{"when": "leave"}`; how `tell` or `ring` (`ring` new on the event needs `mcp.ring`). Unsaid: kept; `[]` takes them all off. One `X-SIOUL-ALSO-REMIND` line each. | reminders |
+| `uid` | read only | Sioul makes it with the event. | identity |
+| `file` | internal | Its file on this computer: its address names it. | identity |
+| `calendar` | read and written | Through the move journal. | identity |
+| `calendar_name` | read only | The calendar's own. | identity |
+| `read_only` | read only | Its server's. | identity |
+| `status` | read and written | Its main event's STATUS. | what |
+| `categories` | read and written | Through one door (`event_categories`): its main event's CATEGORIES; for a meeting with others, a calendar read only or a Google calendar, the person's own file (`own-time.toml`), never the event. Read: the person's own when their file has some, else the event's. | what |
+| `categories_from` | read only | Where `categories` comes from: `set` (its CATEGORIES line), `set:own-file` (the person's own file), "" for none. | what |
+| `area` | read and written | What it is for (`work`, `admin`, `household`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. | what |
+| `area_own` | read only | Its area is the person's own word, not its agenda's. | what |
+| `meaning` | read and written | Self-care or chore (`care`, `chore`, "" unsaid) of an event that does not repeat, read as its card reads it (a repeating event reads ""): the person's own word in their own file (`own_time`), for any event and never in the event's file. "" or null takes it away on either kind; a word on a repeating event is refused before anything is written: `meaning_on`. It binds nothing (`care` is not time for you); a rule can. | what |
+| `meaning_on` | read and written | A repeating event's self-care or chore for each of its times said, `{"<rid>": "care"}` (`rid` as Sioul keys that time: `20261110T100000Z`, or `20261110` for a whole day); null for none and for an event that does not repeat. Written time by time, the other times kept: each rid given is set, "" or null takes that time's away, `{rid, meaning}` says one time, null takes every time's away. A rid of no time of the event, or a word on an event that does not repeat, is refused before anything is written. Same file (`meaning_on = { "<rid>" = "care" }`; a shape a later Sioul writes is kept). add_event refuses a word: an event that exists is needed. | what |
+| `before` | read and written | Every task to do before it (« À faire avant »), `sioul:task/<uid>` each, the one its own line names first (`get_event`'s `preparation` stays that first one). A task added is tied as attach_to_event ties it, one taken out untied as detach_from_event, never deleted; a meeting with others keeps its file, the tasks' lines alone hold the tie. Those kept from agents are left out and left as they are. In `add_event` too. | tasks |
+| `projects` | read and written | Its main event's REFID lines, each project open to agents. | what |
+| `links` | read only | `link` and `unlink` make and undo ties. | tied_to |
+| `relations` | read only | The pairing's, and other programs'. | tied_to |
+| `contacts` | read only | `link` and `unlink` tie and untie a contact. | people |
+| `participants` | read only | A meeting's organizer and guests: never written here. | people |
+| `with_others` | read only | Computed from its guests and organizer. | people |
+| `task_block` | read only | Written with its task. | tasks |
+| `leg_of` | read only | Made by add_event with `anchor`. | where |
+| `recurring` | read only | Computed. | recurrence |
+| `repeats` | read only | Whether it repeats as the agenda reads it: a rule or dates of its own, or one changed time of a series alone (a guest's invitation to one time): `meaning` applies while false, `meaning_on` while true (`agenda::repeats_in`). | recurrence |
+| `created` | read only | Stamped by Sioul. | identity |
+| `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. | identity |
+| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it. | where |
+| `supplies_needed` | read and written | What it needs (RESOURCES); for an event that may not be written, kept in the person's own file (own-time.toml). | uses |
+| `way` | read and written | A journey's way (X-SIOUL-WAY): its id, "" unsaid. | where |
+| `driver` | read and written | Who drives a journey, as the form sets it. | where |
+| `own_needs` | read only | What it needs in the person's own words (own-time.toml), for an event that may not be written; written through supplies_needed. | uses |
 
 #### An external invoice's fields
 
 An invoice an extension brought from a service (`invoice::external`, [projects.md](projects.md#external-invoices)): its record is the service's, every field read only (`update_external_invoice` refuses one, saying it is changed at the service); the person's own fields beside it are never in the record. Its table has no form: every field is a fact (`fields::table("external-invoice")`).
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `address` | read only | Made from the extension and the service's id, the same on every device. |
-| `source` | read only | The extension's id, capitalised ("Pennylane"). |
-| `format` | internal | Sioul's own: which Sioul wrote the record. |
-| `extension` | read only | The service's own (its extension brings it). |
-| `id` | read only | The service's own id. |
-| `number` | read only | The service's own; "" for a draft. |
-| `kind` | read only | The service's own: `invoice` or `credit-note`. |
-| `draft` | read only | The service's own. |
-| `state` | read only | The service's own word (`paid`, `late`, `upcoming`…). |
-| `status` | read only | Sioul's calm words, computed from the service's state: `unpaid` ("not paid yet") for a state that waits for payment, never late; `other` for a state that says neither (Pennylane's `archived`, `incomplete`, `proforma`, `partially_cancelled`). |
-| `date` | read only | The service's own. |
-| `due` | read only | The service's own. |
-| `service_from` | read only | The service's own. |
-| `service_to` | read only | The service's own. |
-| `currency` | read only | The service's own. |
-| `total` | read only | The service's own, a decimal string. |
-| `before_tax` | read only | The service's own. |
-| `tax` | read only | The service's own. |
-| `left` | read only | The service's own. |
-| `paid` | read only | The service's own. |
-| `paid_on` | read only | The service's own: the days of the payments it matched. |
-| `label` | read only | The service's own. |
-| `customer` | read only | The mark of the customer's card, made by Sioul; never the service's id. |
-| `customer_name` | read only | The service's own. |
-| `credits` | read only | The service's own: the invoice a credit note answers, by its key. |
-| `external_reference` | read only | The service's own. |
-| `purchase_order` | read only | The service's own. |
-| `e_invoicing` | read only | The service's own. |
-| `factur_x` | read only | The service's own. |
-| `updated` | read only | The service's own. |
-| `file_name` | read only | The service's own. |
-| `file_sha256` | read only | Sioul's hash of the PDF it keeps. |
-| `has_file` | read only | Computed from the file kept. |
-| `gone` | read only | Written by Sioul when a whole read no longer finds a numbered invoice. |
-| `lines` | read only | The service's own. |
-| `client` | read and written | In the client's tie files; `""` unties the one tied by hand. |
-| `contact` | read only | Computed from its client and the customer's card. |
-| `project` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. |
-| `event` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. |
-| `not_this` | read and written | In the invoices' life files (`[[refused]]`), the latest said winning. |
-| `others` | read only | `link` and `unlink` make and undo ties. |
-| `conflicts` | read only | Computed each time it is read. |
-| `note` | read and written | In the invoices' life files (`[[note]]`), the latest said winning. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `address` | read only | Made from the extension and the service's id, the same on every device. | identity |
+| `source` | read only | The extension's id, capitalised ("Pennylane"). | identity |
+| `format` | internal | Sioul's own: which Sioul wrote the record. | identity |
+| `extension` | read only | The service's own (its extension brings it). | identity |
+| `id` | read only | The service's own id. | identity |
+| `number` | read only | The service's own; "" for a draft. | what |
+| `kind` | read only | The service's own: `invoice` or `credit-note`. | what |
+| `draft` | read only | The service's own. | what |
+| `state` | read only | The service's own word (`paid`, `late`, `upcoming`…). | what |
+| `status` | read only | Sioul's calm words, computed from the service's state: `unpaid` ("not paid yet") for a state that waits for payment, never late; `other` for a state that says neither (Pennylane's `archived`, `incomplete`, `proforma`, `partially_cancelled`). | what |
+| `date` | read only | The service's own. | what |
+| `due` | read only | The service's own. | what |
+| `service_from` | read only | The service's own. | what |
+| `service_to` | read only | The service's own. | what |
+| `currency` | read only | The service's own. | money |
+| `total` | read only | The service's own, a decimal string. | money |
+| `before_tax` | read only | The service's own. | money |
+| `tax` | read only | The service's own. | money |
+| `left` | read only | The service's own. | money |
+| `paid` | read only | The service's own. | money |
+| `paid_on` | read only | The service's own: the days of the payments it matched. | money |
+| `label` | read only | The service's own. | what |
+| `customer` | read only | The mark of the customer's card, made by Sioul; never the service's id. | who |
+| `customer_name` | read only | The service's own. | who |
+| `credits` | read only | The service's own: the invoice a credit note answers, by its key. | money |
+| `external_reference` | read only | The service's own. | identity |
+| `purchase_order` | read only | The service's own. | identity |
+| `e_invoicing` | read only | The service's own. | document |
+| `factur_x` | read only | The service's own. | document |
+| `updated` | read only | The service's own. | identity |
+| `file_name` | read only | The service's own. | document |
+| `file_sha256` | read only | Sioul's hash of the PDF it keeps. | document |
+| `has_file` | read only | Computed from the file kept. | document |
+| `gone` | read only | Written by Sioul when a whole read no longer finds a numbered invoice. | identity |
+| `lines` | read only | The service's own. | money |
+| `client` | read and written | In the client's tie files; `""` unties the one tied by hand. | who |
+| `contact` | read only | Computed from its client and the customer's card. | who |
+| `project` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. | tied_to |
+| `event` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. | tied_to |
+| `not_this` | read and written | In the invoices' life files (`[[refused]]`), the latest said winning. | tied_to |
+| `others` | read only | `link` and `unlink` make and undo ties. | tied_to |
+| `conflicts` | read only | Computed each time it is read. | tied_to |
+| `note` | read and written | In the invoices' life files (`[[note]]`), the latest said winning. | tied_to |
 
 #### A contact's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `name` | read and written | FN; its parts follow a new name while they are Sioul's guess of the old one. |
-| `emails` | read and written | Each with its label; an unchanged value keeps its line, its group and its PREF. Each also says what it was read as (`was`, `at`, `of`, `was_label`): given back with a value changed, that line's value alone is rewritten, its TYPE words, PREF, group and parameters kept (an address's parts too), as the contact's card writes it; read before another device changed those lines, refused, nothing written (review 68 R68-1, R68-4). An entry without them is matched by its value. |
-| `phones` | read and written | As `emails`. |
-| `org` | read and written | |
-| `title` | read and written | The job; the title before a name is `parts.prefix`. |
-| `addresses` | read and written | Each on its lines, with its label. As `emails`: each also says what it was read as (`was`, `at`, `of`, `was_label`), given back to rewrite that line's parts alone. |
-| `birthday` | read and written | 1984-05-12, or --05-12 without the year. |
-| `notes` | read and written | Masked as any text. |
-| `urls` | read and written | |
-| `categories` | read and written | What address books show as groups. |
-| `parts` | read and written | N's parts, additional names included. |
-| `book` | read and written | A new card goes there; a card moves there through the move journal. |
-| `uid` | read only | The card's own. |
-| `file` | internal | Its file on this computer: its address names it. |
-| `book_name` | read only | The book's own. |
-| `read_only` | read only | Its server's. |
-| `photo` | read only | The window never writes a card's picture. |
-| `photo_web` | read only | Loaded only when the person asks. |
-| `hours` | read and written | Through the card's writer for hours; its open calls and outings ticked the first time. Each set (`open`, `phone`, `other`: another source's hours shown beside those followed, never counted) carries `value`, `source`, `checked`, `holidays_open`, `updated` (the source's own day), `reference` (the source's id of its record) and `page` (its page there, https), each read and written (15 December 2026). |
-| `kind` | read and written | "org", as "This is an office, a shop or a practice"; "" takes that mark off, as the ✕ of its pill on the card (`contacts::not_office`). |
-| `persons` | read only | Written on the person's side (their cards). |
-| `changed` | read only | When the card was last changed, its REV as written; "" when it says none. Every write renews it. |
-| `other_lines` | read only | Kept byte for byte by every write. |
-| `busy_urls` | read and written | Its owner's busy times' addresses (FBURL) and calendars' addresses (CALURI); left out, the card's are kept as they are. |
-| `calendar_urls` | read and written | Its owner's calendars' addresses (CALURI), as the form writes them. |
-| `geo` | read and written | Where the place is (GEO): "48.8566;2.3522"; "" takes it off; left out, the card's is kept. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `name` | read and written | FN; its parts follow a new name while they are Sioul's guess of the old one. | who |
+| `emails` | read and written | Each with its label; an unchanged value keeps its line, its group and its PREF. Each also says what it was read as (`was`, `at`, `of`, `was_label`): given back with a value changed, that line's value alone is rewritten, its TYPE words, PREF, group and parameters kept (an address's parts too), as the contact's card writes it; read before another device changed those lines, refused, nothing written (review 68 R68-1, R68-4). An entry without them is matched by its value. | reach |
+| `phones` | read and written | As `emails`. | reach |
+| `org` | read and written | | who |
+| `title` | read and written | The job; the title before a name is `parts.prefix`. | who |
+| `addresses` | read and written | Each on its lines, with its label. As `emails`: each also says what it was read as (`was`, `at`, `of`, `was_label`), given back to rewrite that line's parts alone. | reach |
+| `birthday` | read and written | 1984-05-12, or --05-12 without the year. | who |
+| `notes` | read and written | Masked as any text. | who |
+| `urls` | read and written | | reach |
+| `categories` | read and written | What address books show as groups. | who |
+| `parts` | read and written | N's parts, additional names included. | who |
+| `book` | read and written | A new card goes there; a card moves there through the move journal. | identity |
+| `uid` | read only | The card's own. | identity |
+| `file` | internal | Its file on this computer: its address names it. | identity |
+| `book_name` | read only | The book's own. | identity |
+| `read_only` | read only | Its server's. | identity |
+| `photo` | read only | The window never writes a card's picture. | who |
+| `photo_web` | read only | Loaded only when the person asks. | who |
+| `hours` | read and written | Through the card's writer for hours; its open calls and outings ticked the first time. Each set (`open`, `phone`, `other`: another source's hours shown beside those followed, never counted) carries `value`, `source`, `checked`, `holidays_open`, `updated` (the source's own day), `reference` (the source's id of its record) and `page` (its page there, https), each read and written (15 December 2026). | availability |
+| `kind` | read and written | "org", as "This is an office, a shop or a practice"; "" takes that mark off, as the ✕ of its pill on the card (`contacts::not_office`). | who |
+| `persons` | read only | Written on the person's side (their cards). | who |
+| `changed` | read only | When the card was last changed, its REV as written; "" when it says none. Every write renews it. | identity |
+| `other_lines` | read only | Kept byte for byte by every write. | identity |
+| `busy_urls` | read and written | Its owner's busy times' addresses (FBURL) and calendars' addresses (CALURI); left out, the card's are kept as they are. | availability |
+| `calendar_urls` | read and written | Its owner's calendars' addresses (CALURI), as the form writes them. | availability |
+| `geo` | read and written | Where the place is (GEO): "48.8566;2.3522"; "" takes it off; left out, the card's is kept. | reach |
 
 #### A person's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `name` | read and written | A person of the household keeps one. |
-| `full_name` | read and written | |
-| `relation` | read and written | Yours is never changed. |
-| `born` | read and written | |
-| `lives_with` | read and written | |
-| `cards` | read and written | A card is one person's at a time: given here, it leaves whoever had it. |
-| `of` | read and written | A child's other parent's children. |
-| `since` | read and written | |
-| `until` | read and written | |
-| `agents` | read only | The person's own switch: agents never change their own access. |
-| `agents_health` | read only | The person's own switch: agents never change their own access. |
-| `handed` | read only | Set once the window has said the hand-over notice. |
-| `usual_name` | read and written | |
-| `phones` | read and written | Each under its id. |
-| `emails` | read and written | Each under its id. |
-| `places` | read and written | Each under its id. |
-| `signature` | read and written | A PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out; one that is no picture is refused. Also `update_profile`'s own `signature`. |
-| `other` | read only | What a later version writes, kept as it is. |
-| `id` | read only | Made once with the person. |
-| `health_to_agents` | read only | Your own switch for your health, in `[me]` (Settings ▸ AI agents, “Your own health”): agents never change their own access. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `name` | read and written | A person of the household keeps one. | who |
+| `full_name` | read and written | | who |
+| `relation` | read and written | Yours is never changed. | who |
+| `born` | read and written | | who |
+| `lives_with` | read and written | | household |
+| `cards` | read and written | A card is one person's at a time: given here, it leaves whoever had it. | reach |
+| `of` | read and written | A child's other parent's children. | household |
+| `since` | read and written | | household |
+| `until` | read and written | | household |
+| `agents` | read only | The person's own switch: agents never change their own access. | access |
+| `agents_health` | read only | The person's own switch: agents never change their own access. | access |
+| `handed` | read only | Set once the window has said the hand-over notice. | access |
+| `usual_name` | read and written | | who |
+| `phones` | read and written | Each under its id. | reach |
+| `emails` | read and written | Each under its id. | reach |
+| `places` | read and written | Each under its id. | reach |
+| `signature` | read and written | A PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out; one that is no picture is refused. Also `update_profile`'s own `signature`. | who |
+| `other` | read only | What a later version writes, kept as it is. | identity |
+| `id` | read only | Made once with the person. | identity |
+| `health_to_agents` | read only | Your own switch for your health, in `[me]` (Settings ▸ AI agents, “Your own health”): agents never change their own access. | access |
 
 ### The records Sioul keeps: time, routines, reminders, projects, calendars, ties
 
@@ -374,292 +392,292 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 
 #### Time noted: a stretch's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `id` | read only | Given once when the time is noted. |
-| `task` | read and written | A task the agent may see; "" for a project alone. |
-| `project` | read and written | A project open to agents; "" for its task's. |
-| `unbilled` | read and written | |
-| `invoice` | read only | Written when an invoice bills it. |
-| `start` | read and written | Unix seconds; moved to its month. |
-| `minutes` | read and written | A measured stretch whose minutes change becomes corrected. |
-| `done` | read and written | |
-| `note` | read and written | What it was (typed by hand), or where the person stopped (the timer's line to start from next time). |
-| `did` | read and written | What was done in this round, said at its Stop (« Ce qui a été fait »); one line. |
-| `kind` | read only | Measured, typed or corrected: how its minutes were known. |
-| `key` | read only | What update_time and delete_time name it by. |
-| `when` | read only | `start` in the person's time zone. |
-| `title` | read only | Its task's or its project's. |
-| `other` | read only | What a later version of Sioul writes in the stretch: kept as it is, written by that version. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `id` | read only | Given once when the time is noted. | identity |
+| `task` | read and written | A task the agent may see; "" for a project alone. | what |
+| `project` | read and written | A project open to agents; "" for its task's. | what |
+| `unbilled` | read and written | | money |
+| `invoice` | read only | Written when an invoice bills it. | money |
+| `start` | read and written | Unix seconds; moved to its month. | what |
+| `minutes` | read and written | A measured stretch whose minutes change becomes corrected. | what |
+| `done` | read and written | | what |
+| `note` | read and written | What it was (typed by hand), or where the person stopped (the timer's line to start from next time). | what |
+| `did` | read and written | What was done in this round, said at its Stop (« Ce qui a été fait »); one line. | what |
+| `kind` | read only | Measured, typed or corrected: how its minutes were known. | what |
+| `key` | read only | What update_time and delete_time name it by. | identity |
+| `when` | read only | `start` in the person's time zone. | what |
+| `title` | read only | Its task's or its project's. | what |
+| `other` | read only | What a later version of Sioul writes in the stretch: kept as it is, written by that version. | identity |
 
 #### The timer's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `task` | read only | `timer start`. |
-| `start` | read only | `timer start`. |
-| `planned` | read only | `timer start` and `extend`. |
-| `paused_at` | read only | `timer pause` and `resume`. |
-| `paused` | read only | `timer pause` and `resume`. |
-| `busy` | read only | `timer start`, as its task says. |
-| `elapsed` | read only | Computed. |
-| `title` | read only | Its task's. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `task` | read only | `timer start`. | what |
+| `start` | read only | `timer start`. | what |
+| `planned` | read only | `timer start` and `extend`. | what |
+| `paused_at` | read only | `timer pause` and `resume`. | what |
+| `paused` | read only | `timer pause` and `resume`. | what |
+| `busy` | read only | `timer start`, as its task says. | what |
+| `elapsed` | read only | Computed. | what |
+| `title` | read only | Its task's. | what |
 
 #### A task in the background's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `since` | read and written | `timer background`, else its `fields`. |
-| `back_at` | read and written | `timer background` (`minutes`, `at`) and `more`. |
-| `line` | read and written | `timer background`'s `note`. |
-| `planned` | read and written | The minutes of the time chosen left when it went there. |
-| `asks` | read and written | `timer ask`'s `words`, one line. |
-| `asked_by` | read and written | `timer ask`: "agent". |
-| `asked_at` | read and written | `timer ask`. |
-| `task` | read only | What names it. |
-| `title` | read only | Its task's. |
-| `when` | read only | `since` in the person's time zone. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `since` | read and written | `timer background`, else its `fields`. | what |
+| `back_at` | read and written | `timer background` (`minutes`, `at`) and `more`. | what |
+| `line` | read and written | `timer background`'s `note`. | what |
+| `planned` | read and written | The minutes of the time chosen left when it went there. | what |
+| `asks` | read and written | `timer ask`'s `words`, one line. | what |
+| `asked_by` | read and written | `timer ask`: "agent". | what |
+| `asked_at` | read and written | `timer ask`. | what |
+| `task` | read only | What names it. | what |
+| `title` | read only | Its task's. | what |
+| `when` | read only | `since` in the person's time zone. | what |
 
 #### A stretch in the background's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `task` | read and written | `timer stretch`. |
-| `start` | read and written | `timer stretch`. |
-| `minutes` | read and written | `timer stretch`. |
-| `ended` | read and written | "hand", "done" or "left". |
-| `corrected` | read and written | Sioul cut it. |
-| `id` | read only | Given when it is kept. |
-| `title` | read only | Its task's. |
-| `when` | read only | `start` in the person's time zone. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `task` | read and written | `timer stretch`. | what |
+| `start` | read and written | `timer stretch`. | what |
+| `minutes` | read and written | `timer stretch`. | what |
+| `ended` | read and written | "hand", "done" or "left". | what |
+| `corrected` | read and written | Sioul cut it. | what |
+| `id` | read only | Given when it is kept. | what |
+| `title` | read only | Its task's. | what |
+| `when` | read only | `start` in the person's time zone. | what |
 
 #### A routine's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `id` | read only | Made from its title when it is added. |
-| `title` | read and written | |
-| `auto` | read and written | |
-| `step` | read and written | Its steps in order: title, minutes, what each opens. |
-| `converted` | read only | Written once by Sioul when it converts a sequence into a routine: that routine's task UID. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `id` | read only | Made from its title when it is added. | what |
+| `title` | read and written | | what |
+| `auto` | read and written | | what |
+| `step` | read and written | Its steps in order: title, minutes, what each opens. | what |
+| `converted` | read only | Written once by Sioul when it converts a sequence into a routine: that routine's task UID. | what |
 
 #### A reminder's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `key` | read only | Worked out from what it is about and its date. |
-| `kind` | read only | Computed from what it is about. |
-| `at` | read only | Computed. |
-| `until` | read only | Computed. |
-| `title` | read only | Computed. |
-| `body` | read only | Computed. |
-| `target` | internal | Sioul's own handle: `about` names it. |
-| `work` | read only | Computed. |
-| `starts` | read only | Computed. |
-| `names` | read only | Computed. |
-| `event` | read only | Computed. |
-| `source` | read only | Who asked for it: own, preset, rule, program. |
-| `how` | read only | How it comes: show, tell, stay, ring. |
-| `about` | read only | Its thing's address. |
-| `told` | read and written | The reminders' log (`remindlog`), for every device: true told, false again. |
-| `state` | read and written | The reminders' log: told, done, later, again; waiting, due and over computed. |
-| `later_until` | read and written | The reminders' log: when a reminder put off comes again. |
-| `held_in` | read only | Follows from who asked for it. |
-| `preset` | read only | Follows from what it is about. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `key` | read only | Worked out from what it is about and its date. | identity |
+| `kind` | read only | Computed from what it is about. | what |
+| `at` | read only | Computed. | when |
+| `until` | read only | Computed. | when |
+| `title` | read only | Computed. | what |
+| `body` | read only | Computed. | what |
+| `target` | internal | Sioul's own handle: `about` names it. | identity |
+| `work` | read only | Computed. | what |
+| `starts` | read only | Computed. | what |
+| `names` | read only | Computed. | what |
+| `event` | read only | Computed. | what |
+| `source` | read only | Who asked for it: own, preset, rule, program. | telling |
+| `how` | read only | How it comes: show, tell, stay, ring. | telling |
+| `about` | read only | Its thing's address. | what |
+| `told` | read and written | The reminders' log (`remindlog`), for every device: true told, false again. | telling |
+| `state` | read and written | The reminders' log: told, done, later, again; waiting, due and over computed. | telling |
+| `later_until` | read and written | The reminders' log: when a reminder put off comes again. | when |
+| `held_in` | read only | Follows from who asked for it. | identity |
+| `preset` | read only | Follows from what it is about. | identity |
 
 #### A project's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written | |
-| `kind` | read and written | "project", or "" for a matter of the person's own. |
-| `status` | read and written | open (""), waiting, closed, archived. |
-| `client` | read and written | |
-| `rate` | read and written | |
-| `budget` | read and written | |
-| `area` | read and written | Written only when its kinds change. |
-| `ai` | read only | The person's own switch: agents never change their own access. |
-| `outcome` | read and written | What should be true when it is done, one line; "" takes it out. |
-| `waiting_for` | read and written | What it waits for when none of its tasks says it; "" takes it out. |
-| `look_again` | read and written | A day, 2026-10-05; "" for none. |
-| `record` | read and written | Its main note: a path in the notes folder or a `sioul:note/` address, one open to agents; never a whole path nor a way out of the folder. |
-| `created` | read and written | When it was made: an instant, 2026-12-16T21:30:00Z, or a day; "" for a project made before Sioul kept it, never guessed. |
-| `changed` | read and written | When it last changed, as `created`; renewed by every write that changes the project, unless given. |
-| `id` | read only | Made from its title when it is added. |
-| `files` | read and written | `projects::set_files`. |
-| `routes` | read and written | `projects::set_routes`; a route's `stays` (kept a route by the Undo of the routes' fold into rules, `projects::keep_routes`) is read only, kept by every write. |
-| `models` | read and written | `projects::set_models`. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written | | what |
+| `kind` | read and written | "project", or "" for a matter of the person's own. | what |
+| `status` | read and written | open (""), waiting, closed, archived. | what |
+| `client` | read and written | | money |
+| `rate` | read and written | | money |
+| `budget` | read and written | | money |
+| `area` | read and written | Written only when its kinds change. | what |
+| `ai` | read only | The person's own switch: agents never change their own access. | identity |
+| `outcome` | read and written | What should be true when it is done, one line; "" takes it out. | what |
+| `waiting_for` | read and written | What it waits for when none of its tasks says it; "" takes it out. | what |
+| `look_again` | read and written | A day, 2026-10-05; "" for none. | what |
+| `record` | read and written | Its main note: a path in the notes folder or a `sioul:note/` address, one open to agents; never a whole path nor a way out of the folder. | what |
+| `created` | read and written | When it was made: an instant, 2026-12-16T21:30:00Z, or a day; "" for a project made before Sioul kept it, never guessed. | identity |
+| `changed` | read and written | When it last changed, as `created`; renewed by every write that changes the project, unless given. | identity |
+| `id` | read only | Made from its title when it is added. | identity |
+| `files` | read and written | `projects::set_files`. | what |
+| `routes` | read and written | `projects::set_routes`; a route's `stays` (kept a route by the Undo of the routes' fold into rules, `projects::keep_routes`) is read only, kept by every write. | mail |
+| `models` | read and written | `projects::set_models`. | mail |
 
 #### A calendar's or a task list's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `whose` | read and written | In the configuration, checked as `agenda_settings` checks it. |
-| `role` | read only | Written with `whose`. |
-| `name` | read only | Written with `person`. |
-| `area` | read and written | |
-| `reaches` | read and written | |
-| `access` | read and written | |
-| `parent` | read and written | A child's agenda alone. |
-| `parent_address` | read and written | A child's agenda alone. |
-| `parent_answers` | read and written | A child's agenda alone. |
-| `holders` | read and written | A child's agenda alone (`agendas::set_standing`). |
-| `titles` | read and written | |
-| `plan` | read and written | |
-| `person` | read and written | Someone of the household open to agents, of the agenda's relation. |
-| `parent_person` | read and written | A child's other parent open to agents. |
-| `busy_time` | read and written | Through its switch's own door (`agendas::set_busy_time`). |
-| `place` | read only | Its account and id. |
-| `file` | internal | Its folder: its place names it. |
-| `display_name` | read and written | Its folder's name; the next sync tells its server. |
-| `colour` | read and written | Its folder's colour; the next sync tells its server. |
-| `read_only` | read only | Its server's. |
-| `components` | read only | Said when it is made. |
-| `kept` | read only | On this device only (""), or its server's domain. |
-| `owner` | read and written | Whose it is: `me`, `program`, a person's or a contact's address, null for its server's word; the configuration's words and the line in the owner's card (`together::owner_change`). |
-| `owner_from` | read only | `said`, `card`, `server` or `default`. |
-| `seen_by` | read only | Its server's: `{people: [{name, contact, access}], link}`; null while it has not said. Sharing stays the person's act in the window. |
-| `server_access` | read only | Its server's: `write`, `read` or `availability`. |
-| `kind` | read only | `agenda`, or `list` for a list of tasks alone; what it takes says it. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `whose` | read and written | In the configuration, checked as `agenda_settings` checks it. | belonging |
+| `role` | read only | Written with `whose`. | belonging |
+| `name` | read only | Written with `person`. | belonging |
+| `area` | read and written | | what |
+| `reaches` | read and written | | what |
+| `access` | read and written | | sharing |
+| `parent` | read and written | A child's agenda alone. | child |
+| `parent_address` | read and written | A child's agenda alone. | child |
+| `parent_answers` | read and written | A child's agenda alone. | child |
+| `holders` | read and written | A child's agenda alone (`agendas::set_standing`). | child |
+| `titles` | read and written | | sharing |
+| `plan` | read and written | | what |
+| `person` | read and written | Someone of the household open to agents, of the agenda's relation. | belonging |
+| `parent_person` | read and written | A child's other parent open to agents. | child |
+| `busy_time` | read and written | Through its switch's own door (`agendas::set_busy_time`). | what |
+| `place` | read only | Its account and id. | identity |
+| `file` | internal | Its folder: its place names it. | identity |
+| `display_name` | read and written | Its folder's name; the next sync tells its server. | what |
+| `colour` | read and written | Its folder's colour; the next sync tells its server. | what |
+| `read_only` | read only | Its server's. | identity |
+| `components` | read only | Said when it is made. | what |
+| `kept` | read only | On this device only (""), or its server's domain. | identity |
+| `owner` | read and written | Whose it is: `me`, `program`, a person's or a contact's address, null for its server's word; the configuration's words and the line in the owner's card (`together::owner_change`). | belonging |
+| `owner_from` | read only | `said`, `card`, `server` or `default`. | belonging |
+| `seen_by` | read only | Its server's: `{people: [{name, contact, access}], link}`; null while it has not said. Sharing stays the person's act in the window. | sharing |
+| `server_access` | read only | Its server's: `write`, `read` or `availability`. | sharing |
+| `kind` | read only | `agenda`, or `list` for a list of tasks alone; what it takes says it. | what |
 
 #### A tie's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `uri` | read only | The address as its line writes it. |
-| `label` | read and written | In the task's or the event's LINK line. |
-| `rel` | read and written | In the task's or the event's LINK line. |
-| `from` | read only | `link` and `unlink` make and undo the tie. |
-| `to` | read only | `link` and `unlink` make and undo the tie. |
-| `how` | read only | Said by where and how it is written. |
-| `held_in` | read only | Where link wrote it. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `uri` | read only | The address as its line writes it. | what |
+| `label` | read and written | In the task's or the event's LINK line. | what |
+| `rel` | read and written | In the task's or the event's LINK line. | what |
+| `from` | read only | `link` and `unlink` make and undo the tie. | what |
+| `to` | read only | `link` and `unlink` make and undo the tie. | what |
+| `how` | read only | Said by where and how it is written. | what |
+| `held_in` | read only | Where link wrote it. | what |
 
 ### Papers, letters, contracts, supplies: every field
 
 Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): what Sioul files in its own lists reads and writes field by field, each table built as a task's is (`crates/sioul-core/build.rs`, `FILED_RECORDS`): a paper of the wallet (`papers::Paper`), a letter (what it says, `letters::Reading`, the form, and the letter beside it, `letters::Letter`), a contract (`contracts::Contract`), a supply (`supplies::Supply`).
 
-- **Reading**: `get_paper`, `get_letter`, `get_contract` and `get_supply` give the whole record in `fields`; the lists (`papers`, `letters`, `contracts`, `supplies`) give each one's address. A paper's file, a letter's and a contract's reference, a letter's text as read are given: they are the person's data, opened with the rest; numbers stay masked as in every answer.
+- **Reading**: `get_paper`, `get_letter`, `get_contract` and `get_supply` give the record in `fields`, by the `groups` asked for; the lists (`papers`, `letters`, `contracts`, `supplies`) give each one's address. A paper's file, a letter's and a contract's reference, a letter's text as read are given: they are the person's data, opened with the rest; numbers stay masked as in every answer.
 - **Writing**, each through the window's own path, under the list's lock, said in the window with Undo of the list: `update_paper` (`Wallet::change_at`; a new file copied in as the Papers page keeps one, the old one left, its antivirus mark gone with it; a new end clears the renewal unless one is given with it); `update_letter` (its `fields` as its named arguments, through the one path: a new state or folder moves the scan; a written draft made sent is frozen as **Mark as sent…** freezes it, with `sent_on`, today by default, `sent_how` and `tracking`; a written letter sent made a draft again goes back as **Back to draft**, its signature removed); `add_contract` and `update_contract` (`Contracts::change`, checked as Budgets ▸ Contracts checks its form; a new one is proposed its kind's usual notice, and tied to the projects given); `add_supply` and `update_supply` (`supplies::change`, key by key, its own fields by the ids `[supplies.field]` defines, what is known of a lot by `supplies::change_item`); `supply_stock` (what came in, a lot of its own, `supplies::add_item`; a count of the whole or of one lot, `supplies::record`, `count_item`), in this computer's own file of movements.
 - **Access**: a paper and a contract follow the projects they are tied to, a letter its project, a supply its project and its ties; in none, as things outside projects do. A contract followed only `[mcp] outside_projects` before. What the agent may not see stays out of the record (a renewal task, a contract's paper, a movement's task kept from agents).
 - **Undo** puts the lists back; a letter's scan moved by a new state or folder stays where it went (the change journal holds texts, not a scan's bytes).
 
 #### A paper's fields
 
-| Field | Access | Where written, or why not |
-|---|---|---|
-| `id` | read only | Made once from its title when it enters the wallet. |
-| `kind` | read and written | |
-| `title` | read and written | |
-| `file` | read and written | A whole path, checked as `add_paper` checks it (`filing::source_file`), copied into the papers' folder under a free name; the file it had stays. |
-| `issued` | read and written | |
-| `until` | read and written | A new end clears its renewal, unless `renewal` is given with it. |
-| `holder` | read and written | A holder naming someone kept from agents is refused. |
-| `notes` | read and written | |
-| `renewal` | read and written | The task planned to renew it, by its address, one the agent may see; "" for none. |
-| `added` | read only | Stamped when it entered the wallet. |
-| `measure` | internal | The wallet's mark of a kind an older Sioul does not know; read back into `kind`. |
-| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. |
-| `unchecked` | read only | The antivirus's mark: taken off once an antivirus reads its file, or with a new file. |
-| `tags` | read and written | |
-| `standing` | read only | Computed from its dates and its kind. |
-| `renew_from` | read only | Computed from `until` and its kind. |
-| `for` | read only | From `holder` and its ties to persons. |
-| `projects` | read only | `link` and `unlink` tie and untie it. |
+| Field | Access | Where written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | Made once from its title when it enters the wallet. | identity |
+| `kind` | read and written | | what |
+| `title` | read and written | | what |
+| `file` | read and written | A whole path, checked as `add_paper` checks it (`filing::source_file`), copied into the papers' folder under a free name; the file it had stays. | document |
+| `issued` | read and written | | when |
+| `until` | read and written | A new end clears its renewal, unless `renewal` is given with it. | when |
+| `holder` | read and written | A holder naming someone kept from agents is refused. | what |
+| `notes` | read and written | | what |
+| `renewal` | read and written | The task planned to renew it, by its address, one the agent may see; "" for none. | when |
+| `added` | read only | Stamped when it entered the wallet. | identity |
+| `measure` | internal | The wallet's mark of a kind an older Sioul does not know; read back into `kind`. | identity |
+| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. | identity |
+| `unchecked` | read only | The antivirus's mark: taken off once an antivirus reads its file, or with a new file. | document |
+| `tags` | read and written | | what |
+| `standing` | read only | Computed from its dates and its kind. | when |
+| `renew_from` | read only | Computed from `until` and its kind. | when |
+| `for` | read only | From `holder` and its ties to persons. | what |
+| `projects` | read only | `link` and `unlink` tie and untie it. | identity |
 
 #### A letter's fields
 
-| Field | Access | Where written, or why not |
-|---|---|---|
-| `sender` | read and written | |
-| `kind` | read and written | |
-| `amount` | read and written | A number; null for none. |
-| `dated` | read and written | Its named argument is `date`. |
-| `deadline` | read and written | |
-| `why` | read and written | Its named argument is `notes`. |
-| `appointment` | read and written | A day, or a day and a time. |
-| `registered` | read and written | |
-| `reference` | read and written | |
-| `addressee` | read and written | Someone of the household kept from agents is refused. |
-| `id` | read only | Made once from its scan. |
-| `file` | read only | Filed by Sioul under its state, folder and year: `state` and `folder` move it. |
-| `source` | internal | Sioul's mark of its scan as read, so that a scan is read once. |
-| `received` | read and written | |
-| `reading` | internal | Its parts are the record's fields above. |
-| `project` | read and written | A project open to agents, written as `case`. |
-| `status` | read and written | new or done; its named argument is `done`. |
-| `task` | read and written | A task the agent may see, tied to the letter. |
-| `task_elsewhere` | internal | The id a list that keeps no UID gave its task, noted at its sync. |
-| `problem` | read only | Sioul's reading of its scan. |
-| `linked` | read only | Set when the person links scans on the Letters page. |
-| `tags` | read and written | |
-| `state` | read and written | Moves the scan; a written draft made sent is frozen as Mark as sent… freezes it; Back to draft for a written letter sent. |
-| `extra` | read only | Keys a newer Sioul wrote, kept as written. |
-| `markdown` | read only | A written letter's source: `update_letter_draft` changes a draft's. |
-| `folder` | read and written | Moves the scan there, never a copy. |
-| `sent_on` | read and written | In a written letter's header, with `state` sent, as Mark as sent…; a sent letter stays as it left. |
-| `sent_how` | read and written | post, registered, hand, email or online; as `sent_on`. |
-| `tracking` | read and written | As `sent_on`. |
-| `attachments` | read only | A written letter's header lists them (each its `file`, `from`, `pages`, `fit`, `layout`, `turn`; `[]` for a scan): `update_letter_draft`'s `attachments` changes a draft's; `render_letter` adds what a rendering knows. |
-| `text` | read only | Read by Sioul when the letter was filed or written. |
+| Field | Access | Where written, or why not | Group |
+|---|---|---|---|
+| `sender` | read and written | | what |
+| `kind` | read and written | | what |
+| `amount` | read and written | A number; null for none. | what |
+| `dated` | read and written | Its named argument is `date`. | when |
+| `deadline` | read and written | | when |
+| `why` | read and written | Its named argument is `notes`. | what |
+| `appointment` | read and written | A day, or a day and a time. | when |
+| `registered` | read and written | | sent |
+| `reference` | read and written | | what |
+| `addressee` | read and written | Someone of the household kept from agents is refused. | what |
+| `id` | read only | Made once from its scan. | identity |
+| `file` | read only | Filed by Sioul under its state, folder and year: `state` and `folder` move it. | identity |
+| `source` | internal | Sioul's mark of its scan as read, so that a scan is read once. | identity |
+| `received` | read and written | | when |
+| `reading` | internal | Its parts are the record's fields above. | identity |
+| `project` | read and written | A project open to agents, written as `case`. | handling |
+| `status` | read and written | new or done; its named argument is `done`. | handling |
+| `task` | read and written | A task the agent may see, tied to the letter. | handling |
+| `task_elsewhere` | internal | The id a list that keeps no UID gave its task, noted at its sync. | identity |
+| `problem` | read only | Sioul's reading of its scan. | what |
+| `linked` | read only | Set when the person links scans on the Letters page. | handling |
+| `tags` | read and written | | what |
+| `state` | read and written | Moves the scan; a written draft made sent is frozen as Mark as sent… freezes it; Back to draft for a written letter sent. | handling |
+| `extra` | read only | Keys a newer Sioul wrote, kept as written. | identity |
+| `markdown` | read only | A written letter's source: `update_letter_draft` changes a draft's. | what |
+| `folder` | read and written | Moves the scan there, never a copy. | identity |
+| `sent_on` | read and written | In a written letter's header, with `state` sent, as Mark as sent…; a sent letter stays as it left. | sent |
+| `sent_how` | read and written | post, registered, hand, email or online; as `sent_on`. | sent |
+| `tracking` | read and written | As `sent_on`. | sent |
+| `attachments` | read only | A written letter's header lists them (each its `file`, `from`, `pages`, `fit`, `layout`, `turn`; `[]` for a scan): `update_letter_draft`'s `attachments` changes a draft's; `render_letter` adds what a rendering knows. | what |
+| `text` | read only | Read by Sioul when the letter was filed or written. | what |
 
 #### A contract's fields
 
-| Field | Access | Where written, or why not |
-|---|---|---|
-| `id` | read only | Made once from its title. |
-| `kind` | read and written | |
-| `title` | read and written | |
-| `party` | read and written | |
-| `reference` | read and written | |
-| `preset` | read and written | A recurring payment of the budgets, by its id. |
-| `started` | read and written | |
-| `renews` | read and written | |
-| `every` | read and written | year, month, or "". |
-| `notice_days` | read and written | 0 to 365. |
-| `cancel` | read and written | |
-| `covers` | read and written | |
-| `notes` | read and written | |
-| `paper` | read and written | A paper the agent may see, by its id or address. |
-| `ended` | read and written | |
-| `next_renewal` | read only | Computed from `renews` and `every`. |
-| `cancel_by` | read only | Computed from its next renewal and `notice_days`. |
-| `open` | read only | Computed from `ended`. |
-| `projects` | read only | `link` and `unlink` tie and untie it. |
-| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. |
+| Field | Access | Where written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | Made once from its title. | identity |
+| `kind` | read and written | | what |
+| `title` | read and written | | what |
+| `party` | read and written | | what |
+| `reference` | read and written | | what |
+| `preset` | read and written | A recurring payment of the budgets, by its id. | tied_to |
+| `started` | read and written | | when |
+| `renews` | read and written | | when |
+| `every` | read and written | year, month, or "". | when |
+| `notice_days` | read and written | 0 to 365. | when |
+| `cancel` | read and written | | when |
+| `covers` | read and written | | what |
+| `notes` | read and written | | what |
+| `paper` | read and written | A paper the agent may see, by its id or address. | tied_to |
+| `ended` | read and written | | when |
+| `next_renewal` | read only | Computed from `renews` and `every`. | when |
+| `cancel_by` | read only | Computed from its next renewal and `notice_days`. | when |
+| `open` | read only | Computed from `ended`. | when |
+| `projects` | read only | `link` and `unlink` tie and untie it. | tied_to |
+| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. | identity |
 
 #### A supply's fields
 
-| Field | Access | Where written, or why not |
-|---|---|---|
-| `id` | read only | Made once from its name. |
-| `name` | read and written | |
-| `category` | read and written | |
-| `area` | read and written | work, admin, household, leisure or personal, joined by + (admin+leisure); "" for every time. |
-| `unit` | read and written | |
-| `buy` | read and written | |
-| `sell` | read and written | |
-| `low_at` | read and written | A number; null: never low. |
-| `bought_by` | read and written | |
-| `project` | read and written | A project open to agents. |
-| `archived` | read and written | |
-| `ean` | read and written | Checked as its card checks it. |
-| `sku` | read and written | |
-| `packaging` | read and written | |
-| `reference` | read and written | |
-| `buy_vat` | read and written | |
-| `link` | read and written | |
-| `note` | read and written | |
-| `picture` | read and written | A `data:image/…` address. |
-| `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. |
-| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`); a new lot comes in through `supply_stock`. |
-| `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. |
-| `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. |
-| `planned` | read only | Computed from the open tasks' supplies. |
-| `free` | read only | Computed. |
-| `low` | read only | Computed. |
-| `none_left` | read only | Computed. |
-| `lots` | read only | Worked out from its movements and items. |
-| `moves` | read only | `supply_stock` says counts and arrivals; a task done says what it used. |
+| Field | Access | Where written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | Made once from its name. | identity |
+| `name` | read and written | | what |
+| `category` | read and written | | what |
+| `area` | read and written | work, admin, household, leisure or personal, joined by + (admin+leisure); "" for every time. | what |
+| `unit` | read and written | | what |
+| `buy` | read and written | | buying |
+| `sell` | read and written | | buying |
+| `low_at` | read and written | A number; null: never low. | inventory |
+| `bought_by` | read and written | | buying |
+| `project` | read and written | A project open to agents. | what |
+| `archived` | read and written | | what |
+| `ean` | read and written | Checked as its card checks it. | buying |
+| `sku` | read and written | | buying |
+| `packaging` | read and written | | buying |
+| `reference` | read and written | | buying |
+| `buy_vat` | read and written | | buying |
+| `link` | read and written | | what |
+| `note` | read and written | | what |
+| `picture` | read and written | A `data:image/…` address. | what |
+| `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. | what |
+| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`); a new lot comes in through `supply_stock`. | inventory |
+| `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. | identity |
+| `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. | inventory |
+| `planned` | read only | Computed from the open tasks' supplies. | inventory |
+| `free` | read only | Computed. | inventory |
+| `low` | read only | Computed. | inventory |
+| `none_left` | read only | Computed. | inventory |
+| `lots` | read only | Worked out from its movements and items. | inventory |
+| `moves` | read only | `supply_stock` says counts and arrivals; a task done says what it used. | inventory |
 
 ### Mail: every field
 
@@ -675,95 +693,95 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 
 #### A message's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `read` | read and written | Asked of Sioul's window: Mark read or unread, with Undo, then on its server. |
-| `flagged` | read and written | Asked of Sioul's window: Flag, with Undo, then on its server. |
-| `folder` | read and written | Asked of Sioul's window: a move into a folder of its address (its server's name), or by purpose (inbox, archive, trash, junk), with Undo. In the trash already: `delete_message`, its door closed. |
-| `junk` | read and written | Asked of Sioul's window: Spam (into the junk folder, `$Junk`) or Not spam (back to the inbox, or `$NotJunk` where it lies), with Undo. Never leaves a list. |
-| `standing` | read and written | Legitimate, usurped or spam, read as the card's control reads it (the person's newest word, else the folder, else the Porch's verdict; [porch.md](porch.md#standing)). Asked of Sioul's window as that control does it, with Undo: Spam; "It is forged" into the address's folder for usurped mail (refused while none is chosen); "It is genuine" on usurped mail, Not spam otherwise. |
-| `topic_id` | read and written | Asked of Sioul's window: the person's word on its topic, written as Topic… writes it, with Undo. |
-| `key` | read only | Its file here, the copy that opens. |
-| `keys` | read only | Each address's copy the window's acts act on. |
-| `uri` | read only | Its Message-ID, else its digest. |
-| `account` | read only | The address that holds it. |
-| `role` | read only | Its folder's purpose. |
-| `who` | read only | The mailbox's words for its sender or recipients. |
-| `address` | read only | Its sender's address. |
-| `subject` | read only | Masked. |
-| `day` | read only | Said from when it was sent. |
-| `time` | read only | Said from when it was sent. |
-| `unread` | read only | The mailbox's dot: computed from `read`, its kind and the person's hours. |
-| `answered` | read only | Set when an answer is sent. |
-| `attachments` | read only | Each {index, name, mime, size}: read_message's `attachment` gives one's content. |
-| `trust_level` | read only | Computed from its signatures. |
-| `trust` | read only | Computed from its signatures. |
-| `checks` | read only | Computed from its signatures. |
-| `spam` | read only | The spam filter's or the provider's word. |
-| `flag` | read only | The provider's or the spam filter's word. |
-| `hostile` | read only | The Porch's shield. |
-| `marks` | read only | Its addresses' marks. |
-| `kinds` | read only | Computed from its folders and what was said of it. |
-| `server` | read only | Never for a message kept here. |
-| `topic` | read only | `topic_id` names it. |
-| `topic_why` | read only | Sioul's reading. |
-| `topic_from` | read only | Sioul's reading. |
-| `thread` | read only | The mailbox's grouping. |
-| `size` | read only | The mailbox's grouping. |
-| `member` | read only | The mailbox's grouping. |
-| `face` | internal | The window's picture of its sender. |
-| `undelivered` | read only | The delivery report tied to it. |
-| `origin` | read only | Computed from its signatures: how far its origin is proven (unknown, server, domain), never whether its words are honest. |
-| `unconfirmed` | read only | Computed from its signatures: the domain whose check failed on arrival; `standing` writes the person's word. |
-| `waits` | read only | Computed from its headers and what Sioul recognises in it: it can wait, muted, never a dot. |
-| `asks` | read only | Set by the rules' action `mark-asks` and its presets; `edit_rule` changes them. |
-| `listed` | read only | Whether the mailbox lists it: what only the mailbox computes is null when it does not (the trash, a draft, older mail still being read). |
-| `from` | read only | Its sender, {name, address}. |
-| `to` | read only | Its sender's words. |
-| `cc` | read only | Its sender's words. |
-| `bcc` | read only | What the person sent keeps. |
-| `reply_to` | read only | Its sender's words. |
-| `date` | read only | Its Date header, in the person's time zone. |
-| `message_id` | read only | Bare. |
-| `in_reply_to` | read only | Its sender's words. |
-| `references` | read only | Its sender's words. |
-| `headers` | read only | Every header, encoded words read, masked (this installation's own checks named `sioul.invalid`, never by its id); none of hostile mail to a shielded address. |
-| `text` | read only | Masked, cut past 60,000 characters; null for hostile or encrypted mail. |
-| `html` | read only | Made safe and masked, when `html` is asked; else null. |
-| `encrypted` | read only | OpenPGP: its text is not given. |
-| `lane` | read only | The Porch's reading. |
-| `reasons` | read only | The Porch's reading. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `read` | read and written | Asked of Sioul's window: Mark read or unread, with Undo, then on its server. | sorting |
+| `flagged` | read and written | Asked of Sioul's window: Flag, with Undo, then on its server. | sorting |
+| `folder` | read and written | Asked of Sioul's window: a move into a folder of its address (its server's name), or by purpose (inbox, archive, trash, junk), with Undo. In the trash already: `delete_message`, its door closed. | sorting |
+| `junk` | read and written | Asked of Sioul's window: Spam (into the junk folder, `$Junk`) or Not spam (back to the inbox, or `$NotJunk` where it lies), with Undo. Never leaves a list. | sorting |
+| `standing` | read and written | Legitimate, usurped or spam, read as the card's control reads it (the person's newest word, else the folder, else the Porch's verdict; [porch.md](porch.md#standing)). Asked of Sioul's window as that control does it, with Undo: Spam; "It is forged" into the address's folder for usurped mail (refused while none is chosen); "It is genuine" on usurped mail, Not spam otherwise. | safety |
+| `topic_id` | read and written | Asked of Sioul's window: the person's word on its topic, written as Topic… writes it, with Undo. | reading |
+| `key` | read only | Its file here, the copy that opens. | identity |
+| `keys` | read only | Each address's copy the window's acts act on. | identity |
+| `uri` | read only | Its Message-ID, else its digest. | identity |
+| `account` | read only | The address that holds it. | identity |
+| `role` | read only | Its folder's purpose. | sorting |
+| `who` | read only | The mailbox's words for its sender or recipients. | what |
+| `address` | read only | Its sender's address. | what |
+| `subject` | read only | Masked. | what |
+| `day` | read only | Said from when it was sent. | what |
+| `time` | read only | Said from when it was sent. | what |
+| `unread` | read only | The mailbox's dot: computed from `read`, its kind and the person's hours. | sorting |
+| `answered` | read only | Set when an answer is sent. | sorting |
+| `attachments` | read only | Each {index, name, mime, size}: read_message's `attachment` gives one's content. | what |
+| `trust_level` | read only | Computed from its signatures. | safety |
+| `trust` | read only | Computed from its signatures. | safety |
+| `checks` | read only | Computed from its signatures. | safety |
+| `spam` | read only | The spam filter's or the provider's word. | safety |
+| `flag` | read only | The provider's or the spam filter's word. | safety |
+| `hostile` | read only | The Porch's shield. | safety |
+| `marks` | read only | Its addresses' marks. | safety |
+| `kinds` | read only | Computed from its folders and what was said of it. | sorting |
+| `server` | read only | Never for a message kept here. | identity |
+| `topic` | read only | `topic_id` names it. | reading |
+| `topic_why` | read only | Sioul's reading. | reading |
+| `topic_from` | read only | Sioul's reading. | reading |
+| `thread` | read only | The mailbox's grouping. | envelope |
+| `size` | read only | The mailbox's grouping. | what |
+| `member` | read only | The mailbox's grouping. | envelope |
+| `face` | internal | The window's picture of its sender. | identity |
+| `undelivered` | read only | The delivery report tied to it. | safety |
+| `origin` | read only | Computed from its signatures: how far its origin is proven (unknown, server, domain), never whether its words are honest. | safety |
+| `unconfirmed` | read only | Computed from its signatures: the domain whose check failed on arrival; `standing` writes the person's word. | safety |
+| `waits` | read only | Computed from its headers and what Sioul recognises in it: it can wait, muted, never a dot. | reading |
+| `asks` | read only | Set by the rules' action `mark-asks` and its presets; `edit_rule` changes them. | reading |
+| `listed` | read only | Whether the mailbox lists it: what only the mailbox computes is null when it does not (the trash, a draft, older mail still being read). | sorting |
+| `from` | read only | Its sender, {name, address}. | envelope |
+| `to` | read only | Its sender's words. | envelope |
+| `cc` | read only | Its sender's words. | envelope |
+| `bcc` | read only | What the person sent keeps. | envelope |
+| `reply_to` | read only | Its sender's words. | envelope |
+| `date` | read only | Its Date header, in the person's time zone. | envelope |
+| `message_id` | read only | Bare. | envelope |
+| `in_reply_to` | read only | Its sender's words. | envelope |
+| `references` | read only | Its sender's words. | envelope |
+| `headers` | read only | Every header, encoded words read, masked (this installation's own checks named `sioul.invalid`, never by its id); none of hostile mail to a shielded address. | raw |
+| `text` | read only | Masked, cut past 60,000 characters; null for hostile or encrypted mail. | what |
+| `html` | read only | Made safe and masked, when `html` is asked; else null. | what |
+| `encrypted` | read only | OpenPGP: its text is not given. | what |
+| `lane` | read only | The Porch's reading. | reading |
+| `reasons` | read only | The Porch's reading. | reading |
 
 #### A draft's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `id` | read only | Its name, made once. |
-| `account` | read and written | An address Sioul sends from. |
-| `to` | read and written | Each one address, checked as `draft_message` checks it. |
-| `cc` | read and written | Each one address. |
-| `bcc` | read and written | Each one address. |
-| `subject` | read and written | One line; masked when read. |
-| `body` | read and written | Markdown; masked when read, so a text holding a mask's mark is refused. |
-| `attachments` | read and written | Each a file only as the agent may read it, by `drafts::attachable`: a note of the notes folder open to agents (`Consent::allows_note`), outside its hidden folders, or a paper's or a letter's own file open to agents, never a link and never another file, Sioul's own data folder included (the draft's copy goes to the mail server's Drafts by itself; a hardening of 27 December 2026), there now. |
-| `kind` | read only | Made with it: new, reply, reply-all, forward. |
-| `original` | internal | Sioul's copy of the message answered or forwarded. |
-| `in_reply_to` | read only | Made with it by `draft_reply`. |
-| `references` | read only | Made with it by `draft_reply`. |
-| `dropped` | read and written | For a forward: the original's attachments left out. |
-| `sign` | read and written | Signed with the person's OpenPGP key when sent. |
-| `encrypt` | read and written | An answer to encrypted mail stays encrypted: turning it off there is refused. |
-| `signature_below` | read and written | The signature of the address it leaves from goes below the text at Send ([client.md](client.md#your-signature)); false for a message without one, or with one typed in `body`. |
-| `links` | read and written | Each open to agents, as `draft_message` takes them. |
-| `for_task` | read only | Set by a task's own Write… |
-| `invoice` | read only | Set by an invoice's Write the mail. |
-| `copy_as_received` | internal | Sioul's own mark on its copy of the original. |
-| `calendar` | read only | An invitation Sioul carries itself. |
-| `outbox` | read only | This computer's outbox: Sioul sends it itself; never changed by an agent. |
-| `queued` | read only | The outbox's. |
-| `waiting` | read only | The outbox's. |
-| `after_sync` | internal | Sioul's own. |
-| `taken_from` | internal | Sioul's own. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `id` | read only | Its name, made once. | identity |
+| `account` | read and written | An address Sioul sends from. | what |
+| `to` | read and written | Each one address, checked as `draft_message` checks it. | what |
+| `cc` | read and written | Each one address. | what |
+| `bcc` | read and written | Each one address. | what |
+| `subject` | read and written | One line; masked when read. | what |
+| `body` | read and written | Markdown; masked when read, so a text holding a mask's mark is refused. | what |
+| `attachments` | read and written | Each a file only as the agent may read it, by `drafts::attachable`: a note of the notes folder open to agents (`Consent::allows_note`), outside its hidden folders, or a paper's or a letter's own file open to agents, never a link and never another file, Sioul's own data folder included (the draft's copy goes to the mail server's Drafts by itself; a hardening of 27 December 2026), there now. | sending |
+| `kind` | read only | Made with it: new, reply, reply-all, forward. | tied_to |
+| `original` | internal | Sioul's copy of the message answered or forwarded. | identity |
+| `in_reply_to` | read only | Made with it by `draft_reply`. | tied_to |
+| `references` | read only | Made with it by `draft_reply`. | tied_to |
+| `dropped` | read and written | For a forward: the original's attachments left out. | sending |
+| `sign` | read and written | Signed with the person's OpenPGP key when sent. | sending |
+| `encrypt` | read and written | An answer to encrypted mail stays encrypted: turning it off there is refused. | sending |
+| `signature_below` | read and written | The signature of the address it leaves from goes below the text at Send ([client.md](client.md#your-signature)); false for a message without one, or with one typed in `body`. | sending |
+| `links` | read and written | Each open to agents, as `draft_message` takes them. | tied_to |
+| `for_task` | read only | Set by a task's own Write… | tied_to |
+| `invoice` | read only | Set by an invoice's Write the mail. | tied_to |
+| `copy_as_received` | internal | Sioul's own mark on its copy of the original. | identity |
+| `calendar` | read only | An invitation Sioul carries itself. | tied_to |
+| `outbox` | read only | This computer's outbox: Sioul sends it itself; never changed by an agent. | sending |
+| `queued` | read only | The outbox's. | sending |
+| `waiting` | read only | The outbox's. | sending |
+| `after_sync` | internal | Sioul's own. | identity |
+| `taken_from` | internal | Sioul's own. | identity |
 
 ### Money, invoices, clients, rules and the settings: every field
 
@@ -782,184 +800,184 @@ The guard: `crates/sioul-cli/src/mcp/tests/fields_money.rs`, one test per type, 
 
 #### A budget's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written |  |
-| `period` | read and written |  |
-| `target` | read and written |  |
-| `personal` | read only | The older word for leisure money (an area of "personal"): area writes what a budget is for. |
-| `area` | read and written | As its card writes it: work, admin, household, leisure, joined by +; "" for your own admin. |
-| `starts_with` | read and written |  |
-| `set_aside` | read and written | A share in percent, 0 to 100; 0 takes it out, with declare. |
-| `declare` | read and written |  |
-| `person` | read and written | As its `sioul:person/<id>` among its links (docs/persons.md), a person open to agents; "" takes it out. |
-| `since` | read and written | A day (2026-10-01); "" takes it out, the budget then starting with the current period. |
-| `links` | read and written | Its ties besides its person, whole, each by its address; its person's stays as person says. |
-| `id` | read only | Made once from its title when it is added. |
-| `status` | read only | Computed from its lines, its recurring payments and the movements it holds. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written |  | what |
+| `period` | read and written |  | what |
+| `target` | read and written |  | what |
+| `personal` | read only | The older word for leisure money (an area of "personal"): area writes what a budget is for. | what |
+| `area` | read and written | As its card writes it: work, admin, household, leisure, joined by +; "" for your own admin. | what |
+| `starts_with` | read and written |  | what |
+| `set_aside` | read and written | A share in percent, 0 to 100; 0 takes it out, with declare. | what |
+| `declare` | read and written |  | what |
+| `person` | read and written | As its `sioul:person/<id>` among its links (docs/persons.md), a person open to agents; "" takes it out. | tied_to |
+| `since` | read and written | A day (2026-10-01); "" takes it out, the budget then starting with the current period. | what |
+| `links` | read and written | Its ties besides its person, whole, each by its address; its person's stays as person says. | tied_to |
+| `id` | read only | Made once from its title when it is added. | identity |
+| `status` | read only | Computed from its lines, its recurring payments and the movements it holds. | identity |
 
 #### A recurring payment's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `budget` | read and written | A budget open to agents, by its id. |
-| `label` | read and written |  |
-| `amount` | read and written |  |
-| `every` | read and written |  |
-| `day` | read and written |  |
-| `month` | read and written |  |
-| `from` | read and written | A day (2026-10-01); "" for from always. |
-| `until` | read and written | A day; "" while it goes on: a day ends it, its occurrences after it gone. |
-| `estimate` | read and written |  |
-| `by_hand` | read and written | Not with estimate: an estimate is spent, never paid by hand. |
-| `about` | read and written |  |
-| `low` | read and written | In units without sign, written with its amount's sign; null takes it out. |
-| `high` | read and written | In units without sign, written with its amount's sign; null takes it out. |
-| `links` | read and written |  |
-| `id` | read only | Given once when it is made. |
-| `key` | read only | Its id, else its place. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `budget` | read and written | A budget open to agents, by its id. | what |
+| `label` | read and written |  | what |
+| `amount` | read and written |  | what |
+| `every` | read and written |  | when |
+| `day` | read and written |  | when |
+| `month` | read and written |  | when |
+| `from` | read and written | A day (2026-10-01); "" for from always. | when |
+| `until` | read and written | A day; "" while it goes on: a day ends it, its occurrences after it gone. | when |
+| `estimate` | read and written |  | what |
+| `by_hand` | read and written | Not with estimate: an estimate is spent, never paid by hand. | what |
+| `about` | read and written |  | what |
+| `low` | read and written | In units without sign, written with its amount's sign; null takes it out. | what |
+| `high` | read and written | In units without sign, written with its amount's sign; null takes it out. | what |
+| `links` | read and written |  | tied_to |
+| `id` | read only | Given once when it is made. | identity |
+| `key` | read only | Its id, else its place. | identity |
 
 #### A reserve's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written |  |
-| `balance` | read and written |  |
-| `as_of` | read and written | The day its balance was true (2026-10-01); "" today. |
-| `floor` | read and written |  |
-| `delay_days` | read and written |  |
-| `links` | read and written | Its ties, whole, each by its address. |
-| `id` | read only | Made once from its title when it is added. |
-| `status` | read only | Computed from its balance, its day and the transfers since. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written |  | what |
+| `balance` | read and written |  | what |
+| `as_of` | read and written | The day its balance was true (2026-10-01); "" today. | what |
+| `floor` | read and written |  | what |
+| `delay_days` | read and written |  | what |
+| `links` | read and written | Its ties, whole, each by its address. | what |
+| `id` | read only | Made once from its title when it is added. | what |
+| `status` | read only | Computed from its balance, its day and the transfers since. | what |
 
 #### A bank account's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `title` | read and written |  |
-| `kind` | read and written | bank, paypal, stripe, other, or a processor Sioul knows (presets/processors.json); "" a bank. |
-| `fills` | read and written |  |
-| `floor` | read and written |  |
-| `topped_up_by` | read and written |  |
-| `exports` | read and written | The names its exports give it (an account number, an IBAN), whole; an import adds the one it reads. |
-| `links` | read and written | Its ties, whole, each by its address. |
-| `id` | read only | Made once from its title when it is added. |
-| `balance` | read only | The bank's: read from its exports, never typed. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `title` | read and written |  | what |
+| `kind` | read and written | bank, paypal, stripe, other, or a processor Sioul knows (presets/processors.json); "" a bank. | what |
+| `fills` | read and written |  | what |
+| `floor` | read and written |  | what |
+| `topped_up_by` | read and written |  | what |
+| `exports` | read and written | The names its exports give it (an account number, an IBAN), whole; an import adds the one it reads. | what |
+| `links` | read and written | Its ties, whole, each by its address. | what |
+| `id` | read only | Made once from its title when it is added. | what |
+| `balance` | read only | The bank's: read from its exports, never typed. | what |
 
 #### A movement's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `address` | read only | Its sources'. |
-| `day` | read and written | As the money page's card changes it (movements::acts::change): never the bank's line's day. |
-| `expected` | read only | Computed from its sources. |
-| `who` | read and written | As its card names it (acts::change's label). |
-| `way` | read only | The sign of its amount: amount writes it. |
-| `amount` | read and written | As its card (acts::change's net): never the bank's line's amount. |
-| `about` | read only | Its recurring payment's: that record's about writes it. |
-| `currency` | read only | The ledger's, or the bank line's own. |
-| `gross` | read and written | As its card (acts::change's gross). |
-| `gross_currency` | read only | The processor's. |
-| `fees` | read and written | As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's. |
-| `fees_unknown` | read only | Computed from its sources. |
-| `origin` | read only | Computed from its bank line; an export or a feed that gives the same line completes it. |
-| `category` | read only | Its bank line's, as the feed gave it (a merchant category code, four digits, ISO 18245; "" when unknown). |
-| `aliases` | read only | Computed when a second source gives the same line: the other ids its bank line is known by. |
-| `paid_on` | read and written | As its card (acts::change's paid_on). |
-| `budgets` | read and written | One budget, as its card moves it (acts::change's budget), or its parts between budgets, as the money page's split writes them (update_movement's parts, acts::move_to). Each budget open to agents. |
-| `account` | read and written | As its card (acts::change's account). |
-| `area` | read only | Its budgets', else its account's: budgets writes it. |
-| `state` | read and written | planned or not, as its card's “Planned” (acts::change's planned); the other states come from its sources. |
-| `note` | read and written | As its card (acts::change's note). |
-| `ties` | read only | link and unlink make and undo its ties. |
-| `sources` | read only | Its sources' own: the bank's export, a mail, a line, a recurring payment. |
-| `made` | read only | Stamped by Sioul. |
-| `changed` | read only | Stamped by Sioul at each change. |
-| `carried` | read only | Computed from the processor's lines. |
-| `carried_by` | read only | Computed from the processor's lines. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `address` | read only | Its sources'. | identity |
+| `day` | read and written | As the money page's card changes it (movements::acts::change): never the bank's line's day. | what |
+| `expected` | read only | Computed from its sources. | what |
+| `who` | read and written | As its card names it (acts::change's label). | what |
+| `way` | read only | The sign of its amount: amount writes it. | what |
+| `amount` | read and written | As its card (acts::change's net): never the bank's line's amount. | what |
+| `about` | read only | Its recurring payment's: that record's about writes it. | what |
+| `currency` | read only | The ledger's, or the bank line's own. | what |
+| `gross` | read and written | As its card (acts::change's gross). | charges |
+| `gross_currency` | read only | The processor's. | charges |
+| `fees` | read and written | As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's. | charges |
+| `fees_unknown` | read only | Computed from its sources. | charges |
+| `origin` | read only | Computed from its bank line; an export or a feed that gives the same line completes it. | identity |
+| `category` | read only | Its bank line's, as the feed gave it (a merchant category code, four digits, ISO 18245; "" when unknown). | what |
+| `aliases` | read only | Computed when a second source gives the same line: the other ids its bank line is known by. | identity |
+| `paid_on` | read and written | As its card (acts::change's paid_on). | charges |
+| `budgets` | read and written | One budget, as its card moves it (acts::change's budget), or its parts between budgets, as the money page's split writes them (update_movement's parts, acts::move_to). Each budget open to agents. | budget |
+| `account` | read and written | As its card (acts::change's account). | budget |
+| `area` | read only | Its budgets', else its account's: budgets writes it. | budget |
+| `state` | read and written | planned or not, as its card's “Planned” (acts::change's planned); the other states come from its sources. | what |
+| `note` | read and written | As its card (acts::change's note). | what |
+| `ties` | read only | link and unlink make and undo its ties. | tied_to |
+| `sources` | read only | Its sources' own: the bank's export, a mail, a line, a recurring payment. | tied_to |
+| `made` | read only | Stamped by Sioul. | identity |
+| `changed` | read only | Stamped by Sioul at each change. | identity |
+| `carried` | read only | Computed from the processor's lines. | charges |
+| `carried_by` | read only | Computed from the processor's lines. | charges |
 
 #### An invoice's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `format` | read only | Sioul's own format of the record, written with it. |
-| `kind` | read and written | On a draft: invoice or deposit, as the editor's chooser; a credit note stays one. |
-| `draft` | read only | The draft's own id, made with it and kept after issue: update_invoice names a draft by it. |
-| `series` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `number` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `date` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `period_from` | read and written | On a draft, as the editor's service days: both "" for the day of issue, said by Sioul. |
-| `period_to` | read and written | On a draft, as period_from. |
-| `period_default` | read only | Sioul's mark that the service day is the day of issue: period_from and period_to write it. |
-| `due` | read only | Computed from its date of issue and its terms: terms write it. |
-| `terms` | read and written | On a draft: {days, end_of_month}, as the editor's terms. |
-| `currency` | read and written | On a draft: an ISO 4217 code (EUR); a credit note keeps its invoice's. |
-| `language` | read and written | On a draft: the invoice's own language (en, fr). |
-| `project` | read only | Chosen when the draft is made (draft_invoice's project): its time is billed from it. |
-| `project_title` | read only | Its project's title, written with project. |
-| `client_ref` | read and written | On a draft: who it bills (a client's address `sioul:client/<id>`, a client profile's id, a contact's address, or a name as written), as the editor's chooser; its language, currency, terms and order come with it. |
-| `contact` | read only | From who it bills (client_ref): the card its client's billing identity mails. |
-| `health` | read only | From who it bills: its client's file holds a health mark. |
-| `client` | read only | Who it bills as printed, from client_ref and the client's own record (update_client), frozen at issue. |
-| `issuer` | read only | Who issues it, from Settings ▸ Invoices (edit_config's section invoice), frozen at issue. |
-| `lines` | read and written | On a draft, each line by its id with the fields changed (description, details, quantity, unit, price, discount, nature, activity, own_tax, category, rate, exemption); a line without an id added at the end; a line left out taken out, its time set aside. A line of time keeps its minutes. |
-| `totals` | read only | Computed from its lines, as it would be issued. |
-| `corrects` | read only | A credit note's invoice, chosen when the credit note is made, in the window. |
-| `deposits` | read and written | On a final invoice's draft: the deposit invoices it deducts, by number, each of the same client and currency. |
-| `set_aside` | read only | The time taken out of it with its lines: lines write it. |
-| `deposit_of` | read only | A deposit invoice's draft, chosen when the deposit is made, in the window. |
-| `order` | read and written | On a draft: the client's purchase order. |
-| `notes` | read and written | On a draft: its own notes, each {text}; the preset's legal lines (legal) stay its own. |
-| `penalty_rate` | read only | From Settings ▸ Invoices, frozen at issue. |
-| `file` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `file_sha256` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `record_sha256` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. |
-| `payments` | read and written | Through invoice_paid, as the window's “Paid…” and “Not paid”: a payment said by hand added, the rest paid, or every payment said by hand taken back; a bank line's own stays. A record: no money moves. |
-| `sent` | read and written | Through invoice_paid's sent, as Sioul notes it when its mail leaves: a record of a mail the person sent, never a mail sent. |
-| `status` | read only | Computed from its number, its payments, its credit notes and its day sent. |
-| `left` | read only | Computed from its total, its payments and its credit notes. |
-| `copy_of` | read only | Said by its file's name. |
-| `newer` | read only | Its format's. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `format` | read only | Sioul's own format of the record, written with it. | identity |
+| `kind` | read and written | On a draft: invoice or deposit, as the editor's chooser; a credit note stays one. | what |
+| `draft` | read only | The draft's own id, made with it and kept after issue: update_invoice names a draft by it. | identity |
+| `series` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | identity |
+| `number` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | identity |
+| `date` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | when |
+| `period_from` | read and written | On a draft, as the editor's service days: both "" for the day of issue, said by Sioul. | when |
+| `period_to` | read and written | On a draft, as period_from. | when |
+| `period_default` | read only | Sioul's mark that the service day is the day of issue: period_from and period_to write it. | when |
+| `due` | read only | Computed from its date of issue and its terms: terms write it. | when |
+| `terms` | read and written | On a draft: {days, end_of_month}, as the editor's terms. | when |
+| `currency` | read and written | On a draft: an ISO 4217 code (EUR); a credit note keeps its invoice's. | what |
+| `language` | read and written | On a draft: the invoice's own language (en, fr). | what |
+| `project` | read only | Chosen when the draft is made (draft_invoice's project): its time is billed from it. | who |
+| `project_title` | read only | Its project's title, written with project. | who |
+| `client_ref` | read and written | On a draft: who it bills (a client's address `sioul:client/<id>`, a client profile's id, a contact's address, or a name as written), as the editor's chooser; its language, currency, terms and order come with it. | who |
+| `contact` | read only | From who it bills (client_ref): the card its client's billing identity mails. | who |
+| `health` | read only | From who it bills: its client's file holds a health mark. | who |
+| `client` | read only | Who it bills as printed, from client_ref and the client's own record (update_client), frozen at issue. | who |
+| `issuer` | read only | Who issues it, from Settings ▸ Invoices (edit_config's section invoice), frozen at issue. | who |
+| `lines` | read and written | On a draft, each line by its id with the fields changed (description, details, quantity, unit, price, discount, nature, activity, own_tax, category, rate, exemption); a line without an id added at the end; a line left out taken out, its time set aside. A line of time keeps its minutes. | money |
+| `totals` | read only | Computed from its lines, as it would be issued. | money |
+| `corrects` | read only | A credit note's invoice, chosen when the credit note is made, in the window. | money |
+| `deposits` | read and written | On a final invoice's draft: the deposit invoices it deducts, by number, each of the same client and currency. | money |
+| `set_aside` | read only | The time taken out of it with its lines: lines write it. | money |
+| `deposit_of` | read only | A deposit invoice's draft, chosen when the deposit is made, in the window. | money |
+| `order` | read and written | On a draft: the client's purchase order. | what |
+| `notes` | read and written | On a draft: its own notes, each {text}; the preset's legal lines (legal) stay its own. | what |
+| `penalty_rate` | read only | From Settings ▸ Invoices, frozen at issue. | money |
+| `file` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | identity |
+| `file_sha256` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | identity |
+| `record_sha256` | read only | Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act. | identity |
+| `payments` | read and written | Through invoice_paid, as the window's “Paid…” and “Not paid”: a payment said by hand added, the rest paid, or every payment said by hand taken back; a bank line's own stays. A record: no money moves. | paid |
+| `sent` | read and written | Through invoice_paid's sent, as Sioul notes it when its mail leaves: a record of a mail the person sent, never a mail sent. | paid |
+| `status` | read only | Computed from its number, its payments, its credit notes and its day sent. | what |
+| `left` | read only | Computed from its total, its payments and its credit notes. | paid |
+| `copy_of` | read only | Said by its file's name. | what |
+| `newer` | read only | Its format's. | identity |
 
 #### A client's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `id` | read only | Made once with the client (from its first card): its address is `sioul:client/<id>`. |
-| `name` | read and written |  |
-| `cards` | read and written | Its cards by UID, whole: each added or taken out as the client's page does, each a card open to agents; a card is one client's. |
-| `billing` | read and written | Its billing identity, each field as the client's form writes it (kind, name, address, delivery, ids, language, currency, terms_days, end_of_month, email, order): in its profile while that profile still names it, else in its record (clients::record::change_billing). |
-| `profile` | read only | The client profile it came from (sioul-clients.toml), kept so that an invoice naming it finds it: written by the move. |
-| `from` | read only | The extension's set its people came from: written by that extension. |
-| `mark` | read only | The extension's mark of this person: written by that extension. |
-| `agreed` | read and written | The day the person noted the client agreed (2026-11-24); null takes it out. |
-| `kept_from_agents` | read only | The person's own switch for agents (on the client's page): agents never change their own access. |
-| `archived` | read and written | The day it left the lists; null brings it back. |
-| `declined` | read and written | The day it was said to be no client, out of every list; null brings it back. |
-| `joined` | read only | Same as…, in the window, joins it into another client: the join moves its files and its ties with it. |
-| `folders_version` | read only | The folder template's version its file was made with: written when its file is made. |
-| `own_folders` | read only | Folders of its file alone: made in its file's page, with the folders themselves on the disk. |
-| `generation` | internal | The store's version of the record as read: Sioul's own handle to write it safely. |
-| `service` | read only | The service's word, written by its extension at each refresh (service.toml); the client's own billing identity is billing. |
-| `service_filled` | read only | Written by the fill itself (service-filled.toml). |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `id` | read only | Made once with the client (from its first card): its address is `sioul:client/<id>`. | identity |
+| `name` | read and written |  | who |
+| `cards` | read and written | Its cards by UID, whole: each added or taken out as the client's page does, each a card open to agents; a card is one client's. | who |
+| `billing` | read and written | Its billing identity, each field as the client's form writes it (kind, name, address, delivery, ids, language, currency, terms_days, end_of_month, email, order): in its profile while that profile still names it, else in its record (clients::record::change_billing). | who |
+| `profile` | read only | The client profile it came from (sioul-clients.toml), kept so that an invoice naming it finds it: written by the move. | identity |
+| `from` | read only | The extension's set its people came from: written by that extension. | identity |
+| `mark` | read only | The extension's mark of this person: written by that extension. | identity |
+| `agreed` | read and written | The day the person noted the client agreed (2026-11-24); null takes it out. | history |
+| `kept_from_agents` | read only | The person's own switch for agents (on the client's page): agents never change their own access. | identity |
+| `archived` | read and written | The day it left the lists; null brings it back. | history |
+| `declined` | read and written | The day it was said to be no client, out of every list; null brings it back. | history |
+| `joined` | read only | Same as…, in the window, joins it into another client: the join moves its files and its ties with it. | history |
+| `folders_version` | read only | The folder template's version its file was made with: written when its file is made. | identity |
+| `own_folders` | read only | Folders of its file alone: made in its file's page, with the folders themselves on the disk. | identity |
+| `generation` | internal | The store's version of the record as read: Sioul's own handle to write it safely. | identity |
+| `service` | read only | The service's word, written by its extension at each refresh (service.toml); the client's own billing identity is billing. | who |
+| `service_filled` | read only | Written by the fill itself (service-filled.toml). | who |
 
 #### A rule's fields
 
-| Field | Access | Where it is written, or why it is not |
-|---|---|---|
-| `id` | read only | Given when the rule is made; edit_rule names the agent's own rule by it. |
-| `on` | read only | Read only to agents until the person's switch “Agents may edit your own rules” (Settings ▸ AI agents, step 9 of the plan) opens it: an agent's rule is saved off, and the person turns it on. |
-| `since` | read only | Stamped by Sioul when the rule is made or turned on: it acts on what comes from then on. |
-| `when` | read and written | Through edit_rule, for a rule an agent wrote; the person's own rules stay theirs until the switch of step 9. |
-| `then` | read and written | Through edit_rule, as when. |
-| `preset` | read only | The preset a rule was made from, written when it is made from one. |
-| `needs` | read only | Computed from what the rule uses: the phase of the wiring it needs. |
-| `origin` | read only | The older setting it does the work of, written when Sioul converts that setting. |
-| `by` | read only | Who wrote it last, stamped by Sioul: an agent's rule runs only within what the person opened. |
-| `unknown` | read only | Said by Sioul when it reads the rule. |
-| `runs` | read only | Computed from on, needs and its reach. |
-| `not_running_because` | read only | Computed from its reach. |
-| `sentence` | read only | Made from when and then. |
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `id` | read only | Given when the rule is made; edit_rule names the agent's own rule by it. | running |
+| `on` | read only | Read only to agents until the person's switch “Agents may edit your own rules” (Settings ▸ AI agents, step 9 of the plan) opens it: an agent's rule is saved off, and the person turns it on. | running |
+| `since` | read only | Stamped by Sioul when the rule is made or turned on: it acts on what comes from then on. | running |
+| `when` | read and written | Through edit_rule, for a rule an agent wrote; the person's own rules stay theirs until the switch of step 9. | what |
+| `then` | read and written | Through edit_rule, as when. | what |
+| `preset` | read only | The preset a rule was made from, written when it is made from one. | what |
+| `needs` | read only | Computed from what the rule uses: the phase of the wiring it needs. | running |
+| `origin` | read only | The older setting it does the work of, written when Sioul converts that setting. | what |
+| `by` | read only | Who wrote it last, stamped by Sioul: an agent's rule runs only within what the person opened. | running |
+| `unknown` | read only | Said by Sioul when it reads the rule. | running |
+| `runs` | read only | Computed from on, needs and its reach. | running |
+| `not_running_because` | read only | Computed from its reach. | running |
+| `sentence` | read only | Made from when and then. | what |
 
 #### The settings' fields
 
@@ -997,7 +1015,7 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `list_tasks` | Your tasks as data, by default (`list`): every open task in the plan's order, grouped by project (or by task list; or, with `by` = `deadline` since 8 November 2026, only the tasks with a date asked, the oldest first, under « Date passed » then « Coming up » since 16 December 2026), each with its UID, status, day to start and date asked (`start_date`, `due_date`), estimate, task list and whom it is assigned to (`assigned_to`, as `get_task` gives it, and "Assigned to: …" on its line); whose tasks as `assigned` says (since 15 December 2026, as the Tasks page's person filter): "me" (the default), the person's own, assigned to them or to nobody in a list of theirs, except with a `query`, which looks tasks up by their words as the window's Search does and finds every task unless `assigned` is given (a lookup is never narrowed by the person filter: get_task, update_task, complete_task and every tool given a task by UID or words find it whoever it is assigned to); "anyone", every task, those not the person's marked `not_yours` (assigned to others alone, `for_others`, said so on its line; or to nobody in a list someone else shares) though the plan never takes them; "others" (since 16 December 2026, the page's « Everyone but me »), the tasks given to others alone and their steps; "nobody" (since 22 December 2026, the page's « Nobody »), the tasks that name nobody; or someone's address, theirs ([tasks.md](tasks.md#assigned-to)); `project` (an id, or "none" for the tasks in no project) and `category` (a name, or "none" for those of no category) narrow the list as the page's « No project » and « No category » do (22 December 2026), and `categories` (several names, with "none" if wanted) keeps the tasks that have any one of them, as the page does with several ticked (`read::categories_asked`, 22 December 2026), whatever the hour: in a quiet hour (the evening, a meal, the night), when the window's task pages hide some of them, the list gives them all the same and says first what now is for ("These tasks wait for their own hours"). Two views, only when asked by name: `now`, the next step for this hour, why, and the one after it (filtered by what the hour is for: in the evening it may say nothing waits), with how today is: `weather` (the day's, as the plan reads it: the person's word, else the morning's reading of a watch where it sets the day), `weather_said` (the person's own word of today, "" none) and `weather_watch` (`{gave, set}`, the watch's reading of this morning, null when none; given, with the watch's own line in `weather_note`, only while the person's own health is open to agents); `today`, the day laid out as the window lays it: events, the tasks planned at a time (`at`, a time block) at theirs, on a day off and outside the hours' kinds too (the plan lays a block whatever the room), the plan's steps, the tasks done that day (one done on a past day, `done_on`, is not), and the time kept around each, each by its own consent, and the steps of today's plan that find no time left today, named apart (`planned`); a stop's legs as its `margin` rows ([tasks.md](tasks.md), "Errands and places"); never a meal, a nap, the night or a dose. Neither view gives a task assigned to others alone. Until 27 October 2026 the default was `now`, and an agent asking for your tasks at night was told nothing waits. Each row says why the plan gives it no time today (`why_not_today`: "waits", "no-hours", "day-closed", "place-shut", "sky", "day-heavy", "too-short", "day-full"; "" when it does: docs/tasks.md), as does `why` on each task of `today`'s `of_the_day`, and `get_task`. Each of these rows says why it is an errand (`errand_by`) and its `stop`, the number the errands of one place share that day, 0 for none. |
 | `agenda` | Events, day by day, from a day for so many days (today, two weeks), each with its `categories` as shown (the person's own over its line), those of one category alone when `category` names it ("none": those of no category), those of any one of several when `categories` lists them (as « List » keeps them with several ticked, 22 December 2026), of one project when `project` names it ("none": those in no project; since 22 December 2026, as the Agenda's « List » keeps them, `thingsearch::EventFilter`), with the same fields and content as before, a task's time blocks among them (the one its step is laid in, and one over of a task still open), and the plan's steps of each day the plan reaches (four weeks: `steps`, each with its task's address, its time, whether it is pinned, done, or in that day's plan with no time left that day, and, laid in its task's time block, that block's address, `event`; the text says such a block once, on its step's line, with both addresses); and the admin dates asked of each day (`dates`: a task's date asked, a letter's, a contract's notice day, a paper ending, a payment planned, an invoice due; each with its address, its kind, its title, its time when it has one, and its line, "Notice day · four days left"), each by its own consent: one kept from agents is counted with the rest (`kept_from_agents`), never named; health's never (an errand's date, a prescription's); nor the events of an agenda another shares for its availability alone, whatever its projects (`Consent::keep_private`, several agendas, part 4: what another shares of their time is never re-shared); the days beyond say they show their events alone. Built from the one model (`timeline::calendar_days`, since the unified agenda's part 8), the events' fields as before, and `clock`: an event's own clock when it is another than the person's time zone ("UTC", "America/New_York"; "" otherwise), its times there said beside on its line ("16:00 – 17:00 here · 15:00 – 16:00 UTC"). An event over several days comes once, on its first day asked, `when` its whole span ("Wed 4 Nov 08:00 → Fri 6 Nov 19:00"), `end` its end; when the days asked start after it began, on the first of them, `ongoing` true and `when` "Ongoing since Wed 4 Nov, until Fri 6 Nov" (the ongoing round, 1 November 2026). Each event says whose agenda it is where it names someone (24 November 2026): `whose` ("child", "partner", "parent", else ""), `whose_said` ("Sam's agenda"), and `another_persons` (true for an event of a partner's or another parent's agenda that is not an invitation the person accepted: that person's appointment, never the person's own; the text says so on its line). `get_event` says the same three fields; `list_tasks today` names another person's events and whole days as `agenda` does. `now` still says what now is for, never a name, and names no event; `porch` gives mail alone. |
 | `search_contacts` | Contacts by name, organisation, address or number; `categories` keeps those in any one of these groups (`"none"`: in no group). |
-| `get_contact` | One card by its address, every field in `fields` ("A contact's fields"); a card kept from agents refused. |
+| `get_contact` | One card by its address, every field in `fields`, by the `groups` asked for ("A contact's fields"); a card kept from agents refused. |
 | `look_up_hours` | A public service's opening hours in France asked of the State's directory now, at the agent's request, whatever the automatic switch says (decided 15 December 2026, point 16): for an organisation's card (`contact`; never a person's; one kept from agents refused, never named), or for a type of service (`kind`: the directory's code, or words naming one) and a commune (`town`, `postcode`; neither: the person's own, the You page's home). Only a type of service and a commune's code are sent (or the reference of a record the card holds); OpenStreetMap only with `map`, for a card, under its turn, answered from the day's kept answers when asked already today, and counted against the agents' 30 questions a day (`hours::map_for_agent`; review 21). Today's answer of the device's book serves, a new one is kept there (`publicservices::Book`). Gives each office with its hours, source, the day the directory last changed it, its reference, page and site; writes nothing: `update_contact` writes hours with their source and days ([tasks.md](tasks.md#public-services-hours)). |
 | `find_places` | Places on OpenStreetMap asked once now at the agent's request, as the window's « Chercher un lieu… » (places design §4, §8): only `what` (a name or a kind of place) and `where` (a town; unsaid, the person's home town, never its street) leave the device, with `layer=poi`, to the map's search service (`[map] search`), its turn waited for (one question a second for the whole device: the moment is kept in `state/map-turn` under its lock, whichever process asks); the same question the same day answered from the day's kept answers (`state/map-places.json`, as the service's policy asks: the person's searches and their answers, in the device's state folder, never shared, another day's taken out when the file is next read); at most `hours::AGENTS_A_DAY` (30) questions a day from agents, then refused until the next day; refused when the service is none or refused Sioul today. Gives each place's name, address, number, hours (OpenStreetMap's syntax), site, point, OpenStreetMap reference (`N…`, `W…`, `R…`) and `known`, the card already holding it among those the agent may see. Writes nothing. |
 | `budgets` | The budgets as the Budgets page says them, in words: each bank account until its next income (whether it holds every payment, what is left for everyday spending, its lowest point, what covers a shortfall), each budget, what is coming week by week, each reserve and how long it lasts; the bank accounts' last balance. |
@@ -1017,7 +1035,7 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `papers` | The papers wallet ([papers.md](papers.md)): each paper's kind, who it is for (its holder names, and `for`: `sioul:person/me` for you, `sioul:person/<id>` for someone of your household), issued, until when it holds, when renewing starts, recent enough to send or not, its file, notes and tags; `get_paper` gives every field. The papers of a person kept from agents, and health papers of anyone but you, are left out and counted ([persons.md](persons.md#what-agents-see)). |
 | `contracts` | Contracts and subscriptions, each by its address (`sioul:contract/…`): with whom, its reference, when each renews, the notice it needs and the last day to send it, how to stop it, what it covers, when it ended. A contract follows the projects it is tied to. `get_contract` gives every field. |
 | `letters` | Paper letters as Sioul read their scans: sender, kind, received, amount, the date asked and why, an appointment, its project, its task. `get_letter` gives every field, its text as read among them. |
-| `get_paper`, `get_letter`, `get_contract`, `get_supply` | One paper, letter, contract or supply by its address or id, every field in `fields` ("Papers, letters, contracts, supplies: every field"). |
+| `get_paper`, `get_letter`, `get_contract`, `get_supply` | One paper, letter, contract or supply by its address or id, every field in `fields`, by the `groups` asked for ("Papers, letters, contracts, supplies: every field"). |
 | `supplies` | The supplies ([supplies.md](supplies.md)), each by its address (`sioul:supply/…`): name, unit, stock, what open tasks plan, what is free, low or none free, its nearest expiry, its project; the archived ones with `archived`. A supply follows its project. |
 | `time` | Time noted from a day to another (30 days by default), one project or all: by project, the time, its billable part, what is not billed yet; each stretch with its task and the invoice that billed it. |
 | `invoices` | Your invoice drafts first (a draft has no number, only its draft id; a sync app's copy of a draft says "a copy the sync made of draft …"), then the invoices, credit notes and deposit invoices you issued, newest first: number, kind, date, client, amount in its own currency, when payment is due, and where it stands in words ("draft, not numbered", "not paid yet", "partly paid, €120 left", "paid", "credited"; a credit note, never paid nor unpaid, "credits 2026-005", or, with money to pay back, "credits 2026-005, €120.00 to pay back"); as data, the same with the status's id (`credit-note` for a credit note, `to-pay-back` for one with money to pay back), what is left to pay (on a credit note, to pay back), the currency, the project, the client's kind (`client_kind`: business, consumer or public; a business when no client profile says otherwise) and the invoice a credit note corrects. Each kept by its project's consent: an invoice of a closed project is left out and counted, and one for a client whose file holds a health mark is health, always left out. Nothing is issued, sent or marked paid. |
@@ -1080,7 +1098,7 @@ The new reading tools change nothing anywhere. Health (medicines, doses, needs, 
 | `update_event` | What is given of one event, the rest kept, as its editor writes it (`agenda::apply`): title, start and end (the person's times, said on the event's own clock, which it keeps), `clock` (another, or `local`: the same instants on it), place, notes, repeat and `every` (only the interval of a rule made elsewhere changes when the repeat stays, its days and end kept), reminder, the time kept before and after; `calendar` moves it there through the move journal (`vdir::move_item`), in the one change with its legs; a calendar that is not here or cannot take it is refused before anything is written. `fields` changes any field ("Every field"). A meeting with others never moves and is never written, since its server would tell every guest: anything of it asked is refused before anything is written (`agent-meeting-never-written`), except yours about it (the time kept before and after, its costs and gain, your reminder: `before`, `after`, `remind`, or `margins`, `demands`, `remind` in `fields`), kept in your own file (`own-time.toml`, the window's "Your time around it", `items::own_time_of_meeting`), which `get_event` reads for a meeting; the meeting's file stays byte for byte. Said in the window with Undo. A journey's `driver` (journeys J5): `{name, address}` asks them on the journey's holder line (`X-SIOUL-TAKEN-BY`, never a guest), null when the person drives; refused on any other event. |
 | `delete_event` | One event, or with `occurrence` one time of a repeating one (EXDATE). A meeting with others is never deleted (its server would cancel or decline it for them). |
 | `update_task` | What is given of one task, as its form writes it (`tasks::apply`, `set_status`): title, notes, place, day to start, date asked, estimate, priority, the time kept before and after, status; `at` moves its time block (made when it has none), keeping its length unless `block_minutes` says another, and `block_minutes` alone changes the length of the block it has; `at` given as "" or "none" leaves it to the plan again, as the window's "Let the plan place it" (`items::unpin`): its blocks not begun deleted, one under way ending now, those over kept, its tie to a block taken out; `list` moves it there with its steps through the move journal, what that list would not keep said first (`confirm` to go on); `parent` makes it a step of a bigger task (never of itself nor of its own steps, into the bigger task's list, after its steps) or, with "none", a task of its own (`composed::demote`, `promote`). `tags` (its categories, topics only: a date goes into `start` or `due`, a state into `status`) and `assigned_to` replace the whole list each; `[]` empties it. Done, a bigger task without an estimate of its own is done too when this was its last step (`composed::closing_with`), as `complete_task` does. A routine's `tight` takes "adds" (its undone turns add up); `amount` (read only) says what waits of it (minutes, periods, ceiling, corrected), `amount_on` ([day, minutes], null) the person's own word (chores-routines R3). |
-| `check_item` | One item of a task's or an event's checklist set to done, open or skipped, named by its words (capitals and accents aside) or its number: one character of the notes (`checklist::ticked`). A name that fits no item, or several, is refused with the items as they are; a list that can only be read and a meeting with others are refused. Said in the window with Undo. |
+| `check_item` | One item of a task's or an event's checklist set to done, open or skipped, named by its words (capitals and accents aside) or its number: one character of the notes (`checklist::ticked`). The answer is that item as it is now and how many are still open, never the whole list again. A name that fits no item, or several, is refused with the items as they are; a list that can only be read and a meeting with others are refused. Said in the window with Undo. |
 | `set_checklist` | A task's or an event's checklist written by groups, in Sioul's form (`checklist::written`), the free text kept; an item without a state keeps its tick. Refused where `check_item` is, and for notes Google Tasks would cut. Said in the window with Undo. |
 | `attach_to_event`, `detach_from_event` | A task tied to the appointment it prepares, or untied (`pairs`): a link in the task, and in the event when it can be written and has no guests; the task's date asked the moment the appointment starts (its day for a whole day) when it has none or a later one. A repeating event: one time of it, `occurrence` (2026-11-10 or 2026-11-10T11:00), its next without it; the task alone is written. `task_to_event` keeps a task with steps (or with `keep_task`), tied to the new event. `get_task` gives `appointment`, `get_event` `preparation`. Said in the window with Undo. |
 | `convert_item` | What a thing is changed, as the window's menus change it (`composed`): an item of a task's checklist made a step of it, an item of a task's or an event's made a task of its own, a step folded into its bigger task's list; a step holding more than words and a tick asked first (`confirm`). Said in the window with Undo. |
@@ -1174,211 +1192,194 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 
 #### A text's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `id` | read only | The phone's row, never written by Sioul. |
-| `at` | read only | The phone's row, never written by Sioul. |
-| `thread` | read only | The phone's row, never written by Sioul. |
-| `box` | read only | The phone's row, never written by Sioul. |
-| `with` | read only | The phone's row, never written by Sioul. |
-| `from` | read only | The phone's row, never written by Sioul. |
-| `body` | read only | The phone's row, never written by Sioul. |
-| `sub` | read only | The phone's row, never written by Sioul. |
-| `picture` | read only | The phone's row, never written by Sioul. |
-| `parts` | read only | The phone's row, never written by Sioul. |
-| `fields` | read only | The phone's row, never written by Sioul. |
-| `addrs` | read only | The phone's row, never written by Sioul. |
-| `key` | read only | The phone's row, never written by Sioul. |
-| `deleted` | read only | The phone's row, never written by Sioul. |
-| `moved` | read only | The phone's row, never written by Sioul. |
-| `address` | read only | Made from what the text is (`texts::Print`): the same on every phone. |
-| `conversation` | read only | Made from its people. |
-| `sent` | read only | The phone's row, never written by Sioul. |
-| `phone` | read only | The phone's row, never written by Sioul. |
-| `read` | read and written | As opening its conversation in the Texts page writes it: a read mark up to it, which every device reads. |
-| `archived` | read and written | As the Texts page's Archive and Put back write it: a mark every device reads. |
-| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | The phone's row, never written by Sioul. | identity |
+| `at` | read only | The phone's row, never written by Sioul. | what |
+| `thread` | read only | The phone's row, never written by Sioul. | identity |
+| `box` | read only | The phone's row, never written by Sioul. | what |
+| `with` | read only | The phone's row, never written by Sioul. | what |
+| `from` | read only | The phone's row, never written by Sioul. | what |
+| `body` | read only | The phone's row, never written by Sioul. | what |
+| `sub` | read only | The phone's row, never written by Sioul. | what |
+| `picture` | read only | The phone's row, never written by Sioul. | what |
+| `parts` | read only | The phone's row, never written by Sioul. | what |
+| `fields` | read only | The phone's row, never written by Sioul. | identity |
+| `addrs` | read only | The phone's row, never written by Sioul. | identity |
+| `key` | read only | The phone's row, never written by Sioul. | identity |
+| `deleted` | read only | The phone's row, never written by Sioul. | sorting |
+| `moved` | read only | The phone's row, never written by Sioul. | sorting |
+| `address` | read only | Made from what the text is (`texts::Print`): the same on every phone. | identity |
+| `conversation` | read only | Made from its people. | identity |
+| `sent` | read only | The phone's row, never written by Sioul. | what |
+| `phone` | read only | The phone's row, never written by Sioul. | identity |
+| `read` | read and written | As opening its conversation in the Texts page writes it: a read mark up to it, which every device reads. | sorting |
+| `archived` | read and written | As the Texts page's Archive and Put back write it: a mark every device reads. | sorting |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. | sorting |
 
 #### A text draft's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `id` | read only | Made with the draft, once: update_text_draft names it by it. |
-| `to` | read and written | One person's number, as draft_text takes it (a group or a short number refused): the draft goes into that conversation. |
-| `conversation` | read only | Made from the number it goes to: write `to`. |
-| `body` | read and written | Its words, as draft_text takes them; it stays a draft, never sent. |
-| `written` | read only | Stamped when it is written (ms). |
-| `by` | read only | The agent that wrote it, as its client named itself: stamped when it is written. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | Made with the draft, once: update_text_draft names it by it. | what |
+| `to` | read and written | One person's number, as draft_text takes it (a group or a short number refused): the draft goes into that conversation. | what |
+| `conversation` | read only | Made from the number it goes to: write `to`. | what |
+| `body` | read and written | Its words, as draft_text takes them; it stays a draft, never sent. | what |
+| `written` | read only | Stamped when it is written (ms). | what |
+| `by` | read only | The agent that wrote it, as its client named itself: stamped when it is written. | what |
 
 #### A call's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `at` | read only | The phone's, never written by Sioul. |
-| `key` | read only | The phone's, never written by Sioul. |
-| `number` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. |
-| `hidden` | read only | The phone's, never written by Sioul. |
-| `presentation` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. |
-| `who` | read only | The phone's, never written by Sioul. |
-| `name` | read only | The phone's, never written by Sioul. |
-| `column` | read only | The phone's, never written by Sioul. |
-| `why` | read only | The phone's, never written by Sioul. |
-| `rang` | read only | The phone's, never written by Sioul. |
-| `verified` | read only | The phone's, never written by Sioul. |
-| `called` | read only | The phone's, never written by Sioul. |
-| `address` | read only | Made from its phone, its start and its way. |
-| `phone` | read only | The phone's, never written by Sioul. |
-| `out` | read only | The phone's, never written by Sioul. |
-| `answered` | read only | The phone's, never written by Sioul. |
-| `seconds` | read only | The phone's, never written by Sioul. |
-| `kind` | read only | The phone's, never written by Sioul. |
-| `screened` | read only | The phone's, never written by Sioul. |
-| `with` | read only | Read from the address books, the phone's contacts and its number. |
-| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `at` | read only | The phone's, never written by Sioul. | what |
+| `key` | read only | The phone's, never written by Sioul. | identity |
+| `number` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. | what |
+| `hidden` | read only | The phone's, never written by Sioul. | what |
+| `presentation` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. | what |
+| `who` | read only | The phone's, never written by Sioul. | what |
+| `name` | read only | The phone's, never written by Sioul. | what |
+| `column` | read only | The phone's, never written by Sioul. | screening |
+| `why` | read only | The phone's, never written by Sioul. | screening |
+| `rang` | read only | The phone's, never written by Sioul. | screening |
+| `verified` | read only | The phone's, never written by Sioul. | screening |
+| `called` | read only | The phone's, never written by Sioul. | screening |
+| `address` | read only | Made from its phone, its start and its way. | identity |
+| `phone` | read only | The phone's, never written by Sioul. | identity |
+| `out` | read only | The phone's, never written by Sioul. | what |
+| `answered` | read only | The phone's, never written by Sioul. | what |
+| `seconds` | read only | The phone's, never written by Sioul. | what |
+| `kind` | read only | The phone's, never written by Sioul. | what |
+| `screened` | read only | The phone's, never written by Sioul. | screening |
+| `with` | read only | Read from the address books, the phone's contacts and its number. | what |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. | what |
 
 #### A phone message's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `at` | read only | The phone's, never written by Sioul. |
-| `id` | read only | The phone's, never written by Sioul. |
-| `app` | read only | The phone's, never written by Sioul. |
-| `label` | read only | The phone's, never written by Sioul. |
-| `kind` | read only | The phone's, never written by Sioul. |
-| `talk` | read only | The phone's, never written by Sioul. |
-| `notice` | read only | The phone's, never written by Sioul. |
-| `title` | read only | The phone's, never written by Sioul. |
-| `group` | read only | The phone's, never written by Sioul. |
-| `name` | read only | The phone's, never written by Sioul. |
-| `key` | read only | The phone's, never written by Sioul. |
-| `who` | read only | The phone's, never written by Sioul. |
-| `always` | read only | The phone's, never written by Sioul. |
-| `circle` | read only | The phone's, never written by Sioul. |
-| `text` | read only | The phone's, never written by Sioul. |
-| `picture` | read only | The phone's, never written by Sioul. |
-| `code` | read only | The phone's, never written by Sioul. |
-| `withheld` | read only | The phone's, never written by Sioul. |
-| `shows` | read only | The phone's, never written by Sioul. |
-| `pad` | internal | Spaces that give every line one length once sealed: no data. |
-| `phone` | read only | The phone's, never written by Sioul. |
-| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `at` | read only | The phone's, never written by Sioul. | what |
+| `id` | read only | The phone's, never written by Sioul. | identity |
+| `app` | read only | The phone's, never written by Sioul. | what |
+| `label` | read only | The phone's, never written by Sioul. | what |
+| `kind` | read only | The phone's, never written by Sioul. | what |
+| `talk` | read only | The phone's, never written by Sioul. | what |
+| `notice` | read only | The phone's, never written by Sioul. | shown |
+| `title` | read only | The phone's, never written by Sioul. | what |
+| `group` | read only | The phone's, never written by Sioul. | what |
+| `name` | read only | The phone's, never written by Sioul. | what |
+| `key` | read only | The phone's, never written by Sioul. | identity |
+| `who` | read only | The phone's, never written by Sioul. | what |
+| `always` | read only | The phone's, never written by Sioul. | shown |
+| `circle` | read only | The phone's, never written by Sioul. | shown |
+| `text` | read only | The phone's, never written by Sioul. | what |
+| `picture` | read only | The phone's, never written by Sioul. | what |
+| `code` | read only | The phone's, never written by Sioul. | shown |
+| `withheld` | read only | The phone's, never written by Sioul. | shown |
+| `shows` | read only | The phone's, never written by Sioul. | shown |
+| `pad` | internal | Spaces that give every line one length once sealed: no data. | identity |
+| `phone` | read only | The phone's, never written by Sioul. | identity |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. | shown |
 
 #### A note's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `path` | read and written | As the Notes page renames a note, in its folder (the Notes page moves none to another): the notes, tasks and ties that name it follow. |
-| `kind` | read only | Its file's, by the extension of its name: Markdown, a picture, a PDF, a sound. |
-| `title` | read only | Read from its text: front's title, else the first heading of its body, else its file's name; write `front` or `body`. |
-| `tags` | read only | Read from its text: front's tags and the #tags of its body; write `front` or `body`. |
-| `aliases` | read only | Read from its text: write `front` or `body`. |
-| `links` | read only | Read from its text; link and unlink make and undo ties. |
-| `checkboxes` | read only | Read from its body; check_item ticks one. |
-| `front` | read and written | Key by key, each a list of texts, as the note's front matter writes it: a key given is written as a list, null or [] takes it out; the other keys, their comments and the body stay as written. |
-| `modified` | read only | Stamped by its file at each change. |
-| `created` | read only | Read from front's created or date, else the day its file was made; write `front`. |
-| `uri` | read only | Made from its path: write `path`. |
-| `body` | read and written | Written whole over the note, its front matter kept as it is, under the notes' lock, as the Notes page saves a note; a picture, a PDF or a sound has none. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `path` | read and written | As the Notes page renames a note, in its folder (the Notes page moves none to another): the notes, tasks and ties that name it follow. | what |
+| `kind` | read only | Its file's, by the extension of its name: Markdown, a picture, a PDF, a sound. | what |
+| `title` | read only | Read from its text: front's title, else the first heading of its body, else its file's name; write `front` or `body`. | what |
+| `tags` | read only | Read from its text: front's tags and the #tags of its body; write `front` or `body`. | what |
+| `aliases` | read only | Read from its text: write `front` or `body`. | what |
+| `links` | read only | Read from its text; link and unlink make and undo ties. | what |
+| `checkboxes` | read only | Read from its body; check_item ticks one. | what |
+| `front` | read and written | Key by key, each a list of texts, as the note's front matter writes it: a key given is written as a list, null or [] takes it out; the other keys, their comments and the body stay as written. | what |
+| `modified` | read only | Stamped by its file at each change. | what |
+| `created` | read only | Read from front's created or date, else the day its file was made; write `front`. | what |
+| `uri` | read only | Made from its path: write `path`. | what |
+| `body` | read and written | Written whole over the note, its front matter kept as it is, under the notes' lock, as the Notes page saves a note; a picture, a PDF or a sound has none. | what |
 
 #### A bookmark's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `format` | internal | Its file's format number: Sioul's own. |
-| `id` | read only | Made once with the bookmark: its address is sioul:bookmark/<id>. |
-| `title` | read and written | As its form writes it. |
-| `address` | read only | Given when the bookmark is made: another address is another bookmark (add_bookmark), as in the Bookmarks page. |
-| `file` | read only | The name of a file kept in the store when the bookmark is made: another file is another bookmark, added in the Bookmarks page. |
-| `folder` | read and written | As its form writes it. |
-| `categories` | read and written | As its form writes it. |
-| `note` | read and written | As its form writes it. |
-| `links` | read and written | Each an address Sioul knows or a web page, as link checks them; a thing kept from agents refused. |
-| `made` | read only | Stamped when it is made. |
-| `changed` | read only | Stamped at each change. |
-| `uri` | read only | Made from its id. |
-| `bookmark` | read only | As its form writes it. |
-| `started` | read only | As its form writes it. |
-| `ended` | read only | As its form writes it. |
-| `how` | read only | As its form writes it. |
-| `ended_by` | read only | As its form writes it. |
-| `next` | read only | As its form writes it. |
-| `session` | read only | As its form writes it. |
-| `skipped` | read only | As its form writes it. |
-| `agents` | read only | As its form writes it. |
-| `keep` | read and written | As its form writes it. |
-| `engine` | read only | As its form writes it. |
-| `sioul` | read only | As its form writes it. |
-| `page` | read only | As its form writes it. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `format` | internal | Its file's format number: Sioul's own. | identity |
+| `id` | read only | Made once with the bookmark: its address is sioul:bookmark/<id>. | identity |
+| `title` | read and written | As its form writes it. | what |
+| `address` | read only | Given when the bookmark is made: another address is another bookmark (add_bookmark), as in the Bookmarks page. | what |
+| `file` | read only | The name of a file kept in the store when the bookmark is made: another file is another bookmark, added in the Bookmarks page. | what |
+| `folder` | read and written | As its form writes it. | what |
+| `categories` | read and written | As its form writes it. | what |
+| `note` | read and written | As its form writes it. | what |
+| `links` | read and written | Each an address Sioul knows or a web page, as link checks them; a thing kept from agents refused. | tied_to |
+| `made` | read only | Stamped when it is made. | identity |
+| `changed` | read only | Stamped at each change. | identity |
+| `uri` | read only | Made from its id. | identity |
 
 #### A capture's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `format` | internal | Its record's format number: Sioul's own. |
-| `bookmark` | read only | Saved by the capture as it ran. |
-| `id` | read only | Saved by the capture as it ran. |
-| `started` | read only | Saved by the capture as it ran. |
-| `ended` | read only | Saved by the capture as it ran. |
-| `how` | read only | Saved by the capture as it ran. |
-| `ended_by` | read only | Saved by the capture as it ran. |
-| `next` | read only | Saved by the capture as it ran. |
-| `session` | read only | Saved by the capture as it ran. |
-| `skipped` | read only | Saved by the capture as it ran. |
-| `agents` | read only | The person's own word on agents for this capture, on its card: agents never change their own access. |
-| `keep` | read and written | As its card's Keep this one and Let go write it: kept, it is never removed to make room; let go, it goes when a newer capture comes, never at once, so that Undo puts it back whole. |
-| `engine` | read only | Saved by the capture as it ran. |
-| `sioul` | read only | Saved by the capture as it ran. |
-| `page` | read only | Saved by the capture as it ran. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `format` | internal | Its record's format number: Sioul's own. | identity |
+| `bookmark` | read only | Saved by the capture as it ran. | what |
+| `id` | read only | Saved by the capture as it ran. | what |
+| `started` | read only | Saved by the capture as it ran. | what |
+| `ended` | read only | Saved by the capture as it ran. | what |
+| `how` | read only | Saved by the capture as it ran. | what |
+| `ended_by` | read only | Saved by the capture as it ran. | what |
+| `next` | read only | Saved by the capture as it ran. | what |
+| `session` | read only | Saved by the capture as it ran. | what |
+| `skipped` | read only | Saved by the capture as it ran. | what |
+| `agents` | read only | The person's own word on agents for this capture, on its card: agents never change their own access. | what |
+| `keep` | read and written | As its card's Keep this one and Let go write it: kept, it is never removed to make room; let go, it goes when a newer capture comes, never at once, so that Undo puts it back whole. | what |
+| `engine` | read only | Saved by the capture as it ran. | identity |
+| `sioul` | read only | Saved by the capture as it ran. | identity |
+| `page` | read only | Saved by the capture as it ran. | what |
 
 #### A site's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `id` | read only | Made once with the site: its address is sioul:site/<id>. |
-| `name` | read and written | As its form writes it. |
-| `url` | read and written | https only, as the Sites page takes it: a site's sign-in never travels in clear. |
-| `kind` | read and written | One of mailbox, chat, video, social, dating, other; written as the site's `site` key. |
-| `categories` | read and written | As its form writes it. |
-| `realtime` | read and written | As its form writes it. |
-| `muted` | read and written | As its form writes it. |
-| `background` | read and written | As its form writes it. |
-| `microphone` | read and written | As its form writes it. |
-| `camera` | read and written | As its form writes it. |
-| `screen` | read and written | As its form writes it. |
-| `clipboard` | read and written | As its form writes it. |
-| `discard` | read and written | As its form writes it. |
-| `announced_by` | read and written | The domains whose mail announces it (example.org); [] for its own address's domain again. |
-| `area` | read and written | work, admin, household, leisure, joined by +; "" for as its type goes. |
-| `personal` | read only | Computed from its area: admin or leisure; write `area`. |
-| `uri` | read only | Made from its id. |
-| `at` | read and written | As its form writes it. |
-| `changed` | read only | As its form writes it. |
-| `number` | read and written | As its form writes it. |
-| `calls` | read only | As its form writes it. |
-| `person` | read and written | Whom it is opened for (« Ouvert pour »): a person of the household by id, or "" for the person; a tie kept on this computer, never in config.toml. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `id` | read only | Made once with the site: its address is sioul:site/<id>. | identity |
+| `name` | read and written | As its form writes it. | what |
+| `url` | read and written | https only, as the Sites page takes it: a site's sign-in never travels in clear. | what |
+| `kind` | read and written | One of mailbox, chat, video, social, dating, other; written as the site's `site` key. | what |
+| `categories` | read and written | As its form writes it. | what |
+| `realtime` | read and written | As its form writes it. | permissions |
+| `muted` | read and written | As its form writes it. | permissions |
+| `background` | read and written | As its form writes it. | permissions |
+| `microphone` | read and written | As its form writes it. | permissions |
+| `camera` | read and written | As its form writes it. | permissions |
+| `screen` | read and written | As its form writes it. | permissions |
+| `clipboard` | read and written | As its form writes it. | permissions |
+| `discard` | read and written | As its form writes it. | permissions |
+| `announced_by` | read and written | The domains whose mail announces it (example.org); [] for its own address's domain again. | what |
+| `area` | read and written | work, admin, household, leisure, joined by +; "" for as its type goes. | what |
+| `personal` | read only | Computed from its area: admin or leisure; write `area`. | what |
+| `uri` | read only | Made from its id. | identity |
+| `person` | read and written | Whom it is opened for (« Ouvert pour »): a person of the household by id, or "" for the person; a tie kept on this computer, never in config.toml. | what |
 
 #### A device's fields
 
-| Field | Access | Where it is written, or why not |
-|---|---|---|
-| `name` | read and written | As its card names it: one line, 60 characters at most; "" for its system's name again. |
-| `area` | read and written | What it is for: work, admin, household, leisure, joined by +; "" for everything. |
-| `at` | read and written | A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say. |
-| `changed` | read only | Stamped when what it is for or a cell changes. |
-| `number` | read and written | A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); "" for the one Android gives again. |
-| `calls` | read only | What a phone lets ring: written key by key through the devices tool (set calls.…), the card's own door, which says what it rings more than the phone did. |
-| `code_fetch` | read only | A phone's faster fetch for codes after an unlock, said for that phone: written through the devices tool (set code_fetch: on, off or usual), as the phone's card writes it. |
-| `messages` | read only | A phone's list of what each app sends your computers, with its answers, what the phone applies and the apps it saw: written key by key through the devices tool (`messages.send.<app>`, `messages.answers.<app>`), and `messages.part` for this computer's own part; behind the rows settings and phone. |
-| `id` | read only | Its entry in the sharing's. |
-| `here` | read only | Its entry in the sharing's. |
-| `system` | read only | Its entry in the sharing's. |
-| `form` | read only | Its entry in the sharing's. |
-| `state` | read only | Its entry in the sharing's. |
-| `joined` | read only | Its entry in the sharing's. |
-| `number_android` | read only | Its entry in the sharing's. |
-| `calls_offered` | read only | Its entry in the sharing's. |
-| `reads_calls_lines` | read only | Its entry in the sharing's. |
-| `dnd` | read only | Written by that device alone, as its switch and its system say. |
+| Field | Access | Where it is written, or why not | Group |
+|---|---|---|---|
+| `name` | read and written | As its card names it: one line, 60 characters at most; "" for its system's name again. | what |
+| `area` | read and written | What it is for: work, admin, household, leisure, joined by +; "" for everything. | what |
+| `at` | read and written | A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say. | what |
+| `changed` | read only | Stamped when what it is for or a cell changes. | identity |
+| `number` | read and written | A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); "" for the one Android gives again. | what |
+| `calls` | read only | What a phone lets ring: written key by key through the devices tool (set calls.…), the card's own door, which says what it rings more than the phone did. | phone |
+| `code_fetch` | read only | A phone's faster fetch for codes after an unlock, said for that phone: written through the devices tool (set code_fetch: on, off or usual), as the phone's card writes it. | phone |
+| `messages` | read only | A phone's list of what each app sends your computers, with its answers, what the phone applies and the apps it saw: written key by key through the devices tool (`messages.send.<app>`, `messages.answers.<app>`), and `messages.part` for this computer's own part; behind the rows settings and phone. |  |
+| `id` | read only | Its entry in the sharing's. | identity |
+| `here` | read only | Its entry in the sharing's. | what |
+| `system` | read only | Its entry in the sharing's. | what |
+| `form` | read only | Its entry in the sharing's. | what |
+| `state` | read only | Its entry in the sharing's. | identity |
+| `joined` | read only | Its entry in the sharing's. | identity |
+| `number_android` | read only | Its entry in the sharing's. | phone |
+| `calls_offered` | read only | Its entry in the sharing's. | phone |
+| `reads_calls_lines` | read only | Its entry in the sharing's. | phone |
+| `dnd` | read only | Written by that device alone, as its switch and its system say. | phone |
 
 ### The spam filter's tools
 Your own spam filter ([spam-filter.md](spam-filter.md)), run, watched and judged from outside, as `sioul spam` does it (the same reports: [spam-filter.md](spam-filter.md), "Controls from outside"). Computers only; listed after the others.

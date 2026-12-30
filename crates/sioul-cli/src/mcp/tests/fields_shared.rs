@@ -60,11 +60,7 @@ fn the_shared_records_writing_tools_take_every_field_they_write() {
         ("devices", "device"),
     ];
     for (tool, kind) in tools {
-        let schema = (super::super::tools::find(tool).unwrap_or_else(|| panic!("{tool}")).schema)();
-        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
-        for name in fields::writable(kind) {
-            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
-        }
+        super::groups::takes(tool, kind);
     }
     for kind in GUARDED {
         assert!(fields::table(kind).is_some(), "{kind}: a table");

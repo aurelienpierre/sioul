@@ -736,8 +736,18 @@ fn ask(server: &mut Server, method: &str, params: Value) -> Value {
     serde_json::from_str(&server.handle(&request).expect("a request is answered")).unwrap()
 }
 
-/// A tool's result.
-fn call(server: &mut Server, tool: &str, arguments: Value) -> Value {
+/// A tool's result, as an agent gets it that asks for every group of a
+/// record's fields (docs/mcp.md, "The groups"): what these tests read whole.
+/// What is given to one that asks for none, or for some: `call_as_is`, `tests/groups.rs`.
+fn call(server: &mut Server, tool: &str, mut arguments: Value) -> Value {
+    if super::groups::reader(tool).is_some() && arguments.get("groups").is_none() && arguments.is_object() {
+        arguments["groups"] = json!(["all"]);
+    }
+    call_as_is(server, tool, arguments)
+}
+
+/// A tool's result, its arguments given as they are.
+fn call_as_is(server: &mut Server, tool: &str, arguments: Value) -> Value {
     ask(server, "tools/call", json!({ "name": tool, "arguments": arguments }))["result"].clone()
 }
 
@@ -899,7 +909,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "find_places", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "day", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "find_time", "rotations", "weather", "docs", "check_address", "pdf_form",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "find_time", "rotations", "weather", "field_groups", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -3444,6 +3454,7 @@ fn health_never_reaches_an_agent() {
         ("update_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "fields": { "note": "x" } }), Refused),
         ("update_capture", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "capture": "last", "fields": { "keep": true } }), Refused),
         // Sioul's own documentation: never the person's data.
+        ("field_groups", json!({ "type": "task" }), Answers),
         ("docs", json!({}), Answers),
         ("docs", json!({ "search": "health" }), Answers),
         ("docs", json!({ "page": "/guide/health.html" }), Answers),
@@ -6239,13 +6250,15 @@ fn checklists_are_read_apart_ticked_and_kept() {
     let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
     let got = call(&mut server, "get_task", json!({ "task": uid }));
     assert_eq!(got["structuredContent"]["notes"], "Take the green folder.", "{got}");
-    let items = &got["structuredContent"]["checklist"];
-    assert_eq!((items[0]["text"].as_str(), items[1]["group"].as_str(), items[1]["state"].as_str()), (Some("Carte Vitale"), Some("Bring"), Some("open")), "{got}");
+    assert_eq!(got["structuredContent"]["checklist"], json!(["1. [ ] Carte Vitale (Bring)", "2. [ ] Mutuelle card (Bring)"]), "{got}");
     let file = |uid: &str| sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
     // Ticked by its words, accents and capitals aside; by its number.
     let ticked = call(&mut server, "check_item", json!({ "of": uid, "item": "carte vitale", "state": "done" }));
     assert_eq!(ticked["isError"], false, "{ticked}");
     assert!(text(&ticked).contains("1. [x] Carte Vitale (Bring)"), "{ticked}");
+    // The item ticked and what is left, never the whole list again.
+    assert!(!text(&ticked).contains("Mutuelle") && ticked["structuredContent"].get("checklist").is_none(), "{ticked}");
+    assert_eq!((ticked["structuredContent"]["open"].as_u64(), ticked["structuredContent"]["of"].as_u64()), (Some(1), Some(2)), "{ticked}");
     said_about("“Carte Vitale”");
     assert_eq!(call(&mut server, "check_item", json!({ "of": uid, "item": "2", "state": "skipped" }))["isError"], false);
     assert_eq!(file(&uid).notes, "Take the green folder.\n\nBring:\n- [x] Carte Vitale\n- [-] Mutuelle card");
@@ -6275,7 +6288,7 @@ fn checklists_are_read_apart_ticked_and_kept() {
     std::fs::write(&meeting, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:list-meeting\r\nDTSTART:20261121T090000Z\r\nDTEND:20261121T100000Z\r\nSUMMARY:Board\r\nDESCRIPTION:Bring:\\n- [ ] Minutes\r\nORGANIZER:mailto:chair@example.org\r\nATTENDEE:mailto:jane@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
     let kept = std::fs::read_to_string(&meeting).unwrap();
     let got = call(&mut server, "get_event", json!({ "event": "sioul:event/list-meeting" }));
-    assert_eq!(got["structuredContent"]["checklist"][0]["text"], "Minutes", "{got}");
+    assert_eq!(got["structuredContent"]["checklist"][0], "1. [ ] Minutes (Bring)", "{got}");
     for (tool, arguments) in [("check_item", json!({ "of": "sioul:event/list-meeting", "item": "Minutes", "state": "done" })), ("set_checklist", json!({ "of": "sioul:event/list-meeting", "groups": [{ "items": ["Pen"] }] }))] {
         assert_eq!(call(&mut server, tool, arguments)["isError"], true, "{tool}");
     }
@@ -6312,7 +6325,7 @@ fn a_checklist_line_keeps_its_narrow_spaces_through_mcp() {
     let file = || sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
     assert_eq!(file().notes, format!("Check:\n- [ ] {line}\n- [ ] {page}"));
     let got = call(&mut server, "get_task", json!({ "task": uid }));
-    assert_eq!((got["structuredContent"]["checklist"][0]["text"].as_str(), got["structuredContent"]["checklist"][1]["text"].as_str()), (Some(line), Some(page)), "{got}");
+    assert_eq!(got["structuredContent"]["checklist"], json!([format!("1. [ ] {line} (Check)"), format!("2. [ ] {page} (Check)")]), "{got}");
     let kept = std::fs::read_to_string(file().key).unwrap();
     let again = call(&mut server, "set_checklist", json!({ "of": uid, "groups": groups }));
     assert_eq!(again["isError"], false, "{again}");
@@ -8372,6 +8385,8 @@ mod agents_page;
 mod now_said;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;
+/// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.
+mod groups;
 
 /// list_tasks' `assigned` (decided on 15 December 2026): the person's own by
 /// default, every task for "anyone", a person's for their address; the

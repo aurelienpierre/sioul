@@ -97,11 +97,7 @@ fn refused_each(server: &mut super::super::protocol::Server, tool: &str, about: 
 #[test]
 fn the_filed_records_writing_tools_take_every_field_they_write() {
     for (tool, kind) in [("update_paper", "paper"), ("update_letter", "letter"), ("add_contract", "contract"), ("update_contract", "contract"), ("add_supply", "supply"), ("update_supply", "supply")] {
-        let schema = (super::super::tools::find(tool).unwrap().schema)();
-        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
-        for name in fields::writable(kind) {
-            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
-        }
+        super::groups::takes(tool, kind);
     }
 }
 
@@ -844,7 +840,7 @@ fn a_task_that_gathers_says_what_people_have() {
     assert!(fields["title"].as_str().is_some_and(|t| t.starts_with("To bring:")), "{list}");
     assert_eq!(fields["appointment"].as_str(), Some(meal_uri.as_str()), "before the meal: {list}");
     assert_eq!(fields["brings"], true, "marked as a list to bring, so that it follows: {list}");
-    let items: Vec<String> = list["structuredContent"]["checklist"].as_array().unwrap().iter().map(|i| i["text"].as_str().unwrap_or_default().to_string()).collect();
+    let items: Vec<String> = list["structuredContent"]["checklist"].as_array().unwrap().iter().map(|i| i.as_str().unwrap_or_default().split_once("] ").map_or("", |(_, words)| words.split(" (").next().unwrap_or(words)).to_string()).collect();
     assert!(items.iter().any(|i| i == "6 Œufs") && items.iter().any(|i| i == "Champagne"), "{items:?}");
     let shop = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "shopping" }));
     assert_eq!(shop["isError"], false, "{shop}");

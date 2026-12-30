@@ -363,7 +363,7 @@ fn asked(s: &Session, record: &Map<String, Value>, base: &ContactEdit, given: &M
         }
     }
     if !patch.is_empty() {
-        let mut next: ContactEdit = read("fields", &table::merged(&serde_json::to_value(base).map_err(|e| e.to_string())?, &Value::Object(patch.clone())))?;
+        let mut next: ContactEdit = super::fields::over(&serde_json::to_value(base).map_err(|e| e.to_string())?, &patch)?;
         next.name = one_line(next.name.trim()).trim().to_string();
         next.org = one_line(next.org.trim()).trim().to_string();
         next.title = one_line(next.title.trim()).trim().to_string();
@@ -626,7 +626,7 @@ pub fn get_contact(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("    groups: {}", c.categories.join(", ")));
     }
     lines.push(format!("    in {}{}", card.book.label(&s.config, &s.tr), if card.book.read_only { " (read only)" } else { "" }));
-    lines.push(format!("    <{uri}>  (fields gives every field)"));
+    lines.push(format!("    <{uri}>  (groups gives its other fields)"));
     Ok(Answer { text: lines.iter().map(|l| one_line(l)).collect::<Vec<_>>().join("\n"), data: json!({ "uri": uri, "fields": fields }) })
 }
 

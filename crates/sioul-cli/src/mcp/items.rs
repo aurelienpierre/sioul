@@ -966,13 +966,24 @@ pub(super) fn masked_notes(s: &Session, notes: &str) -> String {
     mask::message_as(&sioul_core::words::Words::of(&s.config), "", notes, mask::of(s)).1
 }
 
+/// A checklist as data: its lines (`checklist_lines`), in place of an object
+/// an item, a third lighter to read.
 fn checklist_json(notes: &str) -> Value {
-    Value::Array(checklist::items(notes).iter().map(|i| json!({ "number": i.number, "group": i.group, "text": i.text, "state": i.mark.id(), "detail": i.detail })).collect())
+    json!(checklist_lines(notes))
 }
 
-/// A checklist in lines: `1. [x] Carte Vitale (Bring)`.
+/// One item of a checklist in a line: `1. [x] Carte Vitale (Bring)`, its
+/// number as check_item takes it, its tick, its words, its group; then the
+/// words below it, when it has some.
+fn checklist_line(i: &checklist::Item) -> String {
+    let group = if i.group.is_empty() { String::new() } else { format!(" ({})", one_line(&i.group)) };
+    let detail = if i.detail.is_empty() { String::new() } else { format!(": {}", one_line(&i.detail.join(" "))) };
+    format!("{}. [{}] {}{group}{detail}", i.number, i.mark.char(), one_line(&i.text))
+}
+
+/// A checklist in lines.
 fn checklist_lines(notes: &str) -> Vec<String> {
-    checklist::items(notes).iter().map(|i| format!("{}. [{}] {}{}", i.number, i.mark.char(), one_line(&i.text), if i.group.is_empty() { String::new() } else { format!(" ({})", one_line(&i.group)) })).collect()
+    checklist::items(notes).iter().map(checklist_line).collect()
 }
 
 /// The notes given (`notes`): their free text, the checklist they hold kept
@@ -1185,8 +1196,13 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         None => lines.push("Nothing changed: the item says so already.".into()),
     }
-    lines.extend(checklist_lines(&ticked));
-    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "checklist": checklist_json(&ticked), "sent": false }) })
+    // What changed alone, and what is left: the whole list back at each tick was the heaviest answer agents got.
+    let now = checklist::items(&ticked);
+    let line = now.iter().find(|i| i.number == item.number).map(checklist_line).unwrap_or_default();
+    let open = now.iter().filter(|i| i.mark == Mark::Open).count();
+    lines.push(line.clone());
+    lines.push(format!("{open} of {} still open.", now.len()));
+    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "line": line, "open": open, "of": now.len(), "sent": false }) })
 }
 
 /// The groups asked: a name each ("" for none) and items, a text each or {text, state}.

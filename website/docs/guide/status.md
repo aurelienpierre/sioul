@@ -32,6 +32,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A text to send from a computer** reaches the phone even while a big change of your data is still on its way ([Several devices](sharing.md)).
 - **Every card's details** are laid out alike: its type with its icon, one height for the fields.
 - **AI agents on a profile from before 15 December 2026**: the Porch says once what they still reach, and opens their settings ([An AI agent](ai-agent.md)).
+- **What AI agents read** weighs less: the essential of a task, an event or a paper first, and its other details by group, when the agent asks for them ([An AI agent](ai-agent.md)).
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
 - **At rest**, the window and the phone do less work: what is new from another device is read once.

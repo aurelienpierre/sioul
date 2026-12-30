@@ -47,6 +47,8 @@ impl Drop for OwnClock {
 #[test]
 fn every_scenario_of_a_life_holds_through_mcp() {
     let _home = home_lock();
+    // The home before the first list is made in it, when this test is the first to need one.
+    super::home();
     let _clock = OwnClock;
     let mut told = Vec::new();
     let mut failed = Vec::new();
@@ -239,7 +241,7 @@ impl Seen {
                         return Err(if *wanted { "get_task says no day it was done (done_on)".into() } else { format!("get_task says it was done on {}", field("done_on")) });
                     }
                     Expect::Ticked(item, wanted) => {
-                        let ticked = task["checklist"].as_array().into_iter().flatten().any(|i| i["text"] == item.as_str() && i["state"] == "done");
+                        let ticked = task["checklist"].as_array().into_iter().flatten().any(|i| i.as_str().is_some_and(|line| line.split_once(". [x] ").is_some_and(|(_, words)| words == item || words.starts_with(&format!("{item} (")))));
                         if ticked != *wanted {
                             return Err(format!("get_task says “{item}” is {}", if ticked { "ticked" } else { "not ticked" }));
                         }

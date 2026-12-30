@@ -109,7 +109,7 @@ pub const TOOLS: [Tool; 8] = [
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "message": { "type": "string", "description": "Its id, as its `fields` give it." }, "fields": super::fields::schema_read_by("phone-message", "phone_messages") }), &["message", "fields"]),
+        schema: || object(json!({ "message": { "type": "string", "description": "Its `id`, as phone_messages gives it." }, "fields": super::fields::schema_read_by("phone-message", "phone_messages") }), &["message", "fields"]),
         run: super::phone::update_phone_message,
     },
     Tool {
@@ -125,7 +125,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "sites",
         title: "Sites",
-        description: "The person's sites kept open in Sioul (a bank's or an office's secure mailbox, a chat, video calls…), in their order, each with its sioul:site/ address and every field the Sites page shows and sets (`fields`): name, address, type, categories, real time, muted, kept open, microphone, camera, screen, clipboard, let go when hidden, which mail announces it, what it is for. A site kept for someone of the household the person has not opened to agents is left out, and counted.",
+        description: "The person's sites kept open in Sioul (a bank's or an office's secure mailbox, a chat, video calls…), in their order, each with its sioul:site/ address and the essential, then in `fields`, by the `groups` asked for, every field the Sites page shows and sets. A site kept for someone of the household the person has not opened to agents is left out, and counted.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -145,7 +145,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_site",
         title: "Change a site",
-        description: "Changes one site's fields, by its address (sioul:site/…) or id, as the Sites page sets them: `fields` as `sites` gives them (name, url, kind, categories, realtime, muted, background, microphone, camera, screen, clipboard, discard, announced_by, area, person: whom it is opened for, a person open to agents or \"\" for the person). It changes config.toml (the sealed store's), reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Changes one site's fields, by its address (sioul:site/…) or id, as the Sites page sets them: `fields` as `sites` gives them (person: whom it is opened for, a person open to agents or \"\" for the person). It changes config.toml (the sealed store's), reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,

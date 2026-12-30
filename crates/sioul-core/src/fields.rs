@@ -33,6 +33,8 @@
 //! step of the plan that brings it (`mcp/field-audit/plan.md`): the guard
 //! test lets them pass, and fails once one has a table and is still listed.
 
+pub mod groups;
+
 use serde::Serialize;
 use serde_json::Value;
 
@@ -773,6 +775,17 @@ pub fn described(field: &Field) -> String {
         Internal => format!("{first} Internal: {}", field.reason),
         ReadWrite if !field.written.is_empty() => format!("{first} Written: {}", field.written),
         ReadWrite => first,
+    }
+}
+
+/// `described`, its words whole: what `field_groups` says of a field.
+pub fn described_whole(field: &Field) -> String {
+    let about = field.about.trim();
+    match field.access {
+        ReadOnly => format!("{about} Read only: {}", field.reason),
+        Internal => format!("{about} Internal: {}", field.reason),
+        ReadWrite if !field.written.is_empty() => format!("{about} Written: {}", field.written),
+        ReadWrite => about.to_string(),
     }
 }
 

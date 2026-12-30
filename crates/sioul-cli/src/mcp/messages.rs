@@ -503,7 +503,10 @@ pub fn unsubscribe(s: &Session, args: &Args) -> Result<Answer, String> {
 /// The `fields` argument of update_message: every field it writes, described.
 pub(super) fn fields_schema() -> Value {
     let mut schema = fields::schema("message");
-    schema["description"] = json!("Any field of the message, as read_message's `fields` gives them: read, flagged, folder, junk, standing, topic_id; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
+    // Named by its groups when it is too long to describe here: those words stay.
+    if schema["properties"].is_object() {
+        schema["description"] = json!("Any field of the message, as read_message's `fields` gives them: read, flagged, folder, junk, standing, topic_id; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
+    }
     schema
 }
 

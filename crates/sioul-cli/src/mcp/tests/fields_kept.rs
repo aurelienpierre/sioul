@@ -66,11 +66,7 @@ fn the_kept_records_writing_tools_take_every_field_they_write() {
         assert!(fields::table(kind).is_some(), "{kind} has a table");
     }
     for (tool, kind) in [("timer", "background"), ("add_time", "time"), ("update_time", "time"), ("add_routine", "routine"), ("update_routine", "routine"), ("update_reminder", "reminder"), ("add_project", "project"), ("update_project", "project"), ("update_calendar", "calendar"), ("link", "link")] {
-        let schema = (super::super::tools::find(tool).unwrap_or_else(|| panic!("no tool {tool}")).schema)();
-        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
-        for name in fields::writable(kind) {
-            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
-        }
+        super::groups::takes(tool, kind);
     }
 }
 

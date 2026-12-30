@@ -531,9 +531,18 @@ pub(super) fn schema() -> Value {
             entry["description"] = json!(words);
         }
     }
-    json!({
+    let full = json!({
         "type": "object",
         "description": "Any field of the record, as money_records gives them in its `fields`, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing; a read-only one changed is refused, saying why.",
         "properties": properties,
+    });
+    if full.to_string().chars().count() <= fields::IN_FULL {
+        return full;
+    }
+    // Too long for a tool's list: each kind's fields by name, `field_groups` describing them.
+    let named: Vec<String> = KINDS.iter().map(|(kind, _, words)| format!("a {words} ({kind}): {}", table::writable(kind).join(", "))).collect();
+    json!({
+        "type": "object",
+        "description": format!("Any field of the record by its name, merged over it (null: the field's default); the others stay. A field given as it reads changes nothing; a read-only one changed is refused, saying why. What each kind writes (field_groups gives their shapes and words; money_records reads them): {}.", named.join("; ")),
     })
 }

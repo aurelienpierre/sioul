@@ -34,7 +34,7 @@ use sioul_core::tasks::{self, ContactRef, Gap, Link, Task, TaskEdit};
 use std::collections::BTreeMap;
 
 /// A field's JSON schema, from its Rust type, with its words.
-fn shape_schema(field: &Field) -> Value {
+pub(super) fn shape_schema(field: &Field) -> Value {
     let shape = field.shape.replace(' ', "");
     let mut schema = match shape.as_str() {
         "String" | "Status" => json!({ "type": "string" }),
@@ -48,32 +48,66 @@ fn shape_schema(field: &Field) -> Value {
         other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") || other.ends_with("CardHours") || other.ends_with("NameParts>") || other.ends_with("Holder>") || other.ends_with("Place>") => json!({ "type": "object" }),
         _ => json!({}),
     };
-    let words: String = table::described(field).chars().take(240).collect();
-    schema["description"] = json!(words);
+    schema["description"] = json!(shortened(&table::described(field)));
     schema
+}
+
+/// The longest words a field has in a tool's own schema; `field_groups` gives them whole.
+const WORDS: usize = 180;
+
+/// `words` at most `WORDS` long, cut between two words.
+fn shortened(words: &str) -> String {
+    if words.chars().count() <= WORDS {
+        return words.to_string();
+    }
+    let cut: String = words.chars().take(WORDS - 1).collect();
+    format!("{}…", cut.rsplit_once(char::is_whitespace).map_or(cut.as_str(), |(kept, _)| kept).trim_end())
+}
+
+/// The longest a `fields` argument is described in full, in characters of
+/// its JSON (some 600 of a model's tokens): longer, it names its groups and
+/// their fields, and `field_groups` describes them.
+pub(super) const IN_FULL: usize = 2500;
+
+/// The `fields` of a `kind` that `reader` gives, described in full, or, too
+/// long for that, by its groups (docs/mcp.md, "The groups").
+pub(super) fn sized(kind: &str, reader: &str, full: Value) -> Value {
+    let groups = table::groups::groups(kind);
+    if groups.is_empty() || full.to_string().chars().count() <= IN_FULL {
+        return full;
+    }
+    let writable = table::writable(kind);
+    let named: Vec<String> = groups
+        .iter()
+        .filter_map(|g| {
+            let names: Vec<&str> = g.fields.iter().copied().filter(|f| writable.iter().any(|w| w == f)).collect();
+            (!names.is_empty()).then(|| format!("{}: {}", g.name, names.join(", ")))
+        })
+        .collect();
+    json!({
+        "type": "object",
+        "description": format!("Any field of the {kind}, as {reader} reads it, merged over it (null: the default). Only what differs from it is written. By group (field_groups describes them): {}.", named.join("; ")),
+    })
 }
 
 /// The `fields` argument of a tool that writes a `kind` (a task, an
 /// event): each field it writes described; the read-only ones taken too,
 /// unchanged, so that a whole record read can be given back.
 pub(super) fn schema(kind: &str) -> Value {
-    let properties: Map<String, Value> = table::table(kind).unwrap_or_default().iter().filter(|f| f.access == Access::ReadWrite).map(|f| (f.name.clone(), shape_schema(f))).collect();
     // The tool that reads the type's whole record: its own get_…, the profile for a person.
-    let reader = if kind == "person" { "profile".to_string() } else { format!("get_{kind}") };
-    json!({
-        "type": "object",
-        "description": format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."),
-        "properties": properties,
-    })
+    schema_read_by(kind, &if kind == "person" { "profile".to_string() } else { format!("get_{kind}") })
 }
 
-/// The `fields` argument of a tool that writes a record Sioul keeps in its
-/// own files (`kind`: time, a routine, a reminder, a project, a calendar, a
-/// tie), whose whole record `reader` gives: as `schema`.
+/// `schema`, for a type whose whole record another tool than its `get_…`
+/// gives (`reader`: time, a routine, a reminder, a calendar, a tie…).
 pub(super) fn schema_read_by(kind: &str, reader: &str) -> Value {
-    let mut schema = schema(kind);
-    schema["description"] = json!(format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."));
-    schema
+    let properties: Map<String, Value> = table::table(kind).unwrap_or_default().iter().filter(|f| f.access == Access::ReadWrite).map(|f| (f.name.clone(), shape_schema(f))).collect();
+    let full = json!({
+        "type": "object",
+        "description": format!("Any field of the {kind}, as `fields` of {reader} gives it, merged over it (null: the default). Only what differs from it is written."),
+        "properties": properties,
+    });
+    sized(kind, reader, full)
 }
 
 /// The `fields` given, an object; None when not given.
@@ -194,7 +228,7 @@ pub(super) fn changed_over(kind: &str, shown: &Map<String, Value>, real: &Map<St
     let mut out = Map::new();
     for (key, value) in given {
         let Some(field) = fields.iter().find(|f| &f.name == key && f.access != Access::Internal) else {
-            return Err(format!("“fields” of a {kind} takes no field “{}”; its fields: {}.", one_line(key), table::readable(kind).join(", ")));
+            return Err(super::groups::no_field(kind, key));
         };
         let value = unmasked(key, value, shown.get(key), real.get(key))?;
         if real.get(key) == Some(&value) || (value.is_null() && real.get(key).is_none()) {
@@ -212,6 +246,15 @@ pub(super) fn changed_over(kind: &str, shown: &Map<String, Value>, real: &Map<St
 /// A value read from a field, of the type its table says.
 pub(super) fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
     serde_json::from_value(value.clone()).map_err(|e| format!("“{key}”: {e}"))
+}
+
+/// The form's record with the fields a call gives merged over it; when they
+/// do not fit it, the refusal names the field that does not.
+pub(super) fn over<T: serde::de::DeserializeOwned>(base: &Value, patch: &Map<String, Value>) -> Result<T, String> {
+    read("fields", &table::merged(base, &Value::Object(patch.clone()))).map_err(|why| {
+        let alone = |(key, value): (&String, &Value)| read::<T>(key, &table::merged(base, &Value::Object(Map::from_iter([(key.clone(), value.clone())])))).err();
+        patch.iter().find_map(alone).unwrap_or(why)
+    })
 }
 
 /// Unix seconds as the person's local time, "2026-10-05T09:00".
@@ -619,6 +662,43 @@ const EVENT_NAMED_ADD: &[(&str, &[&str])] = &[
     ("for_you", &["for_you"]),
 ];
 
+/// The arguments of `add_task` and `update_task` that are fields of theirs
+/// written as `fields` writes them: the ones most asked for, given without a
+/// word on groups (`area`, `place`, and a new task's `location`).
+const TASK_FIELDS_NAMED: &[(&str, &[&str])] = &[("add_task", &["area", "place", "location"]), ("update_task", &["area", "place"])];
+
+/// The call's arguments with those of `TASK_FIELDS_NAMED` moved into
+/// `fields`; None for a tool, or a call, without any. One said in both is refused.
+pub(super) fn named_moved(tool: &str, map: &Map<String, Value>) -> Result<Option<Map<String, Value>>, String> {
+    let Some((_, names)) = TASK_FIELDS_NAMED.iter().find(|(name, _)| *name == tool) else { return Ok(None) };
+    let mut names: Vec<&str> = names.iter().copied().filter(|n| map.get(*n).is_some_and(|v| !v.is_null())).collect();
+    if names.is_empty() {
+        return Ok(None);
+    }
+    // A place with its words: both by one way, so that the words given stay beside the place.
+    if names.contains(&"place") && !names.contains(&"location") && map.get("location").is_some_and(|v| !v.is_null()) {
+        names.push("location");
+    }
+    let mut out = map.clone();
+    let mut fields = match out.remove("fields") {
+        None | Some(Value::Null) => Map::new(),
+        Some(Value::Object(fields)) => fields,
+        Some(other) => {
+            out.insert("fields".into(), other);
+            return Ok(Some(out));
+        }
+    };
+    for name in names {
+        let value = out.remove(name).unwrap_or(Value::Null);
+        if fields.contains_key(name) {
+            return Err(format!("“{name}” is given twice, in “fields” and as “{name}”: give it once."));
+        }
+        fields.insert(name.into(), value);
+    }
+    out.insert("fields".into(), Value::Object(fields));
+    Ok(Some(out))
+}
+
 /// Refuses a field given in `fields` that a named argument given says too:
 /// one value each, never two to choose from.
 fn given_once(key: &str, named: &[(&str, &[&str])], args: &Args) -> Result<(), String> {
@@ -803,7 +883,7 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         if patch.contains_key("place") && let Value::Object(base) = &mut base {
             base.remove("place");
         }
-        let mut next: TaskEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
+        let mut next: TaskEdit = over(&base, &patch)?;
         // What the merge does not write: a new step's place, the waits (below).
         (next.sort_order, next.waits_for, next.wait_gaps, next.wait_months) = (edit.sort_order, edit.waits_for.clone(), edit.wait_gaps.clone(), edit.wait_months.clone());
         (next.wait_at_most, next.wait_at_end) = (edit.wait_at_most.clone(), edit.wait_at_end.clone());
@@ -1534,7 +1614,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         if patch.contains_key("place") && let Value::Object(base) = &mut base {
             base.remove("place");
         }
-        let mut next: EventEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
+        let mut next: EventEdit = over(&base, &patch)?;
         check_event(s, &mut next, &patch)?;
         if patch.contains_key("place") {
             let loaded = Loaded::read(&s.config);

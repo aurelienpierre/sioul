@@ -66,6 +66,8 @@ fn kept(value: &Value, depth: usize) -> Value {
                 .map(|(key, value)| {
                     let value = match (key.as_str(), value) {
                         ("body" | "notes", Value::String(text)) => json!(format!("({} characters)", text.chars().count())),
+                        // Which fields a write gave, by name; never what it put in them.
+                        ("fields" | "stretch_fields", Value::Object(fields)) => Value::Array(fields.keys().take(50).map(|name| Value::String(short(name))).collect()),
                         _ => kept(value, depth + 1),
                     };
                     (crate::one_line(key).chars().take(KEPT).collect(), value)
@@ -122,4 +124,18 @@ fn open(path: &Path) -> std::io::Result<crate::files::File> {
         }
     }
     Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fields a write gave are kept by name, never by what it put in them.
+    #[test]
+    fn a_write_s_fields_are_kept_by_name() {
+        let line = kept(&json!({ "task": "sioul:task/a", "fields": { "notes": "Zeugma words", "place": { "address": "Zeugma street" } } }), 0);
+        assert_eq!(line["fields"], json!(["notes", "place"]), "{line}");
+        assert_eq!(line["task"], "sioul:task/a", "{line}");
+        assert!(!line.to_string().contains("Zeugma"), "{line}");
+    }
 }

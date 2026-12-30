@@ -47,11 +47,7 @@ fn every_type_with_a_table_is_guarded_and_the_others_are_known_gaps() {
 #[test]
 fn the_writing_tools_take_every_field_they_write() {
     for (tool, kind) in [("add_task", "task"), ("update_task", "task"), ("add_event", "event"), ("update_event", "event"), ("add_contact", "contact"), ("update_contact", "contact"), ("update_profile", "person")] {
-        let schema = (super::super::tools::find(tool).unwrap().schema)();
-        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
-        for name in fields::writable(kind) {
-            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
-        }
+        super::groups::takes(tool, kind);
     }
 }
 
@@ -62,7 +58,7 @@ fn the_writing_tools_take_every_field_they_write() {
 fn a_task_s_categories_are_said_to_be_topics() {
     for tool in ["add_task", "update_task"] {
         let schema = (super::super::tools::find(tool).unwrap().schema)();
-        for described in [&schema["properties"]["tags"]["description"], &schema["properties"]["fields"]["properties"]["categories"]["description"]] {
+        for described in [&schema["properties"]["tags"]["description"], &json!(super::groups::said_of("task", "categories"))] {
             let words = described.as_str().unwrap_or_else(|| panic!("{tool}: {schema}")).to_lowercase();
             assert!(words.contains("topics only") && ["start", "due", "status"].iter().all(|w| words.contains(w)), "{tool}: {words}");
         }
@@ -75,11 +71,8 @@ fn a_task_s_categories_are_said_to_be_topics() {
 /// leisure. A chore given « household » reads back so.
 #[test]
 fn a_task_s_area_names_household_and_what_each_word_does() {
-    for tool in ["add_task", "update_task"] {
-        let schema = (super::super::tools::find(tool).unwrap().schema)();
-        let words = schema["properties"]["fields"]["properties"]["area"]["description"].as_str().unwrap_or_else(|| panic!("{tool}: {schema}")).to_string();
-        assert!(words.contains("\"household\"") && words.contains("chores") && words.contains("\"personal\" (admin and leisure)"), "{tool}: {words}");
-    }
+    let words = super::groups::said_of("task", "area");
+    assert!(words.contains("\"household\"") && words.contains("chores") && words.contains("\"personal\" (admin and leisure)"), "{words}");
     let _home = super::home_lock();
     home();
     let mut server = server();

@@ -110,11 +110,7 @@ fn last_acts(uri: &str) -> Vec<(String, String)> {
 #[test]
 fn the_mail_tools_take_every_field_they_write() {
     for (tool, kind) in [("update_message", "message"), ("update_draft", "draft")] {
-        let schema = (super::super::tools::find(tool).unwrap().schema)();
-        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
-        for name in fields::writable(kind) {
-            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
-        }
+        super::groups::takes(tool, kind);
     }
     assert!(!agentmail::ACTS.iter().any(|act| act.contains("unsubscribe") || act.contains("leave") || act.contains("send")), "nothing an agent asks sends");
 }

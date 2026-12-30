@@ -104,6 +104,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("find_time", Gate::Type(&["agenda"])),
     ("rotations", Gate::Type(&["agenda"])),
     ("weather", Gate::Type(&["settings"])),
+    // Sioul's own tables of fields: nothing of the person's.
+    ("field_groups", Gate::Any),
     ("docs", Gate::Any),
     ("check_address", Gate::Any),
     // A PDF form in the notes folder, papers or letters: read as its place is read; each file asked of the consent too.
