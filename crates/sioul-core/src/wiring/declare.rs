@@ -76,7 +76,8 @@ use serde::Serialize;
 /// passes from one holder to another calls its bag (`task/hand-over`). Phase
 /// 32 (`SHORT_WAITS`): a short wait between two steps goes in the background.
 /// Phase 33 (`TO_PAY`): a rule reads what there is to pay for a task or an event.
-pub const PHASE: u8 = TO_PAY;
+/// Phase 34 (`PAY_FOLLOWED`): a line of a budget follows it.
+pub const PHASE: u8 = PAY_FOLLOWED;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -814,6 +815,8 @@ const TASK: TypeDecl = TypeDecl {
         // Tied « Avant » an appointment, or one time of it, and no longer tied (`objects::PREPARES`).
         event("is-tied", PREPARED),
         event("is-untied", PREPARED),
+        // What there is to pay for it, or its day, changed (phase 34).
+        event("pay-changes", PAY_FOLLOWED),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -1203,7 +1206,7 @@ const EVENT: TypeDecl = TypeDecl {
     happened: Some(super::objects::event_happened),
     yours: true,
     // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES), event("journey-planned", JOURNEY_TIMES)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES), event("journey-planned", JOURNEY_TIMES), event("pay-changes", PAY_FOLLOWED)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -1531,6 +1534,20 @@ const MOVEMENT: TypeDecl = TypeDecl {
             run: Some(super::money::run_same),
             back: Some(super::money::back_same),
             records: &["same"],
+        },
+        // The line planned for what a task or an event asks to pay, kept as it is now (phase 34).
+        ActionDecl {
+            id: "follow-pay",
+            group: "self",
+            params: &[param("budget", Value::Text, false)],
+            writes: Writes::Movement,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-budget", "rules-refused-write"],
+            phase: PAY_FOLLOWED,
+            run: Some(super::money::run_follow_pay),
+            back: Some(super::money::back_follow_pay),
+            records: &["pay-planned", "pay-followed", "pay-unplanned", "pay-left"],
         },
         ActionDecl {
             id: "place",
@@ -2193,6 +2210,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // An external invoice tied by proof, after it arrives or changes at its service.
         ("external-invoice", _) => &["external-invoice"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
+        // What there is to pay for a task or an event, planned and followed (phase 34).
+        ("movement", "follow-pay") => &["task/pay-changes", "event/pay-changes"],
         // A planned movement: never each working day, nor labelled with a text's sender (review of rules-3-4, B5).
         ("movement", "plan") => &["message", "task", "event", "note", "contact", "movement", "supply", "call", "paper", "letter", "contract", "invoice", "bookmark", "project", "site"],
         _ => &[],
@@ -2442,6 +2461,19 @@ pub const SHORT_WAITS: u8 = 32;
 /// it in a budget on their own day (`movement/plan`). A Sioul of phase 32
 /// keeps such a rule and never runs it.
 pub const TO_PAY: u8 = 33;
+
+/// Phase 34 (30 December 2026, « À payer » in the budgets): what there is to
+/// pay for a task or an event, or its day, changes (`pay-changes`, by their
+/// memo `objects::PAY`), and the line planned for it in its project's budget
+/// follows (`movement/follow-pay`, presets F.12 `pay-planned` and F.13
+/// `pay-planned-event`, `money::run_follow_pay`). A Sioul of phase 33 keeps
+/// such rules and never runs them.
+pub const PAY_FOLLOWED: u8 = 34;
+
+/// The presets of phase 34: what a task, and what an event, asks to pay
+/// planned in its project's budget.
+pub const PAY_PLANNED: &str = "pay-planned";
+pub const PAY_PLANNED_EVENT: &str = "pay-planned-event";
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2828,6 +2860,9 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset(PROCESSOR_MAIL_COUNTED, "F.11", ("message", "arrives"), ("movement", "count"), 5) },
     // Away: an automatic reply to what is not a newsletter while your days off are under way. Off until you turn it on.
     PresetDecl { conditions: &[("moment", "is", &["days-off"]), ("kind", "is-not", &["newsletter"])], ..preset("away-reply", "A.20", ("message", "arrives"), ("message", "auto-reply"), 7) },
+    // What there is to pay for a task or an event is planned in its project's budget, and follows it (phase 34).
+    preset(PAY_PLANNED, "F.12", ("task", "pay-changes"), ("movement", "follow-pay"), PAY_FOLLOWED),
+    preset(PAY_PLANNED_EVENT, "F.13", ("event", "pay-changes"), ("movement", "follow-pay"), PAY_FOLLOWED),
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     // The task made for a letter done: the letter dealt with, off the Porch (14 December 2026). On until you turn it off.
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
@@ -3046,6 +3081,8 @@ pub const BY_ENGINE: &[&str] = &[
     crate::pairs::PREPARATION_FIRM,
     crate::pairs::PREPARATION_UNFIRM,
     crate::ways::LEARNS,
+    PAY_PLANNED,
+    PAY_PLANNED_EVENT,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -3117,8 +3154,9 @@ pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 /// quiet too: « Je mange » is the act, the cooking's end follows it. So are
 /// D.10 and D.11: the tie is the act, and the card shows the mark; and D.12:
 /// saving the journey is the act; and C.15: the step's tick is the act, and
-/// the timer shows what waits.
-pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS, crate::background::SHORT_WAIT];
+/// the timer shows what waits; and F.12 and F.13: the sum said is the act,
+/// the budget shows its line.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS, crate::background::SHORT_WAIT, PAY_PLANNED, PAY_PLANNED_EVENT];
 
 /// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
 /// is said in the rule's history alone (`QUIET_PRESETS`).
@@ -3423,6 +3461,7 @@ mod tests {
                 ("task", "meal-starts"),
                 ("task", "is-tied"),
                 ("task", "is-untied"),
+                ("task", "pay-changes"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -3435,6 +3474,7 @@ mod tests {
                 ("event", "time-comes"),
                 ("event", "needs-change"),
                 ("event", "journey-planned"),
+                ("event", "pay-changes"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),
@@ -3547,6 +3587,7 @@ mod tests {
                 ("contact", "office-card"),
                 ("movement", "plan"),
                 ("movement", "same"),
+                ("movement", "follow-pay"),
                 ("movement", "place"),
                 ("supply", "take-out"),
                 ("supply", "came-in"),

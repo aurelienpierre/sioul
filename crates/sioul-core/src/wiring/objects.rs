@@ -177,7 +177,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK];
 
 /// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
 /// as a short digest, "" for none; an event's, the person's own for it when
@@ -199,6 +199,30 @@ pub const PLANNED: &str = "planned";
 /// of a repeating one), "" for none, and for a step laid after its appointment.
 /// What « it is tied » and « it is no longer tied » compare (phase 29).
 pub const PREPARES: &str = "prepares";
+
+/// A task's or an event's memo: what there is to pay for it, its day, where
+/// it stands and its projects, as a short digest, "" when there is nothing to
+/// pay. What « what there is to pay changes » compares (phase 34).
+pub const PAY: &str = "pay";
+
+/// Its memo beside it: the cents of what is not said in cash, in the budgets'
+/// currency; absent for none. What a budget's line is planned of: cash was
+/// counted when it was withdrawn (docs/tasks.md, "What there is to pay").
+pub const PAY_BANK: &str = "pay-bank";
+
+/// What there is to pay put in an object's memos (`PAY`, `PAY_BANK`), once its
+/// other fields and memos are there.
+pub fn mark_pay(item: &mut Item, pays: &[crate::pay::Pay]) {
+    let cents: i64 = pays.iter().filter(|p| p.currency == "EUR" && p.means != "cash").map(|p| p.amount.cents()).fold(0, i64::saturating_add);
+    item.memo.remove(PAY_BANK);
+    if cents > 0 {
+        item.memo.insert(PAY_BANK, cents.to_string());
+    }
+    let day = item.due.map(|d| d.to_string()).unwrap_or_else(|| item.start.to_string());
+    let turn = item.memo.get("turn").map(String::as_str).unwrap_or_default();
+    let words = format!("{cents}|{day}|{}|{}|{}|{}|{turn}|{}|{}", item.open, item.cancelled, item.recurring, item.done.is_some(), item.projects.join(","), item.title);
+    item.memo.insert(PAY, if pays.is_empty() { String::new() } else { words_mark(&words) });
+}
 
 /// A memo's words as a short digest; "" stays "" (nothing said).
 fn words_mark(words: &str) -> String {
@@ -371,7 +395,7 @@ pub fn of_task(task: &Task) -> Item {
     memo.insert(HELD, words_mark(&crate::supplyneeds::held_words(&task.supplies_held)));
     let prepares = if task.after { None } else { crate::pairs::appointment_of(task) };
     memo.insert(PREPARES, prepares.map(|uid| format!("{uid}#{}", task.occurrence)).unwrap_or_default());
-    Item {
+    let mut item = Item {
         kind: "task",
         address: crate::links::task_uri(&task.uid),
         title: task.title.clone(),
@@ -391,7 +415,9 @@ pub fn of_task(task: &Task) -> Item {
         fields,
         memo,
         ..Item::default()
-    }
+    };
+    mark_pay(&mut item, &task.to_pay);
+    item
 }
 
 /// What there is to pay, as a rule reads it (phase 33): `amount`, the sum of
@@ -434,7 +460,7 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(&event.needs)));
     let journey = event.anchor.as_ref().filter(|_| !event.cancelled && !event.way.is_empty() && event.end > event.start);
     memo.insert(PLANNED, journey.map(|a| format!("{}@{}@{}", event.way, (event.end - event.start) / 60, a.appointment)).unwrap_or_default());
-    Item {
+    let mut item = Item {
         kind: "event",
         address: crate::links::event_uri(&event.uid),
         title: event.summary.clone(),
@@ -453,7 +479,9 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
         fields,
         memo,
         ..Item::default()
-    }
+    };
+    mark_pay(&mut item, &event.to_pay);
+    item
 }
 
 /// A note as a rule reads it: its folder, its tags, its title, whether its
@@ -733,6 +761,7 @@ pub fn events_here() -> Vec<Item> {
             // What there is to pay for it, the same.
             if let Some(mine) = own.events.get(&event.uid).map(crate::own_time::Own::to_pay).filter(|p| !p.is_empty()) {
                 pay_fields(&mut item.fields, &mine);
+                mark_pay(&mut item, &mine);
             }
             // A meeting with guests is never written by a rule: its office is not looked for.
             if item.guests {
@@ -1098,6 +1127,17 @@ pub fn held_changes(item: &Item, before: Option<&Mark>, moment: &Moment) -> Opti
     changed_memo(item, before, moment, HELD, "held-changes")
 }
 
+/// What there is to pay for a task or an event, or what its line of a budget
+/// is written from (its day, where it stands, its projects, its title),
+/// changed (phase 34), as `needs_change`; one made with a sum: when it was made.
+fn pay_changes(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    let now = item.memo.get(PAY)?;
+    if before.is_none() && item.created > 0 && !now.is_empty() {
+        return Some(Happening::of("pay-changes", item.created, moment_object(&item.address, "pay-changes", &short_digest(format!("{now}@{}", item.created).as_bytes()))));
+    }
+    changed_memo(item, before, moment, PAY, "pay-changes")
+}
+
 fn changed_memo(item: &Item, before: Option<&Mark>, moment: &Moment, key: &str, event: &'static str) -> Option<Happening> {
     let now = item.memo.get(key)?;
     let was = before?.memo.get(key)?;
@@ -1144,6 +1184,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     out.extend(needs_change(item, before, moment));
     out.extend(held_changes(item, before, moment));
     out.extend(tied(item, before, moment));
+    out.extend(pay_changes(item, before, moment));
     // Its dry slot to come appeared or went (conditions §4), once a day each way.
     if let (Some(now), Some(was)) = (item.memo.get(DRY_SOON).filter(|m| !m.is_empty()), memo_of(before, DRY_SOON).filter(|m| !m.is_empty()))
         && now != was
@@ -1224,6 +1265,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     out.extend(names_office(item, before, moment));
     out.extend(needs_change(item, before, moment));
     out.extend(journey_planned(item, before, moment));
+    out.extend(pay_changes(item, before, moment));
     let once = !item.recurring && !item.cancelled && item.start > 0;
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
     // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).

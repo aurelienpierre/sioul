@@ -22,7 +22,7 @@ These changes are on `main` and come with the next version; whether each was tri
 
 - **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
 - **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
-- **What there is to pay** for a task or an event, a bus fare or the laundromat, typed in one go; the money to have on you is said the evening before, on the day itself and in the event's reminder ([Tasks](tasks.md#what-there-is-to-pay)).
+- **What there is to pay** for a task or an event, a bus fare or the laundromat, typed in one go; the money to have on you is said the evening before, on the day itself and in the event's reminder; it is planned in the project's budget, and the line follows the task ([Tasks](tasks.md#what-there-is-to-pay)).
 - **An accented letter** in a contact's name, a client's contact or a delivery report no longer stops Sioul, as it could when it stood at one precise place of the text.
 - **A gesture of the day**, such as brushing your teeth: one quiet notice after a meal, at waking or in the evening, and nothing kept of it ([Health](health.md#a-gesture-of-the-day)).
 - **A note, a task's notes, an event's notes or a mail being written** keep every no-break space they held. Opening and leaving such a note rewrote them as plain spaces.

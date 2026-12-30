@@ -365,7 +365,15 @@ A bus fare, the laundromat, a fee: **+ Detail ▸ To pay** on a task, **+ ▸ To
 
 Sioul never guesses a sum from a title or a place. A list kept on Google Tasks does not hold them.
 
-A rule can plan the sum in a budget ([Rules](rules.md)): when a task is made and what there is to pay is above 0, plan a movement of that amount, on the task's day. If the task's day changes later, the planned line stays where it is.
+**In your budgets, by itself.** When the task or the event belongs to a project that has a budget, what there is to pay is planned there, on its day.
+
+- The line follows: the day moves, the sum changes, the line too. Set the task aside or cancel the event, and it goes.
+- Once the task is done, the line waits for your bank's, which joins it.
+- What is in cash is left out: the withdrawal counts it already.
+- A line you change or remove yourself is left as you made it.
+- An event that repeats is not planned. A task deleted for good leaves its line, which you remove in the budget.
+
+Two rules do it, one for tasks, one for events; each can be turned off in [Rules](rules.md).
 
 ### How was it? {#how-was-it}
 

@@ -264,6 +264,108 @@ fn what_a_task_asks_is_planned_on_its_day() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What a task asks to pay follows it in its project's budget (phase 34): one line from two
+/// devices; its day and its sum move with the task; cash is left out; set aside, the line goes;
+/// changed or removed by hand, it is the person's; a turn done leaves its line, a turn skipped takes it.
+#[test]
+fn what_a_task_asks_follows_it_in_its_budget() {
+    let dir = scratch("follow-pay");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let mut task = crate::tasks::Task { uid: "laundry".into(), title: "Laundry".into(), created: at("2026-11-23T08:00"), due: "2026-12-01".into(), projects: vec!["home".into()], to_pay: ["6 € soap by card", "2 € machine in cash"].iter().filter_map(|p| crate::pay::parse(p)).collect(), ..crate::tasks::Task::default() };
+    let follow = rule("r-follow", "task", "pay-changes", Vec::new(), ("movement", "follow-pay"), Vec::new());
+    let made = |device: &str| {
+        let mut engine = engine(&dir, device, vec![follow.clone()]);
+        engine.store.as_mut().unwrap().projects[0].budget = Some("home".into());
+        engine
+    };
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut phone = Memory::load(&dir.join("phone.json"));
+    let lines = || crate::budget::Ledger::load(&records(&dir)).unwrap().lines.iter().map(|l| (l.budget.clone(), l.label.clone(), l.amount.cents(), l.date, l.planned)).collect::<Vec<_>>();
+    let mut stamp = at("2026-11-23T09:00");
+    let mut run = |task: &mut crate::tasks::Task, desk: &mut Memory| {
+        stamp += 60;
+        task.modified = stamp;
+        let out = pass(&made("desk"), &[crate::wiring::objects::of_task(task)], "task", desk);
+        assert!(out.refused.is_empty(), "{:?}", out.refused);
+        out.done.iter().map(|d| (d.act.act.clone(), d.act.wrote)).collect::<Vec<_>>()
+    };
+    let did = |act: &str| vec![(act.to_string(), true)];
+    let on = |cents: i64, date: &str| vec![("home".to_string(), "Laundry".to_string(), cents, day(date), true)];
+    assert_eq!(run(&mut task, &mut desk), did("pay-planned"));
+    assert_eq!(lines(), on(-600, "2026-12-01"), "what is in cash is left out");
+    let second = pass(&made("phone"), &[crate::wiring::objects::of_task(&task)], "task", &mut phone);
+    assert!(second.done.iter().all(|d| !d.act.wrote) && lines().len() == 1, "the same line from another device");
+    task.due = "2026-12-04".into();
+    assert_eq!(run(&mut task, &mut desk), did("pay-followed"));
+    task.to_pay = vec![crate::pay::parse("7,50 € soap").unwrap()];
+    assert_eq!(run(&mut task, &mut desk), did("pay-followed"));
+    assert_eq!(lines(), on(-750, "2026-12-04"));
+    // Undone: as it was before, then the next change follows again.
+    let all = places(&dir);
+    let desk_place = engine(&dir, "desk", Vec::new()).place.clone();
+    let last = Acts::read(&dir.join("desk-acts")).all.last().unwrap().clone();
+    assert!(crate::wiring::dispatch::put_back(&last, &undoing(&desk_place, &all)).unwrap());
+    assert_eq!(lines(), on(-600, "2026-12-04"));
+    // Set aside: the line goes; back to do, it comes back.
+    task.status = crate::tasks::Status::Cancelled;
+    assert_eq!(run(&mut task, &mut desk), did("pay-unplanned"));
+    assert!(lines().is_empty());
+    task.status = crate::tasks::Status::NeedsAction;
+    assert_eq!(run(&mut task, &mut desk), did("pay-planned"));
+    assert_eq!(lines(), on(-750, "2026-12-04"));
+    // Its turn done: its line stays for the bank's, the next turn has its own; that one skipped, it goes.
+    let turn = |how: crate::tasks::TurnEnd, when: &str| Some(crate::tasks::Turn { how, at: at(when), day: None });
+    task.repeat = "FREQ=WEEKLY".into();
+    task.turn = turn(crate::tasks::TurnEnd::Done, "2026-12-04T10:00");
+    task.due = "2026-12-11".into();
+    assert_eq!(run(&mut task, &mut desk), [("pay-left".to_string(), false), ("pay-planned".to_string(), true)]);
+    assert_eq!(lines().iter().map(|l| l.3).collect::<Vec<_>>(), [day("2026-12-04"), day("2026-12-11")]);
+    task.turn = turn(crate::tasks::TurnEnd::Skipped, "2026-12-11T10:00");
+    task.due = "2026-12-18".into();
+    assert_eq!(run(&mut task, &mut desk), [("pay-unplanned".to_string(), true), ("pay-planned".to_string(), true)]);
+    assert_eq!(lines().iter().map(|l| l.3).collect::<Vec<_>>(), [day("2026-12-04"), day("2026-12-18")]);
+    // Changed by hand: the person's from then on.
+    let path = records(&dir).join(crate::budget::LEDGER);
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("2026-12-18", "2026-12-19")).unwrap();
+    task.due = "2026-12-20".into();
+    assert!(run(&mut task, &mut desk).is_empty());
+    assert_eq!(lines()[1].3, day("2026-12-19"));
+    // Removed by hand: never written again.
+    std::fs::write(&path, BUDGETS).unwrap();
+    task.due = "2026-12-21".into();
+    assert!(run(&mut task, &mut desk).is_empty() && lines().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An event's sum is planned on its day in its project's budget, else in the one the rule names;
+/// cancelled, it goes; one that repeats, or with no budget to go in, plans nothing and says nothing.
+#[test]
+fn what_an_event_asks_follows_it_in_its_budget() {
+    let dir = scratch("follow-pay-event");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let event = |uid: &str, recurring: bool| crate::agenda::EventRef { uid: uid.into(), summary: uid.into(), created: at("2026-11-23T08:00"), start: at("2026-12-02T14:00"), end: at("2026-12-02T15:00"), recurring, to_pay: vec![crate::pay::parse("30 €").unwrap()], ..crate::agenda::EventRef::default() };
+    let follow = |with: Vec<(&str, Param)>| rule("r-follow", "event", "pay-changes", Vec::new(), ("movement", "follow-pay"), with);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let items = |cancelled: bool| {
+        let mut one = event("class", false);
+        one.cancelled = cancelled;
+        one.modified = if cancelled { at("2026-11-23T10:00") } else { at("2026-11-23T08:00") };
+        vec![crate::wiring::objects::of_event(&one, "local/home"), crate::wiring::objects::of_event(&event("weekly", true), "local/home")]
+    };
+    let nowhere = pass(&engine(&dir, "other", vec![follow(Vec::new())]), &items(false), "event", &mut Memory::load(&dir.join("other.json")));
+    assert!(nowhere.done.is_empty() && nowhere.refused.is_empty(), "no budget: nothing planned, nothing said");
+    let named = follow(vec![("budget", text("leisure"))]);
+    let out = pass(&engine(&dir, "desk", vec![named.clone()]), &items(false), "event", &mut memory);
+    assert_eq!(out.done.len(), 1, "{:?}", out.refused);
+    let lines = || crate::budget::Ledger::load(&records(&dir)).unwrap().lines.iter().map(|l| (l.budget.clone(), l.label.clone(), l.amount.cents(), l.date)).collect::<Vec<_>>();
+    assert_eq!(lines(), [("leisure".to_string(), "class".to_string(), -3000, day("2026-12-02"))]);
+    let gone = pass(&engine(&dir, "desk", vec![named]), &items(true), "event", &mut memory);
+    assert_eq!(gone.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["pay-unplanned"], "{:?}", gone.refused);
+    assert!(lines().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A rule that proposes its line (a budget's mail rule, phase 10) writes
 /// nothing: the line waits among the money mail for you to add it.
 #[test]

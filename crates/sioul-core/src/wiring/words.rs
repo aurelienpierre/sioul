@@ -342,6 +342,11 @@ pub fn then_part(rule: &Rule, names: &Names, tr: &Translator) -> String {
             let budget = param("budget").and_then(Param::text).map(|b| names.budgets.get(&b).cloned().unwrap_or(b)).unwrap_or_default();
             said(tr, &id, Some(&args(&[("direction", direction), ("budget", budget), ("same", same.into())]))).map(|main| format!("{main}{}{}", part("amount", "rule-do-movement-plan-amount"), part("label", "rule-do-movement-plan-label")))
         }
+        // The budget of a project that has none, when the rule names one (phase 34).
+        ("movement", "follow-pay") => said(tr, &id, None).map(|main| {
+            let budget = param("budget").and_then(Param::text).filter(|b| !b.is_empty()).map(|b| names.budgets.get(&b).cloned().unwrap_or(b));
+            format!("{main}{}", budget.map(|b| tr.text("rule-do-movement-follow-pay-budget", Some(&args(&[("budget", b)])))).unwrap_or_default())
+        }),
         _ => {
             // Each parameter in words by its id, and whether it is taken from the object ("<id>-from").
             let ids: Vec<String> = then.with.keys().cloned().collect();

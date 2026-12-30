@@ -256,7 +256,7 @@ fn the_timer_s_preset_is_said_in_its_history_alone() {
     assert!(said_quietly(&format!("preset:{TIMER_MARKS_STARTED}")));
     assert!(said_quietly(&format!("preset:{COOKING_DONE}")), "a cooking ended as its meal begins: quiet, as B.16");
     // What prepares an appointment marked as it is tied, and the mark gone with the tie (D.10, D.11): the tie is the act.
-    assert_eq!(QUIET_PRESETS, [TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS, crate::background::SHORT_WAIT], "these alone");
+    assert_eq!(QUIET_PRESETS, [TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS, crate::background::SHORT_WAIT, crate::wiring::declare::PAY_PLANNED, crate::wiring::declare::PAY_PLANNED_EVENT], "these alone");
     assert!(!said_quietly("preset:bigger-task-closes") && !said_quietly("preset:background-asks-told"));
     assert!(!said_quietly(TIMER_MARKS_STARTED), "a rule of yours named like it is yours, said as before");
     assert!(!said_quietly(COOKING_DONE), "a rule of yours named like the cooking's, said as before");

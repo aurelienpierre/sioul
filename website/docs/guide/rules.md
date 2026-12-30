@@ -235,6 +235,8 @@ A rule never pays, never moves money and never changes what your bank's lines sa
 
 Two presets come with them, each on until you turn it off: **a finished task's supplies are taken out** of your stock; **a task to buy more is made** when a supply runs low, once. The supplies' two use the same marks as the Supplies page did, so that a device still on a version before this one and this one never take out a supply twice nor make two tasks. Reading mail about money into your budgets, joining it to your bank's lines and the books' thresholds stay with the money's own pages.
 
+Two more plan what a task or an event asks you to pay in its project's budget, and keep that line up to date ([Tasks](tasks.md#what-there-is-to-pay)).
+
 ## Texts, the clock, bookmarks and projects {#phones-and-moments}
 
 A rule can also start from your phones' texts, from the moments of your day, from your bookmarks and from your projects.

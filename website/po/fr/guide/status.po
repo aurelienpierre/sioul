@@ -80,8 +80,8 @@ msgstr "**Votre signature** peut porter une photo, un logo et des liens ([Vos co
 
 #. item
 #: docs/guide/status.md:25
-msgid "**What there is to pay** for a task or an event, a bus fare or the laundromat, typed in one go; the money to have on you is said the evening before, on the day itself and in the event's reminder ([Tasks](tasks.md#what-there-is-to-pay))."
-msgstr "**Ce qu’il y a à payer** pour une tâche ou un évènement, un ticket de bus ou la laverie, tapé d’un trait ; l’argent à avoir sur soi est dit la veille au soir, le jour même et dans le rappel de l’évènement ([Tâches](tasks.md#what-there-is-to-pay))."
+msgid "**What there is to pay** for a task or an event, a bus fare or the laundromat, typed in one go; the money to have on you is said the evening before, on the day itself and in the event's reminder; it is planned in the project's budget, and the line follows the task ([Tasks](tasks.md#what-there-is-to-pay))."
+msgstr "**Ce qu’il y a à payer** pour une tâche ou un événement, un ticket de bus ou la laverie, tapé d’un trait ; l’argent à avoir sur soi est dit la veille au soir, le jour même et dans le rappel de l’événement ; c’est prévu dans le budget du projet, et la ligne suit la tâche ([Tâches](tasks.md#what-there-is-to-pay))."
 
 #. item
 #: docs/guide/status.md:26

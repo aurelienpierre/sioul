@@ -248,6 +248,182 @@ pub fn back_plan(act: &Act, u: &Undoing) -> Result<bool, String> {
     Ok(movements::acts::remove(&root, &words, &tr, &act.result, crate::zone::now().date()).is_ok())
 }
 
+/// The budget a task or an event is planned in: its first project's that has
+/// one of this file's budgets, else the one the rule names (`budget`, may be unsaid).
+fn budget_for(item: &Item, store: Option<&crate::projects::ProjectStore>, ledger: &crate::budget::Ledger, named: Option<String>) -> Option<String> {
+    let known = |id: &String| ledger.budgets.iter().any(|b| b.id == *id);
+    store.and_then(|s| item.projects.iter().filter_map(|p| s.get(&links::id_of(p)).or_else(|| s.get(p))).filter_map(|p| p.budget.clone()).find(known)).or(named.filter(known))
+}
+
+/// The line planned for what a task or an event asks to pay, by its turn (a
+/// task that comes back has one a turn): the same on every device, whatever
+/// the rule that keeps it.
+fn pay_line(address: &str, turn: &str) -> String {
+    planned_id("pay", &format!("{address}#{turn}"))
+}
+
+/// A planned line as `Act::was` keeps it, to put it back.
+fn kept_line(line: &crate::budget::Line) -> String {
+    [line.budget.clone(), line.amount.cents().to_string(), line.date.to_string(), line.label.replace('\n', " ")].join("\n")
+}
+
+/// What a line planned for what there is to pay is to hold now.
+struct Wanted {
+    budget: String,
+    net: Money,
+    day: Date,
+    label: String,
+}
+
+/// The line planned for what a task or an event asks to pay follows it
+/// (`movement/follow-pay`, phase 34; docs/tasks.md, "What there is to pay"):
+/// written when it has a sum, a day and a budget (`budget_for`); its day, its
+/// sum, its budget and its words those of the task as it is now; taken out
+/// when the task is set aside, its turn skipped, its day or its sums taken
+/// off, or its event cancelled. Never touched: a line you changed or removed
+/// by hand, or one the bank's joined. A task done leaves its line for the
+/// bank's. What is said in cash is not planned: the withdrawal counts it. A
+/// repeating event is not planned either.
+///
+/// It reads what the task is now and writes the state it asks for, so that a
+/// device that comes later finds it done and writes nothing.
+pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let Some(item) = c.subject.item().filter(|i| matches!(i.kind, "task" | "event")) else { return Ok(Vec::new()) };
+    // No budgets here: nothing to plan in, nothing said.
+    let Some(root) = e.places.as_ref().map(|p| p.records.clone()) else { return Ok(Vec::new()) };
+    let ledger = crate::budget::Ledger::load(&root).map_err(|_| "rules-refused-no-budget")?;
+    if ledger.budgets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let today = e.now.date();
+    let books = movements::books(&root, &e.words, today);
+    let address = item.address.clone();
+    let (how, turn) = memo(item, "turn").split_once(':').unwrap_or_default();
+    let id = pay_line(&address, turn);
+    let uri = |id: &str| links::movement_uri(&format!("line:{id}"));
+    let line_of = |uri: &str| ledger.lines.iter().find(|l| links::movement_uri(&format!("line:{}", l.id)) == uri);
+    let ours: Vec<&Act> = e.acts.all.iter().filter(|a| a.act.starts_with("pay-") && a.pending.is_empty() && base_of(&a.object) == address).collect();
+    // As a rule left it, still to come, and the bank's line not joined to it.
+    let as_left = |l: &crate::budget::Line, uri: &str| {
+        l.planned && ours.iter().any(|a| a.wrote && a.result == uri && a.digest == line_digest(l)) && books.movements.iter().find(|m| m.address() == uri || m.has(&format!("line:{}", l.id))).is_none_or(|m| !m.has_kind(movements::Kind::Bank) && !m.has_kind(movements::Kind::Hold))
+    };
+    let path = root.join(crate::budget::LEDGER);
+    let write = c.mode != Mode::Preview;
+    let mut doings = Vec::new();
+    let mut take_out = |line: &crate::budget::Line, uri: &str| -> Result<Doing, &'static str> {
+        if write {
+            crate::budget::remove_line_by_key(&path, &format!("line:{}", line.id)).map_err(|_| "rules-refused-write")?;
+            movements::said();
+        }
+        Ok(Doing { act: Act { act: "pay-unplanned".into(), result: uri.to_string(), wrote: true, was: kept_line(line), ..c.base.clone() }, ..Doing::default() })
+    };
+    // The turn before this one: done, its line waits for the bank's; skipped, it goes.
+    if !turn.is_empty()
+        && let Some(last) = ours.iter().rev().find(|a| !a.undone).filter(|a| a.act != "pay-left" && a.result != uri(&id))
+    {
+        match line_of(&last.result) {
+            Some(line) if how != "DONE" && as_left(line, &last.result) => doings.push(take_out(line, &last.result)?),
+            _ => doings.push(Doing { act: Act { act: "pay-left".into(), result: last.result.clone(), ..c.base.clone() }, ..Doing::default() }),
+        }
+    }
+    // Done, and it does not come back: its line waits for the bank's.
+    if item.kind == "task" && !item.open && !item.cancelled {
+        return Ok(doings);
+    }
+    let day = match item.kind {
+        "task" => item.due.filter(|_| item.open),
+        _ if item.cancelled || item.recurring || item.start <= 0 => None,
+        _ => Some(e.stamp(Some(item.start)).date()),
+    };
+    let cents = memo(item, crate::wiring::objects::PAY_BANK).parse::<i64>().ok().filter(|c| *c > 0);
+    let budget = budget_for(item, e.store.as_ref(), &ledger, param(c, "budget"));
+    let wanted = match (day, cents, budget) {
+        (Some(day), Some(cents), Some(budget)) => Some(Wanted { budget, net: Money(-cents), day, label: c.subject.shown_title().unwrap_or_default().trim().to_string() }),
+        _ => None,
+    };
+    let result = uri(&id);
+    match (wanted, line_of(&result)) {
+        (Some(w), None) => {
+            // Removed by hand (what a rule last did of it was not to take it out): never written again. A day gone by plans nothing.
+            let removed = ours.iter().rev().find(|a| a.result == result && !a.act.is_empty()).is_some_and(|a| a.act != "pay-unplanned");
+            if removed || w.day < today {
+                return Ok(doings);
+            }
+            let line = crate::budget::Line { budget: w.budget.clone(), date: w.day, amount: w.net, label: w.label.clone(), planned: true, ..crate::budget::Line::default() };
+            let mut wrote = true;
+            if write {
+                let new = movements::acts::New { label: w.label, net: Some(w.net), budget: w.budget, day: w.day, planned: true, ties: vec![address], ..movements::acts::New::default() };
+                let mut args = crate::i18n::args();
+                args.set("date", today.to_string());
+                let origin = c.tr.text("budget-origin-rule", Some(&args));
+                wrote = movements::acts::make_as(&root, c.tr, &new, &id, &origin, today).map_err(|_| "rules-refused-write")?.is_some();
+            }
+            doings.push(Doing { act: Act { act: "pay-planned".into(), result, wrote, digest: line_digest(&line), ..c.base.clone() }, ..Doing::default() });
+        }
+        (Some(w), Some(line)) => {
+            let same = line.budget == w.budget && line.amount == w.net && line.date == w.day && line.label == w.label;
+            if same || !as_left(line, &result) {
+                return Ok(doings);
+            }
+            let after = crate::budget::Line { budget: w.budget.clone(), date: w.day, amount: w.net, label: w.label.clone(), ..line.clone() };
+            if write {
+                crate::budget::edit_line(&path, &format!("line:{id}"), |t| {
+                    t["budget"] = toml_edit::value(w.budget.as_str());
+                    t["amount"] = toml_edit::value(w.net.cents() as f64 / 100.0);
+                    t["date"] = movements::day_item(w.day);
+                    t["label"] = toml_edit::value(w.label.as_str());
+                    Ok(())
+                })
+                .map_err(|_| "rules-refused-write")?;
+                movements::said();
+            }
+            doings.push(Doing { act: Act { act: "pay-followed".into(), result, wrote: true, digest: line_digest(&after), was: kept_line(line), ..c.base.clone() }, ..Doing::default() });
+        }
+        (None, Some(line)) if as_left(line, &result) => doings.push(take_out(line, &result)?),
+        (None, _) => {}
+    }
+    Ok(doings)
+}
+
+/// What `run_follow_pay` did, taken back: a line planned goes out, one that
+/// followed is as it was, one taken out is there again; only while it is as
+/// the rule left it.
+pub fn back_follow_pay(act: &Act, u: &Undoing) -> Result<bool, String> {
+    if act.act == "pay-planned" {
+        return back_plan(act, u);
+    }
+    let Some(root) = records_of(u) else { return Ok(false) };
+    let path = root.join(crate::budget::LEDGER);
+    let mut was = act.was.split('\n');
+    let (Some(budget), Some(Ok(cents)), Some(Ok(day)), Some(label)) = (was.next(), was.next().map(str::parse::<i64>), was.next().map(str::parse::<Date>), was.next()) else { return Ok(false) };
+    let id = links::id_of(&act.result).trim_start_matches("line:").to_string();
+    let Ok(ledger) = crate::budget::Ledger::load(&root) else { return Ok(false) };
+    let line = ledger.lines.iter().find(|l| l.id == id);
+    match (act.act.as_str(), line) {
+        ("pay-followed", Some(line)) if line_digest(line) == act.digest => {
+            crate::budget::edit_line(&path, &format!("line:{id}"), |t| {
+                t["budget"] = toml_edit::value(budget);
+                t["amount"] = toml_edit::value(cents as f64 / 100.0);
+                t["date"] = movements::day_item(day);
+                t["label"] = toml_edit::value(label);
+                Ok(())
+            })?;
+            movements::said();
+            Ok(true)
+        }
+        ("pay-unplanned", None) => {
+            let config = config_here().unwrap_or_default();
+            let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or(""));
+            let new = movements::acts::New { label: label.to_string(), net: Some(Money(cents)), budget: budget.to_string(), day, planned: true, ties: vec![base_of(&act.object).to_string()], ..movements::acts::New::default() };
+            let today = crate::zone::now().date();
+            let mut args = crate::i18n::args();
+            args.set("date", today.to_string());
+            Ok(movements::acts::make_as(&root, &tr, &new, &id, &tr.text("budget-origin-rule", Some(&args)), today)?.is_some())
+        }
+        _ => Ok(false),
+    }
+}
+
 /// Say the movement is the same as one planned or announced
 /// (`movement/same`): the nearest by its day within a week, the same way,
 /// of the same amount within a hundredth (as the matching joins a letter's

@@ -508,13 +508,26 @@ Test: `eachtime_tests::a_turn_after_another_holder_s_calls_the_bag`.
 
 Test: `turns_tests::a_short_wait_goes_in_the_background`.
 
-**Phase 33 (`TO_PAY`, 30 December 2026): what there is to pay.** `declare::PHASE` is `declare::TO_PAY`, 33. A task and an event gain two fields (`objects::pay_fields`): `amount`, the sum of what they ask in euros ([tasks.md](tasks.md#what-there-is-to-pay)), and `cash`, present when some of it is said in cash. For an event that may not be written, the person's own file gives them.
+**Phase 33 (`TO_PAY`, 30 December 2026): what there is to pay.** `TO_PAY` is 33. A task and an event gain two fields (`objects::pay_fields`): `amount`, the sum of what they ask in euros ([tasks.md](tasks.md#what-there-is-to-pay)), and `cash`, present when some of it is said in cash. For an event that may not be written, the person's own file gives them.
 
 - **`movement/plan`** with its amount taken from `amount` writes its line for the day of the task (its date asked) or of the event, not for the day the rule runs. An event's `time-comes` gives each time of a repeating one, a week ahead.
-- **No preset yet**: the line a rule writes does not follow a task whose day moves, nor go when the task is cancelled. A preset waits for both.
+- **The line it writes is written once**: it does not follow a task whose day moves, nor go when the task is set aside. Phase 34 does.
 - **Older devices**: a Sioul of phase 32 or before keeps such a rule and never runs it.
 
 Test: `money_tests::what_a_task_asks_is_planned_on_its_day`.
+
+**Phase 34 (`PAY_FOLLOWED`, 30 December 2026): the budget's line follows what there is to pay.** `declare::PHASE` is `declare::PAY_FOLLOWED`, 34. A task and an event gain the event `pay-changes`, read from their memo `pay` (`objects::PAY`, outside their digest): their sums, their day, where they stand, their projects, their title. One made with a sum raises it when it was made; a memory kept before phase 34 raises nothing.
+
+- **The action `movement/follow-pay`** (group "self", `money::run_follow_pay`; `budget`, optional) writes the state the task asks for, whatever changed: one planned line, money out, of the sums not said in cash, on the task's or the event's day, with its title, tied to it. Its budget is its first project's that has one, else the one the rule names; with neither, nothing is written and nothing is said.
+- **It follows**: day, sum, budget and title. It goes when the task is set aside, when its day or its sums are taken off, when the event is cancelled.
+- **A task done** leaves its line for the bank's, joined by the matching of the budgets. A task that comes back has one line a turn (the line's id comes from the task and its last turn): done, the old one stays (act `pay-left`); skipped, it goes.
+- **Never touched**: a line changed by hand (it is not as any act left it), one the bank's line joined; one removed by hand is never written again.
+- **Cash is left out**: the withdrawal counts it already. **A repeating event** is not planned.
+- **Presets F.12 `pay-planned`** (a task) **and F.13 `pay-planned-event`** (an event), on until you turn them off, quiet (`QUIET_PRESETS`). Acts `pay-planned`, `pay-followed`, `pay-unplanned`, each with its Undo; the line's id does not name the rule, so that two rules keep one line.
+- **Not built**: a task deleted for good leaves its line; an envelope for cash; the times of a repeating event.
+- **Older devices**: a Sioul of phase 33 or before keeps such rules and never runs them.
+
+Tests: `money_tests::what_a_task_asks_follows_it_in_its_budget`, `money_tests::what_an_event_asks_follows_it_in_its_budget`.
 
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 

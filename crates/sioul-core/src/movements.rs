@@ -507,7 +507,7 @@ impl Movement {
         crate::links::movement_uri(self.steady_key())
     }
 
-    fn has_kind(&self, kind: Kind) -> bool {
+    pub(crate) fn has_kind(&self, kind: Kind) -> bool {
         self.sources.iter().any(|s| s.kind == kind)
     }
 
@@ -883,7 +883,7 @@ pub struct Edit {
 }
 
 /// A day as the files write it.
-fn day_item(d: Date) -> Item {
+pub(crate) fn day_item(d: Date) -> Item {
     value(toml_edit::Datetime { date: Some(toml_edit::Date { year: d.year() as u16, month: d.month() as u8, day: d.day() as u8 }), time: None, offset: None })
 }
 

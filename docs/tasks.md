@@ -336,10 +336,10 @@ A leg is a ride or a walk around an appointment: an event of its own, in your ca
 - **Where it is kept**: in the task; in the event where it may be written, else in the person's own file (`own-time.toml`, `pays`), by the door of its needs (`event_categories::home`): never in a meeting with others, whose server tells every guest. An event given guests loses its lines to that file (`organizer::set_aside`). One time of a repeating event may say its own sums in its changed occurrence.
 - **A task made an event, and back**: its sums and its needs go along; a task's time block carries none.
 - **The money to have on you** (`pay::of_day`, `on_you`): what is in cash and what says no means, never what is by card; summed by currency, « environ » as soon as one sum is; called cash only when every sum of it is. Said on lines that exist: the head line of the day (`timeline::head_line`), today's until each event ends, tomorrow's once today holds nothing more; and in an event's own reminder. No total by week or by month, no colour.
-- **Rules** read it as `amount` and `cash` ([rules.md](rules.md)).
+- **The budgets**: planned in its project's budget, and followed, by two presets (`pay-planned`, `pay-planned-event`, phase 34 of the rules). Rules also read it as `amount` and `cash` ([rules.md](rules.md)).
 - **Google Tasks** keeps none of these lines: greyed there, said before a task moves to it.
 
-Not built: what a turn done was paid when it differs from the usual (`X-SIOUL-PAID`); the sum on « Maintenant »; the preset that plans it in its budget.
+Not built: what a turn done was paid when it differs from the usual (`X-SIOUL-PAID`); the sum on « Maintenant »; an envelope for cash in the budgets.
 
 ## In the background {#in-the-background}
 

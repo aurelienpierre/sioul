@@ -13548,6 +13548,8 @@ rules-tell-body-item = { $event ->
         [task-names-office] A task names a public service: { $title }
         [task-sky-changes] The dry weather forecast for a task changed: { $title }
         [task-follows-hours] A task now follows a place with opening hours: { $title }
+        [task-pay-changes] What there is to pay for a task changed: { $title }
+        [event-pay-changes] What there is to pay for an event changed: { $title }
         [task-needs-change] What a task needs changed: { $title }
         [task-held-changes] What people have, in a task, changed: { $title }
         [task-timer-starts] A task's timer started: { $title }
@@ -16790,3 +16792,24 @@ gesture-no-moment = A gesture of the day comes after a meal, at waking or before
 gesture-no-meal = This meal is not among yours in Settings ▸ Hours.
 agent-gesture-set = An AI agent changed the gestures of the day in Settings ▸ Hours: “{ $name }”.
 agent-gesture-removed = An AI agent took “{ $name }” out of the gestures of the day.
+
+## What there is to pay, planned in its budget (phase 34, docs/tasks.md)
+
+rules-event-task-pay-changes = what there is to pay for it changes, or its day
+rules-event-event-pay-changes = what there is to pay for it changes, or its day
+rule-heading-task-pay-changes = When what there is to pay for a task changes
+rule-heading-event-pay-changes = When what there is to pay for an event changes
+rules-action-movement-follow-pay = plan it in its project's budget
+rule-do-movement-follow-pay = plan it in its project's budget, and keep that line as the task or the event is
+rule-do-movement-follow-pay-budget = ; without one, in the budget { $budget }
+rule-preset-name-pay-planned = What a task asks to pay is planned in its budget
+rule-preset-pay-planned = When you say what there is to pay for a task of a project that has a budget, a payment is planned there on the task's day. It follows the task's day and sum, and goes when the task is set aside. What is in cash is left out: the withdrawal counts it already. A line you changed yourself is left alone.
+rule-preset-name-pay-planned-event = What an event asks to pay is planned in its budget
+rule-preset-pay-planned-event = When you say what there is to pay for an event of a project that has a budget, a payment is planned there on its day. It follows the event, and goes when the event is cancelled. What is in cash is left out, and so is an event that repeats. A line you changed yourself is left alone.
+rule-act-pay-planned = { $wrote ->
+        [no] { $Subject }: planned in its budget already.
+       *[yes] { $Subject }: planned in its budget.
+    }
+rule-act-pay-followed = { $Subject }: its line in the budget follows.
+rule-act-pay-unplanned = { $Subject }: its line left the budget.
+rule-act-pay-left = { $Subject }: the line of the time before stays, for the bank's.
