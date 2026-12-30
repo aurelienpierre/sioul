@@ -4690,6 +4690,31 @@ CardFrame {
                             firmSwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.non_negotiable === true)
                         }
                     }
+                    // Someone in your care depends on it (docs/tasks.md, "Someone depends on it"): its
+                    // reminders press until its list is all ticked. Yours to say, never guessed.
+                    Switch {
+                        id: dependantSwitch
+
+                        objectName: "taskDependant"
+                        Layout.columnSpan: 2
+                        enabled: panel.canEdit && panel.keeps("dependant")
+                        opacity: panel.keeps("dependant") ? 1 : 0.45
+                        text: panel.sioul.text("task-dependant")
+                        checked: panel.edit !== null && panel.edit.dependant === true
+                        onToggled: {
+                            panel.change("dependant", dependantSwitch.checked)
+                            dependantSwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.dependant === true)
+                        }
+                    }
+                    Label {
+                        objectName: "taskDependantHelp"
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        text: panel.sioul.text(dependantSwitch.checked && panel.edit !== null && !panel.edit.due ? "task-dependant-no-date" : "task-dependant-help")
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        color: panel.theme.muted
+                    }
                     // What it holds, or what it needs to hold: a date asked.
                     Label {
                         objectName: "taskNonNegotiableHelp"

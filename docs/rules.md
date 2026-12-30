@@ -489,6 +489,16 @@ Tests: `brings_tests::a_list_to_bring_follows_its_meal_and_what_people_have` (tw
 
 Test: `kept_tests::a_rule_adds_a_journey_once`.
 
+**Phase 31 (`HANDOVERS`, 30 December 2026): a handover calls its bag.** `declare::PHASE` is `declare::HANDOVERS`, 31. One action, the person's, never a preset: the form **Rotation** makes its rule ([client.md](client.md#rotations)), agents through `update_rotation`.
+
+- **`task/hand-over`** (`eachtime::run_hand_over`; `template`, `rotation`), on `event/time-comes` in the rotation's agenda, a week ahead: when the last turn that ends before the turn that comes is another holder's, the template is called as a task tied to the turn that comes and done before it, from the release at its own hour (`eachtime::handover_window`), marked `needs/dependant`, given to the holder who releases. Its UID is the template's and the time's, as a called template's: once on every device.
+- **The same holder going on**, nothing is made and nothing recorded: it is looked at again, since a turn may change hands within the week.
+- **Refused** for a list that is read only, a template or a rotation that is gone. Act `handed`; its Undo takes the task out while it is as made.
+- **Not yet**: a task already made does not go by itself when its turn changes holder; it is deleted by hand.
+- **Older devices**: a Sioul of phase 30 or before keeps such a rule and never runs it.
+
+Test: `eachtime_tests::a_turn_after_another_holder_s_calls_the_bag`.
+
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 
 - **D.10 `preparation-firm`**: `task/is-tied` (tied, tied to another, or made so) → `task/mark-firm` (`pairs::made_firm`): « Non négociable » and the line that says the rule set it ([tasks.md](tasks.md#not-negotiable)). Nothing written on a task marked already, nor on one whose mark the rule set was taken off. Act `firm`; its Undo takes the mark off, for good.

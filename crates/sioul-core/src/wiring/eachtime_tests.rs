@@ -171,3 +171,70 @@ fn a_day_made_whole_by_an_earlier_version_is_left_as_it_is() {
     let _ = std::fs::remove_dir_all(&list.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The usual bag at a handover (`task/hand-over`): for the turn that comes after another
+/// holder's, one task, from the release to the take, marked as what someone depends on, given to
+/// who releases, once across passes; none for a turn its own holder's turn comes before, and
+/// nothing recorded then, so that a turn changed within the week still gets its bag.
+#[test]
+fn a_turn_after_another_holder_s_calls_the_bag() {
+    use crate::rotation::{Holder, Rotation};
+    let dir = scratch("handover");
+    let calendar = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime turns", None, &["VEVENT"]).unwrap();
+    let list = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime bags", None, &["VTODO"]).unwrap();
+    let tr = Translator::new("en");
+    let holder = |name: &str| Holder { name: name.into(), address: format!("{}@example.org", name.replace(' ', "-").to_lowercase()), ..Holder::default() };
+    let rotation = Rotation {
+        id: "eachtime-rotation".into(),
+        about: "Children".into(),
+        calendar: format!("{}/{}", calendar.account, calendar.id),
+        holders: vec![holder("Parent A"), holder("Parent B")],
+        pattern: crate::rotation::preset("weekend-and-wednesday", "2026-12-14", "", "").unwrap(),
+        months: 1,
+        ..Rotation::default()
+    };
+    let monday = "2026-12-14T00:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+    for (path, text) in crate::rotation::writes(&rotation, &calendar, monday, &TimeZone::UTC, &tr) {
+        crate::vdir::write_item(&path, &text).unwrap();
+    }
+    let bag = crate::bag::Bag { on: true, list: format!("{}/{}", list.account, list.id), items: vec!["Sports kits".into(), "Soft toys".into()] };
+    crate::bag::set(&rotation, &bag, None, &dir.join("rules.toml"), "", &tr, &noon()).unwrap();
+    let template = crate::bag::uid(&rotation.id);
+    let run = |rotation: &Rotation, memory: &mut Memory| {
+        let items = items_of(&calendar);
+        let mut engine = engine(&dir, "desk", crate::bag::rule(rotation, true, ""));
+        engine.config.rotations = vec![rotation.clone()];
+        engine.on_items(&items, &kinds_of(&items), memory, &tr)
+    };
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    // From Wednesday at noon, one take within the week: Parent A's on Thursday, after Parent B's turn.
+    let out = run(&rotation, &mut memory);
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    assert_eq!(out.done.iter().filter(|d| d.act.wrote).map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["handed"]);
+    let made = turns_in(&list, &template);
+    let (path, task) = made.values().next().unwrap().clone();
+    assert_eq!((made.len(), task.title.as_str(), task.start.as_str(), task.due.as_str()), (1, "Children: the things to take to Parent A", "2026-12-17T08:30", "2026-12-17T16:30"));
+    assert!(task.dependant && !task.template());
+    assert_eq!(task.assigned_to.iter().map(|a| a.address.as_str()).collect::<Vec<_>>(), ["parent-b@example.org"]);
+    assert_eq!(task.notes, "The usual bag:\n- [ ] Sports kits\n- [ ] Soft toys");
+    assert!(run(&rotation, &mut memory).done.iter().all(|d| !d.act.wrote), "once");
+    // Undo takes it out.
+    let act = &out.done.iter().find(|d| d.act.wrote).unwrap().act;
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    let lists = list.clone();
+    assert!(engine::undo(act, &place, None, &|_: &str| Some(lists.clone()), noon().timestamp().as_millisecond()).unwrap().put_back && !path.exists());
+    // Every turn Parent A's: nobody hands anything over, and nothing is recorded.
+    for (path, _) in crate::rotation::turns_in(&rotation, &calendar, &TimeZone::UTC) {
+        let text = std::fs::read_to_string(&path).unwrap();
+        if let Some(mine) = crate::rotation::rewrite(&text, &rotation.holders[0], None, "Children: with Parent A", "Changed.", &TimeZone::UTC, monday) {
+            crate::vdir::write_item(&path, &mine).unwrap();
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir.join("acts"));
+    let mut fresh = Memory::load(&dir.join("phone.json"));
+    let none = run(&rotation, &mut fresh);
+    assert!(none.done.is_empty() && none.problems.is_empty(), "{:?}", none.problems);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}

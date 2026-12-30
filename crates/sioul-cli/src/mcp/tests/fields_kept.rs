@@ -1202,6 +1202,21 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     }
     assert_eq!(fields["id"], json!(id), "its id kept");
     assert!(said_about("changed the rotation “Zz the dog”").put_back(), "Undo");
+    // Its usual bag, off at first, refused empty or with a part it has not, made and turned off again.
+    assert_eq!(read().data["rotations"][0]["bag"], json!({ "on": false, "list": "", "items": [] }));
+    let list = call(&mut server, "add_calendar", json!({ "name": "Zz bag tasks", "account": "local", "events": false, "tasks": true }))["structuredContent"]["calendar"].as_str().unwrap_or_default().to_string();
+    for (bag, said) in [(json!({ "on": true }), "Nothing was changed"), (json!({ "colour": "red" }), "does not read"), (json!(true), "an object")] {
+        assert!(update(json!({ "rotation": id, "fields": { "bag": bag } })).is_err_and(|e| e.contains(said)), "{bag}");
+    }
+    let made = update(json!({ "rotation": id, "fields": { "bag": { "on": true, "items": ["Zz kits", "Zz flute"], "list": list } } }));
+    if let Err(refused) = &made {
+        assert!(refused.contains("called by a rule"), "{refused}");
+    } else {
+        let bag = read().data["rotations"][0]["bag"].clone();
+        assert_eq!((bag["on"].as_bool(), &bag["items"]), (Some(true), &json!(["Zz kits", "Zz flute"])));
+        update(json!({ "rotation": id, "fields": { "bag": { "on": false } } })).unwrap();
+        assert_eq!(read().data["rotations"][0]["bag"]["on"], json!(false));
+    }
     assert_eq!(read().data["rotations"][0]["fields"]["about"], json!("Zz children"), "put back");
     let _ = std::fs::remove_file(&path);
     for gone in [place.as_str(), mirror.as_str()] {

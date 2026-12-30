@@ -9851,9 +9851,10 @@ impl qobject::Sioul {
     }
 
     fn save_rotation(self: Pin<&mut Self>, json: &QString) -> QString {
-        match crate::rotations::checked(&json.to_string()) {
-            Ok(rotation) => {
-                crate::rotations::save(&self.qt_thread(), &self.shared(), rotation);
+        let json = json.to_string();
+        match crate::rotations::checked(&json).and_then(|r| crate::rotations::bag_given(&json).map(|b| (r, b))) {
+            Ok((rotation, bag)) => {
+                crate::rotations::save(&self.qt_thread(), &self.shared(), rotation, bag);
                 QString::default()
             }
             Err(problem) => QString::from(&problem),

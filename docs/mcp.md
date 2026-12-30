@@ -203,6 +203,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `daylight` | read and written | Done in daylight only (« De jour »): laid between sunrise and sunset at its place. | conditions |
 | `dry` | read and written | Done in dry weather only (« Par temps sec »): laid in hours the forecast says dry. | conditions |
 | `dry_after` | read and written | Minutes it must stay dry after it (X-SIOUL-DRY-AFTER), at most a day; 0 none; only with `dry`. | conditions |
+| `dependant` | read and written | Someone in the person's care depends on it: its reminders press, name what is not ticked, and stop once everything is ([tasks.md](tasks.md#someone-depends-on-it)). Set it only when the person says so, never from the words. | reminders |
 | `play_auto` | read and written | Played step by step, each step moving on by itself when its time is up. | steps |
 | `every_winter` | read and written | A delay that follows the season: its winter value, `every` its summer one; 0 none. | recurrence |
 | `south` | read and written | Its seasons are the south's; set from the weather's place when the delay follows the season. | recurrence |

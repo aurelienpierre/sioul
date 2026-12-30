@@ -47,6 +47,10 @@ ColumnLayout {
         school.checked = r.pattern.through_place === true
         drop.text = r.pattern.drop || "08:30"
         pick.text = r.pattern.pick || "16:30"
+        const kept = form.view.bag || {}
+        bag.checked = kept.on === true
+        things.text = (kept.items || []).join("\n")
+        list.currentIndex = Math.max(0, (form.view.lists || []).findIndex(l => l.id === kept.list))
     }
 
     // What the form says, as `rotations::checked` takes it.
@@ -57,7 +61,9 @@ ColumnLayout {
         r.holders = [{ name: name1.text.trim(), address: address1.text.trim(), person: "", colour: "" }, { name: name2.text.trim(), address: address2.text.trim(), person: "", colour: "" }]
         r.pattern = Object.assign({}, r.pattern, { start: start.text.trim(), through_place: school.checked, drop: drop.text.trim(), pick: pick.text.trim() })
         const presets = form.view.presets || []
-        return { rotation: r, preset: preset.currentIndex > 0 ? presets[preset.currentIndex - 1].id : "" }
+        const lists = form.view.lists || []
+        const sack = { on: bag.checked, list: (lists[list.currentIndex] || {}).id || "", items: things.text.split("\n").map(l => l.trim()).filter(l => l !== "") }
+        return { rotation: r, preset: preset.currentIndex > 0 ? presets[preset.currentIndex - 1].id : "", bag: sack }
     }
 
     function lay() {
@@ -200,6 +206,54 @@ ColumnLayout {
             visible: school.checked
             implicitWidth: 64
             Accessible.name: form.sioul.text("rotation-through-school")
+        }
+    }
+    // The things that go along: « Le sac habituel », a task called for each handover (`sioul_core::bag`).
+    CheckBox {
+        id: bag
+
+        objectName: "rotationBag"
+        Layout.fillWidth: true
+        text: form.sioul.text("rotation-bag")
+    }
+    Label {
+        visible: bag.checked
+        Layout.fillWidth: true
+        text: form.sioul.text("rotation-bag-help")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: form.theme.muted
+    }
+    TextArea {
+        id: things
+
+        objectName: "rotationBagItems"
+        visible: bag.checked
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.minimumHeight: 72
+        placeholderText: form.sioul.text("rotation-bag-items")
+        textFormat: TextEdit.PlainText
+        wrapMode: TextArea.Wrap
+        Accessible.name: form.sioul.text("rotation-bag-items")
+    }
+    RowLayout {
+        visible: bag.checked
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            text: form.sioul.text("rotation-bag-list")
+            color: form.theme.muted
+        }
+        PlainComboBox {
+            id: list
+
+            objectName: "rotationBagList"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            model: (form.view && form.view.lists || []).map(l => form.theme.plain(l.words))
+            Accessible.name: form.sioul.text("rotation-bag-list")
         }
     }
     Label {

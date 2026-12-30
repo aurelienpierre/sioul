@@ -170,6 +170,10 @@ pub enum Kind {
     Purchases,
     /// A dose's reminder, and the question on doses due while Sioul was closed.
     Doses,
+    /// What someone in your care depends on (`Task::dependant`, docs/tasks.md): a child's bag at
+    /// a handover, its unticked things named until they are ticked. It presses as a dose does:
+    /// after its time, no later moment repairs it.
+    Dependant,
     /// The alarm at waking, on a phone.
     Wake,
     /// The alarms an event carries.
@@ -203,11 +207,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 18] = [
+    pub const ALL: [Kind; 19] = [
         Kind::Codes,
         Kind::SecurityAlerts,
         Kind::Purchases,
         Kind::Doses,
+        Kind::Dependant,
         Kind::Wake,
         Kind::Alarms,
         Kind::Before,
@@ -230,6 +235,7 @@ impl Kind {
             Kind::SecurityAlerts => "security-alerts",
             Kind::Purchases => "purchases",
             Kind::Doses => "doses",
+            Kind::Dependant => "dependant",
             Kind::Wake => "wake",
             Kind::Alarms => "alarms",
             Kind::Before => "before",
@@ -253,10 +259,10 @@ impl Kind {
     }
 
     /// Whether, told, it passes the system's do-not-disturb (`Output::pierce`):
-    /// what you set or asked for (codes, doses, the alarm at waking, an
-    /// event's own alarms) and a call in a site, whenever its cell lets it come.
+    /// what you set or asked for (codes, doses, what someone depends on, the
+    /// alarm at waking, an event's own alarms) and a call in a site, whenever its cell lets it come.
     pub fn pierces(self) -> bool {
-        matches!(self, Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms | Kind::SiteCalls)
+        matches!(self, Kind::Codes | Kind::Doses | Kind::Dependant | Kind::Wake | Kind::Alarms | Kind::SiteCalls)
     }
 
     /// Whether what a device is for may keep it back (docs/areas.md, "What
@@ -278,7 +284,7 @@ impl Kind {
     pub fn class(self) -> Option<crate::notice::Class> {
         use crate::notice::Class;
         match self {
-            Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms | Kind::SiteCalls => Some(Class::Actionable),
+            Kind::Codes | Kind::Doses | Kind::Dependant | Kind::Wake | Kind::Alarms | Kind::SiteCalls => Some(Class::Actionable),
             Kind::Before | Kind::Dates | Kind::Told | Kind::SecurityAlerts | Kind::Purchases | Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Sites | Kind::SitesLive => Some(Class::Informative),
             Kind::Time | Kind::AppAutomatons | Kind::AppAtOnce => None,
         }
@@ -289,7 +295,7 @@ impl Kind {
     pub fn group(self) -> &'static str {
         match self {
             // A security alert and a purchase come by mail beside the codes: what a site sent you.
-            Kind::Codes | Kind::SecurityAlerts | Kind::Purchases | Kind::Doses | Kind::Wake | Kind::Alarms => "asked",
+            Kind::Codes | Kind::SecurityAlerts | Kind::Purchases | Kind::Doses | Kind::Dependant | Kind::Wake | Kind::Alarms => "asked",
             Kind::Before | Kind::Dates | Kind::Told => "reminders",
             Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Time => "day",
             Kind::Sites | Kind::SitesLive | Kind::SiteCalls => "sites",
@@ -303,8 +309,9 @@ impl Kind {
 /// since 13 November) was taken out (`config::migrate_attention`); 39 since
 /// 11 December 2026, with What your rules tell you (`told`); 41 since 17
 /// December 2026, with a security alert and a purchase by mail
-/// (`security-alerts`, `purchases`: question 42 of the mail rows).
-pub const ROWS: usize = 41;
+/// (`security-alerts`, `purchases`: question 42 of the mail rows); 42 since
+/// 30 December 2026, with what someone in your care depends on (`dependant`).
+pub const ROWS: usize = 42;
 
 /// A row of the matrix: a who on a channel, or a kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -343,6 +350,7 @@ impl Row {
         Row::Own(Kind::SecurityAlerts),
         Row::Own(Kind::Purchases),
         Row::Own(Kind::Doses),
+        Row::Own(Kind::Dependant),
         Row::Own(Kind::Wake),
         Row::Own(Kind::Alarms),
         Row::Own(Kind::Before),
@@ -591,6 +599,13 @@ pub fn usual(row: Row, column: Column) -> Level {
             // A code you asked for comes at once at every time, sleep included (24 November 2026).
             Kind::Codes => Now,
             Kind::Doses | Kind::Wake | Kind::Time => Now,
+            // As a dose, fixed at once by day; in sleep, only what falls then; a pause holds its first
+            // steps, never the last (`reminders::Reminder::ready_in`).
+            Kind::Dependant => match column {
+                Sleep => Event,
+                Pause => Later,
+                _ => Now,
+            },
             Kind::Alarms | Kind::Before => if matches!(column, Sleep | Free) { Event } else { Now },
             Kind::Dates | Kind::Told => if rests { Later } else { Now },
             // Mail's kinds: as the dates, but held under do-not-disturb, as mail is (question 42).
@@ -629,6 +644,11 @@ pub fn choices(row: Row, column: Column) -> &'static [Level] {
         Row::Own(kind) => match kind {
             Kind::Codes => &[Now],
             Kind::Doses => &[Now, Later],
+            Kind::Dependant => match column {
+                Column::Sleep => &[Now, Event],
+                Column::Pause => &[Now, Later],
+                _ => &[Now],
+            },
             Kind::Wake => &[Now],
             Kind::Alarms | Kind::Before if column.ends() => &[Now, Event, Later],
             Kind::Alarms | Kind::Before => &[Now, Later],
@@ -650,6 +670,7 @@ pub fn lock(row: Row, column: Column) -> Option<&'static str> {
     match row {
         Row::People(_, Person::Blocked) => Some("attention-lock-blocked"),
         Row::Own(Kind::Doses) if !matches!(column, Column::Sleep | Column::Pause) => Some("attention-lock-doses"),
+        Row::Own(Kind::Dependant) if !matches!(column, Column::Sleep | Column::Pause) => Some("attention-lock-dependant"),
         Row::Own(Kind::Codes) => Some("attention-lock-codes"),
         Row::Own(Kind::Alarms) if matches!(column, Column::Pause | Column::Dnd) => Some("attention-lock-alarms"),
         Row::Own(Kind::Wake) => Some("attention-lock-wake"),
@@ -2393,6 +2414,12 @@ fn older_notify(row: &str, column: Column) -> &'static str {
         "codes" => if matches!(column, Sleep | Pause) { "never" } else { "now" },
         "doses" | "wake" | "time" => "now",
         "alarms" | "before" => if matches!(column, Sleep | Free) { "event" } else { "now" },
+        // Came after `[notify]`: seeded as the usual matrix says.
+        "dependant" => match column {
+            Sleep => "event",
+            Pause => "later",
+            _ => "now",
+        },
         // What your rules tell you, a security alert and a purchase came after `[notify]`: seeded as the dates are.
         "dates" | "told" => if held { "later" } else { "now" },
         "security-alerts" | "purchases" => if held || column == Dnd { "later" } else { "now" },
@@ -3154,6 +3181,8 @@ mod tests {
             ("security-alerts", "●●●●○○○●○"),
             ("purchases", "●●●●○○○●○"),
             ("doses", "●●●●●●●●●"),
+            // The custody design's 6.2: after its time it is too late.
+            ("dependant", "●●●●◐○●●●"),
             ("wake", "●●●●●●●●●"),
             ("alarms", "●●●●◐●◐●●"),
             ("before", "●●●●◐●◐●●"),
@@ -3788,6 +3817,7 @@ mod tests {
             let narrowed = a.decide(&Event::own(kind).for_area(Some(Area::LEISURE)), &evening_computer).step == Step::Device;
             assert!(!narrowed || kind.follows_devices(), "{kind:?}");
         }
+        assert!(!Kind::Dependant.follows_devices() && Kind::Dependant.pierces());
         assert!(!Kind::Doses.follows_devices() && !Kind::Codes.follows_devices() && !Kind::Wake.follows_devices() && !Kind::Needs.follows_devices() && !Kind::Move.follows_devices() && !Kind::Before.follows_devices());
         // A site: a chat for leisure on the work computer in the evening waits; on a computer for
         // leisure, it comes. A call in it rings on both, as a phone's does (review of phase 2, M7);
@@ -4859,7 +4889,9 @@ mod tests {
         assert_eq!(v0_0_12::read("told"), None);
         // A security alert and a purchase by mail came on 17 December 2026: 0.0.12 reads neither.
         assert_eq!((v0_0_12::read("security-alerts"), v0_0_12::read("purchases")), (None, None));
-        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1 + 1 + 2, "three rows more, What your rules tell you and the two of mail's kinds, the working day before's taken away");
+        // What someone depends on came on 30 December 2026.
+        assert_eq!(v0_0_12::read("dependant"), None);
+        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1 + 1 + 2 + 1, "three rows more, What your rules tell you, the two of mail's kinds and what someone depends on, the working day before's taken away");
         let dir = std::env::temp_dir().join(format!("sioul-attention-older-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

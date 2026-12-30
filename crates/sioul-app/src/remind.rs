@@ -35,6 +35,7 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
         // The phone's card says the dates, waits, payments and papers due (homecard.rs).
         crate::homecard::reminders_seen(&hours_kept, &all);
         let holds = crate::hours::with_layers(&hours_kept, holds);
+        settle_needed(&all, now.timestamp().as_second());
         // Android tells through its own notifications and alarm clock
         // (eventalarms.rs), whatever the device is: the system's way.
         let android = cfg!(target_os = "android");
@@ -87,6 +88,21 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
             crate::eventalarms::schedule_from(&hours_kept, &events, &holds, &now);
         }
     });
+}
+
+/// The tasks someone depends on whose notice may show (told by this run).
+static NEEDED: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// The notice of what someone depends on, taken away once nothing of it is
+/// left to say (everything ticked, the task done, here or on another device).
+fn settle_needed(all: &[reminders::Reminder], now: i64) {
+    let mut shown = NEEDED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let running: std::collections::BTreeSet<&str> = all.iter().filter(|r| r.kind == Kind::Dependant && r.at <= now && now < r.until).map(|r| r.target.as_str()).collect();
+    for about in shown.iter().filter(|about| !running.contains(about.as_str())) {
+        crate::tell::settle(about);
+        crate::eventalarms::withdraw(about);
+    }
+    *shown = running.into_iter().map(str::to_string).collect();
 }
 
 /// A reminder due now, told (`Reminder::notice`, docs/notifications.md):

@@ -72,8 +72,9 @@ use serde::Serialize;
 /// cancelled and comes back with it. Phase 29 (`PREPARED`): what prepares an
 /// appointment is marked not negotiable when it is tied, and no longer when
 /// it is untied. Phase 30 (`JOURNEY_TIMES`): the length of a journey planned is
-/// kept for the two places it joins.
-pub const PHASE: u8 = JOURNEY_TIMES;
+/// kept for the two places it joins. Phase 31 (`HANDOVERS`): a turn that
+/// passes from one holder to another calls its bag (`task/hand-over`).
+pub const PHASE: u8 = HANDOVERS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1091,6 +1092,21 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::eachtime::run_call_template),
             back: Some(super::eachtime::back_called),
             records: &["called", "boxed"],
+        },
+        // The things to take at a handover: the bag called for a turn another holder's turn comes before
+        // (the custody design's §5; the form « Roulement » makes the rule).
+        ActionDecl {
+            id: "hand-over",
+            group: "make",
+            params: &[param("template", Value::Text, true), param("rotation", Value::Text, true)],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task", "rules-refused-no-rotation"],
+            phase: HANDOVERS,
+            run: Some(super::eachtime::run_hand_over),
+            back: Some(super::eachtime::back_called),
+            records: &["handed"],
         },
         // « Seulement quand c'est ouvert » ticked, the task now following a card with hours (preset H.5, places §7).
         ActionDecl {
@@ -2381,6 +2397,14 @@ pub const PREPARED: u8 = 29;
 /// change if the branches land in another order.
 pub const JOURNEY_TIMES: u8 = 30;
 
+/// Phase 31 (30 December 2026, the custody planner's phase 3): when a turn of
+/// a rotation comes, a week ahead (`event/time-comes`), and the turn before it
+/// is another holder's, its bag is called as a task tied to it
+/// (`task/hand-over`): marked as something someone depends on, given to the
+/// holder who releases, between their turn's end and the next one's start. A
+/// Sioul of phase 30 keeps such a rule and never runs it.
+pub const HANDOVERS: u8 = 31;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -3461,6 +3485,7 @@ mod tests {
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
                 ("task", "call-template"),
+                ("task", "hand-over"),
                 ("task", "follow-hours"),
                 ("task", "renew-place-text"),
                 ("task", "write-bring-list"),

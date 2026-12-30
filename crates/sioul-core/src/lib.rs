@@ -246,6 +246,8 @@ pub mod availability;
 pub mod background;
 pub mod attention;
 pub mod behaviours;
+/// The usual bag of a rotation: the things that go along at every handover.
+pub mod bag;
 pub mod bank;
 pub mod bins;
 pub mod brands;

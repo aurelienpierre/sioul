@@ -97,7 +97,7 @@ fn channels(reach: Reach) -> Vec<Channel> {
 /// apps and the alarm at waking on a phone; the time running, always there, left unsaid.
 fn kinds(phone: bool) -> Vec<Kind> {
     use Kind::*;
-    let mut out = vec![Codes, SecurityAlerts, Purchases, Doses];
+    let mut out = vec![Codes, SecurityAlerts, Purchases, Doses, Dependant];
     if phone {
         out.push(Wake);
     }
@@ -1159,7 +1159,7 @@ fn now_sentences(hours: &crate::hours::Hours, attention: &Attention, now: &Now, 
     // Of Sioul's own, what matters most: codes, doses, reminders; on a
     // computer, what is to know shown alone while a pause or a do-not-disturb holds.
     let held_here = !reach.phone && (mode.paused() || now.dnd || now.times.iter().any(|c| silenced(&load_config(), *c)));
-    for kind in [Kind::Codes, Kind::Doses, Kind::Alarms, Kind::Before, Kind::Dates] {
+    for kind in [Kind::Codes, Kind::Doses, Kind::Dependant, Kind::Alarms, Kind::Before, Kind::Dates] {
         match known_only(attention.level(Row::Own(kind), now), kind, held_here) {
             Level::Quiet => add(2, Subject::Own(kind)),
             Level::Now | Level::Event => add(0, Subject::Own(kind)),

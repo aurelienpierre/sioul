@@ -5839,6 +5839,14 @@ share-format-older = One of your devices runs an older Sioul, which does not rea
 ## Reminders before dates
 reminder-asked = Asked for { $date }
 reminder-wait = The wait after “{ $before }” is over.
+reminder-dependant-evening = For tomorrow at { $time }.
+reminder-dependant-tomorrow = For tomorrow.
+reminder-dependant-morning = For today at { $time }.
+reminder-dependant-today = For today.
+reminder-dependant-soon = { $time }, { $in }.
+reminder-dependant-from = From { $time }.
+reminder-dependant-now = It is time.
+reminder-dependant-things = Not ticked: { $things }.
 reminder-waits-over = { $n ->
         [one] A wait is over
        *[other] { $n } waits are over
@@ -5930,6 +5938,8 @@ set-reminders-contract-notice = A contract's last day of notice
 set-reminders-contract-notice-help = Two weeks before the last day to give notice on a contract that renews each year.
 set-reminders-invoice-due = An unpaid invoice's due day
 set-reminders-invoice-due-help = On the due day of an invoice you issued that is not paid yet, when work starts.
+set-reminders-dependant = What someone depends on
+set-reminders-dependant-help = A task with “Someone depends on it”: the evening before, that morning, half an hour before and at its time, while something on its list is not ticked. The mark on the task turns it on.
 set-reminders-closed = With Sioul's window closed
 set-reminders-closed-help = Your session starts a small watcher (“sioul remind --watch”) that tells reminders when the window is closed; nothing else runs. Each reminder still comes once.
 paper-reminder = { $title }: valid until { $date }
@@ -6081,6 +6091,10 @@ task-firm-eased = To make room, the plan moved some of today's other steps to la
 task-non-negotiable = Not negotiable
 task-non-negotiable-help = Kept on its date asked and before its hour, whatever the day holds and however you feel; its steps come in their order. The rest of that day gets lighter.
 task-non-negotiable-no-date = Give it a date asked, with an hour if it must be done by one: without a date, nothing holds it.
+task-dependant = Someone depends on it
+task-dependant-help = For someone in your care: a child, a parent, an animal. Its reminders come at every time of the day, name what is not ticked, and stop once everything is.
+task-dependant-no-date = Give it a date asked, with an hour: without a date, nothing reminds you of it.
+loss-dependant = that someone depends on it
 loss-non-negotiable = that it is not negotiable
 task-rest-offer = After something heavy, something that gives back:
 task-mode-day = The day
@@ -9001,6 +9015,8 @@ attention-row-purchases = A purchase or a payment by mail
 attention-row-purchases-help = An order, a bill, a payment made or received, a refund, from a sender Sioul proved, even sent like a newsletter. Its row decides, whoever sends it; a blocked sender, never.
 attention-row-doses = Doses
 attention-row-doses-help = A dose's reminder at its time, and the question on doses due while Sioul was closed. Held in sleep or a pause, it comes when you wake or come back.
+attention-row-dependant = A dependant's needs
+attention-row-dependant-help = The reminders of a task marked “Someone depends on it”, while something on its list is not ticked. In a pause, the first ones wait for your return and the last ones come.
 attention-row-wake = The alarm at waking
 attention-row-wake-help = The alarm at waking set in Settings ▸ Hours, on Android.
 attention-row-alarms = An event's alarms
@@ -9031,6 +9047,7 @@ attention-row-app-at-once = Apps set to At once
 attention-row-app-at-once-help = The apps and browser sites you set to At once.
 attention-lock-blocked = Fixed: the blocked never reach you, on any channel, even on your Always through list.
 attention-lock-doses = Fixed: a dose comes at its time, you set it, and it is never dropped. Only sleep and a pause may hold it, until you wake or come back.
+attention-lock-dependant = Fixed: after its time it is too late. Only sleep and a pause may hold it; in a pause its last step comes all the same.
 attention-lock-codes = Fixed: you just asked for it, and it lasts minutes. Holding it would only break the sign-in or the payment you started, so it comes at once at every hour, by mail or by text, on your phone and on your computers.
 attention-lock-alarms = Fixed: an alarm you set. The pause and do-not-disturb both promise that alarms still come.
 attention-lock-wake = Fixed: an alarm you set rings, whatever the time.
@@ -9648,6 +9665,7 @@ attention-from = { $channels } from { $who }
 attention-what-reminders = your reminders
 attention-what-codes = the codes and links you ask for
 attention-what-doses = your doses
+attention-what-dependant = a dependant's needs
 attention-what-wake = the alarm at waking
 attention-what-alarms = your events' alarms
 attention-what-before = Sioul's reminders before your events
@@ -12376,6 +12394,7 @@ rules-action-task-unmark-firm = take off the mark « Not negotiable » a rule se
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-call-template = call a template for that time
+rules-action-task-hand-over = prepare the things to take at a handover
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -12410,6 +12429,7 @@ rules-param-from-time = From what time
 rules-param-by-days = By so many days away
 rules-param-by-time = By what time
 rules-param-waits-for = Waits for the turn of
+rules-param-rotation = The rotation
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
@@ -13207,6 +13227,7 @@ rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link 
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-call-template = call the template { $template } as a task of its own for that time
 rule-do-task-call-template-plain = call a template as a task of its own for that time
+rule-do-task-hand-over = prepare the things to take, when the turn before was another holder's
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -13369,6 +13390,7 @@ rules-refused-no-site = No site of yours is announced by its sender.
 rules-refused-no-code = No code came from its sender in the twenty minutes before.
 rules-refused-no-sent = The message it reports is not here.
 rules-refused-no-task = No open task was waiting for this message.
+rules-refused-no-rotation = That rotation is no longer in the settings.
 rules-model-payment-refused = A payment refused
 rules-model-payment-refused-prefix = Payment refused:
 rule-act-site = { $wrote ->
@@ -14512,6 +14534,10 @@ rule-act-skipped = { $wrote ->
        *[yes] This turn of { $Subject } skipped: { $Result } skips its own too.
     }
 rule-act-called = { $wrote ->
+        [no] { $Result } was there already.
+       *[yes] { $Result } made for { $Subject }.
+    }
+rule-act-handed = { $wrote ->
         [no] { $Result } was there already.
        *[yes] { $Result } made for { $Subject }.
     }
@@ -16304,6 +16330,14 @@ rotation-preset-two-two-three = 2-2-3
 rotation-start-day = From Monday
 rotation-through-school = Handovers through school
 rotation-lay = Lay the turns
+rotation-bag = Prepare the things to take at each handover
+rotation-bag-help = A task a week ahead, in the plan of whoever hands over. What is not ticked reminds until it is.
+rotation-bag-items = The usual things, one per line
+rotation-bag-list = In this task list
+rotation-bag-empty = Write at least one thing to take, or turn the bag off.
+handover-bag = The usual bag
+handover-task = { $about }: the things to take to { $holder }
+handover-task-plain = The things to take to { $holder }
 rotation-holder-name = Name
 rotation-holder-address = Address
 

@@ -645,6 +645,69 @@ fn common(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
     out
 }
 
+/// A run of lines changed on both sides, when it holds nothing but items,
+/// their details and blank lines (30 December 2026, the owner's answer on a
+/// handover's list): every item added on either side is kept, one either side
+/// took out stays out, and an item's own lines change as a box alone does,
+/// its box the stronger of the two where both changed it. None when either
+/// side has other words there: the newer then wins, as for any words.
+fn merge_items(base: &[String], mine: &[String], theirs: &[String]) -> Option<Vec<String>> {
+    // Each item by its words, with its mark, its line and the lines under it.
+    type Entry = (String, Mark, Vec<String>);
+    let read = |lines: &[String]| -> Option<Vec<Entry>> {
+        let mut out: Vec<Entry> = Vec::new();
+        for line in lines {
+            let plain = line.strip_suffix('\r').unwrap_or(line);
+            if let Some((_, mark, words)) = boxed(plain) {
+                let words = crate::words::folded(words);
+                if out.iter().any(|(w, _, _)| *w == words) {
+                    return None;
+                }
+                out.push((words, mark, vec![line.clone()]));
+            } else if plain.trim().is_empty() {
+                continue;
+            } else if plain.starts_with([' ', '\t']) {
+                out.last_mut()?.2.push(line.clone());
+            } else {
+                return None;
+            }
+        }
+        Some(out)
+    };
+    let (old, ours, others) = (read(base)?, read(mine)?, read(theirs)?);
+    let named = |list: &[Entry], words: &str| list.iter().find(|(w, _, _)| w == words).cloned();
+    // One item reworded both ways is one thing said twice: the newer's words, as before.
+    let gone = old.iter().any(|(w, _, _)| named(&ours, w).is_none() && named(&others, w).is_none());
+    let added = |list: &[Entry]| list.iter().any(|(w, _, _)| named(&old, w).is_none());
+    if gone && added(&ours) && added(&others) {
+        return None;
+    }
+    let mut out: Vec<Entry> = Vec::new();
+    for (words, mark, lines) in &others {
+        match (named(&ours, words), named(&old, words)) {
+            // Taken out here, or added there.
+            (None, Some(_)) => {}
+            (None, None) => out.push((words.clone(), *mark, lines.clone())),
+            (Some((_, my_mark, my_lines)), was) => {
+                let same = was.as_ref().is_some_and(|(_, _, l)| l == lines);
+                let untouched = was.as_ref().is_some_and(|(_, _, l)| *l == my_lines);
+                let mine_wins = !untouched && (same || my_mark > *mark);
+                out.push((words.clone(), *mark, if mine_wins { my_lines } else { lines.clone() }));
+            }
+        }
+    }
+    // Yours alone, each after the item it followed here.
+    for (at, (words, mark, lines)) in ours.iter().enumerate() {
+        if named(&others, words).is_some() || named(&old, words).is_some() {
+            continue;
+        }
+        let after = ours[..at].iter().rev().find_map(|(w, _, _)| out.iter().position(|(o, _, _)| o == w)).map_or(0, |p| p + 1);
+        let after = if at > 0 && after == 0 { out.len() } else { after };
+        out.insert(after, (words.clone(), *mark, lines.clone()));
+    }
+    Some(out.into_iter().flat_map(|(_, _, lines)| lines).collect())
+}
+
 /// Notes changed on two sides since `base`, the version both last agreed on,
 /// merged line by line (16 December 2026: a merge without a base kept "the
 /// stronger mark" of each item, so a box unticked on one device came back
@@ -652,7 +715,8 @@ fn common(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
 /// box's mark as for a run of lines, a change on one side wins over no
 /// change, the same change on both is taken once, and where both changed
 /// the same thing otherwise, the newer side wins (`mine_newer`), the other's
-/// said lost. Lines added on either side are kept.
+/// said lost; but items alone are merged one by one (`merge_items`). Lines
+/// added on either side are kept.
 pub fn merge_notes(base: &str, mine: &str, theirs: &str, mine_newer: bool) -> (String, Lost) {
     let split = |notes: &str| -> (Vec<String>, Vec<String>) { (notes.split('\n').map(str::to_string).collect(), unmarked(notes).split('\n').map(str::to_string).collect()) };
     let ((b, kb), (m, km), (t, kt)) = (split(base), split(mine), split(theirs));
@@ -681,6 +745,8 @@ pub fn merge_notes(base: &str, mine: &str, theirs: &str, mine_newer: bool) -> (S
             out.extend_from_slice(lm);
         } else if lm == lt {
             out.extend_from_slice(lm);
+        } else if let Some(items) = merge_items(lb, lm, lt) {
+            out.extend(items);
         } else {
             lost = true;
             out.extend_from_slice(if mine_newer { lm } else { lt });
@@ -724,6 +790,12 @@ pub fn merge_calendar_from(base: Option<&str>, mine: &str, theirs: &str) -> Opti
 /// merge either (a repeat, a meeting, the same whole lines changed on both
 /// sides): then one version is set aside, as before.
 pub fn merge_calendar_at(base: Option<&str>, mine: &str, theirs: &str, now: &str) -> Option<(String, Lost)> {
+    // The alarms Sioul writes for another holder's program follow the list: left out, and made again.
+    let bare = (base.map(crate::tasks::unalarmed), crate::tasks::unalarmed(mine), crate::tasks::unalarmed(theirs));
+    if matches!(bare.1, std::borrow::Cow::Owned(_)) || matches!(bare.2, std::borrow::Cow::Owned(_)) {
+        let (merged, lost) = merge_calendar_at(bare.0.as_deref(), &bare.1, &bare.2, now)?;
+        return Some((crate::tasks::needed_alarms(merged, &crate::zone::current()), lost));
+    }
     let Some(base) = base else { return merge_calendar(mine, theirs).map(|merged| (merged, Lost::Nothing)) };
     let (old, ours, others) = (crate::lines::unfold(base), crate::lines::unfold(mine), crate::lines::unfold(theirs));
     if shaped(&ours, false) != shaped(&others, false) {
@@ -1013,6 +1085,25 @@ mod tests {
         assert!(merged.contains("SUMMARY:Doctor") && notes(&merged) == "Bring:\n- [ ] Passport\n- [x] Tickets\n- [ ] Charger", "{merged}");
         // Changed on both sides: no merge, as before.
         assert!(merge_calendar_from(Some(old.as_str()), &here.replace("SUMMARY:Going to the doctor", "SUMMARY:GP"), &there.replace("SUMMARY:Going to the doctor", "SUMMARY:Doctor")).is_none());
+    }
+
+    /// Two holders fill one list (the owner's answer of 22 December 2026): each one's added item
+    /// kept, wherever both wrote; a box ticked wins; an item one side took out stays out.
+    #[test]
+    fn two_people_s_items_are_all_kept_and_one_taken_out_stays_out() {
+        let base = "The usual bag:\n- [ ] Kits\n- [ ] Boots\n- [ ] Flute";
+        let mine = "The usual bag:\n- [ ] Kits\n- [ ] Flute\n- [ ] Ski clothes\n  In the blue suitcase";
+        let theirs = "The usual bag:\n- [ ] Kits\n- [x] Boots\n- [x] Flute\n- [ ] Helmet";
+        for newer in [true, false] {
+            let (merged, lost) = merge_notes(base, mine, theirs, newer);
+            let seen: Vec<(String, Mark)> = items(&merged).into_iter().map(|i| (i.text, i.mark)).collect();
+            let has = |words: &str, mark: Mark| seen.contains(&(words.to_string(), mark));
+            assert!(has("Kits", Mark::Open) && has("Flute", Mark::Done) && has("Ski clothes", Mark::Open) && has("Helmet", Mark::Open), "{merged}");
+            assert_eq!((seen.len(), lost), (4, Lost::Nothing), "{merged}");
+            assert!(merged.contains("- [ ] Ski clothes\n  In the blue suitcase"), "{merged}");
+        }
+        // Words changed on both sides are as before: the newer's, the other's said lost.
+        assert_eq!(merge_notes("One", "Two", "Three", true), ("Two".into(), Lost::Theirs));
     }
 
     #[test]

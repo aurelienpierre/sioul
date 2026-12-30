@@ -79,6 +79,8 @@ pub const PRESETS: &[Preset] = &[
     preset("paper-renewal", "paper", Lead::None, 0, Some("presets.paper-renewal-told")),
     preset("contract-notice", "contract", Lead::None, 0, Some("presets.contract-notice-told")),
     preset("invoice-due", "invoice", Lead::None, 0, Some("presets.invoice-due-told")),
+    // On by the mark on its task (« Quelqu'un en dépend »), its row of what reaches you says when it waits.
+    Preset { how: How::Stay, fixed: true, elsewhere: "attention", ..preset("dependant", "task", Lead::None, 0, None) },
     // Told by its own module with « Close the work day »; its switch is its row of what reaches you.
     Preset { elsewhere: "attention", ..preset("work-hours-over", "day", Lead::None, 0, None) },
     // Kept by their own modules and read in place (`remindkept`): a threshold told by the books (to do,

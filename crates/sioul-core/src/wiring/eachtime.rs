@@ -243,10 +243,118 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
     Ok(vec![Doing { act, files: vec![FileChange { path, before: None, after: Some(made) }], ties: vec![Edge { from: result.clone(), to: object, how: engine::MADE.into() }], named: vec![(result, edit.title)], ..Doing::default() }])
 }
 
+/// A handover, read from a rotation's turns: the turn that comes, the one
+/// before it, and who holds each.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Handover {
+    /// The end of the turn before: the things are ready.
+    release: i64,
+    /// Who releases, who takes, among the rotation's holders.
+    from: crate::rotation::Holder,
+    to: crate::rotation::Holder,
+}
+
+/// The handover the turn `uid` opens, when the last turn that ends by its
+/// start is another holder's; none when the same holder goes on, when nobody's
+/// turn came before, or when a turn names no holder of the rotation.
+fn handover_of(rotation: &crate::rotation::Rotation, turns: &[crate::rotation::ReadTurn], uid: &str) -> Option<Handover> {
+    let next = turns.iter().find(|t| t.uid == uid)?;
+    let before = turns.iter().filter(|t| t.uid != uid && t.end <= next.start).max_by_key(|t| (t.end, t.start))?;
+    // By their holder's line, else by the name their title ends with (a program dropped the line).
+    let holder = |t: &crate::rotation::ReadTurn| {
+        rotation.holders.iter().find(|h| if t.holder.trim().is_empty() { crate::words::folded(&t.summary).ends_with(&format!(" {}", crate::words::folded(h.name.trim()))) } else { h.address.trim().eq_ignore_ascii_case(t.holder.trim()) }).cloned()
+    };
+    let (from, to) = (holder(before)?, holder(next)?);
+    (from != to).then_some(Handover { release: before.end, from, to })
+}
+
+/// The window of a handover's task: from the release, at its own hour that
+/// many days before, by the turn's start; the start alone when one turn
+/// follows the other at once.
+fn handover_window(release: i64, take: i64, zone: &TimeZone) -> Window {
+    let local = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()));
+    let from = local(release).zip(local(take)).filter(|_| release < take).and_then(|(r, t)| {
+        let days = r.date().until(t.date()).ok()?.get_days();
+        let minute = u16::try_from(i32::from(r.hour()) * 60 + i32::from(r.minute())).ok()?;
+        (0..=366).contains(&days).then_some(WindowEdge::Day { days: -days, minute })
+    });
+    Window { from, by: Some(WindowEdge::Start) }
+}
+
+/// The bag of a handover (`task/hand-over`; docs/client.md, "Rotations"): for
+/// a turn that comes after another holder's, the template « Le sac habituel »
+/// called as a task of its own, tied to that turn and done before it, between
+/// the two turns (the things travel while the child is at school: the owner's
+/// word of 28 December 2026). It is marked as what someone depends on
+/// (`tasks::DEPENDANT_CONCEPT`), so that what is not ticked presses, and given
+/// to the holder who releases: another's stays out of your plan. The same
+/// holder going on, nothing is made nor recorded: looked at again, since a
+/// turn may still change hands within the week.
+pub fn run_hand_over(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-param")?.clone();
+    let words = param(c, "template").ok_or("rules-problem-param")?;
+    let id = param(c, "rotation").ok_or("rules-problem-param")?;
+    let rotation = e.config.rotations.iter().find(|r| r.id == id.trim()).ok_or("rules-refused-no-rotation")?;
+    let zone = e.zone.clone();
+    let folder = std::path::Path::new(&item.source).parent().ok_or("rules-problem-param")?;
+    let calendar = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().find(|l| l.dir == folder).ok_or("rules-problem-param")?;
+    let turns: Vec<crate::rotation::ReadTurn> = crate::rotation::turns_in(rotation, &calendar, &zone).into_iter().map(|(_, t)| t).filter(|t| crate::rotation::arrangement_s(rotation, t)).collect();
+    let uid = links::id_of(&item.address);
+    let Some(handover) = handover_of(rotation, &turns, &uid) else { return Ok(Vec::new()) };
+    let take = turns.iter().find(|t| t.uid == uid).map(|t| (t.start, t.end)).ok_or("rules-problem-param")?;
+    let all = every_task(e);
+    let template = template_named(&all, &words).ok_or("rules-refused-no-task")?.clone();
+    let (list, _) = task_here(e, &template.uid).ok_or("rules-refused-no-task")?;
+    if list.read_only {
+        return Err("rules-refused-read-only");
+    }
+    let made_uid = turn_uid(&template.uid, &time_key(&Time { uid: uid.clone(), rid: String::new(), start: take.0, end: take.1, title: String::new() }));
+    let result = links::task_uri(&made_uid);
+    let base = Act { act: "handed".into(), result: result.clone(), list: format!("{}/{}", list.account, list.id), ..c.base.clone() };
+    if task_here(e, &made_uid).is_some() || (e.known)(&made_uid) {
+        return Ok(vec![Doing { act: Act { wrote: false, ..base }, ..Doing::default() }]);
+    }
+    let mine = e.own.iter().any(|a| !handover.from.address.trim().is_empty() && a.eq_ignore_ascii_case(handover.from.address.trim()));
+    let mut edit = TaskEdit::of(&template);
+    let mut args = crate::i18n::args();
+    args.set("about", rotation.about.trim().to_string());
+    args.set("bag", template.title.clone());
+    args.set("holder", handover.to.name.trim().to_string());
+    edit.title = c.tr.text(if rotation.about.trim().is_empty() { "handover-task-plain" } else { "handover-task" }, Some(&args));
+    edit.rhythm = Rhythm::default();
+    edit.repeat = String::new();
+    edit.every = 0;
+    edit.start = String::new();
+    edit.due = String::new();
+    edit.at = String::new();
+    edit.status = Status::NeedsAction;
+    edit.dependant = true;
+    edit.notes = crate::checklist::reopened(&template.notes);
+    let given = crate::tasks::Assignee { name: handover.from.name.trim().to_string(), address: handover.from.address.trim().to_lowercase(), contact: String::new() };
+    edit.assigned_to = if given.address.is_empty() { Vec::new() } else { vec![given] };
+    // Where the bag goes is said on the template for the person's own way there; another's is theirs.
+    if !mine {
+        edit.place = None;
+        edit.location = String::new();
+    }
+    let stamp = e.stamp(Some(take.0 - COMING));
+    let made = crate::tasks::new_task(&edit, &made_uid, &zone, &stamp)
+        .and_then(|t| crate::tasks::add_lines(&t, &[format!("{}:{}", crate::tasks::TEMPLATE, template.uid), format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id))], &stamp))
+        .and_then(|t| crate::pairs::turn_tied(&t, &uid, "", take.0, take.1, handover_window(handover.release, take.0, &zone), false, &stamp))
+        .map(|t| crate::tasks::needed_alarms(t, &zone))
+        .map_err(|_| "rules-refused-write")?;
+    let path = list.dir.join(format!("{made_uid}.ics"));
+    if c.mode != Mode::Preview {
+        crate::vdir::write_item(&path, &made).map_err(|_| "rules-refused-write")?;
+    }
+    let act = Act { wrote: true, digest: digest(made.as_bytes()), ..base };
+    Ok(vec![Doing { act, files: vec![FileChange { path, before: None, after: Some(made) }], ties: vec![Edge { from: result.clone(), to: links::event_uri(&uid), how: engine::MADE.into() }], named: vec![(result, edit.title)], ..Doing::default() }])
+}
+
 /// Undo of « Avant chaque fois »: a turn it made taken out while it is as
 /// made (`dispatch::back_made_task`); a box it added stays.
 pub fn back_called(act: &Act, u: &Undoing) -> Result<bool, String> {
-    if act.act == "called" { crate::wiring::dispatch::back_made_task(act, u) } else { Ok(true) }
+    if matches!(act.act.as_str(), "called" | "handed") { crate::wiring::dispatch::back_made_task(act, u) } else { Ok(true) }
 }
 
 #[cfg(test)]
