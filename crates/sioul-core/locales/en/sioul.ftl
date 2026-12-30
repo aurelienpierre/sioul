@@ -16841,7 +16841,7 @@ rule-act-pay-left = { $Subject }: the line of the time before stays, for the ban
 
 # « In writing » (docs/written-kit.md): the sheet that says how to communicate with the person, and their ready sentences, kept as notes.
 written-title = In writing
-written-help = A note that says how to communicate with you, and a folder of short notes, your ready sentences. The sheet joins a mail or a letter as a page; a sentence goes into a mail, a letter or a text in one press, from “Sentence ▾”. Both are ordinary notes: change them as you like, and add a sentence by adding a note.
+written-help = Two things kept in your notes: a sheet that says how to communicate with you, joined to a mail or a letter as a page, and your ready sentences, put in with “Sentence ▾”.
 written-sheet = How to communicate with me
 written-phrases = Ready sentences
 written-phrases-count = { $count ->

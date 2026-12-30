@@ -17332,7 +17332,7 @@ rule-act-pay-left = { $Subject } : la ligne de la fois d’avant reste, pour c
 
 # « Par écrit » (docs/written-kit.md) : la fiche qui dit comment communiquer avec la personne, et ses formules, gardées comme des notes.
 written-title = Par écrit
-written-help = Une note qui dit comment communiquer avec vous, et un dossier de petites notes, vos formules. La fiche se joint à un courriel ou à une lettre, en une page ; une formule s’insère dans un courriel, une lettre ou un SMS en une fois, par « Formule ▾ ». Ce sont des notes ordinaires : changez-les comme vous voulez, et ajoutez une formule en ajoutant une note.
+written-help = Deux choses gardées dans vos notes : une fiche qui dit comment communiquer avec vous, jointe à un courriel ou à une lettre en une page, et vos formules, mises par « Formule ▾ ».
 written-sheet = Ma fiche
 written-phrases = Mes formules
 written-phrases-count = { $count ->
