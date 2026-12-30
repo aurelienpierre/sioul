@@ -3265,7 +3265,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 // does: notes and papers « not-read » here mean Android's access to all files is
                 // not given, the only exchange that writes them being the window's (16 December
                 // 2026: 474 waited at every background exchange, the window's never said).
-                if cfg!(target_os = "android") && outcome.pending > 0 {
+                if cfg!(target_os = "android") && outcome.quiet {
+                    eprintln!("sioul: sharing: the window's exchange: nothing new, nothing read");
+                } else if cfg!(target_os = "android") && outcome.pending > 0 {
                     eprintln!("sioul: sharing: the window's exchange: {} sent, {} received, {} waiting{}", outcome.sent, outcome.received, outcome.pending, waits);
                 }
                 no_blob = outcome.waits.contains_key("no-blob");
