@@ -33,6 +33,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Every card's details** are laid out alike: its type with its icon, one height for the fields.
 - **AI agents on a profile from before 15 December 2026**: the Porch says once what they still reach, and opens their settings ([An AI agent](ai-agent.md)).
 - **What AI agents read** weighs less: the essential of a task, an event or a paper first, and its other details by group, when the agent asks for them ([An AI agent](ai-agent.md)).
+- **What AI agents reach** is wider: how a day went, in your words; what each device shares; a refresh; and what you open to them, which they can say by the name of its row ([An AI agent](ai-agent.md)).
+- **From the terminal**, `sioul refresh` and `sioul extensions` ask Sioul's open window to refresh everything, or one extension.
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
 - **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.

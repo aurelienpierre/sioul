@@ -46,7 +46,9 @@ impl Journal {
         // What agents asked of mail meanwhile: done now, each with its Undo.
         let _ = agentmail::trim(now);
         let mail_seen = agentmail::seen_path();
-        let asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        let mut asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        // A refresh asked of no window: this start asks everything again already.
+        asked.retain(|a| !matches!(a.ask, agentmail::Ask::Refresh { .. }));
         let (_, mail_offset) = agentmail::since(u64::MAX);
         let _ = agentwrites::mark_seen(&mail_seen, asked.last().map_or(now, |a| a.at.max(now)));
         let count = unseen.len() + asked.len();

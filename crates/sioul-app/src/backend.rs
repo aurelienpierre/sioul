@@ -6094,6 +6094,14 @@ struct Views {
     shown: BTreeMap<String, ImapOrigin>,
 }
 
+/// « Refresh everything » asked outside the window (an agent, the command
+/// line; `agentmail::Ask::Refresh`), as its button does it.
+pub(crate) fn refresh_everything(qt: &QtThread) {
+    if !offline() {
+        let _ = qt.queue(|sioul| sioul.sync_now());
+    }
+}
+
 /// Whether Sioul stays off the network: `SIOUL_DEMO` set, for a demo profile
 /// and its pictures. Nothing is fetched or sent by itself; what is kept on
 /// this computer is shown.

@@ -970,8 +970,8 @@ const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
 const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
 const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
-/// The list of what needs fixing, then what an agent may do, the last of all: read only.
-const PROBLEMS: &[&str] = &["issues", "access"];
+/// The list of what needs fixing, then what an agent may do: read only; then refreshing, the last of all.
+const PROBLEMS: &[&str] = &["issues", "access", "refresh"];
 const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
@@ -993,8 +993,8 @@ fn the_tools_listed() {
         }
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours" | "find_places" | "change_folder"))), "{name}");
-        let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name);
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours" | "find_places" | "change_folder" | "refresh"))), "{name}");
+        let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name) || name == "refresh";
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
         if writes {
@@ -3232,6 +3232,8 @@ fn health_never_reaches_an_agent() {
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
         ("access", json!({}), Answers),
+        ("refresh", json!({ "action": "list" }), Answers),
+        ("refresh", json!({ "action": "extension", "extension": "no such one" }), Refused),
         ("access", json!({ "tool": "no_such_tool" }), Refused),
         ("issues", json!({}), Answers),
         ("issues", json!({ "state": "all", "part": "mail", "since": last_week.to_string() }), Answers),
@@ -8396,6 +8398,7 @@ mod life;
 mod groups;
 // The problems to fix, as an agent reads them (docs/issues.md).
 mod issues;
+mod refresh;
 
 /// list_tasks' `assigned` (decided on 15 December 2026): the person's own by
 /// default, every task for "anyone", a person's for their address; the

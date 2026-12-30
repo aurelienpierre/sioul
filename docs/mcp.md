@@ -88,13 +88,13 @@ A model reads the whole list of tools at each connection, and every answer stays
   - A type of one group (a note, a tie, a routine, a reserve, a bank account, the timer) is read whole.
 - **The cut is made once**, on what the tool answers (`groups::cut`, called by `tools::call`), after every consent and mask. No tool decides alone what it leaves out, and a group never gives what a switch keeps back.
 - **Writing does not change.** `fields` stays flat: a group's name is no part of a field's, so a field moved to another group breaks no call.
-- **What a tool says of `fields`.** Described in full up to 2,500 characters of its schema (`fields::IN_FULL`); longer, it names its groups and their fields, and `field_groups` describes them.
+- **What a tool says of `fields`.** Described in full up to 2,000 characters of its schema (`fields::IN_FULL`); longer, it names its groups and their fields, and `field_groups` describes them.
 - **`field_groups`** says a type's groups with their fields' names, or, for the groups asked, each field's shape and whole words. It reads Sioul's own tables, never the person's data, so it is open whatever the switches say.
 - **A wrong name is told the right one**, nothing written: a group's name given as a field is answered with its fields; a name no field has, with the three nearest and the groups; a value of the wrong shape, with what the field takes.
 
 The rules, held by the tests of `fields/groups.rs`: each field is in one group of its type, and one only, so a field added to a form fails them until it is placed; a group holds thirteen fields at most; none has the name of a field of its type; the same word means the same thing in every type. The tables below give each field's group, and `the_developers_note_gives_each_field_its_group` checks them.
 
-**How heavy the tools may be** (`tests/groups.rs`): the whole list 275,000 characters at most, one tool 6,000, one `fields` argument 2,500. A failure names the longest tools and the heaviest arguments: a field's words go to its table, where `field_groups` reads them, not to its tool.
+**How heavy the tools may be** (`tests/groups.rs`): the whole list 275,000 characters at most, one tool 6,000, one `fields` argument 2,000. A failure names the longest tools and the heaviest arguments: a field's words go to its table, where `field_groups` reads them, not to its tool.
 
 #### A task's fields
 
@@ -1050,6 +1050,10 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `weather` | The weather and the air quality at the place chosen for Sioul's weather, as the window last fetched them, every field: the place and its coordinates, `air_quality` (whether the air is asked for), the forecast's hours and days, the air hour by hour (the European Air Quality Index, its band, each pollutant's concentration and own index, the one that sets it, the desert dust, six pollens), and the window's view with its words, the line for effort outdoors among them ([weather.md](weather.md)). Nothing is fetched here. No project's switch keeps it: the weather is no one's thing, as the moment now is not. |
 | `issues` | What does not work and needs fixing, on this computer and on the other devices, one entry per cause ("Problems", below): the list Settings ▸ Problems and `sioul issues` show ([issues.md](issues.md)). |
 | `access` | What an agent may do here ("What an agent may do", below). |
+| `refresh` | The extensions on this computer, and a refresh asked of the window ("Refreshing", below). |
+
+### Refreshing {#refreshing}
+`refresh`, behind the settings' row. `list` (read only) gives the extensions on this computer, each `{id, name, version, enabled, signs_in, signed_in, brings, last_run, last_brought, problem, detail, waiting}` (`waiting`: the version that asks for the person's yes), never a sign-in. `everything` and `extension` (its id or its name) ask Sioul's window to refresh as its button and its card do ([client.md](client.md), "Refresh everything"): one line in the asks' file (`agentmail::Ask::Refresh`), the same ask once a minute at most (`REFRESH_APART_MS`). The window alone runs an extension and holds the syncs' locks. Closed, it drops the ask at its next start, which asks everything already. No Undo: nothing is changed that waiting would not have changed. What still fails is in `issues`. The command line does the same: `sioul refresh`, `sioul extensions`, `sioul extensions refresh <extension>`. Tests: `mcp::tests::refresh`, `agentmail::tests`.
 
 ### What an agent may do {#access}
 `access` says Settings ▸ AI agents as it stands: `types` (each `{type, name, reach}`, off, read or write), `protections` (each `{id, name, open}`: the protections and the special permissions), `outside_projects`, and `projects` (`{open, closed}`: the open ones by id and name, the closed ones counted, never named; null while the projects' row is off). The names are the rows' own, in the person's language, so that the agent names the row that keeps something. With `tool` (and its `action`), `{tool, may_run, writes, why}`: the very refusal a call would get (`reach::refusal`, `reach::feature_off`). Of no type (`Gate::Any`), read only, and no tool changes that page. Test: `mcp::tests::agents_page::a_new_profile_keeps_everything_until_opened`, `a_type_s_row_decides_its_tools`.

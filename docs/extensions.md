@@ -470,6 +470,9 @@ Added in version 1 (24 November 2026), for a service that already says by mail t
 
 A reply with agendas and a problem is taken in, then the problem said.
 
+## From the terminal and an agent
+`sioul extensions` lists the extensions on this device with where each stands (`--json` as the agents' tool gives them); `sioul extensions refresh <id or name>` and the agents' tool `refresh` ask the window to run one now ([mcp.md](mcp.md#refreshing)). The window alone runs them.
+
 ## Issues
 
 Since 30 December 2026 (additive, version 1). A problem tells the person what they can do. An **issue** tells whoever maintains the extension, or an agent, what needs fixing: a field that is no longer there, a part of the answer left out, a request the service refuses. It goes to [the list of problems](issues.md), encrypted on the device, that Settings ▸ Problems, `sioul issues` and the agents' tool `issues` show. Any reply may carry them (`refresh`, `act`, `sign-in`), in the key `issues`:

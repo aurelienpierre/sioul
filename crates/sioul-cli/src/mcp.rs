@@ -47,6 +47,7 @@
 
 mod access;
 mod allowed;
+mod refresh;
 // Money's records, invoices, clients and the settings by section, every field (step 6 of the plan of 12 December 2026).
 mod clients;
 mod invoices;

@@ -16932,3 +16932,18 @@ issue-unread = Sa liste n’a pas pu être lue.
 issue-at-least = Au moins { $n } autres échecs ont été comptés sans entrée à eux.
 issues-closed-store = Les données de Sioul sont fermées : ouvrez d’abord Sioul sur ce téléphone.
 issues-no-device = Aucun appareil, ou plus d’un, ne porte le nom « { $name } » : `sioul devices` les donne.
+
+# `sioul extensions` et `sioul refresh`, et l’outil `refresh` des agents.
+cli-extensions-none = Aucune extension sur cet appareil.
+cli-extension-on = En marche.
+cli-extension-off = Arrêtée.
+cli-extension-brought = A apporté quelque chose pour la dernière fois le { $when }.
+cli-extension-problem = Son dernier problème : { $problem }.
+cli-extension-waiting = La version { $version } attend votre accord (Paramètres ▸ Extensions).
+cli-extension-not-on = { $name } est arrêtée sur cet appareil : mettez-la d’abord en marche dans Paramètres ▸ Extensions.
+cli-extension-unknown = Aucune extension « { $name } » sur cet appareil : `sioul extensions` les liste, chacune avec son identifiant.
+cli-refresh-everything = Tout est actualisé, comme demandé hors de la fenêtre.
+cli-refresh-extension = { $name } est actualisée, comme demandé hors de la fenêtre.
+agent-refresh-extension = Un agent d’IA actualise { $name }, à votre demande.
+cli-refresh-asked = Demandé à la fenêtre de Sioul, qui le fait maintenant si elle est ouverte. Fermée, elle actualise tout à sa prochaine ouverture.
+cli-refresh-just-asked = Déjà demandé il y a moins d’une minute : rien de plus n’a été demandé.

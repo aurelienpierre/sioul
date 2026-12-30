@@ -65,9 +65,9 @@ fn shortened(words: &str) -> String {
 }
 
 /// The longest a `fields` argument is described in full, in characters of
-/// its JSON (some 600 of a model's tokens): longer, it names its groups and
+/// its JSON (some 500 of a model's tokens): longer, it names its groups and
 /// their fields, and `field_groups` describes them.
-pub(super) const IN_FULL: usize = 2500;
+pub(super) const IN_FULL: usize = 2000;
 
 /// The `fields` of a `kind` that `reader` gives, described in full, or, too
 /// long for that, by its groups (docs/mcp.md, "The groups").

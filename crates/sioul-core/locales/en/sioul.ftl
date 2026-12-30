@@ -16454,3 +16454,18 @@ issue-unread = Its list could not be read.
 issue-at-least = At least { $n } more failures were counted without an entry of their own.
 issues-closed-store = Sioul's data is closed: open Sioul on this phone first.
 issues-no-device = No one device is named “{ $name }”: `sioul devices` lists them.
+
+# `sioul extensions` and `sioul refresh`, and the agents' tool `refresh`.
+cli-extensions-none = No extension on this device.
+cli-extension-on = On.
+cli-extension-off = Off.
+cli-extension-brought = Last brought something on { $when }.
+cli-extension-problem = Its last problem: { $problem }.
+cli-extension-waiting = Version { $version } waits for your yes (Settings ▸ Extensions).
+cli-extension-not-on = { $name } is off on this device: turn it on in Settings ▸ Extensions first.
+cli-extension-unknown = No extension “{ $name }” on this device: `sioul extensions` lists them, each with its id.
+cli-refresh-everything = Everything refreshed, as you asked outside the window.
+cli-refresh-extension = { $name } refreshed, as you asked outside the window.
+agent-refresh-extension = An AI agent refreshes { $name }, as you asked.
+cli-refresh-asked = Asked of Sioul's window, which does it now if it is open. Closed, it refreshes everything when it next opens.
+cli-refresh-just-asked = Already asked less than a minute ago: nothing more was asked.

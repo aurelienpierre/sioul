@@ -237,6 +237,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("issues", Gate::Type(&["settings"])),
     // What this very page says, so that an agent names the row that keeps something.
     ("access", Gate::Any),
+    ("refresh", Gate::Type(&["settings"])),
 ];
 
 /// Where a PDF form may be: the notes folder, a paper's file, a letter's scan.
@@ -262,7 +263,7 @@ pub fn gate(tool: &str) -> Option<Gate> {
 }
 
 /// The tools that write and also read, by their `action`: the actions that only read.
-const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("brands", &["list"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("view_display", &["list"]), ("client_template", &["list"])];
+const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("brands", &["list"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("view_display", &["list"]), ("client_template", &["list"]), ("refresh", &["list"])];
 
 /// A tool marked as writing that changes nothing the person keeps: a rule's
 /// preview, which only reads what the rule would do.

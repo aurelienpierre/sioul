@@ -60,6 +60,7 @@ mod agendas;
 mod bookmarks;
 mod dav;
 mod devices;
+mod extensions;
 mod issues;
 // Sioul's documentation, offline and by topic: `sioul docs` and the MCP server's `docs` tool.
 mod docs;
@@ -220,6 +221,16 @@ enum Command {
     },
     /// What does not work and needs fixing, on this device and on your others: accounts, servers, sharing, extensions. Each leaves by itself once it works again.
     Issues(issues::Asked),
+    /// The extensions on this device: where each stands; `refresh` refreshes one.
+    Extensions {
+        /// The list in JSON, as the agents' tool gives it
+        #[arg(long)]
+        json: bool,
+        #[command(subcommand)]
+        command: Option<extensions::ExtensionsCommand>,
+    },
+    /// Refreshes everything, as the window's button: mail, calendars, contacts, files, sharing, extensions. Asked of Sioul's window, which must be open.
+    Refresh,
     /// Mail accounts: add, list, test, change a password, remove.
     #[command(subcommand)]
     Account(accounts::AccountCommand),
@@ -546,6 +557,8 @@ fn main() -> ExitCode {
         Command::Letter { command } => letter::run(&session, command),
         Command::Devices { json, knowing, command } => devices::run(&session, json, knowing, command),
         Command::Issues(asked) => issues::run(&session, &asked),
+        Command::Extensions { json, command } => extensions::run(&session, json, command),
+        Command::Refresh => extensions::refresh(&session, None),
         Command::Account(command) => accounts::run(&session, command),
         Command::Mail(command) => mail::run(&session, command),
         Command::Dav(command) => dav::run(&session, command),
