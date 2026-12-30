@@ -106,6 +106,11 @@ pub struct Stored {
     /// file, its times cleared (R92-3). A new statement for it takes the mark off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gone: bool,
+    /// A watch's night left out at its offer (`answer_offer`): never offered again, and nothing
+    /// more. It hides no word of the person, one said on another device meanwhile included,
+    /// which `gone` would.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub left: bool,
     /// What a later version writes in an entry, kept as it is.
     #[serde(flatten)]
     pub later: toml::Table,
@@ -114,7 +119,29 @@ pub struct Stored {
 impl Stored {
     /// Nothing left to keep: the table goes.
     fn is_empty(&self) -> bool {
-        self.down.is_empty() && self.up.is_empty() && !self.gone && !self.down_kept && !self.up_kept && self.later.is_empty()
+        self.down.is_empty() && self.up.is_empty() && !self.gone && !self.left && !self.down_kept && !self.up_kept && self.later.is_empty()
+    }
+
+    /// Nothing to show: deleted, or only an offer left out.
+    fn hidden(&self) -> bool {
+        self.gone || (self.left && self.down.is_empty() && self.up.is_empty())
+    }
+
+    /// Whether a time in it is a watch's: `measured`, but where both times were set in the record
+    /// (an offer taken here while the night was added whole on another device).
+    fn by_watch(&self) -> bool {
+        self.measured && !(self.down_kept && self.up_kept)
+    }
+
+    /// The watch's times taken out, those set in the record itself kept: the person's word takes their place.
+    fn unmeasured(&mut self) {
+        if !self.down_kept {
+            self.down.clear();
+        }
+        if !self.up_kept {
+            self.up.clear();
+        }
+        self.measured = false;
     }
 }
 
@@ -191,7 +218,7 @@ fn key_of(id: &str) -> Option<(Date, String)> {
 
 /// The entry an id and its table make; none for an entry deleted or an id that does not read.
 fn entry_from(id: &str, stored: &Stored) -> Option<Entry> {
-    if stored.gone {
+    if stored.hidden() {
         return None;
     }
     let (day, key) = key_of(id)?;
@@ -203,7 +230,7 @@ fn entry_from(id: &str, stored: &Stored) -> Option<Entry> {
         up: stored.up.clone(),
         down_kept: stored.down_kept,
         up_kept: stored.up_kept,
-        measured: stored.measured,
+        measured: stored.by_watch(),
         later: stored.later.clone(),
     })
 }
@@ -362,7 +389,7 @@ pub fn write_said_seen(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Done
         }
         // What is said takes the place of what a watch measured: its other time goes too.
         if stored.measured {
-            *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
+            stored.unmeasured();
         }
         for field in fields {
             match *field {
@@ -461,7 +488,8 @@ pub fn put_back_if(dir: &Path, done: &Done) -> Result<bool, String> {
     })
 }
 
-/// Entry `before` as `change_in` leaves it: `field` ("down", "up") set to `value`, kept as set.
+/// Entry `before` as `change_in` leaves it: `field` ("down", "up") set to `value`, kept as set. One time of a
+/// watch's night corrected, the other stays the watch's, and the night is said so (`Stored::by_watch`).
 pub fn changed(before: &Stored, field: &str, value: &str) -> Stored {
     let mut after = before.clone();
     if field == "down" {
@@ -469,7 +497,7 @@ pub fn changed(before: &Stored, field: &str, value: &str) -> Stored {
     } else {
         (after.up, after.up_kept) = (value.to_string(), true);
     }
-    after.measured = false;
+    after.measured = after.by_watch();
     after
 }
 
@@ -502,9 +530,9 @@ pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String
                 if stored.gone {
                     continue;
                 }
-                // Said since: what a watch measured gives its place, whole.
+                // Said since: what a watch measured gives its place.
                 if stored.measured {
-                    *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
+                    stored.unmeasured();
                 }
                 let mut filled = false;
                 if stored.down.is_empty() && !stored.down_kept && !entry.down.is_empty() {
@@ -531,7 +559,7 @@ pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String
 pub fn delete_in(dir: &Path, id: &str) -> Result<Option<Stored>, String> {
     let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
     change_year(dir, &day.to_string(), |entries| {
-        let stored = entries.get_mut(id).filter(|s| !s.gone)?;
+        let stored = entries.get_mut(id).filter(|s| !s.hidden())?;
         let before = stored.clone();
         *stored = deleted(&before);
         Some(before)
@@ -579,7 +607,7 @@ pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Stor
     }
     let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
     change_year(dir, &day.to_string(), |entries| -> Result<(Stored, Entry), String> {
-        let stored = entries.get_mut(id).filter(|s| !s.gone).ok_or_else(|| format!("{id}: no such entry"))?;
+        let stored = entries.get_mut(id).filter(|s| !s.hidden()).ok_or_else(|| format!("{id}: no such entry"))?;
         let before = stored.clone();
         let after = changed(&before, field, value);
         if after.down.is_empty() && after.up.is_empty() {
@@ -620,7 +648,7 @@ pub fn add_in(dir: &Path, day: Date, key: &str, kind: &str, down: &str, up: &str
     let id = id_of(day, key);
     let stored = Stored { down: down.to_string(), up: up.to_string(), down_kept: !down.is_empty(), up_kept: !up.is_empty(), ..Stored::default() };
     change_year(dir, &day.to_string(), |entries| -> Result<(), String> {
-        if entries.get(&id).is_some_and(|s| !s.gone) {
+        if entries.get(&id).is_some_and(|s| !s.hidden()) {
             return Err(format!("{id}: there is one already; change its times instead"));
         }
         entries.insert(id.clone(), stored.clone());
@@ -659,14 +687,14 @@ pub fn offers(dir: &Path, readings: &[crate::readings::Reading], days: &Days, to
 }
 
 /// An offer answered: taken (`take`), its times kept as the watch's
-/// (`measured`), or left, marked so that it is never offered again (`gone`).
+/// (`measured`), or left, marked so that it is never offered again (`left`).
 /// Refused once there is something for that night. What it did, for Undo.
 pub fn answer_offer(dir: &Path, offer: &Offer, take: bool) -> Result<Done, String> {
     change_year(dir, &offer.day, |entries| {
         if entries.contains_key(&offer.id) {
             return Err(format!("{}: there is one already", offer.id));
         }
-        let after = if take { Stored { down: offer.down.clone(), up: offer.up.clone(), measured: true, ..Stored::default() } } else { deleted(&Stored::default()) };
+        let after = if take { Stored { down: offer.down.clone(), up: offer.up.clone(), measured: true, ..Stored::default() } } else { Stored { left: true, ..Stored::default() } };
         entries.insert(offer.id.clone(), after.clone());
         Ok(Done { id: offer.id.clone(), before: None, after: Some(after) })
     })?
@@ -1051,8 +1079,23 @@ mod tests {
         assert!(put_back_if(&dir, &done).unwrap());
         let left = answer_offer(&dir, &first, false).unwrap();
         assert_eq!(ids(&days), ["2026-12-20-night"], "left: never offered again");
+        assert!(get_in(&dir, &first.id).is_none() && all_in(&dir).is_empty(), "nothing to show");
+        // The night said on another device, not read here when it was left out.
+        let mut elsewhere = Days::default();
+        elsewhere.change(day("2026-12-21"), "sleep", |b| b.up = "07:20".into());
+        assert_eq!(keep_in(&dir, &elsewhere, &zone()).unwrap(), 1, "an offer left out hides no word");
+        assert_eq!(get_in(&dir, &first.id).unwrap().up, "2026-12-22T07:20:00+01:00");
+        put_back_in(&dir, &first.id, left.after.as_ref()).unwrap();
         assert!(put_back_if(&dir, &left).unwrap());
         answer_offer(&dir, &first, true).unwrap();
+        // One time corrected: the other is still the watch's, and is said so; both, the night is the person's.
+        let (before, corrected) = change_in(&dir, &first.id, "up", "2026-12-22T07:10:00+01:00").unwrap();
+        assert!(corrected.measured && corrected.down == first.down);
+        let (_, both) = change_in(&dir, &first.id, "down", "2026-12-21T23:50:00+01:00").unwrap();
+        assert!(!both.measured && lines(&all_in(&dir)).in_bed.is_some(), "counted as said");
+        // Taken here while added whole elsewhere: both writes merged, the night is the person's.
+        assert!(!entry_from(&first.id, &Stored { down_kept: true, up_kept: true, ..before.clone() }).unwrap().measured);
+        put_back_in(&dir, &first.id, Some(&before)).unwrap();
         days.change(day("2026-12-21"), "sleep", |b| b.up = "07:20".into());
         said_from(&dir, day("2026-12-21"), "sleep", None, days.get(day("2026-12-21"), "sleep"), &zone()).unwrap();
         let said = get_in(&dir, &first.id).unwrap();

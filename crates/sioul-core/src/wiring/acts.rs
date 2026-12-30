@@ -57,6 +57,27 @@ pub fn own_log(folder: &Path, device: &str) -> PathBuf {
     folder.join(format!("{}.jsonl", device_name(device)))
 }
 
+/// Beside the logs' folder: a log of it was mended (`share::mend_logs`), and
+/// the lines it lost come back with the next exchange. While it is there, no
+/// rule acts (`Acts::awaited`): what those lines recorded would be done again.
+fn awaited_mark(folder: &Path) -> PathBuf {
+    folder.with_extension("awaited")
+}
+
+/// The lines lost are awaited from the other devices (`on`), or came: the next exchange ended, or the sharing did.
+pub fn await_lines(folder: &Path, on: bool) -> Result<(), String> {
+    let mark = awaited_mark(folder);
+    if mark.present() == on {
+        return Ok(());
+    }
+    let done = if on {
+        crate::files::write(&mark, b"")
+    } else {
+        crate::files::remove_file(&mark)
+    };
+    done.map_err(|e| format!("{}: {e}", mark.display()))
+}
+
 /// One line: an act of a rule on an object, or its undoing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Act {
@@ -195,6 +216,8 @@ pub struct Acts {
     /// folder's own list among them. While there is one, nobody knows what was done: no rule
     /// acts (`whole`).
     pub unread: Vec<String>,
+    /// A log was mended, and the lines it lost are awaited from the other devices (`await_lines`): no rule acts either.
+    pub awaited: bool,
     /// (rule, object) of every line but the pending ones: done, found done, undone.
     touched: std::collections::HashSet<(String, String)>,
     /// (rule, object) undone or said "not for this one".
@@ -252,13 +275,13 @@ impl Acts {
             };
             all.extend(text.lines().filter_map(lenient).map(|act| Act { device: device.clone(), ..act }));
         }
-        Acts { unread, ..Acts::of(all) }
+        Acts { unread, awaited: awaited_mark(folder).present(), ..Acts::of(all) }
     }
 
-    /// Whether every log read: else no rule acts here, as with a newer
-    /// Sioul's list (`Rules::read_only`), until they read again.
+    /// Whether every log read, and no line lost is awaited: else no rule acts
+    /// here, as with a newer Sioul's list (`Rules::read_only`), until they do.
     pub fn whole(&self) -> bool {
-        self.unread.is_empty()
+        self.unread.is_empty() && !self.awaited
     }
 
     /// The logs that did not read, each said in a sentence that names it.
@@ -270,6 +293,7 @@ impl Acts {
                 args.set("error", e.clone());
                 tr.text("rules-acts-not-read", Some(&args))
             })
+            .chain(self.awaited.then(|| tr.text("rules-acts-awaited", None)))
             .collect()
     }
 
@@ -289,7 +313,7 @@ impl Acts {
         let undone = all.iter().filter(|a| a.undone).map(pair).collect();
         let back = all.iter().filter(|a| a.undone && a.back).map(|a| (a.rule.clone(), a.object.clone(), a.result.clone())).collect();
         let taken = all.iter().filter(|a| a.taken).map(|a| (a.device.clone(), a.rule.clone(), a.object.clone(), a.result.clone())).collect();
-        Acts { all, unread: Vec::new(), touched, undone, back, taken }
+        Acts { all, unread: Vec::new(), awaited: false, touched, undone, back, taken }
     }
 
     /// Whether `rule` acted on `object`, found it done, or was told not to,

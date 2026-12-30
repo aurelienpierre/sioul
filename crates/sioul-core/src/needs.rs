@@ -620,11 +620,17 @@ pub struct DayBlock {
     /// The night or a nap: when getting up was said (« I'm getting up »), "07:05".
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub up: String,
-    /// The night: when it ended as a watch measured it, "08:40" (`readings::start_day`,
-    /// preset J.5). Never said by anyone: the night as lived ends then only while neither
-    /// `down` nor `up` is said, and nothing else reads it (the record of sleep least of all).
+    /// The night: when it ended as a watch measured it, an instant with its offset
+    /// (`2026-12-28T08:40:00+01:00`: two devices may live in two time zones), or `NOT_WOKEN`
+    /// (`readings::start_day`, preset J.5). Never said by anyone: the night as lived ends then
+    /// only while neither `down` nor `up` is said, and nothing else reads it (the record of
+    /// sleep least of all).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub woke: String,
+    /// The expected waking that was past when `woke` was written, an instant too: while the night
+    /// as planned ends later than it (its waking moved on another device), `woke` is not read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub woke_past: String,
     /// The question « no room left » was given for that block that day, on
     /// some device: no other device gives it again (design §7.3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1134,6 +1140,17 @@ fn ways_out(blocked: &[(i64, i64)], wall: i64, tonight: Option<i64>, length: i64
     ways
 }
 
+/// `DayBlock::woke` where the watch's waking was taken off (the reading struck, the preset turned
+/// off): no device writes one again that night.
+pub const NOT_WOKEN: &str = "none";
+
+/// The waking a watch measured for the night `change` is of, which ends at `planned` (Unix
+/// seconds) as planned: none when there is none, or when it was written before the planned end.
+pub fn measured_end(change: &DayBlock, planned: i64) -> Option<i64> {
+    let at = |when: &str| when.parse::<jiff::Timestamp>().ok().map(|t| t.as_second());
+    at(&change.woke_past).filter(|past| planned <= *past).and_then(|_| at(&change.woke))
+}
+
 /// `text` ("01:30") as the first such time after `after` (or at it, when
 /// `or_at`), on `night` or the morning after (Unix seconds); none for no time.
 fn first_after(night: Date, text: &str, after: i64, zone: &TimeZone, or_at: bool) -> Option<i64> {
@@ -1367,7 +1384,7 @@ impl Needs {
                 alarm.map_or(expected, |a| expected.min(a))
             }
             // Nothing said of it: the waking a watch measured, when there is one.
-            None => first_after(night, &change.woke, start, zone, true).unwrap_or(planned.end),
+            None => measured_end(change, planned.end).filter(|woke| *woke >= start).unwrap_or(planned.end),
         };
         // A night said gives no notice: its bedtime was said already.
         Kept { start, at: bed, end: end.max(start), notices: planned.notices && down.is_none(), ..planned }

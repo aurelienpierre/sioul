@@ -145,6 +145,8 @@ pub struct Reading {
 /// whose detection fails gives nights of a whole day.
 pub const NIGHT_SHORTEST: i64 = 2 * 60;
 pub const NIGHT_LONGEST: i64 = 14 * 60;
+/// The least minutes slept taken as measured: below, a service that says 0 for « not known ».
+pub const SLEPT_LEAST: u32 = 30;
 
 /// The night a reading holds, as measured and plausible (`Reading::night`).
 #[derive(Debug, Clone, PartialEq)]
@@ -175,7 +177,7 @@ impl Reading {
         if !(NIGHT_SHORTEST..=NIGHT_LONGEST).contains(&minutes) || woke.date() != day || evening != day.yesterday().ok()? {
             return None;
         }
-        let slept = s.slept.map_or(minutes, i64::from).min(minutes);
+        let slept = s.slept.filter(|m| *m >= SLEPT_LEAST).map_or(minutes, i64::from).min(minutes);
         Some(Night { evening, asleep, woke, slept })
     }
 }
@@ -504,8 +506,15 @@ pub const SHORT_NIGHT: &str = "short-night-said";
 /// (`Needs::night_of`): only before noon, once the waking the plan expected
 /// is past (a watch that ends a night too early never wakes anyone), and
 /// only while the person said nothing of that night: what is said there wins,
-/// now or later. Taken off when the preset is off or the reading was struck.
-/// Whether the file changed. Never on the window's thread.
+/// now or later. Taken off for good (`needs::NOT_WOKEN`) when the preset is off
+/// or the reading was struck or deleted here.
+///
+/// Every device runs it, each with its own readings, time zone and news of the
+/// plan, and what they write merges: so that no two write against each other,
+/// each change goes one way only. A waking there gives its place to a later
+/// one alone, `woke_past` to a later one alone, `NOT_WOKEN` to nothing; a
+/// reading that has no night yet changes nothing. Whether the file changed.
+/// Never on the window's thread.
 pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool, now: &Zoned) -> Result<bool, String> {
     let today = now.date();
     let Ok(evening) = today.yesterday() else { return Ok(false) };
@@ -513,30 +522,41 @@ pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool,
         return Ok(false);
     }
     let zone = now.time_zone();
-    let reading = get_in(dir, &today.to_string());
-    let woke = match &reading {
-        _ if !on => String::new(),
-        Some(read) => read.night(zone).filter(|night| night.woke <= *now).map(|night| night.woke.strftime("%H:%M").to_string()).unwrap_or_default(),
-        // No reading here: another device may have one, and its word stays.
-        None => return Ok(false),
-    };
-    let wanted = |days: &crate::needs::Days| -> bool {
-        let there = days.get(evening, "sleep").map_or("", |b| b.woke.as_str());
-        if there == woke {
-            return false;
+    // As kept, one deleted too. No reading here: another device may have one, and its word stays.
+    let reading = path_of(dir, &today.to_string()).ok().and_then(|p| read_year(&p)).and_then(|mut y| y.days.remove(&today.to_string())).map(|stored| Reading { day: today.to_string(), stored });
+    let off = !on || reading.as_ref().is_some_and(|r| r.stored.struck || r.stored.gone);
+    let woke = reading.and_then(|r| r.night(zone)).map(|night| night.woke).filter(|woke| *woke <= *now);
+    if !off && woke.is_none() {
+        return Ok(false);
+    }
+    let instant = |t: jiff::Timestamp| t.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
+    let second = |when: &str| when.parse::<jiff::Timestamp>().ok().map(|t| t.as_second());
+    // What the night's block should say (`woke`, `woke_past`), where that differs from what it says.
+    let wanted = |days: &crate::needs::Days| -> Option<(String, String)> {
+        let there = days.get(evening, "sleep").map_or(("", ""), |b| (b.woke.as_str(), b.woke_past.as_str()));
+        if there.0 == crate::needs::NOT_WOKEN {
+            return None;
         }
-        woke.is_empty() || (!days.night_said(evening) && needs.expected_waking(evening, zone, days).is_some_and(|at| at <= now.timestamp().as_second()))
+        if off {
+            return (!there.0.is_empty()).then(|| (crate::needs::NOT_WOKEN.to_string(), String::new()));
+        }
+        let woke = woke.as_ref()?;
+        let past = needs.expected_waking(evening, zone, days).filter(|at| *at <= now.timestamp().as_second())?;
+        if days.night_said(evening) {
+            return None;
+        }
+        let later = second(there.0).is_none_or(|at| at < woke.timestamp().as_second());
+        let moved = second(there.1).is_none_or(|at| at < past);
+        (later || moved).then(|| (if later { instant(woke.timestamp()) } else { there.0.to_string() }, if moved { jiff::Timestamp::from_second(past).map(instant).unwrap_or_default() } else { there.1.to_string() }))
     };
     // Looked at first without the lock: most passes write nothing.
-    if !wanted(&crate::needs::Days::load(path)) {
+    if wanted(&crate::needs::Days::load(path)).is_none() {
         return Ok(false);
     }
     crate::needs::Days::change_file(path, today, |days| {
-        let write = wanted(days);
-        if write {
-            days.change(evening, "sleep", |b| b.woke = woke.clone());
-        }
-        write
+        let Some((woke, past)) = wanted(days) else { return false };
+        days.change(evening, "sleep", |b| (b.woke, b.woke_past) = (woke, past));
+        true
     })
 }
 
@@ -711,7 +731,7 @@ mod tests {
         assert!(start_day(&path, &dir, &needs, true, &now).unwrap());
         assert!(!start_day(&path, &dir, &needs, true, &now).unwrap(), "once");
         let days = Days::load(&path);
-        assert_eq!(days.get(evening, "sleep").unwrap().woke, "08:40");
+        assert_eq!(days.get(evening, "sleep").unwrap().woke, "2026-12-28T08:40:00+01:00");
         assert!(!days.night_said(evening), "measured is not said");
         assert_eq!(needs.chain_on(now.date(), now.time_zone(), &days, &[], &crate::needs::ChainRules::shipped()).night_end, Some(paris("2026-12-28T08:40:00").timestamp().as_second()));
         // Said since: the word wins.
@@ -720,7 +740,9 @@ mod tests {
         assert_eq!(needs.chain_on(now.date(), now.time_zone(), &said, &[], &crate::needs::ChainRules::shipped()).night_end, Some(paris("2026-12-28T08:00:00").timestamp().as_second()));
         // Turned off, it goes.
         assert!(start_day(&path, &dir, &needs, false, &now).unwrap());
-        assert!(Days::load(&path).get(evening, "sleep").is_none());
+        assert_eq!(Days::load(&path).get(evening, "sleep").unwrap().woke, crate::needs::NOT_WOKEN);
+        assert_eq!(needs.chain_on(now.date(), now.time_zone(), &Days::load(&path), &[], &crate::needs::ChainRules::shipped()).night_end, Some(paris("2026-12-28T07:00:00").timestamp().as_second()), "as planned");
+        assert!(!start_day(&path, &dir, &needs, true, &now).unwrap(), "no other device writes it again");
         assert!(!start_day(&path, &dir, &needs, true, &paris("2026-12-28T12:30:00")).unwrap(), "the morning over");
         // A night said is never written on; one that ends before its expected waking waits for it.
         Days::change_file(&path, now.date(), |days| days.change(evening, "sleep", |b| b.down = "23:10".into())).unwrap();
@@ -731,6 +753,42 @@ mod tests {
         assert!(start_day(&path, &dir, &needs, true, &paris("2026-12-28T07:10:00")).unwrap());
         change_in(&dir, "2026-12-28", "struck", "true").unwrap();
         assert!(start_day(&path, &dir, &needs, true, &paris("2026-12-28T07:20:00")).unwrap(), "struck: taken off");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Two devices, each with its readings, its time zone and its news of the
+    /// plan: neither undoes what the other wrote, and a waking checked against
+    /// a plan moved since on another device never ends the night early.
+    #[test]
+    fn two_devices_never_write_the_waking_against_each_other() {
+        use crate::needs::{Days, Needs, Sleep};
+        let base = dir("two");
+        let (desk, phone, path) = (base.join("desk"), base.join("phone"), base.join("days.toml"));
+        std::fs::create_dir_all(&base).unwrap();
+        let needs = Needs { sleep_on: true, sleep: Sleep { bed: "23:00".into(), wake: "07:00".into(), ..Sleep::default() }, ..Needs::default() };
+        let evening: Date = "2026-12-27".parse().unwrap();
+        let read = |woke: &str| night("2026-12-28", "2026-12-27T23:30:00+01:00", woke, None);
+        record_in(&desk, &read("2026-12-28T08:40:00+01:00")).unwrap();
+        record_in(&phone, &read("")).unwrap();
+        let now = paris("2026-12-28T09:10:00");
+        let london = now.with_time_zone(jiff::tz::TimeZone::get("Europe/London").unwrap());
+        assert!(start_day(&path, &desk, &needs, true, &now).unwrap());
+        assert!(!start_day(&path, &phone, &needs, true, &now).unwrap(), "a reading with no night yet takes nothing off");
+        // In London the usual 07:00 is an hour later: said once, then neither device writes.
+        start_day(&path, &desk, &needs, true, &london).unwrap();
+        assert!(!start_day(&path, &desk, &needs, true, &now).unwrap());
+        assert!(!start_day(&path, &desk, &needs, true, &london).unwrap());
+        // A waking read later on one device wins on both.
+        record_in(&phone, &read("2026-12-28T09:05:00+01:00")).unwrap();
+        assert!(start_day(&path, &phone, &needs, true, &now).unwrap());
+        assert!(!start_day(&path, &desk, &needs, true, &now).unwrap());
+        // The night's end moved to 09:30 on another device: not over, whatever was measured before.
+        let end = |days: &Days| needs.chain_on(now.date(), now.time_zone(), days, &[], &crate::needs::ChainRules::shipped()).night_end;
+        Days::change_file(&path, now.date(), |days| days.change(evening, "sleep", |b| b.wake = "09:30".into())).unwrap();
+        assert_eq!(end(&Days::load(&path)), Some(paris("2026-12-28T09:30:00").timestamp().as_second()));
+        assert!(!start_day(&path, &desk, &needs, true, &now).unwrap(), "its new end is not past");
+        assert!(start_day(&path, &desk, &needs, true, &paris("2026-12-28T09:40:00")).unwrap());
+        assert_eq!(end(&Days::load(&path)), Some(paris("2026-12-28T09:05:00").timestamp().as_second()));
         std::fs::remove_dir_all(&base).unwrap();
     }
 

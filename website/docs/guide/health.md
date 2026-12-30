@@ -149,7 +149,7 @@ On a phone, the same words come in the notification shade while a meal, a nap or
 
 What you say of your nights and naps is noted: when you lay down and when you got up, nothing else. These are hours in bed, not hours slept, and Sioul never says how long you slept. Under the day's list, **Sleep noted…** opens them once one is there: a line per day, from noon to noon so that no night is cut, a bar from lying down to getting up, the times in words at the end. A time you did not say stays empty. Choose the period (two weeks, four weeks, three months); under it, a few plain lines: when you usually go to bed and get up, between which times, the usual time in bed, and the naps. A line opens its card, where you correct its two times or **Delete** it. **Show to a doctor** shows the diary over the whole window, in large type, with one sentence saying these are hours said, not measured sleep.
 
-With a watch, its nights you said nothing of are offered under the lines: **Note it** keeps its times, marked “by your watch” and never counted among your hours in bed; **Leave it out** never offers that night again. Say or correct a time, and the line is yours.
+With a watch, its nights you said nothing of are offered under the lines: **Note it** keeps its times, marked “by your watch” and never counted among your hours in bed; **Leave it out** never offers that night again. Say that night, or correct both its times, and the line is yours.
 
 The plan never reads this record. It goes to your own devices with your health, and nowhere else. **Note my nights and naps**, in this page's ⚙, turns it off; what is noted stays until you delete it.
 
