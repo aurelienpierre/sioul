@@ -407,7 +407,7 @@ fn now(s: &Session) -> Result<(), String> {
     let cx = desk.context(s);
     let mut view = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
     // The morning's reading speaks in words, in the weather's own line, as the window says it.
-    if let Some(note) = desk.today.reading_note(&s.tr) {
+    if let Some(note) = sioul_core::readings::day_note(&desk.today, &s.config, &s.tr, &sioul_core::zone::now()) {
         view.weather_note = note;
     }
     if !view.weather_note.is_empty() {

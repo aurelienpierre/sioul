@@ -3397,6 +3397,10 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
                     lines.extend(invoices.log.iter().cloned());
                     // The readings of the body's charge, and the morning weighed on the day (preset J.4).
                     lines.extend(take_in_readings(&sioul_core::readings::folder(), &sioul_core::today::Today::default_path(), id, &reply, write, crate::backend::config_read().map(|c| sioul_core::readings::preset_of(&c)), &sioul_core::zone::now()));
+                    // Last night's waking as measured, when nobody said it (preset J.5).
+                    if !reply.readings.is_empty() && write && crate::health::measured_waking() {
+                        lines.push("readings: the day starts at the measured waking".to_string());
+                    }
                     // The accounts' lines, each into the card chosen for it (`[extensions.accounts]`).
                     let accounts = crate::backend::config_read().map(|c| c.extensions.accounts).unwrap_or_default();
                     let (money, money_lines) = take_in_money(id, &reply, write, &accounts, fetched);

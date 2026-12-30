@@ -64,11 +64,12 @@ use serde::Serialize;
 /// task to do among those started by a preset (B.16), no longer in code.
 /// Phase 25 (`COOKING`, 28 December 2026): a task tied to a meal has its
 /// meal begin (`task/meal-starts`), and « Je mange » ends a cooking under way
-/// by a preset (B.17), never one not started. Phase 26 (`READINGS`, the
+/// by a preset (B.17), never one not started. Phase 27 (`MEASURED_NIGHT`): the
+/// night a watch measured starts the day, and a short one is said. Phase 26 (`READINGS`, the
 /// owner's decision of 28 December 2026): the morning's reading of a watch
 /// lowers the day (`none/lighten-day`, preset J.4), kept on every device by
 /// `readings::weigh`.
-pub const PHASE: u8 = READINGS;
+pub const PHASE: u8 = MEASURED_NIGHT;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -2025,7 +2026,7 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("none", "do-not-disturb") => &["clock/moment-begins"],
         ("none", "follow") => &["clock/moment-ends"],
         ("none", "keep-spacing") => &["clock/moment-begins"],
-        ("none", "lighten-day") => &["clock/moment-ends"],
+        ("none", "lighten-day" | "start-day" | "say-short-night") => &["clock/moment-ends"],
         ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent" | "mark-asks") => &["message/arrives"],
         // What is done on the server at each fetch: to what arrives in an inbox.
         ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
@@ -2256,6 +2257,15 @@ pub const COOKING: u8 = 25;
 /// such a rule and never runs it.
 pub const READINGS: u8 = 26;
 
+/// Phase 27 (30 December 2026, the measured night): when the night ends and
+/// the person said nothing of it, the day starts at the waking a watch
+/// measured (`none/start-day`, preset J.5 `reading-starts-day`,
+/// `readings::start_day`), and a short night is said on the Tasks page with
+/// an offer to keep less for the day (`none/say-short-night`, preset J.6
+/// `short-night-said`, `readings::short_night`). A Sioul of phase 26 keeps
+/// such rules and never runs them.
+pub const MEASURED_NIGHT: u8 = 27;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2318,6 +2328,9 @@ const SIOUL: TypeDecl = TypeDecl {
         // The day's weather lowered by the morning's reading of a watch, once, on every device alike
         // (`readings::weigh`, the day's file `today.toml`); undone by the person's tap on the weather.
         ActionDecl { id: "lighten-day", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: READINGS, ..LATER },
+        // The night a watch measured, for a night nobody said (`readings::start_day`, `readings::short_night`).
+        ActionDecl { id: "start-day", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: MEASURED_NIGHT, ..LATER },
+        ActionDecl { id: "say-short-night", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: MEASURED_NIGHT, ..LATER },
     ],
 };
 
@@ -2709,6 +2722,9 @@ const PRESETS: &[PresetDecl] = &[
     // The morning's reading of a watch lowers the day by the watch maker's zones (the owner's decision of
     // 28 December 2026): on until you turn it off, its switch its own; « Le dire seulement » its one choice.
     PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::LIGHTENS_DAY, "J.4", ("clock", "moment-ends"), ("none", "lighten-day"), READINGS) },
+    // The night a watch measured, only for a night nobody said (the owner's decision of 29 December 2026).
+    PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::STARTS_DAY, "J.5", ("clock", "moment-ends"), ("none", "start-day"), MEASURED_NIGHT) },
+    PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::SHORT_NIGHT, "J.6", ("clock", "moment-ends"), ("none", "say-short-night"), MEASURED_NIGHT) },
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
     PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
@@ -2790,7 +2806,7 @@ pub const RUN_ELSEWHERE: &[&str] = &[
 /// "as-today"), the latest act wins. Their switch is the one they always
 /// had where there was one (`setting`, `old_switch`), else their own
 /// (`[presets.<id>] on`, on unless said).
-pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", crate::needs::FIRST_MEAL_FOLLOWS_WAKING, crate::needs::NAP_FOLLOWS_MEAL, crate::needs::MEALS_KEEP_SPACING, crate::readings::LIGHTENS_DAY];
+pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", crate::needs::FIRST_MEAL_FOLLOWS_WAKING, crate::needs::NAP_FOLLOWS_MEAL, crate::needs::MEALS_KEEP_SPACING, crate::readings::LIGHTENS_DAY, crate::readings::STARTS_DAY, crate::readings::SHORT_NIGHT];
 
 /// The switch a preset of `EVERYWHERE_PRESETS` keeps from before it was one,
 /// by the preset's id: the setting's key, which stays its one truth (every

@@ -620,6 +620,11 @@ pub struct DayBlock {
     /// The night or a nap: when getting up was said (« I'm getting up »), "07:05".
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub up: String,
+    /// The night: when it ended as a watch measured it, "08:40" (`readings::start_day`,
+    /// preset J.5). Never said by anyone: the night as lived ends then only while neither
+    /// `down` nor `up` is said, and nothing else reads it (the record of sleep least of all).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub woke: String,
     /// The question « no room left » was given for that block that day, on
     /// some device: no other device gives it again (design §7.3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -871,6 +876,11 @@ impl Days {
     /// A block's change on a day, if any.
     pub fn get(&self, date: Date, key: &str) -> Option<&DayBlock> {
         self.0.get(&date)?.get(key)
+    }
+
+    /// Whether the night starting the evening of `night` was said in some way (`down` or `up`).
+    pub fn night_said(&self, night: Date) -> bool {
+        self.get(night, "sleep").is_some_and(|c| !c.down.is_empty() || !c.up.is_empty())
     }
 
     /// The block `key` of `date` changed by `change`; back to usual when
@@ -1322,7 +1332,7 @@ impl Needs {
     /// getting up »), else to the expected waking, the later of the waking
     /// that day has and the bedtime said plus the usual night's length, never
     /// later than an alarm ringing that morning (the morning's first event:
-    /// `chain_on`). Nothing said: as planned. What sleep, do-not-disturb, the
+    /// `chain_on`). Nothing said: to the waking a watch measured (`woke`), else as planned. What sleep, do-not-disturb, the
     /// bar and the plan read; the alarm reads the night as planned
     /// (`night_planned`).
     fn night_of(&self, night: Date, zone: &TimeZone, days: &Days, shift: i64) -> Option<Kept> {
@@ -1356,7 +1366,8 @@ impl Needs {
                 let alarm = self.alarm_of(night, zone, days).filter(|a| !a.skipped && a.at > start).map(|a| a.at);
                 alarm.map_or(expected, |a| expected.min(a))
             }
-            None => planned.end,
+            // Nothing said of it: the waking a watch measured, when there is one.
+            None => first_after(night, &change.woke, start, zone, true).unwrap_or(planned.end),
         };
         // A night said gives no notice: its bedtime was said already.
         Kept { start, at: bed, end: end.max(start), notices: planned.notices && down.is_none(), ..planned }
@@ -1365,7 +1376,16 @@ impl Needs {
     /// Whether the night starting the evening of `night` was said in some
     /// way (`down` or `up`): the bed or the waking as lived.
     pub fn night_said(&self, night: Date, days: &Days) -> bool {
-        days.get(night, "sleep").is_some_and(|c| !c.down.is_empty() || !c.up.is_empty())
+        days.night_said(night)
+    }
+
+    /// When the night starting the evening of `night` is expected to end (Unix seconds), as
+    /// planned; none with no night set or one taken out that day.
+    pub fn expected_waking(&self, night: Date, zone: &TimeZone, days: &Days) -> Option<i64> {
+        if !self.sleep_on {
+            return None;
+        }
+        self.night_planned(night, zone, days).map(|k| k.end)
     }
 
     /// The night starting the evening of `night` at its times as that day

@@ -149,7 +149,9 @@ On a phone, the same words come in the notification shade while a meal, a nap or
 
 What you say of your nights and naps is noted: when you lay down and when you got up, nothing else. These are hours in bed, not hours slept, and Sioul never says how long you slept. Under the day's list, **Sleep noted…** opens them once one is there: a line per day, from noon to noon so that no night is cut, a bar from lying down to getting up, the times in words at the end. A time you did not say stays empty. Choose the period (two weeks, four weeks, three months); under it, a few plain lines: when you usually go to bed and get up, between which times, the usual time in bed, and the naps. A line opens its card, where you correct its two times or **Delete** it. **Show to a doctor** shows the diary over the whole window, in large type, with one sentence saying these are hours said, not measured sleep.
 
-The plan never reads it: a short night changes nothing of your day by itself. It goes to your own devices with your health, and nowhere else. **Note my nights and naps**, in this page's ⚙, turns it off; what is noted stays until you delete it.
+With a watch, its nights you said nothing of are offered under the lines: **Note it** keeps its times, marked “by your watch” and never counted among your hours in bed; **Leave it out** never offers that night again. Say or correct a time, and the line is yours.
+
+The plan never reads this record. It goes to your own devices with your health, and nowhere else. **Note my nights and naps**, in this page's ⚙, turns it off; what is noted stays until you delete it.
 
 ### Your watch {#your-watch}
 
@@ -158,6 +160,14 @@ A Garmin watch's body battery comes in through the **Garmin** extension (Setting
 On this page, today, one plain line says this morning's highest charge and what the night charged, with when it was read and when your watch last synced, then the span of your last mornings. Numbers only here: no grade, no colour, no goal.
 
 When your night ends, a low morning in Garmin's own zones (25 or less) makes the day **Fog**, and a medium one (26 to 50) **Haze**, on the Tasks page, once a morning and only before noon, after a night your watch covered. A line under **How is today?** says so in words, never with the number; one tap on any weather undoes it, and once you chose the day's weather yourself, the watch changes nothing. No notification. The rule is **Your watch lightens the day** on the Rules page, where you can turn it off; with **Say it only**, the Tasks page only offers the weather. A task reminds you to renew the key a week before its year ends.
+
+From the version after 0.7.0, once the Garmin extension hands it, Sioul also uses **the night your watch measured**: when you fell asleep, when you woke, and how long you slept. **What you say of a night always wins**: the watch only fills a silence, and only with a plausible night (between 2 and 14 hours, ended that morning).
+
+- **The day starts when you really woke.** Nothing said of the night, the day starts at the waking your watch measured, and the first meal follows it. Only once your usual waking is past, and before noon: a watch that ends your night too early wakes nobody.
+- **A short night is said.** Under 6 hours, or two of the last three nights under 6 hours 30, the Tasks page says so until noon, in words, and a tap on **Haze** keeps less for the day. Sioul sets nothing by itself.
+- **Your watch's night is offered in Sleep noted**, for the last seven nights you said nothing of: **Note it**, or **Leave it out**.
+
+The first two are rows of the Rules page, each with its switch. Sioul shows no sleep stages and no score.
 
 ## Before sleep {#before-sleep}
 

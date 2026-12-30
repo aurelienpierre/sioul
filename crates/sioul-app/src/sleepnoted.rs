@@ -81,9 +81,20 @@ pub(crate) fn keep_now() {
     }
 }
 
-/// Whether the record holds any line: the Health page's link « Sommeil noté… » shows then.
+/// Whether the record holds any line, or a watch's night is offered for it: the
+/// Health page's link « Sommeil noté… » shows then.
 pub(crate) fn any() -> bool {
-    !sleep::all_in(&sleep::folder()).is_empty()
+    !sleep::all_in(&sleep::folder()).is_empty() || !offers_now().is_empty()
+}
+
+/// The nights of the last week a watch measured and nobody said (`sleep::offers`);
+/// none while the record is off. Never on the window's thread.
+fn offers_now() -> Vec<sleep::Offer> {
+    if !noted() {
+        return Vec::new();
+    }
+    let now = jiff::Zoned::now();
+    sleep::offers(&sleep::folder(), &sioul_core::readings::all_in(&sioul_core::readings::folder()), &crate::health::days(), now.date(), now.time_zone())
 }
 
 /// The periods the view offers, in days: two weeks, four weeks, three months.
@@ -126,8 +137,18 @@ struct BarRow {
     /// Its card's two fields, as typed: « 23:10 », « 07:05 ».
     down: String,
     up: String,
+    /// A watch's times, taken at its offer: not said by the person.
+    measured: bool,
     /// Its card's head: « Nuit du 22 déc. », « Sieste du 23 déc. ».
     title: String,
+}
+
+/// A watch's night, offered: « Nuit du 27 déc. », « 23:30 – 08:40 · 9 h 10 ».
+#[derive(Serialize)]
+struct OfferRow {
+    id: String,
+    title: String,
+    words: String,
 }
 
 /// The view (`SleepNoted.qml`).
@@ -138,6 +159,8 @@ struct View {
     periods: Vec<(i64, String)>,
     /// Newest first; a day with nothing said has no line.
     rows: Vec<Row>,
+    /// The watch's nights nobody said, the newest first (`sleep::offers`).
+    offers: Vec<OfferRow>,
     /// The four plain lines of the period; one with nothing to say is left out.
     lines: Vec<String>,
     /// For « Montrer à un médecin »: the title and the one sentence.
@@ -154,12 +177,13 @@ fn day_words(day: Date) -> String {
 /// `PERIODS`, else the first), from `entries`, in `zone`; `aside`: the year
 /// files set aside because they did not read (`sleep::set_aside_in`), said in
 /// one line under the others (review 92 R92-5).
-fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone, aside: &[String]) -> String {
+fn view_of(entries: &[Entry], offered: &[sleep::Offer], period: i64, today: Date, zone: &TimeZone, aside: &[String]) -> String {
     let period = if PERIODS.contains(&period) { period } else { PERIODS[0] };
     let from = today.checked_sub(jiff::Span::new().days(period - 1)).unwrap_or(today);
     // A line begins at noon: the night of the evening before the first day is in the period's first line's eve.
     let shown = sleep::between(entries, from.yesterday().unwrap_or(from), today);
     let mut rows = Vec::new();
+    let mut measured = false;
     let mut day = today;
     while day >= from {
         let bars: Vec<BarRow> = sleep::bars_of(&shown, day, zone)
@@ -168,12 +192,13 @@ fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone, aside: 
                 let entry = shown.iter().find(|e| e.id == bar.id)?;
                 let (down, up) = (sleep::said_at(&entry.down).map(|(c, _)| c).unwrap_or_default(), sleep::said_at(&entry.up).map(|(c, _)| c).unwrap_or_default());
                 let words = match sleep::in_bed(entry) {
-                    Some(minutes) => say("sleep-in-bed", &[("from", down.clone()), ("to", up.clone()), ("length", length(minutes))]),
+                    Some(minutes) => say(if entry.measured { "sleep-by-watch" } else { "sleep-in-bed" }, &[("from", down.clone()), ("to", up.clone()), ("length", length(minutes))]),
                     None => format!("{down} – {up}").trim_matches([' ', '–']).trim().to_string(),
                 };
                 let entry_day: Date = entry.day.parse().ok()?;
                 let title = say(if entry.kind == NIGHT { "sleep-night-of" } else { "sleep-nap-of" }, &[("day", sioul_core::ongoing::short_day(tr(), entry_day))]);
-                Some(BarRow { id: bar.id, kind: bar.kind, from: bar.from.unwrap_or(-1), to: bar.to.unwrap_or(-1), words, down, up, title })
+                measured |= entry.measured;
+                Some(BarRow { id: bar.id, kind: bar.kind, from: bar.from.unwrap_or(-1), to: bar.to.unwrap_or(-1), words, down, up, measured: entry.measured, title })
             })
             .collect();
         if !bars.is_empty() {
@@ -197,13 +222,22 @@ fn view_of(entries: &[Entry], period: i64, today: Date, zone: &TimeZone, aside: 
     if !aside.is_empty() {
         lines.push(say("sleep-set-aside", &[("files", aside.join(", "))]));
     }
+    let offers = offered
+        .iter()
+        .filter_map(|offer| {
+            let ((from, down), (to, up)) = (sleep::said_at(&offer.down)?, sleep::said_at(&offer.up)?);
+            let minutes = (up.as_second() - down.as_second()) / 60;
+            Some(OfferRow { id: offer.id.clone(), title: say("sleep-night-of", &[("day", day_words(offer.day.parse().ok()?))]), words: say("sleep-by-watch", &[("from", from), ("to", to), ("length", length(minutes))]) })
+        })
+        .collect();
     json(&View {
         period,
         periods: PERIODS.iter().map(|&p| (p, tr().text(&format!("sleep-period-{p}"), None))).collect(),
         rows,
+        offers,
         lines,
         title: tr().text("sleep-noted-title", None),
-        note: tr().text("sleep-doctor-note", None),
+        note: tr().text(if measured { "sleep-doctor-note-watch" } else { "sleep-doctor-note" }, None),
     })
 }
 
@@ -214,10 +248,10 @@ pub(crate) fn view(args: &str) -> String {
     keep_now();
     let now = jiff::Zoned::now();
     let dir = sleep::folder();
-    view_of(&sleep::all_in(&dir), asked["period"].as_i64().unwrap_or(PERIODS[0]), now.date(), now.time_zone(), &sleep::set_aside_in(&dir))
+    view_of(&sleep::all_in(&dir), &offers_now(), asked["period"].as_i64().unwrap_or(PERIODS[0]), now.date(), now.time_zone(), &sleep::set_aside_in(&dir))
 }
 
-/// A line's card's act (`{"act": "change"|"delete", "id", "field", "value", "view"}`):
+/// A line's card's act, or the answer to a watch's night offered (`{"act": "change"|"delete"|"take"|"leave", "id", "field", "value", "view"}`):
 /// written on a thread of its own, said with Undo, then the view (`view`, its
 /// asked words) made again. A problem said in the status line.
 pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
@@ -234,18 +268,27 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, args: &str) {
         // What each act did (the entry before and after), for an Undo that compares (review 94 R94-4).
         let done = match text("act").as_str() {
             // Marked deleted in the record alone; Undo puts its table back (review 92 R92-3).
-            "delete" => sleep::delete_in(&dir, &id).map(|gone| (gone.map(|was| (sleep::deleted(&was), was)), "sleep-deleted")),
+            "delete" => sleep::delete_in(&dir, &id).map(|gone| (gone.map(|was| sleep::Done { id: id.clone(), after: Some(sleep::deleted(&was)), before: Some(was) }), "sleep-deleted")),
             "change" => sleep::get_in(&dir, &id)
                 .ok_or_else(|| tr().text("thing-gone", None))
                 .and_then(|entry| sleep::typed(&entry, &text("field"), &text("value"), &TimeZone::system()))
                 .and_then(|value| sleep::change_in(&dir, &id, &text("field"), &value).map(|(before, _)| (sleep::changed(&before, &text("field"), &value), before)))
-                .map(|(after, before)| (Some((after, before)), "sleep-changed")),
+                .map(|(after, before)| (Some(sleep::Done { id: id.clone(), before: Some(before), after: Some(after) }), "sleep-changed")),
+            // A watch's night noted, or left for good; offered again by Undo.
+            answer @ ("take" | "leave") => {
+                let take = answer == "take";
+                offers_now()
+                    .iter()
+                    .find(|offer| offer.id == id)
+                    .ok_or_else(|| tr().text("thing-gone", None))
+                    .and_then(|offer| sleep::answer_offer(&dir, offer, take))
+                    .map(|done| (Some(done), if take { "sleep-watch-taken" } else { "sleep-watch-left" }))
+            }
             _ => Err(tr().text("setting-unknown-key", None)),
         };
         match done {
-            Ok((Some((after, was)), line)) => {
+            Ok((Some(back), line)) => {
                 let back_again = again.clone();
-                let back = sleep::Done { id: id.clone(), before: Some(was), after: Some(after) };
                 crate::mail::offer_back(&qt, &shared, tr().text(line, None), move |qt, shared| {
                     let (back_again, back) = (back_again.clone(), back.clone());
                     // Put back off the window's thread: the year file's lock is the exchange's too (review 92 R92-16).
@@ -284,7 +327,7 @@ mod tests {
             entry("2026-12-22-night", NIGHT, "2026-12-22T23:35:00+01:00", ""),
             entry("2026-12-22-nap-0", NAP, "2026-12-22T14:20:00+01:00", "2026-12-22T14:45:00+01:00"),
         ];
-        let view: serde_json::Value = serde_json::from_str(&view_of(&entries, 14, today, &zone, &[])).unwrap();
+        let view: serde_json::Value = serde_json::from_str(&view_of(&entries, &[], 14, today, &zone, &[])).unwrap();
         let days: Vec<&str> = view["rows"].as_array().unwrap().iter().map(|r| r["day"].as_str().unwrap()).collect();
         assert_eq!(days, ["2026-12-22", "2026-12-21"], "newest first; the 23rd, nothing said, no line");
         let first = &view["rows"][1]["bars"][0];
@@ -295,17 +338,26 @@ mod tests {
         let lines = view["lines"].as_array().unwrap();
         assert_eq!(lines.len(), 4, "{lines:?}");
         assert_eq!(view["period"], 14);
-        let empty: serde_json::Value = serde_json::from_str(&view_of(&[], 28, today, &zone, &[])).unwrap();
+        let empty: serde_json::Value = serde_json::from_str(&view_of(&[], &[], 28, today, &zone, &[])).unwrap();
         assert_eq!((empty["rows"].as_array().unwrap().len(), empty["lines"].as_array().unwrap().len()), (0, 0), "nothing said: nothing drawn, nothing said");
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&view_of(&[], 5, today, &zone, &[])).unwrap()["period"], 14, "a period not offered: the first");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&view_of(&[], &[], 5, today, &zone, &[])).unwrap()["period"], 14, "a period not offered: the first");
         assert_eq!((length(25), clock(25 * 60 + 30)), (say("sleep-length-minutes", &[("minutes", "25".into())]), "01:30".to_string()));
         // A change of no time said starts no write (review 92 R92-7: the drag's Undo waits for one only).
         let lunch = DayBlock { at: "12:40".into(), ..DayBlock::default() };
         assert!(said_later(today, "meal:1", None, Some(lunch)).is_none());
         let moved = DayBlock { wake: "08:00".into(), down: "23:10".into(), ..DayBlock::default() };
         assert!(said_later(today, "sleep", Some(DayBlock { wake: "07:30".into(), ..moved.clone() }), Some(moved)).is_none());
+        // A watch's night: offered with its times; once taken, its words say it is the watch's, and so does the doctor's sentence.
+        let offer = sleep::Offer { id: "2026-12-22-night".into(), day: "2026-12-22".into(), down: "2026-12-22T23:30:00+01:00".into(), up: "2026-12-23T08:40:00+01:00".into() };
+        let offered: serde_json::Value = serde_json::from_str(&view_of(&[], &[offer], 14, today, &zone, &[])).unwrap();
+        let by_watch = say("sleep-by-watch", &[("from", "23:30".into()), ("to", "08:40".into()), ("length", length(550))]);
+        assert_eq!((offered["offers"][0]["id"].as_str(), offered["offers"][0]["words"].as_str()), (Some("2026-12-22-night"), Some(by_watch.as_str())));
+        let taken = Entry { measured: true, ..entry("2026-12-22-night", NIGHT, "2026-12-22T23:30:00+01:00", "2026-12-23T08:40:00+01:00") };
+        let taken: serde_json::Value = serde_json::from_str(&view_of(&[taken], &[], 14, today, &zone, &[])).unwrap();
+        assert_eq!((taken["rows"][0]["bars"][0]["words"].as_str(), taken["note"].as_str()), (Some(by_watch.as_str()), Some(tr().text("sleep-doctor-note-watch", None).as_str())));
+        assert!(taken["lines"].as_array().unwrap().is_empty(), "never counted as hours in bed");
         // A year's file set aside: said in one line, its name given.
-        let aside: serde_json::Value = serde_json::from_str(&view_of(&[], 14, today, &zone, &["2026.toml.broken-1".to_string()])).unwrap();
+        let aside: serde_json::Value = serde_json::from_str(&view_of(&[], &[], 14, today, &zone, &["2026.toml.broken-1".to_string()])).unwrap();
         assert_eq!(aside["lines"], serde_json::json!([say("sleep-set-aside", &[("files", "2026.toml.broken-1".into())])]));
     }
 }

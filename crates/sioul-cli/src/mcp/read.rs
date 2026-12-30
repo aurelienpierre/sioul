@@ -967,7 +967,7 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     // The morning's reading of a watch speaks in words, in the weather's own line, as the window
     // says it; only while the person's own health is open to agents (it tells of the watch).
     let own_health = sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth);
-    if own_health && let Some(note) = desk.today.reading_note(&s.tr) {
+    if own_health && let Some(note) = sioul_core::readings::day_note(&desk.today, &s.config, &s.tr, &sioul_core::zone::now()) {
         view.weather_note = note;
     }
     // What cannot wait today (docs/tasks.md, "Not negotiable"): said only when one such task is open to

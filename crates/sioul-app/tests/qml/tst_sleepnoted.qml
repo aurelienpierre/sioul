@@ -112,6 +112,24 @@ Item {
             compare(said, [], "nothing said of an empty period")
         }
 
+        // A watch's nights nobody said: offered under the rows, each noted or left with one press; never shown to a doctor.
+        function test_a_watch_s_night_is_offered() {
+            const offered = JSON.parse(root.full)
+            offered.offers = [{ id: "2026-12-20-night", title: "Nuit du sam. 20 déc.", words: "23:30 – 08:40 · 9 h 10, selon votre montre" }]
+            mock.answer = JSON.stringify(offered)
+            view.show()
+            tryCompare(view, "opened", true)
+            tryVerify(() => named("sleepNotedTake-2026-12-20-night") !== null, 2000, "its offer comes")
+            verify(named("sleepNotedOffers").visible)
+            named("sleepNotedTake-2026-12-20-night").clicked()
+            named("sleepNotedLeave-2026-12-20-night").clicked()
+            compare(mock.acts.map(a => [a.act, a.id]), [["take", "2026-12-20-night"], ["leave", "2026-12-20-night"]])
+            view.doctor = true
+            tryVerify(() => named("sleepNotedTake-2026-12-20-night") === null, 2000, "nothing offered to a doctor")
+            verify(!named("sleepNotedOffers").visible)
+            view.doctor = false
+        }
+
         function test_a_line_says_times_and_lengths_and_opens_its_card() {
             mock.answer = root.full
             view.show()

@@ -449,6 +449,10 @@ pub struct ReadingReply {
     /// An instant, or "".
     pub read: String,
     pub synced: String,
+    /// The night that ended that morning, as measured: two instants, or "", and the minutes slept.
+    pub asleep: String,
+    pub woke: String,
+    pub slept: Option<u32>,
 }
 
 impl ReadingReply {
@@ -463,6 +467,9 @@ impl ReadingReply {
             covered: self.covered,
             read: self.read.clone(),
             synced: self.synced.clone(),
+            asleep: self.asleep.clone(),
+            woke: self.woke.clone(),
+            slept: self.slept,
             source: source.to_string(),
             ..crate::readings::Stored::default()
         };
@@ -502,6 +509,9 @@ fn readings_of(found: Option<&Value>) -> Result<Vec<ReadingReply>, Nonsense> {
             covered: item["covered"].as_bool().unwrap_or(false),
             read: instant(&item["read"]),
             synced: instant(&item["synced"]),
+            asleep: instant(&item["asleep"]),
+            woke: instant(&item["woke"]),
+            slept: item["slept"].as_u64().filter(|m| *m <= crate::readings::NIGHT_LONGEST as u64).map(|m| m as u32),
         });
     }
     Ok(out)
@@ -2336,7 +2346,12 @@ mod tests {
     fn readings_are_read_in_their_bounds() {
         let one = |item: serde_json::Value| refresh_reply(&serde_json::json!({ "readings": [item] }).to_string());
         let read = one(serde_json::json!({ "day": "2026-12-28", "morning": 34, "charged": 52, "drained": 3, "lowest": 31, "highest": 34, "covered": true, "read": "2026-12-28T06:42:00Z", "synced": "2026-12-28T06:30:00Z" })).unwrap();
-        assert_eq!(read.readings, vec![ReadingReply { day: "2026-12-28".into(), morning: Some(34), charged: Some(52), drained: Some(3), lowest: Some(31), highest: Some(34), covered: true, read: "2026-12-28T06:42:00Z".into(), synced: "2026-12-28T06:30:00Z".into() }]);
+        assert_eq!(read.readings, vec![ReadingReply { day: "2026-12-28".into(), morning: Some(34), charged: Some(52), drained: Some(3), lowest: Some(31), highest: Some(34), covered: true, read: "2026-12-28T06:42:00Z".into(), synced: "2026-12-28T06:30:00Z".into(), ..ReadingReply::default() }]);
+        // The night measured, kept beside it; a length no night has, or a time that is none, dropped.
+        let night = one(serde_json::json!({ "day": "2026-12-28", "asleep": "2026-12-27T22:40:00Z", "woke": "2026-12-28T06:10:00Z", "slept": 420 })).unwrap().readings[0].reading("garmin").stored;
+        assert_eq!((night.asleep.as_str(), night.woke.as_str(), night.slept), ("2026-12-27T22:40:00Z", "2026-12-28T06:10:00Z", Some(420)));
+        let none = one(serde_json::json!({ "day": "2026-12-28", "asleep": "late", "woke": 7, "slept": 1500 })).unwrap();
+        assert_eq!(none.readings[0], ReadingReply { day: "2026-12-28".into(), ..ReadingReply::default() });
         let wrong = one(serde_json::json!({ "day": "2026-12-28", "morning": 101, "charged": -4, "drained": 2.5, "read": "this morning" })).unwrap();
         assert_eq!(wrong.readings[0], ReadingReply { day: "2026-12-28".into(), ..ReadingReply::default() }, "out of bounds: dropped");
         assert!(one(serde_json::json!({ "day": "28/12/2026", "morning": 30 })).is_err(), "a day that is none");

@@ -4902,6 +4902,20 @@ fn days_undo<R>(pressed_at: i64, change: impl FnOnce(&mut Days) -> R) -> Result<
     days_change(&Days::default_path(), Zoned::now().date(), true, change)
 }
 
+/// The day started at the waking a watch measured last night, when nothing
+/// was said of that night (preset J.5, `readings::start_day`): asked before
+/// the day's plan is made and once an extension's readings are taken in,
+/// never on the window's thread. Settings that do not read change nothing.
+/// Whether the days' file changed.
+pub(crate) fn measured_waking() -> bool {
+    let Some(config) = crate::backend::config_read() else { return false };
+    let on = sioul_core::wiring::call::preset_on(&config, sioul_core::readings::STARTS_DAY);
+    sioul_core::readings::start_day(&Days::default_path(), &sioul_core::readings::folder(), &needs(), on, &sioul_core::zone::now()).unwrap_or_else(|why| {
+        eprintln!("sioul: the day's start by the watch's night not kept: {why}");
+        false
+    })
+}
+
 fn change_day(hours: &crate::hours::Hours, date: &str, edit: &DayEdit) -> String {
     match change_day_seen(hours, date, edit) {
         Ok((date, was, wrote)) => {

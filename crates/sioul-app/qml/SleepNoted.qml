@@ -36,8 +36,8 @@ SafePopup {
     property int period: 14
     // « Montrer à un médecin »: read-only, large type, Close alone.
     property bool doctor: false
-    // The view as Rust gives it: {period, periods, rows, lines, title, note}.
-    readonly property var shown: asked.known ? JSON.parse(asked.text) : ({ period: view.period, periods: [], rows: [], lines: [], title: "", note: "" })
+    // The view as Rust gives it: {period, periods, rows, offers, lines, title, note}.
+    readonly property var shown: asked.known ? JSON.parse(asked.text) : ({ period: view.period, periods: [], rows: [], offers: [], lines: [], title: "", note: "" })
     // The line whose card is open: a bar of `shown.rows` ({id, kind, words, down, up, title}).
     property var editing: null
 
@@ -73,7 +73,7 @@ SafePopup {
         ignoreUnknownSignals: true
 
         function onSharedIn(stores) {
-            if (view.opened && (stores.indexOf("data/sleep/") >= 0 || stores.indexOf("data/health-days.toml") >= 0))
+            if (view.opened && (stores.indexOf("data/sleep/") >= 0 || stores.indexOf("data/health-days.toml") >= 0 || stores.indexOf("data/readings/") >= 0))
                 view.asked.again()
         }
     }
@@ -242,6 +242,54 @@ SafePopup {
                                     onClicked: view.editing = words.modelData
                                 }
                             }
+                        }
+                    }
+                }
+
+                // The watch's nights nobody said: noted with a press, or left for good.
+                Label {
+                    objectName: "sleepNotedOffers"
+                    visible: !view.doctor && (view.shown.offers || []).length > 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    text: view.sioul.text("sleep-watch-offers")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 14
+                    color: view.theme.muted
+                }
+                Repeater {
+                    model: view.doctor ? [] : (view.shown.offers || [])
+
+                    delegate: Flow {
+                        id: offer
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Label {
+                            height: take.height
+                            verticalAlignment: Text.AlignVCenter
+                            text: offer.modelData.title + " · " + offer.modelData.words
+                            textFormat: Text.PlainText
+                            font.pixelSize: 14
+                            color: view.theme.text
+                        }
+                        Button {
+                            id: take
+
+                            objectName: "sleepNotedTake-" + offer.modelData.id
+                            text: view.sioul.text("sleep-watch-take")
+                            Accessible.name: text + " · " + offer.modelData.title
+                            onClicked: view.act({ act: "take", id: offer.modelData.id })
+                        }
+                        Button {
+                            objectName: "sleepNotedLeave-" + offer.modelData.id
+                            text: view.sioul.text("sleep-watch-leave")
+                            Accessible.name: text + " · " + offer.modelData.title
+                            onClicked: view.act({ act: "leave", id: offer.modelData.id })
                         }
                     }
                 }

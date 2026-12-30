@@ -33,6 +33,7 @@ fn entry_json(entry: &Entry) -> Value {
         "up": entry.up,
         "down_kept": entry.down_kept,
         "up_kept": entry.up_kept,
+        "measured": entry.measured,
         "in_bed_minutes": sleep::in_bed(entry),
         "later": entry.later,
     })

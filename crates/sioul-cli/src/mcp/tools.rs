@@ -1476,7 +1476,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "readings",
         title: "Your watch's readings",
-        description: "The readings of the body's charge a watch's service gave through an extension, one a day by its `day`: `morning` (the morning's highest charge, 0 to 100, the value the day is weighed by), `charged` (what the night charged), `drained`, `lowest` and `highest` (as far as read), `covered` (the night before was worn with no long gap), `read` and `synced` (when it was read, when the watch last gave its service its data), `source` (the extension that read it), `struck` (the person said it is wrong: it weighs nothing), `kept` (set or changed in the record itself: a later read never changes it), and `zone`, the watch maker's own band of the morning (0–25 low, 26–50 medium, 51–75 high, 76–100 very high). A low morning makes the day foggy and a medium one hazy, once a morning, unless the person chose the day's weather (the preset « Votre montre allège la journée », in the rules). Between `from` and `to` (four weeks to today when unsaid). Numbers as read, never a score or a goal. Listed only while the person opens their own health to agents. Never the extension's key. Read-only.",
+        description: "The readings of the body's charge a watch's service gave through an extension, one a day by its `day`: `morning` (the morning's highest charge, 0 to 100, the value the day is weighed by), `charged` (what the night charged), `drained`, `lowest` and `highest` (as far as read), `covered` (the night before was worn with no long gap), `read` and `synced` (when it was read, when the watch last gave its service its data), `asleep`, `woke` and `slept` (the night that ended that morning as measured, two instants and the minutes slept: what the person says of a night always wins over it), `source` (the extension that read it), `struck` (the person said it is wrong: it weighs nothing), `kept` (set or changed in the record itself: a later read never changes it), and `zone`, the watch maker's own band of the morning (0–25 low, 26–50 medium, 51–75 high, 76–100 very high). A low morning makes the day foggy and a medium one hazy, once a morning, unless the person chose the day's weather (the preset « Votre montre allège la journée », in the rules). Between `from` and `to` (four weeks to today when unsaid). Numbers as read, never a score or a goal. Listed only while the person opens their own health to agents. Never the extension's key. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1494,7 +1494,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_reading",
         title: "Change a reading",
-        description: "Changes one day's reading: `change` one field (`day`, `field` among morning, charged, drained, lowest, highest, covered, read, synced, source, struck, kept; `value`: a charge 0 to 100, true or false, an instant as 2026-12-28T07:42:00+01:00, \"\" clearing a value or a time); a field changed here is kept (`kept`): the watch's next read never writes over it; `struck` true says the reading is wrong, so that it weighs nothing on the day. Or `delete` the day (marked deleted in the record, never read again for that day). Said in Sioul's window with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you.",
+        description: "Changes one day's reading: `change` one field (`day`, `field` among morning, charged, drained, lowest, highest, covered, read, synced, asleep, woke, slept, source, struck, kept; `value`: a charge 0 to 100, minutes for slept, true or false, an instant as 2026-12-28T07:42:00+01:00, \"\" clearing a value or a time); a field changed here is kept (`kept`): the watch's next read never writes over it; `struck` true says the reading is wrong, so that it weighs nothing on the day. Or `delete` the day (marked deleted in the record, never read again for that day). Said in Sioul's window with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1503,7 +1503,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["change", "delete"], "description": "The change." },
                     "day": { "type": "string", "description": "The day, 2026-12-28." },
-                    "field": { "type": "string", "enum": ["morning", "charged", "drained", "lowest", "highest", "covered", "read", "synced", "source", "struck", "kept"], "description": "For change." },
+                    "field": { "type": "string", "enum": ["morning", "charged", "drained", "lowest", "highest", "covered", "read", "synced", "asleep", "woke", "slept", "source", "struck", "kept"], "description": "For change." },
                     "value": { "type": "string", "description": "For change: the value; \"\" clears it." },
                     "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }
                 }),

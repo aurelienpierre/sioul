@@ -10,8 +10,10 @@
 //! What a day keeps: the morning's highest charge (`morning`, 0 to 100, the
 //! value the day's weather is weighed by), what the night charged, what the
 //! day drained so far, its lowest and highest, whether the night was covered
-//! (worn, with no long gap), when it was read and when the watch last synced.
-//! Nothing else: no series, no score, no goal.
+//! (worn, with no long gap), when it was read and when the watch last synced;
+//! and the night that ended that morning as the watch measured it, when it is
+//! plausible: asleep, woke, how long slept. Nothing else: no series, no
+//! stages, no score, no goal.
 //!
 //! One file a year, `readings/<year>.toml` of Sioul's own data, its own
 //! format number (`FORMAT`), readable and editable by hand: one table per
@@ -27,7 +29,11 @@
 //! the person's own health open, and the preset « Votre montre allège la
 //! journée » (`today::Today::lighten`, docs/rules.md, J.4), which weighs the
 //! morning by the watch maker's own zones (`zone_of`) once a morning, only
-//! to lower a day, never above the person's own choice. Never the budgets.
+//! to lower a day, never above the person's own choice; and, for a night the
+//! person said nothing of (the night said in Sioul always has the last word),
+//! the presets « La journée commence à votre vrai réveil » (`start_day`, J.5)
+//! and « Une nuit courte est dite » (`short_night`, J.6), and the offer of the
+//! watch's times in « Sommeil noté » (`sleep::offers`). Never the budgets.
 
 use crate::today::Weather;
 use jiff::Zoned;
@@ -51,7 +57,7 @@ pub const NOON: Time = Time::constant(12, 0, 0, 0);
 const HEADER: &str = "# The readings of your watch, one a day (Sioul, Health).\n# The morning's highest charge and what the night charged, as read; nothing else.\n\n";
 
 /// The fields of an entry, by their names in the file and for agents.
-pub const FIELDS: &[&str] = &["morning", "charged", "drained", "lowest", "highest", "covered", "read", "synced", "source", "struck", "kept"];
+pub const FIELDS: &[&str] = &["morning", "charged", "drained", "lowest", "highest", "covered", "read", "synced", "asleep", "woke", "slept", "source", "struck", "kept"];
 
 /// One day's reading, as its table holds it (`[day."<day>"]`). A value not
 /// read is absent; a time not known is "".
@@ -82,6 +88,15 @@ pub struct Stored {
     /// When the watch last gave its service its data, as the service said; "" unknown.
     #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "text")]
     pub synced: String,
+    /// The night that ended that morning as measured: falling asleep and waking, instants with their
+    /// offset; "" unknown. Both, or neither, and used only when plausible (`Reading::night`).
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub asleep: String,
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub woke: String,
+    /// The minutes slept that night, as measured (the times awake left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slept: Option<u32>,
     /// What read it: the extension's id.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
@@ -124,6 +139,45 @@ pub struct Reading {
     /// The day, `2026-12-28`.
     pub day: String,
     pub stored: Stored,
+}
+
+/// The shortest and the longest night taken as plausible, in minutes: a watch
+/// whose detection fails gives nights of a whole day.
+pub const NIGHT_SHORTEST: i64 = 2 * 60;
+pub const NIGHT_LONGEST: i64 = 14 * 60;
+
+/// The night a reading holds, as measured and plausible (`Reading::night`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Night {
+    /// The evening it begins on, as the days' file and the record of sleep name it.
+    pub evening: Date,
+    pub asleep: Zoned,
+    pub woke: Zoned,
+    /// The minutes slept: as measured, never more than from falling asleep to waking.
+    pub slept: i64,
+}
+
+impl Reading {
+    /// The night that ended on the reading's morning, in `zone`: none when
+    /// struck or deleted, when a time is missing, when it does not end on
+    /// that day, begins before the noon before or after noon of the day, or
+    /// is not of a plausible length.
+    pub fn night(&self, zone: &jiff::tz::TimeZone) -> Option<Night> {
+        let s = &self.stored;
+        if s.struck || s.gone {
+            return None;
+        }
+        let day: Date = self.day.parse().ok()?;
+        let at = |when: &str| when.parse::<jiff::Timestamp>().ok().map(|t| t.to_zoned(zone.clone()));
+        let (asleep, woke) = (at(&s.asleep)?, at(&s.woke)?);
+        let minutes = (woke.timestamp().as_second() - asleep.timestamp().as_second()) / 60;
+        let evening = if asleep.hour() < 12 { asleep.date().yesterday().ok()? } else { asleep.date() };
+        if !(NIGHT_SHORTEST..=NIGHT_LONGEST).contains(&minutes) || woke.date() != day || evening != day.yesterday().ok()? {
+            return None;
+        }
+        let slept = s.slept.map_or(minutes, i64::from).min(minutes);
+        Some(Night { evening, asleep, woke, slept })
+    }
 }
 
 /// What one write did to day `day`: its table before and after it (none:
@@ -231,7 +285,10 @@ pub fn checked(reading: &Reading) -> Result<(), String> {
             return Err(format!("{name}: a charge reads from 0 to {MOST}"));
         }
     }
-    for (name, value) in [("read", &s.read), ("synced", &s.synced)] {
+    if s.slept.is_some_and(|m| i64::from(m) > NIGHT_LONGEST) {
+        return Err(format!("slept: a night's minutes, {NIGHT_LONGEST} at most"));
+    }
+    for (name, value) in [("read", &s.read), ("synced", &s.synced), ("asleep", &s.asleep), ("woke", &s.woke)] {
         if !value.is_empty() && value.parse::<jiff::Timestamp>().is_err() {
             return Err(format!("{name}: an instant with its offset, 2026-12-28T07:42:00+01:00"));
         }
@@ -291,6 +348,11 @@ pub fn changed(before: &Stored, field: &str, value: &str) -> Result<Stored, Stri
         "covered" => after.covered = mark(value)?,
         "read" => after.read = instant(value)?,
         "synced" => after.synced = instant(value)?,
+        "asleep" => after.asleep = instant(value)?,
+        "woke" => after.woke = instant(value)?,
+        "slept" => {
+            after.slept = if value.is_empty() { None } else { Some(value.parse::<u32>().ok().filter(|m| i64::from(*m) <= NIGHT_LONGEST).ok_or_else(|| format!("{value}: a night's minutes, {NIGHT_LONGEST} at most"))?) }
+        }
         "source" => after.source = value.chars().filter(|c| !c.is_control()).take(64).collect(),
         "struck" => after.struck = mark(value)?,
         "kept" => {
@@ -429,6 +491,95 @@ pub fn weigh(today: &mut crate::today::Today, dir: &Path, preset: (bool, bool), 
     }
 }
 
+/// The preset « La journée commence à votre vrai réveil » (docs/rules.md, J.5):
+/// run by this module on every device (`start_day`), on unless turned off.
+pub const STARTS_DAY: &str = "reading-starts-day";
+
+/// The preset « Une nuit courte est dite » (docs/rules.md, J.6): run by this
+/// module on every device (`short_night`), on unless turned off.
+pub const SHORT_NIGHT: &str = "short-night-said";
+
+/// Last night's waking as measured, put on the night's block of the days'
+/// file at `path` (`DayBlock::woke`), from which the day then starts
+/// (`Needs::night_of`): only before noon, once the waking the plan expected
+/// is past (a watch that ends a night too early never wakes anyone), and
+/// only while the person said nothing of that night: what is said there wins,
+/// now or later. Taken off when the preset is off or the reading was struck.
+/// Whether the file changed. Never on the window's thread.
+pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool, now: &Zoned) -> Result<bool, String> {
+    let today = now.date();
+    let Ok(evening) = today.yesterday() else { return Ok(false) };
+    if now.time() >= NOON {
+        return Ok(false);
+    }
+    let zone = now.time_zone();
+    let reading = get_in(dir, &today.to_string());
+    let woke = match &reading {
+        _ if !on => String::new(),
+        Some(read) => read.night(zone).filter(|night| night.woke <= *now).map(|night| night.woke.strftime("%H:%M").to_string()).unwrap_or_default(),
+        // No reading here: another device may have one, and its word stays.
+        None => return Ok(false),
+    };
+    let wanted = |days: &crate::needs::Days| -> bool {
+        let there = days.get(evening, "sleep").map_or("", |b| b.woke.as_str());
+        if there == woke {
+            return false;
+        }
+        woke.is_empty() || (!days.night_said(evening) && needs.expected_waking(evening, zone, days).is_some_and(|at| at <= now.timestamp().as_second()))
+    };
+    // Looked at first without the lock: most passes write nothing.
+    if !wanted(&crate::needs::Days::load(path)) {
+        return Ok(false);
+    }
+    crate::needs::Days::change_file(path, today, |days| {
+        let write = wanted(days);
+        if write {
+            days.change(evening, "sleep", |b| b.woke = woke.clone());
+        }
+        write
+    })
+}
+
+/// A last night shorter than this many minutes slept is a short one, and so
+/// are two of the last three shorter than `SHORT_OF_THREE`
+/// (docs/research/wearables.md §7.1, R3).
+const SHORT_LAST: i64 = 6 * 60;
+const SHORT_OF_THREE: i64 = 6 * 60 + 30;
+
+/// Whether the nights the watch measured before `now` were short, before
+/// noon: last night, or two of the last three. A night said in Sioul (`days`)
+/// is the person's: the watch says nothing of it; without last night's
+/// measure, nothing is said.
+pub fn short_night(readings: &[Reading], days: &crate::needs::Days, now: &Zoned) -> bool {
+    if now.time() >= NOON {
+        return false;
+    }
+    let slept = |back: i64| -> Option<i64> {
+        let day = now.date().checked_sub(jiff::Span::new().days(back)).ok()?;
+        let night = readings.iter().find(|r| r.day == day.to_string())?.night(now.time_zone())?;
+        (!days.night_said(night.evening) && night.woke <= *now).then_some(night.slept)
+    };
+    let Some(last) = slept(0) else { return false };
+    last < SHORT_LAST || [Some(last), slept(1), slept(2)].into_iter().flatten().filter(|m| *m < SHORT_OF_THREE).count() >= 2
+}
+
+/// What the watch says of today in the weather's line, in words, never a
+/// number: the morning's reading (`Today::reading_note`), else a short night
+/// (J.6) with the tap that keeps less for today, while the day is clear and
+/// the person chose nothing.
+pub fn day_note(today: &crate::today::Today, config: &crate::config::Config, tr: &crate::i18n::Translator, now: &Zoned) -> Option<String> {
+    if let Some(note) = today.reading_note(tr) {
+        return Some(note);
+    }
+    if today.chosen_by_person() || today.weather_now() != Weather::Clear || now.time() >= NOON || !crate::wiring::call::preset_on(config, SHORT_NIGHT) {
+        return None;
+    }
+    let from = now.date().checked_sub(jiff::Span::new().days(2)).unwrap_or(now.date());
+    let lately = between(&all_in(&folder()), from, now.date());
+    let days = crate::needs::Days::load(&crate::needs::Days::default_path());
+    short_night(&lately, &days, now).then(|| tr.text("task-weather-short-night", None))
+}
+
 /// The usual mornings of the last `days` days before `day`, for the Health
 /// page's one plain line: the morning values in order, struck ones left out.
 pub fn mornings(readings: &[Reading], day: Date, days: i64) -> Vec<(String, u8)> {
@@ -509,6 +660,97 @@ mod tests {
         assert!(put_back_if(&dir, &done).unwrap());
         assert_eq!(get_in(&dir, "2026-12-28").unwrap().stored.morning, Some(60));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn night(day: &str, asleep: &str, woke: &str, slept: Option<u32>) -> Reading {
+        Reading { day: day.into(), stored: Stored { asleep: asleep.into(), woke: woke.into(), slept, ..Stored::default() } }
+    }
+
+    fn paris(when: &str) -> Zoned {
+        when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()).unwrap()
+    }
+
+    /// A night is taken only when plausible: both times, 2 to 14 hours,
+    /// ended on its day, begun that evening or after midnight; never struck.
+    #[test]
+    fn only_a_plausible_night_is_taken() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let evening = |r: &Reading| r.night(&zone).map(|n| (n.evening.to_string(), n.slept));
+        let good = night("2026-12-28", "2026-12-27T22:40:00Z", "2026-12-28T06:10:00Z", Some(420));
+        assert_eq!(evening(&good), Some(("2026-12-27".to_string(), 420)));
+        let late = night("2026-12-28", "2026-12-28T00:30:00+01:00", "2026-12-28T07:00:00+01:00", None);
+        assert_eq!(evening(&late), Some(("2026-12-27".to_string(), 390)), "begun after midnight: the evening before");
+        for (asleep, woke) in [
+            ("2026-12-27T06:00:00+01:00", "2026-12-28T07:00:00+01:00"),
+            ("2026-12-28T06:00:00+01:00", "2026-12-28T07:00:00+01:00"),
+            ("", "2026-12-28T07:00:00+01:00"),
+            ("2026-12-26T23:00:00+01:00", "2026-12-27T07:00:00+01:00"),
+            ("2026-12-28T13:00:00+01:00", "2026-12-28T19:00:00+01:00"),
+        ] {
+            assert_eq!(evening(&night("2026-12-28", asleep, woke, None)), None, "{asleep} {woke}");
+        }
+        let mut struck = good;
+        struck.stored.struck = true;
+        assert_eq!(evening(&struck), None);
+    }
+
+    /// The day starts at the measured waking, once the expected one is past,
+    /// only for a night nobody said; what is said later wins; struck or
+    /// turned off, it is taken off; after noon nothing moves.
+    #[test]
+    fn the_day_starts_at_the_measured_waking_unless_said() {
+        use crate::needs::{Days, Needs, Sleep};
+        let base = dir("start");
+        let (dir, path) = (base.join("readings"), base.join("days.toml"));
+        std::fs::create_dir_all(&base).unwrap();
+        let needs = Needs { sleep_on: true, sleep: Sleep { bed: "23:00".into(), wake: "07:00".into(), ..Sleep::default() }, ..Needs::default() };
+        let evening: Date = "2026-12-27".parse().unwrap();
+        let read = night("2026-12-28", "2026-12-27T23:30:00+01:00", "2026-12-28T08:40:00+01:00", None);
+        record_in(&dir, &read).unwrap();
+        let now = paris("2026-12-28T09:00:00");
+        assert!(start_day(&path, &dir, &needs, true, &now).unwrap());
+        assert!(!start_day(&path, &dir, &needs, true, &now).unwrap(), "once");
+        let days = Days::load(&path);
+        assert_eq!(days.get(evening, "sleep").unwrap().woke, "08:40");
+        assert!(!days.night_said(evening), "measured is not said");
+        assert_eq!(needs.chain_on(now.date(), now.time_zone(), &days, &[], &crate::needs::ChainRules::shipped()).night_end, Some(paris("2026-12-28T08:40:00").timestamp().as_second()));
+        // Said since: the word wins.
+        let mut said = days.clone();
+        said.change(evening, "sleep", |b| b.up = "08:00".into());
+        assert_eq!(needs.chain_on(now.date(), now.time_zone(), &said, &[], &crate::needs::ChainRules::shipped()).night_end, Some(paris("2026-12-28T08:00:00").timestamp().as_second()));
+        // Turned off, it goes.
+        assert!(start_day(&path, &dir, &needs, false, &now).unwrap());
+        assert!(Days::load(&path).get(evening, "sleep").is_none());
+        assert!(!start_day(&path, &dir, &needs, true, &paris("2026-12-28T12:30:00")).unwrap(), "the morning over");
+        // A night said is never written on; one that ends before its expected waking waits for it.
+        Days::change_file(&path, now.date(), |days| days.change(evening, "sleep", |b| b.down = "23:10".into())).unwrap();
+        assert!(!start_day(&path, &dir, &needs, true, &now).unwrap(), "bed said");
+        std::fs::remove_file(&path).unwrap();
+        change_in(&dir, "2026-12-28", "woke", "2026-12-28T04:00:00+01:00").unwrap();
+        assert!(!start_day(&path, &dir, &needs, true, &paris("2026-12-28T04:30:00")).unwrap(), "before the expected waking: nobody is woken");
+        assert!(start_day(&path, &dir, &needs, true, &paris("2026-12-28T07:10:00")).unwrap());
+        change_in(&dir, "2026-12-28", "struck", "true").unwrap();
+        assert!(start_day(&path, &dir, &needs, true, &paris("2026-12-28T07:20:00")).unwrap(), "struck: taken off");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// A short night: under 6 hours, or two of the last three under 6 h 30;
+    /// never one the person said, never without last night's measure.
+    #[test]
+    fn a_short_night_is_known_by_its_length() {
+        let days = crate::needs::Days::default();
+        let now = paris("2026-12-28T09:00:00");
+        let of = |minutes: [Option<u32>; 3]| -> Vec<Reading> {
+            minutes.iter().zip(26..).filter_map(|(m, d)| m.map(|m| night(&format!("2026-12-{d}"), &format!("2026-12-{}T23:00:00+01:00", d - 1), &format!("2026-12-{d}T07:30:00+01:00"), Some(m)))).collect()
+        };
+        assert!(short_night(&of([None, None, Some(350)]), &days, &now));
+        assert!(!short_night(&of([None, None, Some(380)]), &days, &now));
+        assert!(short_night(&of([Some(385), None, Some(380)]), &days, &now), "two of three");
+        assert!(!short_night(&of([Some(300), Some(300), None]), &days, &now), "last night not measured");
+        assert!(!short_night(&of([None, None, Some(350)]), &days, &paris("2026-12-28T12:10:00")));
+        let mut said = crate::needs::Days::default();
+        said.change("2026-12-27".parse().unwrap(), "sleep", |b| b.up = "07:00".into());
+        assert!(!short_night(&of([None, None, Some(350)]), &said, &now), "a night said is the person's");
     }
 
     /// The watch maker's zones: 25 is low, 26 medium, 50 medium, 51 high,

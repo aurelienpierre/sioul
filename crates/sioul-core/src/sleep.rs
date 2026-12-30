@@ -81,6 +81,8 @@ pub struct Entry {
     pub down_kept: bool,
     /// The same for getting up.
     pub up_kept: bool,
+    /// Its times are a watch's, taken from its offer (`take_offer`), not said by the person.
+    pub measured: bool,
     /// What a later version writes in an entry, kept as it is.
     pub later: toml::Table,
 }
@@ -97,6 +99,9 @@ pub struct Stored {
     pub down_kept: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub up_kept: bool,
+    /// Its times are a watch's, taken at its offer (`take_offer`); off again once the person says or changes one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub measured: bool,
     /// Deleted by the person: hidden everywhere, never filled again from the days'
     /// file, its times cleared (R92-3). A new statement for it takes the mark off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -198,6 +203,7 @@ fn entry_from(id: &str, stored: &Stored) -> Option<Entry> {
         up: stored.up.clone(),
         down_kept: stored.down_kept,
         up_kept: stored.up_kept,
+        measured: stored.measured,
         later: stored.later.clone(),
     })
 }
@@ -354,6 +360,10 @@ pub fn write_said_seen(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Done
         if stored.gone {
             *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
         }
+        // What is said takes the place of what a watch measured: its other time goes too.
+        if stored.measured {
+            *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
+        }
         for field in fields {
             match *field {
                 "down" => (stored.down, stored.down_kept) = (said.down.clone(), false),
@@ -459,6 +469,7 @@ pub fn changed(before: &Stored, field: &str, value: &str) -> Stored {
     } else {
         (after.up, after.up_kept) = (value.to_string(), true);
     }
+    after.measured = false;
     after
 }
 
@@ -490,6 +501,10 @@ pub fn keep_in(dir: &Path, days: &Days, zone: &TimeZone) -> Result<usize, String
                 let stored = entries.entry(entry.id.clone()).or_default();
                 if stored.gone {
                     continue;
+                }
+                // Said since: what a watch measured gives its place, whole.
+                if stored.measured {
+                    *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
                 }
                 let mut filled = false;
                 if stored.down.is_empty() && !stored.down_kept && !entry.down.is_empty() {
@@ -614,6 +629,49 @@ pub fn add_in(dir: &Path, day: Date, key: &str, kind: &str, down: &str, up: &str
     entry_from(&id, &stored).ok_or_else(|| format!("{id}: not an entry of the record"))
 }
 
+/// A night a watch measured that nobody said, offered for the record (`offers`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Offer {
+    /// The entry it would make (`id_of`).
+    pub id: String,
+    pub day: String,
+    /// Falling asleep and waking, as the record writes them.
+    pub down: String,
+    pub up: String,
+}
+
+/// How many nights back a watch's night is offered for.
+pub const OFFERED_NIGHTS: i64 = 7;
+
+/// The nights of the last week a watch measured, plausible (`Reading::night`),
+/// that nobody said: no entry in the record, none deleted there, nothing said
+/// on the days' file. Newest first. Offered, never written by itself.
+pub fn offers(dir: &Path, readings: &[crate::readings::Reading], days: &Days, today: Date, zone: &TimeZone) -> Vec<Offer> {
+    let from = today.checked_sub(jiff::Span::new().days(OFFERED_NIGHTS - 1)).unwrap_or(today);
+    crate::readings::between(readings, from, today)
+        .iter()
+        .rev()
+        .filter_map(|r| r.night(zone))
+        .filter(|night| !days.night_said(night.evening))
+        .map(|night| Offer { id: id_of(night.evening, "sleep"), day: night.evening.to_string(), down: moment(&night.asleep), up: moment(&night.woke) })
+        .filter(|offer| path_of(dir, &offer.day).ok().and_then(|p| read_year(&p)).is_none_or(|y| !y.entries.contains_key(&offer.id)))
+        .collect()
+}
+
+/// An offer answered: taken (`take`), its times kept as the watch's
+/// (`measured`), or left, marked so that it is never offered again (`gone`).
+/// Refused once there is something for that night. What it did, for Undo.
+pub fn answer_offer(dir: &Path, offer: &Offer, take: bool) -> Result<Done, String> {
+    change_year(dir, &offer.day, |entries| {
+        if entries.contains_key(&offer.id) {
+            return Err(format!("{}: there is one already", offer.id));
+        }
+        let after = if take { Stored { down: offer.down.clone(), up: offer.up.clone(), measured: true, ..Stored::default() } } else { deleted(&Stored::default()) };
+        entries.insert(offer.id.clone(), after.clone());
+        Ok(Done { id: offer.id.clone(), before: None, after: Some(after) })
+    })?
+}
+
 /// Every entry kept in `dir`, by day, those deleted left out; a year's file
 /// that does not read is passed over here (its first writer sets it aside:
 /// `set_aside_in` then says it).
@@ -681,9 +739,9 @@ fn minutes_of(clock: &str) -> Option<i64> {
     Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)
 }
 
-/// `Lines` of `entries` (one period's).
+/// `Lines` of `entries` (one period's), of what was said alone: a watch's night (`measured`) is not hours in bed.
 pub fn lines(entries: &[Entry]) -> Lines {
-    let nights: Vec<&Entry> = entries.iter().filter(|e| e.kind == NIGHT).collect();
+    let nights: Vec<&Entry> = entries.iter().filter(|e| e.kind == NIGHT && !e.measured).collect();
     let naps: Vec<&Entry> = entries.iter().filter(|e| e.kind == NAP).collect();
     let clock = |when: &str| said_at(when).and_then(|(c, _)| minutes_of(&c));
     Lines {
@@ -972,10 +1030,43 @@ mod tests {
         assert_eq!(open.iter().map(|b| (b.from, b.to)).collect::<Vec<_>>(), vec![(Some(11 * 60 + 35), None)], "its end left open");
     }
 
+    /// A watch's night is offered only for a night nobody said, taken as the
+    /// watch's or left for good, each undone; what the person says of it later
+    /// takes its place whole.
+    #[test]
+    fn a_watch_s_night_is_offered_for_a_night_nobody_said() {
+        use crate::readings::{Reading, Stored as Read};
+        let dir = folder("offers");
+        let read = |d: &str, asleep: &str, woke: &str| Reading { day: d.into(), stored: Read { asleep: asleep.into(), woke: woke.into(), ..Read::default() } };
+        let readings = vec![read("2026-12-21", "2026-12-20T23:00:00+01:00", "2026-12-21T07:00:00+01:00"), read("2026-12-22", "2026-12-21T22:30:00Z", "2026-12-22T06:00:00Z"), read("2026-12-23", "2026-12-21T06:00:00Z", "2026-12-23T07:00:00Z")];
+        let mut days = Days::default();
+        let ids = |days: &Days| offers(&dir, &readings, days, day("2026-12-23"), &zone()).into_iter().map(|o| o.id).collect::<Vec<_>>();
+        assert_eq!(ids(&days), ["2026-12-21-night", "2026-12-20-night"], "the night of two days is no night");
+        let first = offers(&dir, &readings, &days, day("2026-12-23"), &zone()).remove(0);
+        assert_eq!(first.down, "2026-12-21T23:30:00+01:00", "on the clock here");
+        let done = answer_offer(&dir, &first, true).unwrap();
+        assert!(get_in(&dir, &first.id).unwrap().measured);
+        assert_eq!(lines(&all_in(&dir)).in_bed, None, "never counted as hours in bed");
+        assert!(answer_offer(&dir, &first, true).is_err(), "once");
+        assert!(put_back_if(&dir, &done).unwrap());
+        let left = answer_offer(&dir, &first, false).unwrap();
+        assert_eq!(ids(&days), ["2026-12-20-night"], "left: never offered again");
+        assert!(put_back_if(&dir, &left).unwrap());
+        answer_offer(&dir, &first, true).unwrap();
+        days.change(day("2026-12-21"), "sleep", |b| b.up = "07:20".into());
+        said_from(&dir, day("2026-12-21"), "sleep", None, days.get(day("2026-12-21"), "sleep"), &zone()).unwrap();
+        let said = get_in(&dir, &first.id).unwrap();
+        assert_eq!((said.measured, said.down.as_str(), said.up.as_str()), (false, "", "2026-12-22T07:20:00+01:00"), "the word takes its place");
+        days.change(day("2026-12-20"), "sleep", |b| b.down = "23:40".into());
+        assert!(ids(&days).is_empty(), "said on the days' file");
+        let _ = crate::files::remove_dir_all(&dir);
+    }
+
     /// Invariant 11: the plan, the chain, the notices and the reviews never open the
     /// record: no other module of the core names it.
     #[test]
     fn nothing_else_reads_the_record() {
+        assert!(!include_str!("readings.rs").contains("crate::sleep"), "the readings never read the record");
         for (name, code) in [
             ("plan.rs", include_str!("plan.rs")),
             ("needs.rs", include_str!("needs.rs")),

@@ -392,7 +392,7 @@ In What reaches you ▸ **Do not disturb comes on by itself**:
 
 ### Busy {#busy}
 
-An event's card and form, and a task's panel, have a switch **Busy** (« Indisponible »; on a task, **Busy while I work on it**). While it lasts:
+An event's card and form, and a task's panel, have a switch **Busy** (on a task, **Busy while I work on it**). While it lasts:
 
 - it counts in the availability you share ([Agenda](agenda.md#your-availability));
 - each phone's table of calls reads it in its column **While busy** ([Each phone its own calls](calls.md#calls-per-phone));

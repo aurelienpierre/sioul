@@ -38,7 +38,7 @@ fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
     for preset in &running {
         assert_eq!(call::preset_on(&fresh, preset.id), !off_before.contains(&preset.id), "{}", preset.id);
     }
-    assert_eq!(declare::EVERYWHERE_PRESETS, ["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", "first-meal-follows-waking", "nap-follows-meal", "meals-keep-spacing", "reading-lightens-day"]);
+    assert_eq!(declare::EVERYWHERE_PRESETS, ["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", "first-meal-follows-waking", "nap-follows-meal", "meals-keep-spacing", "reading-lightens-day", "reading-starts-day", "short-night-said"]);
     assert!(declare::EVERYWHERE_PRESETS.iter().all(|id| running.iter().any(|p| p.id == *id && p.runs == "as-today")));
     // Never offered as a rule of yours yet, never run by the engine, never recorded.
     for preset in running.iter().filter(|p| declare::EVERYWHERE_PRESETS.contains(&p.id)) {

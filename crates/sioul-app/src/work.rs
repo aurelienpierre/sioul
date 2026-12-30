@@ -1193,6 +1193,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
     });
     {
         let generation = shared.work_generation.fetch_add(1, Ordering::Relaxed) + 1;
+        // Last night as a watch measured it, for a night nobody said: written before the days are read.
+        crate::health::measured_waking();
         // The files' stamp before anything is read: what is written after, by any
         // program, makes this plan older (`PlanShown::current`).
         let stamp = sioul_core::timeline::Stamp::now();
@@ -1281,7 +1283,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             now: {
                 // The morning's reading speaks in words, in the weather's own line (no row of its own).
                 let mut now = taskview::now(&cx, desk.today.weather_now(), &desk.today.aside);
-                if let Some(note) = desk.today.reading_note(cx.tr) {
+                if let Some(note) = sioul_core::readings::day_note(&desk.today, &load_config(), cx.tr, &sioul_core::zone::now()) {
                     now.weather_note = note;
                 }
                 now
