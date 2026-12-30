@@ -167,6 +167,8 @@ pub mod history;
 pub mod http;
 // The encrypted, logged-in IMAP session: also the spam filter's corpus (sioul-learn) on desktops.
 pub mod imap;
+// issues: what needs fixing on this device and the others (docs/issues.md).
+pub mod issues;
 pub mod keys;
 pub mod lease;
 // Signing in to a Nextcloud through its own page in the browser (Login Flow v2): a new device joins through it.

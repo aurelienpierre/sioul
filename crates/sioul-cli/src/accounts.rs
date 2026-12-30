@@ -542,8 +542,12 @@ pub(crate) fn sync_command(s: &Session, only: Option<&str>) -> Result<(), String
         });
     }
     let mut arrived = Vec::new();
+    // What does not work goes to the list Settings ▸ Problems shows (docs/issues.md).
+    let issues = sioul_core::issues::Issues::begin(&sioul_core::issues::List::path(&config::state_dir()), "cli");
     for account in accounts {
-        match secret::password(account).and_then(|p| sioul_sync::sync(account, &p)) {
+        let fetched = secret::password(account).and_then(|p| sioul_sync::sync(account, &p));
+        sioul_sync::issues::mail(&issues, account, &fetched);
+        match fetched {
             Ok(report) => {
                 say_report(s, account, &report);
                 learn_provider(s, account, report.first);
@@ -554,6 +558,7 @@ pub(crate) fn sync_command(s: &Session, only: Option<&str>) -> Result<(), String
             Err(e) => eprintln!("{}", crate::plain_lines(&e.sentence(&s.tr, &account.id))),
         }
     }
+    issues.close();
     // The configuration may have learned provider ids: read it again before judging.
     let config = Config::load(&s.config_path).unwrap_or_default();
     println!();

@@ -475,6 +475,19 @@ pub struct Entry {
     /// calendar's server; an older Sioul passes over it.
     #[serde(default, skip_serializing_if = "sioul_core::availability::BusyTimes::is_empty")]
     pub busy_tasks: sioul_core::availability::BusyTimes,
+    /// What needs fixing on it (docs/issues.md): its open issues, sixteen at
+    /// most, each short (`crate::issues::said`), so that one device shows the
+    /// lists of all. An empty list when nothing does; none from an older
+    /// Sioul, which does not say. Without their details from a device whose
+    /// profile is not sealed. Said again when the set changes, once an hour
+    /// at most, and every six hours for the counts
+    /// (`crate::issues::say_in_entry`). Sealed with the rest; an older Sioul
+    /// passes over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issues: Option<Vec<sioul_core::issues::Issue>>,
+    /// When it last said them (Unix seconds, its clock).
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub issues_at: i64,
     /// Its size changed at each writing (`share::pad_for`): read by nobody.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub pad: String,

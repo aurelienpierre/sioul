@@ -210,6 +210,24 @@ pub fn logins_refused() -> Vec<(String, String)> {
     hosts.host.into_iter().flat_map(|(host, known)| known.refused.into_iter().map(move |r| (host.clone(), r.login))).collect()
 }
 
+/// A login a host refused on this device: when (Unix seconds), and what the host said.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LoginRefused {
+    pub host: String,
+    pub login: String,
+    pub at: i64,
+    pub said: String,
+}
+
+/// `logins_refused`, with when and what each host said (`crate::issues`).
+pub fn refusals() -> Vec<LoginRefused> {
+    let hosts = {
+        let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        load()
+    };
+    hosts.host.into_iter().flat_map(|(host, known)| known.refused.into_iter().map(move |r| LoginRefused { host: host.clone(), login: r.login, at: r.at, said: r.said })).collect()
+}
+
 /// The hosts `account` sends its password to, as the clock names them: its
 /// mail's receiving and sending servers, or its calendars' and contacts'
 /// servers (where discovery found them, else the address given). None for

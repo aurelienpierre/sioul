@@ -3205,6 +3205,10 @@ fn know() -> Knowledge {
         learn_with(&mut kept, &others.claims, &others.entries, &others.heard, others.news, now);
         let replaced = replacements(&kept, &others.entries, &own);
         apply_replaced(&mut kept, &replaced);
+        // Where this device's files are not sealed, the others' problems are kept without their details.
+        if !crate::files::is_sealed(&peers_path()) {
+            sioul_sync::issues::keep_private(&mut kept);
+        }
         save_peers(&kept);
         Ok(kept)
     });

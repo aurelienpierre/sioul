@@ -75,6 +75,8 @@ mod gates;
 // PDF forms read and filled, a signature placed (docs/pdf-forms.md).
 mod forms;
 mod items;
+// issues: what needs fixing, read only (docs/issues.md).
+mod issues;
 // kept, timenoted, routines, calendars, projects: the records Sioul keeps in its own files and
 // folders, every field read and written (step 4 of the plan of 12 December 2026).
 mod kept;
