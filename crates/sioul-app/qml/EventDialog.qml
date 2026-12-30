@@ -1464,6 +1464,7 @@ SafeDialog {
                             required property int index
 
                             objectName: "eventOwnReminder"
+                            room: parent ? parent.width : 0
                             theme: dialog.theme
                             name: modelData.label
                             removable: true
@@ -1501,6 +1502,7 @@ SafeDialog {
                             required property var modelData
 
                             objectName: "eventOtherAlarm"
+                            room: parent ? parent.width : 0
                             theme: dialog.theme
                             quiet: true
                             name: modelData.label

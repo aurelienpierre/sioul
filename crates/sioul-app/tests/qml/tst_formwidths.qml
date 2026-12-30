@@ -103,6 +103,13 @@ Item {
         function readHours(text) { return JSON.stringify({ days: [], short: text }) }
         function calendarFileKnown(id) { return "[]" }
         function closeCalendarFile() {}
+        function calendars() { return JSON.stringify([{ id: "a", name: "Un agenda au nom assez long · sur cet appareil seulement", color: null, senders: [], from: "" }, { id: "b", name: "Un autre · nuage.exemple", color: null, senders: [], from: "" }]) }
+        function zoneName() { return "Europe/Paris" }
+        function forYouFalls(start, end, clock) { return "" }
+        function clockLine(start, end, clock) { return "" }
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: [{ label: "15 minutes avant, qui sonne", own: { when: "before", minutes: 15, how: "ring" } }], offers: [{ label: "Une heure avant", own: { when: "before", minutes: 60, how: "tell" } }] }) }
+        function reminderChoices(current) { return JSON.stringify([{ id: "", label: "Comme d'habitude, une fois avant de partir" }]) }
+        function pauseSources() { return JSON.stringify([{ id: "v", name: "Les vacances scolaires d'une zone au nom assez long" }]) }
     }
 
     // The window, its language a locale (a date's field reads its days' names there).
@@ -144,6 +151,7 @@ Item {
     Component { id: needDayMade; NeedDayForm { sioul: mock; theme: testTheme } }
     Component { id: suppliesUsedMade; SuppliesUsed { sioul: mock; theme: testTheme } }
     Component { id: passwordMade; AccountPassword { sioul: mock; theme: testTheme } }
+    Component { id: eventMade; EventDialog { sioul: mock; theme: testTheme } }
     Component { id: serversMade; AccountServers { sioul: mock; theme: testTheme } }
     Component { id: signInMade; ExtensionSignIn { sioul: mock; theme: testTheme } }
     Component { id: lineMade; LineDialog { sioul: mock; theme: testTheme; window: localeWindow } }
@@ -243,6 +251,7 @@ Item {
             { name: "done", made: doneMade, show: d => d.show({ put_away: "Le dossier de la banque", first: { text: long }, did: [long], rest: [], leave: [], starts_with: "", deadline: null }) },
             { name: "need's day", made: needDayMade, show: d => d.edit("add", { date: "2026-12-28", title: "Lundi 28 décembre", today: false }, null) },
             { name: "supplies used", made: suppliesUsedMade, show: d => d.ask("t") },
+            { name: "event", made: eventMade, show: d => { d.edit("", "2096-10-01"); d.moreShown = true; const again = find(d.contentItem, "eventRepeat"); again.currentIndex = 2; find(d.contentItem, "eventRepeatEnds").currentIndex = 2 } },
             { name: "servers", made: serversMade, show: d => d.ask({ id: "a", address: "une.adresse.assez.longue@exemple.org", host: "imap.exemple.org", port: 993, security: "tls", login: "une.adresse.assez.longue@exemple.org", smtp_host: "envoi.exemple.org", smtp_port: 587, smtp_security: "starttls" }) },
             { name: "password", made: passwordMade, show: d => d.ask({ id: "a", address: "une.adresse.assez.longue@exemple.org", host: "imap.exemple.org", login: "une.adresse.assez.longue@exemple.org", password_wanted: true, status: long, status_error: true }) },
             { name: "sign-in", made: signInMade, show: d => d.show({ id: "e", name: "Une extension au nom long", make: "", fields: [{ kind: "text", label: "Identifiant", help: long, masked: false }, { kind: "password", label: "Mot de passe", help: "", masked: true }] }) },

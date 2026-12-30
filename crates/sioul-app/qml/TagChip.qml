@@ -39,6 +39,9 @@ Rectangle {
     // × shown, with what it says to a screen reader.
     property bool removable: false
     property string removeName: ""
+    // The most it may take across, where a long name could pass a narrow page's edge: its name then
+    // ends in "…". 0: as wide as its words.
+    property real room: 0
 
     signal removeAsked()
 
@@ -76,6 +79,8 @@ Rectangle {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
+            width: chip.room > 0 ? Math.min(implicitWidth, Math.max(30, chip.room - (chip.framed ? 12 : 0) - (chip.iconName !== "" ? chip.pixelSize + 7 : 0) - (chip.removable ? 26 : 0))) : implicitWidth
+            elide: Text.ElideRight
             text: chip.prefix + chip.name
             textFormat: Text.PlainText
             font.pixelSize: chip.pixelSize

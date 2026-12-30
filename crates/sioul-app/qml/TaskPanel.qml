@@ -4627,6 +4627,7 @@ CardFrame {
                                 required property int index
 
                                 objectName: "taskOwnReminder"
+                                room: parent ? parent.width : 0
                                 theme: panel.theme
                                 name: modelData.label
                                 removable: panel.canEdit
@@ -4665,6 +4666,7 @@ CardFrame {
                                 required property var modelData
 
                                 objectName: "taskOtherAlarm"
+                                room: parent ? parent.width : 0
                                 theme: panel.theme
                                 quiet: true
                                 name: modelData.label
