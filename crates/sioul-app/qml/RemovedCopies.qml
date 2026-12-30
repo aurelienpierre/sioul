@@ -49,13 +49,16 @@ ColumnLayout {
         }
     }
 
+    // Something to show: a copy is kept.
+    readonly property bool any: (copies.view.copies || []).length > 0
+
     // The places that take every kind a copy holds.
     function placesFor(copy) {
         return (copies.view.into || []).filter(p => (copy.events === 0 || p.events) && (copy.tasks === 0 || p.tasks))
     }
 
     objectName: "removedCopies"
-    visible: (copies.view.copies || []).length > 0
+    visible: copies.any
     spacing: copies.theme.rowGap
     Component.onCompleted: copies.read()
 

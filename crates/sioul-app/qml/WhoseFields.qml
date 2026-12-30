@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Whose an agenda is, and whose name (docs/client.md, "Several agendas"): the
-// one control for it, used on each agenda's line in Agenda ⚙ ▸ Your agendas,
-// which writes at once, and in the forms that make a calendar (Agenda ⚙'s
-// "New agenda…", "Subscribe to a calendar…", and Settings ▸ Extensions when an
-// extension's agenda gets a new calendar), which write the same fields once
-// the calendar is made (`agendas::set_field`, `persons::set_agenda_person`).
-// One uniform list of roles: yours, a child's, another parent's, a partner's,
-// someone else's (a co-worker's, a friend's), shared. A child's, a partner's
-// or another parent's: one of your people of that relation, chosen in the
-// list or made with "New person…" (the caller opens a new person's side card);
-// someone else's: any of your people, or a name typed, or nobody; a shared
-// one's: a name typed. It says what it was told and keeps nothing: the host
-// writes, then gives it back its new state.
+// Whose an agenda is (docs/client.md, "Several agendas"), asked by the forms
+// that make one: Agenda ⚙'s "New agenda…" and "Subscribe to a calendar…",
+// Tasks ⚙'s "New task list…", and Settings ▸ Extensions when an extension's
+// agenda gets a new calendar. The same one choice as on each agenda's row
+// (AgendasSetup.qml): yours, one of your people by name, someone new (the
+// caller opens a new person's side card), a contact by name or address, or
+// made by a program. A person's relation, set on that person's page, says the
+// rest. It keeps nothing: the form holds the choice until it makes the agenda.
 
 pragma ComponentBehavior: Bound
 
@@ -26,78 +21,62 @@ ColumnLayout {
 
     required property var sioul
     required property var theme
-    // The persons each role may name, `agenda::setup`'s `persons`: {child: [{id, name}], partner: […], parent: […], someone: […]}.
-    property var persons: ({})
-    // "yours", "child", "parent", "partner", "someone" or "shared".
-    property string whose: "yours"
-    // Whose it is as a person, by id; "" none.
-    property string personId: ""
-    // A name said with no person (an older Sioul's), or a shared agenda's name.
-    property string name: ""
+    // Your people, [{id, name}]: `agenda::setup`'s `persons.someone`.
+    property var people: []
+    // "me", "program", "contact", or a person's address, `sioul:person/<id>`.
+    property string owner: "me"
+    // The contact, as typed or completed.
+    property string contact: ""
 
-    // Its role chosen; one of your people chosen ("" none); a shared one's name typed;
-    // "New person…" asked, with the relation the person's side card starts from.
-    signal whoseChosen(string whose)
-    signal personChosen(string id)
-    signal nameGiven(string name)
-    signal newPersonAsked(string relation)
+    signal ownerChosen(string owner)
+    signal contactGiven(string words)
+    signal newPersonAsked
 
-    readonly property var choices: ["yours", "child", "parent", "partner", "someone", "shared"]
-    // The roles that name one of your people (docs/persons.md).
-    readonly property bool namesPerson: ["child", "partner", "parent", "someone"].indexOf(fields.whose) >= 0
-    // The role's own control shown; off where the role is chosen beside it (an agenda's row,
-    // its card then holding whose name alone: AgendaCard.qml).
-    property bool roleShown: true
+    readonly property var choices: ["me"].concat(fields.people.map(p => "sioul:person/" + p.id)).concat(["new", "contact", "program"])
+    readonly property var labels: fields.choices.map((c, i) => i > 0 && i <= fields.people.length ? fields.theme.plain(fields.people[i - 1].name) : fields.sioul.text(({ me: "agenda-whose-short-yours", new: "agenda-owner-new-person", contact: "together-contact", program: "agenda-whose-short-shared" })[c]))
 
     spacing: fields.theme.labelGap
 
     Label {
-        visible: fields.roleShown
         text: fields.sioul.text("agenda-whose")
         color: fields.theme.text
     }
     PlainComboBox {
+        id: choice
+
         objectName: "agendaWhose"
-        visible: fields.roleShown
         Layout.fillWidth: true
-        model: fields.choices.map(w => fields.sioul.text("agenda-whose-" + w))
-        currentIndex: Math.max(0, fields.choices.indexOf(fields.whose))
+        model: fields.labels
+        currentIndex: Math.max(0, fields.choices.indexOf(fields.owner))
         Accessible.name: fields.sioul.text("agenda-whose")
         onActivated: index => {
-            if (fields.choices[index] !== fields.whose)
-                fields.whoseChosen(fields.choices[index])
+            const chosen = fields.choices[index]
+            // Someone new: the choice stays until that person is made.
+            if (chosen === "new")
+                fields.newPersonAsked()
+            else if (chosen !== fields.owner)
+                fields.ownerChosen(chosen)
+            choice.currentIndex = Qt.binding(() => Math.max(0, fields.choices.indexOf(fields.owner)))
         }
     }
-    // Whose name: a person of the household (docs/persons.md).
-    PersonChooser {
-        objectName: "agendaPerson"
-        visible: fields.namesPerson
+    AddressField {
+        id: contactField
+
+        objectName: "agendaOwnerContact"
+        visible: fields.owner === "contact"
         Layout.fillWidth: true
         sioul: fields.sioul
         theme: fields.theme
-        persons: (fields.persons || {})[fields.whose] || []
-        personId: fields.personId
-        // Someone else's name typed shows in its field below, not here.
-        fallback: fields.whose === "someone" ? "" : fields.name
-        Accessible.name: fields.sioul.text(fields.whose === "child" ? "agenda-person-child" : "agenda-person")
-        onChosen: id => fields.personChosen(id)
-        onNewAsked: fields.newPersonAsked(({ child: "child", partner: "partner", parent: "other-parent" })[fields.whose] || "")
-    }
-    // A shared agenda's, or someone else's with none of your people chosen: whose name, typed.
-    TextField {
-        objectName: "agendaSharedName"
-        visible: fields.whose === "shared" || (fields.whose === "someone" && fields.personId === "")
-        Layout.fillWidth: true
-        text: fields.name
-        placeholderText: fields.sioul.text("agenda-person")
+        text: fields.contact
+        placeholderText: fields.sioul.text("agenda-owner-contact")
         Accessible.name: placeholderText
-        onEditingFinished: if (text.trim() !== fields.name)
-            fields.nameGiven(text.trim())
+        onTextChanged: if (text !== fields.contact)
+            fields.contactGiven(text)
     }
     // What another person's agenda does, said where it is chosen (review of 3346ff96, 6).
     Label {
         objectName: "agendaWhoseTheirs"
-        visible: ["partner", "parent", "someone"].indexOf(fields.whose) >= 0
+        visible: fields.owner !== "me" && fields.owner !== "program"
         Layout.fillWidth: true
         text: fields.sioul.text("extension-agenda-theirs")
         textFormat: Text.PlainText

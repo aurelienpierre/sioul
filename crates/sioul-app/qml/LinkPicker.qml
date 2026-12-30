@@ -127,9 +127,9 @@ SafeDialog {
         }
         if (item.linked || picker.source === null)
             return
-        // An agenda: its address written in the card, said with Undo (`attachAgenda`).
+        // An agenda: its address written in the card, said with Undo (`setAgendaOwner`).
         if (item.kind === "agenda")
-            picker.sioul.attachAgenda(item.place, "sioul:contact/" + picker.cardUid)
+            picker.sioul.setAgendaOwner(item.place, "sioul:contact/" + picker.cardUid)
         else
             picker.sioul.linkThings(picker.source.uri, item.uri)
         picker.close()

@@ -9,7 +9,7 @@
 // public holidays then its school holidays; "Another country…" for the
 // others, chosen by their names; where the person's country has none here,
 // one sentence says so and the others are offered at once. Then its name,
-// whose it is (a child's timetable goes to that child), what it is for, and
+// whose it is (a program's until said: a child's timetable goes to that child), what it is for, and
 // whether it holds holidays: public ones count as your days off unless you
 // say not, school ones do not unless you say so; the Ministry's school
 // holidays begin after class. A calendar of events may be said your own busy
@@ -40,14 +40,14 @@ ColumnLayout {
     property string country: ""
     // The countries offered to choose from: "Another country…" pressed, or the person's own has none here.
     property bool elsewhere: false
-    // The persons each role may name (`agenda::setup`'s `persons`), and whose it is until Subscribe
-    // (WhoseFields.qml, the control of each agenda's line): the role, the person chosen, a name typed.
+    // The people it may be given to (`agenda::setup`'s `persons`).
     property var persons: ({})
-    property string whose: "yours"
-    property string personId: ""
-    property string personName: ""
-    // Another person's (a partner's, another parent's, a co-worker's): never your busy time.
-    readonly property bool anothers: ["partner", "parent", "someone"].indexOf(form.whose) >= 0
+    // Whose it is, until Subscribe (WhoseFields.qml): "me", "program", one of your people
+    // (`sioul:person/<id>`) or "contact", then the words typed, or the card they came from.
+    property string owner: "program"
+    property string contact: ""
+    property string card: ""
+    readonly property string ownerSaid: form.owner !== "contact" ? form.owner : form.card !== "" ? form.card : form.contact.trim()
     readonly property var kinds: ["", "public", "school"]
     readonly property var countries: form.offer.countries || []
     readonly property string home: form.offer.home || ""
@@ -65,15 +65,10 @@ ColumnLayout {
     // A subscription still asked by the form as it was is no longer this form's: its answer only
     // says its problem (`leftToken`).
     property string leftToken: ""
-    // The person chosen for `leftToken`, and the token of their writing on the subscription it made.
-    property string leftFor: ""
-    property string leftPersonAsked: ""
     function begin() {
         if (form.making !== "") {
             form.leftToken = form.making
-            form.leftFor = form.makingFor
             form.making = ""
-            form.makingFor = ""
         }
         form.countryChosen = false
         form.offerAsk.again()
@@ -85,9 +80,9 @@ ColumnLayout {
         publicChoice.currentIndex = 0
         schoolChoice.currentIndex = 0
         kind.currentIndex = 0
-        form.whose = "yours"
-        form.personId = ""
-        form.personName = ""
+        form.owner = "program"
+        form.contact = ""
+        form.card = ""
         daysOff.checked = true
         afterClass.checked = false
         busy.checked = false
@@ -95,13 +90,14 @@ ColumnLayout {
     }
 
     // Opened from a contact card's « Lire » (shared availability, design §3.2): its address
-    // filled in, and someone else's, by the card's name; a copy on this device, nothing on a server.
-    function fill(url, owner) {
+    // filled in, and that contact's (`card`, its address); a copy on this device, nothing on a server.
+    function fill(url, owner, card) {
         form.begin()
         address.text = url
         name.text = owner
-        form.whose = "someone"
-        form.personName = owner
+        form.owner = "contact"
+        form.contact = owner
+        form.card = card
         name.forceActiveFocus()
     }
 
@@ -159,10 +155,9 @@ ColumnLayout {
     }
 
     // The subscription asked of the forms' thread (`agendaAct("subscribe")`,
-    // `subscriptions::subscribe`), never made on the window's: its token until its answer ("" none),
-    // and the person chosen when it was pressed. A second press while it is asked makes nothing.
+    // `subscriptions::subscribe`), never made on the window's: its token until its answer ("" none).
+    // A second press while it is asked makes nothing.
     property string making: ""
-    property string makingFor: ""
     function make() {
         if (form.making !== "")
             return
@@ -174,26 +169,19 @@ ColumnLayout {
             holidays: holidays,
             days_off: holidays === "" ? null : daysOff.checked,
             after_class: holidays === "school" ? afterClass.checked : null,
-            engagements: holidays === "" ? busy.checked && !form.anothers : null,
+            engagements: holidays === "" ? busy.checked : null,
             id: form.official,
-            whose: form.whose,
-            person: form.whose !== "yours" && form.personId === "" ? form.personName : "",
+            owner: form.ownerSaid,
             area: areas
         }
         form.problem = ""
         form.making = "agenda-subscribe " + Date.now()
-        form.makingFor = form.whose !== "yours" ? form.personId : ""
         form.sioul.agendaAct(form.making, "subscribe", JSON.stringify(asked))
     }
     function subscribedHeard(text) {
         const answer = JSON.parse(text || "{}")
-        const person = form.makingFor
         form.making = ""
-        form.makingFor = ""
         form.problem = answer.id ? "" : (answer.problem || "")
-        // One of your people chosen: written as the agenda's line writes it.
-        if (answer.id && person !== "")
-            form.choosePerson("subscribed/" + answer.id, person)
         if (answer.id)
             form.done(answer.id)
     }
@@ -332,27 +320,25 @@ ColumnLayout {
         placeholderText: form.sioul.text("subscribe-name")
         Accessible.name: placeholderText
     }
-    // Whose it is: a child's timetable goes to that child, a co-worker's agenda to them.
+    // Whose it is: the one choice of each agenda's row, kept until Subscribe.
     WhoseFields {
         objectName: "subscribeWhose"
         Layout.fillWidth: true
         sioul: form.sioul
         theme: form.theme
-        persons: form.persons
-        whose: form.whose
-        personId: form.personId
-        name: form.personName
-        onWhoseChosen: whose => {
-            form.whose = whose
-            form.personId = ""
+        people: (form.persons || {}).someone || []
+        owner: form.owner
+        contact: form.contact
+        onOwnerChosen: owner => form.owner = owner
+        onContactGiven: words => {
+            form.contact = words
+            form.card = ""
         }
-        onPersonChosen: id => form.personId = id
-        onNameGiven: name => form.personName = name
         // Their side card over the form, wherever it shows (NewPersonCard.qml, review 62
         // R62-6), chosen once made (`thingMade`).
-        onNewPersonAsked: relation => {
+        onNewPersonAsked: {
             form.personAsker = "agenda-person-" + Date.now()
-            newPersonCard.now().start({ relation: relation, asker: form.personAsker })
+            newPersonCard.now().start({ relation: "", asker: form.personAsker })
         }
     }
     Flow {
@@ -400,7 +386,7 @@ ColumnLayout {
     }
     // Its events your own busy time: a calendar of events alone, off unless ticked (F41).
     RowLayout {
-        visible: kind.currentIndex === 0 && !form.anothers
+        visible: kind.currentIndex === 0
         Layout.fillWidth: true
         spacing: 4
 
@@ -408,7 +394,6 @@ ColumnLayout {
             id: busy
 
             objectName: "subscribeBusy"
-            // Not for another person's: never your time.
             Layout.fillWidth: true
             text: form.sioul.text("agenda-busy-time")
         }
@@ -443,7 +428,7 @@ ColumnLayout {
 
         Button {
             objectName: "subscribeMake"
-            enabled: address.text.trim() !== "" && form.making === ""
+            enabled: address.text.trim() !== "" && form.ownerSaid !== "" && form.making === ""
             text: form.sioul.text("subscribe-make")
             onClicked: form.make()
         }
@@ -478,13 +463,6 @@ ColumnLayout {
     // A person made from « New person… » on their side card: chosen for the new calendar (the
     // token its card begins with this ask).
     property string personAsker: ""
-    // The person chosen written for the agenda made, by the forms' thread
-    // (`personAct("agenda-person")`, review 63 R63-10): what went wrong said on its answer.
-    property string personAsked: ""
-    function choosePerson(place, person) {
-        form.personAsked = "agenda-person " + place + " " + Date.now()
-        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: person }))
-    }
     Connections {
         target: form.sioul
         ignoreUnknownSignals: true
@@ -495,32 +473,13 @@ ColumnLayout {
                 return
             }
             // Asked by the form as it was before it was opened again: its problem said in the
-            // status line; made, the person chosen when it was asked written on it all the same
-            // (review 81 R81-1), its own problem said there too.
+            // status line.
             if (token !== "" && token === form.leftToken) {
-                const read = JSON.parse(answer || "{}")
-                const person = form.leftFor
                 form.leftToken = ""
-                form.leftFor = ""
-                if ((read.problem || "") !== "" && !((read.id || "") !== ""))
-                    form.sioul.status = read.problem
-                else if (person !== "" && (read.id || "") !== "") {
-                    form.leftPersonAsked = "agenda-person " + "subscribed/" + read.id + " " + Date.now()
-                    form.sioul.personAct(form.leftPersonAsked, "agenda-person", JSON.stringify({ place: "subscribed/" + read.id, field: "person", person: person }))
-                }
-                return
-            }
-            if (token !== "" && token === form.leftPersonAsked) {
-                form.leftPersonAsked = ""
                 const problem = JSON.parse(answer || "{}").problem || ""
                 if (problem !== "")
                     form.sioul.status = problem
-                return
             }
-            if (token === "" || token !== form.personAsked)
-                return
-            form.personAsked = ""
-            form.problem = JSON.parse(answer || "{}").problem || ""
         }
 
         function onThingMade(token, answer) {
@@ -528,7 +487,7 @@ ColumnLayout {
             if (form.personAsker === "" || read.kind !== "person" || (read.id || "") === "" || !token.startsWith(form.personAsker + "-"))
                 return
             form.personAsker = ""
-            form.personId = read.id
+            form.owner = "sioul:person/" + read.id
         }
     }
 }

@@ -78,8 +78,8 @@ Item {
         function shareAgenda(id, who, access) { mock.calls = mock.calls.concat([["share", id, who, access]]) }
         function unshareAgenda(id, who) { mock.calls = mock.calls.concat([["unshare", id, who]]) }
         function agendaLink(id, on) { mock.calls = mock.calls.concat([["link", id, on]]) }
-        // « Un contact… » (shared availability §3.3): the agenda and the words typed.
-        function attachAgenda(place, words) { mock.calls = mock.calls.concat([["attach", place, words]]) }
+        // Whose an agenda is, chosen: its place and the owner said.
+        function setAgendaOwner(place, owner) { mock.calls = mock.calls.concat([["owner", place, owner]]) }
         function completions(text) { return "[]" }
         // An agenda made by the forms' thread (`agendaAct("new")`), told a moment later by
         // `thingWritten` with its token, as `agenda_act` answers.
@@ -107,15 +107,16 @@ Item {
         }
     }
 
-    readonly property var row: ({ colour: "#4c6b5c", events: true, tasks: false, whose: "yours", person: "", area: "admin+leisure", reaches: "all-day", access: "write", server_read_only: false, for_work: false, said: false, kept_hidden: false, parent: "", parent_address: "", parent_answers: "mail", standing: [], titles: false, busy_time: { counts: true, from: "server", server: true, pending: false, changeable: true, line: "" }, synced: "Synced at 09:12", synced_warn: false, shared_with: null })
+    readonly property var row: ({ colour: "#4c6b5c", events: true, tasks: false, list: false, whose: "yours", owner: "", owner_from: "server", card: null, person: "", person_id: "", area: "admin+leisure", reaches: "all-day", access: "write", server_read_only: false, for_work: false, said: false, kept_hidden: false, parent: "", parent_address: "", parent_answers: "mail", standing: [], titles: false, busy_time: { counts: true, from: "server", server: true, pending: false, changeable: true, line: "" }, synced: "Synced at 09:12", synced_warn: false, shared_with: null })
     readonly property var view: ({
         agendas: [
             Object.assign({}, root.row, { id: "cloud/swimming", name: "Swimming", place: "cloud.example.org", server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
-            Object.assign({}, root.row, { id: "cloud/sam", name: "Sam’s week", place: "cloud.example.org", whose: "partner", person: "Sam", access: "read", server_read_only: true, server: { server: "caldav", server_name: "cloud.example.org", own: false }, busy_time: { counts: false, from: "theirs", server: true, pending: false, changeable: false, short: "agenda-busy-short-theirs", line: "agenda-busy-theirs" } }),
+            Object.assign({}, root.row, { id: "cloud/sam", name: "Sam’s week", place: "cloud.example.org", whose: "partner", owner: "sioul:person/p-sam", owner_from: "said", person: "Sam", person_id: "p-sam", access: "read", server_read_only: true, server: { server: "caldav", server_name: "cloud.example.org", own: false }, busy_time: { counts: false, from: "default", server: true, pending: false, changeable: true, line: "" } }),
             Object.assign({}, root.row, { id: "local/notes", name: "Here", place: "", server: { server: "local", server_name: "this computer", own: true }, busy_time: { counts: true, from: "default", server: false, pending: false, changeable: true, line: "" }, synced: "On this device" }),
             Object.assign({}, root.row, { id: "cloud/busy-sam", name: "Alex, busy times", place: "cloud.example.org", mirror: true, kept_for: "For Sam", server: { server: "caldav", server_name: "cloud.example.org", own: true }, busy_time: { counts: false, from: "server", server: true, pending: false, changeable: false, short: "agenda-busy-short-mirror", line: "agenda-busy-mirror" } })
         ],
         pairs: [],
+        persons: { child: [{ id: "p-noe", name: "Noé" }], partner: [{ id: "p-sam", name: "Sam" }], parent: [], someone: [{ id: "p-noe", name: "Noé" }, { id: "p-sam", name: "Sam" }] },
         children: { kinds: [], yours: [], follow_ups: true, any: false },
         accounts: [{ id: "cloud", name: "you@cloud.example.org", google: false }, { id: "google", name: "you@gmail.example", google: true }, { id: "local", name: "this computer", google: false }]
     })
@@ -225,16 +226,14 @@ Item {
             return [{ tag: "computer", width: 1344, wide: true }, { tag: "phone", width: 412, wide: false }]
         }
 
-        // « Un contact… » last in « À qui il est »: the contacts' field opens, and what it says
-        // goes to the backend with the agenda's place; never written as a role.
-        // An agenda's person chosen is written by the forms' thread (`personAct("agenda-person")`,
+        // A child's other parent chosen is written by the forms' thread (`personAct("agenda-person")`,
         // review 63 R63-10): its own answer says what went wrong and reads the agendas again;
         // another asker's answer changes nothing; nothing written on the window's thread.
         function test_an_agenda_s_person_is_written_off_the_window_s_thread() {
             mock.personsWrittenHere = 0
             const setup = createTemporaryObject(setupComponent, root)
-            setup.setPerson("cloud/sam", "person", "p-lea")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "person", "p-lea"]]))
+            setup.setPerson("cloud/sam", "parent_person", "p-lea")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "parent_person", "p-lea"]]))
             const token = setup.personAsked
             verify(token !== "", "asked with a token")
             mock.thingWritten("another", JSON.stringify({ kind: "person", act: "agenda-person", problem: "elsewhere" }))
@@ -245,18 +244,94 @@ Item {
             compare(mock.personsWrittenHere, 0, "nothing written on the window's thread")
         }
 
+        // « À qui il est », one choice on the row: you, your people by name, someone new, a contact,
+        // a program, or what its server says; each sent whole, as an owner, never as a role.
+        function test_whose_an_agenda_is_is_one_choice() {
+            root.width = 1344
+            const setup = make()
+            const whose = root.named(line(setup, 1), "agendaRowWhose")[0]
+            compare(whose.choices, ["me", "sioul:person/p-noe", "sioul:person/p-sam", "new", "contact", "program", ""])
+            compare(whose.labels, ["agenda-whose-short-yours", "Noé", "Sam", "agenda-owner-new-person", "together-contact", "agenda-whose-short-shared", "agenda-owner-server"])
+            compare(whose.text, "Sam", "the person's name alone")
+            const said = () => JSON.stringify(mock.calls.filter(c => c[0] === "owner"))
+            whose.choose(2)
+            compare(said(), "[]", "chosen already: nothing sent")
+            whose.choose(1)
+            whose.choose(5)
+            whose.choose(6)
+            compare(said(), JSON.stringify([["owner", "cloud/sam", "sioul:person/p-noe"], ["owner", "cloud/sam", "program"], ["owner", "cloud/sam", ""]]))
+            compare(mock.calls.filter(c => c[0] === "field").length, 0, "never a role")
+        }
+
+        // « Un contact… »: the contacts' field opens, and what it says goes with the agenda's
+        // place; chosen again when it is a contact's already, it asks again; left empty, nothing.
         function test_whose_an_agenda_is_as_a_contact() {
             const setup = make()
             const whose = root.named(line(setup, 1), "agendaRowWhose")[0]
-            compare(whose.choices[whose.choices.length - 1], "contact")
-            compare(whose.labels[whose.labels.length - 1], "together-contact")
-            const before = mock.calls.length
-            whose.chosen("contact")
+            whose.choose(whose.choices.indexOf("contact"))
             const dialog = setup.contactAsked
+            tryVerify(() => dialog.opened)
+            dialog.accept()
+            compare(mock.calls.length, 0, "nothing typed: nothing sent")
+            whose.choose(whose.choices.indexOf("contact"))
             tryVerify(() => dialog.opened)
             setup.contactWords.text = "Sam <sam@example.org>"
             dialog.accept()
-            compare(mock.calls.slice(before), [["attach", setup.view.agendas[1].id, "Sam <sam@example.org>"]], "never a role")
+            compare(mock.calls, [["owner", "cloud/sam", "Sam <sam@example.org>"]])
+        }
+
+        // « Nouvelle personne… » on the row: that person's card opens; made, the agenda is theirs.
+        function test_whose_an_agenda_is_as_someone_new() {
+            const setup = make()
+            const whose = root.named(line(setup, 0), "agendaRowWhose")[0]
+            whose.choose(whose.choices.indexOf("new"))
+            const popup = setup.personCard()
+            tryCompare(popup, "opened", true)
+            compare(mock.calls.length, 0, "nothing before the person is made")
+            madeAs(popup, "p-new")
+            compare(mock.calls, [["owner", "cloud/swimming", "sioul:person/p-new"]])
+            tryCompare(popup, "visible", false)
+        }
+
+        // The four axes first, in their order, each under its heading: whose it is, who sees it,
+        // what you may do, busy time.
+        function test_the_four_axes_come_first() {
+            root.width = 1600
+            const setup = make()
+            compare(setup.columns, ["name", "whose", "sharing", "access", "busy", "for", "reaches", "synced", "details"])
+            const row = line(setup, 0)
+            const at = ["agendaLineLabel", "agendaRowWhose", "agendaRowShared", "agendaRowAccess", "agendaBusy", "agendaRowFor", "agendaRowReaches", "agendaRowSynced", "agendaOpen"].map(n => root.named(row, n)[0].mapToItem(setup, 0, 0).x)
+            for (let i = 1; i < at.length; i++)
+                verify(at[i] > at[i - 1], "in order: " + at.join(", "))
+            verify(!root.named(line(setup, 1), "agendaRowReaches")[0].visible, "a person's: it never reaches you, nothing to choose")
+        }
+
+        // A list of tasks alone, as its server declares it, is Tasks ⚙'s: no row here; an agenda
+        // that takes tasks too stays.
+        function test_a_list_of_tasks_alone_has_no_row_here() {
+            const setup = make()
+            setup.view = Object.assign({}, root.view, { agendas: [
+                Object.assign({}, root.row, { id: "cloud/chores", name: "Chores", events: false, tasks: true, list: true }),
+                Object.assign({}, root.row, { id: "cloud/home", name: "Home", events: true, tasks: true })
+            ] })
+            test.waitForRendering(setup)
+            compare(root.named(setup, "agendaSetup").length, 1)
+            compare(root.named(line(setup, 0), "agendaLineLabel")[0].text, "Home")
+        }
+
+        // Whose it is in its card: the way to that person's page and to the card it is written in.
+        function test_its_card_leads_to_its_person_and_their_card() {
+            const setup = make()
+            setup.view = Object.assign({}, root.view, { agendas: [root.view.agendas[0], Object.assign({}, root.view.agendas[1], { card: { uid: "c 1", name: "Sam R.", key: "/cards/c1.vcf" } })] })
+            compare(shownIn(card(setup, "cloud/swimming"), "agendaOwnerPage").length, 0, "yours: nowhere to go")
+            closeCard(setup)
+            const gone = []
+            setup.goAsked.connect((address, hint) => gone.push([address, hint]))
+            mouseClick(shownIn(card(setup, "cloud/sam"), "agendaOwnerPage")[0])
+            tryCompare(setup.card(), "visible", false)
+            mouseClick(shownIn(card(setup, "cloud/sam"), "agendaOwnerCard")[0])
+            tryCompare(setup.card(), "visible", false)
+            compare(gone, [["sioul:person/p-sam", ""], ["sioul:contact/c%201", "/cards/c1.vcf"]])
         }
 
         // One row per agenda, no fold: its name, account, whose, what for, when it reaches you, what
@@ -270,11 +345,11 @@ Item {
             const swimming = line(setup, 0)
             compare(root.named(swimming, "agendaLineLabel")[0].text, "Swimming")
             compare(root.named(swimming, "agendaAccount")[0].text, "cloud.example.org")
-            compare(root.named(swimming, "agendaRowWhose")[0].current, "yours")
+            compare(root.named(swimming, "agendaRowWhose")[0].current, "", "what its server says until you choose")
             compare(root.named(swimming, "agendaRowWhose")[0].text, "agenda-whose-short-yours", "its few words; the full ones in its menu")
             compare(root.named(swimming, "agendaRowFor")[0].text, "agenda-area-short-admin + agenda-area-short-leisure")
             compare(root.named(swimming, "agendaRowAccess")[0].text, "agenda-access-short-write")
-            compare(root.named(line(setup, 1), "agendaRowWhose")[0].text, "agenda-whose-short-person:" + JSON.stringify({ role: "agenda-whose-short-partner", name: "Sam" }))
+            compare(root.named(line(setup, 1), "agendaRowWhose")[0].text, "Sam")
             verify(root.named(swimming, "agendaRowReaches")[0].visible && root.named(swimming, "agendaRowAccess")[0].visible)
             verify(root.named(swimming, "agendaBusy")[0].checked)
             compare(root.named(swimming, "agendaRowSynced")[0].text, "Synced at 09:12")
@@ -284,7 +359,7 @@ Item {
             compare(root.wider(setup).length, 0, "nothing wider than the page")
             // Changed in place: whose, what for, when it reaches you, what you may do.
             root.named(swimming, "agendaRowWhose")[0].choose(1)
-            compare(JSON.stringify(mock.calls[mock.calls.length - 1]), JSON.stringify(["field", "cloud/swimming", "whose", "child"]))
+            compare(JSON.stringify(mock.calls[mock.calls.length - 1]), JSON.stringify(["owner", "cloud/swimming", "sioul:person/p-noe"]))
             root.named(swimming, "agendaRowAccess")[0].choose(1)
             compare(JSON.stringify(mock.calls[mock.calls.length - 1]), JSON.stringify(["field", "cloud/swimming", "access", "read"]))
             root.named(swimming, "agendaRowFor")[0].choose(0)
@@ -327,7 +402,7 @@ Item {
         }
 
         // "Counts as busy time": its one switch, turned on its row and sent; another person's
-        // never, not to be turned, saying why; a calendar of busy blocks has none.
+        // off until you turn it; a calendar of busy blocks has none.
         function test_counts_as_busy_time_is_turned_on_its_row() {
             root.width = 1344
             const setup = make()
@@ -337,8 +412,8 @@ Item {
             swimming.toggled()
             compare(JSON.stringify(mock.calls[mock.calls.length - 1]), JSON.stringify(["busy", "cloud/swimming", false]))
             verify(swimming.checked, "the row says what Sioul answers, read again")
-            verify(!root.named(line(setup, 1), "agendaBusy")[0].visible, "another person's: never yours, no switch")
-            compare(root.named(line(setup, 1), "agendaBusyLine")[0].text, "agenda-busy-short-theirs", "why, said in its cell")
+            const sams = root.named(line(setup, 1), "agendaBusy")[0]
+            verify(sams.visible && sams.enabled && !sams.checked, "another person's: not yours unless you say so")
             verify(!root.named(line(setup, 3), "agendaBusy")[0].visible, "a calendar of busy blocks: none")
             compare(root.named(line(setup, 3), "agendaBusyLine")[0].text, "agenda-busy-short-mirror", "never an empty cell")
             // Its server not told yet: said under the switch.
@@ -440,71 +515,26 @@ Item {
             closeCard(setup)
         }
 
-        // A list of tasks alone, yours, someone else's or of an account no longer set up: renamed,
-        // removed or stopped showing from its card here too, with the same removal card as Tasks ⚙
-        // ▸ Task lists (10 December 2026: looked for here, it was not offered); a calendar that also
-        // takes tasks too.
-        function test_a_list_of_tasks_alone_is_renamed_and_removed_from_its_card() {
+        // An agenda that takes tasks too: its tasks kept out of the plan from its card (review R7,
+        // decision 25); unticked it writes `plan = "no"`, ticked again it takes the word back;
+        // never for events alone.
+        function test_an_agenda_s_tasks_are_kept_out_of_the_plan_from_its_card() {
             const setup = make()
-            const tasks = { counts: false, from: "default", server: false, pending: false, changeable: false, short: "agenda-busy-short-tasks", line: "agenda-busy-tasks" }
-            setup.view = Object.assign({}, root.view, { agendas: [
-                Object.assign({}, root.row, { id: "cloud/chores", name: "Chores", place: "cloud.example.org", events: false, tasks: true, busy_time: tasks, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
-                Object.assign({}, root.row, { id: "cloud/home", name: "Home", place: "cloud.example.org", events: true, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
-                Object.assign({}, root.row, { id: "cloud/sams-chores", name: "Sam’s chores", place: "cloud.example.org", whose: "shared", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: false } }),
-                Object.assign({}, root.row, { id: "gone/tasks", name: "Synced tasks", place: "gone", events: false, tasks: true, origin: ["Left on this device by an account no longer set up in Sioul (“gone”, dav.example.org): removing it tells no server."], server: { server: "caldav", server_name: "dav.example.org", own: false, orphan: true } })
-            ] })
-            test.waitForRendering(setup)
-            verify(!root.named(line(setup, 0), "agendaBusy")[0].visible, "a list of tasks alone: no busy time")
-            compare(root.named(line(setup, 0), "agendaBusyLine")[0].text, "agenda-busy-tasks", "said why, whole on a phone")
-            const chores = card(setup, "cloud/chores")
-            verify(shownIn(chores, "agendaRename").length === 1, "yours: renamed here")
-            const remove = shownIn(chores, "agendaRemove")[0]
-            compare(remove.text, "agenda-remove")
-            mouseClick(remove)
-            const removal = setup.removalOpen()
-            tryCompare(removal, "opened", true)
-            compare(removal.place, "cloud/chores", "the same removal card")
-            removal.close()
-            tryCompare(removal, "visible", false)
-            const home = card(setup, "cloud/home")
-            verify(shownIn(home, "agendaRename").length === 1 && shownIn(home, "agendaRemove").length === 1, "a calendar that takes tasks too: here")
-            const sams = card(setup, "cloud/sams-chores")
-            compare(shownIn(sams, "agendaRename").length, 0, "someone else's: not renamed")
-            compare(shownIn(sams, "agendaRemove")[0].text, "agenda-stop-showing", "someone else's list of tasks: stopped showing")
-            const gone = card(setup, "gone/tasks")
-            compare(shownIn(gone, "agendaOrigin")[0].text, "Left on this device by an account no longer set up in Sioul (“gone”, dav.example.org): removing it tells no server.", "where it comes from, said")
-            compare(shownIn(gone, "agendaRename").length, 0, "an account no longer set up: not renamed")
-            compare(shownIn(gone, "agendaRemove")[0].text, "agenda-remove", "an account no longer set up: removed from this device")
-            closeCard(setup)
-        }
-
-        // A list's tasks kept out of the plan from its card (review R7, decision 25):
-        // the switch shown for an agenda that takes tasks, never for events alone;
-        // unticked it writes `plan = "no"`, ticked again it takes the word back.
-        function test_a_list_s_tasks_are_kept_out_of_the_plan_from_its_card() {
-            const setup = make()
-            setup.view = Object.assign({}, root.view, { agendas: [
-                Object.assign({}, root.row, { id: "local/github", name: "GitHub", place: "agenda-server-here", events: false, tasks: true, in_plan: true }),
-                Object.assign({}, root.row, { id: "cloud/swimming", name: "Swimming", events: true, tasks: false })
-            ] })
-            test.waitForRendering(setup)
-            mock.calls = []
-            const github = card(setup, "local/github")
-            const box = shownIn(github, "agendaInPlan")
-            compare(box.length, 1, "a list of tasks: its switch")
+            const home = kept => Object.assign({}, root.view, { agendas: [Object.assign({}, root.row, { id: "local/home", name: "Home", events: true, tasks: true, in_plan: !kept })] })
+            setup.view = home(false)
+            const box = shownIn(card(setup, "local/home"), "agendaInPlan")
+            compare(box.length, 1, "takes tasks too: its switch")
             verify(box[0].checked, "in the plan unless said")
             mouseClick(box[0])
-            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/github", "plan", "no"]])
-            // Read again as kept out: ticked again, the word taken back.
-            setup.view = Object.assign({}, root.view, { agendas: [Object.assign({}, root.row, { id: "local/github", name: "GitHub", place: "agenda-server-here", events: false, tasks: true, in_plan: false })] })
-            const out = shownIn(card(setup, "local/github"), "agendaInPlan")[0]
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "plan", "no"]])
+            setup.view = home(true)
+            const out = shownIn(card(setup, "local/home"), "agendaInPlan")[0]
             verify(!out.checked, "kept out: unticked")
             mock.calls = []
             mouseClick(out)
-            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/github", "plan", ""]])
-            setup.view = Object.assign({}, root.view, { agendas: [Object.assign({}, root.row, { id: "cloud/swimming", name: "Swimming", events: true, tasks: false })] })
-            const swimming = card(setup, "cloud/swimming")
-            compare(shownIn(swimming, "agendaInPlan").length, 0, "events alone: no such switch")
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "plan", ""]])
+            setup.view = root.view
+            compare(shownIn(card(setup, "cloud/swimming"), "agendaInPlan").length, 0, "events alone: no such switch")
             closeCard(setup)
         }
 
@@ -562,70 +592,48 @@ Item {
             tryVerify(() => !setup.making, 2000, "made: the form closes")
         }
 
-        // Review 81 R81-1, R81-N2: the person chosen when Make was pressed is written on the agenda
-        // made, never one chosen after (the choice changed while it is asked), and still when the
-        // form was put away and opened again before the answer.
-        function test_a_new_agenda_keeps_the_person_chosen_at_make() {
+        // The owner chosen when Make was pressed goes with the agenda asked, never one chosen after,
+        // and still when the form was opened again before the answer (review 81 R81-1).
+        function test_a_new_agenda_keeps_the_owner_chosen_at_make() {
             mock.holdActs = true
             const setup = make()
             mouseClick(root.named(setup, "agendaNew")[0])
             const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
             wait(30)
-            form.whose = "child"
-            form.personId = "p-noe"
+            root.named(form, "agendaWhose")[0].activated(1)
+            compare(form.owner, "sioul:person/p-noe")
             root.named(form, "agendaNewName")[0].text = "School"
             mouseClick(root.named(setup, "agendaNewMake")[0])
-            compare(mock.calls.filter(c => c[0] === "new").length, 1)
-            compare(mock.calls.filter(c => c[0] === "new")[0][1].person, "", "a household person: written by its key once made")
-            // Another chosen while it is asked: the one chosen at Make is written.
-            form.personId = "p-lou"
-            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "google/abc", problem: "" }))
-            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]), "the person as chosen at Make")
-            // Asked, then put away and opened again before its answer: written all the same.
-            mock.calls = []
-            mouseClick(root.named(setup, "agendaNew")[0])
-            wait(30)
-            form.whose = "child"
-            form.personId = "p-noe"
-            root.named(form, "agendaNewName")[0].text = "Swimming"
-            mouseClick(root.named(setup, "agendaNewMake")[0])
-            compare(mock.calls.filter(c => c[0] === "new").length, 1)
+            compare(mock.calls.length, 1)
+            compare(mock.calls[0][1].owner, "sioul:person/p-noe", "sent with it, written as it is made")
             // While it is asked, Cancel cancels nothing: it waits, as Make does (review 81 R81-N3).
             verify(!root.named(setup, "agendaNewKeep")[0].enabled && !root.named(setup, "agendaNewMake")[0].enabled, "Cancel and Make wait for the answer")
-            // Opened again all the same (another door's `begin`, as « New agenda… » calls it).
+            // Opened again all the same: afresh, and its problem said in the status line.
             form.begin("", "")
-            compare(form.personId, "", "the form opened afresh")
-            mock.thingWritten(mock.actTokens[1], JSON.stringify({ kind: "agenda", act: "new", place: "google/def", problem: "" }))
-            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written for the agenda made")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/def", "person", "p-noe"]]))
-            compare(mock.status, "", "nothing to say")
+            compare(form.owner, "me", "the form opened afresh")
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "", problem: "agenda-gone" }))
+            compare(mock.status, "agenda-gone")
+            compare(form.problem, "")
+            verify(setup.making, "the form as it is now stays")
         }
 
-        // Review 84 R84-8: the person chosen, written for the agenda made, refused while the form is
-        // put away: its problem said in the status line (R83-5's person-write branch); refused while
-        // it shows: said in the form, the status line left alone.
-        function test_a_person_write_refused_while_the_form_is_away_is_said() {
+        // A contact's: named before it can be made, sent as typed.
+        function test_a_new_agenda_may_be_a_contact_s() {
             const setup = make()
-            mouseClick(root.named(setup, "agendaNew")[0])
-            wait(30)
+            setup.askNew("contact", "")
             const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
-            verify(form.visible, "precondition: the form shows")
-            form.choosePerson("google/abc", "p-noe")
-            form.visible = false
-            mock.thingWritten(form.personAsked, JSON.stringify({ kind: "person", id: "p-noe", act: "agenda-person", problem: "agenda-gone" }))
-            compare(mock.status, "agenda-gone", "said in the status line")
-            compare(form.personAsked, "")
-            mock.status = ""
-            form.visible = true
-            form.choosePerson("google/abc", "p-noe")
-            mock.thingWritten(form.personAsked, JSON.stringify({ kind: "person", id: "p-noe", act: "agenda-person", problem: "agenda-gone" }))
-            compare(form.problem, "agenda-gone", "said in the form")
-            compare(mock.status, "", "the status line left alone")
+            root.named(form, "agendaNewName")[0].text = "Shifts"
+            const button = root.named(setup, "agendaNewMake")[0]
+            verify(!button.enabled, "a contact not named yet")
+            root.named(form, "agendaOwnerContact")[0].text = "Sam <sam@example.org>"
+            verify(button.enabled)
+            test.waitForRendering(setup)
+            mouseClick(button)
+            compare(mock.calls[0][1].owner, "Sam <sam@example.org>")
         }
 
-        // "New agenda…": its role sent with it; on Google, events only.
-        function test_a_new_agenda_arrives_with_its_role() {
+        // "New agenda…": its owner sent with it; on Google, events only.
+        function test_a_new_agenda_arrives_with_its_owner() {
             const setup = make()
             mouseClick(root.named(setup, "agendaNew")[0])
             wait(30)
@@ -640,7 +648,7 @@ Item {
             tryVerify(() => !setup.making, 2000, "the form closed once made, on the forms' thread's answer")
             const made = mock.calls[0]
             compare(made[0], "new")
-            compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].whose, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "yours", "admin+leisure", "outside-work"]))
+            compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].owner, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "me", "admin+leisure", "outside-work"]))
             verify(!setup.making, "the form closed once made")
         }
 
@@ -660,6 +668,11 @@ Item {
             mock.thingMade(popup.fill.asker + "-new-person-1-2", JSON.stringify({ kind: "person", id: id, problem: problem || "" }))
         }
 
+        // Its second agenda made a child's.
+        function childs(setup) {
+            setup.view = Object.assign({}, root.view, { agendas: root.view.agendas.map((a, i) => i === 1 ? Object.assign({}, a, { whose: "child", person: "Noé", person_id: "p-noe", owner: "sioul:person/p-noe" }) : a) })
+        }
+
         // « New person… » on an agenda's card, a modal dialog over Agenda ⚙'s panel: the new
         // person's card opens over that dialog, never in the window's card host under it (review
         // 62 R62-6); a person refused is said on it; the person made with its token is chosen
@@ -667,9 +680,9 @@ Item {
         // chooses nothing.
         function test_a_new_person_s_card_opens_over_the_agenda_s_card() {
             const setup = make()
-            const sams = card(setup, "cloud/sam")
-            const chooser = root.named(sams, "agendaPerson")[0]
-            verify(chooser.visible, "a partner's agenda names a person")
+            childs(setup)
+            const chooser = root.named(card(setup, "cloud/sam"), "agendaParent")[0]
+            verify(chooser.visible, "a child's agenda names their other parent")
             compare(setup.personCard(), null, "made at its first use")
             chooser.activated(chooser.entries.length - 1)
             const popup = setup.personCard()
@@ -678,7 +691,7 @@ Item {
             verify(popup.modal)
             compare(popup.card.kind, "person")
             verify(popup.card.making, "a new person's card")
-            compare(popup.fill.relation, "partner")
+            compare(popup.fill.relation, "other-parent")
             verify(popup.fill.asker.startsWith("agenda-person-"))
             const dialog = setup.card()
             verify(dialog.opened, "the agenda's card stays open under it")
@@ -694,7 +707,7 @@ Item {
             compare(problem.text, "person-name-taken")
             verify(popup.visible)
             madeAs(popup, "p-new")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "person", "p-new"]]))
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "parent_person", "p-new"]]))
             tryCompare(popup, "visible", false)
             verify(dialog.visible, "back to the agenda's card")
             madeAs(popup, "p-again")
@@ -706,7 +719,8 @@ Item {
         // margins taken from its size, never past the right or bottom edge (review 64 R64-3).
         function test_a_new_person_s_card_fits_a_phone() {
             const setup = make()
-            const chooser = root.named(card(setup, "cloud/sam"), "agendaPerson")[0]
+            childs(setup)
+            const chooser = root.named(card(setup, "cloud/sam"), "agendaParent")[0]
             chooser.activated(chooser.entries.length - 1)
             const popup = setup.personCard()
             tryCompare(popup, "opened", true)
@@ -737,25 +751,21 @@ Item {
             mouseClick(root.named(setup, "agendaNew")[0])
             const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
             verify(form.visible)
-            root.named(form, "agendaWhose")[0].activated(1)
-            compare(form.whose, "child")
-            const chooser = root.named(form, "agendaPerson")[0]
-            chooser.activated(chooser.entries.length - 1)
+            const whose = root.named(form, "agendaWhose")[0]
+            whose.activated(whose.model.indexOf("agenda-owner-new-person"))
+            compare(form.owner, "me", "yours until that person is made")
             const popup = form.personCard()
             verify(popup !== null, "its own card, over whatever shows the form")
             tryCompare(popup, "opened", true)
             compare(popup.card.kind, "person")
-            compare(popup.fill.relation, "child")
             mock.thingMade("someone-else-new-person-1-2", JSON.stringify({ kind: "person", id: "p-other", problem: "" }))
-            compare(form.personId, "", "another's person: nothing")
+            compare(form.owner, "me", "another's person: nothing")
             madeAs(popup, "p-noe")
-            compare(form.personId, "p-noe")
+            compare(form.owner, "sioul:person/p-noe")
             tryCompare(popup, "visible", false)
             root.named(form, "agendaNewName")[0].text = "School"
             mouseClick(root.named(setup, "agendaNewMake")[0])
-            tryVerify(() => mock.calls.some(c => c[0] === "person"), 2000, "the person written once the agenda is made")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]))
-            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
+            compare(mock.calls[0][1].owner, "sioul:person/p-noe")
         }
 
         // A read-only link turned on: the link itself, selectable, and Copy,

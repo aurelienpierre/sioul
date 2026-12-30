@@ -43,7 +43,7 @@ Item {
         function ask(kind, json) {
             return kind === "card-agendas" ? JSON.stringify({ lines: [], agendas: [{ place: "cloud/sam", name: "Sam's busy time", linked: true }, { place: "subscribed/club", name: "Club", linked: false }] }) : ""
         }
-        function attachAgenda(place, words) { mock.attached = mock.attached.concat([[place, words]]) }
+        function setAgendaOwner(place, words) { mock.attached = mock.attached.concat([[place, words]]) }
         function linkThings(from, to) { mock.linked = mock.linked.concat([[from, to]]) }
 
         function text(key) {
@@ -166,7 +166,7 @@ Item {
         }
 
         // « Lier à… » on a contact card (shared availability §3.3): agendas too, as their own
-        // kind; one chosen is that card's (`attachAgenda`, by the card's UID), never a tie;
+        // kind; one chosen is that card's (`setAgendaOwner`, by the card's UID), never a tie;
         // the one the card names already says so. Another card offers no agenda.
         function test_a_contact_s_link_to_lists_agendas() {
             const picker = createTemporaryObject(pickerComponent, root)

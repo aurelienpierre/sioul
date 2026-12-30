@@ -772,12 +772,13 @@ Item {
     }
 
     // "Subscribe to a calendar…" asked from elsewhere (Settings ▸ Hours ▸ Vacations and
-    // holidays), or a contact card's « Lire » with its `url` and `owner` (shared availability,
-    // design §3.2): Agenda ⚙ opened at Your agendas, its form open once the panel holds it.
-    function askSubscribe(url, owner) {
+    // holidays), or a contact card's « Lire » with its `url`, `owner` its name and `card` its
+    // address (shared availability, design §3.2): Agenda ⚙ opened at Your agendas, its form open once the panel holds it.
+    function askSubscribe(url, owner, card) {
         page.openSettings(true, "agendas")
         subscribeTries.url = url || ""
         subscribeTries.owner = owner || ""
+        subscribeTries.card = card || ""
         subscribeTries.tries = 0
         subscribeTries.start()
     }
@@ -787,13 +788,14 @@ Item {
         property int tries: 0
         property string url: ""
         property string owner: ""
+        property string card: ""
 
         interval: 60
         repeat: true
         onTriggered: {
             const setup = (page.narrow ? agendaSettingsNarrow : agendaSettings).part("agendasSetup")
             if (setup !== null) {
-                setup.askSubscribe(subscribeTries.url, subscribeTries.owner)
+                setup.askSubscribe(subscribeTries.url, subscribeTries.owner, subscribeTries.card)
                 stop()
             } else if (++tries > 20) {
                 stop()
@@ -801,15 +803,15 @@ Item {
         }
     }
 
-    // For the window's pictures: "New agenda…" open, its role said (`AgendasSetup.askNew`); closed with "".
-    function openNewAgenda(whose, name) {
+    // For the window's pictures: "New agenda…" open, its owner said (`AgendasSetup.askNew`); closed with "".
+    function openNewAgenda(owner, contact) {
         const setup = (page.narrow ? agendaSettingsNarrow : agendaSettings).part("agendasSetup")
         if (setup === null)
             return
-        if (whose === "")
+        if (owner === "")
             setup.making = false
         else
-            setup.askNew(whose, name)
+            setup.askNew(owner, contact)
     }
 
     // For the window's images: one agenda's card opened in Agenda ⚙ ▸ Your agendas ("" closes it).

@@ -1302,7 +1302,7 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 // and the contact card its address is written in.
                 "owner": owner_word(a),
                 "owner_from": a.owner_from,
-                "card": sioul_core::together::card_naming(addresses.get(&a.id).map(String::as_str), contacts, &persons).map(|c| serde_json::json!({ "uid": c.uid, "name": c.name })),
+                "card": sioul_core::together::card_naming(addresses.get(&a.id).map(String::as_str), contacts, &persons).map(|c| serde_json::json!({ "uid": c.uid, "name": c.name, "key": c.key })),
                 // Whose it is, and a child's other parent, as persons (docs/persons.md): their ids, "" none.
                 "person_id": a.person_id,
                 "parent_person": a.parent_person,

@@ -1,31 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Agenda ⚙'s block of the agendas (several agendas), at a glance (26
-// November 2026): one table, one row per calendar and task list, every
-// property in a column, no fold to open: its colour and name (its account
-// under it), whose it is, what it is for, when it reaches you, what you may
-// do with it, whether it counts as your busy time, who sees it, when it was
-// synced. Each value whole, in a few words (the full words in its menu's
-// list, a sentence as its tooltip), each column as wide as its widest value;
-// wider than the page, the table scrolls sideways rather than cut one. Its
-// colour, whose it is, what for, when and what you may do are changed on the
-// row (its dot, its menus), busy time by its switch; the rest, which needs
-// more room, in the agenda's card, Details… (AgendaCard.qml, headed
-// sections), never a setting the row changes. On a phone, one block per
-// agenda, each value under its label. What Sioul saw decides until you say;
-// each change is saved at once, into the configuration, and travels with the
-// settings (`agendas::set_field`). Nothing is asked of a server before the
-// page shows: what this device knows comes at once, and who sees each agenda
-// arrives into its row when its server answers, a quiet mark meanwhile
-// (`readAgendaSharing`, asked once the page is drawn). "Counts as busy time"
-// is the agenda's one switch (`busytime`): its server's own mark where it
-// keeps one (Nextcloud's "transparent"). Below the agendas, where your
-// stand-ins of each kind go and the follow-up tasks (`children`). Your
-// availability is its own block (AvailabilitySetup.qml). Remove… opens its
-// own card (RemovalCard.qml: what it holds, its items moved first or removed
-// with it, a copy set aside); those copies are listed below the agendas, to
-// put back or save as a file (RemovedCopies.qml).
+// Agenda ⚙'s block of the agendas, and Tasks ⚙'s of the task lists (`lists`,
+// TaskListsSetup.qml), at a glance: one table, one row per agenda, yours
+// first, then each person's, then those a program makes. Its columns are the
+// four axes of 28 December 2026, whose it is, who sees it, what you may do
+// with it, whether it counts as your busy time (a list: whether its tasks
+// are in your plan), then what it is for, when it reaches you, when it was
+// synced. A collection that takes events is an agenda; one its server says
+// takes tasks alone is a list, shown in Tasks ⚙ alone. Each value whole, in a
+// few words (the full words in its menu, a sentence as its tooltip), each
+// column as wide as its widest value; wider than the page, the table scrolls
+// sideways rather than cut one. The row's values are changed in place, each
+// saved at once; the rest, which needs more room, in the agenda's card,
+// Details… (AgendaCard.qml). On a phone, one block per agenda, each value
+// under its label. Whose it is, is one choice (`setAgendaOwner`): you, one of
+// your people, a contact, a program, or what its server says; a child's ways
+// come from that person's page. Nothing is asked of a server before the page
+// shows: who sees each agenda arrives into its row when its server answers, a
+// quiet mark meanwhile (`readAgendaSharing`). Remove… opens its own card
+// (RemovalCard.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -40,6 +34,10 @@ ColumnLayout {
     required property var theme
     // The row's sentence, said once above the agendas.
     property string about: ""
+    // The task lists (Tasks ⚙) rather than the agendas.
+    property bool lists: false
+    // Those shown here: what takes events, or what takes tasks alone.
+    readonly property var rows: (setup.view.agendas || []).filter(a => setup.lists ? setup.isList(a) && a.mirror !== true : !setup.isList(a))
     // `agenda::setup`: {agendas: [{id, name, colour, place, events, tasks, whose, person,
     // area, reaches, access, server_read_only, for_work, said}], pairs}.
     property var view: ({ agendas: [], pairs: [], children: { kinds: [], yours: [], follow_ups: true, any: false } })
@@ -66,15 +64,29 @@ ColumnLayout {
     // The table's columns, by their heading's words, each as wide as its widest value
     // (`measure`), the room left shared among them; wider than the page, the table scrolls
     // sideways rather than cut a word (the coordinator's notes of 26 November 2026).
-    readonly property var columns: ["agenda-col-name", "agenda-whose", "agenda-for", "agenda-reaches", "agenda-access", "agenda-col-busy", "agenda-sharing", "agenda-col-synced", ""]
-    // Each column's widest value now (`measure`), in pixels.
-    property var need: []
-    readonly property int needed: setup.need.reduce((a, b) => a + b, 0) + setup.gap * (setup.columns.length - 1)
+    readonly property var columns: setup.lists ? ["name", "whose", "sharing", "access", "plan", "for", "synced", "details"] : ["name", "whose", "sharing", "access", "busy", "for", "reaches", "synced", "details"]
+    // Their headings, by column, in words' keys.
+    readonly property var headings: ({
+            name: setup.lists ? "task-list-col-name" : "agenda-col-name",
+            whose: setup.lists ? "task-list-whose" : "agenda-whose",
+            sharing: setup.lists ? "task-list-sharing" : "agenda-sharing",
+            access: "agenda-access",
+            busy: "agenda-col-busy",
+            plan: "agenda-col-plan",
+            for: "agenda-for",
+            reaches: "agenda-reaches",
+            synced: "agenda-col-synced"
+        })
+    // Each column's widest value now (`measure`), in pixels, by column.
+    property var need: ({})
+    readonly property int needed: setup.columns.reduce((sum, c) => sum + (setup.need[c] || 0), 0) + setup.gap * (setup.columns.length - 1)
     // The table's own width: its columns', or the page's when it is wider.
     readonly property int tableWidth: Math.max(setup.width, setup.needed)
 
     // A calendar of busy blocks pressed: Agenda ⚙ ▸ Your availability, where it is kept, shown.
     signal availabilityAsked
+    // A person's page or a contact's card asked for from an agenda's card: its address, where this device last saw it.
+    signal goAsked(string address, string hint)
 
     readonly property var areas: ["work", "admin", "household", "leisure"]
 
@@ -89,6 +101,8 @@ ColumnLayout {
         property string current: ""
         property bool several: false
         property var ticked: []
+        // Choices that ask something more: pressed again, they ask again.
+        property var asking: []
         // The words shown; the chosen one's by default.
         property string shown: cell.labels[Math.max(0, cell.choices.indexOf(cell.current))] || ""
 
@@ -99,7 +113,7 @@ ColumnLayout {
         function choose(index) {
             if (cell.several)
                 cell.toggledOne(cell.choices[index], cell.ticked.indexOf(cell.choices[index]) < 0)
-            else if (cell.choices[index] !== cell.current)
+            else if (cell.choices[index] !== cell.current || cell.asking.indexOf(cell.choices[index]) >= 0)
                 cell.chosen(cell.choices[index])
         }
 
@@ -149,13 +163,29 @@ ColumnLayout {
         }
     }
 
+    // A heading's words.
+    function heading(column) {
+        const key = setup.headings[column] || ""
+        return key === "" ? "" : setup.sioul.text(key)
+    }
+
+    // A list of tasks alone, as its server declares it.
+    function isList(agenda) {
+        return agenda.list !== undefined ? agenda.list === true : agenda.tasks === true && agenda.events !== true
+    }
+
+    // When it reaches you acts on your own agendas and those a program makes, never a person's.
+    function reachesActs(agenda) {
+        return agenda.mirror !== true && ["yours", "shared"].indexOf(agenda.whose) >= 0
+    }
+
     // A column's width in the table: its widest value, and its share of the room left (but the Details… column's).
-    function columnWidth(index) {
-        const own = setup.need[index] || 0
+    function columnWidth(column) {
+        const own = setup.need[column] || 0
         const spare = setup.width - setup.needed
-        if (spare <= 0 || index === setup.columns.length - 1)
+        if (spare <= 0 || column === "details")
             return own
-        const growing = setup.needed - (setup.need[setup.columns.length - 1] || 0) - setup.gap * (setup.columns.length - 1)
+        const growing = setup.needed - (setup.need.details || 0) - setup.gap * (setup.columns.length - 1)
         return own + Math.floor(spare * own / Math.max(1, growing))
     }
 
@@ -168,22 +198,23 @@ ColumnLayout {
 
     // Each column's widest value, its heading's among them: read again with the agendas and their sharing.
     function measureColumns() {
-        const rows = setup.view.agendas || []
+        const rows = setup.rows
+        const mine = rows.filter(a => a.mirror !== true)
         const cell = text => setup.measure(text, "") + setup.measure("▾", "") + 22
-        const widest = (values, at) => values.reduce((most, v) => Math.max(most, v), at)
-        const heading = i => setup.columns[i] === "" ? 0 : setup.measure(setup.sioul.text(setup.columns[i]), "bold")
+        const widest = (values, column) => values.reduce((most, v) => Math.max(most, v), setup.measure(setup.heading(column), "bold"))
         const named = rows.map(a => Math.max(setup.measure(a.name, "bold"), setup.measure(a.place || "", "small")))
-        setup.need = [
-            Math.max(heading(0), Math.min(220, widest(named, 80)) + 24),
-            widest(rows.map(a => a.mirror === true ? setup.measure(setup.whoseWords(a), "") : cell(setup.whoseWords(a))), heading(1)),
-            widest(rows.filter(a => a.mirror !== true).map(a => cell(setup.areaWords(String(a.area).split("+")))), heading(2)),
-            widest(rows.filter(a => a.mirror !== true).map(a => cell(setup.reachesWords(a))), heading(3)),
-            widest(rows.filter(a => a.mirror !== true).map(a => cell(setup.accessWords(a))), heading(4)),
-            widest(rows.map(a => setup.measure((a.busy_time || {}).short || "", "small")), Math.max(heading(5), switchProbe.implicitWidth)),
-            Math.min(260, widest(rows.map(a => setup.measure(setup.sharedWords(a, setup.sharing[a.id] || null), "") + 16), heading(6))),
-            Math.min(200, widest(rows.map(a => setup.measure(a.synced || "", "")), heading(7))),
-            detailsProbe.implicitWidth
-        ]
+        setup.need = {
+            name: Math.max(setup.measure(setup.heading("name"), "bold"), Math.min(220, named.reduce((most, v) => Math.max(most, v), 80)) + 24),
+            whose: widest(rows.map(a => a.mirror === true ? setup.measure(setup.whoseWords(a), "") : cell(setup.whoseWords(a))), "whose"),
+            sharing: Math.min(260, widest(rows.map(a => setup.measure(setup.sharedWords(a, setup.sharing[a.id] || null), "") + 16), "sharing")),
+            access: widest(mine.map(a => cell(setup.accessWords(a))), "access"),
+            busy: Math.max(switchProbe.implicitWidth, widest(rows.map(a => setup.measure((a.busy_time || {}).short || "", "small")), "busy")),
+            plan: Math.max(switchProbe.implicitWidth, widest([], "plan")),
+            for: widest(mine.map(a => cell(setup.areaWords(String(a.area).split("+")))), "for"),
+            reaches: widest(mine.filter(a => setup.reachesActs(a)).map(a => cell(setup.reachesWords(a))), "reaches"),
+            synced: Math.min(200, widest(rows.map(a => setup.measure(a.synced || "", "")), "synced")),
+            details: detailsProbe.implicitWidth
+        }
     }
 
     // Read again, off the window's thread (Asked.qml, issue #4: it reads every calendar's
@@ -237,7 +268,7 @@ ColumnLayout {
     function askSharing() {
         const reading = Object.assign({}, setup.reading)
         const asked = []
-        for (const agenda of setup.view.agendas || []) {
+        for (const agenda of setup.rows) {
             if (agenda.mirror === true || !agenda.server || agenda.server.server === "local" || agenda.subscription)
                 continue
             reading[agenda.id] = true
@@ -248,7 +279,6 @@ ColumnLayout {
             setup.sioul.readAgendaSharing(id)
     }
 
-    // One field written ("" back to what Sioul saw); the agendas read again.
     // « Un contact… »'s dialog and its field (the tests' handles).
     readonly property alias contactAsked: contactDialog
     readonly property alias contactWords: contactField
@@ -260,6 +290,24 @@ ColumnLayout {
         contactDialog.open()
     }
 
+    // What « À qui il est » offers: you, your people by name, someone new, a contact, a program, its
+    // server's word; and their words.
+    readonly property var people: (setup.view.persons || {}).someone || []
+    readonly property var ownerChoices: ["me"].concat(setup.people.map(p => "sioul:person/" + p.id)).concat(["new", "contact", "program", ""])
+    readonly property var ownerLabels: setup.ownerChoices.map(o => setup.sioul.text(({ me: "agenda-whose-short-yours", new: "agenda-owner-new-person", contact: "together-contact", program: "agenda-whose-short-shared", "": "agenda-owner-server" })[o] || "")).map((words, i) => i > 0 && i <= setup.people.length ? setup.people[i - 1].name : words)
+
+    // Whose it is, chosen: written off the window's thread with the contact's card, said with
+    // Undo in the status line; the agendas are read again once it is written (`agendasChanged`).
+    function own(agenda, owner) {
+        if (owner === "contact")
+            setup.askContact(agenda)
+        else if (owner === "new")
+            setup.newPerson(agenda, "person")
+        else
+            setup.sioul.setAgendaOwner(agenda.id, owner)
+    }
+
+    // One field written ("" back to what Sioul saw); the agendas read again.
     function save(id, field, value) {
         setup.problem = setup.sioul.setAgendaField(id, field, value)
         setup.read()
@@ -283,12 +331,12 @@ ColumnLayout {
         return setup.areas.filter(a => on.indexOf(a) >= 0).map(a => setup.sioul.text("agenda-area-short-" + a)).join(" + ")
     }
 
-    // Whose it is: "Yours", "Child · Léa"; a calendar of busy blocks, what it is kept for.
+    // Whose it is: "Yours", "Léa", "Made by a program"; a calendar of busy blocks, what it is kept for.
     function whoseWords(agenda) {
         if (agenda.mirror === true)
             return agenda.kept_for ? setup.sioul.textWith("agenda-mirror-kept-for", "name", agenda.kept_for) : setup.sioul.text("agenda-mirror-kept")
-        const role = setup.sioul.text("agenda-whose-short-" + agenda.whose)
-        return (agenda.person || "") !== "" ? setup.sioul.textArgs("agenda-whose-short-person", JSON.stringify({ role: role, name: agenda.person })) : role
+        const named = ["yours", "shared"].indexOf(agenda.whose) < 0 && (agenda.person || "") !== ""
+        return named ? agenda.person : setup.sioul.text("agenda-whose-short-" + agenda.whose)
     }
 
     // When it reaches you: "All day", "Outside work"; one for work alone, "Work hours".
@@ -345,7 +393,7 @@ ColumnLayout {
         return setup.Window.window
     }
 
-    // A person chosen for an agenda ("person", "parent_person"): the key and the name beside it,
+    // A child's other parent chosen for an agenda ("parent_person"): the key and the name beside it,
     // written by the forms' thread (`personAct("agenda-person")`, review 63 R63-10); read again
     // on its answer, what went wrong said.
     property string personAsked: ""
@@ -369,7 +417,7 @@ ColumnLayout {
     // the token its card begins with this ask).
     property var personFor: null
     function newPerson(agenda, field) {
-        const relation = field === "parent_person" ? "other-parent" : ({ child: "child", partner: "partner", parent: "other-parent" })[agenda.whose] || ""
+        const relation = field === "parent_person" ? "other-parent" : ""
         const asker = "agenda-person-" + Date.now()
         const fill = { relation: relation, asker: asker }
         if (field === "parent_person" && agenda.person_id)
@@ -406,7 +454,10 @@ ColumnLayout {
             if (asked === null || read.kind !== "person" || (read.id || "") === "" || !token.startsWith(asked.asker + "-"))
                 return
             setup.personFor = null
-            setup.setPerson(asked.place, asked.field, read.id)
+            if (asked.field === "person")
+                setup.sioul.setAgendaOwner(asked.place, "sioul:person/" + read.id)
+            else
+                setup.setPerson(asked.place, asked.field, read.id)
         }
         function onThingWritten(token, answer) {
             setup.personHeard(token, answer)
@@ -450,22 +501,22 @@ ColumnLayout {
         }
     }
 
-    // "New agenda…" opened afresh, its role said (the window's pictures: someone else's, a name typed).
-    function askNew(whose, name) {
+    // "New agenda…" opened afresh, its owner said (the window's pictures: a contact, as typed).
+    function askNew(owner, contact) {
         setup.subscribing = false
         making.begin("", "")
-        making.whose = whose
-        making.name = name
+        making.owner = owner
+        making.contact = contact
         setup.making = true
     }
 
     // "Subscribe to a calendar…": its form, opened afresh (also from Settings ▸ Hours, through AgendaPage's `askSubscribe`).
-    // From a contact card's « Lire »: `url` filled in, `owner` its name (SubscribeForm's `fill`).
-    function askSubscribe(url, owner) {
+    // From a contact card's « Lire »: `url` filled in, `name` the card's, `card` its address (SubscribeForm's `fill`).
+    function askSubscribe(url, name, card) {
         setup.making = false
         setup.subscribing = true
         if (url)
-            subscribeForm.fill(url, owner || "")
+            subscribeForm.fill(url, name || "", card || "")
         else
             subscribeForm.begin()
     }
@@ -510,61 +561,6 @@ ColumnLayout {
         color: setup.theme.warm
     }
 
-    // A new agenda, with its role (part 5): made here, and on its server by the next sync;
-    // or a calendar subscribed by its address, read by each device (SubscribeForm.qml).
-    Flow {
-        visible: !setup.making && !setup.subscribing
-        Layout.fillWidth: true
-        spacing: 8
-
-        Button {
-            objectName: "agendaNew"
-            visible: (setup.view.accounts || []).length > 0
-            text: setup.sioul.text("agenda-new")
-            onClicked: {
-                making.begin("", "")
-                setup.making = true
-            }
-        }
-        Button {
-            objectName: "agendaSubscribe"
-            text: setup.sioul.text("subscribe-open")
-            onClicked: setup.askSubscribe("", "")
-        }
-    }
-    SubscribeForm {
-        id: subscribeForm
-
-        persons: setup.view.persons || ({})
-        visible: setup.subscribing
-        Layout.fillWidth: true
-        // A form keeps a readable width beside the table.
-        Layout.maximumWidth: setup.theme.readable
-        sioul: setup.sioul
-        theme: setup.theme
-        onDone: id => {
-            setup.subscribing = false
-            setup.read()
-        }
-        onCancelled: setup.subscribing = false
-    }
-    NewAgendaForm {
-        id: making
-
-        visible: setup.making
-        Layout.fillWidth: true
-        Layout.maximumWidth: setup.theme.readable
-        sioul: setup.sioul
-        theme: setup.theme
-        accounts: setup.view.accounts || []
-        persons: setup.view.persons || ({})
-        onMade: place => {
-            setup.making = false
-            setup.read()
-        }
-        onKept: setup.making = false
-    }
-
     // What the columns are measured with (`measure`): a cell's fonts, a switch, Details….
     Label {
         id: probe
@@ -602,29 +598,6 @@ ColumnLayout {
         text: setup.sioul.text("agenda-details")
     }
 
-    // "Counts as busy time", said once for every row's switch.
-    RowLayout {
-        visible: (setup.view.agendas || []).length > 0
-        Layout.fillWidth: true
-        spacing: 4
-
-        Label {
-            objectName: "agendaBusyLegend"
-            Layout.fillWidth: true
-            Layout.maximumWidth: setup.theme.readable * 1.4
-            text: setup.sioul.text("agenda-busy-legend-short")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: setup.theme.muted
-        }
-        ManualButton {
-            sioul: setup.sioul
-            theme: setup.theme
-            about: setup.sioul.text("agenda-busy-time")
-            notes: [{ text: setup.sioul.text("agenda-busy-legend") }]
-        }
-    }
-
     // The table, its own width: wider than the page, it scrolls sideways rather than cut a value.
     Flickable {
         id: table
@@ -656,7 +629,7 @@ ColumnLayout {
             // The columns' headings, over the table alone.
             RowLayout {
                 objectName: "agendaHeadings"
-                visible: setup.wide && (setup.view.agendas || []).length > 0
+                visible: setup.wide && setup.rows.length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 spacing: setup.gap
@@ -667,12 +640,11 @@ ColumnLayout {
                     delegate: Label {
                         id: heading
 
-                        required property var modelData
-                        required property int index
+                        required property string modelData
 
-                        Layout.preferredWidth: setup.columnWidth(heading.index)
-                        Layout.maximumWidth: setup.columnWidth(heading.index)
-                        text: heading.modelData === "" ? "" : setup.sioul.text(heading.modelData)
+                        Layout.preferredWidth: setup.columnWidth(heading.modelData)
+                        Layout.maximumWidth: setup.columnWidth(heading.modelData)
+                        text: setup.heading(heading.modelData)
                         textFormat: Text.PlainText
                         font.weight: Font.DemiBold
                         color: setup.theme.muted
@@ -681,7 +653,7 @@ ColumnLayout {
             }
 
             Repeater {
-                model: setup.view.agendas
+                model: setup.rows
 
                 delegate: ColumnLayout {
                     id: one
@@ -691,6 +663,7 @@ ColumnLayout {
                     readonly property bool mirror: one.modelData.mirror === true
                     readonly property var busy: one.modelData.busy_time || ({ counts: false, changeable: false, short: "", line: "" })
                     readonly property var share: setup.sharing[one.modelData.id] || null
+                    readonly property bool reachesActs: setup.reachesActs(one.modelData)
                     // Its colour may be changed here: yours on its server, or a calendar read by its address.
                     readonly property bool recolourable: !one.mirror && ((!!one.modelData.server && one.modelData.server.own === true) || (!!one.modelData.subscription && one.modelData.subscription.unread !== true))
 
@@ -715,8 +688,8 @@ ColumnLayout {
                         // on a phone its Details… beside it.
                         RowLayout {
                             Layout.columnSpan: setup.wide ? 1 : 2
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(0) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(0) : -1
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("name") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("name") : -1
                             Layout.fillWidth: !setup.wide
                             spacing: 6
 
@@ -829,17 +802,17 @@ ColumnLayout {
                             }
                         }
 
-                        // Whose it is: the role in place; whose name in its card. A mirror: what it is kept for.
+                        // Whose it is: one choice, the person by name. A mirror: what it is kept for.
                         Label {
                             visible: !setup.wide
                             Layout.preferredWidth: setup.labelWidth
-                            text: setup.sioul.text("agenda-whose")
+                            text: setup.heading("whose")
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
                         Item {
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(1) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(1) : -1
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("whose") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("whose") : -1
                             Layout.fillWidth: !setup.wide
                             implicitHeight: one.mirror ? keptFor.implicitHeight : whoseChoice.implicitHeight
 
@@ -861,80 +834,55 @@ ColumnLayout {
                                 visible: !one.mirror
                                 width: parent.width
                                 theme: setup.theme
-                                // « Un contact… » last (shared availability §3.3): its owner's card, chosen among the contacts.
-                                choices: ["yours", "child", "parent", "partner", "someone", "shared", "contact"]
-                                labels: choices.map(w => w === "contact" ? setup.sioul.text("together-contact") : setup.sioul.text("agenda-whose-" + w))
-                                current: one.modelData.whose
-                                // Whose name, beside the role: chosen in its card.
+                                choices: setup.ownerChoices
+                                labels: setup.ownerLabels
+                                asking: ["contact", "new"]
+                                current: one.modelData.owner || ""
                                 shown: setup.whoseWords(one.modelData)
-                                Accessible.name: setup.sioul.text("agenda-whose") + " · " + one.modelData.name
-                                onChosen: value => value === "contact" ? setup.askContact(one.modelData) : setup.save(one.modelData.id, "whose", value)
+                                Accessible.name: setup.heading("whose") + " · " + one.modelData.name
+                                onChosen: value => setup.own(one.modelData, value)
                             }
                         }
 
-                        // What it is for: work, your admin, leisure, ticked in a menu.
+                        // Who sees it, as its server last said, in names; a quiet mark while it is being asked.
                         Label {
                             visible: !setup.wide && !one.mirror
                             Layout.preferredWidth: setup.labelWidth
-                            text: setup.sioul.text("agenda-for")
+                            text: setup.heading("sharing")
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
-                        MenuCell {
-                            objectName: "agendaRowFor"
+                        RowLayout {
                             visible: setup.wide || !one.mirror
-                            opacity: one.mirror ? 0 : 1
-                            enabled: !one.mirror
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(2) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(2) : -1
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("sharing") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("sharing") : -1
                             Layout.fillWidth: !setup.wide
-                            theme: setup.theme
-                            several: true
-                            choices: setup.areas
-                            labels: setup.areas.map(a => setup.sioul.text("area-" + a))
-                            ticked: one.on
-                            shown: setup.areaWords(one.on)
-                            Accessible.name: setup.sioul.text("agenda-for") + " · " + one.modelData.name
-                            onToggledOne: (value, on) => setup.toggleArea(one.modelData, value, on)
-                        }
+                            spacing: 4
 
-                        // When it reaches you: a personal one all day or outside work hours; one for work in its hours.
-                        Label {
-                            visible: !setup.wide && !one.mirror
-                            Layout.preferredWidth: setup.labelWidth
-                            text: setup.sioul.text("agenda-reaches")
-                            wrapMode: Text.Wrap
-                            color: setup.theme.muted
-                        }
-                        Item {
-                            visible: setup.wide || !one.mirror
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(3) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(3) : -1
-                            Layout.fillWidth: !setup.wide
-                            implicitHeight: reachesChoice.implicitHeight
-
-                            MenuCell {
-                                id: reachesChoice
-
-                                objectName: "agendaRowReaches"
-                                visible: !one.mirror && one.on.indexOf("work") < 0
-                                width: parent.width
-                                theme: setup.theme
-                                choices: ["all-day", "outside-work"]
-                                labels: choices.map(r => setup.sioul.text("agenda-reaches-" + r))
-                                current: one.modelData.reaches
-                                shown: setup.reachesWords(one.modelData)
-                                Accessible.name: setup.sioul.text("agenda-reaches") + " · " + one.modelData.name
-                                onChosen: value => setup.save(one.modelData.id, "reaches", value)
-                            }
                             Label {
-                                visible: !one.mirror && one.on.indexOf("work") >= 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                leftPadding: 8
-                                text: setup.reachesWords(one.modelData)
+                                objectName: "agendaRowShared"
+                                visible: !one.mirror
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                text: setup.sharedWords(one.modelData, one.share)
                                 textFormat: Text.PlainText
-                                color: setup.theme.text
+                                wrapMode: Text.Wrap
+                                color: one.share !== null && (one.share.problem || "") !== "" ? setup.theme.warm : setup.theme.text
+
+                                ToolTip.visible: sharedHover.hovered && one.share !== null
+                                ToolTip.text: one.share === null ? "" : setup.theme.plain(one.share.problem || one.share.line || "")
+
+                                HoverHandler {
+                                    id: sharedHover
+                                }
+                            }
+                            // Being asked of its server: a quiet mark, gone when it answers.
+                            Label {
+                                objectName: "agendaRowReading"
+                                visible: setup.reading[one.modelData.id] === true
+                                text: "…"
+                                color: setup.theme.muted
+                                Accessible.name: setup.sioul.text("agenda-sharing-reading")
                             }
                         }
 
@@ -951,8 +899,8 @@ ColumnLayout {
                             visible: setup.wide || !one.mirror
                             opacity: one.mirror ? 0 : 1
                             enabled: !one.mirror
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(4) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(4) : -1
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("access") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("access") : -1
                             Layout.fillWidth: !setup.wide
                             theme: setup.theme
                             choices: setup.accessChoices(one.modelData)
@@ -963,19 +911,20 @@ ColumnLayout {
                             onChosen: value => setup.save(one.modelData.id, "access", value)
                         }
 
-                        // Counts as busy time: its one switch, and in a few words why it cannot be turned (another
-                        // person's, holidays, a list of tasks, Sioul's copy), that its server has not got it yet,
+                        // Counts as busy time: its one switch, and in a few words why it cannot be turned (holidays,
+                        // Sioul's copy), that its server has not got it yet,
                         // or that its server counts what Sioul does not; the sentence on a phone and as its tooltip.
                         Label {
-                            visible: !setup.wide
+                            visible: !setup.lists && !setup.wide
                             Layout.preferredWidth: setup.labelWidth
                             text: setup.sioul.text("agenda-col-busy")
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
                         ColumnLayout {
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(5) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(5) : -1
+                            visible: !setup.lists
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("busy") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("busy") : -1
                             Layout.fillWidth: !setup.wide
                             spacing: 0
 
@@ -1012,45 +961,106 @@ ColumnLayout {
                             }
                         }
 
-                        // Who sees it, as its server last said, in names; a quiet mark while it is being asked.
+                        // A list's tasks in your plan, or kept out of it, staying on the Tasks page
+                        // (review R7, decision 25): your word, whatever your hours.
                         Label {
-                            visible: !setup.wide && !one.mirror
+                            visible: setup.lists && !setup.wide
                             Layout.preferredWidth: setup.labelWidth
-                            text: setup.sioul.text("agenda-sharing")
+                            text: setup.heading("plan")
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
-                        RowLayout {
-                            visible: setup.wide || !one.mirror
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(6) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(6) : -1
+                        Item {
+                            visible: setup.lists
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("plan") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("plan") : -1
                             Layout.fillWidth: !setup.wide
-                            spacing: 4
+                            implicitHeight: planSwitch.implicitHeight
 
-                            Label {
-                                objectName: "agendaRowShared"
-                                visible: !one.mirror
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                text: setup.sharedWords(one.modelData, one.share)
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: one.share !== null && (one.share.problem || "") !== "" ? setup.theme.warm : setup.theme.text
+                            Switch {
+                                id: planSwitch
 
-                                ToolTip.visible: sharedHover.hovered && one.share !== null
-                                ToolTip.text: one.share === null ? "" : setup.theme.plain(one.share.problem || one.share.line || "")
+                                objectName: "listInPlan"
+                                checked: one.modelData.in_plan !== false
+                                Accessible.name: setup.sioul.text("agenda-in-plan") + " · " + one.modelData.name
+                                onToggled: {
+                                    setup.save(one.modelData.id, "plan", checked ? "" : "no")
+                                    planSwitch.checked = Qt.binding(() => one.modelData.in_plan !== false)
+                                }
+
+                                ToolTip.visible: planHover.hovered
+                                ToolTip.text: setup.theme.plain(setup.sioul.text("agenda-in-plan-help"))
 
                                 HoverHandler {
-                                    id: sharedHover
+                                    id: planHover
                                 }
                             }
-                            // Being asked of its server: a quiet mark, gone when it answers.
+                        }
+
+                        // What it is for: work, your admin, leisure, ticked in a menu.
+                        Label {
+                            visible: !setup.wide && !one.mirror
+                            Layout.preferredWidth: setup.labelWidth
+                            text: setup.sioul.text("agenda-for")
+                            wrapMode: Text.Wrap
+                            color: setup.theme.muted
+                        }
+                        MenuCell {
+                            objectName: "agendaRowFor"
+                            visible: setup.wide || !one.mirror
+                            opacity: one.mirror ? 0 : 1
+                            enabled: !one.mirror
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("for") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("for") : -1
+                            Layout.fillWidth: !setup.wide
+                            theme: setup.theme
+                            several: true
+                            choices: setup.areas
+                            labels: setup.areas.map(a => setup.sioul.text("area-" + a))
+                            ticked: one.on
+                            shown: setup.areaWords(one.on)
+                            Accessible.name: setup.sioul.text("agenda-for") + " · " + one.modelData.name
+                            onToggledOne: (value, on) => setup.toggleArea(one.modelData, value, on)
+                        }
+
+                        // When it reaches you: a personal one all day or outside work hours; one for work in its hours.
+                        // Nothing on a person's agenda, whose events never reach you.
+                        Label {
+                            visible: !setup.lists && !setup.wide && one.reachesActs
+                            Layout.preferredWidth: setup.labelWidth
+                            text: setup.sioul.text("agenda-reaches")
+                            wrapMode: Text.Wrap
+                            color: setup.theme.muted
+                        }
+                        Item {
+                            visible: !setup.lists && (setup.wide || one.reachesActs)
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("reaches") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("reaches") : -1
+                            Layout.fillWidth: !setup.wide
+                            implicitHeight: reachesChoice.implicitHeight
+
+                            MenuCell {
+                                id: reachesChoice
+
+                                objectName: "agendaRowReaches"
+                                visible: one.reachesActs && one.on.indexOf("work") < 0
+                                width: parent.width
+                                theme: setup.theme
+                                choices: ["all-day", "outside-work"]
+                                labels: choices.map(r => setup.sioul.text("agenda-reaches-" + r))
+                                current: one.modelData.reaches
+                                shown: setup.reachesWords(one.modelData)
+                                Accessible.name: setup.sioul.text("agenda-reaches") + " · " + one.modelData.name
+                                onChosen: value => setup.save(one.modelData.id, "reaches", value)
+                            }
                             Label {
-                                objectName: "agendaRowReading"
-                                visible: setup.reading[one.modelData.id] === true
-                                text: "…"
-                                color: setup.theme.muted
-                                Accessible.name: setup.sioul.text("agenda-sharing-reading")
+                                visible: one.reachesActs && one.on.indexOf("work") >= 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                leftPadding: 8
+                                text: setup.reachesWords(one.modelData)
+                                textFormat: Text.PlainText
+                                color: setup.theme.text
                             }
                         }
 
@@ -1065,8 +1075,8 @@ ColumnLayout {
                         Label {
                             objectName: "agendaRowSynced"
                             visible: setup.wide || !one.mirror
-                            Layout.preferredWidth: setup.wide ? setup.columnWidth(7) : -1
-                            Layout.maximumWidth: setup.wide ? setup.columnWidth(7) : -1
+                            Layout.preferredWidth: setup.wide ? setup.columnWidth("synced") : -1
+                            Layout.maximumWidth: setup.wide ? setup.columnWidth("synced") : -1
                             Layout.fillWidth: !setup.wide
                             text: one.modelData.synced || ""
                             textFormat: Text.PlainText
@@ -1096,8 +1106,8 @@ ColumnLayout {
                         Button {
                             objectName: "agendaOpen"
                             visible: setup.wide
-                            Layout.preferredWidth: setup.columnWidth(8)
-                            Layout.maximumWidth: setup.columnWidth(8)
+                            Layout.preferredWidth: setup.columnWidth("details")
+                            Layout.maximumWidth: setup.columnWidth("details")
                             flat: true
                             text: setup.sioul.text("agenda-details")
                             Accessible.name: setup.sioul.textWith("agenda-details-of", "name", one.modelData.name)
@@ -1108,83 +1118,62 @@ ColumnLayout {
             }
         }
     }
-    // The copies set aside before each removal: put back, saved as a file, removed for good.
-    RemovedCopies {
+    // A new agenda or list, with its owner: made here, and on its server by the next sync;
+    // or a calendar subscribed by its address, read by each device (SubscribeForm.qml).
+    Flow {
+        visible: !setup.making && !setup.subscribing
         Layout.fillWidth: true
+        Layout.topMargin: 6
+        spacing: 8
+
+        Button {
+            objectName: "agendaNew"
+            visible: (setup.view.accounts || []).length > 0
+            text: setup.sioul.text(setup.lists ? "task-list-new" : "agenda-new")
+            onClicked: {
+                making.begin("", "")
+                setup.making = true
+            }
+        }
+        Button {
+            objectName: "agendaSubscribe"
+            visible: !setup.lists
+            text: setup.sioul.text("subscribe-open")
+            onClicked: setup.askSubscribe("", "", "")
+        }
+    }
+    SubscribeForm {
+        id: subscribeForm
+
+        persons: setup.view.persons || ({})
+        visible: setup.subscribing
+        Layout.fillWidth: true
+        // A form keeps a readable width beside the table.
+        Layout.maximumWidth: setup.theme.readable
         sioul: setup.sioul
         theme: setup.theme
+        onDone: id => {
+            setup.subscribing = false
+            setup.read()
+        }
+        onCancelled: setup.subscribing = false
     }
+    NewAgendaForm {
+        id: making
 
-    // Children's events (part 3): where your stand-in of each kind goes, the follow-up tasks.
-    ColumnLayout {
-        visible: setup.view.children.any === true
+        tasksOnly: setup.lists
+        visible: setup.making
         Layout.fillWidth: true
         Layout.maximumWidth: setup.theme.readable
-        Layout.topMargin: 8
-        spacing: 4
-
-        Label {
-            text: setup.sioul.text("children-events")
-            font.bold: true
-            color: setup.theme.text
+        sioul: setup.sioul
+        theme: setup.theme
+        accounts: setup.view.accounts || []
+        persons: setup.view.persons || ({})
+        onMade: place => {
+            setup.making = false
+            setup.read()
         }
-        Label {
-            text: setup.sioul.text("children-stand-ins")
-            color: setup.theme.text
-        }
-        Repeater {
-            model: setup.view.children.kinds
-
-            delegate: RowLayout {
-                id: kind
-
-                required property var modelData
-                readonly property var choices: [""].concat(setup.view.children.yours.map(a => a.id))
-
-                Layout.fillWidth: true
-                spacing: 8
-
-                Label {
-                    Layout.preferredWidth: 110
-                    text: kind.modelData.label
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: setup.theme.text
-                }
-                PlainComboBox {
-                    objectName: "childrenStandIn"
-                    Layout.fillWidth: true
-                    model: [setup.sioul.text("children-stand-in-usual")].concat(setup.view.children.yours.map(a => setup.theme.plain(a.name)))
-                    currentIndex: Math.max(0, kind.choices.indexOf(kind.modelData.stand_in))
-                    Accessible.name: setup.sioul.text("children-stand-ins") + " · " + kind.modelData.label
-                    onActivated: index => {
-                        setup.problem = setup.sioul.setStandInAgenda(kind.modelData.id, kind.choices[index])
-                        setup.read()
-                    }
-                }
-                SpinBox {
-                    visible: kind.modelData.usual_months > 0 || kind.modelData.months > 0
-                    from: 0
-                    to: 60
-                    value: kind.modelData.months
-                    Accessible.name: setup.sioul.text("children-months") + " · " + kind.modelData.label
-                    onValueModified: {
-                        setup.problem = setup.sioul.setRhythm(kind.modelData.id, value === kind.modelData.usual_months ? -1 : value)
-                        setup.read()
-                    }
-                }
-            }
-        }
-        CheckBox {
-            objectName: "childrenFollowUps"
-            Layout.fillWidth: true
-            text: setup.sioul.text("children-follow-ups")
-            checked: setup.view.children.follow_ups === true
-            onToggled: {
-                setup.problem = setup.sioul.setFollowUps(checked)
-                setup.read()
-            }
-        }
+        onKept: setup.making = false
     }
 
     // An agenda's card (AgendaCard.qml), made the first time one is opened.
@@ -1251,7 +1240,8 @@ ColumnLayout {
             onRejected: contactDialog.reject()
         }
 
-        onAccepted: setup.sioul.attachAgenda(contactDialog.place, contactField.text)
+        onAccepted: if (contactField.text.trim() !== "")
+            setup.sioul.setAgendaOwner(contactDialog.place, contactField.text)
 
         AddressField {
             id: contactField

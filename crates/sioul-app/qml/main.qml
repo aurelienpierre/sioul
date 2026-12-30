@@ -562,9 +562,9 @@ SioulWindow {
     }
 
     // A contact card's « Lire »: « S'abonner à un agenda… » in Agenda ⚙, its address filled in.
-    function subscribeTo(url, owner) {
+    function subscribeTo(url, owner, card) {
         window.page = 4
-        agendaPage.askSubscribe(url, owner)
+        agendaPage.askSubscribe(url, owner, card)
     }
 
     // A contact card's line of an agenda read here: that agenda's card in Agenda ⚙ ▸ Your agendas.
@@ -2674,7 +2674,7 @@ SioulWindow {
                 () => agendaPage.openAgendaLine(""),
                 // Whose it is in the form that makes a calendar (24 November 2026): someone else's, a name typed;
                 // then a partner's line, what another person's agenda does said under its control.
-                () => agendaPage.openNewAgenda("someone", "Kim"),
+                () => agendaPage.openNewAgenda("contact", "Kim"),
                 () => {},
                 () => {},
                 () => agendaPage.grabSettings(grabber.folder + "/agenda-settings-new-someone.png"),

@@ -382,7 +382,7 @@ ColumnLayout {
                 objectName: "contactCalendarRead"
                 visible: line.modelData.place === ""
                 text: block.sioul.text("together-read")
-                onClicked: block.window.subscribeTo(line.modelData.url, block.name)
+                onClicked: block.window.subscribeTo(line.modelData.url, block.name, "sioul:contact/" + encodeURIComponent(block.uid))
             }
         }
     }

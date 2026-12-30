@@ -65,10 +65,8 @@ pub enum Kind {
     /// Categories in use: each renamed or taken off every task that has it.
     Categories,
     /// The lists that hold only tasks, the window's own block in Tasks ⚙
-    /// (`TaskListsSetup.qml`): each renamed on its server, or removed after
-    /// one sentence says what goes, a dated copy of it kept first, or,
-    /// someone else's, no longer shown: what Agenda ⚙ ▸ Your agendas did for
-    /// them before, by the same calls (the app's `servers`). Nothing in `value`.
+    /// (`TaskListsSetup.qml`): each one's row and card, as Agenda ⚙'s
+    /// agendas have them. Nothing in `value`.
     #[serde(rename = "tasklists")]
     TaskLists,
     /// Nothing to change: what a lane holds (`label`) and how mail lands there (`help`, a line each).
@@ -131,6 +129,16 @@ pub enum Kind {
     /// whole, the window's own block (`ContactBatches.qml`, review F2), under
     /// its own heading. Nothing in `value`.
     ContactBatches,
+    /// Children's events, the window's own block (`ChildrenEvents.qml`):
+    /// where your stand-ins go and the follow-up tasks, shown once an agenda
+    /// is a child's, under its own heading. Nothing in `value`.
+    #[serde(rename = "childrenevents")]
+    ChildrenEvents,
+    /// The copies of removed agendas, the window's own block
+    /// (`RemovedCopies.qml`), shown while one is kept, under its own heading.
+    /// Nothing in `value`.
+    #[serde(rename = "removedcopies")]
+    RemovedCopies,
     /// The matrix of conflicts, the window's own block (`ConflictMatrix.qml`):
     /// a box per pair of agendas, the exceptions to the rule its sentence
     /// says (`agendas::Matrix`). Nothing in `value`.
@@ -812,6 +820,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                 if config.accounts.iter().any(crate::config::Account::is_dav) {
                     b.push("availability", "availability", Kind::Availability, SettingValue::Text(String::new()));
                 }
+                b.push("children_events", "children-events", Kind::ChildrenEvents, SettingValue::Text(String::new()));
                 b.push("conflicts", "conflicts", Kind::Conflicts, SettingValue::Text(String::new()));
             }
             // Calendars are renamed and removed on their line in Your agendas, alone.
@@ -838,6 +847,8 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.door("reminders.before_event", "reminders-before");
             // What is typed in a place sent to suggest addresses (5 November 2026): on unless said off.
             b.push("agenda.suggest_addresses", "agenda-suggest-addresses", Kind::Bool, SettingValue::Bool(config.agenda.suggests_addresses()));
+            // Even once the last agenda is removed: its copy is the way back.
+            b.push("removed_copies", "removed-copies", Kind::RemovedCopies, SettingValue::Text(String::new()));
             // The time zone is Settings ▸ Hours' (it decides today and every time said, on every page).
             b.group = tr.text("set-category-looks", None);
             // Events' and tasks' categories, their icons and colours (docs/looks.md): one set for
@@ -852,7 +863,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // The lists that hold only tasks: renamed and removed here, their one place (24 November
             // 2026), as Your agendas did it (a dated copy first); a calendar that takes events too is
             // Your agendas'. None on this device, no row.
-            if crate::vdir::collections(crate::vdir::Kind::Calendars).iter().any(|c| c.holds("VTODO") && !c.holds("VEVENT")) {
+            if crate::vdir::collections(crate::vdir::Kind::Calendars).iter().any(|c| c.takes("VTODO") && !c.takes("VEVENT")) {
                 b.push("task_lists", "task-lists", Kind::TaskLists, SettingValue::Text(String::new()));
             }
             let s = b.push("tasks.estimate", "task-estimate", Kind::Int, int(config.tasks.estimate, crate::plan::Settings::default().default_estimate));

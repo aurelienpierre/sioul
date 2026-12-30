@@ -300,7 +300,7 @@ SafePopup {
                             visible: !panel.theme.settingSilent(modelData)
                             Layout.fillWidth: true
                             // Beside a table at a glance, a setting of one value keeps a readable width.
-                            Layout.maximumWidth: panel.wide && ["agendas", "conflicts"].indexOf(modelData.kind) < 0 ? panel.theme.readable : -1
+                            Layout.maximumWidth: panel.wide && ["agendas", "tasklists", "conflicts"].indexOf(modelData.kind) < 0 ? panel.theme.readable : -1
                             setting: modelData
                             pending: panel.pendingSettings.values
                             sioul: panel.sioul

@@ -5,18 +5,20 @@
 // 2026): what needs more room than its row, in headed sections (the owner's
 // rule 3), each setting in this one place, never one its row changes (its
 // colour, whose it is, what for, when it reaches you, what you may do, its
-// busy time). Its name (yours, on its server; a calendar read by its
-// address keeps its name in its settings); whose name, for a role that names
-// a person; for its availability only, whether its events' titles show;
-// a child's other parent and who usually takes each kind;
-// where it comes from (its account and server, Sioul's own, an account no
-// longer set up, the extensions that fill it);
-// who sees it, as its server says, shared with a person, a group or by a
-// link; a calendar read by its address: its line, Refresh now, its address,
-// its name, whether it holds holidays; kept hidden on this device; Remove…
-// (or Stop showing…), asked in one sentence first. A calendar of busy blocks
-// Sioul keeps says for which availability, opens it, and is removed after
-// its question. Every
+// busy time). In this order: where it comes from (its account and server,
+// Sioul's own, an account no longer set up, the extensions that fill it);
+// its name (yours, on its server; a calendar read by its address keeps its
+// name in its settings); whose it is, the way to that person's page and to
+// the card it is written in; a child's other parent and who usually takes
+// each kind; who sees it, as its server says, shared with a person, a group
+// or by a link; for its availability only, whether its events' titles show;
+// whether its tasks are in your plan, for an agenda that takes tasks too; a
+// calendar read by its address: its line, Refresh now, its address, its
+// name, whether it holds holidays; its rotation; kept hidden on this device;
+// Remove… (or Stop showing…), asked in one sentence first. A task list's card
+// (Tasks ⚙) is the same without what is about events. A calendar of busy
+// blocks Sioul keeps says for which availability, opens it, and is removed
+// after its question. Every
 // change is saved at once through the page (AgendasSetup.qml), which reads
 // itself again: the card shows the agenda as the page has it now.
 
@@ -54,6 +56,12 @@ SafeDialog {
         card.changing = false
         card.stopping = false
         card.open()
+    }
+
+    // A person's page or a contact's card, the agenda's put away first.
+    function go(address, hint) {
+        card.close()
+        card.setup.goAsked(address, hint)
     }
 
     objectName: "agendaCard"
@@ -172,72 +180,35 @@ SafeDialog {
                 }
             }
 
-            // Whose name, for a role that names a person: the role itself is chosen on its row.
+            // Whose it is, chosen on its row: the way to that person's page, and to the contact
+            // card its address is written in, for the programs that read cards.
             Section {
-                visible: !card.mirror && ["child", "partner", "parent", "someone"].indexOf(card.agenda.whose) >= 0
+                readonly property bool toPerson: (card.agenda.person_id || "") !== ""
+                readonly property bool toCard: !!card.agenda.card
+
+                visible: !card.mirror && (toPerson || toCard)
                 Layout.fillWidth: true
                 theme: card.setup.theme
-                title: card.setup.sioul.text("agenda-whose")
+                title: card.setup.sioul.text(card.setup.lists ? "task-list-whose" : "agenda-whose")
 
-                WhoseFields {
+                Flow {
                     Layout.fillWidth: true
-                    roleShown: false
-                    sioul: card.setup.sioul
-                    theme: card.setup.theme
-                    persons: card.setup.view.persons || ({})
-                    whose: card.agenda.whose || "yours"
-                    personId: card.agenda.person_id || ""
-                    name: card.agenda.person || ""
-                    onWhoseChosen: whose => card.setup.save(card.agendaId, "whose", whose)
-                    onPersonChosen: id => card.setup.setPerson(card.agendaId, "person", id)
-                    onNameGiven: name => card.setup.save(card.agendaId, "name", name)
-                    onNewPersonAsked: card.setup.newPerson(card.agenda, "person")
-                }
-            }
+                    spacing: 6
 
-            // A list of tasks: its tasks in your plan, or kept out of it, staying on the Tasks
-            // page (review R7, decision 25): your word, whatever your hours.
-            Section {
-                visible: !card.mirror && card.agenda.tasks === true
-                Layout.fillWidth: true
-                theme: card.setup.theme
-                title: card.setup.sioul.text("agenda-plan")
-                sioul: card.setup.sioul
-                notes: [{ text: card.setup.sioul.text("agenda-in-plan-help") }]
-
-                WrapCheckBox {
-                    objectName: "agendaInPlan"
-                    Layout.fillWidth: true
-                    text: card.setup.sioul.text("agenda-in-plan")
-                    checked: card.agenda.in_plan !== false
-                    onToggled: card.setup.save(card.agendaId, "plan", checked ? "" : "no")
-                }
-            }
-
-            // What you may do with it, chosen on its row: here, for its availability only, what its
-            // events say shown; and why its server lets you read it only.
-            Section {
-                visible: !card.mirror && (card.agenda.access === "availability" || card.agenda.server_read_only === true)
-                Layout.fillWidth: true
-                theme: card.setup.theme
-                title: card.setup.sioul.text("agenda-access")
-
-                CheckBox {
-                    objectName: "agendaTitles"
-                    visible: card.agenda.access === "availability"
-                    Layout.fillWidth: true
-                    text: card.setup.sioul.text("agenda-titles")
-                    checked: card.agenda.titles === true
-                    onToggled: card.setup.save(card.agendaId, "titles", checked ? "shown" : "")
-                }
-                Label {
-                    visible: card.agenda.server_read_only === true
-                    Layout.fillWidth: true
-                    // A calendar read by its address has no server to say so: its own words.
-                    text: card.setup.sioul.text(card.sub !== null ? "agenda-subscribed-read-only" : "agenda-server-read-only")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: card.setup.theme.muted
+                    Button {
+                        objectName: "agendaOwnerPage"
+                        visible: (card.agenda.person_id || "") !== ""
+                        flat: true
+                        text: card.setup.sioul.textWith("agenda-owner-page", "name", card.agenda.person || "")
+                        onClicked: card.go("sioul:person/" + encodeURIComponent(card.agenda.person_id), "")
+                    }
+                    Button {
+                        objectName: "agendaOwnerCard"
+                        visible: !!card.agenda.card
+                        flat: true
+                        text: card.setup.sioul.textWith("agenda-owner-card", "name", card.agenda.card ? card.agenda.card.name : "")
+                        onClicked: card.go("sioul:contact/" + encodeURIComponent(card.agenda.card.uid), card.agenda.card.key)
+                    }
                 }
             }
 
@@ -328,7 +299,7 @@ SafeDialog {
                 visible: !card.mirror && card.onServer && card.sub === null
                 Layout.fillWidth: true
                 theme: card.setup.theme
-                title: card.setup.sioul.text("agenda-sharing")
+                title: card.setup.sioul.text(card.setup.lists ? "task-list-sharing" : "agenda-sharing")
 
                 Label {
                     objectName: "agendaSharingLine"
@@ -431,6 +402,52 @@ SafeDialog {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: card.setup.theme.muted
+                }
+            }
+
+            // What you may do with it, chosen on its row: here, for its availability only, what its
+            // events say shown; and why its server lets you read it only.
+            Section {
+                visible: !card.mirror && (card.agenda.access === "availability" || card.agenda.server_read_only === true)
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("agenda-access")
+
+                CheckBox {
+                    objectName: "agendaTitles"
+                    visible: card.agenda.access === "availability"
+                    Layout.fillWidth: true
+                    text: card.setup.sioul.text("agenda-titles")
+                    checked: card.agenda.titles === true
+                    onToggled: card.setup.save(card.agendaId, "titles", checked ? "shown" : "")
+                }
+                Label {
+                    visible: card.agenda.server_read_only === true
+                    Layout.fillWidth: true
+                    // A calendar read by its address has no server to say so: its own words.
+                    text: card.setup.sioul.text(card.sub !== null ? "agenda-subscribed-read-only" : "agenda-server-read-only")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.setup.theme.muted
+                }
+            }
+
+            // An agenda that takes tasks too: its tasks in your plan, or kept out of it, staying on the Tasks
+            // page (review R7, decision 25): your word, whatever your hours. A list's is on its row.
+            Section {
+                visible: !card.mirror && !card.setup.lists && card.agenda.tasks === true
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("agenda-plan")
+                sioul: card.setup.sioul
+                notes: [{ text: card.setup.sioul.text("agenda-in-plan-help") }]
+
+                WrapCheckBox {
+                    objectName: "agendaInPlan"
+                    Layout.fillWidth: true
+                    text: card.setup.sioul.text("agenda-in-plan")
+                    checked: card.agenda.in_plan !== false
+                    onToggled: card.setup.save(card.agendaId, "plan", checked ? "" : "no")
                 }
             }
 

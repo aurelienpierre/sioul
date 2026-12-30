@@ -154,7 +154,7 @@ ColumnLayout {
 
     // Nothing drawn at all: the row that leaves the lists of the mail you called spam while
     // there are none (its panel then shows no frame for it, SettingsPanel.qml).
-    readonly property bool blank: field.theme.settingSilent(field.setting) || field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0)
+    readonly property bool blank: field.theme.settingSilent(field.setting) || field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0) || field.setting.kind === "childrenevents" && !(childrenEvents.item !== null && childrenEvents.item.any) || field.setting.kind === "removedcopies" && !(removedCopies.item !== null && removedCopies.item.any)
 
     // What is printed under its control (Theme.qml, `settingHint`); its whole sentence is its
     // group's « ? » to say (`explained`: the page's Section holds it), else its own, beside its name.
@@ -182,7 +182,7 @@ ColumnLayout {
     spacing: 3
 
     // A block under a heading of its own (the panel's Section) says no title again.
-    readonly property bool titled: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch" && field.setting.kind !== "door"
+    readonly property bool titled: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "childrenevents" && field.setting.kind !== "removedcopies" && field.setting.kind !== "mapsearch" && field.setting.kind !== "door"
 
     RowLayout {
         visible: field.titled || field.notes.length > 0 && !field.blank
@@ -595,11 +595,14 @@ ColumnLayout {
                 theme: field.theme
                 about: field.hint
                 onAvailabilityAsked: field.goTo("availability")
+                onGoAsked: (address, hint) => {
+                    field.doorPressed()
+                    field.sioul.reminderOpened("", address, hint)
+                }
             }
         }
     }
-    // The lists that hold only tasks (TaskListsSetup.qml), Tasks ⚙'s own block: each renamed or
-    // removed there, as Your agendas did it before (24 November 2026).
+    // The lists that take tasks alone (TaskListsSetup.qml), Tasks ⚙'s own block, each with its properties.
     Loader {
         active: field.setting.kind === "tasklists"
         visible: active
@@ -609,6 +612,11 @@ ColumnLayout {
             TaskListsSetup {
                 sioul: field.sioul
                 theme: field.theme
+                about: field.hint
+                onGoAsked: (address, hint) => {
+                    field.doorPressed()
+                    field.sioul.reminderOpened("", address, hint)
+                }
             }
         }
     }
@@ -722,6 +730,36 @@ ColumnLayout {
                 sioul: field.sioul
                 theme: field.theme
                 about: field.hint
+            }
+        }
+    }
+    // Children's events (ChildrenEvents.qml), once an agenda is a child's, under their own heading.
+    Loader {
+        id: childrenEvents
+
+        active: field.setting.kind === "childrenevents"
+        visible: active && item !== null && item.any
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ChildrenEvents {
+                sioul: field.sioul
+                theme: field.theme
+            }
+        }
+    }
+    // The copies set aside before each removal (RemovedCopies.qml), while one is kept, under their own heading.
+    Loader {
+        id: removedCopies
+
+        active: field.setting.kind === "removedcopies"
+        visible: active && item !== null && item.any
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            RemovedCopies {
+                sioul: field.sioul
+                theme: field.theme
             }
         }
     }
@@ -1712,7 +1750,7 @@ ColumnLayout {
 
     Label {
         // The blocks say their sentence first themselves.
-        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
+        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "tasklists" && field.setting.kind !== "childrenevents" && field.setting.kind !== "removedcopies" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.kind === "note" ? "" : field.hint
         textFormat: Text.PlainText

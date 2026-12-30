@@ -63,6 +63,7 @@ fn main() {
         // What did not reach its server, item by item, and each line's card with its ways out.
         "qml/RefusedLog.qml",
         "qml/RefusedCard.qml",
+        "qml/ChildrenEvents.qml",
         "qml/TaskListsSetup.qml",
         "qml/SubscribeForm.qml",
         "qml/VacationsCalendars.qml",
