@@ -230,6 +230,8 @@ These choices are in [Settings ▸ Invoices](settings.md#invoices): your country
 
 ### Your clients {#your-clients}
 
+The **Clients** page lists them all, and keeps a file for each when you want one ([Clients and their files](client-files.md)). What follows is about billing them.
+
 A client can have a profile, tied to their contact and kept in `sioul-clients.toml`, among Sioul's own lists (in your notes folder until you move them: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)): a business, a person or a public body; the legal name; the billing address and, when it differs, the delivery address; their identifiers (a SIREN, a VAT number); the language, currency and payment terms of their invoices; the address invoices are mailed to; a purchase order to print.
 
 <figure markdown="span">

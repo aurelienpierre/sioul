@@ -4240,6 +4240,10 @@ pub mod qobject {
         /// "contact-hours" (an office's hours on its card, by its file: {key}; "null" for a card
         /// gone: `offices::contact_hours`). "persons-made" (the Porch's card of the persons made
         /// from older texts: `[{id, name, from}]`, `[]` none: `persons::made_card`).
+        /// The Clients page's (`clientsview`): "clients-view" (its lists), "client-file" (one
+        /// client's page: {id}), "client-row" and "client-note" (a record or a note as its form
+        /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
+        /// folders and records every file offers).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
