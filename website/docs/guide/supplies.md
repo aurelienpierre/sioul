@@ -125,7 +125,7 @@ An agent you connect ([Using an AI agent](ai-agent.md)) reads your supplies whil
 
 On **Read and write**, and when you ask, it adds or changes a supply, says what came in or how many there are now, and prepares the shopping or the list to bring as **Prepare…** does, with **Undo** in the window. A task it marks done takes its supplies out as here. It orders nothing.
 
-A medicine's boxes are not among what an agent changes yet.
+An AI agent you connect reads and changes a medicine's boxes only while **Your own health** is open in Settings ▸ AI agents, whatever your projects allow ([Using an AI agent](ai-agent.md)): closed, they are left out of what it lists, and counted. Open, it can make a medicine's card, say a box came in, a started one included, and count again, each change said in the window with **Undo**.
 
 ## Going further {#going-further}
 

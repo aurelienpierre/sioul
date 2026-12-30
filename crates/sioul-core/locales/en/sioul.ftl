@@ -16898,6 +16898,8 @@ gesture-no-moment = A gesture of the day comes after a meal, at waking or before
 gesture-no-meal = This meal is not among yours in Settings ▸ Hours.
 agent-gesture-set = An AI agent changed the gestures of the day in Settings ▸ Hours: “{ $name }”.
 agent-gesture-removed = An AI agent took “{ $name }” out of the gestures of the day.
+agent-medicine-set = An AI agent changed the settings of the medicine “{ $name }”.
+agent-dose-repeat-set = An AI agent changed how often a dose not marked is reminded again.
 
 ## What there is to pay, planned in its budget (phase 34, docs/tasks.md)
 

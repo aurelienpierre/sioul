@@ -607,7 +607,10 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         note: Some("Green ones.".into()),
         picture: Some("data:image/png;base64,iVBORw0KGgo=".into()),
         fields: Some([("colour".to_string(), toml::Value::String("green".into()))].into()),
-        // What a medicine's box adds (the health list's) is read only through MCP for now.
+        // What any supply may say of its boxes; what a medicine's supply alone says (its
+        // medicine, what a take uses) is written in the health list: tests/medicines.rs.
+        per_pack: Some("12".into()),
+        ean_also: Some(vec!["4006381333948".into()]),
         ..Change::default()
     };
     let id = supplies::change(&root, "", &sample).unwrap();
@@ -625,6 +628,7 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         "project": "zz-fields", "archived": false, "ean": "4006381333931", "sku": "ST-1", "packaging": "book of 12", "reference": "R-1", "buy_vat": "1.55",
         "link": "https://example.org/stamps", "note": "Green ones.", "picture": "data:image/png;base64,iVBORw0KGgo=", "fields": { "colour": "green" },
         "items": [{ "id": lot, "in": "2030-01-02", "expiry": "2031-01-31", "batch": "L1", "order": "O-1", "order_mail": "mid:order-1@shop.example" }],
+        "per_pack": 12, "ean_also": ["4006381333948"], "medicine": "", "medicine_since": null, "per_take": null,
         "stock": 12, "free": 12, "planned": 0, "low": false, "none_left": false,
     });
     reads_as_written(&first, expected.as_object().unwrap(), &[], "the supply as written");
@@ -651,9 +655,12 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         "picture": "",
         "fields": { "colour": "white" },
         "items": [{ "id": lot, "in": "2030-01-03", "expiry": "2031-02-28", "batch": "L2", "order": "O-2", "order_mail": "" }],
+        "per_pack": 24,
+        "ean_also": ["4006381333955"],
     });
     let changed = changed.as_object().unwrap().clone();
-    changes_every_field("supply", &first, &changed, &[]);
+    // A supply of the plain list follows no medicine: both are written in the health list (tests/medicines.rs).
+    changes_every_field("supply", &first, &changed, &["medicine", "per_take"]);
     let answer = call(&mut server, "update_supply", json!({ "supply": supply, "fields": changed }));
     assert_ne!(answer["isError"], true, "{answer}");
     let second = get(&mut server);
@@ -725,6 +732,11 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
             (json!({ "fields": { "size": "A4" } }), "has no field"),
             (json!({ "items": [{ "id": "none-such", "batch": "L9" }] }), "No lot"),
             (json!({ "items": [{ "id": lot, "expiry": "soon" }] }), "is a day"),
+            (json!({ "items": [{ "id": lot, "full": "many" }] }), "above 0"),
+            (json!({ "per_pack": -1 }), "above 0"),
+            (json!({ "per_take": 1 }), "medicines' list"),
+            (json!({ "medicine": "quillaine" }), "medicines' list"),
+            (json!({ "ean_also": ["4006381333932"] }), "4006381333932"),
         ],
     );
     let wrong_code = call(&mut server, "update_supply", json!({ "supply": supply, "fields": { "ean": "4006381333932" } }));

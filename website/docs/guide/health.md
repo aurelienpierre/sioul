@@ -21,7 +21,7 @@ Health keeps your day's needs first. Your meals, rests and nights are set once a
 - **A medicine's box is read on your device.** Its code is never looked up anywhere, and its batch and serial number stay with your health.
 - **Discreet on a lock screen.** A notice about a meal or a rest shows only its name and its time, so that it can be read on a lock screen or a shared desk.
 - **Out of the recent apps.** On a phone with Android 13 or later, while this page, a dose's question, a prescription's date or a pharmacy or renewal errand is open, the list of recent apps shows Sioul's icon and name instead of the page. Older Android versions show the page there: their only way to hide it would also stop your own screenshots.
-- **An AI agent reads it only if you open it.** **Your own health** in Settings ▸ AI agents decides whether an agent you connect reads this page and the pharmacy and renewal errands ([What an AI agent sees](#what-an-ai-agent-sees)). Your doses are never given.
+- **An AI agent reads it only if you open it.** **Your own health** in Settings ▸ AI agents decides whether an agent you connect reads this page and the pharmacy and renewal errands ([What an AI agent sees](#what-an-ai-agent-sees)). Whether a dose was taken is never given.
 - **The errands are tasks.** The pharmacy and doctor errands go to your task list, and their titles name the medicine: they are kept wherever that list is. Choose a list kept on this device if you would rather they stay here.
 
 ## The day, and the week {#the-day-and-the-week}
@@ -77,7 +77,7 @@ Sioul can count a medicine's boxes, to say how many doses are left and when to g
 
 From then on:
 
-- each dose takes what its take uses out of the stock when it falls due (two for "2 tablets"), and gives it back if you say **Not taken**. A medicine taken every few hours goes down only when you mark a dose **Taken**. The Rules page has its switch, and the choice to count only the doses you mark ([Rules](rules.md#presets));
+- each dose takes what its take uses out of the stock when it falls due (two for "2 tablets"), and gives it back if you say **Not taken**. A medicine taken every few hours goes down only when you mark a dose **Taken**. The Rules page has its switch ([Rules](rules.md#presets)). Counting only the doses you mark is not a choice of the window yet: it is a line of `config.toml` ([For technical readers](#for-technical-readers));
 - the medicine's line and its boxes' card say what is left, the doses that covers and until which day; a dose's card says "41 left.";
 - the pharmacy errand follows the stock ([Prescriptions](#prescriptions)).
 
@@ -247,7 +247,7 @@ When you keep a medicine's boxes ([Its boxes](#its-boxes)), the pharmacy errand 
 - several medicines of one prescription running low in the same week make one errand, and its note lists them;
 - a stock "to count again" goes back to the two days above, and a medicine paused has no pharmacy errand.
 
-A box you add never ticks the errand for you. Each of these errands has its switch and its days on the Rules page ([Rules](rules.md#presets)).
+A box you add never ticks the errand for you. Each of these errands has its switch on the Rules page ([Rules](rules.md#presets)). Their days (two weeks, two days, a week) are not set in the window yet: they are lines of `config.toml` ([For technical readers](#for-technical-readers)).
 
 They go into the list you choose under **Errands go to**, in the page's settings (⚙), so that your phone has them. **Fetched today** counts the next visit from today. On the day one starts, a line on the page says so.
 
@@ -288,9 +288,9 @@ On a phone with Sioul for Android: under the night in [Settings ▸ Hours](setti
 
 ### What an AI agent sees {#what-an-ai-agent-sees}
 
-An AI agent you connect ([Using an AI agent](ai-agent.md)) reads this page only while **Your own health** is open in Settings ▸ AI agents; until you set it, it follows **What you have not set yet**. Open, its `health` tool reads your prescriptions, medicines, meals, naps and nights, the pharmacy and renewal errands come as tasks under their projects, and the agenda gives a prescription's end. Closed, none of that reaches it: the errands, their steps and the time planned for them are left out of what it lists and counted, and it cannot change them. Your doses are never given. Either way, one thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when. It can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, and names the meal by its usual name alone. Open, it also reads [your sleep noted](#sleep-noted), and adds, corrects or deletes a line only when you ask.
+An AI agent you connect ([Using an AI agent](ai-agent.md)) reads this page only while **Your own health** is open in Settings ▸ AI agents; until you set it, it follows **What you have not set yet**. Open, its `health` tool reads your prescriptions, medicines, meals, naps and nights, the pharmacy and renewal errands come as tasks under their projects, and the agenda gives a prescription's end. Closed, none of that reaches it: the errands, their steps and the time planned for them are left out of what it lists and counted, and it cannot change them. Whether a dose was taken is never given. Either way, one thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when. It can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, and names the meal by its usual name alone. Open, it also reads [your sleep noted](#sleep-noted), and adds, corrects or deletes a line only when you ask.
 
-An agent does not yet read or change what is newest here: a take's meal, the reminders said again, how a medicine is bought, its boxes. It never marks a dose.
+While **Your own health** is open, an agent also reads, for each medicine, the meal a take follows, how often its reminder is said again, whether it needs a prescription, the days to keep ahead and what is left of its boxes; and, for each dose of today, when it falls due and when it was first reminded. When you ask it to, it changes those four settings of a medicine, and no other: its name, its dose and its times stay yours to change. It reads and changes a medicine's boxes as it does your other supplies ([Supplies](supplies.md#a-medicines-boxes)). Each change is said in the window, with **Undo**. An agent never reads whether a dose was taken, and never marks one.
 
 ## Why it works this way {#why-it-works-this-way}
 
@@ -392,6 +392,8 @@ Others do more in places: Apple's alerts for a dose sound even when the phone is
 
 **How Sioul knows.** Each device says of itself, in the sharing folder, when it started, whether it closed cleanly, whether it is in use, and when it last shared. A dose due at a time T is known not taken only when every other device that counts either closed cleanly (everything it wrote has been read here; closed before T, once the news of its openings, as measured lately while this device's own news came in time, and two minutes for clocks, had the time to come) or is in use and has shared since T and within the last five minutes, allowing two minutes for clocks. A device in use and silent for an hour may have stopped without closing: Sioul doubts. One silent for seven days stops counting. A device is declared off by you, never by a guess. A reminder in doubt waits up to ten minutes for news, then comes titled **Check first**.
 
+**The medicines' presets.** Their numbers are in `config.toml`, under `[presets.<name>.params]`: `days = 14` for `prescription-renewal`, `days = 2` for `pharmacy-by-rhythm`, `days = 7` for `pharmacy-by-stock`, `prescription-renewal-by-stock` and `pharmacy-without-prescription`, and `counts = "due"` or `"taken"` for `medicine-stock-follows-doses`. The Rules page has each one's switch; these numbers have no setting in the window yet.
+
 **Reminded again, and with a meal.** A repeat is counted from the dose's first reminder known shown on any device, so every device uses the same clock; it writes nothing in the files your devices share, only when this device last repeated. A take with a meal keeps its clock time as the dose's name: two devices that see the meal at different times still hold one dose and one answer. The dose files themselves did not change: an older Sioul reads them as before, reminds each dose once, at its clock time, and the new settings travel only once every device reads them.
 
 **One device reminds.** The device you used most recently keeps the medicines' reminders, through a lease in the sharing folder that follows you, and acts once it has kept them a minute and a half, time for the others to know ([Sharing](sharing.md#some-things-one-device-at-a-time)).
@@ -404,4 +406,4 @@ Others do more in places: Apple's alerts for a dose sound even when the phone is
 
 **Even days.** The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget ([What a day holds](../dev/capacity.md)).
 
-**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health and the errands only while **Your own health** is open, and never your doses; `now` says that now is a meal, a nap or sleep, and until when.
+**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health and the errands only while **Your own health** is open, and never whether a dose was taken; `now` says that now is a meal, a nap or sleep, and until when.
