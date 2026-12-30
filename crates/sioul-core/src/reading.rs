@@ -166,6 +166,7 @@ pub fn read_bytes(raw: &[u8]) -> Option<Reading> {
 /// `read_bytes` for the reader: the pictures the message carries shown, and
 /// those of the network in `fetched` (by address); `None` for no picture at all.
 pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) -> Option<Reading> {
+    let raw = &*crate::smime::plain(raw);
     let message = MessageParser::default().parse(raw)?;
     let mut pictures = match fetched {
         Some(fetched) => Pictures::of(&message, fetched),
@@ -183,6 +184,7 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
 /// `Html::main` whole; with `plain` (mail held for usurped, hostile or spam,
 /// whose look nobody should pass on), as the reader simplifies it.
 pub fn read_to_forward(raw: &[u8], plain: bool) -> Option<(Reading, Vec<Embedded>)> {
+    let raw = &*crate::smime::plain(raw);
     let message = MessageParser::default().parse(raw)?;
     let mut pictures = Pictures::of(&message, HashMap::new());
     let random: [u8; 4] = crate::ids::random_bytes();
@@ -318,6 +320,7 @@ pub const START_LINES: usize = 12;
 /// Its text part, else its HTML read as text by the parser: no picture, no
 /// link, nothing of the network. Nothing is decrypted.
 pub fn start_of(raw: &[u8]) -> Start {
+    let raw = &*crate::smime::plain(raw);
     let Some(message) = MessageParser::default().parse(raw) else { return Start::Nothing };
     let typed = |kind: &str, sub: &str| message.content_type().is_some_and(|t| t.ctype().eq_ignore_ascii_case(kind) && t.subtype().is_some_and(|s| s.eq_ignore_ascii_case(sub)));
     let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
@@ -1253,7 +1256,8 @@ fn escape(text: &str) -> String {
 /// the part with a METHOD first, as Gmail and Outlook send both.
 pub fn calendar(path: &Path) -> Option<String> {
     let raw = crate::files::read(path).ok()?;
-    let message = MessageParser::default().parse(&raw)?;
+    let raw = crate::smime::plain(&raw);
+    let message = MessageParser::default().parse(&*raw)?;
     calendar_in(&message)
 }
 
@@ -1289,6 +1293,7 @@ pub fn attachment(path: &Path, index: u32) -> Option<(String, Vec<u8>)> {
 
 /// An attachment from a message's bytes: its name and content.
 pub fn attachment_from(raw: &[u8], index: u32) -> Option<(String, Vec<u8>)> {
+    let raw = &*crate::smime::plain(raw);
     let message = MessageParser::default().parse(raw)?;
     let part = message.attachments().nth(index as usize)?;
     Some((part_name(part, index as usize), part.contents().to_vec()))

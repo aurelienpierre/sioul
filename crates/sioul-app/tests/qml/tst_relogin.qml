@@ -334,6 +334,23 @@ Item {
         // cut short, never lays its card or panel wider than the screen. Each tab: your accounts (the
         // history's words, an account's « What did not reach its server… »), adding one (its panels'
         // headings, « Server address… »), encryption (a key's two buttons, « Make a key for… »).
+        // Mail signed with a certificate (S/MIME): each kept one folded under its holder, forgotten
+        // by its button; the page reads the list again by `keysChanged`.
+        function test_the_certificates_kept_are_listed() {
+            page.keys = { keys: [], without_key: [], certificates: [
+                { fingerprint: "AA11", holder: "Sample Firm <office@example.org>", lines: ["smime-issuer Sample Authority"], kept: true }
+            ] }
+            const cards = named(page, "smimeCertificate")
+            compare(cards.length, 1)
+            compare(cards[0].title, "Sample Firm <office@example.org>")
+            cards[0].open = true
+            wait(50)
+            compare(named(cards[0], "certificateForget").length, 1)
+            compare(named(page, "smimeImport").length, 1)
+            page.keys = { keys: [], without_key: [] }
+            compare(named(page, "smimeCertificate").length, 0)
+        }
+
         function test_a_phone_s_width_keeps_every_card_within_it() {
             const long = "Des mots bien plus longs que la ligne d'un téléphone, pour voir"
             mock.long = { "ui-history": long, "refused-open-log": long, "ui-add-google": long, "ui-add-dav": long, "ui-dav-server": long, "ui-add-account": long,

@@ -309,6 +309,21 @@ Item {
         }
     }
 
+    // S/MIME certificates, someone's or an authority's, kept from a file.
+    FileDialog {
+        id: smimePicker
+
+        title: page.sioul.text("smime-import")
+        nameFilters: [page.sioul.text("smime-import-files") + " (*.crt *.cer *.pem *.der *.p7c *.p7b)", page.sioul.text("ui-all-files") + " (*)"]
+        onAccepted: {
+            page.smimeReading = true
+            page.actsOff.act("smime-import", { url: smimePicker.selectedFile.toString() }, () => "{}", answer => {
+                page.smimeReading = false
+                page.smimeProblem = answer.problem || ""
+            })
+        }
+    }
+
     // A security key's certificate, from `gpg --export`: imported for the key
     // the setup read ("" ) or for a key Sioul knows (its identifier).
     FileDialog {
@@ -343,6 +358,9 @@ Item {
     // Your OpenPGP keys and others', read again when they change.
     property var keys: ({ keys: [], without_key: [] })
     property bool othersShown: false
+    // An S/MIME certificate's file being read, and what went wrong with it.
+    property bool smimeReading: false
+    property string smimeProblem: ""
     property string importing: ""
     // A key's file being read off the window's thread (`actOff` "pgp-import"): its button waits.
     property bool keyReading: false
@@ -1997,6 +2015,60 @@ Item {
                                                 onClicked: page.sioul.pgpRemove(otherKey.modelData.fingerprint)
                                             }
                                         }
+                                    }
+                                }
+                            }
+
+                            // Mail signed with a certificate (S/MIME): the certificates kept.
+                            Panel {
+                                Layout.fillWidth: true
+                                theme: page.theme
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 10
+
+                                    ManualHeading {
+                                        sioul: page.sioul
+                                        theme: page.theme
+                                        text: page.sioul.text("smime-title")
+                                        notes: [{ text: page.sioul.text("smime-help") }]
+                                    }
+                                    Label {
+                                        visible: (page.keys.certificates || []).length === 0
+                                        Layout.fillWidth: true
+                                        text: page.sioul.text("smime-none")
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.muted
+                                    }
+                                    Repeater {
+                                        model: page.keys.certificates || []
+
+                                        delegate: CertificateDetails {
+                                            required property var modelData
+
+                                            objectName: "smimeCertificate"
+                                            Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            theme: page.theme
+                                            title: modelData.holder
+                                            certificates: [modelData]
+                                        }
+                                    }
+                                    Button {
+                                        objectName: "smimeImport"
+                                        enabled: !page.smimeReading
+                                        text: page.sioul.text(page.smimeReading ? "import-reading" : "smime-import")
+                                        onClicked: smimePicker.open()
+                                    }
+                                    Label {
+                                        visible: page.smimeProblem !== ""
+                                        Layout.fillWidth: true
+                                        text: page.smimeProblem
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.warm
                                     }
                                 }
                             }

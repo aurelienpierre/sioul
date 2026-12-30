@@ -5131,6 +5131,8 @@ dependencies = [
  "quote",
  "regex",
  "roxmltree",
+ "rustls-pki-types",
+ "rustls-webpki",
  "rustybuzz",
  "sequoia-openpgp",
  "serde",

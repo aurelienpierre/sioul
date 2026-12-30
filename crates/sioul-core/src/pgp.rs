@@ -741,7 +741,7 @@ pub fn keep_card_certificate(cert: &Cert) -> Result<KeySummary, String> {
 
 /// Writes a key file beside, then moves it in place. On Unix it is readable by
 /// you alone, whatever the umask: your secret keys, and whose keys you keep.
-fn write_key(path: &std::path::Path, armored: &[u8]) -> Result<(), String> {
+pub(crate) fn write_key(path: &std::path::Path, armored: &[u8]) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     // Named after the whole file: a key and what it serves (`<fingerprint>.asc`,
     // `.toml`) never share one; hidden, so that the sharing passes it over.
@@ -1721,10 +1721,12 @@ pub struct PgpView {
     /// This device cannot use a security key yet (a phone): a message waiting
     /// for yours says to open it on a computer, and offers no button.
     pub key_elsewhere: bool,
+    /// What S/MIME found instead, for a message protected that way (`smime::open`).
+    pub smime: Option<crate::smime::Seen>,
 }
 
 /// Lone LF become CRLF: what was signed is the canonical form (RFC 3156 §5).
-fn canonical(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn canonical(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 32);
     for (i, &b) in bytes.iter().enumerate() {
         if b == b'\n' && (i == 0 || bytes[i - 1] != b'\r') {
@@ -1735,7 +1737,7 @@ fn canonical(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-fn kind_of(part: &mail_parser::MessagePart) -> (String, String) {
+pub(crate) fn kind_of(part: &mail_parser::MessagePart) -> (String, String) {
     use mail_parser::MimeHeaders;
     part.content_type().map_or_else(Default::default, |t| {
         (format!("{}/{}", t.ctype(), t.subtype().unwrap_or("")).to_ascii_lowercase(), t.attribute("protocol").unwrap_or("").to_ascii_lowercase())
@@ -1743,7 +1745,7 @@ fn kind_of(part: &mail_parser::MessagePart) -> (String, String) {
 }
 
 /// The message's own header lines but its MIME ones, which the decrypted body brings.
-fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
+pub(crate) fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
     let head = String::from_utf8_lossy(&raw[..body_offset.min(raw.len())]).to_string();
     let mut out = String::new();
     let mut keep = false;
@@ -1772,15 +1774,32 @@ fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
 pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
     let (opened, mut view) = open_layers(raw, keys, unlock)?;
     let message = message_mark(raw);
-    let from = mail_parser::MessageParser::default().parse_headers(raw).and_then(|headers| {
-        let mut addresses = headers.from()?.iter();
-        let first = addresses.next()?.address()?.trim().to_string();
-        addresses.next().is_none().then_some(first)
-    });
+    let from = sole_sender(raw);
     for signature in &mut view.signatures {
         signature.author = signature.good && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from) && !keys.brought_by(&signature.fingerprint, from, &message));
     }
     Some((opened, view))
+}
+
+/// What a message's signature proves, OpenPGP's or a certificate's, checked with what is known
+/// here: no key asked, nothing decrypted, nothing of the network. None when it has none.
+pub fn signature_of(raw: &[u8]) -> Option<PgpView> {
+    if let Some((_, seen)) = crate::smime::looks_protected(raw).then(|| crate::smime::open(raw, &crate::smime::Certificates::load())).flatten() {
+        return Some(PgpView { encrypted: seen.encrypted, opened: !seen.encrypted, smime: Some(seen), ..PgpView::default() });
+    }
+    let headers = mail_parser::MessageParser::default().parse_headers(raw)?;
+    if kind_of(headers.parts.first()?) != ("multipart/signed".into(), "application/pgp-signature".into()) {
+        return None;
+    }
+    open(raw, &Keys::load(), &Unlock::new(&|_| None, &SessionKeys::new())).map(|(_, view)| view)
+}
+
+/// The one address a message is from; none when it says several.
+pub(crate) fn sole_sender(raw: &[u8]) -> Option<String> {
+    let headers = mail_parser::MessageParser::default().parse_headers(raw)?;
+    let mut addresses = headers.from()?.iter();
+    let first = addresses.next()?.address()?.trim().to_string();
+    addresses.next().is_none().then_some(first)
 }
 
 /// `open`, each signature's author left unsaid.
@@ -1789,7 +1808,7 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
     let root = message.parts.first()?;
     let (kind, protocol) = kind_of(root);
     let children: Vec<&mail_parser::MessagePart> = root.sub_parts().map(|ids| ids.iter().filter_map(|&id| message.parts.get(id as usize)).collect()).unwrap_or_default();
-    let closed = || PgpView { encrypted: true, opened: false, signatures: Vec::new(), security_key: unlock.wanted(), key_elsewhere: false };
+    let closed = || PgpView { encrypted: true, opened: false, signatures: Vec::new(), security_key: unlock.wanted(), key_elsewhere: false, smime: None };
     if kind == "multipart/encrypted" && protocol == "application/pgp-encrypted" {
         let payload = children.iter().find(|p| kind_of(p).0 == "application/octet-stream").map(|p| p.contents().to_vec())?;
         return Some(match decrypt(&payload, keys, unlock) {
@@ -1801,12 +1820,12 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
                 if let Some((_, inner)) = open_layers(&virtual_message, keys, unlock) {
                     signatures.extend(inner.signatures);
                 }
-                (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures, security_key: None, key_elsewhere: false })
+                (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures, security_key: None, key_elsewhere: false, smime: None })
             }
             Err(_) => (None, closed()),
         });
     }
-    if kind == "multipart/signed" && protocol == "application/pgp-signature" && children.len() >= 2 {
+    if kind == "multipart/signed" && protocol == "application/pgp-signature" && children.len() == 2 {
         let signed = children[0];
         let (start, end) = (signed.raw_header_offset() as usize, signed.raw_end_offset() as usize);
         let data = canonical(raw.get(start..end)?);
@@ -1820,7 +1839,7 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
                 checked = trimmed;
             }
         }
-        return Some((None, PgpView { encrypted: false, opened: true, signatures: checked, security_key: None, key_elsewhere: false }));
+        return Some((None, PgpView { encrypted: false, opened: true, signatures: checked, security_key: None, key_elsewhere: false, smime: None }));
     }
     // Inline: an armored message in the text.
     let text = message.body_text(0)?.to_string();
@@ -1831,7 +1850,7 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
             let mut virtual_message = outer_headers(raw, root.raw_body_offset() as usize);
             virtual_message.extend_from_slice(b"Content-Type: text/plain; charset=utf-8\r\n\r\n");
             virtual_message.extend(canonical(&opened.data));
-            (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures: opened.signatures, security_key: None, key_elsewhere: false })
+            (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures: opened.signatures, security_key: None, key_elsewhere: false, smime: None })
         }
         Err(_) => (None, closed()),
     })
@@ -1899,7 +1918,7 @@ pub fn looks_opened(raw: &[u8]) -> bool {
 }
 
 /// Where a message's header ends: after its first empty line.
-fn header_end(raw: &[u8]) -> usize {
+pub(crate) fn header_end(raw: &[u8]) -> usize {
     let crlf = raw.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4);
     let lf = raw.windows(2).position(|w| w == b"\n\n").map(|p| p + 2);
     match (crlf, lf) {
@@ -2028,7 +2047,7 @@ pub fn learn_autocrypt(raw: &[u8], header: &str, from: &str) -> Option<KeySummar
 
 /// A message as a key remembers the one that brought it: the SHA-256 of its
 /// Message-ID, of its whole text without one.
-fn message_mark(raw: &[u8]) -> String {
+pub(crate) fn message_mark(raw: &[u8]) -> String {
     let headers = mail_parser::MessageParser::default().parse_headers(raw);
     let id = headers.as_ref().and_then(|h| h.message_id()).map(str::trim).filter(|id| !id.is_empty());
     crate::invoice::kept::sha256(id.map_or(raw, str::as_bytes))

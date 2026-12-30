@@ -1,0 +1,53 @@
+Received: from mail.example.org by mx.example.net; Wed, 30 Sep 2026 09:00:00 +0000
+From: Jeanne Martin <jeanne@example.org>
+To: Noa <noa@example.net>
+Subject: Rendez-vous
+Message-ID: <no-between@example.org>
+Date: Wed, 30 Sep 2026 10:59:00 +0200
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary="b1"
+
+This is an S/MIME signed message.
+
+--b1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Le rendez-vous est à 14:00.
+À demain.
+
+--b1
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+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
+/1uZA8NFq6yJzUielW0ADbA=
+
+--b1--

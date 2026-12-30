@@ -140,6 +140,8 @@ CardFrame {
     readonly property string standingNow: reader.reading && reader.reading.standing && reader.reading.standing.now ? reader.reading.standing.now : ""
     // Its sign in the picture's place on the sender's line: usurped, or spam.
     readonly property string signKind: reader.standingNow === "usurped" || reader.standingNow === "spam" ? reader.standingNow : ""
+    // Its author proven by a signature: an OpenPGP key's or a certificate's, whatever the checks on the way said.
+    readonly property bool authorProven: reader.reading !== null && !!reader.reading.protection && reader.reading.protection.author === true
     // Each check's line, under « Pourquoi il est ici »: what the sender is, then what Sioul or your provider found, and who made it.
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
@@ -1091,8 +1093,9 @@ CardFrame {
                         readonly property bool shieldUsurped: reader.signKind === "usurped"
                         sioul: reader.sioul
                         theme: reader.theme
-                        origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
-                        unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                        origin: reader.authorProven ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                        authorBy: reader.authorProven ? reader.reading.protection.author_by || "" : ""
+                        unconfirmed: !reader.authorProven && reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
                         encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
                         usurped: shieldUsurped
                     }
@@ -1173,8 +1176,9 @@ CardFrame {
                     sioul: reader.sioul
                     theme: reader.theme
                     words: true
-                    origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
-                    unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                    origin: reader.authorProven ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                    authorBy: reader.authorProven ? reader.reading.protection.author_by || "" : ""
+                    unconfirmed: !reader.authorProven && reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
                     encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
                 }
                 // The full head: the address of yours that received it, whoever it was written to.
@@ -1383,7 +1387,7 @@ CardFrame {
                         theme: reader.theme
                     }
                 }
-                // Encrypted or signed with OpenPGP, and what came of it: the full head's, but for
+                // Encrypted or signed (OpenPGP, S/MIME), and what came of it: the full head's, but for
                 // a message waiting for your security key, whose button must stay one press away.
                 RowLayout {
                     objectName: "readerProtection"
@@ -1408,6 +1412,17 @@ CardFrame {
                         text: reader.sioul.text("seckey-open-with")
                         onClicked: keyBand.start()
                     }
+                }
+                // Signed with a certificate (S/MIME): what it says, one press away.
+                CertificateDetails {
+                    objectName: "readerCertificates"
+                    visible: reader.fullHead && certificates.length > 0
+                    Layout.fillWidth: true
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    title: reader.sioul.text("smime-details")
+                    certificates: reader.reading && reader.reading.protection && reader.reading.protection.certificates ? Array.from(reader.reading.protection.certificates) : []
+                    onForgotten: reader.sioul.readMessage(reader.key)
                 }
                 SecurityKeyBand {
                     id: keyBand

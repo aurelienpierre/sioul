@@ -17058,3 +17058,36 @@ rule-act-project-waits = { $wrote ->
         [no] { $Subject }: its project says already what it waits for.
        *[yes] { $Subject }: its project waits for the answer.
     }
+
+## Mail signed with a certificate (S/MIME)
+
+smime-signed-by = Signed by { $signer }
+smime-signed-other = Signed with another address's certificate ({ $signer })
+smime-signed-unknown = Signed with a certificate from an authority Sioul does not know
+smime-signed-not-valid = Signed with a certificate that was not valid on that date
+smime-signature-bad = The signature does not match the message
+smime-signature-old = Signature too old to be checked
+smime-signature-unread = Signature not checked
+smime-encrypted-not-yet = Encrypted with S/MIME: Sioul does not open it yet
+smime-organisation = Organisation: { $name }
+smime-authority = Issued by { $name }
+smime-authority-unknown = Authority not recognised
+smime-checked-mailbox = The authority checked: the address only
+smime-checked-organisation = The authority checked: the organisation
+smime-checked-sponsor = The authority checked: the person within the organisation
+smime-checked-individual = The authority checked: the person
+smime-valid = Valid from { $from } to { $until }
+smime-kept-since = Certificate kept since { $date }
+smime-fingerprint = Fingerprint (SHA-256): { $fingerprint }
+smime-forget = Stop keeping this certificate
+smime-details = The certificate
+smime-details-close = Close
+smime-title = S/MIME certificates
+smime-none = None yet. The certificate of whoever signs their mail to you is kept from their messages.
+smime-help = Some people and offices sign their mail with a certificate. Sioul keeps it with their address, and says on the message that its author is confirmed.
+smime-import = Import a certificate…
+smime-import-files = Certificates
+smime-imported = Kept: { $names }
+smime-import-nothing = No certificate for e-mail in this file.
+smime-is-authority = An authority you chose to recognise
+trust-origin-author-smime = Author confirmed (S/MIME certificate)

@@ -530,6 +530,7 @@ const STORES: &[StoreRow] = &[
     store("data/drafts/", "drafts", Check::Test("two_computers_agree")),
     store("data/invoices/", "drafts", Check::File),
     store("data/pgp/others/", "senders", Check::File),
+    store(CERTIFICATES, "senders", Check::File),
     store("data/pgp/cards/", "settings", Check::Test("an_older_sioul_keeps_your_security_keys_waiting")),
     store(SIGNATURES, "settings", Check::Test("a_signature_s_pictures_travel_with_the_settings")),
     store("data/calendars/local/", "lists", Check::Test("a_local_list_renamed_or_removed_reaches_every_device_and_stays_removed")),

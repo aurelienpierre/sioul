@@ -560,7 +560,9 @@ pub(super) fn cited_for_agents(t: &mut Triaged, consent: &Consent) {
 fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>) -> Answer {
     let card = &t.card;
     let hostile = t.lane == Lane::Hostile;
-    let encrypted = card.headers.first("Content-Type").is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("multipart/encrypted"));
+    let encrypted = card.encrypted();
+    // Its signature (OpenPGP, S/MIME), as the reader says it: who signed it, whether that is its sender.
+    let signature = if hostile || encrypted { None } else { crate::files::read(path).ok().and_then(|raw| sioul_core::pgp::signature_of(&raw)).map(|seen| view::protection_line(&seen, &s.tr)) };
     let body = if hostile || encrypted { String::new() } else { card.full_text().unwrap_or_default() };
     let (body, total) = head(&body);
     let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message_as(&sioul_core::words::Words::of(&s.config), &card.subject, &body, mask::of(s)) };
@@ -603,6 +605,9 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     // Legitimate, usurped or spam (`set_standing` writes it), and who said so.
     let (standing, standing_by) = standing_of(s, path, t);
     lines.push(format!("Standing: {} (by {})", standing.as_str(), standing_by.as_str()));
+    if let Some(said) = &signature {
+        lines.push(format!("Signature: {}{}", one_line(&said.line), if said.author { " (its author is confirmed)" } else { "" }));
+    }
     for a in &attachments {
         lines.push(format!("Attached: {} ({}, {})", one_line(&a.name), one_line(&a.mime), view::size(&s.tr, a.size)));
     }
@@ -614,7 +619,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     if hostile {
         lines.push("(Hostile mail to a shielded address: its words are kept from agents, as from the Porch.)".into());
     } else if encrypted {
-        lines.push("(Encrypted with OpenPGP: Sioul's window opens it; its text is not given to agents.)".into());
+        lines.push("(Encrypted: Sioul's window opens it; its text is not given to agents.)".into());
     } else {
         lines.extend(framed("Its text, as its sender wrote it,", &text));
     }
@@ -625,6 +630,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
         "to": to, "cc": cc, "date": card.date.map(instant), "subject": subject,
         "trust": s.tr.trust(t.trust), "lane": lane, "reasons": reasons, "cites_project": cites_project, "standing": standing.as_str(), "standing_by": standing_by.as_str(),
         "attachments": attachments.iter().map(|a| json!({ "index": a.index, "name": a.name, "mime": a.mime, "size": a.size })).collect::<Vec<_>>(),
+        "signature": signature.as_ref().map(|said| json!({ "line": said.line, "author_confirmed": said.author, "certificates": said.certificates.iter().map(|c| json!({ "holder": c.holder, "lines": c.lines, "kept": c.kept })).collect::<Vec<_>>() })),
         "encrypted": encrypted, "hidden": hostile, "text": if hostile || encrypted { Value::Null } else { Value::String(text) },
     });
     Answer { text: lines.join("\n"), data }

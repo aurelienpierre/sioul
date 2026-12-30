@@ -25,6 +25,10 @@ calcard.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 sequoia-openpgp.workspace = true
+# S/MIME (smime.rs): a signature and its certificates checked. Already built for every
+# target through sioul-sync's TLS (the same version, with ring): nothing new is compiled.
+webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["ring", "std"] }
+pki-types = { package = "rustls-pki-types", version = "1", features = ["std"] }
 directories.workspace = true
 jiff.workspace = true
 fluent-bundle.workspace = true

@@ -22,6 +22,8 @@ RowLayout {
     required property var theme
     // "unknown", "server", "domain", "author" (`trust::Origin`); "" for none.
     property string origin: ""
+    // What proved an author: "smime" for a certificate; "" for an OpenPGP key.
+    property string authorBy: ""
     // The domain whose check failed on arrival; "" for most.
     property string unconfirmed: ""
     property bool encrypted: false
@@ -32,7 +34,7 @@ RowLayout {
     // The ladder's step, 0 to 3.
     readonly property int grade: ["unknown", "server", "domain", "author"].indexOf(shield.origin)
     // Its words: the step's, or « Non confirmé ».
-    readonly property string said: shield.unconfirmed !== "" ? shield.sioul.text("trust-unconfirmed") : shield.origin !== "" ? shield.sioul.text("trust-origin-" + shield.origin) : ""
+    readonly property string said: shield.unconfirmed !== "" ? shield.sioul.text("trust-unconfirmed") : shield.origin !== "" ? shield.sioul.text("trust-origin-" + shield.origin + (shield.origin === "author" && shield.authorBy !== "" ? "-" + shield.authorBy : "")) : ""
 
     objectName: "trustShield"
     visible: !shield.usurped && (shield.origin !== "" || shield.unconfirmed !== "")

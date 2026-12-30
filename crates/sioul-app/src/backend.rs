@@ -1318,9 +1318,9 @@ pub mod qobject {
         /// "written-kit" {verb, …} (`writtenkit::call`), "hand-over" {verb, …} (`handover::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
-        /// (`invoice_again`'s JSON). A file chosen in a dialog is read on a
+        /// (`invoice_again`'s JSON), "smime-forget" {fingerprint} ({problem}). A file chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
-        /// "pgp-import" {url, passphrase} ({problem}), "letters-add" {files} ({said}),
+        /// "pgp-import" {url, passphrase} ({problem}), "smime-import" {url} ({problem}), "letters-add" {files} ({said}),
         /// "letters-link" {files} (`letters_link`'s JSON),
         /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
         /// {id, source, items: [{url, options}]} ({source, error}, `writing::attach` in turn),
@@ -6963,6 +6963,12 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         "task-read" => work::task(shared, &text("uid")),
         "felt" => serde_json::json!({ "problem": work::set_felt(qt, shared, &text("uid"), &asked["felt"].to_string()) }).to_string(),
         "invoice-again" => crate::projects::invoice_again(&text("number")),
+        // An S/MIME certificate no longer kept (Accounts ▸ Encryption, a message's full head).
+        "smime-forget" => {
+            let problem = sioul_core::smime::remove(&text("fingerprint")).err().unwrap_or_default();
+            let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
+            serde_json::json!({ "problem": problem }).to_string()
+        }
         // Several tasks or events changed in one act (the lists' selection bar, `batch::apply`):
         // every file read and written here, never on the window's thread (data-loss brief 3).
         "batch" => crate::batch::apply(qt, shared, &asked["things"].to_string(), &asked["asked"].to_string()),
@@ -6975,7 +6981,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
 }
 
 /// The acts of `Sioul::act_off` that read a file chosen in a dialog (`chosen_act_made`).
-const CHOSEN_ACTS: [&str; 6] = ["pgp-import", "letters-add", "letters-link", "letter-look", "letter-attach", "bank-import"];
+const CHOSEN_ACTS: [&str; 7] = ["pgp-import", "smime-import", "letters-add", "letters-link", "letter-look", "letter-attach", "bank-import"];
 
 /// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
 /// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
@@ -6986,6 +6992,15 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
     match act {
         // Keys imported from a file; the passphrase is used here and dropped with the act.
         "pgp-import" => match crypto::import(&text("url"), &text("passphrase")) {
+            Ok(line) => {
+                tell(qt, shared, line);
+                let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
+                serde_json::json!({ "problem": "" }).to_string()
+            }
+            Err(problem) => serde_json::json!({ "problem": problem }).to_string(),
+        },
+        // S/MIME certificates kept from a file.
+        "smime-import" => match crypto::import_certificates(&text("url")) {
             Ok(line) => {
                 tell(qt, shared, line);
                 let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
@@ -8425,12 +8440,15 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         let raw = crate::files::read(&path).ok()?;
         crypto::learn_autocrypt(&raw, &triaged);
         let (opened, protection) = match crypto::open(&raw) {
-            Some((opened, protection)) => (opened, Some(protection)),
+            Some((opened, protection)) => {
+                crypto::learn_certificates(&raw, &protection, &triaged);
+                (opened, Some(protection))
+            }
             None => (None, None),
         };
         // Opened from its encryption: its pictures never come on their own, which would
         // tell its sender that the encrypted message was read (review N3).
-        let decrypted = opened.is_some();
+        let decrypted = opened.is_some() && protection.as_ref().is_some_and(|p| p.encrypted);
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection, Some(fetched))?;
         let located = mail::locate(key);
         shown.role = located.as_ref().and_then(|(account, file)| sioul_sync::mailbox::folder_of(account, file)).map(|f| f.role);

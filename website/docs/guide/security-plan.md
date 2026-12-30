@@ -299,9 +299,9 @@ On Windows and macOS, the disk's encryption has a recovery key of its own: it go
 
 ## S/MIME {#s-mime}
 
-Sioul has no S/MIME: it signs and encrypts with OpenPGP only. S/MIME is the other standard, used mostly inside organisations: in Outlook and Exchange, with a certificate the organisation usually provides; in Apple Mail, on devices an organisation manages; and by some administrations, such as the justice administration of Lower Saxony, and some banks ([examples](privacy-security.md#why-sioul-encrypts-mail)).
+Sioul checks who signed the S/MIME mail you receive ([Mail signed with a certificate](mail.md#s-mime)); it signs and encrypts with OpenPGP only. S/MIME is the other standard, used mostly inside organisations: in Outlook and Exchange, with a certificate the organisation usually provides; in Apple Mail, on devices an organisation manages; and by some administrations, such as the justice administration of Lower Saxony, and some banks ([examples](privacy-security.md#why-sioul-encrypts-mail)).
 
-For most people OpenPGP is enough. Encryption only works between two people who use the same standard, and most offices that write to individuals use their portals rather than either. OpenPGP needs no certificate bought each year, and Sioul hands your key to those you write to. When someone requires S/MIME, read and answer that mail in a program that has it, such as Thunderbird.
+For most people OpenPGP is enough. Encryption only works between two people who use the same standard, and most offices that write to individuals use their portals rather than either. OpenPGP needs no certificate bought each year, and Sioul hands your key to those you write to. When someone requires encrypted S/MIME mail, read and answer it in a program that has it, such as Thunderbird.
 
 If you need it, the certificate's key can live on the PIV part of both security keys, made once and loaded onto each, as with OpenPGP. First change the PIV part's PIN, PUK and management key on both keys (the same values on both):
 
@@ -393,7 +393,7 @@ A reinstalled system or a reset keyring loses the key that opens what Sioul keep
 - **The root key kept in the sharing folder itself**, as one more way back.
 - **Your security key for your vault on Android**: the vault opens there with the master password and a code.
 - **A kit gathered by Sioul**: you write it yourself, from this page.
-- **S/MIME**: Sioul signs and encrypts with OpenPGP only ([S/MIME](#s-mime)).
+- **Signing and encrypting with S/MIME**: Sioul does both with OpenPGP only ([S/MIME](#s-mime)).
 - **Two security keys that hold the same OpenPGP key** have not been tried in Sioul yet ([step 11](#one-openpgp-key)).
 - **Some of this is not yet tried on real hardware**: security keys inside sites and for your Bitwarden vault, on Windows and macOS ([What Sioul cannot protect](privacy-security.md#what-sioul-cannot-protect)).
 

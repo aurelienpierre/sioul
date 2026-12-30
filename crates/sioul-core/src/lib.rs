@@ -479,6 +479,8 @@ pub mod spam;
 // When to start a task spread over hours (docs/tasks.md, "When to start").
 pub mod spread;
 pub mod standing;
+/// S/MIME mail: signatures checked, others' certificates kept.
+pub mod smime;
 pub mod subject;
 pub mod sites;
 pub mod state;

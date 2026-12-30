@@ -424,6 +424,7 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         | "state/stopped.toml"
         | "state/do-not-disturb.toml"
         | "data/pgp/others/"
+        | share::CERTIFICATES
         | "data/pgp/cards/"
         // A mail signature's pictures: read when a message, its preview or the form is drawn.
         | share::SIGNATURES

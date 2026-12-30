@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! S/MIME's tests, on messages signed by OpenSSL (tools/smime-fixtures.py), which checked each
+//! good one itself.
+
+use super::*;
+
+macro_rules! mail {
+    ($name:literal) => {
+        &include_bytes!(concat!("../../tests/fixtures/smime/", $name, ".eml"))[..]
+    };
+}
+
+const ROOT: &[u8] = include_bytes!("../../tests/fixtures/smime/root.pem");
+const UNKNOWN_ROOT: &[u8] = include_bytes!("../../tests/fixtures/smime/unknown-root.pem");
+const UNKNOWN: &[u8] = include_bytes!("../../tests/fixtures/smime/jeanne-unknown.pem");
+
+/// The tests' authority alone, recognised.
+fn known() -> Certificates {
+    Certificates { authorities: anchors(&pems(ROOT)), ..Certificates::default() }
+}
+
+fn one(raw: &[u8], certificates: &Certificates) -> Signature {
+    let (_, seen) = open(raw, certificates).expect("an S/MIME message");
+    assert!(!seen.encrypted && seen.signatures.len() == 1, "{seen:?}");
+    seen.signatures.into_iter().next().unwrap()
+}
+
+fn found(raw: &[u8]) -> (Found, bool) {
+    let signature = one(raw, &known());
+    (signature.found, signature.author)
+}
+
+fn replaced(raw: &[u8], from: &str, to: &str) -> Vec<u8> {
+    let text = String::from_utf8(raw.to_vec()).unwrap();
+    assert!(text.contains(from));
+    text.replacen(from, to, 1).into_bytes()
+}
+
+/// A folder of the test's own, gone with it.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn root(name: &str) -> Folder {
+    let folder = std::env::temp_dir().join(format!("sioul-smime-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    Folder(folder)
+}
+
+#[test]
+fn a_good_signature_confirms_its_author() {
+    for (name, raw) in [
+        ("detached", mail!("good")),
+        ("inside", mail!("inside")),
+        ("inside, streamed in BER", mail!("inside-stream")),
+        ("RSA-PSS", mail!("pss")),
+        ("ECDSA P-256", mail!("p256")),
+        ("the address in the holder's name", mail!("legacy")),
+        ("the address in capitals", mail!("upper")),
+        ("a certificate expired since", mail!("expired-since")),
+    ] {
+        assert_eq!(found(raw), (Found::Signed, true), "{name}");
+    }
+    let signature = one(mail!("good"), &known());
+    let certificate = signature.certificate.unwrap();
+    assert_eq!(certificate.holder(), "Jeanne Martin <jeanne@example.org>");
+    assert_eq!((certificate.authority.as_str(), certificate.checked.as_str(), signature.recognised), ("Example Mail CA", "individual", true));
+    assert_eq!(certificate.until, 4_070_908_800, "2099-01-01");
+}
+
+#[test]
+fn a_signature_that_proves_less_says_so() {
+    for (name, raw, expected) in [
+        ("another address's certificate", mail!("another-address"), Found::Other),
+        ("an authority nobody knows", mail!("unknown"), Found::Unknown),
+        ("an authority for sites alone", mail!("tls-only"), Found::Unknown),
+        ("the certificate between is missing", mail!("no-between"), Found::Unknown),
+        ("an authority that limits its addresses", mail!("narrow"), Found::Unknown),
+        ("expired when it arrived", mail!("not-valid"), Found::NotValid),
+        ("SHA-1", mail!("sha1"), Found::Old),
+        ("a short key", mail!("small-key"), Found::Old),
+        ("no signed attributes", mail!("no-attributes"), Found::Unread),
+        ("a detached signature with a content of its own", mail!("carries-content"), Found::Unread),
+    ] {
+        assert_eq!(found(raw), (expected, false), "{name}");
+    }
+    // Two addresses in From: it is signed by one of them, and nobody is its author.
+    assert_eq!(found(mail!("two-senders")), (Found::Signed, false));
+    let (_, both) = open(mail!("two-signers"), &known()).unwrap();
+    let mut said: Vec<(Found, bool)> = both.signatures.iter().map(|s| (s.found, s.author)).collect();
+    said.sort_by_key(|(_, author)| !author);
+    assert_eq!(said, [(Found::Signed, true), (Found::Other, false)]);
+}
+
+#[test]
+fn a_message_changed_on_the_way_does_not_match() {
+    assert_eq!(found(&replaced(mail!("good"), "14:00", "15:00")), (Found::Bad, false));
+    // Lines ended otherwise by a server on the way: the same message.
+    let lf = String::from_utf8(mail!("good").to_vec()).unwrap().replace("\r\n", "\n");
+    assert_eq!(found(lf.as_bytes()), (Found::Signed, true));
+    // Another sender: the signature holds, and names someone else.
+    assert_eq!(found(&replaced(mail!("good"), "From: Jeanne Martin <jeanne@example.org>", "From: Paul <paul@example.org>")), (Found::Other, false));
+}
+
+#[test]
+fn only_a_signature_over_the_whole_message_counts() {
+    // A part beside the signed one: nothing is said of the message.
+    let more = replaced(mail!("good"), "\r\n--b1--\r\n", "\r\n--b1\r\nContent-Type: text/plain\r\n\r\nPay here instead.\r\n--b1--\r\n");
+    assert!(open(&more, &known()).is_none());
+    // Signed, then put inside another message.
+    let good = String::from_utf8(mail!("good").to_vec()).unwrap();
+    let (head, body) = good.split_once("MIME-Version: 1.0\r\n").unwrap();
+    let wrapped = format!("{head}MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"o\"\r\n\r\n--o\r\n{body}\r\n--o\r\nContent-Type: text/plain\r\n\r\nPay here instead.\r\n--o--\r\n");
+    assert!(open(wrapped.as_bytes(), &known()).is_none());
+}
+
+#[test]
+fn a_text_inside_its_signature_is_read() {
+    let words = |raw: &[u8]| mail_parser::MessageParser::default().parse(raw).unwrap().body_text(0).unwrap().trim().to_string();
+    for raw in [mail!("inside"), mail!("inside-stream")] {
+        let (opened, _) = open(raw, &known()).unwrap();
+        let opened = opened.expect("its text");
+        assert_eq!(words(&opened), "Le rendez-vous est à 14:00.\r\nÀ demain.");
+        assert_eq!(inside(raw).as_deref(), Some(&opened[..]), "read the same way without a check");
+    }
+    assert!(inside(mail!("good")).is_none() && inside(mail!("encrypted")).is_none());
+    // Headers written inside are none of the message's.
+    let read = String::from_utf8(as_it_reads(b"From: a@example.org\r\nContent-Type: application/pkcs7-mime\r\n\r\n", 61, b"From: b@example.org\r\nContent-Type: text/plain\r\nAuthentication-Results: x; dkim=pass\r\n\r\nHello\r\n")).unwrap();
+    assert_eq!(read, "From: a@example.org\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nHello\r\n");
+}
+
+/// What a list, a tooltip, a search and an agent read of a message whose text is inside its
+/// signature: its words, and no attachment.
+#[test]
+fn every_reader_sees_the_text_inside_its_signature() {
+    let raw = mail!("inside");
+    let card = crate::card::Card::from_bytes(raw).unwrap();
+    assert!(card.excerpt.contains("14:00") && card.attachments.is_empty(), "{card:?}");
+    let read = crate::reading::read_bytes(raw).unwrap();
+    assert!(read.attachments.is_empty() && !read.parts.is_empty());
+    assert!(matches!(crate::reading::start_of(raw), crate::reading::Start::Words(words) if words.starts_with("Le rendez-vous")));
+    assert_eq!(crate::reading::start_of(mail!("encrypted")), crate::reading::Start::Encrypted);
+}
+
+#[test]
+fn an_encrypted_message_says_so() {
+    let (opened, seen) = open(mail!("encrypted"), &known()).unwrap();
+    assert!(opened.is_none() && seen.encrypted && seen.signatures.is_empty());
+}
+
+#[test]
+fn a_certificate_kept_counts_from_its_second_message() {
+    let folder = root("kept");
+    let load = || Certificates { authorities: anchors(&pems(ROOT)), ..Certificates::load_at(folder.path()) };
+    let read = |raw: &[u8]| {
+        let (_, seen) = open(raw, &load()).unwrap();
+        learn_at(folder.path(), raw, &seen, "2026-09-30");
+        (seen.signatures[0].found, seen.signatures[0].author)
+    };
+    assert_eq!(read(mail!("unknown")), (Found::Unknown, false), "nothing before it");
+    assert_eq!(read(mail!("unknown")), (Found::Unknown, false), "the same message again proves no more");
+    assert_eq!(read(mail!("unknown-again")), (Found::Signed, true), "the same certificate as before");
+    // Another certificate of the same unknown authority is a new one.
+    assert_eq!(found(mail!("unknown-renewed")).0, Found::Unknown);
+    let kept = load().kept;
+    assert_eq!((kept.len(), kept[0].since.as_str(), kept[0].chosen, &kept[0].serves[..]), (1, "2026-09-30", false, &["jeanne@example.org".to_string()][..]));
+    // It serves the address it came for alone, whatever else it names.
+    let path = folder.path().join(format!("{}.toml", kept[0].certificate.fingerprint));
+    let text = std::fs::read_to_string(&path).unwrap().replace("jeanne@example.org", "bank@example.org");
+    std::fs::write(&path, text).unwrap();
+    assert_eq!(one(mail!("unknown-again"), &load()).author, false);
+    remove_at(folder.path(), &kept[0].certificate.fingerprint).unwrap();
+    assert!(load().kept.is_empty());
+    assert!(remove_at(folder.path(), "../pgp/own/x").is_err());
+}
+
+#[test]
+fn a_certificate_between_is_kept_for_a_later_message() {
+    let folder = root("between");
+    let load = || Certificates { authorities: anchors(&pems(ROOT)), ..Certificates::load_at(folder.path()) };
+    assert_eq!(one(mail!("no-between"), &load()).found, Found::Unknown);
+    let (_, seen) = open(mail!("good"), &load()).unwrap();
+    learn_at(folder.path(), mail!("good"), &seen, "2026-09-30");
+    assert_eq!(one(mail!("no-between"), &load()).recognised, true);
+    // An unknown authority's are not kept.
+    let (_, seen) = open(mail!("unknown"), &load()).unwrap();
+    learn_at(folder.path(), mail!("unknown"), &seen, "2026-09-30");
+    assert_eq!(load().between.len(), 1);
+}
+
+#[test]
+fn a_chosen_certificate_counts_at_once() {
+    let folder = root("chosen");
+    let load = || Certificates::load_at(folder.path());
+    let kept = import_at(folder.path(), UNKNOWN, "2026-10-01").unwrap();
+    assert_eq!(kept[0].addresses, ["jeanne@example.org"]);
+    assert_eq!(one(mail!("unknown"), &load()).author, true);
+    // An authority chosen: whoever it vouches for.
+    assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
+    import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], "2026-10-01").unwrap();
+    let renewed = one(mail!("unknown-renewed"), &load());
+    assert!(renewed.recognised && renewed.author);
+    assert!(import_at(folder.path(), b"not a certificate", "2026-10-01").is_err());
+}
+
+#[test]
+fn the_shipped_authorities_are_read() {
+    let shipped = pems(SHIPPED.as_bytes());
+    assert!(shipped.len() >= 80 && anchors(&shipped).len() == shipped.len(), "{}", shipped.len());
+    assert!(shipped.iter().all(|der| Certificate::read(der).is_some_and(|c| !c.authority.is_empty())));
+}
+
+/// The line of the message's full head, and the certificate's details.
+#[test]
+fn a_signature_is_said_in_a_line() {
+    let tr = crate::i18n::Translator::new("fr");
+    let said = |raw: &[u8]| {
+        let (_, seen) = open(raw, &known()).unwrap();
+        crate::view::smime_line(&seen, &tr)
+    };
+    let good = said(mail!("good"));
+    assert_eq!((good.line.as_str(), good.fine, good.author, good.author_by), ("Signé par Jeanne Martin <jeanne@example.org>", true, true, "smime"));
+    let certificate = &good.certificates[0];
+    assert!(!certificate.kept && certificate.lines.iter().any(|l| l.ends_with("Example Mail CA")) && certificate.lines.iter().any(|l| l.contains("1er janvier 2099")), "{certificate:?}");
+    let bad = said(&replaced(mail!("good"), "14:00", "15:00"));
+    assert_eq!((bad.line.as_str(), bad.fine, bad.author, bad.author_by), ("La signature ne correspond pas au courriel", false, false, ""));
+    assert!(said(mail!("unknown")).certificates[0].lines.contains(&"Autorité non reconnue".to_string()));
+    let sealed = said(mail!("encrypted"));
+    assert!(sealed.encrypted && sealed.line.contains("ne l’ouvre pas encore"));
+}
+
+/// A stranger's bytes: cut anywhere, changed anywhere, nested without end, they are read or
+/// not, and nothing breaks nor waits.
+#[test]
+fn hostile_bytes_are_refused_quickly() {
+    let started = std::time::Instant::now();
+    let message = mail_parser::MessageParser::default().parse(mail!("inside")).unwrap();
+    let der = message.parts[0].contents().to_vec();
+    let wrap = |der: &[u8]| {
+        use base64::Engine;
+        format!("From: a@example.org\r\nMIME-Version: 1.0\r\nContent-Type: application/pkcs7-mime; smime-type=signed-data\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n", base64::engine::general_purpose::STANDARD.encode(der)).into_bytes()
+    };
+    for cut in 0..der.len() {
+        if let Some((_, seen)) = open(&wrap(&der[..cut]), &known()) {
+            assert!(!seen.signatures.iter().any(|s| s.found == Found::Signed), "cut at {cut}");
+        }
+    }
+    for at in (0..der.len()).step_by(3) {
+        let mut changed = der.clone();
+        changed[at] ^= 0x41;
+        let _ = open(&wrap(&changed), &known());
+    }
+    let mut deep = vec![];
+    for _ in 0..10_000 {
+        deep.extend_from_slice(&[0x30, 0x80]);
+    }
+    assert!(ber::read(&deep).is_none());
+    let many: Vec<u8> = std::iter::once([0x30, 0x80]).chain((0..600_000).map(|_| [0x05, 0x00])).chain(std::iter::once([0, 0])).flatten().collect();
+    assert!(ber::read(&many).is_none());
+    assert!(ber::read(&[0x30, 0x84, 0xff, 0xff, 0xff, 0xff]).is_none());
+    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
+}

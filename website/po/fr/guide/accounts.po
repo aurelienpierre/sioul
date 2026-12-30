@@ -766,6 +766,12 @@ msgstr "Certificats S/MIME"
 
 #. cell
 #: docs/guide/accounts.md:236
+msgctxt "column: Sioul"
+msgid "partly"
+msgstr "en partie"
+
+#. cell
+#: docs/guide/accounts.md:236
 msgctxt "column: Gmail"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
@@ -1126,21 +1132,26 @@ msgstr "**Le trousseau** : le Secret Service sous Linux (KWallet, GNOME Keyrin
 
 #. item
 #: docs/guide/accounts.md:307
-msgid "**OpenPGP**: RFC 9580, with Sequoia-PGP and its pure-Rust cryptography. A key made here is Ed25519 for signing and Curve25519 for encryption, valid three years, its secret parts encrypted with a random passphrase kept in the keyring. Autocrypt Level 1: your mail carries your key; a key in a sender's header is kept only when it names that sender, public parts only. Others' keys are looked up only when you ask: their domain's Web Key Directory, then keys.openpgp.org, over HTTPS only. No S/MIME."
-msgstr "**OpenPGP** : RFC 9580, avec Sequoia-PGP et sa cryptographie en Rust pur. Une clé créée ici est Ed25519 pour signer et Curve25519 pour chiffrer, valable trois ans, ses parties secrètes chiffrées par une phrase secrète tirée au hasard et gardée dans le trousseau. Autocrypt niveau 1 : vos courriels portent votre clé ; une clé trouvée dans l’en-tête d’un expéditeur n’est gardée que si elle nomme cet expéditeur, parties publiques seulement. Les clés des autres ne sont cherchées que quand vous le demandez : dans le Web Key Directory de leur domaine, puis sur keys.openpgp.org, en HTTPS seulement. Pas de S/MIME."
+msgid "**OpenPGP**: RFC 9580, with Sequoia-PGP and its pure-Rust cryptography. A key made here is Ed25519 for signing and Curve25519 for encryption, valid three years, its secret parts encrypted with a random passphrase kept in the keyring. Autocrypt Level 1: your mail carries your key; a key in a sender's header is kept only when it names that sender, public parts only. Others' keys are looked up only when you ask: their domain's Web Key Directory, then keys.openpgp.org, over HTTPS only."
+msgstr "**OpenPGP** : RFC 9580, avec Sequoia-PGP et sa cryptographie en Rust pur. Une clé créée ici est Ed25519 pour signer et Curve25519 pour chiffrer, valable trois ans, ses parties secrètes chiffrées par une phrase secrète tirée au hasard et gardée dans le trousseau. Autocrypt niveau 1 : vos courriels portent votre clé ; une clé trouvée dans l’en-tête d’un expéditeur n’est gardée que si elle nomme cet expéditeur, parties publiques seulement. Les clés des autres ne sont cherchées que quand vous le demandez : dans le Web Key Directory de leur domaine, puis sur keys.openpgp.org, en HTTPS seulement."
 
 #. item
 #: docs/guide/accounts.md:308
+msgid "**S/MIME certificates**: others' are kept from the signed mail they send, or imported (PEM, DER, `.p7c`), and serve to check their signatures. Sioul does not sign nor decrypt with one of yours yet ([Mail signed with a certificate](mail.md#s-mime))."
+msgstr "**Certificats S/MIME** : ceux des autres sont gardés à partir des courriels signés qu’ils envoient, ou importés (PEM, DER, `.p7c`), et servent à vérifier leurs signatures. Sioul ne signe ni ne déchiffre pas encore avec un certificat à vous ([Les courriels signés avec un certificat](mail.md#s-mime))."
+
+#. item
+#: docs/guide/accounts.md:309
 msgid "**The security key**: OpenPGP card specification 3.4, through the system's smart card service, PC/SC (pcscd on Linux, which most systems start when a program asks; the Smart Card service on Windows; CryptoTokenKit on macOS). The key is opened for one operation, then reset, so that its PIN does not stay given for another program; readers are connected in shared mode. The PIN is kept in memory, encrypted, for fifteen minutes without use, never written. A signature the key makes is checked against its public part before the message goes. Library logging is capped, so that no PIN or session key can reach a log."
 msgstr "**La clé de sécurité** : la spécification de carte OpenPGP 3.4, par le service des cartes à puce du système, PC/SC (pcscd sous Linux, que la plupart des systèmes démarrent quand un programme le demande ; le service Carte à puce sous Windows ; CryptoTokenKit sous macOS). La clé est ouverte pour une seule opération, puis remise à zéro, pour que son code PIN ne reste pas donné à un autre programme ; les lecteurs sont joints en mode partagé. Le code PIN est gardé en mémoire, chiffré, pendant quinze minutes sans usage, jamais écrit. Une signature que fait la clé est vérifiée d’après sa partie publique avant que le courriel parte. Les journaux des bibliothèques sont bridés, pour qu’aucun code PIN ni aucune clé de session ne puisse atteindre un journal."
 
 #. item
-#: docs/guide/accounts.md:309
+#: docs/guide/accounts.md:310
 msgid "**GnuPG**: its smart card daemon keeps the key for itself after using it, unless `scdaemon.conf` says `pcsc-shared`. **Let GnuPG release it** runs `gpgconf --kill scdaemon`, on that click only, and so does Sioul at the end of its own GnuPG renewal, cleaning up after its own run; gpg starts it again when it needs the key, and asks its PIN again then. Sioul never changes GnuPG's settings."
 msgstr "**GnuPG** : son service de cartes à puce garde la clé pour lui après s’en être servi, sauf si `scdaemon.conf` dit `pcsc-shared`. **Laisser GnuPG la libérer** lance `gpgconf --kill scdaemon`, à ce clic seulement, et Sioul aussi à la fin de son propre renouvellement par GnuPG, pour nettoyer derrière lui ; gpg le redémarre quand il a besoin de la clé, et redemande alors son code PIN. Sioul ne change jamais les réglages de GnuPG."
 
 #. item
-#: docs/guide/accounts.md:310
+#: docs/guide/accounts.md:311
 msgid "**Bitwarden from this page**: the vault opens as from the Sites page. On a computer, the window holds the sites' web profile and Bitwarden's own page that asks a security key, unseen, made the first time one is needed, for the dialogs of both pages; on Android, which has no web engine for it, the master password and a second step other than a key. How the vault is read: [Sites, for technical readers](sites.md#for-technical-readers)."
 msgstr "**Bitwarden depuis cette page** : le coffre s’ouvre comme depuis la page Sites. Sur un ordinateur, la fenêtre tient le profil web des sites et la page de Bitwarden elle-même qui demande une clé de sécurité, invisible, faits la première fois qu’il en faut un, pour les boîtes de dialogue des deux pages ; sur Android, qui n’a pas de moteur web pour cela, le mot de passe principal et une deuxième étape autre qu’une clé. Comment le coffre est lu : [Sites, côté technique](sites.md#for-technical-readers)."
 

@@ -54,6 +54,7 @@ pub struct Card {
 impl Card {
     /// Reads a raw RFC 5322 message; none if it cannot be parsed at all.
     pub fn from_bytes(raw: &[u8]) -> Option<Card> {
+        let raw = &*crate::smime::plain(raw);
         let message = MessageParser::default().parse(raw)?;
         Some(Card::from_parsed(raw, &message))
     }
@@ -98,6 +99,13 @@ impl Card {
         crate::trust::own_stamp_id().is_some_and(|own| crate::trust::restored_tags(&self.headers, &own).is_some())
     }
 
+    /// Encrypted (PGP/MIME, S/MIME): its words are not read here. A message signed with
+    /// S/MIME whose text is inside its signature is not: its card is its text's.
+    pub fn encrypted(&self) -> bool {
+        let kind = self.headers.first("Content-Type").map(|v| v.trim().to_ascii_lowercase()).unwrap_or_default();
+        ["multipart/encrypted", "application/pkcs7-mime", "application/x-pkcs7-mime"].iter().any(|k| kind.starts_with(k))
+    }
+
     /// The domain of the sender's address.
     pub fn sender_domain(&self) -> Option<&str> {
         self.from_address.as_deref()?.rsplit_once('@').map(|(_, d)| d)
@@ -112,7 +120,8 @@ impl Card {
     /// HTML converted by mail-parser, so nothing remote loads and nothing runs.
     pub fn full_text(&self) -> Option<String> {
         let raw = crate::files::read(self.path.as_ref()?).ok()?;
-        let message = MessageParser::default().parse(&raw)?;
+        let raw = crate::smime::plain(&raw);
+        let message = MessageParser::default().parse(&*raw)?;
         Some(message.body_text(0).map(|b| b.into_owned()).unwrap_or_default())
     }
 }

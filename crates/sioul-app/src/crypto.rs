@@ -11,12 +11,14 @@ use sioul_core::compose::{Draft, DraftKind};
 use sioul_core::draftcopies;
 use sioul_core::pgp::{self, Keys, PgpView};
 use sioul_core::securitykey;
+use sioul_core::smime;
 use sioul_core::porch::Triaged;
 use sioul_core::trust::Trust;
+use sioul_core::view;
 use sioul_sync::{SyncError, keys, secret};
 use std::path::{Path, PathBuf};
 
-/// Whether a message might be protected: cheap, before any key is read.
+/// Whether a message might be protected with OpenPGP: cheap, before any key is read.
 fn looks_protected(raw: &[u8]) -> bool {
     let text = String::from_utf8_lossy(&raw[..raw.len().min(512 * 1024)]);
     text.contains("application/pgp-encrypted") || text.contains("application/pgp-signature") || text.contains("-----BEGIN PGP MESSAGE-----")
@@ -27,7 +29,15 @@ fn looks_protected(raw: &[u8]) -> bool {
 /// never asked here: a message encrypted to it opens from its session key,
 /// kept since you opened it with the key, or waits for "Open with your
 /// security key".
+///
+/// Signed with a certificate (S/MIME): checked with the authorities and the certificates
+/// known here, nothing asked of the network.
 pub(crate) fn open(raw: &[u8]) -> Option<(Option<Vec<u8>>, PgpView)> {
+    if smime::looks_protected(raw)
+        && let Some((opened, seen)) = smime::open(raw, &smime::Certificates::load())
+    {
+        return Some((opened, PgpView { encrypted: seen.encrypted, opened: !seen.encrypted, smime: Some(seen), ..PgpView::default() }));
+    }
     if !looks_protected(raw) {
         return None;
     }
@@ -55,6 +65,13 @@ pub(crate) fn learn_autocrypt(raw: &[u8], triaged: &Triaged) {
     let Some(from) = triaged.card.from_address.as_deref() else { return };
     if let Some(header) = triaged.card.headers.first("Autocrypt") {
         pgp::learn_autocrypt(raw, header, from);
+    }
+}
+
+/// Keeps the certificate of a message signed with S/MIME, on the same condition.
+pub(crate) fn learn_certificates(raw: &[u8], protection: &PgpView, triaged: &Triaged) {
+    if let Some(seen) = protection.smime.as_ref().filter(|_| triaged.trust == Trust::Verified) {
+        smime::learn(raw, seen);
     }
 }
 
@@ -299,6 +316,30 @@ struct KeysView {
     /// another computer read: a line each, and "Use a security key", rather
     /// than "Make a key for" (review of 19 October 2026, N4).
     read_here: Vec<String>,
+    /// Others' S/MIME certificates kept here, and the authorities you chose.
+    certificates: Vec<view::CertificateView>,
+}
+
+/// The S/MIME certificates kept, each with its details.
+fn certificates_view() -> Vec<view::CertificateView> {
+    let said = |kept: smime::Kept| {
+        let mut lines = view::certificate_lines(&kept.certificate, None, &kept.since, tr());
+        if kept.role == smime::Role::Authority {
+            lines.insert(0, tr().text("smime-is-authority", None));
+        }
+        view::CertificateView { fingerprint: kept.certificate.fingerprint.clone(), holder: kept.certificate.holder(), lines, kept: true }
+    };
+    smime::list().into_iter().map(said).collect()
+}
+
+/// Keeps the certificates of a file you chose; the line that says whose.
+pub(crate) fn import_certificates(url: &str) -> Result<String, String> {
+    let nothing = || tr().text("smime-import-nothing", None);
+    let chosen = crate::chosen::take(url)?;
+    let bytes = crate::files::read(chosen.path()).map_err(|e| format!("{}: {e}", chosen.path().display()))?;
+    drop(chosen);
+    let kept = smime::import(&bytes).map_err(|_| nothing())?;
+    Ok(say("smime-imported", &[("names", kept.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", "))]))
 }
 
 /// Your addresses Accounts offers "Make a key for", and those it offers to
@@ -339,7 +380,7 @@ pub(crate) fn keys_view() -> String {
     // A look running holds its verdicts: what the last one kept on the disk, rather than wait for it.
     let waiting = JUDGED.try_lock().ok().and_then(|j| j.as_ref().map(draftcopies::Judged::waiting)).unwrap_or_else(|| draftcopies::Judged::load(&verdicts_path()).waiting());
     let copies_waiting = if waiting == 0 { String::new() } else { tr().text("pgp-copies-waiting", Some(&tr().counted(waiting))) };
-    json(&KeysView { keys: pgp::summaries(), without_key, copies_waiting, read_here })
+    json(&KeysView { keys: pgp::summaries(), without_key, copies_waiting, read_here, certificates: certificates_view() })
 }
 
 /// Makes a key for one of your addresses; its passphrase, random, goes to the keyring.

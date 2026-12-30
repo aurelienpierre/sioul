@@ -22,6 +22,7 @@ fn main() {
         "qml/Reader.qml",
         // A card's value: selectable, its copy button and its menu of copies by kind.
         "qml/CopyText.qml",
+        "qml/CertificateDetails.qml",
         // One person a message names: a CopyText of the kind "person".
         "qml/PersonText.qml",
         // The recipients, the first ones and "+N" that opens them all.

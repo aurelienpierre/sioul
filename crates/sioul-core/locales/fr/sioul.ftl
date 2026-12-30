@@ -17553,3 +17553,36 @@ rule-act-project-waits = { $wrote ->
         [no] { $Subject } : son projet dit déjà ce qu’il attend.
        *[yes] { $Subject } : son projet attend la réponse.
     }
+
+## Mail signed with a certificate (S/MIME)
+
+smime-signed-by = Signé par { $signer }
+smime-signed-other = Signé avec le certificat d’une autre adresse ({ $signer })
+smime-signed-unknown = Signé avec un certificat d’une autorité que Sioul ne connaît pas
+smime-signed-not-valid = Signé avec un certificat qui n’était pas valide à cette date
+smime-signature-bad = La signature ne correspond pas au courriel
+smime-signature-old = Signature trop ancienne pour être vérifiée
+smime-signature-unread = Signature non vérifiée
+smime-encrypted-not-yet = Chiffré avec S/MIME : Sioul ne l’ouvre pas encore
+smime-organisation = Organisation : { $name }
+smime-authority = Émis par { $name }
+smime-authority-unknown = Autorité non reconnue
+smime-checked-mailbox = L’autorité a vérifié : l’adresse seulement
+smime-checked-organisation = L’autorité a vérifié : l’organisation
+smime-checked-sponsor = L’autorité a vérifié : la personne au sein de l’organisation
+smime-checked-individual = L’autorité a vérifié : la personne
+smime-valid = Valable du { $from } au { $until }
+smime-kept-since = Certificat gardé depuis le { $date }
+smime-fingerprint = Empreinte (SHA-256) : { $fingerprint }
+smime-forget = Ne plus garder ce certificat
+smime-details = Le certificat
+smime-details-close = Fermer
+smime-title = Certificats S/MIME
+smime-none = Aucun pour l’instant. Le certificat de qui signe ses courriels est gardé à partir de ses messages.
+smime-help = Certaines personnes et certains organismes signent leurs courriels avec un certificat. Sioul le garde avec leur adresse, et dit sur le courriel que son auteur est confirmé.
+smime-import = Importer un certificat…
+smime-import-files = Certificats
+smime-imported = Gardé : { $names }
+smime-import-nothing = Aucun certificat pour le courriel dans ce fichier.
+smime-is-authority = Une autorité que vous avez choisi de reconnaître
+trust-origin-author-smime = Auteur confirmé (certificat S/MIME)

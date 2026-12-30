@@ -2019,6 +2019,12 @@ msgstr "S/MIME"
 
 #. cell
 #: docs/guide/privacy-security.md:362
+msgctxt "column: Sioul"
+msgid "partly"
+msgstr "en partie"
+
+#. cell
+#: docs/guide/privacy-security.md:362
 msgctxt "column: Google"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"

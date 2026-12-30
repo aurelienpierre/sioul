@@ -16,3 +16,4 @@
 *.zip binary
 # Contacts files as phones and spreadsheets write them (CRLF, Windows-1252): kept byte for byte.
 crates/sioul-core/tests/fixtures/contacts/* -text
+crates/sioul-core/tests/fixtures/smime/*.eml -text

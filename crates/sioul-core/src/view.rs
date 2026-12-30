@@ -1826,9 +1826,100 @@ pub struct ProtectionView {
     /// A good signature by a key kept for the sender's address (`pgp::Checked::author`): the
     /// confidence ladder's top step, « Auteur confirmé (clé OpenPGP) » (`trust::Origin::Author`).
     pub author: bool,
+    /// Which standard proved it: "smime", else "" (OpenPGP).
+    pub author_by: &'static str,
+    /// The certificates of an S/MIME signature, their details for a press on the line.
+    pub certificates: Vec<CertificateView>,
 }
 
-fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
+/// A certificate as its details say it (S/MIME): a label and its words, one line each.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CertificateView {
+    pub fingerprint: String,
+    /// Who it names: "Jeanne Martin <jeanne@example.org>".
+    pub holder: String,
+    pub lines: Vec<String>,
+    /// Kept here: "Stop keeping this certificate" is offered.
+    pub kept: bool,
+}
+
+/// What a certificate says, line by line: its authority, what that authority checked, until
+/// when it is valid, since when it is kept, its fingerprint. `recognised`: whether an
+/// authority Sioul knows vouches for it, when that was checked.
+pub fn certificate_lines(certificate: &crate::smime::Certificate, recognised: Option<bool>, since: &str, tr: &Translator) -> Vec<String> {
+    let said = |id: &str, name: &str, value: String| {
+        let mut args = i18n::args();
+        args.set(name.to_string(), value);
+        tr.text(id, Some(&args))
+    };
+    let day = |seconds: i64| crate::securitykey::full_date(tr, seconds);
+    let mut lines = Vec::new();
+    if !certificate.organisation.is_empty() {
+        lines.push(said("smime-organisation", "name", certificate.organisation.clone()));
+    }
+    if !certificate.authority.is_empty() {
+        lines.push(said("smime-authority", "name", certificate.authority.clone()));
+    }
+    if recognised == Some(false) {
+        lines.push(tr.text("smime-authority-unknown", None));
+    }
+    if !certificate.checked.is_empty() {
+        lines.push(tr.text(&format!("smime-checked-{}", certificate.checked), None));
+    }
+    let mut args = i18n::args();
+    args.set("from", day(certificate.from));
+    args.set("until", day(certificate.until));
+    lines.push(tr.text("smime-valid", Some(&args)));
+    if let Some(since) = since.parse::<jiff::civil::Date>().ok().and_then(|d| d.at(12, 0, 0, 0).to_zoned(crate::zone::current()).ok()) {
+        lines.push(said("smime-kept-since", "date", day(since.timestamp().as_second())));
+    }
+    let fingerprint = certificate.fingerprint.as_bytes().chunks(4).filter_map(|c| std::str::from_utf8(c).ok()).collect::<Vec<_>>().join(" ").to_uppercase();
+    lines.push(said("smime-fingerprint", "fingerprint", fingerprint));
+    lines
+}
+
+/// What S/MIME found, said as OpenPGP's line is.
+pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> ProtectionView {
+    use crate::smime::Found;
+    let mut parts = Vec::new();
+    if seen.encrypted {
+        parts.push(tr.text("smime-encrypted-not-yet", None));
+    }
+    let mut fine = true;
+    for signature in &seen.signatures {
+        let mut args = i18n::args();
+        args.set("signer", signature.certificate.as_ref().map(crate::smime::Certificate::holder).unwrap_or_default());
+        fine &= matches!(signature.found, Found::Signed | Found::Other | Found::Unknown);
+        let id = match signature.found {
+            Found::Signed => "smime-signed-by",
+            Found::Other => "smime-signed-other",
+            Found::Unknown => "smime-signed-unknown",
+            Found::NotValid => "smime-signed-not-valid",
+            Found::Bad => "smime-signature-bad",
+            Found::Old => "smime-signature-old",
+            Found::Unread => "smime-signature-unread",
+        };
+        parts.push(tr.text(id, Some(&args)));
+    }
+    let certificates = seen
+        .signatures
+        .iter()
+        .filter_map(|s| {
+            let certificate = s.certificate.as_ref()?;
+            // Its authority was looked for only once the signature itself held.
+            let recognised = matches!(s.found, Found::Signed | Found::Other | Found::Unknown).then_some(s.recognised);
+            Some(CertificateView { fingerprint: certificate.fingerprint.clone(), holder: certificate.holder(), lines: certificate_lines(certificate, recognised, &s.kept, tr), kept: !s.kept.is_empty() })
+        })
+        .collect();
+    let author = seen.signatures.iter().any(|s| s.author);
+    ProtectionView { encrypted: seen.encrypted, line: parts.join(" · "), fine, security_key: false, author, author_by: if author { "smime" } else { "" }, certificates }
+}
+
+/// What a message's protection showed, in a line, as the reader and an agent read it.
+pub fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
+    if let Some(seen) = &p.smime {
+        return smime_line(seen, tr);
+    }
     let mut parts = Vec::new();
     let waits = p.encrypted && !p.opened && p.security_key.is_some();
     if p.encrypted {
@@ -1867,7 +1958,7 @@ fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
             parts.push(tr.text("pgp-signature-bad", None));
         }
     }
-    ProtectionView { encrypted: p.encrypted, line: parts.join(" · "), fine, security_key: waits && !p.key_elsewhere, author: p.signatures.iter().any(|s| s.good && s.author) }
+    ProtectionView { encrypted: p.encrypted, line: parts.join(" · "), fine, security_key: waits && !p.key_elsewhere, author: p.signatures.iter().any(|s| s.good && s.author), author_by: "", certificates: Vec::new() }
 }
 
 /// An account in the mail page's left column.

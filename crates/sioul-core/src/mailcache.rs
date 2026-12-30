@@ -116,6 +116,7 @@ fn split(text: &str) -> Vec<String> {
 impl Line {
     /// The line of a message read from its bytes: one parse. None when it does not parse at all.
     pub fn of_raw(unique: &str, arrived: i64, raw: &[u8], words: &crate::words::Words) -> Option<Line> {
+        let raw = &*crate::smime::plain(raw);
         let message = mail_parser::MessageParser::default().parse(raw)?;
         maildir::parsed_once();
         let card = Card::from_parsed(raw, &message);

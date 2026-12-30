@@ -65,11 +65,6 @@ fn place_of(s: &Session, path: &Path, card: &Card) -> Option<Place> {
     Some(Place { account, folder, folders, uri })
 }
 
-/// Encrypted with OpenPGP (PGP/MIME): Sioul's window opens it; its text is not given.
-fn encrypted(card: &Card) -> bool {
-    card.headers.first("Content-Type").is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("multipart/encrypted"))
-}
-
 /// When its file came here (Unix seconds); the far future when unknown.
 fn arrived(path: &Path) -> i64 {
     crate::files::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(i64::MAX, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
@@ -120,7 +115,8 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     let words = Words::of(&s.config);
     let card = &t.card;
     let hostile = t.lane == Lane::Hostile;
-    let locked = encrypted(card);
+    // Sioul's window opens it; its text is not given.
+    let locked = card.encrypted();
     let place = place_of(s, path, card);
     let flags = maildir::flags_of(path);
     let uri = place.as_ref().map(|p| p.uri.clone()).filter(|u| !u.is_empty()).or_else(|| card.message_id.as_deref().map(links::mail_uri)).unwrap_or_default();
@@ -272,7 +268,7 @@ fn textual(mime: &str) -> bool {
 /// and its data. A text is given masked, between two marked lines; a file that
 /// is not text is described, its content kept back while the masks hold.
 fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<String>, Value), String> {
-    if t.lane == Lane::Hostile || encrypted(&t.card) {
+    if t.lane == Lane::Hostile || t.card.encrypted() {
         return Err("Its words are kept from agents (hostile mail to a shielded address, or encrypted mail): its attachments too. Sioul's window opens them.".into());
     }
     let listed = reading::read(path).and_then(|r| r.attachments.into_iter().find(|a| a.index == index && !a.is_protection()));

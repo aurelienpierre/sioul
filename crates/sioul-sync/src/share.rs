@@ -772,6 +772,8 @@ fn stand_of(present: &[(String, Option<crate::devices::Entry>, bool)], _computer
 
 /// The photos and logos of your mail signatures (`mailsign`).
 pub const SIGNATURES: &str = "data/signatures/";
+/// Others' S/MIME certificates (`smime`).
+pub const CERTIFICATES: &str = "data/smime/";
 /// The notices' words (`sioul_core::notices`, docs/porch.md, "Notices"):
 /// each device's own log, `<device>.jsonl`, a line per press (Dismiss, Read,
 /// Done), every device's read, so that a notice dismissed on one device is
@@ -1837,6 +1839,9 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
         folder("drafts", INVOICES, d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
+        // Others' S/MIME certificates, kept from their mail as others' keys are, and the authorities
+        // you chose (`smime`). A store an older Sioul leaves alone.
+        folder("senders", CERTIFICATES, d.join("smime"), Shape::Whole, &[]),
         // Your security keys as a computer of yours read them, their certificates with them (public
         // parts only: `securitykey::shared_cards`), so that every device encrypts to you, hands your
         // key by Autocrypt and says what waits for the key. A store an older Sioul leaves alone.

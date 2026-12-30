@@ -862,6 +862,32 @@ Item {
             mock.reading = before
         }
 
+        // Signed with a certificate: the shield says what proved the author, even when a check on
+        // the way failed; the line in the full head, the certificate's details a press away.
+        function test_a_message_signed_with_a_certificate() {
+            const before = mock.reading
+            const certificate = { fingerprint: "ab12", holder: "Ana <ana@example.org>", lines: ["Issued by Example Mail CA", "The authority checked: the address only"], kept: true }
+            const shown = readerShown(900, { protection: { encrypted: false, line: "Signed by Ana <ana@example.org>", fine: true, security_key: false, author: true, author_by: "smime", certificates: [certificate] } })
+            const shield = find(shown, "readerShield")
+            compare([shield.origin, shield.said, shield.unconfirmed], ["author", "trust-origin-author-smime", ""])
+            const details = find(shown, "readerCertificates")
+            verify(!details.visible && !find(shown, "readerProtection").visible, "the full head's")
+            find(shown, "readerHeadToggle").clicked()
+            tryVerify(() => details.visible && find(shown, "readerProtection").visible)
+            verify(!details.open, "folded until asked")
+            details.want(true)
+            tryVerify(() => all(details, i => i.text === "Issued by Example Mail CA" && i.visible).length === 1)
+            const forget = find(details, "certificateForget")
+            verify(forget.visible)
+            // An OpenPGP key's says so, and shows no certificate.
+            mock.reading = JSON.stringify(Object.assign(JSON.parse(mock.reading), { protection: { encrypted: false, line: "Signed by Ana", fine: true, security_key: false, author: true, author_by: "", certificates: [] } }))
+            shown.key = ""
+            shown.key = root.messageKey
+            tryVerify(() => shield.said === "trust-origin-author")
+            verify(!details.visible)
+            mock.reading = before
+        }
+
         function test_the_full_head_gives_each_check_its_line() {
             const before = mock.reading
             const shown = readerShown(900, { checks: "Checked by Sioul\nDKIM: pass (example.org)\nSPF: pass (example.org)" })

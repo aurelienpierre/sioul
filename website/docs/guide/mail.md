@@ -76,7 +76,7 @@ A message opens on the right. Your folders stay beside the list while there is r
 - **not verified**: nothing proves it either way, and the reason is said;
 - **forged**: the domain says it did not send it, and asks that such mail be kept apart. Forged mail is set aside on the Porch, with the reason, and never deleted.
 
-A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well, and so is one such a domain disowns. **The confidence shield** after the sender's name says how far the origin is proven, and nothing of whether the words are honest: an empty outline when nothing could be checked (which is no failure), filled to a third when the server is one the domain allows (SPF), to two thirds when the domain signed it (DKIM), full when it is signed with the sender's own OpenPGP key, the same as before: the first message, which brings the key, never counts as proof of itself. It is never green and never on a list's row. A check that failed strikes it through and says **Not confirmed**; a usurped message has none. Encrypted mail adds a lock. Hovering it says its words; a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked)).
+A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well, and so is one such a domain disowns. **The confidence shield** after the sender's name says how far the origin is proven, and nothing of whether the words are honest: an empty outline when nothing could be checked (which is no failure), filled to a third when the server is one the domain allows (SPF), to two thirds when the domain signed it (DKIM), full when it is signed with the sender's own OpenPGP key, the same as before (the first message, which brings the key, never counts as proof of itself), or with a certificate that names them ([Mail signed with a certificate](#s-mime)). It is never green and never on a list's row. A check that failed strikes it through and says **Not confirmed**; a usurped message has none. Encrypted mail adds a lock. Hovering it says its words; a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked)).
 
 **Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text, links and pictures, and its tables when they are tables (with a border or header cells; a page's layout becomes blocks), and nothing else: no styles, no scripts. The pictures the message carries show at once. Those it would fetch from the network wait: a quiet line above the text says "This message has 3 pictures from the network.", with **Load them**, for this time, and, when the sender is verified, **Always for this sender**. Nothing runs, and nothing loads until you ask, so no sender learns that you opened the message; the pictures a message marks as tiny or hidden, which only report the opening, are skipped whatever you choose, and any other is fetched only when you ask, or as your setting says. It reads with Sioul's own spacing, the lines a little closer than in a note you edit: the sender's line heights, empty lines and spacer blocks are left out, never a word, so a bank's notice and a friend's message look alike and the text starts at the top. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed.
 
@@ -223,6 +223,17 @@ When you have an OpenPGP key (made or imported in [Accounts ▸ Encryption](acco
 
 An encrypted message is decrypted when you open it; a signature is checked and said under the sender: "Encrypted · Signed by …" when the key is the sender's; "Signed with another key than the sender's" when it belongs to someone else, which proves who signed, not who sent it; "Signed with a key that was revoked" or "Signed with a key that was not valid on that date" when the key no longer held or had expired; "The signature does not match the text" when the text was changed. All in warm colours, never red.
 
+#### Mail signed with a certificate {#s-mime}
+
+Some offices, companies and people sign their mail with a certificate (S/MIME), which an authority gave them after checking their address, their organisation or their identity. Nothing to set up: Sioul checks the signature when you open the message.
+
+- **The shield after the sender's name** is full, "Author confirmed (S/MIME certificate)", when the signature is good, the certificate names the address the message is from, and an authority recognised for e-mail vouches for it. **▾** beside the sender opens the full head, which says "Signed by …"; **The certificate**, under it, says who issued it, what they checked, and until when it is valid.
+- **From an authority Sioul does not know**, the first message says so and confirms nobody. Its certificate is kept, when the sender's domain vouches for the message: from the next one, the same certificate confirms the same person.
+- **When it does not hold**, the line says why: another address's certificate, one that was not valid that day, a message changed on the way, a signature made in a way that is too old to prove anything. The rest of the message is as usual.
+- **The certificates kept** are in [Accounts ▸ Encryption](accounts.md#encryption), under **S/MIME certificates**: **Import a certificate…** adds someone's, or an authority your organisation gives you, and **Stop keeping this certificate** takes one off.
+
+A message encrypted with S/MIME says so, and does not open in Sioul: open it in a program that holds your certificate. A good signature says who signed, and that nothing changed since. It does not say that the words are honest.
+
 Your key can live on a security key, such as a YubiKey, which never gives it out, on a computer and on a phone or a tablet ([below](#your-key-on-a-security-key)).
 
 ## In quiet time {#in-quiet-time}
@@ -231,7 +242,7 @@ Outside working hours, work addresses fold in the column, without their dots; so
 
 ## Not there yet {#not-there-yet}
 
-Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names: none is built. Sioul has no S/MIME.
+Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names: none is built. Signing with an S/MIME certificate of yours and opening what is encrypted with one are not built either: Sioul checks S/MIME signatures ([Mail signed with a certificate](#s-mime)).
 
 ## With an AI agent {#with-an-ai-agent}
 
@@ -451,7 +462,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     40. Thunderbird: Send Later keeps the message in the Outbox until you send it; no snooze.
     41. Outlook: scheduled sending does not work for IMAP or POP accounts.
     42. Proton Mail: times of your own on paid plans.
-    43. Sioul: OpenPGP, your key on your device under a passphrase that your system's keyring keeps, or on a security key; the subject stays readable.
+    43. Sioul: OpenPGP, your key on your device under a passphrase that your system's keyring keeps, or on a security key; the subject stays readable. S/MIME signatures are checked; it does not sign nor encrypt with S/MIME.
     44. Thunderbird: OpenPGP and S/MIME.
     45. Gmail: S/MIME and client-side encryption on some Workspace plans; no OpenPGP.
     46. Outlook: S/MIME with a certificate, usually from your organisation, and "Encrypt" for Microsoft 365 Personal and Family subscribers; no OpenPGP.
@@ -491,7 +502,7 @@ Thunderbird is the free-software mail program for computers, with an Android app
     | Others' keys from their domain (Web Key Directory) | ✓²⁰ | ✓²¹ | ✗²² | ✓²³ | — | — |
     | Your OpenPGP key on a security key | partly²⁴ | partly²⁵ | partly²² | ✗²⁶ | — | — |
     | The subject encrypted too | ✗²⁷ | ✓²⁸ | ✗ | ✗²⁹ | ✗³⁰ | ✗ |
-    | S/MIME | ✗ | ✓ | ✓³¹ | ✗ | partly³² | ✓³³ |
+    | S/MIME | partly | ✓ | ✓³¹ | ✗ | partly³² | ✓³³ |
     | Google and Microsoft accounts signed in on their own page (OAuth) | partly³⁴ | ✓ | ✓³⁵ | — | — | ✓ |
     | No server of the app's maker between you and your provider | ✓ | ✓³⁶ | ✓³⁷ | —³⁸ | —³⁸ | ✗³⁹ |
     | Free software | ✓⁴⁰ | ✓⁴¹ | ✓⁴² | partly⁴³ | ✗⁴⁴ | ✗⁴⁵ |
@@ -689,7 +700,9 @@ On Windows, Sioul asks the antivirus Windows runs (Microsoft Defender by default
 
 ### OpenPGP {#openpgp}
 
-Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, only from mail whose sender is verified, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME.
+Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, only from mail whose sender is verified, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key.
+
+**S/MIME** (RFC 8551): signatures only, detached (`multipart/signed`) or with the text inside (`application/pkcs7-mime`), RSA (PKCS#1 v1.5 and PSS, 2048 bits and more), ECDSA (P-256, P-384) and Ed25519, with SHA-256, SHA-384 or SHA-512. Only a signature over the whole message counts, by a signer with signed attributes. The authorities are those Mozilla trusts for e-mail, from the system's own list where it keeps one (Fedora and its family) and from a copy in Sioul elsewhere, never those of websites, plus those you import. The certificate is judged on the day the message arrived, so an old message does not turn bad when its certificate expires. Sioul asks nothing of the network when you open a signed message, not even whether the certificate was withdrawn since: the question would tell the authority, or an address the sender chose, that you are reading it. An authority that limits the addresses it vouches for is not recognised yet.
 
 ### Security keys {#security-keys}
 

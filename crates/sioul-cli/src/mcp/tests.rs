@@ -2127,6 +2127,29 @@ fn an_account_s_signature_is_read_and_written() {
     }
 }
 
+/// What a signature proves is read with its message, and a text inside its signature is read as
+/// any other (S/MIME); a message encrypted that way gives none.
+#[test]
+fn a_signed_message_says_what_its_signature_proves() {
+    let home = home();
+    let mut server = server();
+    let kept = home.root.join("mail/home/.Kept");
+    for sub in ["tmp", "new", "cur"] {
+        std::fs::create_dir_all(kept.join(sub)).unwrap();
+    }
+    for (uid, raw) in [(71, &include_bytes!("../../../sioul-core/tests/fixtures/smime/inside.eml")[..]), (72, &include_bytes!("../../../sioul-core/tests/fixtures/smime/encrypted.eml")[..])] {
+        std::fs::write(kept.join("cur").join(format!("17770000{uid}.U3-{uid}.sioul{}2,S", sioul_core::maildir::INFO)), raw).unwrap();
+    }
+    let read = call(&mut server, "read_message", json!({ "message": "mid:inside@example.org" }));
+    assert_eq!(read["isError"], false, "{read}");
+    let signature = &read["structuredContent"]["signature"];
+    assert_eq!((signature["author_confirmed"].as_bool(), signature["certificates"][0]["holder"].as_str()), (Some(false), Some("Jeanne Martin <jeanne@example.org>")), "{signature}");
+    assert!(text(&read).contains("Signature: Signed with a certificate from an authority Sioul does not know") && text(&read).contains("Le rendez-vous est à 14:00."), "{}", text(&read));
+    assert!(!text(&read).contains("Attached:"), "{}", text(&read));
+    let sealed = call(&mut server, "read_message", json!({ "message": "mid:encrypted@example.org" }));
+    assert_eq!((sealed["structuredContent"]["encrypted"].as_bool(), sealed["structuredContent"]["text"].is_null()), (Some(true), true), "{sealed}");
+}
+
 /// A message without a Message-ID is read by its address
 /// (`sioul:mail/<account>/<digest>`), which search_mail gives; one whose
 /// Message-ID another sender reused says so; a message not here, its
