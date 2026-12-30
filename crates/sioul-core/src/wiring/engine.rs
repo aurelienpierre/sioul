@@ -131,7 +131,8 @@ pub fn reported_ids(raw: &[u8], card: &Card) -> Vec<String> {
     let body = text.split_once("\r\n\r\n").or_else(|| text.split_once("\n\n")).map_or("", |(_, body)| body);
     for line in body.lines() {
         let line = line.trim_start();
-        if line.len() > 11 && line[..11].eq_ignore_ascii_case("message-id:") {
+        // Bytes 10 and 11 may be one letter ("0123456789é"): no cut there, and no panic.
+        if line.get(..11).is_some_and(|head| head.eq_ignore_ascii_case("message-id:")) {
             add(line[11..].trim());
         }
     }

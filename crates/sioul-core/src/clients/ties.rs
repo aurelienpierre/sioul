@@ -436,9 +436,9 @@ pub fn card_of_address(address: &str) -> Option<String> {
         return Some(crate::notes::decode(uid)).filter(|u| !u.is_empty());
     }
     // `urn:uuid:<UID>` as `contacts::uid_uri` writes it (percent-encoded), in any case; a UID that is a URN already as it is.
-    if address.len() >= 4 && address[..4].eq_ignore_ascii_case("urn:") {
+    if address.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("urn:")) {
         let decoded = crate::contacts::percent_decoded(address);
-        let bare = if decoded.len() >= 9 && decoded[..9].eq_ignore_ascii_case("urn:uuid:") { decoded[9..].to_string() } else { decoded };
+        let bare = if decoded.get(..9).is_some_and(|head| head.eq_ignore_ascii_case("urn:uuid:")) { decoded[9..].to_string() } else { decoded };
         return Some(bare).filter(|u| !u.trim().is_empty());
     }
     None
@@ -727,4 +727,19 @@ pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::
             ties: index.of_client(&c.id).iter().filter(|t| t.how != TieHow::Card && super::address::Address::parse(&t.other).is_none()).map(|t| t.other.clone()).collect(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::card_of_address;
+
+    /// A contact field holds what was typed in it: a name with an accented
+    /// letter across the bytes a scheme would end at is no address, and no panic.
+    #[test]
+    fn a_name_with_an_accent_is_no_card() {
+        assert_eq!(card_of_address("José"), None);
+        assert_eq!(card_of_address("urn:abcdé"), Some("urn:abcdé".to_string()));
+        assert_eq!(card_of_address("URN:UUID:c-josé"), Some("c-josé".to_string()));
+        assert_eq!(card_of_address("sioul:contact/c-jo"), Some("c-jo".to_string()));
+    }
 }
