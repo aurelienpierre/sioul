@@ -55,6 +55,17 @@ pub struct Health {
     /// watch's old keys (`RETIRED`) leave at the first read.
     #[serde(flatten)]
     pub other: toml::Table,
+    /// The medicines' settings kept beside this file (`medicine_extras`),
+    /// attached by whoever read both (`with_meals`): never part of this
+    /// file, never compared. Unset (`Health::read` alone): no take follows a
+    /// meal, every dose falls due at its clock time.
+    #[serde(skip)]
+    pub extras: crate::dosemeals::Beside<crate::medicine_extras::Extras>,
+    /// The meals of the days around now as each day has them
+    /// (`dosemeals::laid_around`), attached with `extras`: what a take tied
+    /// to a meal falls due by. Never part of this file, never compared.
+    #[serde(skip)]
+    pub laid: crate::dosemeals::Beside<crate::dosemeals::MealsLaid>,
 }
 
 /// Keys Sioul wrote at the health file's top and no longer reads: a Garmin
@@ -540,21 +551,73 @@ impl Health {
         crate::projects::new_id(name, &taken)
     }
 
+    /// The same file, the medicines' settings and the days' meals attached
+    /// (`extras`, `laid`): from then on a take tied to a meal falls due by
+    /// its meal (`doses`). `laid` is asked for only when some take is tied,
+    /// so that whoever has no such take lays no day for it.
+    pub fn with_meals(mut self, extras: crate::medicine_extras::Extras, laid: impl FnOnce() -> crate::dosemeals::MealsLaid) -> Health {
+        self.laid = crate::dosemeals::Beside(if extras.any_tie() { laid() } else { crate::dosemeals::MealsLaid::default() });
+        self.extras = crate::dosemeals::Beside(extras);
+        self
+    }
+
     /// Every dose from `start` to `end`, of the medicines taken then, each
     /// with its take's amount (`Medicine::amount_at`).
+    ///
+    /// A take tied to a meal (`extras`, with the days' meals in `laid`)
+    /// falls due by its meal (`dosemeals::MealsLaid::due_at`): its key keeps
+    /// the take's clock time (`Dose::set`), and it is listed when the moment
+    /// it falls due is in the span, which a day more on each side is read
+    /// for. With nothing attached, every dose is at its clock time.
     pub fn doses(&self, start: &Zoned, end: &Zoned) -> Vec<Dose> {
+        let follows = self.laid.known() && self.extras.any_tie();
         let mut out: Vec<Dose> = self
             .medicines
             .iter()
             .filter(|m| !m.paused)
             .flat_map(|m| {
-                m.schedule.timed(start, end).into_iter().filter(|(at, _)| m.until.is_none_or(|until| at.date() <= until)).map(|(at, set)| Dose {
-                    key: format!("{}@{}", m.id, at.timestamp().as_second()),
-                    medicine: m.id.clone(),
-                    name: m.short_name(),
-                    dose: set.map_or_else(|| m.dose.clone(), |time| m.amount_at(time)),
-                    at,
-                })
+                let tied = follows && self.extras.medicine.get(&m.id).is_some_and(|e| e.take.values().any(crate::medicine_extras::TakeTie::known));
+                let day = Span::new().hours(24);
+                let (from, to) = match (tied, start.checked_sub(day), end.checked_add(day)) {
+                    (true, Ok(from), Ok(to)) => (from, to),
+                    _ => (start.clone(), end.clone()),
+                };
+                let once = match &m.schedule {
+                    Schedule::Days { time, .. } => time_of(time),
+                    _ => None,
+                };
+                m.schedule
+                    .timed(&from, &to)
+                    .into_iter()
+                    .filter(|(at, _)| m.until.is_none_or(|until| at.date() <= until))
+                    .map(move |(at, set)| {
+                        let mut dose = Dose {
+                            key: format!("{}@{}", m.id, at.timestamp().as_second()),
+                            medicine: m.id.clone(),
+                            name: m.short_name(),
+                            dose: set.map_or_else(|| m.dose.clone(), |time| m.amount_at(time)),
+                            at,
+                            set: None,
+                            meal: None,
+                        };
+                        let take = set.or(once).map(|t| format!("{:02}:{:02}", t.hour(), t.minute()));
+                        if tied
+                            && let Some(tie) = take.and_then(|time| self.extras.tie_of(&m.id, &time))
+                            && let Some(due) = self.laid.due_at(&dose.at, tie)
+                        {
+                            let clock = dose.at.timestamp().as_second();
+                            if due.at != clock
+                                && let Ok(moved) = Timestamp::from_second(due.at)
+                            {
+                                dose.set = Some(clock);
+                                dose.at = moved.to_zoned(dose.at.time_zone().clone());
+                            }
+                            dose.meal = Some(due.meal);
+                        }
+                        dose
+                    })
+                    .filter(move |dose| !tied || (&dose.at >= start && &dose.at < end))
+                    .collect::<Vec<Dose>>()
             })
             .collect();
         out.sort_by(|a, b| a.at.cmp(&b.at).then(a.name.cmp(&b.name)));
@@ -1312,7 +1375,33 @@ pub struct Dose {
     pub medicine: String,
     pub name: String,
     pub dose: String,
+    /// When it falls due: its take's time on the clock, or, for a take tied
+    /// to a meal, the moment its meal gives it that day (`dosemeals`).
     pub at: Zoned,
+    /// Its take's time on the clock (Unix seconds, the one in `key`) when
+    /// `at` differs from it: a take tied to a meal, moved by its meal.
+    pub set: Option<i64>,
+    /// The meal it follows, for its words; none for a take not tied.
+    pub meal: Option<crate::dosemeals::DoseMeal>,
+}
+
+impl Dose {
+    /// Its take's time on the clock (Unix seconds): the one in its key, its
+    /// record's `due`, whatever its meal made of `at`.
+    pub fn clock(&self) -> i64 {
+        self.set.unwrap_or_else(|| self.at.timestamp().as_second())
+    }
+
+    /// What `doubts_at` is given for it, `waking` being the waking this
+    /// device waited for before it reminded (the moment it fell due here
+    /// when it waited for none): the earliest moment it could be answered
+    /// anywhere (a device that does not know its meal moved reminds at the
+    /// clock time), and the moment from which this device may have been
+    /// opened for it. The doubt's rule itself is not changed.
+    pub fn doubt_times(&self, waking: i64) -> (i64, i64) {
+        let at = self.at.timestamp().as_second();
+        (at.min(self.clock()), at.max(waking))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1698,7 +1787,10 @@ impl HealthState {
     pub fn unanswered(&self, health: &Health, now: &Zoned, hours: i64, grace: i64) -> Vec<Dose> {
         let start = now.checked_sub(Span::new().hours(hours)).unwrap_or_else(|_| now.clone());
         let end = now.checked_sub(Span::new().minutes(grace)).unwrap_or_else(|_| now.clone());
-        health.doses(&start, &end).into_iter().filter(|d| !self.taken.contains_key(&d.key) && !self.reminded_now(&d.key) && !self.not_taken.contains_key(&d.key)).collect()
+        // A take its meal made due earlier than its clock time is not asked about as due while closed
+        // before that clock time is itself past by the grace: until then it is among the doses to take.
+        let settled = end.timestamp().as_second();
+        health.doses(&start, &end).into_iter().filter(|d| !self.taken.contains_key(&d.key) && !self.reminded_now(&d.key) && !self.not_taken.contains_key(&d.key) && d.set.is_none_or(|set| set < settled)).collect()
     }
 
     /// Whether Sioul ran when `key` fell due but did not show its reminder,

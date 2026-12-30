@@ -297,6 +297,7 @@ pub mod demands;
 pub mod device_kind;
 pub mod device_said;
 pub mod description;
+pub mod dosemeals;
 pub mod doses;
 pub mod downloads;
 pub mod draftcopies;
@@ -483,8 +484,9 @@ pub mod storage;
 pub mod stopped;
 // Calendars subscribed by their web address (docs/client.md, "Calendars by their address").
 pub mod subscribed;
-// Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
+// What a medicine needs beside the health file: its reminders' repeat, its stock ahead, its takes' meals (docs/health.md).
 pub mod medicine_extras;
+// Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
 pub mod supplies;
 pub mod supplyneeds;
 pub mod taskview;

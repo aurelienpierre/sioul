@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 const FROZEN: [&str; 5] = ["health.toml", "health-state.toml", "health-doses.toml", "health-reminders.toml", "health-back.toml"];
 
 /// The new parts' sources, beside this file.
-const SOURCES: [&str; 2] = ["healthsupplies.rs", "medicine_extras.rs"];
+const SOURCES: [&str; 3] = ["healthsupplies.rs", "medicine_extras.rs", "dosemeals.rs"];
 
 /// The writers of the frozen files, as a source would name them.
 const WRITERS: [&str; 6] = ["DoseRecords::update", "HealthState::update", "HealthState::save", "Health::save", "Health::change", "DoseReminders::update"];
