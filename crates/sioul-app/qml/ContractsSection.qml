@@ -21,8 +21,14 @@ ColumnLayout {
     property var shown: ({ store: false, problem: "", kinds: [], contracts: [], suggestions: [], presets: [] })
     property string problem: ""
 
+    // The place of the view it is in, kept as its rows change (ListPlace.qml); null for none.
+    property var place: null
     function reload() {
-        section.shown = JSON.parse(section.sioul.contracts())
+        const read = JSON.parse(section.sioul.contracts())
+        if (section.place !== null)
+            section.place.keep(() => section.shown = read)
+        else
+            section.shown = read
     }
 
     // A contract to say, from a mail or a payment: its side card where you are (side cards,
@@ -108,6 +114,7 @@ ColumnLayout {
             id: row
 
             required property var modelData
+            readonly property string placeKey: "contract:" + row.modelData.id
             readonly property bool ended: row.modelData.ended !== ""
 
             Layout.fillWidth: true

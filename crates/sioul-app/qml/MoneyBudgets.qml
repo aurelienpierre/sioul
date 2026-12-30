@@ -207,6 +207,16 @@ ListView {
     // part made once in sight or asked for; until then a place of about its
     // height, so that each comes in sight in its turn.
     component Lower: ColumnLayout {
+        id: lower
+
+        // The bank's accounts and the contracts read again: what is in view stays.
+        ListPlace {
+            id: lowerPlace
+
+            view: tab
+            within: lower
+        }
+
         readonly property alias reservesPart: reserves
         readonly property alias bankPart: bankLoader
         readonly property alias contractsPart: contractsLoader
@@ -323,6 +333,7 @@ ListView {
             active: tab.bankMade
             asynchronous: true
             sourceComponent: BankSection {
+                place: lowerPlace
                 sioul: tab.sioul
                 theme: tab.theme
             }
@@ -337,6 +348,7 @@ ListView {
             active: tab.contractsMade
             asynchronous: true
             sourceComponent: ContractsSection {
+                place: lowerPlace
                 sioul: tab.sioul
                 theme: tab.theme
                 window: tab.window

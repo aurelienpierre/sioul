@@ -157,6 +157,9 @@ Item {
         property var said: []
         property var gone: ({})
 
+        function keepPlace(change) {
+            change()
+        }
         function newOnes(rows) {
             return (rows || []).filter(r => porchStand.gone[r.notice.id] !== true)
         }

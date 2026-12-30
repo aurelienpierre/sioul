@@ -54,8 +54,14 @@ ColumnLayout {
     property alias rulesDialog: rulesDialog
     property alias reserveDialog: reserveDialog
 
+    // The place of the view it is in, kept as its rows change (ListPlace.qml); null for none.
+    property var place: null
     function reload() {
-        section.shown = JSON.parse(section.sioul.bank())
+        const read = JSON.parse(section.sioul.bank())
+        if (section.place !== null)
+            section.place.keep(() => section.shown = read)
+        else
+            section.shown = read
     }
 
     function say(problem) {
@@ -200,6 +206,7 @@ ColumnLayout {
             id: card
 
             required property var modelData
+            readonly property string placeKey: "bank:" + card.modelData.id
             readonly property bool open: section.unfolded[card.modelData.id] === true
 
             Layout.fillWidth: true

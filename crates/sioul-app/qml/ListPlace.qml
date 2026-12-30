@@ -34,6 +34,9 @@ QtObject {
 
     // The view whose place is kept: a ListView, or a ScrollView or a Flickable whose rows are Repeaters'.
     property Item view: null
+    // Rows that are a Repeater's in a ListView's footer or header (Money ▸ Budgets, the bank under
+    // the budgets): the item they are in, known by their `placeKey` as in a Flickable.
+    property Item within: null
     // The rows as the page has them now.
     property var source: undefined
     // The rows the view shows: its model, or what its Repeaters read; a ListModel changed in place.
@@ -52,13 +55,15 @@ QtObject {
 
     // The Flickable that scrolls, and whether it is a ListView.
     readonly property Item flick: place.view === null ? null : place.view.contentY !== undefined ? place.view : place.view.contentItem
-    readonly property bool isList: place.view !== null && typeof place.view.positionViewAtIndex === "function"
+    readonly property bool isList: place.within === null && place.view !== null && typeof place.view.positionViewAtIndex === "function"
 
     // New rows held while the person moves the view: `source` not given yet, changes not run yet.
     property bool waiting: false
     property var held: []
     // The scope the rows shown were read under.
     property string shownScope: ""
+    // A change running, its place noted (`keep`).
+    property bool keeping: false
     // The place noted, put back once more after the window's layout.
     property var settling: null
     // A row the person just made from this list, brought into view when it comes.
@@ -115,8 +120,18 @@ QtObject {
             }
             return
         }
+        // Within another change: its place was noted, before anything moved.
+        if (place.keeping) {
+            change()
+            return
+        }
         const noted = place.note()
-        change()
+        place.keeping = true
+        try {
+            change()
+        } finally {
+            place.keeping = false
+        }
         if (noted === null) {
             place.revealWanted(true)
             return
@@ -128,7 +143,9 @@ QtObject {
             place.revealWanted(false)
         }
         place.settling = noted
-        place.view.Window.window.update()
+        // Not in a window yet: nothing is laid out before it is.
+        if (place.view.Window.window)
+            place.view.Window.window.update()
     }
 
     // The page moves the view itself, on purpose (a row brought into view right after its rows
@@ -247,12 +264,15 @@ QtObject {
         const flick = place.flick
         if (flick.height <= 0)
             return null
-        const found = place.isList ? place.made() : place.keyed(flick.contentItem, "", [])
+        const found = place.isList ? place.made() : place.keyed(place.within || flick.contentItem, "", [])
         const rows = found.map(f => ({ path: f[0], top: place.topOf(f[1]), height: f[1].height, index: f.length > 2 ? f[2] : -1 }))
         rows.sort((a, b) => a.top - b.top)
         let first = rows.findIndex(r => r.top + r.height > flick.contentY)
         if (first < 0)
             first = rows.length - 1
+        // Every row of the footer under the view: what is shown is the list's own, and does not move.
+        if (place.within !== null && (first < 0 || rows[first].top >= flick.contentY + flick.height))
+            return null
         return {
             atTop: place.topStays && flick.contentY <= flick.originY - flick.topMargin + 0.5,
             offset: first >= 0 ? flick.contentY - rows[first].top : 0,
@@ -326,7 +346,7 @@ QtObject {
         const where = place.indexes()
         const keyedNow = {}
         if (!place.isList)
-            for (const f of place.keyed(flick.contentItem, "", []))
+            for (const f of place.keyed(place.within || flick.contentItem, "", []))
                 keyedNow[f[0]] = f[1]
         const put = (path, offset) => {
             const item = place.itemOf(path, where, keyedNow)
@@ -402,7 +422,7 @@ QtObject {
             }
             item = made[1]
         } else {
-            const found = place.keyed(flick.contentItem, "", []).find(f => inner(f[0]))
+            const found = place.keyed(place.within || flick.contentItem, "", []).find(f => inner(f[0]))
             item = found ? found[1] : null
         }
         if (item === null)

@@ -87,6 +87,9 @@ Item {
         function newOnes(lines) {
             return lines
         }
+        function keepPlace(change) {
+            change()
+        }
         function say(verb, line) {
         }
     }

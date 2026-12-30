@@ -57,8 +57,9 @@ ColumnLayout {
     }
     function take(text) {
         const view = JSON.parse(text || "null")
+        // The Porch keeps its place as the rows change (ListPlace.qml).
         if (view)
-            section.shown = { lines: view.lines || [], phone: view.phone === true, links: view.links || { tel: false, sms: false } }
+            section.porch.keepPlace(() => section.shown = { lines: view.lines || [], phone: view.phone === true, links: view.links || { tel: false, sms: false } })
     }
 
     // A row's act, made off the window's thread (`callsAct`: a voicemail's inboxes read, a number
@@ -234,6 +235,7 @@ ColumnLayout {
 
             required property var modelData
             readonly property string key: line.modelData.ids.length > 0 ? line.modelData.ids[0] : ""
+            readonly property string placeKey: line.modelData.notice.id
             readonly property bool sounding: !!voicemail.made && voicemail.made.playing === true
 
             sioul: section.sioul

@@ -42,6 +42,26 @@ ScrollView {
     signal newBudget
 
     contentWidth: availableWidth
+    // Said here: a ScrollView with two items in it (the column, the menu made later) finds no
+    // height of its own, and does not scroll.
+    contentHeight: column.implicitHeight
+
+    // An account read, a budget added or deleted: the page keeps its place (ListPlace.qml).
+    ListPlace {
+        id: overviewPlace
+
+        view: overview
+    }
+    property var accounts: []
+    property var budgets: []
+    onViewChanged: overview.take()
+    Component.onCompleted: overview.take()
+    function take() {
+        overviewPlace.keep(() => {
+            overview.accounts = overview.view && overview.view.accounts ? overview.view.accounts : []
+            overview.budgets = overview.view ? overview.view.budgets : []
+        })
+    }
 
     // What is coming in view, for the window's images.
     function showComing() {
@@ -51,6 +71,8 @@ ScrollView {
     }
 
     ColumnLayout {
+        id: column
+
         width: overview.availableWidth
         spacing: overview.theme.gap
 
@@ -131,12 +153,13 @@ ScrollView {
         // Each account shown, from one income to the next, in a few sentences,
         // then when its bank's file was last read.
         Repeater {
-            model: overview.view && overview.view.accounts ? overview.view.accounts : []
+            model: overview.accounts
 
             delegate: ColumnLayout {
                 id: account
 
                 required property var modelData
+                readonly property string placeKey: "account:" + (account.modelData.id || account.modelData.name || "")
 
                 objectName: "aheadAccount"
                 Layout.fillWidth: true
@@ -277,12 +300,13 @@ ScrollView {
 
         // The budgets the hour shows, each in words.
         Repeater {
-            model: overview.view ? overview.view.budgets : []
+            model: overview.budgets
 
             delegate: Panel {
                 id: budgetCard
 
                 required property var modelData
+                readonly property string placeKey: "budget:" + budgetCard.modelData.id
 
                 objectName: "overviewBudget"
                 Layout.fillWidth: true

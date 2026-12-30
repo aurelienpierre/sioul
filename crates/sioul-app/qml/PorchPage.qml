@@ -138,6 +138,10 @@ Item {
 
         view: list
     }
+    // The same, for the sections that take their own rows (CallsSection.qml, PhoneMessagesSection.qml).
+    function keepPlace(change) {
+        porchPlace.keep(change)
+    }
     // Where the Porch was scrolled, given back at the next start (KeptScroll.qml).
     KeptScroll {
         sioul: page.sioul

@@ -367,6 +367,23 @@ Item {
             compare(rows()[0].y, top.y)
         }
 
+        // The calls' rows, which their section takes itself (CallsSection.qml), above the row in
+        // view: one come, then gone, and the row stays.
+        function test_a_call_come_above_keeps_the_place() {
+            const top = toMiddle()
+            const height = flick.contentHeight
+            for (const lines of [[root.call("missed", "Bo"), root.call("missed", "Cleo")], [root.call("missed", "Bo")], []]) {
+                mock.callLines = lines
+                mock.answered("calls-view ", mock.callsView())
+                wait(0)
+                frame()
+                if (lines.length > 0)
+                    verify(flick.contentHeight > height, "the calls' rows shown")
+                compare(rows()[0].who, top.who, lines.length + " calls: the same row at the top")
+                compare(rows()[0].y, top.y, "at the same pixel")
+            }
+        }
+
         // The item with the keyboard's focus.
         function focused() {
             return root.Window.activeFocusItem

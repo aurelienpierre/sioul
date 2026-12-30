@@ -290,6 +290,12 @@ Item {
         anchors.bottomMargin: page.theme.gap + (budgetToolbar.visible ? budgetToolbar.height : 0)
         contentWidth: availableWidth
 
+        // A budget's movements read again: it keeps its place (another budget: from the top, BudgetDetail.qml).
+        ListPlace {
+            id: detailPlace
+
+            view: opened
+        }
         // Made with the first budget opened, then kept.
         Loader {
             id: detailLoader
@@ -303,6 +309,7 @@ Item {
                     theme: page.theme
                     window: page.window
                     budget: page.openId
+                    place: detailPlace
                     onBack: page.openId = ""
                 }
             }

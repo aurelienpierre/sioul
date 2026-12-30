@@ -23,6 +23,17 @@ ColumnLayout {
     property string step: "day"
     property date anchor: detail.wall(Date.now())
     property var shown: null
+    // The view it scrolls in keeps its place as its movements change (ListPlace.qml).
+    property var place: null
+    function show(read) {
+        if (detail.place === null) {
+            detail.shown = read
+            return
+        }
+        // Another budget: from the top.
+        detail.place.scope = detail.budget
+        detail.place.keep(() => detail.shown = read)
+    }
     readonly property var steps: ["day", "week", "month", "year"]
     // A narrow screen (a phone): the title under the arrows, each date under its line.
     readonly property bool narrow: detail.width < 560
@@ -53,13 +64,13 @@ ColumnLayout {
         }
         // A stand-in for Sioul without `ask` (the window's tests) gives its own at once.
         if (typeof detail.sioul.ask !== "function") {
-            detail.shown = JSON.parse(detail.sioul.budgetDetail(detail.budget, detail.iso(detail.anchor), detail.step) || "null")
+            detail.show(JSON.parse(detail.sioul.budgetDetail(detail.budget, detail.iso(detail.anchor), detail.step) || "null"))
             return
         }
         const kept = detail.sioul.ask("budget-detail", detail.asked())
         // Another budget or another stretch than the one shown: nothing of the other kept meanwhile.
         if (kept !== "")
-            detail.shown = JSON.parse(kept)
+            detail.show(JSON.parse(kept))
         else if (detail.shownKey !== detail.asked())
             detail.shown = null
         detail.shownKey = detail.asked()
@@ -100,7 +111,7 @@ ColumnLayout {
         // The detail asked (`reload`), the answer to what is asked now only.
         function onAnswered(key, answer) {
             if (key === "budget-detail " + detail.asked() && answer !== "")
-                detail.shown = JSON.parse(answer)
+                detail.show(JSON.parse(answer))
         }
     }
 
@@ -317,6 +328,7 @@ ColumnLayout {
             id: move
 
             required property var modelData
+            readonly property string placeKey: move.modelData.uri || [move.modelData.date, move.modelData.label, move.modelData.planned].join("\u001d")
 
             Layout.fillWidth: true
             spacing: 10

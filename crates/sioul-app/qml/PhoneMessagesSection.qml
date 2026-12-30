@@ -87,8 +87,9 @@ ColumnLayout {
     }
     function take(text) {
         const view = JSON.parse(text || "null")
+        // The Porch keeps its place as the rows change (ListPlace.qml).
         if (view)
-            section.shown = { lines: view.lines || [], links: view.links || { tel: false, sms: false }, texts: view.texts === true, notices: view.notices || [] }
+            section.porch.keepPlace(() => section.shown = { lines: view.lines || [], links: view.links || { tel: false, sms: false }, texts: view.texts === true, notices: view.notices || [] })
     }
 
     function answered(answer) {
@@ -244,6 +245,7 @@ ColumnLayout {
             id: notice
 
             required property var modelData
+            readonly property string placeKey: notice.modelData.notice.id
 
             objectName: "textNotice"
             sioul: section.sioul
@@ -271,6 +273,7 @@ ColumnLayout {
             id: line
 
             required property var modelData
+            readonly property string placeKey: line.modelData.notice.id
             // What it offers a reply from here; null for an older phone's lines (Text back as before).
             readonly property var answer: line.modelData.answer || null
             readonly property string key: line.modelData.ids && line.modelData.ids.length > 0 ? line.modelData.ids[0] : ""
