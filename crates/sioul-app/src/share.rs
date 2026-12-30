@@ -3263,7 +3263,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         if let Ok(mut read) = LAST_READ.lock() {
             *read = Some((now.as_second(), words_read(Some(&answer))));
         }
-        let (written, accounts, problems, sent) = match answer {
+        let (accounts, problems, sent) = match answer {
             Ok(outcome) => {
                 // What it read and wrote, said in this device's entry (docs/database.md, "Devices"); the doses handed.
                 exchanged(&shared.hours, &outcome, now.as_millisecond());
@@ -3296,15 +3296,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     // The files it wrote, read again alone by the kept reading, and
                     // every other file looked at by its stamp (`sioul_core::kept`).
                     crate::work::exchange_wrote(&shared, &outcome.paths);
-                    // What the pages were read from (`work::loaded`: the notes, the
-                    // recently changed, projects and tasks) came before these:
-                    // read again, or a note come from another device stays unseen.
-                    if let Ok(mut cache) = shared.loaded.lock() {
-                        *cache = None;
-                    }
-                    crate::work::show_work(&qt, &shared);
                     // Each kind it brought said to the views that show it (changes.rs), the notes by
-                    // their names: read alone, no walk of the notes (item 16).
+                    // their names: read alone, no walk of the notes (item 16). Every view is asked
+                    // there once, from a fresh read (`work::loaded`), nowhere else here.
                     let notes_root = load_config().notes_root_path();
                     crate::changes::arrived_exchange(&qt, &shared, &outcome.written, &crate::changes::notes_named(notes_root.as_deref(), &outcome.paths));
                     let names = outcome.written.iter().cloned().collect::<Vec<_>>().join("\n");
@@ -3319,9 +3313,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     let hours_kept = shared.hours.clone();
                     crate::spawn_named("share", move || crate::everywhere::apply(&hours_kept));
                 }
-                (!outcome.written.is_empty(), outcome.written.contains("config/config.toml"), outcome.problems, outcome.sent)
+                (outcome.written.contains("config/config.toml"), outcome.problems, outcome.sent)
             }
-            Err(e) => (false, false, vec![e], 0),
+            Err(e) => (false, vec![e], 0),
         };
         // Whatever was written while the exchange ran (the exchange itself,
         // what runs before it, the minute's other work) is never taken for a
@@ -3388,11 +3382,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // their passwords, which never travel).
         if accounts {
             crate::backend::start_new_watchers(&qt, &shared);
-        }
-        if written {
             crate::backend::show(&qt, &shared);
-            crate::pim::show_pim(&qt, &shared);
-            crate::work::show_work(&qt, &shared);
         }
         // Notes or papers come whose sealed file is not here yet (neither
         // brought by the sync app nor fetched): fetched from the server by
