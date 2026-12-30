@@ -126,17 +126,23 @@ impl Collection {
 
     /// Whose it is when someone else shares it with you (the person's word
     /// of 15 December 2026: a calendar shared with the person sat among their own):
-    /// its owner's name as far as Sioul knows it (Nextcloud's
-    /// `…_shared_by_<owner>`), "" when not named; None when it is yours, or
+    /// its owner's name as its server shows it (`State::owner_name`), else as
+    /// its folder names them (Nextcloud's `…_shared_by_<owner>`), "" when not
+    /// named; None when it is yours, or
     /// unknown. Its server's word first (`State::owned`, `DAV:owner` against
     /// your principal), else Nextcloud's name; never a guess on its title.
     pub fn shared_by(&self) -> Option<String> {
-        let named = owner_named(&self.id);
-        match State::load(&self.state_path()).owned {
-            Some(true) => None,
-            Some(false) => Some(named.unwrap_or_default()),
-            None => named,
+        let state = State::load(&self.state_path());
+        let shown = Some(state.owner_name.trim().to_string()).filter(|n| !n.is_empty());
+        match (state.owned, owner_named(&self.id)) {
+            (Some(true), _) | (None, None) => None,
+            (_, folder) => Some(shown.or(folder).unwrap_or_default()),
         }
+    }
+
+    /// Whether its server gives you its busy times alone (`State::busy_only`).
+    pub fn busy_only(&self) -> bool {
+        self.kind == Kind::Calendars && State::load(&self.state_path()).busy_only
     }
 
     /// How many people see what it holds, as far as this device knows (shared
@@ -155,7 +161,7 @@ impl Collection {
     pub fn seen_by(&self) -> (bool, Vec<String>) {
         let state = State::load(&self.state_path());
         let theirs = state.owned == Some(false) || (state.owned.is_none() && owner_named(&self.id).is_some());
-        let mut names: Vec<String> = owner_named(&self.id).filter(|_| theirs).map(|n| vec![n.to_string()]).unwrap_or_default();
+        let mut names: Vec<String> = self.shared_by().filter(|n| theirs && !n.is_empty()).into_iter().collect();
         names.extend(state.shared_with.iter().map(|w| w.trim().trim_start_matches("principal:").trim_start_matches("group:").to_string()).filter(|w| !w.is_empty()));
         names.dedup();
         (theirs || !state.shared_with.is_empty(), names)
@@ -1577,11 +1583,11 @@ pub struct State {
     /// device never had (added there since); "" none. Said on its line.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kept: String,
-    /// Who else may write this address book, as its server last listed it
-    /// (Nextcloud's `oc:invite`, those it is shared with to write): their
-    /// names, `"group:<name>"` for a group. Its groups decide who may reach
-    /// the person only once the person says so for these writers
-    /// (`addressbooks::groups_count`).
+    /// Who else may write it, as its server last listed it (Nextcloud's
+    /// `oc:invite`, those it is shared with to write; a calendar's or a task
+    /// list's too since 30 December 2026): their names, `"group:<name>"` for
+    /// a group. An address book's groups decide who may reach the person only
+    /// once the person says so for these writers (`addressbooks::groups_count`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub writers: Vec<String>,
     /// Whether its server said with whom it is shared (Nextcloud's
@@ -1596,6 +1602,20 @@ pub struct State {
     /// drops it and reads it again at the next sync.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_with: Vec<String>,
+    /// For calendars: anyone with its link reads it, as its server last
+    /// listed it (Nextcloud's `cs:publish-url`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub published: bool,
+    /// Its owner's name as its server shows it (Nextcloud's
+    /// `nc:owner-displayname`, read at each listing), for a calendar someone
+    /// else shares with you (`Collection::shared_by`); "" when it gives none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub owner_name: String,
+    /// For calendars: its server gives you its busy times alone (CalDAV's
+    /// `read-free-busy` without `read`; Google's `freeBusyReader`):
+    /// `agendas::Access::Availability`, whatever its events hold.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub busy_only: bool,
     /// The form its tasks and events were rewritten in, once
     /// (`interop::FORMAT`, `interop::migrate_folder`); 0 before.
     #[serde(default, skip_serializing_if = "is_zero")]

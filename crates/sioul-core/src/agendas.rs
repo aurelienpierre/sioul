@@ -428,7 +428,8 @@ impl Agenda {
     /// is someone else's is that person's, named as their server names them;
     /// one a program makes (`made_by_a_program`) or that its server keeps
     /// read only without saying whose is nobody's; one read only is for its
-    /// availability only when its events carry no details
+    /// availability only when its server gives its busy times alone
+    /// (`Collection::busy_only`), or its events carry no details
     /// (`carries_details`); everything else is yours, personal, all day,
     /// read and write. Read and
     /// write is never more than the server allows.
@@ -452,6 +453,8 @@ impl Agenda {
         let access = match said.access.as_deref().and_then(Access::parse) {
             Some(Access::Availability) if subscribed => Access::Availability,
             _ if subscribed => Access::Read,
+            // Its server gives its busy times alone: nothing more, whatever you said.
+            _ if server_read_only && collection.busy_only() => Access::Availability,
             Some(Access::Write) | None if server_read_only => {
                 if said.access.is_none() && !details() {
                     Access::Availability

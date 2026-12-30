@@ -285,6 +285,11 @@ pub struct Sharee {
     /// "" for Nextcloud.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub role: String,
+    /// Their addresses as the server keeps them (`addresses_of`; Google's own
+    /// rule names one), by which their contact card is found; empty when it
+    /// says none, and for a group.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<String>,
 }
 
 /// How a server shares, if at all.
@@ -345,8 +350,45 @@ pub fn dav_sharing(client: &Client, url: &str) -> Result<Sharing, SyncError> {
     if answer.status != 207 {
         return Err(SyncError::Server(format!("PROPFIND {url}: {}", answer.status)));
     }
-    let (people, link) = read_invite(&answer.body)?;
+    let (mut people, link) = read_invite(&answer.body)?;
+    for person in people.iter_mut().filter(|p| !p.group).take(MOST_ASKED) {
+        person.addresses = addresses_of(client, url, &person.id);
+    }
     Ok(Sharing { sharer: Sharer::Nextcloud, people, link, links })
+}
+
+/// How many of those a calendar is shared with have their addresses asked, one request each.
+const MOST_ASKED: usize = 20;
+
+/// The addresses a server keeps for a user (`calendar-user-address-set`,
+/// RFC 6638 §2.4.1), its `mailto:` ones, lower case, asked of their principal
+/// ("principal:principals/users/sam") under the calendar's own server; none
+/// when it says none or hides it, which is no failure of the sharing read.
+fn addresses_of(client: &Client, calendar: &str, principal: &str) -> Vec<String> {
+    let (Some((root, _)), Some(path)) = (calendar.rsplit_once("/calendars/"), principal.strip_prefix("principal:principals/users/")) else { return Vec::new() };
+    let user = path.trim_matches('/');
+    if user.is_empty() || user.contains('/') || user.contains("..") {
+        return Vec::new();
+    }
+    let url = format!("{root}/principals/users/{}/", crate::google::encode(user));
+    let body = format!(r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="{DAV}" xmlns:c="{CALDAV}"><d:prop><c:calendar-user-address-set/></d:prop></d:propfind>"#);
+    match client.send("PROPFIND", &url, &[("Depth", "0"), ("Content-Type", "application/xml; charset=utf-8")], Some(&body)) {
+        Ok(answer) if answer.status == 207 => mailto_addresses(&answer.body),
+        _ => Vec::new(),
+    }
+}
+
+/// The `mailto:` addresses of a `calendar-user-address-set`, lower case, each once.
+fn mailto_addresses(xml: &str) -> Vec<String> {
+    let Ok(doc) = roxmltree::Document::parse(xml) else { return Vec::new() };
+    let mut out: Vec<String> = Vec::new();
+    for href in doc.descendants().filter(|n| n.has_tag_name((CALDAV, "calendar-user-address-set"))).flat_map(|n| n.descendants()).filter(|n| n.has_tag_name((DAV, "href"))) {
+        let text = href.text().unwrap_or_default().trim();
+        if let Some(address) = text.get(..7).filter(|s| s.eq_ignore_ascii_case("mailto:")).map(|_| text[7..].to_lowercase()).filter(|a| a.contains('@') && !out.contains(a)) {
+            out.push(address);
+        }
+    }
+    out
 }
 
 /// The address to give for a Nextcloud calendar's `cs:publish-url`: its
@@ -368,7 +410,7 @@ fn read_invite(xml: &str) -> Result<(Vec<Sharee>, Option<String>), SyncError> {
         let Some(href) = child("href").and_then(|h| h.text()).map(|t| t.trim().to_string()).filter(|h| !h.is_empty()) else { continue };
         let write = child("access").is_some_and(|a| a.children().any(|c| c.has_tag_name((OWNCLOUD, "read-write"))));
         let name = child("common-name").and_then(|n| n.text()).map(|t| t.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| href.rsplit('/').next().unwrap_or(&href).to_string());
-        people.push(Sharee { group: href.contains("/groups/"), id: href, name, access: if write { Access::Write } else { Access::Read }, role: String::new() });
+        people.push(Sharee { group: href.contains("/groups/"), id: href, name, access: if write { Access::Write } else { Access::Read }, role: String::new(), addresses: Vec::new() });
     }
     let link = doc.descendants().find(|n| n.has_tag_name((CALSERVER, "publish-url"))).and_then(|p| p.descendants().find(|c| c.has_tag_name((DAV, "href"))).and_then(|h| h.text()).or(p.text())).map(str::trim).filter(|t| !t.is_empty()).map(subscription);
     Ok((people, link))
@@ -423,7 +465,7 @@ pub fn google_sharing(api: &GoogleApi, id: &str, own: &str) -> Result<Sharing, S
         match kind {
             "default" => link = Some(format!("https://calendar.google.com/calendar/ical/{}/public/basic.ics", crate::google::encode(id))),
             "user" | "group" if !value.eq_ignore_ascii_case(own) && !(role == "owner" && value.eq_ignore_ascii_case(id)) => {
-                people.push(Sharee { id: rule["id"].as_str().unwrap_or_default().to_string(), name: value.to_string(), access, group: kind == "group", role: role.to_string() });
+                people.push(Sharee { id: rule["id"].as_str().unwrap_or_default().to_string(), name: value.to_string(), access, group: kind == "group", role: role.to_string(), addresses: if kind == "user" { vec![value.to_lowercase()] } else { Vec::new() } });
             }
             _ => {}
         }
@@ -594,6 +636,12 @@ mod tests {
         fn answer(&self, request: &Request) -> Reply {
             match request.method.as_str() {
                 "OPTIONS" => Reply { status: 200, headers: vec![("DAV", "1, 3, extended-mkcol, access-control, calendarserver-principal-property-search, calendar-access, calendar-proxy, calendarserver-subscribed, calendar-auto-schedule, oc-resource-sharing, oc-calendar-publishing, calendarserver-sharing".into())], body: String::new() },
+                // Sam's principal: their addresses as Nextcloud gives them, the page's own path beside.
+                "PROPFIND" if request.path == "/remote.php/dav/principals/users/sam/" => {
+                    assert!(request.body.contains("calendar-user-address-set"), "{}", request.body);
+                    Reply::new(207, r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:href>/remote.php/dav/principals/users/sam/</d:href><d:propstat><d:prop><c:calendar-user-address-set><d:href>mailto:Sam@Example.org</d:href><d:href>/remote.php/dav/principals/users/sam/</d:href></c:calendar-user-address-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#)
+                }
+                "PROPFIND" if request.path.contains("/principals/") => Reply::new(404, ""),
                 "PROPFIND" => {
                     let users: String = self.shares.lock().unwrap().iter().map(|(href, write)| format!("<oc:user><d:href>{href}</d:href><oc:common-name>{}</oc:common-name><oc:invite-accepted/><oc:access>{}</oc:access></oc:user>", href.rsplit('/').next().unwrap(), if *write { "<oc:read-write/>" } else { "<oc:read/>" })).collect();
                     let link = if *self.published.lock().unwrap() { "<cs:publish-url><d:href>https://cloud.example.org/remote.php/dav/public-calendars/AbC123</d:href></cs:publish-url>" } else { "" };
@@ -659,6 +707,7 @@ mod tests {
         dav_share(&client, &url, &principal("family", true).unwrap(), true).unwrap();
         let shared = read();
         assert_eq!(shared.people.iter().map(|p| (p.name.as_str(), p.access, p.group)).collect::<Vec<_>>(), [("sam", Access::Read, false), ("family", Access::Write, true)]);
+        assert_eq!(shared.people.iter().map(|p| p.addresses.clone()).collect::<Vec<_>>(), [vec!["sam@example.org".to_string()], Vec::new()], "a person's addresses, never a group's");
         assert!(server.posts.lock().unwrap()[0].contains("<oc:set><d:href>principal:principals/users/sam</d:href></oc:set>"), "{:?}", server.posts.lock().unwrap());
         dav_unshare(&client, &url, "principal:principals/users/sam").unwrap();
         assert_eq!(read().people.len(), 1);
@@ -799,7 +848,7 @@ mod tests {
         assert_eq!(after.people.iter().map(|p| (p.name.as_str(), p.role.as_str())).collect::<Vec<_>>(), [("lea@example.org", "writerWithoutPrivateAccess"), ("sam@example.org", "reader")]);
         let seen = serde_json::to_value(&after.people[0]).unwrap();
         assert_eq!(seen["role"], "writerWithoutPrivateAccess", "the window reads the role too");
-        let nextcloud = Sharee { id: "principal:principals/users/sam".into(), name: "sam".into(), access: Access::Read, group: false, role: String::new() };
+        let nextcloud = Sharee { id: "principal:principals/users/sam".into(), name: "sam".into(), access: Access::Read, group: false, role: String::new(), addresses: Vec::new() };
         assert!(serde_json::to_value(&nextcloud).unwrap().get("role").is_none(), "no role said where the server has none");
     }
 
