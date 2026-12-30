@@ -636,7 +636,48 @@ ui-no-accounts = Pas encore de compte : ajoutez le premier dans « Ajouter u
 ui-accounts-reading = Lecture de vos comptes…
 ui-watching = En attente de nouveaux courriels.
 ui-no-budgets = Pas encore de budgets : ajoutez-en un ici. Sioul les garde parmi ses propres listes, dans sioul-budgets.toml.
-ui-keys = Ctrl+1 à Ctrl+9 lieux · Ctrl+0 paramètres · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
+ui-keys = Ctrl+K tout trouver · Ctrl+1 à Ctrl+9 lieux · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
+
+## La palette (Ctrl+K) : ce que trouvent les mots tapés.
+palette-field = Tapez ce que vous voulez faire ou trouver
+palette-found = Ce qui a été trouvé
+palette-nothing = Rien ici ne porte ces mots.
+palette-recent = Derniers utilisés
+palette-page = Sur cette page
+palette-command = Dans Sioul
+palette-setting = Paramètres
+palette-thing = Vos objets
+palette-search-page = Chercher dans cette page
+# D’autres mots qui trouvent un lieu, à côté de son nom.
+palette-also-porch = accueil boîte de réception début aujourd’hui
+palette-also-health = médicaments repas sommeil nuit
+palette-also-projects = dossiers affaires
+palette-also-mail = boîte de réception messages mail e-mail courriels
+palette-also-texts = textos messages téléphone
+palette-also-agenda = calendrier événements rendez-vous semaine jour mois
+palette-also-tasks = à faire liste ménage routines tableau maintenant
+palette-also-contacts = personnes adresses numéros téléphone proches
+palette-also-papers = documents identité attestations contrats échéance
+palette-also-sites = web discussions
+palette-also-bookmarks = liens favoris marque-pages
+palette-also-letters = courrier poste papier scan enveloppe
+palette-also-time = heures passées chronomètre
+palette-also-budgets = argent comptes dépenses factures banque
+palette-also-supplies = courses stock inventaire provisions
+palette-also-parameters = réglages préférences options
+# Les commandes de la fenêtre qui n’ont pas de bouton du même nom.
+command-now = Ce que vous faites maintenant, et ce qui vous atteint
+command-ties = Tout ce qui est lié à ceci
+command-region-next = Partie suivante de la fenêtre
+command-region-before = Partie précédente de la fenêtre
+command-names = Montrer ou cacher les noms des lieux
+command-full-screen = Plein écran, ou retour
+command-quit = Quitter Sioul
+# Les touches d’un clavier, comme elles y sont écrites.
+key-shift = Maj
+key-alt = Alt
+key-page-up = Page préc.
+key-page-down = Page suiv.
 
 ## Les budgets, détaillés.
 fig-so-far = Jusqu’ici

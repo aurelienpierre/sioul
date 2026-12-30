@@ -1256,8 +1256,10 @@ Item {
     }
 
     // The page's settings, open or not, scrolled to one of them, and their picture: for the window's images.
-    function openSettings(open) {
+    function openSettings(open, key) {
         mailSettings.show(open)
+        if (open && key)
+            Qt.callLater(() => mailSettings.scrollTo(key))
     }
 
     function scrollSettings(key) {

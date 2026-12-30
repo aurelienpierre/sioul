@@ -4271,6 +4271,7 @@ pub mod qobject {
         /// "day-page" (« La journée »: {date, earlier}, `daypage::view`),
         /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`),
         /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`),
+        /// "named-settings" (every setting by its names, for the palette: `settings::index`).
         /// "find-time" (« Trouver un moment… »: {with, minutes, from, to, …}, `together::find_view`).
         /// "card-agendas" (a contact card's calendar lines and the agendas « Lier à… » offers: {uid}, `together::card_view`).
         /// "thing-card" and "new-thing" (a thing's side card, a new one's: {kind, id} or {kind, fill}, `things`).
@@ -6191,6 +6192,17 @@ fn weather_air_turned(qt: &QtThread, shared: &Arc<Shared>) {
 /// it ("sites"…), or "settings" for Settings, never "" (an answer not made yet).
 fn setting_page_of(key: &str) -> String {
     sioul_core::settings::page_of(key, &load_config(), tr()).unwrap_or("settings").to_string()
+}
+
+/// The settings the palette finds (`ask("named-settings")`, `settings::index`), those this device has.
+fn named_settings() -> String {
+    let config = load_config();
+    let mut all = sioul_core::settings::index(&config, tr(), &sioul_core::features::Features::read(&config));
+    // The sites' colours are a computer's, as `settings_rows` leaves them out of a phone's ⚙.
+    if cfg!(target_os = "android") {
+        all.retain(|s| s.key != "screen_colours" && s.key != "calmer_colours");
+    }
+    json(&all)
 }
 
 /// Something asked of the drafts, handed to their writer (`draftswriter`): the
@@ -13398,6 +13410,9 @@ impl qobject::Sioul {
                 let shared = self.shared();
                 Arc::new(move || crate::wiring::view(&shared))
             }
+            // Every setting by its names, for the palette (CommandPalette.qml): their words and their
+            // page, never a value.
+            "named-settings" => Arc::new(named_settings),
             // What Settings and the pages' ⚙ read (issue #4): every task list, the keyring,
             // the sealed files; each held the window while it waited (Asked.qml).
             _ if kind.starts_with("settings-") => {

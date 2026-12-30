@@ -277,7 +277,7 @@ mod tests {
             assert!(made.web.ends_with("/guide/tasks.html#in-short"), "{}", made.web);
             let button = sheet(&place("notifications#the-button-and-its-card", language).unwrap());
             let under: Vec<&str> = button.links.iter().map(|l| l.address.as_str()).collect();
-            assert_eq!(under, ["notifications#reachable", "notifications#let-everything-through"]);
+            assert_eq!(under, ["notifications#let-everything-through"]);
         }
         assert!(place("tasks#nowhere", ENGLISH).is_none() && place("nowhere", ENGLISH).is_none());
     }

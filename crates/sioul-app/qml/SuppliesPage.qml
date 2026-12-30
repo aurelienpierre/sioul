@@ -26,6 +26,13 @@ Item {
     required property var theme
     required property var window
 
+    // The page's ⚙, open at one of its settings (the palette, SettingDoor.qml), or closed.
+    function openSettings(open, key) {
+        suppliesSettings.show(open)
+        if (open && key)
+            Qt.callLater(() => suppliesSettings.scrollTo(key))
+    }
+
     property var shown: ({ store: false, problem: "", keeps: false, calm: [], all: [], archived: [], elsewhere: 0, categories: [], projects: [] })
     // The calm view ("now", the default), every supply ("all"), or the inventory's table ("inventory").
     property string tab: "now"
@@ -263,6 +270,8 @@ Item {
                 }
                 // Where the tasks to resupply go (`supplies.list`).
                 settings: SettingsButton {
+                    id: suppliesSettings
+
                     sioul: page.sioul
                     theme: page.theme
                     view: "supplies"

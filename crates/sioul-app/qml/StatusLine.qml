@@ -209,15 +209,9 @@ Item {
         }
     }
 
-    // The keyboard's Pause key, where the keyboard has one: « C'est trop », layout-free; no other key.
-    Shortcut {
-        sequence: "Pause"
-        onActivated: line.sioul.pauseNow()
-    }
-    // The card « Maintenant », the keyboard on its first line; again, closed.
-    Shortcut {
-        sequence: "F8"
-        onActivated: door.toggleCard()
+    // The card « Maintenant », the keyboard on its first line; again, closed (F8: Commands.qml).
+    function toggleNow() {
+        door.toggleCard()
     }
 
     // What follows the last act, in the line on a computer, above it on a phone.

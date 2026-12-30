@@ -27,6 +27,13 @@ Item {
     // Words typed in the head's search: the papers whose title or holder hold them all.
     property string query: ""
 
+    // The page's ⚙, open at one of its settings (the palette, SettingDoor.qml), or closed.
+    function openSettings(open, key) {
+        papersSettings.show(open)
+        if (open && key)
+            Qt.callLater(() => papersSettings.scrollTo(key))
+    }
+
     function matches(paper) {
         const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
         const words = fold(page.query).split(/\s+/).filter(w => w !== "")
@@ -201,6 +208,8 @@ Item {
                 }
                 // The papers' folder, this device's own (`papers.folder`).
                 settings: SettingsButton {
+                    id: papersSettings
+
                     sioul: page.sioul
                     theme: page.theme
                     view: "papers"

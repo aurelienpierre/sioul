@@ -477,6 +477,50 @@ pub fn page_of(key: &str, config: &Config, tr: &Translator) -> Option<&'static s
     PAGES.iter().copied().find(|view| *view == key || for_view(view, config, tr, &[], None).iter().any(|s| s.kind != Kind::Note && s.key == key))
 }
 
+/// The other pages with a ⚙: what the palette finds there opens there too
+/// (`index`), though no link by key leads to them (`page_of`).
+pub const MORE_PAGES: &[&str] = &["mail", "contacts", "letters", "papers", "supplies", "clients", "bookmarks", "accounts"];
+
+/// The tabs of Settings, in the order the page shows them (ParametersPage.qml's
+/// `sections`): some hold no setting of `for_view` (the devices, the extensions).
+pub const SECTIONS: &[&str] = &["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "issues", "features"];
+
+/// A setting as the palette finds it by its words (CommandPalette.qml): where it
+/// lives, and nothing of its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Named {
+    pub key: String,
+    pub label: String,
+    pub help: String,
+    /// The heading it stands under ("" none).
+    pub group: String,
+    /// The page whose ⚙ holds it (`PAGES`, `MORE_PAGES`), or "settings".
+    pub view: &'static str,
+}
+
+/// Every setting that can be opened, by its names, each once, in its one
+/// place; and Settings' own tabs. What belongs to a feature that is off is
+/// left out, as `for_view_with` leaves it out of its page.
+pub fn index(config: &Config, tr: &Translator, features: &crate::features::Features) -> Vec<Named> {
+    use crate::features::Feature;
+    let mut seen = HashSet::new();
+    let mut out: Vec<Named> = SECTIONS
+        .iter()
+        .filter(|section| Feature::of_section(section).is_none_or(|f| features.on(f)))
+        .map(|section| Named { key: section.to_string(), label: tr.text(&format!("settings-tab-{section}"), None), help: tr.text(&format!("settings-about-{section}"), None), group: String::new(), view: "settings" })
+        .collect();
+    for (view, shown) in PAGES.iter().map(|p| (*p, *p)).chain([("general", "settings")]).chain(MORE_PAGES.iter().map(|p| (*p, *p))) {
+        for row in for_view_with(view, config, tr, &[], None, features) {
+            // A sentence to read and a door to another setting are no place of a setting.
+            if matches!(row.kind, Kind::Note | Kind::Door) || row.label.trim().is_empty() || !seen.insert(row.key.clone()) {
+                continue;
+            }
+            out.push(Named { key: row.key, label: row.label, help: row.help, group: row.group, view: shown });
+        }
+    }
+    out
+}
+
 /// `for_view` as the window shows it: without what belongs to an optional
 /// feature that is off (docs/features.md). A ⚙ view a feature owns is
 /// empty, a tab of Settings it owns has no rows, and the lines of Settings ▸
@@ -2630,6 +2674,32 @@ mod tests {
                 assert_eq!(page_of(&row.key, &config, &tr), Some(*page), "{}", row.key);
             }
         }
+    }
+
+    /// The palette's settings: each once, in the page a link by its key opens
+    /// too; words to find it by; no value; Settings' tabs, those of the page;
+    /// nothing of a feature that is off.
+    #[test]
+    fn the_palette_finds_every_setting_in_its_one_place() {
+        let config: Config = toml::from_str("").unwrap();
+        for language in ["en", "fr"] {
+            let tr = Translator::new(language);
+            let all = index(&config, &tr, &crate::features::Features::all_on());
+            let mut keys = HashSet::new();
+            for named in all.iter().skip(SECTIONS.len()) {
+                assert!(keys.insert(&named.key), "{} is found twice", named.key);
+                assert!(!named.label.starts_with("set-"), "{} has no words", named.key);
+                let page = page_of(&named.key, &config, &tr);
+                assert!(MORE_PAGES.contains(&named.view) || named.view == page.unwrap_or("settings"), "{}: {} and {page:?}", named.key, named.view);
+            }
+            for (key, view) in [("theme", "settings"), ("calmer_colours", "sites"), ("contacts.region", "contacts"), ("files", "settings"), ("extensions", "settings")] {
+                assert!(all.iter().any(|n| n.key == key && n.view == view), "{key} in {view}");
+            }
+            assert!(all.iter().all(|n| !n.key.starts_with("door.") && !n.key.starts_with("note.")));
+        }
+        let page = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../sioul-app/qml/ParametersPage.qml")).unwrap();
+        let tabs = SECTIONS.iter().map(|s| format!("{s:?}")).collect::<Vec<_>>().join(", ");
+        assert!(page.contains(&format!("sections: [{tabs}]")), "Settings shows other tabs");
     }
 
     /// Bitwarden's card in Accounts: its account and server, then the vault's

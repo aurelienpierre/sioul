@@ -26,7 +26,17 @@ Item {
         id: mock
 
         property string features: ""
+        property string undoLine: ""
 
+        function undo() {
+            host.ask("undo")
+        }
+        function pauseNow() {
+            host.ask("too much")
+        }
+        function syncNow() {
+            host.ask("refresh")
+        }
         function text(key) {
             return key
         }
@@ -50,8 +60,35 @@ Item {
         property int page: 0
         property Item shownPage: page
 
+        property var thingShown: null
+        property var asked: []
+
         function backTaken() {
             return false
+        }
+        function ask(what) {
+            host.asked = host.asked.concat([what])
+        }
+        function openPalette(words) {
+            host.ask("palette")
+        }
+        function showNewMenu() {
+            host.ask("new")
+        }
+        function togglePlaces(byKeys) {
+            host.ask("names")
+        }
+        function toggleNow() {
+            host.ask("now")
+        }
+        function toggleFullScreen() {
+            host.ask("full")
+        }
+        function quitSioul() {
+            host.ask("quit")
+        }
+        function openChain(uri) {
+            host.ask("chain " + uri)
         }
     }
 
@@ -154,6 +191,12 @@ Item {
             TextField {
                 id: cardField
             }
+            TextArea {
+                id: words
+
+                y: 60
+                text: "a note"
+            }
         }
         Item {
             id: status
@@ -177,6 +220,14 @@ Item {
             cardRegion: card
             statusRegion: status
         }
+        Commands {
+            id: commands
+
+            host: host
+            sioul: mock
+            go: keys
+            android: false
+        }
     }
 
     TestCase {
@@ -185,6 +236,9 @@ Item {
 
         function init() {
             host.page = 0
+            host.asked = []
+            host.thingShown = null
+            mock.undoLine = ""
             host.shownPage = page
             tabs.current = "a"
             hiddenTabs.current = "x"
@@ -265,6 +319,58 @@ Item {
             host.shownPage = bare
             keyClick(Qt.Key_F, Qt.ControlModifier)
             verify(rowOne.activeFocus, "a page without a search")
+            compare(host.asked, ["palette"], "the palette searches everything")
+        }
+
+        // The window's own commands, each by its key; one that cannot be done now does nothing.
+        function test_the_windows_commands() {
+            keyClick(Qt.Key_K, Qt.ControlModifier)
+            keyClick(Qt.Key_N, Qt.ControlModifier)
+            keyClick(Qt.Key_F5)
+            keyClick(Qt.Key_F8)
+            keyClick(Qt.Key_Pause)
+            keyClick(Qt.Key_F9)
+            keyClick(Qt.Key_F11)
+            compare(host.asked, ["palette", "new", "refresh", "now", "too much", "names", "full"])
+            host.asked = []
+            keyClick(Qt.Key_Z, Qt.ControlModifier)
+            keyClick(Qt.Key_G, Qt.ControlModifier)
+            compare(host.asked, [], "nothing to undo, nothing open")
+            mock.undoLine = "Archived"
+            host.thingShown = { uri: "sioul:task/a" }
+            keyClick(Qt.Key_Z, Qt.ControlModifier)
+            keyClick(Qt.Key_G, Qt.ControlModifier)
+            compare(host.asked, ["undo", "chain sioul:task/a"])
+        }
+
+        // From a field being typed into too: its text is left as it was.
+        function test_the_palette_from_a_field() {
+            card.visible = true
+            cardField.text = "some words"
+            cardField.forceActiveFocus()
+            cardField.cursorPosition = 4
+            keyClick(Qt.Key_K, Qt.ControlModifier)
+            compare(host.asked, ["palette"])
+            compare(cardField.text, "some words")
+            words.forceActiveFocus()
+            words.cursorPosition = 0
+            keyClick(Qt.Key_K, Qt.ControlModifier)
+            compare(host.asked, ["palette", "palette"])
+            compare(words.text, "a note")
+        }
+
+        // No key twice, and each command with words says its key.
+        function test_the_commands_are_whole() {
+            const seen = {}
+            for (const command of commands.all) {
+                for (const key of command.keys) {
+                    verify(!seen[key], key)
+                    seen[key] = true
+                }
+                verify(command.offered === false || (command.words && command.icon), command.id)
+            }
+            compare(commands.keyOf("tab.before"), "Ctrl+key-shift+Tab")
+            compare(commands.keyOf("no such"), "")
         }
 
         function test_the_regions() {

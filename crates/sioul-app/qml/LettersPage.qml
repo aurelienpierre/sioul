@@ -168,8 +168,11 @@ Item {
         }
     }
 
-    function openSettings() {
+    // The page's ⚙, open at one of its settings (the palette, SettingDoor.qml).
+    function openSettings(open, key) {
         settingsButton.show(true)
+        if (key)
+            Qt.callLater(() => settingsButton.scrollTo(key))
     }
 
     // For the window's images: the settings panel, floating over the page.

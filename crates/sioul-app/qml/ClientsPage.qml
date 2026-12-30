@@ -42,6 +42,13 @@ Item {
     readonly property var visitsNow: (page.shown.visits || []).filter(v => !v.tomorrow)
     readonly property var visitsThen: (page.shown.visits || []).filter(v => v.tomorrow)
 
+    // The page's ⚙, open at one of its settings (the palette, SettingDoor.qml), or closed.
+    function openSettings(open, key) {
+        clientsSettings.show(open)
+        if (open && key)
+            Qt.callLater(() => clientsSettings.scrollTo(key))
+    }
+
     // On a phone, the client open takes the page; Back closes it (main.qml).
     readonly property bool canGoBack: page.openId !== ""
     readonly property string barManual: page.openId !== "" ? "client-files#a-clients-file" : ""
@@ -476,6 +483,8 @@ Item {
                     onChosen: id => page.tab = id
                 }
                 settings: SettingsButton {
+                    id: clientsSettings
+
                     sioul: page.sioul
                     theme: page.theme
                     view: "clients"

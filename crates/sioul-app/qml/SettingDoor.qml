@@ -26,6 +26,8 @@ QtObject {
     // The pages whose ⚙ holds settings of their own, as `settings::PAGES`
     // names them: the window's page number and its name there. Bitwarden's
     // are Accounts' card, at the top of Your accounts.
+    // The last eight hold what no link by key leads to (`settings::MORE_PAGES`):
+    // the palette opens them there (`go`).
     readonly property var pages: ({
         "notes": [6, "notesPage"],
         "sites": [3, "sitesPage"],
@@ -34,7 +36,15 @@ QtObject {
         "tasks": [1, "tasksPage"],
         "money": [9, "budgetsPage"],
         "texts": [14, "textsPage"],
-        "porch": [0, "porchPage"]
+        "porch": [0, "porchPage"],
+        "mail": [2, "mailPage"],
+        "contacts": [5, "contactsPage"],
+        "letters": [15, "lettersPage"],
+        "papers": [13, "papersPage"],
+        "supplies": [17, "suppliesPage"],
+        "clients": [20, "clientsPage"],
+        "bookmarks": [18, "bookmarksPage"],
+        "accounts": [11, "accountsPage"]
     })
 
     // Whether this device has the page: a device with telephony (a phone, a tablet

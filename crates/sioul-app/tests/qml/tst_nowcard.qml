@@ -142,6 +142,18 @@ Item {
         }
     }
 
+    // The window's keys (Commands.qml): F8 on the line made last, and the Pause key.
+    Commands {
+        sioul: mock
+        go: null
+        host: QtObject {
+            function toggleNow() {
+                root.lineMade.toggleNow()
+            }
+        }
+    }
+    property var lineMade: null
+
     TestCase {
         name: "NowCard"
         when: windowShown
@@ -218,6 +230,7 @@ Item {
         function made(width, phone) {
             shell.compact = phone
             const line = createTemporaryObject(lineComponent, root, { width: width, atTop: !phone })
+            root.lineMade = line
             waitForRendering(line)
             return line
         }

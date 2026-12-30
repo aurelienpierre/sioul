@@ -38,12 +38,13 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 
 | Keys | What they do |
 |---|---|
+| ++ctrl+k++ | The palette: finds anything by a few words ([below](#the-palette)) |
 | ++ctrl+1++ to ++ctrl+9++ | the first nine places, in the column's order: Porch, Health, Projects, Mail, Texts, Agenda, Tasks, Contacts, Notes (a place whose feature is turned off is left out, and those after it move up); each key shows with its place's name. The keys are those of the row of digits, whatever they write on your keyboard |
 | ++ctrl+0++ | Settings |
 | ++ctrl+page-up++, ++ctrl+page-down++ | The place above, the place below |
 | ++ctrl+tab++, ++ctrl+shift+tab++ | The page's next tab, the one before |
 | ++f6++, ++shift+f6++ | From one part of the window to the next, or back: the places, the top of the page, the page, the card, the status line; each gives the keyboard back where it was |
-| ++ctrl+f++ | The page's search; Down goes from it into the list |
+| ++ctrl+f++ | The page's search; Down goes from it into the list. On a page without a search, the palette |
 | ++ctrl+n++ | New ▾ |
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
 | ++ctrl+z++ | Undo, while it is offered |
@@ -71,6 +72,21 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++delete++ | In Mail, puts the row's message in the trash, or all the selection it is in, with **Undo**; in the trash itself it does nothing |
 | the Menu key, or ++shift+f10++ | The row's menu |
 | ++escape++ | Closes what the row opened, and the focus comes back to the row |
+
+### The palette {#the-palette}
+
+Where a keyboard is attached, ++ctrl+k++ opens one field that finds everything by a few words, from any page, and from a text being written too:
+
+- **What this page can do**: something new of its kind, its other tabs, its search, its ⚙.
+- **What the window can do**, each with its key beside it: refresh, undo what was just done, full screen, the ties of the thing open.
+- **Anything new**: a task, a message, a note, an invoice.
+- **The places**, by their names or by other words: "inbox" finds the Porch and Mail.
+- **The settings**, by their names, wherever they are: type "signature" or "colours", and Enter opens the setting in its place.
+- **Your things**, by the words of their titles: tasks, events, messages, notes, contacts, papers.
+
+Up and Down choose a line while you type, Enter does it, Escape closes the palette; the keyboard goes back where it was. Accents and capitals count for nothing. With nothing typed, what you used last comes first.
+
+The palette sends nothing and deletes nothing, and everything in it can be reached without it. What it finds is read on your device alone.
 
 ### The manual, in the window {#the-manual}
 

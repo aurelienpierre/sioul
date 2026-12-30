@@ -41,58 +41,12 @@ SioulMenu {
     // (→ opens one, ← closes it); on a phone none is made (`build`).
     cascade: !newMenu.compact
 
-    // Every type, in one order, each with its words and its icon (named `icon`,
-    // as the test of the bundled icons reads them: crates/sioul-app/tests/icons.rs),
-    // and its ways where it has several.
-    readonly property var types: [
-        { kind: "mail", words: "new-mail", icon: "mail-message-new" },
-        { kind: "task", words: "new-task", icon: "view-task" },
-        // A routine is a data object too (chores-routines §5.2): the tab « Routines », its offer open.
-        { kind: "routine", words: "new-routine", icon: "view-refresh" },
-        { kind: "event", words: "new-event", icon: "view-calendar-day" },
-        // A card typed, or a place's card made from the map (places design §4, « Chercher un lieu… »).
-        { kind: "contact", words: "new-contact", icon: "contact-new", ways: [
-            { kind: "contact-card", words: "new-contact-card", icon: "document-edit" },
-            { kind: "contact-place", words: "new-contact-place", icon: "mark-location" }
-        ] },
-        { kind: "note", words: "new-note", icon: "view-pim-notes", ways: [
-            { kind: "note-written", words: "new-note-written", icon: "document-edit" },
-            { kind: "memo", words: "new-note-memo", icon: "media-record" },
-            // A line on today's page (« La journée », bullet journal 15o).
-            { kind: "day-line", words: "new-note-day", icon: "view-calendar-day" }
-        ] },
-        { kind: "bookmark", words: "new-bookmark", icon: "bookmark-new", ways: [
-            { kind: "bookmark-web", words: "new-bookmark-web", icon: "insert-link" },
-            { kind: "bookmark-file", words: "new-bookmark-file", icon: "document-new" }
-        ] },
-        { kind: "movement", words: "new-movement", icon: "view-financial-account-add" },
-        { kind: "budget", words: "new-budget", icon: "wallet-open" },
-        { kind: "invoice", words: "new-invoice", icon: "view-financial-account-cash" },
-        { kind: "paper", words: "new-paper", icon: "document-new" },
-        { kind: "letter", words: "new-letter", icon: "mail-read", ways: [
-            { kind: "letter-write", words: "letters-add-write", icon: "document-edit" },
-            { kind: "letter-received", words: "new-letter-received", icon: "document-scan" },
-            // A PDF form to fill, its copy saved beside it (docs/pdf-forms.md): mostly sent with a letter.
-            { kind: "form", words: "new-form", icon: "document-sign" }
-        ] },
-        { kind: "supply", words: "new-supply", icon: "sioul-supplies" },
-        { kind: "time", words: "new-time", icon: "chronometer-start" },
-        // The projects' own icon (Theme.kindIcons), never the new folder's.
-        { kind: "project", words: "new-project", icon: "folder-documents" }
-    ]
-
-    // The kinds of an optional feature that is off (`sioul.features`, docs/features.md) are left
-    // out; nothing else ever is (it fails open).
-    readonly property var hiddenKinds: {
-        try {
-            const hidden = JSON.parse(newMenu.sioul.features || "{}").hidden
-            return hidden && Array.isArray(hidden.kinds) ? hidden.kinds : []
-        } catch (e) {
-            return []
-        }
+    // Every type and its ways, and those offered now (NewTypes.qml): the palette offers the same.
+    readonly property NewTypes newTypes: NewTypes {
+        features: newMenu.sioul.features || ""
     }
-    // The types offered now.
-    readonly property var offered: newMenu.types.filter(t => newMenu.hiddenKinds.indexOf(t.kind) < 0)
+    readonly property var types: newMenu.newTypes.types
+    readonly property var offered: newMenu.newTypes.offered
 
     // Every line's indent before its icon, with ways or not, so that the icons and the
     // words of the whole menu stand in one column (a report of 22 December 2026: the list
@@ -111,7 +65,7 @@ SioulMenu {
     Component.onCompleted: newMenu.build()
 
     function typeOf(kind) {
-        return newMenu.types.find(t => t.kind === kind) || null
+        return newMenu.newTypes.typeOf(kind)
     }
 
     // A menu's line, whatever its kind; null past its last.

@@ -13,9 +13,9 @@
 // badges, no counts in the title, no red; the system's dark mode is
 // followed. Everything works from the keyboard: Tab, Enter, Escape, Ctrl+1 to
 // Ctrl+9 (the first nine places, in the menu's order: PlaceOrder.qml), Ctrl+0
-// (Settings), the next tab, place or region and the page's search
-// (WindowKeys.qml), Ctrl+N (new), Ctrl+Z, F5
-// (refresh), F9 (the places' names or their icons only). Whatever links lead
+// (Settings), the next tab, place or region and the page's search, Ctrl+N
+// (new), Ctrl+Z, F5 (refresh), F9 (the places' names or their icons only),
+// all in Commands.qml, and Ctrl+K, which finds everything (CommandPalette.qml). Whatever links lead
 // to (a task, a message, a note, an event, a contact) opens where it lives.
 // On a phone, or in a window as narrow, the places are pulled over the pages
 // from the left (☰) with their names, the pages take the whole width, and
@@ -1119,6 +1119,18 @@ SioulWindow {
         // Under New where it shows; the drawer put away, at the page's top left.
         const under = (window.railShown || window.placesOpen) && places.shown !== null
         newMenu.item.popup(under ? places.shown.addButton : pages, under ? 0 : theme.gap, under ? places.shown.addButton.height : theme.gap)
+    }
+
+    // The card « Maintenant », behind the status line's door, opened or closed (F8).
+    function toggleNow() {
+        const line = titleBar.item ? (titleBar.item as TitleBar).statusLine : bottomLine.item as StatusLine
+        if (line)
+            line.toggleNow()
+    }
+
+    // The palette (CommandPalette.qml, Ctrl+K), `words` typed in it ("" none).
+    function openPalette(words) {
+        paletteHolder.now().show(words)
     }
 
     // The places' names shown beside their icons, or their icons only (the
@@ -8908,12 +8920,6 @@ SioulWindow {
         enabled: !cardHost.open && window.page === 16
         onActivated: window.closeChain()
     }
-    // The chain of ties of the thing open (Ctrl+L forwards a message in the Reader).
-    Shortcut {
-        sequence: "Ctrl+G"
-        enabled: window.thingShown !== null && (window.thingShown.uri || "") !== ""
-        onActivated: window.openChain(window.thingShown.uri)
-    }
     // The places in the column's order, and the keys that go somewhere: a place, a tab, the
     // page's search, the next region (WindowKeys.qml).
     PlaceOrder {
@@ -8933,35 +8939,27 @@ SioulWindow {
         covered: window.compact && cardHost.open
         statusRegion: titleBar.item || bottomLine.item
     }
-    Shortcut {
-        sequence: "Ctrl+N"
-        onActivated: window.showNewMenu()
+    // The window's commands and their keys, declared once (Commands.qml); the palette offers them (Ctrl+K).
+    Commands {
+        id: commands
+
+        host: window
+        sioul: sioul
+        go: windowKeys
     }
-    Shortcut {
-        sequence: "Ctrl+Z"
-        enabled: sioul.undoLine !== ""
-        onActivated: sioul.undo()
-    }
-    Shortcut {
-        sequence: "F5"
-        onActivated: sioul.syncNow()
-    }
-    // The places' names shown or their icons only; on a phone, the drawer pulled over the pages or put away.
-    Shortcut {
-        sequence: "F9"
-        onActivated: window.togglePlaces(true)
-    }
-    // A desktop's window: full screen, or back; and quitting for good, closing
-    // the window hiding it in the tray while one holds Sioul.
-    Shortcut {
-        sequence: "F11"
-        enabled: Qt.platform.os !== "android"
-        onActivated: window.toggleFullScreen()
-    }
-    Shortcut {
-        sequence: "Ctrl+Q"
-        enabled: Qt.platform.os !== "android"
-        onActivated: window.quitSioul()
+    Later {
+        id: paletteHolder
+
+        sourceComponent: Component {
+            CommandPalette {
+                sioul: sioul
+                theme: theme
+                host: window
+                commands: commands
+                order: keyOrder
+                door: settingDoor
+            }
+        }
     }
 
     // The keys' last stop too: a Back nothing took goes back here (BackFrame.qml).

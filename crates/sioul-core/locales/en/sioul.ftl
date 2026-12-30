@@ -613,7 +613,48 @@ ui-no-accounts = No account yet: add the first one in “Add an account”.
 ui-accounts-reading = Reading your accounts…
 ui-watching = Waiting for new mail.
 ui-no-budgets = No budgets yet: add one here. Sioul keeps them among its own lists, in sioul-budgets.toml.
-ui-keys = Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh
+ui-keys = Ctrl+K find anything · Ctrl+1 to Ctrl+9 places · Ctrl+N new · Ctrl+Z undo · F5 refresh
+
+## The palette (Ctrl+K): what the words typed find.
+palette-field = Type what you want to do or find
+palette-found = What was found
+palette-nothing = Nothing here has these words.
+palette-recent = Last used
+palette-page = On this page
+palette-command = In Sioul
+palette-setting = Settings
+palette-thing = Your things
+palette-search-page = Search this page
+# Other words that find a place, beside its name.
+palette-also-porch = home inbox start today
+palette-also-health = medicine meals sleep night
+palette-also-projects = files cases
+palette-also-mail = inbox messages e-mail email post
+palette-also-texts = SMS messages phone
+palette-also-agenda = calendar events appointments week day month
+palette-also-tasks = to do todo list chores routines board now
+palette-also-contacts = people addresses phone numbers household
+palette-also-papers = documents identity certificates contracts expiry
+palette-also-sites = web chats
+palette-also-bookmarks = links favourites
+palette-also-letters = post mail paper scan envelope
+palette-also-time = hours spent timer
+palette-also-budgets = money accounts expenses invoices bank
+palette-also-supplies = shopping stock inventory groceries
+palette-also-parameters = preferences options
+# The window's commands that have no button of the same name.
+command-now = What you are doing now, and what reaches you
+command-ties = Everything tied to this
+command-region-next = Next part of the window
+command-region-before = Previous part of the window
+command-names = Show or hide the places' names
+command-full-screen = Full screen, or back
+command-quit = Quit Sioul
+# The keys of a keyboard, as they are written on it.
+key-shift = Shift
+key-alt = Alt
+key-page-up = Page Up
+key-page-down = Page Down
 
 ## Budgets, itemized.
 fig-so-far = So far

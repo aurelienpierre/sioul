@@ -227,7 +227,7 @@ mod tests {
             let said = ask(Some("notifications#the-button-and-its-card"), false).unwrap();
             let shown = sheet(&place("notifications#the-button-and-its-card", super::language(language)).unwrap());
             assert!(said.starts_with(&format!("{} · {} (`notifications#the-button-and-its-card`)\n\n{}", shown.title, shown.page, shown.markdown)), "{said}");
-            assert!(said.contains("`notifications#reachable`"), "{said}");
+            assert!(said.contains("`notifications#let-everything-through`"), "{said}");
             assert_eq!(ask(Some(&shown.title), false).unwrap().contains("notifications#the-button-and-its-card"), true, "by its name");
             assert_eq!(ask(Some("no such place"), false).unwrap_err(), s.say("docs-cli-no-place", &[("asked", "no such place".into())]));
             let index = ask(None, true).unwrap();

@@ -21,6 +21,9 @@ import com.aurelienpierre.sioul
 Rectangle {
     id: bar
 
+    // The status line it holds.
+    readonly property alias statusLine: line
+
     required property var window
     required property var sioul
     required property var theme

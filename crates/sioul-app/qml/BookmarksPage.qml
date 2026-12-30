@@ -55,6 +55,13 @@ Item {
         return page.reversed ? -by : by
     })
 
+    // The page's ⚙, open at one of its settings (the palette, SettingDoor.qml), or closed.
+    function openSettings(open, key) {
+        bookmarksSettings.show(open)
+        if (open && key)
+            Qt.callLater(() => bookmarksSettings.scrollTo(key))
+    }
+
     function keepDisplay() {
         page.sioul.setViewDisplay("bookmarks", JSON.stringify({ categories: page.categories, sort: page.sortBy === "name" ? "" : page.sortBy, reverse: page.reversed }))
     }
@@ -352,6 +359,8 @@ Item {
                 ]
                 // Its categories' icons and colours (`looks.bookmark`, docs/looks.md).
                 settings: SettingsButton {
+                    id: bookmarksSettings
+
                     sioul: page.sioul
                     theme: page.theme
                     view: "bookmarks"

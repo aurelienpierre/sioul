@@ -29,6 +29,8 @@ fn main() {
         // Whom a task is assigned to: its people, and a field that adds one.
         "qml/AssigneesRow.qml",
         "qml/Compose.qml",
+        "qml/Commands.qml",
+        "qml/CommandPalette.qml",
         "qml/ComposeWindow.qml",
         "qml/BudgetsPage.qml",
         "qml/AccountsPage.qml",
@@ -285,6 +287,7 @@ fn main() {
         "qml/NoisePlayer.qml",
         "qml/WebAuthDialog.qml",
         "qml/NewMenu.qml",
+        "qml/NewTypes.qml",
         "qml/ParametersPage.qml",
         "qml/Avatar.qml",
         "qml/Face.qml",

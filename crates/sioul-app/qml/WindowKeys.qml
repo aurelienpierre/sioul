@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The window's keys that go somewhere (docs/qt-quick.md, "The keyboard's
-// focus"): Ctrl+1 to Ctrl+9 the first nine places as the column shows them
+// What the window's keys that go somewhere do (docs/qt-quick.md, "The keyboard's
+// focus"; the keys themselves are in Commands.qml): Ctrl+1 to Ctrl+9 the first nine places as the column shows them
 // (PlaceOrder.qml), Ctrl+0 Settings; Ctrl+Page Up and Ctrl+Page Down the place
 // above and below; Ctrl+Tab and Ctrl+Shift+Tab the next tab of the page and
 // the one before, around the ends; Ctrl+F the page's search; F6 and Shift+F6
@@ -97,21 +97,33 @@ Item {
         return null
     }
 
+    // The page's first row of tabs that shows, or null.
+    function tabsRow(): var {
+        const isRow = item => item.tabRepeater !== undefined && item.model.length > 1
+        return keys.find(keys.tabsInBar, isRow) || keys.find(keys.host.shownPage, isRow)
+    }
+
     // The page's tabs, after (1) or before (-1) the one shown.
     function tab(by: int) {
-        const isRow = item => item.tabRepeater !== undefined && item.model.length > 1
-        const row = keys.find(keys.tabsInBar, isRow) || keys.find(keys.host.shownPage, isRow)
+        const row = keys.tabsRow()
         if (row)
             row.step(by)
     }
 
-    // The page's search, its words chosen to be written over.
-    function search() {
+    // The page's search field, null when it has none.
+    function searchField(): var {
         const holder = keys.find(keys.host.shownPage, item => item.pageSearch !== undefined && item.pageSearch !== null && item.pageSearch.visible && item.pageSearch.enabled)
-        if (!holder)
-            return
-        holder.pageSearch.forceActiveFocus(Qt.ShortcutFocusReason)
-        holder.pageSearch.selectAll()
+        return holder ? holder.pageSearch : null
+    }
+
+    // The page's search, its words chosen to be written over; false when it has none.
+    function search(): bool {
+        const field = keys.searchField()
+        if (!field)
+            return false
+        field.forceActiveFocus(Qt.ShortcutFocusReason)
+        field.selectAll()
+        return true
     }
 
     function inside(item: var, region: var): bool {
@@ -174,74 +186,5 @@ Item {
                 return
             }
         }
-    }
-
-    Shortcut {
-        sequence: "Ctrl+1"
-        onActivated: keys.digit(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+2"
-        onActivated: keys.digit(2)
-    }
-    Shortcut {
-        sequence: "Ctrl+3"
-        onActivated: keys.digit(3)
-    }
-    Shortcut {
-        sequence: "Ctrl+4"
-        onActivated: keys.digit(4)
-    }
-    Shortcut {
-        sequence: "Ctrl+5"
-        onActivated: keys.digit(5)
-    }
-    Shortcut {
-        sequence: "Ctrl+6"
-        onActivated: keys.digit(6)
-    }
-    Shortcut {
-        sequence: "Ctrl+7"
-        onActivated: keys.digit(7)
-    }
-    Shortcut {
-        sequence: "Ctrl+8"
-        onActivated: keys.digit(8)
-    }
-    Shortcut {
-        sequence: "Ctrl+9"
-        onActivated: keys.digit(9)
-    }
-    Shortcut {
-        sequence: "Ctrl+0"
-        onActivated: keys.digit(0)
-    }
-    Shortcut {
-        sequence: "Ctrl+PgUp"
-        onActivated: keys.step(-1)
-    }
-    Shortcut {
-        sequence: "Ctrl+PgDown"
-        onActivated: keys.step(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+Tab"
-        onActivated: keys.tab(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+Tab"
-        onActivated: keys.tab(-1)
-    }
-    Shortcut {
-        sequences: [StandardKey.Find]
-        onActivated: keys.search()
-    }
-    Shortcut {
-        sequence: "F6"
-        onActivated: keys.region(1)
-    }
-    Shortcut {
-        sequence: "Shift+F6"
-        onActivated: keys.region(-1)
     }
 }
