@@ -807,6 +807,7 @@ ColumnLayout {
                             visible: !setup.wide
                             Layout.preferredWidth: setup.labelWidth
                             text: setup.heading("whose")
+                            textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
@@ -849,6 +850,7 @@ ColumnLayout {
                             visible: !setup.wide && !one.mirror
                             Layout.preferredWidth: setup.labelWidth
                             text: setup.heading("sharing")
+                            textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }
@@ -967,6 +969,7 @@ ColumnLayout {
                             visible: setup.lists && !setup.wide
                             Layout.preferredWidth: setup.labelWidth
                             text: setup.heading("plan")
+                            textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: setup.theme.muted
                         }

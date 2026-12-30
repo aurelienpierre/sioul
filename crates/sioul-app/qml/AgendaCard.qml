@@ -199,14 +199,14 @@ SafeDialog {
                         objectName: "agendaOwnerPage"
                         visible: (card.agenda.person_id || "") !== ""
                         flat: true
-                        text: card.setup.sioul.textWith("agenda-owner-page", "name", card.agenda.person || "")
+                        text: card.setup.theme.plain(card.setup.sioul.textWith("agenda-owner-page", "name", card.agenda.person || ""))
                         onClicked: card.go("sioul:person/" + encodeURIComponent(card.agenda.person_id), "")
                     }
                     Button {
                         objectName: "agendaOwnerCard"
                         visible: !!card.agenda.card
                         flat: true
-                        text: card.setup.sioul.textWith("agenda-owner-card", "name", card.agenda.card ? card.agenda.card.name : "")
+                        text: card.setup.theme.plain(card.setup.sioul.textWith("agenda-owner-card", "name", card.agenda.card ? card.agenda.card.name : ""))
                         onClicked: card.go("sioul:contact/" + encodeURIComponent(card.agenda.card.uid), card.agenda.card.key)
                     }
                 }

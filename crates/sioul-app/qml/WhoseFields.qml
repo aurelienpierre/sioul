@@ -33,7 +33,6 @@ ColumnLayout {
     signal newPersonAsked
 
     readonly property var choices: ["me"].concat(fields.people.map(p => "sioul:person/" + p.id)).concat(["new", "contact", "program"])
-    readonly property var labels: fields.choices.map((c, i) => i > 0 && i <= fields.people.length ? fields.theme.plain(fields.people[i - 1].name) : fields.sioul.text(({ me: "agenda-whose-short-yours", new: "agenda-owner-new-person", contact: "together-contact", program: "agenda-whose-short-shared" })[c]))
 
     spacing: fields.theme.labelGap
 
@@ -46,7 +45,7 @@ ColumnLayout {
 
         objectName: "agendaWhose"
         Layout.fillWidth: true
-        model: fields.labels
+        model: fields.choices.map((c, i) => i > 0 && i <= fields.people.length ? fields.theme.plain(fields.people[i - 1].name) : fields.sioul.text(({ me: "agenda-whose-short-yours", new: "agenda-owner-new-person", contact: "together-contact", program: "agenda-whose-short-shared" })[c]))
         currentIndex: Math.max(0, fields.choices.indexOf(fields.owner))
         Accessible.name: fields.sioul.text("agenda-whose")
         onActivated: index => {
