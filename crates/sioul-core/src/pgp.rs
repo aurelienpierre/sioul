@@ -86,6 +86,9 @@ pub struct Keys {
     /// revoker, whose revocation checks against its key whatever address it
     /// serves ([`Keys::usable`]; review of 19 October 2026, R3).
     pub revokers_only: Vec<Cert>,
+    /// Others' keys that came first in a message's own header: (fingerprint,
+    /// address in lower case, that message, `message_mark`).
+    pub brought: Vec<(String, String, String)>,
 }
 
 /// Where the private part of one of your keys is.
@@ -200,6 +203,12 @@ struct Served {
     /// them again. An address learned since leaves this list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     judged: Vec<String>,
+    /// For an address (lower case) the key first came for in a message's own
+    /// Autocrypt header, that message (`message_mark`): the key confirms the
+    /// author from the next one on, never of the message that brought it.
+    /// Taken off once the key comes by a way of its own (a lookup, a file).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    brought: BTreeMap<String, String>,
 }
 
 /// The format of `others/`: 2 since its keys say what they serve; 1 (none
@@ -240,28 +249,32 @@ fn judged(cert: &Cert) -> Vec<String> {
     }
 }
 
-/// The addresses someone's key `cert`, kept in `dir`, serves: those its file
-/// beside says, as they are bound to it; without that file, as it is
-/// judged (`judged`), at each reading.
-fn served_by(dir: &std::path::Path, cert: &Cert) -> Vec<String> {
-    record_of(dir, cert).map_or_else(|| judged(cert), |served| served.addresses)
-}
-
 /// `cert` cut to the user IDs of `addresses`.
 fn only_for(cert: Cert, addresses: &[String]) -> Cert {
     cert.retain_userids(|u| u.userid().email().ok().flatten().is_some_and(|e| addresses.iter().any(|a| a.trim().eq_ignore_ascii_case(e.trim()))))
 }
 
-/// Others' keys in `dir`, each cut to the addresses it serves (`served_by`);
+/// Others' keys in `dir`, each cut to the addresses it serves (those its file
+/// beside says; without that file, as it is `judged` at each reading);
 /// one that serves none is left out of every use, its signatures said as a
 /// key's Sioul does not know (kept on the disk, it comes back once learned
 /// again for an address). Those left out, whole, apart: they are still
-/// consulted as designated revokers (`Keys::revokers_only`).
-fn read_others(dir: &std::path::Path) -> (Vec<Cert>, Vec<Cert>) {
+/// consulted as designated revokers (`Keys::revokers_only`). Last, the
+/// messages that brought some of them (`Keys::brought`).
+#[allow(clippy::type_complexity)]
+fn read_others(dir: &std::path::Path) -> (Vec<Cert>, Vec<Cert>, Vec<(String, String, String)>) {
     let mut serving = Vec::new();
     let mut left_out = Vec::new();
+    let mut brought = Vec::new();
     for cert in read_certs(dir) {
-        let served = served_by(dir, &cert);
+        let served = match record_of(dir, &cert) {
+            Some(record) => {
+                let fingerprint = cert.fingerprint().to_hex();
+                brought.extend(record.brought.into_iter().map(|(address, message)| (fingerprint.clone(), address, message)));
+                record.addresses
+            }
+            None => judged(&cert),
+        };
         let cut = only_for(cert.clone(), &served);
         if cut.userids().next().is_some() {
             serving.push(cut);
@@ -269,7 +282,7 @@ fn read_others(dir: &std::path::Path) -> (Vec<Cert>, Vec<Cert>) {
             left_out.push(cert);
         }
     }
-    (serving, left_out)
+    (serving, left_out, brought)
 }
 
 /// Writes what someone's key serves beside it.
@@ -312,7 +325,7 @@ fn keep_others_for_their_addresses_at(root: &std::path::Path, mark: &std::path::
             continue;
         }
         let addresses = judged(&cert);
-        write_served(&dir, &fingerprint, &Served { format: OTHERS_FORMAT, judged: addresses.clone(), addresses })?;
+        write_served(&dir, &fingerprint, &Served { format: OTHERS_FORMAT, judged: addresses.clone(), addresses, brought: BTreeMap::new() })?;
         written += 1;
     }
     if let Some(parent) = mark.parent() {
@@ -340,8 +353,8 @@ impl Keys {
     /// this device read itself says what it is; its certificate is merged
     /// with the shared one (a renewal made on another computer).
     pub fn load_at(root: &std::path::Path) -> Keys {
-        let (others, revokers_only) = read_others(&root.join("others"));
-        let mut keys = Keys { own: read_certs(&root.join("own")), others, revokers_only, cards: securitykey::known_cards_in(&root.join("cards.toml")), ..Keys::default() };
+        let (others, revokers_only, brought) = read_others(&root.join("others"));
+        let mut keys = Keys { own: read_certs(&root.join("own")), others, revokers_only, brought, cards: securitykey::known_cards_in(&root.join("cards.toml")), ..Keys::default() };
         let stopped = securitykey::stopped_in(root);
         for (card, cert) in securitykey::shared_cards_in(&root.join(securitykey::SHARED_CARDS)) {
             let read_here = keys.cards.iter().any(|known| known.ident.eq_ignore_ascii_case(&card.ident));
@@ -516,6 +529,13 @@ impl Keys {
         self.others.iter().any(|c| same(c) && self.serves(c, address))
     }
 
+    /// Whether the key `fingerprint` came for `address` in this very message
+    /// (`message_mark`): it proves nothing of who wrote it, since the message
+    /// brought its own proof.
+    fn brought_by(&self, fingerprint: &str, address: &str, message: &str) -> bool {
+        self.brought.iter().any(|(key, whom, first)| key.eq_ignore_ascii_case(fingerprint) && whom.eq_ignore_ascii_case(address.trim()) && first == message)
+    }
+
     /// Whether `fingerprint` is one of your certificates: kept with yours,
     /// or your security keys' (`cards.toml`).
     pub fn is_yours(&self, fingerprint: &Fingerprint) -> bool {
@@ -649,7 +669,7 @@ fn store_at(root: &std::path::Path, cert: Cert) -> Result<KeySummary, String> {
 fn store_in(root: &std::path::Path, cert: Cert, own: bool) -> Result<KeySummary, String> {
     if !own {
         let learned = bound_addresses(&cert);
-        return store_others(root, cert, &learned);
+        return store_others(root, cert, &learned, "");
     }
     let dir = root.join(if own { "own" } else { "others" });
     crate::files::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -674,8 +694,10 @@ fn store_in(root: &std::path::Path, cert: Cert, own: bool) -> Result<KeySummary,
 /// what it served and these (its file beside, written first), cut to their
 /// user IDs: an address a key kept before, or an older Sioul's write, named
 /// besides is never kept nor served (review of 19 October 2026, N2), and the
-/// user IDs of an address it was learned for before stay.
-fn store_others(root: &std::path::Path, cert: Cert, learned: &[String]) -> Result<KeySummary, String> {
+/// user IDs of an address it was learned for before stay. `message`: the
+/// message whose header brought it (`message_mark`), "" for a key come by a
+/// way of its own.
+fn store_others(root: &std::path::Path, cert: Cert, learned: &[String], message: &str) -> Result<KeySummary, String> {
     let dir = root.join("others");
     crate::files::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let fingerprint = cert.fingerprint().to_hex();
@@ -684,9 +706,9 @@ fn store_others(root: &std::path::Path, cert: Cert, learned: &[String]) -> Resul
     let mut served = match &kept {
         Some(kept) => record_of(&dir, kept).unwrap_or_else(|| {
             let addresses = judged(kept);
-            Served { format: OTHERS_FORMAT, judged: addresses.clone(), addresses }
+            Served { format: OTHERS_FORMAT, judged: addresses.clone(), addresses, brought: BTreeMap::new() }
         }),
-        None => Served { format: OTHERS_FORMAT, addresses: Vec::new(), judged: Vec::new() },
+        None => Served { format: OTHERS_FORMAT, addresses: Vec::new(), judged: Vec::new(), brought: BTreeMap::new() },
     };
     served.format = OTHERS_FORMAT;
     for address in learned {
@@ -694,6 +716,12 @@ fn store_others(root: &std::path::Path, cert: Cert, learned: &[String]) -> Resul
         served.judged.retain(|judged| !judged.eq_ignore_ascii_case(address));
         if !served.addresses.iter().any(|a| a.trim().eq_ignore_ascii_case(address)) {
             served.addresses.push(address.to_string());
+            if !message.is_empty() {
+                served.brought.insert(address.to_ascii_lowercase(), message.to_string());
+            }
+        }
+        if message.is_empty() {
+            served.brought.remove(&address.to_ascii_lowercase());
         }
     }
     let merged = match kept {
@@ -1743,13 +1771,14 @@ fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
 /// several addresses has no author to confirm.
 pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
     let (opened, mut view) = open_layers(raw, keys, unlock)?;
+    let message = message_mark(raw);
     let from = mail_parser::MessageParser::default().parse_headers(raw).and_then(|headers| {
         let mut addresses = headers.from()?.iter();
         let first = addresses.next()?.address()?.trim().to_string();
         addresses.next().is_none().then_some(first)
     });
     for signature in &mut view.signatures {
-        signature.author = signature.good && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from));
+        signature.author = signature.good && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from) && !keys.brought_by(&signature.fingerprint, from, &message));
     }
     Some((opened, view))
 }
@@ -1992,17 +2021,33 @@ pub fn autocrypt_key(header: &str, from: &str) -> Option<Cert> {
 /// Keeps a key from an Autocrypt header: only public parts, only for its
 /// sender's address, never one of yours (whoever sends your own key back
 /// cannot add anything to it).
-pub fn learn_autocrypt(header: &str, from: &str) -> Option<KeySummary> {
-    learn_autocrypt_at(&pgp_dir(), header, from)
+/// `raw`: the message whose header it is, which the key does not confirm.
+pub fn learn_autocrypt(raw: &[u8], header: &str, from: &str) -> Option<KeySummary> {
+    learn_autocrypt_from(&pgp_dir(), &message_mark(raw), header, from)
 }
 
-/// [`learn_autocrypt`] into the folder `root` (`pgp/`).
+/// A message as a key remembers the one that brought it: the SHA-256 of its
+/// Message-ID, of its whole text without one.
+fn message_mark(raw: &[u8]) -> String {
+    let headers = mail_parser::MessageParser::default().parse_headers(raw);
+    let id = headers.as_ref().and_then(|h| h.message_id()).map(str::trim).filter(|id| !id.is_empty());
+    crate::invoice::kept::sha256(id.map_or(raw, str::as_bytes))
+}
+
+/// [`learn_autocrypt`] into the folder `root` (`pgp/`), from no message in particular.
+#[cfg(test)]
 fn learn_autocrypt_at(root: &std::path::Path, header: &str, from: &str) -> Option<KeySummary> {
+    learn_autocrypt_from(root, "", header, from)
+}
+
+/// [`learn_autocrypt`] into the folder `root` (`pgp/`), from the message `message` (`message_mark`).
+fn learn_autocrypt_from(root: &std::path::Path, message: &str, header: &str, from: &str) -> Option<KeySummary> {
     let cert = autocrypt_key(header, from)?.strip_secret_key_material();
     if yours_at(root, &cert.fingerprint().to_hex()) {
         return None;
     }
-    store_in(root, cert, false).ok()
+    let learned = bound_addresses(&cert);
+    store_others(root, cert, &learned, message).ok()
 }
 
 /// The Autocrypt header for your outgoing mail: your key, smallest form
@@ -2101,6 +2146,44 @@ mod tests {
         assert!(!tampered[0].good);
         let stranger = verify_detached(b"signed part", signature.as_bytes(), &Keys::default());
         assert_eq!(stranger[0].problem, "unknown key");
+    }
+
+    /// A key a message brings in its own header does not confirm that
+    /// message, however often it is read; the next one signed with it is
+    /// confirmed. Come from elsewhere since (a lookup, a file), it confirms
+    /// both; a key kept before says nothing of who brought it and does too.
+    #[test]
+    fn a_message_never_confirms_itself_by_the_key_it_brings() {
+        let root = temporary().join("pgp-brought");
+        let _ = std::fs::remove_dir_all(&root);
+        let alice = key("alice@example.org");
+        // With its signing subkey, as many programs send it.
+        let header = header_of(&alice.clone().strip_secret_key_material(), "alice@example.org");
+        let part = "Content-Type: text/plain; charset=utf-8\r\n\r\nHello.";
+        let (signature, micalg) = sign_detached(part.as_bytes(), &mut here_signer(&alice, "secret words").unwrap()).unwrap();
+        let message = |id: &str| format!("From: Alice <alice@example.org>\r\nTo: bob@example.org\r\nSubject: Hi\r\n{id}MIME-Version: 1.0\r\nContent-Type: multipart/signed; micalg={micalg}; protocol=\"application/pgp-signature\"; boundary=\"b1\"\r\n\r\n--b1\r\n{part}\r\n--b1\r\nContent-Type: application/pgp-signature\r\n\r\n{signature}\r\n--b1--\r\n").into_bytes();
+        let passphrase = |_: &Fingerprint| None;
+        let sessions = SessionKeys::new();
+        let author = |raw: &[u8]| {
+            let found = open(raw, &Keys::load_at(&root), &Unlock::new(&passphrase, &sessions)).unwrap().1.signatures;
+            assert!(found.len() == 1 && found[0].good, "{found:?}");
+            found[0].author
+        };
+        let (first, second) = (message("Message-ID: <1@example.org>\r\n"), message("Message-ID: <2@example.org>\r\n"));
+        let read = |raw: &[u8]| learn_autocrypt_from(&root, &message_mark(raw), &header, "alice@example.org").unwrap();
+        read(&first);
+        assert!(!author(&first), "the first proves nothing by itself");
+        read(&first);
+        assert!(!author(&first), "read again: no more");
+        read(&second);
+        assert!(author(&second), "the same key as before");
+        assert!(!author(&first));
+        // Without a Message-ID, by its whole text.
+        assert_ne!(message_mark(&message("")), message_mark(&message("X-A: 1\r\n")));
+        // Come by a way of its own.
+        store_from_elsewhere_at(&root, alice.clone().strip_secret_key_material(), "alice@example.org").unwrap();
+        assert!(author(&first) && author(&second));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A good signature proves its signer; it confirms the sender only when

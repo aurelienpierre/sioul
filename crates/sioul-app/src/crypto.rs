@@ -54,8 +54,7 @@ pub(crate) fn learn_autocrypt(raw: &[u8], triaged: &Triaged) {
     }
     let Some(from) = triaged.card.from_address.as_deref() else { return };
     if let Some(header) = triaged.card.headers.first("Autocrypt") {
-        let _ = raw;
-        pgp::learn_autocrypt(header, from);
+        pgp::learn_autocrypt(raw, header, from);
     }
 }
 
