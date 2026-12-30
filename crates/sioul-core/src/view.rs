@@ -1335,6 +1335,14 @@ pub struct AccountView {
     /// The name it logs in with (`Account::login`: its user name, else its
     /// address): the user name its login in a vault is found by (Bitwarden).
     pub login: Option<String>,
+    /// The servers its form of servers starts from (AccountServers.qml): the
+    /// receiving one's port and encryption, the sending one ("" and 0: not
+    /// found yet) and its own.
+    pub port: u16,
+    pub security: &'static str,
+    pub smtp_host: String,
+    pub smtp_port: u16,
+    pub smtp_security: &'static str,
     /// It signs in with a password (not Google's nor Microsoft's sign-in, and
     /// not at Microsoft's server, which takes none): its card offers to give
     /// it again whatever its status, so that nobody is ever locked out.
@@ -1440,6 +1448,11 @@ pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (Str
                 at_microsoft: a.kind == AccountKind::Imap && a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
                 host: a.host.clone(),
                 login: a.login().map(str::to_string),
+                port: a.port_or_default(),
+                security: a.security.as_str(),
+                smtp_host: a.smtp_host.clone().unwrap_or_default(),
+                smtp_port: if a.smtp_host.is_some() { a.smtp_port_or_default() } else { 0 },
+                smtp_security: a.smtp_security.as_str(),
                 // Signed in with Google or Microsoft: no password; at Microsoft, none would work.
                 password_based: a.auth.is_none() && a.kind != AccountKind::Portal && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
                 password_wanted: wanted.contains(&a.id) && a.auth.is_none() && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),

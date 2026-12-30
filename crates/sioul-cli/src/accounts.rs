@@ -79,6 +79,27 @@ pub(crate) enum AccountCommand {
     Test { id: String },
     /// Replaces the password kept in the keyring (after changing it, or a new app password).
     Password { id: String },
+    /// Corrects its servers and its login, its password typed again: both are signed in to, and the mailbox must be the one kept here, before anything changes.
+    Servers {
+        id: String,
+        /// The IMAP server.
+        #[arg(long)]
+        host: Option<String>,
+        #[arg(long)]
+        port: Option<u16>,
+        #[arg(long, value_enum)]
+        security: Option<SecurityArg>,
+        /// The login, when it is not the address.
+        #[arg(long)]
+        username: Option<String>,
+        /// The sending (SMTP) server.
+        #[arg(long)]
+        smtp_host: Option<String>,
+        #[arg(long)]
+        smtp_port: Option<u16>,
+        #[arg(long, value_enum)]
+        smtp_security: Option<SecurityArg>,
+    },
     /// Removes the account and its password. Its mail stays on disk; a
     /// Microsoft account's is deleted unless you say otherwise (asked).
     Remove {
@@ -139,6 +160,9 @@ pub(crate) fn run(s: &Session, command: AccountCommand) -> Result<(), String> {
         AccountCommand::List => list(s),
         AccountCommand::Test { id } => test(s, &id),
         AccountCommand::Password { id } => password(s, &id),
+        AccountCommand::Servers { id, host, port, security, username, smtp_host, smtp_port, smtp_security } => {
+            servers(s, &id, &Wished { host, port, security: security.map(Security::from), username, smtp_host, smtp_port, smtp_security: smtp_security.map(Security::from) })
+        }
         AccountCommand::Remove { id, keep_mail, delete_mail } => remove(s, &id, (keep_mail || delete_mail).then_some(delete_mail)),
         AccountCommand::Priority { id, priority } => {
             let priority = match priority {
@@ -421,6 +445,44 @@ fn password(s: &Session, id: &str) -> Result<(), String> {
     println!("{}", s.tr.text("account-connected", Some(&s.tr.counted(messages as usize))));
     secret::save(account, &password).map_err(|e| e.sentence(&s.tr, id))?;
     println!("{}", s.tr.text("account-password-saved", None));
+    Ok(())
+}
+
+/// What `sioul account servers` was given: anything unsaid stays as it is.
+#[derive(Default)]
+struct Wished {
+    host: Option<String>,
+    port: Option<u16>,
+    security: Option<Security>,
+    username: Option<String>,
+    smtp_host: Option<String>,
+    smtp_port: Option<u16>,
+    smtp_security: Option<Security>,
+}
+
+impl Wished {
+    /// `account`'s servers with these. Another encryption without its port takes that
+    /// encryption's usual one, never the port of the former.
+    fn on(self: &Wished, account: &Account) -> sioul_sync::servers::Servers {
+        let port = |given: Option<u16>, security: Option<Security>, now: Security, port: Option<u16>| given.or(if security.is_some_and(|s| s != now) { None } else { port });
+        let sending = self.smtp_host.clone().or_else(|| account.smtp_host.clone());
+        sioul_sync::servers::Servers {
+            host: self.host.clone().or_else(|| account.host.clone()).unwrap_or_default(),
+            port: port(self.port, self.security, account.security, account.port),
+            security: self.security.unwrap_or(account.security),
+            login: self.username.clone().or_else(|| account.username.clone()).unwrap_or_default(),
+            sending: sending.map(|host| (host, port(self.smtp_port, self.smtp_security, account.smtp_security, account.smtp_port), self.smtp_security.unwrap_or(account.smtp_security))),
+        }
+    }
+}
+
+fn servers(s: &Session, id: &str, wished: &Wished) -> Result<(), String> {
+    let account = mail_account(s, id)?;
+    let servers = wished.on(account);
+    println!("{}", server_line(s, &servers.host, servers.port.unwrap_or(if servers.security == Security::Tls { 993 } else { 143 }), servers.security));
+    let typed = prompt_password(s, account.address.as_deref().unwrap_or(id))?;
+    sioul_sync::servers::correct(&s.config_path, id, &servers, &typed, &s.tr)?;
+    println!("{}", s.say("account-servers-kept", &[("account", id.to_string())]));
     Ok(())
 }
 
@@ -832,5 +894,19 @@ mod tests {
         if !std::io::stdin().is_terminal() {
             assert_eq!(ask_no(&s, "?"), Ok(false));
         }
+    }
+
+    /// `sioul account servers`: what is not given stays; another encryption leaves the former port.
+    #[test]
+    fn servers_not_given_stay() {
+        let mut account = Account::imap("home", "me@example.org", "imap.example.org", 993, Security::Tls, Some("customer-7"));
+        let same = Wished::default().on(&account);
+        assert_eq!((same.host.as_str(), same.port, same.security, same.login.as_str(), same.sending), ("imap.example.org", Some(993), Security::Tls, "customer-7", None));
+        account.smtp_host = Some("smtp.example.org".into());
+        account.smtp_port = Some(465);
+        let wished = Wished { host: Some("mail.example.org".into()), security: Some(Security::Starttls), username: Some("me@example.org".into()), smtp_security: Some(Security::Tls), ..Wished::default() };
+        let to = wished.on(&account);
+        assert_eq!((to.host.as_str(), to.port, to.security, to.login.as_str()), ("mail.example.org", None, Security::Starttls, "me@example.org"));
+        assert_eq!(to.sending, Some(("smtp.example.org".into(), Some(465), Security::Tls)));
     }
 }

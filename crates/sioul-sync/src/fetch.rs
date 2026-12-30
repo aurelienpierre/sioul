@@ -894,6 +894,13 @@ pub fn kept(account: &Account, folder: &str) -> Kept {
     }
 }
 
+/// The UIDVALIDITY and the last UID fetched of an account's inbox, as this device's last sync
+/// left it; None when none did.
+pub(crate) fn inbox_stopped(account: &Account) -> Option<(u32, u32)> {
+    let state = SyncState::load(&state_dir().join("sync").join(format!("{}.toml", account.id)));
+    state.folders.get(INBOX).map(|f| (f.uidvalidity, f.last_uid))
+}
+
 /// Where a folder's sync stopped, forgotten: the next sync of it starts over.
 pub(crate) fn forget_folder_state(account: &Account, name: &str) -> Result<(), SyncError> {
     let state_path = state_dir().join("sync").join(format!("{}.toml", account.id));

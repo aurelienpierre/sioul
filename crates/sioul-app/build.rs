@@ -379,6 +379,7 @@ fn main() {
         "qml/VaultFill.qml",
         "qml/VaultHeld.qml",
         "qml/AccountPassword.qml",
+        "qml/AccountServers.qml",
         "qml/FolderBrowser.qml",
         "qml/FolderNeeded.qml",
         "qml/RestCover.qml",

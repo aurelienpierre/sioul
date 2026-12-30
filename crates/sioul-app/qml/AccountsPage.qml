@@ -277,6 +277,19 @@ Item {
         passwordDialog.made.ask(account)
     }
 
+    // A mail account's servers corrected (AccountServers.qml): made the first time.
+    function askServers(account) {
+        if (serversDialog.item === null)
+            serversDialog.setSource("AccountServers.qml", { sioul: page.sioul, theme: page.theme, keys: page.vaultKeys, held: vaultHeld })
+        serversDialog.made.ask(account)
+    }
+
+    Loader {
+        id: serversDialog
+
+        // What it holds, once made.
+        readonly property AccountServers made: serversDialog.item as AccountServers
+    }
     Loader {
         id: passwordDialog
 
@@ -2178,6 +2191,15 @@ Item {
                 enabled: !page.sioul.formBusy
                 text: page.sioul.text(signIn.wanted && signIn.appWords.url ? "account-app-password" : "account-password")
                 onClicked: page.askPassword(service.modelData)
+            }
+            // Its servers and its login, corrected without removing the account.
+            Button {
+                objectName: "serversButton"
+                visible: service.modelData.service === "mail"
+                flat: true
+                enabled: !page.sioul.formBusy
+                text: page.sioul.text("account-servers")
+                onClicked: page.askServers(service.modelData)
             }
             // Where the provider makes the app password, in the system's browser.
             Button {

@@ -470,6 +470,12 @@ pub mod qobject {
         #[qinvokable]
         fn set_account_password(self: Pin<&mut Sioul>, id: &QString, password: &QString, confirmed: &QString);
 
+        /// A mail account's servers corrected, its password typed again for them
+        /// (`sioul_sync::servers`), from AccountServers.qml's fields as JSON; both are signed in
+        /// to before anything changes, off the window's thread; `account_servers_done` says how it went.
+        #[qinvokable]
+        fn set_account_servers(self: Pin<&mut Sioul>, id: &QString, fields: &QString);
+
         /// Ranks an account's mail: "above", "average" or "below".
         #[qinvokable]
         fn set_priority(self: Pin<&mut Sioul>, id: &QString, priority: &QString);
@@ -4409,6 +4415,11 @@ pub mod qobject {
         #[qsignal]
         fn account_password_done(self: Pin<&mut Sioul>, id: QString, problem: QString);
 
+        /// An account's servers corrected (`set_account_servers`; `problem` empty), else why not:
+        /// nothing has changed then.
+        #[qsignal]
+        fn account_servers_done(self: Pin<&mut Sioul>, id: QString, problem: QString);
+
         /// An account's password not kept because it would go to `named`, which
         /// its dialog did not name (`sioul_sync::bound`): the dialog names it, and
         /// the next OK confirms it.
@@ -7361,6 +7372,36 @@ fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: Stri
     });
 }
 
+/// A mail account's servers corrected (`sioul_sync::servers::correct`), then its sync started again
+/// with them: the watcher of the former ones goes first. `account_servers_done` says how it went.
+fn correct_servers(qt: &QtThread, shared: &Arc<Shared>, id: String, servers: sioul_sync::servers::Servers, password: String) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("backend", move || {
+        let problem = match sioul_sync::servers::correct(&config_path(), &id, &servers, &password, tr()) {
+            Ok(account) => {
+                if let Some(control) = shared.watchers.lock().ok().and_then(|mut w| w.remove(&account.id)) {
+                    control.stop();
+                }
+                want_password(&shared, &account.id, None);
+                forget_said(&shared, &account.id);
+                if account.enabled {
+                    start_watcher(&qt, &shared, account);
+                }
+                String::new()
+            }
+            Err(e) => e,
+        };
+        let _ = qt.queue(move |mut sioul| {
+            sioul.as_mut().set_form_busy(false);
+            if problem.is_empty() {
+                sioul.as_mut().set_status(QString::from(&say("account-servers-kept", &[("account", id.clone())])));
+            }
+            sioul.as_mut().account_servers_done(QString::from(&id), QString::from(&problem));
+        });
+        show(&qt, &shared);
+    });
+}
+
 /// A sending server typed in the form that adds a mail account.
 struct Sending {
     host: String,
@@ -9276,6 +9317,34 @@ impl qobject::Sioul {
     fn set_account_password(mut self: Pin<&mut Self>, id: &QString, password: &QString, confirmed: &QString) {
         self.as_mut().set_form_busy(true);
         give_password(&self.qt_thread(), &self.shared(), id.to_string(), password.to_string(), confirmed.to_string());
+    }
+
+    fn set_account_servers(mut self: Pin<&mut Self>, id: &QString, fields: &QString) {
+        /// The form's fields, as it sends them: a port of 0 is the usual one, no sending server ("") is found again.
+        #[derive(serde::Deserialize)]
+        struct Fields {
+            host: String,
+            port: i32,
+            security: String,
+            login: String,
+            password: String,
+            smtp_host: String,
+            smtp_port: i32,
+            smtp_security: String,
+        }
+        let Ok(fields) = serde_json::from_str::<Fields>(&fields.to_string()) else { return };
+        let encryption = |named: &str| if named == "starttls" { Security::Starttls } else { Security::Tls };
+        let port = |typed: i32| u16::try_from(typed).ok().filter(|p| *p > 0);
+        let smtp_host = fields.smtp_host.trim().to_string();
+        let servers = sioul_sync::servers::Servers {
+            host: fields.host.trim().to_string(),
+            port: port(fields.port),
+            security: encryption(&fields.security),
+            login: fields.login.trim().to_string(),
+            sending: (!smtp_host.is_empty()).then(|| (smtp_host, port(fields.smtp_port), encryption(&fields.smtp_security))),
+        };
+        self.as_mut().set_form_busy(true);
+        correct_servers(&self.qt_thread(), &self.shared(), id.to_string(), servers, fields.password);
     }
 
     fn remove_account(mut self: Pin<&mut Self>, id: &QString, delete_mail: bool) {

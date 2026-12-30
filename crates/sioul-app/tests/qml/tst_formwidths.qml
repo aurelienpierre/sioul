@@ -144,6 +144,7 @@ Item {
     Component { id: needDayMade; NeedDayForm { sioul: mock; theme: testTheme } }
     Component { id: suppliesUsedMade; SuppliesUsed { sioul: mock; theme: testTheme } }
     Component { id: passwordMade; AccountPassword { sioul: mock; theme: testTheme } }
+    Component { id: serversMade; AccountServers { sioul: mock; theme: testTheme } }
     Component { id: signInMade; ExtensionSignIn { sioul: mock; theme: testTheme } }
     Component { id: lineMade; LineDialog { sioul: mock; theme: testTheme; window: localeWindow } }
     Component { id: hoursMade; OpeningHoursForm { sioul: mock; theme: testTheme } }
@@ -242,6 +243,7 @@ Item {
             { name: "done", made: doneMade, show: d => d.show({ put_away: "Le dossier de la banque", first: { text: long }, did: [long], rest: [], leave: [], starts_with: "", deadline: null }) },
             { name: "need's day", made: needDayMade, show: d => d.edit("add", { date: "2026-12-28", title: "Lundi 28 décembre", today: false }, null) },
             { name: "supplies used", made: suppliesUsedMade, show: d => d.ask("t") },
+            { name: "servers", made: serversMade, show: d => d.ask({ id: "a", address: "une.adresse.assez.longue@exemple.org", host: "imap.exemple.org", port: 993, security: "tls", login: "une.adresse.assez.longue@exemple.org", smtp_host: "envoi.exemple.org", smtp_port: 587, smtp_security: "starttls" }) },
             { name: "password", made: passwordMade, show: d => d.ask({ id: "a", address: "une.adresse.assez.longue@exemple.org", host: "imap.exemple.org", login: "une.adresse.assez.longue@exemple.org", password_wanted: true, status: long, status_error: true }) },
             { name: "sign-in", made: signInMade, show: d => d.show({ id: "e", name: "Une extension au nom long", make: "", fields: [{ kind: "text", label: "Identifiant", help: long, masked: false }, { kind: "password", label: "Mot de passe", help: "", masked: true }] }) },
             { name: "time export", made: timeExportMade, show: d => d.begin("p") },

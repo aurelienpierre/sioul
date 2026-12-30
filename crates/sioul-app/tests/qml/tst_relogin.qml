@@ -58,6 +58,12 @@ Item {
         signal phoneAccountChosen(string name, string kind)
         signal accountPasswordDone(string id, string problem)
         signal accountPasswordServer(string id, string named)
+        signal accountServersDone(string id, string problem)
+        // The servers asked for, as sent: [id, fields].
+        property var servers: []
+        function setAccountServers(id, fields) {
+            mock.servers = mock.servers.concat([[id, JSON.parse(fields)]])
+        }
         // What each OK confirmed (the servers its dialog named).
         property var confirmed: []
 
@@ -123,6 +129,7 @@ Item {
                 google: auth === "google", microsoft: auth === "microsoft", microsoft_personal: auth === "microsoft",
                 at_microsoft: host === "outlook.office365.com",
                 host: host, login: id + "@example.org",
+                port: 993, security: "tls", smtp_host: "", smtp_port: 0, smtp_security: "tls",
                 password_based: auth === "" && host !== "outlook.office365.com",
                 password_wanted: wanted && auth === "" && host !== "outlook.office365.com",
                 sign_in_refused: wanted,
@@ -183,6 +190,36 @@ Item {
                     compare(shown("passwordRefusedLine").length, wanted && !error ? 2 : 0, status)
                 }
             }
+        }
+
+        // An account's servers corrected in place (AccountServers.qml): offered to a mail account
+        // with a password alone, filled with what it has; its password typed again before it can
+        // be tried; a refusal said there, the fields kept; closed and emptied once kept.
+        function test_an_account_s_servers_are_corrected() {
+            mock.servers = []
+            show([account("home", "imap.exmaple.org", "", "sync-error-network", true, false), account("gmail", "imap.gmail.com", "google", "", false, false)])
+            compare(shown("serversButton").length, 1, "never for Google's own sign-in")
+            shown("serversButton")[0].clicked()
+            const dialog = walk(page, i => i instanceof Loader && i.item instanceof AccountServers, [])[0].item
+            tryVerify(() => dialog.opened)
+            const field = name => named(dialog.contentItem, name)[0]
+            compare([field("serverHost").text, field("serverPort").text, field("serverLogin").text, field("sendingHost").text], ["imap.exmaple.org", "993", "home@example.org", ""])
+            verify(!field("sendingPort").visible, "no sending server: nothing of it asked")
+            field("serverHost").text = "imap.example.org"
+            field("serverPort").text = "143"
+            field("serverSecurity").currentIndex = 1
+            dialog.keep()
+            compare(mock.servers.length, 0, "not without its password")
+            field("sendingHost").text = "smtp.example.org"
+            verify(field("sendingPort").visible)
+            field("serversPassword").text = "stand-in"
+            dialog.keep()
+            compare(mock.servers, [["home", { host: "imap.example.org", port: 143, security: "starttls", login: "home@example.org", password: "stand-in", smtp_host: "smtp.example.org", smtp_port: 0, smtp_security: "tls" }]])
+            mock.accountServersDone("home", "another mailbox")
+            compare([dialog.opened, field("serversProblem").text, field("serverHost").text], [true, "another mailbox", "imap.example.org"])
+            mock.accountServersDone("home", "")
+            tryVerify(() => !dialog.visible)
+            compare(field("serversPassword").text, "", "nothing left of the password")
         }
 
         // An account's address, its server and its status select and copy (CopyText.qml,

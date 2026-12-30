@@ -182,6 +182,12 @@ If Sioul says that a certificate is for another name while you add an address, t
 
 Sioul finds the sending server at your first message: your domain's own settings or Thunderbird's list by your domain first, then the server your mail comes from, the one your password goes to already, then what the host's entry and your domain's records name, at the same host only, and last `smtp.` followed by your domain, when it shows a certificate made for that name. An account added before this, whose sending server was kept as `smtp.` followed by your domain and is refused for its certificate: at the next message, Sioul tries the server your mail comes from for sending. If it accepts your password, Sioul keeps it, says so once on the status line, naming both servers, and sends through it; if not, nothing changes and the refusal is said. Your other devices then send through it too. Not yet tried with a real mailbox at a host.
 
+### Correct an account's servers {#correct-servers}
+
+A server's name was mistyped, or your provider renamed its servers: no need to remove the account. In **Accounts**, choose **Servers…** on its card, correct the names, the ports or the login, type your password again, then choose **Try and keep**.
+
+Sioul signs in to both servers first. If one refuses, nothing changes. If the mailbox there is not the one Sioul already keeps for this account, nothing changes either: add it as a new account, and the mail kept here stays.
+
 ### Gmail and Google Workspace
 
 Google refuses your account's password in other mail programs. Sioul knows Google's mail by its address (gmail.com, googlemail.com) or by the servers that receive your domain's mail (Google Workspace), and offers two ways instead of a password:

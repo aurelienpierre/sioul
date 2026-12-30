@@ -58,7 +58,7 @@ pub struct Removal {
 
 /// The files of a folder (`new/` and `cur/` under `root`) named by their
 /// server's numbering, with that numbering.
-fn numbered(root: &Path) -> Vec<(PathBuf, ImapOrigin)> {
+pub(crate) fn numbered(root: &Path) -> Vec<(PathBuf, ImapOrigin)> {
     let mut out: Vec<(PathBuf, ImapOrigin)> = ["new", "cur"]
         .iter()
         .filter_map(|sub| crate::files::read_dir(root.join(sub)).ok())

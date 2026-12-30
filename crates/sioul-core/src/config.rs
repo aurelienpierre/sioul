@@ -3808,6 +3808,40 @@ pub fn set_sign_in(path: &Path, account: &Account) -> Result<(), String> {
     })
 }
 
+/// An account's servers and user name as `account` has them, written at once
+/// (`sioul_sync::servers::correct`): its receiving server; its sending
+/// server, or none (found again at the first message sent). Nothing else of
+/// it changes.
+pub fn set_servers(path: &Path, account: &Account) -> Result<(), String> {
+    let host = account.host.as_deref().ok_or_else(|| format!("{}: no server", account.id))?;
+    // Read, changed and written under the file's lock, which the sharing takes too.
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        let id = account.id.as_str();
+        let table = doc
+            .get_mut("account")
+            .and_then(Item::as_array_of_tables_mut)
+            .and_then(|accounts| accounts.iter_mut().find(|t| t.get("id").and_then(Item::as_str) == Some(id)))
+            .ok_or_else(|| format!("{}: no account {id}", path.display()))?;
+        table["host"] = value(host);
+        table["port"] = value(i64::from(account.port_or_default()));
+        table["security"] = value(account.security.as_str());
+        match &account.username {
+            Some(username) => table["username"] = value(username.as_str()),
+            None => drop(table.remove("username")),
+        }
+        match &account.smtp_host {
+            Some(host) => {
+                table["smtp_host"] = value(host.as_str());
+                table["smtp_port"] = value(i64::from(account.smtp_port_or_default()));
+                table["smtp_security"] = value(account.smtp_security.as_str());
+            }
+            None => ["smtp_host", "smtp_port", "smtp_security"].iter().for_each(|key| drop(table.remove(key))),
+        }
+        write_document(path, &doc)
+    })
+}
+
 /// Records an account's sending server (found from its address when first needed).
 pub fn set_smtp(path: &Path, id: &str, host: &str, port: u16, security: Security) -> Result<(), String> {
     set_account_item(path, id, "smtp_host", value(host))?;
