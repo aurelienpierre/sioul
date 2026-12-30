@@ -64,6 +64,7 @@ Item {
                 "settings-tab-invoices": "Invoices",
                 "settings-tab-extensions": "Extensions",
                 "settings-tab-ai": "AI agents",
+                "settings-tab-issues": "Problems",
                 "settings-tab-features": "Features",
                 "settings-about-look": "Language, colours, the places' names, passwords as you type, how long text reads.",
                 "settings-about-hours": "Time zone, working hours, hours for your admin, meals and the night, time off.",
@@ -78,6 +79,7 @@ Item {
                 "settings-about-invoices": "Who issues your invoices, their numbers, VAT, bank and legal lines.",
                 "settings-about-extensions": "Programs apart from Sioul that bring an agenda from a service it does not speak, such as a school's timetable.",
                 "settings-about-ai": "What AI agents may use: what is in no project, texts, the spam filter.",
+                "settings-about-issues": "What does not work and needs fixing, on this device and on your others.",
                 "settings-about-features": "The parts of Sioul you use: each one shown, or hidden and quiet with its data kept."
             },
             "fr": {
@@ -95,6 +97,7 @@ Item {
                 "settings-tab-invoices": "Factures",
                 "settings-tab-extensions": "Extensions",
                 "settings-tab-ai": "Agents d’IA",
+                "settings-tab-issues": "Problèmes",
                 "settings-tab-features": "Fonctionnalités",
                 "settings-about-look": "Langue, couleurs, nom des lieux, mots de passe pendant la saisie, lecture des longs textes.",
                 "settings-about-hours": "Fuseau horaire, heures de travail, heures pour vos démarches, repas et nuit, congés.",
@@ -109,6 +112,7 @@ Item {
                 "settings-about-invoices": "Qui émet vos factures, leurs numéros, la TVA, la banque et les mentions légales.",
                 "settings-about-extensions": "Des programmes à part de Sioul qui apportent un agenda d’un service qu’il ne parle pas lui-même, comme l’emploi du temps d’une école.",
                 "settings-about-ai": "Ce que les agents d’IA peuvent utiliser : ce qui n’est dans aucun projet, les SMS, le filtre à indésirables.",
+                "settings-about-issues": "Ce qui ne marche pas et demande d’être réparé, sur cet appareil et sur vos autres.",
                 "settings-about-features": "Les parties de Sioul que vous utilisez : chacune affichée, ou cachée et silencieuse, ses données gardées."
             }
         })
