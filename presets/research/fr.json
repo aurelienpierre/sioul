@@ -302,7 +302,7 @@
   },
   {
     "name": "Parcoursup",
-    "url": "https://dossierappel.parcoursup.fr/Candidat/authentification",
+    "url": "https://www.parcoursup.fr/",
     "category": "admin",
     "country": "FR",
     "region": "",
@@ -313,7 +313,7 @@
       "en": "Higher-education applications",
       "fr": "Candidatures dans le supérieur"
     },
-    "checked": "200, 'Bienvenue sur Parcoursup' with 'Créer ou accéder à mon dossier'; the form behind it is session-bound"
+    "checked": "200 on 30 December 2026; the sign-in page it had, dossierappel.parcoursup.fr/Candidat/authentification, answers 404 between two sessions"
   },
   {
     "name": "ÉduConnect",

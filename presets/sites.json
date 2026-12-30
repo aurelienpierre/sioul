@@ -1900,7 +1900,7 @@
     },
     {
      "name": "Parcoursup",
-     "url": "https://dossierappel.parcoursup.fr/Candidat/authentification",
+     "url": "https://www.parcoursup.fr/",
      "type": "mailbox",
      "tags": [
       "admin",
