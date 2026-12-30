@@ -1309,7 +1309,7 @@ msgstr "Occupé"
 
 #. paragraph
 #: docs/guide/notifications.md:395
-msgid "An event's card and form, and a task's panel, have a switch **Busy** (« Indisponible »; on a task, **Busy while I work on it**). While it lasts:"
+msgid "An event's card and form, and a task's panel, have a switch **Busy** (on a task, **Busy while I work on it**). While it lasts:"
 msgstr "La fiche et le formulaire d’un événement, et le panneau d’une tâche, ont un interrupteur **Occupé** (sur une tâche, **Occupé pendant que j’y travaille**). Tant qu’il dure :"
 
 #. item
