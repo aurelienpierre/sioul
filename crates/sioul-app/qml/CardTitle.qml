@@ -29,12 +29,19 @@ CopyText {
 
     signal writeAsked
 
+    // Rich on purpose with a grey line only: the title escaped.
+    function written() {
+        return title.extra === "" ? title.words : title.theme.escaped(title.words) + "&nbsp;&nbsp;<span style=\"color:" + title.theme.muted + "\"><small>" + title.theme.escaped(title.extra).replace(/ /g, "&nbsp;") + "</small></span>"
+    }
+
     objectName: "cardTitle"
     // The plain title is what Copy takes, never the grey line.
     value: title.words
-    // Rich on purpose with a grey line only: the title escaped.
-    text: title.extra === "" ? title.words : title.theme.escaped(title.words) + "&nbsp;&nbsp;<span style=\"color:" + title.theme.muted + "\"><small>" + title.theme.escaped(title.extra).replace(/ /g, "&nbsp;") + "</small></span>"
+    text: title.written()
     textFormat: title.extra === "" ? TextEdit.PlainText : TextEdit.RichText
+    // Going from rich to plain, Qt puts the HTML it made of the title in its place ("<!DOCTYPE
+    // HTML…"): the words are given again once the format has changed.
+    onTextFormatChanged: title.text = Qt.binding(title.written)
     font.pixelSize: 19
     font.weight: Font.DemiBold
     font.strikeout: title.struck
