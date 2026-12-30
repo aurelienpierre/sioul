@@ -222,6 +222,61 @@ Item {
         page.reload()
     }
 
+    // « Lire une boîte »: the scan (CodeScan.qml), the camera on a phone. What it read is asked of
+    // the forms' thread (`supplyAct("code-read")` with `health`: looked for among the medicines'
+    // supplies alone). The supply that has the code: its card, which offers « Ajouter cette
+    // boîte ». A medicine's code no supply has: « Cette boîte est : », asked once, then the
+    // supply tied or made (`supplyAct("box-new")`) and its card. Any other code: one line said.
+    // Nothing is added to a stock here: the card's own press does.
+    property var boxAsked: ({})
+    property int boxes: 0
+    function readBox() {
+        boxScan.now().begin()
+    }
+    function boxAct(act, args, more) {
+        page.boxes += 1
+        const token = "health-box " + Date.now() + " " + page.boxes
+        const asked = Object.assign({}, page.boxAsked)
+        asked[token] = Object.assign({ act: act }, more || {})
+        page.boxAsked = asked
+        page.sioul.supplyAct(token, act, JSON.stringify(args))
+    }
+    function boxRead(codes) {
+        page.boxAct("code-read", { id: "", codes: codes, health: true }, { codes: codes })
+    }
+    function boxHeard(token, text) {
+        if (!Object.prototype.hasOwnProperty.call(page.boxAsked, token))
+            return
+        const was = page.boxAsked[token]
+        const asked = Object.assign({}, page.boxAsked)
+        delete asked[token]
+        page.boxAsked = asked
+        const answer = JSON.parse(text || "{}")
+        if ((answer.problem || "") !== "") {
+            page.said(answer.problem)
+            return
+        }
+        const read = answer.read || was.read || null
+        // The supply tied or made for it: its card, with what the box said.
+        if (was.act === "box-new") {
+            if ((answer.id || "") !== "")
+                page.window.openCard({ kind: "supply", itemId: answer.id, title: answer.title || "", code: { read: read, lookUp: false } })
+            return
+        }
+        if (read === null || read.nothing)
+            page.said(page.sioul.text("supplies-code-none"))
+        else if (read.product)
+            page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: false } })
+        else if (Array.isArray(read.which))
+            boxWhich.now().ask(was.codes, read)
+        else
+            page.said(page.sioul.text("health-read-box-other"))
+    }
+    // « Cette boîte est : » answered: one of Health's medicines (its id), or another, named.
+    function boxIs(codes, read, medicine, name) {
+        page.boxAct("box-new", { id: "", codes: codes, medicine: medicine, name: name }, { read: read })
+    }
+
     // The week of the day asked for, made again off the window's thread (`healthView`).
     function reload() {
         page.sioul.showHealthWeek(page.wanted)
@@ -273,7 +328,7 @@ Item {
     // record of sleep is open over the window, nor while a prescription's « fetched » waits for
     // its answer; made again at the day it showed (today's follows today) and its place in the
     // day's list, held in the keeper's memory (never written).
-    readonly property bool keepMade: page.professionalOpen || page.sleepOpen || Object.keys(page.fetchedPending).length > 0
+    readonly property bool keepMade: page.professionalOpen || page.sleepOpen || Object.keys(page.fetchedPending).length > 0 || Object.keys(page.boxAsked).length > 0
     function keptState() {
         return { day: page.followsToday ? "" : page.wanted, list: dayScroll.place() }
     }
@@ -349,6 +404,7 @@ Item {
         }
         function onThingWritten(token, answer) {
             page.fetchedHeard(token, answer)
+            page.boxHeard(token, answer)
         }
 
         // A dose marked, a medicine, a day or a watch's reading changed on another device: shown at once.
@@ -575,6 +631,8 @@ Item {
         onOpenPaper: file => page.window.openFile(page.theme.fileUrl(file))
         onFetched: id => page.fetched(id)
         onShowProfessional: id => page.showProfessional(id)
+        onOpenSupply: id => page.window.openCard({ kind: "supply", itemId: id })
+        onReadBox: page.readBox()
     }
 
     // The day's list: its whole-day events and errands, then its meals, naps,
@@ -1099,6 +1157,137 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onSaved: page.reload()
+            }
+        }
+    }
+
+    // « Lire une boîte »: the scan's card, then « Cette boîte est : » for a code no supply has.
+    Later {
+        id: boxScan
+
+        sourceComponent: Component {
+            CodeScan {
+                sioul: page.sioul
+                theme: page.theme
+                onRead: codes => page.boxRead(codes)
+            }
+        }
+    }
+    Later {
+        id: boxWhich
+
+        sourceComponent: Component {
+            SafeDialog {
+                id: which
+
+                // The codes read and what they said (its `which`: Health's medicines, [{id, name}]).
+                property var codes: []
+                property var read: null
+
+                // The medicine chosen (its id), or another one, named by hand.
+                property string picked: ""
+                property bool other: false
+
+                function ask(codes, read) {
+                    which.codes = codes
+                    which.read = read
+                    which.picked = ""
+                    which.other = false
+                    otherName.text = ""
+                    which.open()
+                }
+                function chosen() {
+                    if (which.other ? otherName.text.trim() === "" : which.picked === "")
+                        return
+                    which.close()
+                    page.boxIs(which.codes, which.read, which.other ? "" : which.picked, which.other ? otherName.text.trim() : "")
+                }
+
+                objectName: "healthBoxWhich"
+                parent: Overlay.overlay
+                anchors.centerIn: parent
+                modal: true
+                width: Math.min(460, (parent ? which.roomWidth : 460) - 2 * page.theme.gap)
+                title: page.sioul.text("supplies-box-which")
+
+                header: DialogHead {
+                    sioul: page.sioul
+                    theme: page.theme
+                    title: which.title
+                    closes: false
+                }
+
+                contentItem: ScrollView {
+                    id: whichScroll
+
+                    implicitHeight: Math.min(whichColumn.implicitHeight, (which.parent ? which.roomHeight : 700) - 160)
+                    contentWidth: availableWidth
+                    clip: true
+
+                    ColumnLayout {
+                        id: whichColumn
+
+                        width: whichScroll.availableWidth
+                        spacing: 2
+
+                        // What the box said: its expiry, its lot.
+                        Label {
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 6
+                            text: which.read ? which.read.line || "" : ""
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        Repeater {
+                            model: which.read ? which.read.which || [] : []
+
+                            delegate: RadioButton {
+                                required property var modelData
+
+                                objectName: "healthBoxIs:" + modelData.id
+                                Layout.fillWidth: true
+                                text: page.theme.plain(modelData.name)
+                                checked: !which.other && which.picked === modelData.id
+                                onClicked: {
+                                    which.other = false
+                                    which.picked = modelData.id
+                                }
+                            }
+                        }
+                        // Another medicine: its name, typed.
+                        RadioButton {
+                            objectName: "healthBoxOther"
+                            Layout.fillWidth: true
+                            text: page.sioul.text("supplies-box-other")
+                            checked: which.other
+                            onClicked: {
+                                which.other = true
+                                otherName.forceActiveFocus()
+                            }
+                        }
+                        TextField {
+                            id: otherName
+
+                            objectName: "healthBoxOtherName"
+                            visible: which.other
+                            Layout.fillWidth: true
+                            placeholderText: page.sioul.text("supplies-box-other-name")
+                            Accessible.name: page.sioul.text("supplies-box-other-name")
+                            onAccepted: which.chosen()
+                        }
+                    }
+                }
+
+                footer: DialogFoot {
+                    sioul: page.sioul
+                    theme: page.theme
+                    mainText: page.sioul.text("ui-ok")
+                    mainEnabled: which.other ? otherName.text.trim() !== "" : which.picked !== ""
+                    onAccepted: which.chosen()
+                    onRejected: which.close()
+                }
             }
         }
     }

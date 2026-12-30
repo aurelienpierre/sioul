@@ -5,8 +5,11 @@
 // "Tonight"): today's list holds the night going on, kept under the evening
 // before, and this evening's own; each row's changes are sent under its own
 // day, never the day shown: its "15 min later", its menu (the alarm's switch)
-// and its form. On a stand-in for Sioul that keeps what it is asked. Made-up
-// days far ahead. Run by tools/qml-test.sh.
+// and its form. The medicines' column: a medicine's stock in its line, a
+// press opening its supply's card; a take tied to a meal in words; « Lire une
+// boîte » opening the scan, the box's card, or « Cette boîte est : ». On a
+// stand-in for Sioul that keeps what it is asked. Made-up days far ahead and
+// invented medicines. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -57,6 +60,12 @@ Item {
             return ""
         }
         function dayReviewLine(date) { return "null" }
+        function textCounted(key, n) { return key + " " + n }
+        // A box read (`supplyAct("code-read")`), a supply tied or made (`"box-new"`): kept, answered by the test.
+        property var acts: []
+        function supplyAct(token, act, json) {
+            mock.acts = mock.acts.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
         function changeNeed(edit) {
             mock.calls.push(JSON.parse(edit))
             return ""
@@ -211,6 +220,111 @@ Item {
             mock.features = ""
             verify(page.medicinesShown, "on again")
             tryVerify(() => root.found(page, c => c.objectName === "healthMissed" && c.active).length === 1, 3000, "on again: asked")
+        }
+
+        // The page with two medicines: one followed by a supply, its takes tied to meals; one plain.
+        function makeMedicines(width) {
+            const page = makePage()
+            page.width = width
+            const view = JSON.parse(mock.healthView)
+            view.medicines = [
+                { id: "thyro", name: "Thyrolan", precise: "", amount: "1 tablet", paused: false, quiet: false, when: "30 min before breakfast  ·  with dinner", ends: "", stock: { supply: "thyrolan-75", words: "42 tablets, 42 doses, until 14 February" } },
+                { id: "ferro", name: "Ferrolin", precise: "", amount: "", paused: false, quiet: false, when: "08:00", ends: "" }
+            ]
+            mock.healthView = JSON.stringify(view)
+            page.takeView()
+            tryVerify(() => root.found(page, c => c.objectName === "medicineStock").length === 2, 3000, "the medicines listed")
+            return page
+        }
+
+        // A medicine followed by a supply says its stock in its line, in the supply's words; a
+        // press on those words opens the supply's card. A take tied to a meal is said in words.
+        // A medicine with no supply has no such line. On a phone and in a wide window's column,
+        // nothing past the page's edge.
+        function test_a_medicine_s_line_says_its_stock_and_opens_its_card() {
+            for (const width of [412, 1500]) {
+                shell.opened = []
+                const page = makeMedicines(width)
+                compare(root.found(page, c => (c.objectName === "health-medicines-side" || c.objectName === "health-medicines-below") && c.active).map(c => c.objectName).join(" "), width > 1400 ? "health-medicines-side" : "health-medicines-below")
+                const stocks = root.found(page, c => c.objectName === "medicineStock" && c.visible)
+                compare(stocks.map(c => c.text).join(" | "), "42 tablets, 42 doses, until 14 February", "the one that has a supply, at " + width)
+                compare(root.found(page, c => c.visible && c.text === "30 min before breakfast  ·  with dinner").length, 1, "its takes with their meals, in words")
+                verify(stocks[0].mapToItem(page, stocks[0].width, 0).x <= width + 0.5, "within the page at " + width)
+                stocks[0].activated()
+                compare(JSON.stringify(shell.opened), JSON.stringify([{ kind: "supply", itemId: "thyrolan-75" }]))
+                page.destroy()
+            }
+        }
+
+        // « Lire une boîte », beside « Ajouter un médicament »: the scan. A box of a supply Sioul
+        // has: its card opens with what the box said, nothing added by itself. A medicine's code
+        // no supply has: « Cette boîte est : », once; a medicine chosen, or another named, the
+        // supply is tied or made and its card opens. Any other code: one line. The page is kept
+        // while an answer is awaited.
+        function test_read_a_box_opens_the_scan() {
+            for (const width of [412, 1500]) {
+                mock.acts = []
+                mock.status = ""
+                shell.opened = []
+                const page = makeMedicines(width)
+                const button = root.found(page, c => c.objectName === "medicinesReadBox" && c.visible)
+                compare(button.length, 1)
+                compare(button[0].text, "health-read-box")
+                verify(button[0].mapToItem(page, button[0].width, 0).x <= width + 0.5, "within the page at " + width)
+                button[0].clicked()
+                const scan = root.found(page, c => c.chosenCode !== undefined && c.codes !== undefined)[0]
+                verify(scan !== undefined && scan.opened, "the scan's card open")
+                const code = { text: "0103400930000120", raw: "", symbology: "]d2", format: "DataMatrix", gs1: true }
+                const reading = { kind: "gs1", gtin: "3400930000120", expiry: "2028-06-30", best_before: false, batch: "CD34", serial: "99887766554433", count: null, kilograms: null, link: "", text: "" }
+                scan.read([code], false)
+                scan.close()
+                compare([mock.acts[0].act, mock.acts[0].args.id, mock.acts[0].args.health, mock.acts[0].args.codes[0].format], ["code-read", "", true, "DataMatrix"])
+                verify(page.keepMade, "an answer awaited keeps the page")
+                // A supply has this code: its card, with what the box said.
+                mock.thingWritten(mock.acts[0].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { reading: reading, line: "use by 30 June 2028", product: { id: "thyrolan-75", title: "Thyrolan 75" }, count: "", can_look_up: false, nothing: false } }))
+                verify(!page.keepMade)
+                compare([shell.opened.length, shell.opened[0].kind, shell.opened[0].itemId, shell.opened[0].code.read.reading.serial, shell.opened[0].code.lookUp], [1, "supply", "thyrolan-75", "99887766554433", false])
+                compare(mock.acts.length, 1, "nothing added, nothing made")
+                // No supply has it: asked once which medicine it is.
+                page.boxRead([code])
+                const unknown = { reading: reading, line: "use by 30 June 2028", product: null, count: "", can_look_up: false, nothing: false, which: [{ id: "thyro", name: "Thyrolan" }, { id: "ferro", name: "Ferrolin" }] }
+                mock.thingWritten(mock.acts[1].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: unknown }))
+                const which = root.found(page, c => c.objectName === "healthBoxWhich")[0]
+                tryVerify(() => which.opened, 2000, "« Cette boîte est : »")
+                compare(which.title, "supplies-box-which")
+                const choices = root.found(which.contentItem, c => String(c.objectName).indexOf("healthBoxIs:") === 0)
+                compare(choices.map(c => c.text).join(" "), "Thyrolan Ferrolin")
+                const ok = root.found(which.footer, c => c.objectName === "dialogMain")[0]
+                verify(!ok.enabled, "nothing chosen yet")
+                choices[1].clicked()
+                verify(ok.enabled)
+                ok.clicked()
+                verify(!which.opened)
+                compare([mock.acts[2].act, mock.acts[2].args.medicine, mock.acts[2].args.name, mock.acts[2].args.codes[0].format], ["box-new", "ferro", "", "DataMatrix"])
+                mock.thingWritten(mock.acts[2].token, JSON.stringify({ kind: "supply", act: "box-new", id: "ferrolin-80", title: "Ferrolin", problem: "" }))
+                compare([shell.opened.length, shell.opened[1].itemId, shell.opened[1].title, shell.opened[1].code.read.reading.batch], [2, "ferrolin-80", "Ferrolin", "CD34"])
+                // Another medicine, named by hand.
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[3].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: unknown }))
+                tryVerify(() => which.opened, 2000)
+                verify(!ok.enabled, "asked anew: nothing chosen")
+                root.found(which.contentItem, c => c.objectName === "healthBoxOther")[0].clicked()
+                verify(!ok.enabled, "another medicine needs its name")
+                root.found(which.contentItem, c => c.objectName === "healthBoxOtherName")[0].text = " Zincoral "
+                ok.clicked()
+                compare([mock.acts[4].act, mock.acts[4].args.medicine, mock.acts[4].args.name], ["box-new", "", "Zincoral"])
+                mock.thingWritten(mock.acts[4].token, JSON.stringify({ kind: "supply", act: "box-new", id: "", problem: "supplies-refused" }))
+                compare([mock.status, shell.opened.length], ["supplies-refused", 2], "refused: said, no card")
+                // A code that is no medicine's; an image with nothing in it.
+                mock.status = ""
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[5].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { reading: Object.assign({}, reading, { gtin: "4006381333931" }), line: "EAN", product: null, count: "", can_look_up: true, nothing: false } }))
+                compare(mock.status, "health-read-box-other")
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[6].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { nothing: true } }))
+                compare([mock.status, shell.opened.length, mock.acts.length], ["supplies-code-none", 2, 7])
+                page.destroy()
+            }
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.
