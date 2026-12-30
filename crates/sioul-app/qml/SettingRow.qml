@@ -1423,12 +1423,9 @@ ColumnLayout {
                                         Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
                                         onEditingFinished: if (to.text !== range.modelData.end) week.setRange(range.modelData.at, from.text, to.text)
                                     }
-                                    ToolButton {
+                                    RemoveButton {
                                         visible: weekday.ranges.length > 1
-                                        text: "×"
-                                        Accessible.name: field.sioul.text("hours-range-remove")
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: field.sioul.text("hours-range-remove")
+                                        what: field.sioul.text("hours-range-remove")
                                         onClicked: week.removeRange(range.modelData.at)
                                     }
                                 }
@@ -1495,11 +1492,10 @@ ColumnLayout {
                             font.pixelSize: 12
                             color: field.theme.muted
                         }
-                        ToolButton {
+                        RemoveButton {
                             visible: !named.asking
                             enabled: !named.modelData.locked
-                            text: "×"
-                            Accessible.name: field.sioul.text("ui-delete")
+                            what: field.sioul.text("ui-delete")
                             onClicked: {
                                 if (field.setting.kind === "kinds")
                                     field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.value)
@@ -1585,9 +1581,8 @@ ColumnLayout {
                             wrapMode: Text.Wrap
                             color: field.theme.text
                         }
-                        ToolButton {
-                            text: "×"
-                            Accessible.name: field.sioul.text("ui-delete")
+                        RemoveButton {
+                            what: field.sioul.text("ui-delete")
                             onClicked: field.save(field.setting.key, field.value.filter((w, i) => i !== off.index), field.value)
                         }
                     }
@@ -1700,11 +1695,10 @@ ColumnLayout {
                                     elide: Text.ElideMiddle
                                     color: field.theme.text
                                 }
-                                ToolButton {
+                                RemoveButton {
                                     implicitHeight: 28
                                     implicitWidth: 28
-                                    text: "×"
-                                    Accessible.name: field.sioul.text("ui-delete") + " " + entry.modelData
+                                    what: field.sioul.text("ui-delete") + " " + entry.modelData
                                     onClicked: field.save(field.setting.key, field.value.filter(e => e !== entry.modelData), field.value)
                                 }
                             }

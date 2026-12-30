@@ -222,13 +222,9 @@ ScrollView {
                             }
                         }
                     }
-                    ToolButton {
+                    RemoveButton {
                         visible: conditionsModel.count > 1
-                        text: "×"
-                        Accessible.name: column.sioul.text("search-remove")
-                        ToolTip.visible: hovered
-                        ToolTip.text: column.sioul.text("search-remove")
-                        ToolTip.delay: 600
+                        what: column.sioul.text("search-remove")
                         onClicked: column.remove(row.index)
                     }
                 }

@@ -220,10 +220,8 @@ Item {
                 // close it, and it has changed nothing until a day closes it.
                 closePolicy: field.sheet ? Popup.CloseOnEscape | Popup.CloseOnPressOutside : Popup.CloseOnPressOutsideParent
 
-                background: Rectangle {
-                    color: field.theme.surface
-                    border.color: field.theme.line
-                    radius: field.theme.radius
+                background: PopupGround {
+                    theme: field.theme
                 }
 
                 // The month is made when the picker opens: a month is 42 days worked out in local time.

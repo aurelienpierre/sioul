@@ -149,12 +149,10 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
 
-        ToolButton {
-            icon.name: "go-previous"
-            icon.color: tab.theme.text
-            text: tab.sioul.text("settings-tab-words")
-            display: AbstractButton.TextBesideIcon
-            Accessible.name: tab.sioul.text("ui-back")
+        BackButton {
+            sioul: tab.sioul
+            theme: tab.theme
+            words: tab.sioul.text("settings-tab-words")
             onClicked: {
                 tab.open = ""
                 tab.toTop()

@@ -451,7 +451,7 @@ SafeDialog {
                     text: editor.sioul.text("letter-editor-more")
                     onClicked: moreMenu.open()
 
-                    Menu {
+                    SioulMenu {
                         id: moreMenu
 
                         y: moreButton.height

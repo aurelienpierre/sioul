@@ -126,13 +126,11 @@ ScrollView {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            BackButton {
                 objectName: "externalBack"
-                flat: true
-                text: card.compact ? "" : card.sioul.text("ui-back")
-                icon.name: "go-previous"
-                icon.color: card.theme.text
-                Accessible.name: card.sioul.text("ui-back")
+                sioul: card.sioul
+                theme: card.theme
+                compact: card.compact
                 onClicked: card.back()
             }
             CopyText {

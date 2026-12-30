@@ -92,10 +92,8 @@ TextField {
         focus: false
         closePolicy: Popup.CloseOnPressOutsideParent
 
-        background: Rectangle {
-            color: field.theme.surface
-            border.color: field.theme.line
-            radius: field.theme.radius
+        background: PopupGround {
+            theme: field.theme
         }
 
         ListView {

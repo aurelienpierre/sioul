@@ -287,9 +287,8 @@ ColumnLayout {
                     block.save("id", block.ids)
                 }
             }
-            ToolButton {
-                text: "×"
-                Accessible.name: block.sioul.text("invoices-settings-remove")
+            RemoveButton {
+                what: block.sioul.text("invoices-settings-remove")
                 onClicked: block.save("id", block.ids.filter((_, i) => i !== idRow.index))
             }
         }
@@ -400,9 +399,8 @@ ColumnLayout {
                             block.save("tax", block.tax)
                         }
                     }
-                    ToolButton {
-                        text: "×"
-                        Accessible.name: block.sioul.text("invoices-settings-remove")
+                    RemoveButton {
+                        what: block.sioul.text("invoices-settings-remove")
                         onClicked: block.save("tax", block.tax.filter((_, i) => i !== taxRow.index))
                     }
                 }
@@ -497,9 +495,8 @@ ColumnLayout {
                         }
                     }
                 }
-                ToolButton {
-                    text: "×"
-                    Accessible.name: block.sioul.text("invoices-settings-remove")
+                RemoveButton {
+                    what: block.sioul.text("invoices-settings-remove")
                     onClicked: block.save("bank", block.banks.filter((_, i) => i !== bankRow.index))
                 }
                 Label {
@@ -957,9 +954,8 @@ ColumnLayout {
                         block.save("contribution", block.contributions)
                     }
                 }
-                ToolButton {
-                    text: "×"
-                    Accessible.name: block.sioul.text("invoices-settings-remove")
+                RemoveButton {
+                    what: block.sioul.text("invoices-settings-remove")
                     onClicked: block.save("contribution", block.contributions.filter((_, i) => i !== rateRow.index))
                 }
             }

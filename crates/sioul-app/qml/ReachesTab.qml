@@ -579,15 +579,10 @@ ColumnLayout {
                         Accessible.description: exception.modelData.text
                         onClicked: tab.openCard(exception.modelData.value, null)
                     }
-                    ToolButton {
+                    RemoveButton {
                         objectName: "exceptionRemove-" + exception.index
                         Layout.alignment: Qt.AlignTop
-                        icon.name: "window-close"
-                        icon.color: tab.theme.text
-                        Accessible.name: tab.sioul.textWith("reach-remove-name", "line", exception.modelData.text)
-                        ToolTip.visible: hovered
-                        ToolTip.text: tab.sioul.text("reach-remove")
-                        ToolTip.delay: 600
+                        what: tab.sioul.textWith("reach-remove-name", "line", exception.modelData.text)
                         onClicked: tab.remove(exception.modelData, exception.index, false)
                     }
                 }

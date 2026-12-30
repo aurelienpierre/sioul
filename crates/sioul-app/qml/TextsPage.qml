@@ -1411,13 +1411,9 @@ Item {
                                     font.pixelSize: 12
                                     color: page.theme.muted
                                 }
-                                ToolButton {
-                                    text: "×"
-                                    font.pixelSize: 14
+                                RemoveButton {
                                     enabled: !page.attaching && page.sendingTo === ""
-                                    Accessible.name: page.sioul.text("ui-remove")
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: page.sioul.text("ui-remove")
+                                    what: page.sioul.text("ui-remove")
                                     onClicked: page.unattach(chip.index)
                                 }
                             }

@@ -255,11 +255,10 @@ SafeDialog {
                                 font.pixelSize: 13
                                 color: dialog.theme.text
                             }
-                            ToolButton {
+                            RemoveButton {
                                 implicitWidth: 22
                                 implicitHeight: 22
-                                text: "×"
-                                Accessible.name: dialog.sioul.textWith("task-tag-remove", "tag", tag.modelData)
+                                what: dialog.sioul.textWith("task-tag-remove", "tag", tag.modelData)
                                 onClicked: dialog.tags = dialog.tags.filter(t => t !== tag.modelData)
                             }
                         }

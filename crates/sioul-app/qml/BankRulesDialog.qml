@@ -127,9 +127,8 @@ SafeDialog {
                             font.pixelSize: 12
                             color: dialog.theme.muted
                         }
-                        ToolButton {
-                            text: "×"
-                            Accessible.name: dialog.sioul.text("ui-delete")
+                        RemoveButton {
+                            what: dialog.sioul.text("ui-delete")
                             onClicked: {
                                 dialog.problem = dialog.sioul.removeBankRule(JSON.stringify(rule.modelData))
                                 if (dialog.problem === "")

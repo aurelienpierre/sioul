@@ -82,10 +82,8 @@ SafePopup {
     y: parent ? parent.height - (popup.safeArea ? popup.safeArea.bottom : 0) - height - 48 : 0
     padding: 16
 
-    background: Rectangle {
-        color: popup.theme.surface
-        radius: popup.theme.radius
-        border.color: popup.theme.line
+    background: PopupGround {
+        theme: popup.theme
     }
 
     contentItem: ColumnLayout {

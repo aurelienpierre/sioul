@@ -106,10 +106,8 @@ Item {
         width: Math.min(Math.max(lines.implicitWidth + 2 * list.padding, 200), (list.parent ? list.roomWidth : 412) - 2 * list.safeGap)
         onClosed: list.closedAt = Date.now()
 
-        background: Rectangle {
-            color: sort.theme.surface
-            radius: sort.theme.radius
-            border.color: sort.theme.line
+        background: PopupGround {
+            theme: sort.theme
         }
 
         contentItem: ColumnLayout {

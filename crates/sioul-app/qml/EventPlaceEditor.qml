@@ -96,10 +96,8 @@ Popup {
     padding: 10
     margins: editor.theme.cardPadding
     onClosed: editor.commit()
-    background: Rectangle {
-        color: editor.theme.surface
-        radius: editor.theme.radius
-        border.color: editor.theme.edge
+    background: PopupGround {
+        theme: editor.theme
     }
 
     ColumnLayout {

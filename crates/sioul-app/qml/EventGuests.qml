@@ -39,10 +39,8 @@ Popup {
     objectName: "eventGuests"
     padding: 10
     margins: guests.theme.cardPadding
-    background: Rectangle {
-        color: guests.theme.surface
-        radius: guests.theme.radius
-        border.color: guests.theme.edge
+    background: PopupGround {
+        theme: guests.theme
     }
 
     ColumnLayout {

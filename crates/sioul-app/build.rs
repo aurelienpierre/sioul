@@ -63,6 +63,9 @@ fn main() {
         "qml/AgendaCard.qml",
         "qml/RemovalCard.qml",
         "qml/RemovedCopies.qml",
+        "qml/RemoveButton.qml",
+        "qml/PopupGround.qml",
+        "qml/BackButton.qml",
         // What did not reach its server, item by item, and each line's card with its ways out.
         "qml/RefusedLog.qml",
         // What does not work and needs fixing (Settings ▸ Problems), and its text to read and copy.

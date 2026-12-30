@@ -196,7 +196,7 @@ ColumnLayout {
                     Accessible.name: block.sioul.text("ui-more")
                     onClicked: captureMenu.popup()
 
-                    Menu {
+                    SioulMenu {
                         id: captureMenu
 
                         MenuItem {

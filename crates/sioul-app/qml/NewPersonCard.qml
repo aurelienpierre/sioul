@@ -65,6 +65,10 @@ SafePopup {
         host.ref = null
     }
 
+    background: PopupGround {
+        theme: popup.theme
+    }
+
     // What the side card asks of its host (CardHost.qml): no card behind it, its ✕ and Back
     // closing the popup, each opening counted.
     QtObject {

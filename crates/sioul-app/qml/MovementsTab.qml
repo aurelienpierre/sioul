@@ -483,13 +483,10 @@ Item {
 
                 // Each button as wide as its name, never the style's 100 points: the row
                 // fits a phone's 360 points (10 November 2026: ⋮ was past its edge).
-                Button {
+                BackButton {
                     objectName: "movementBack"
-                    flat: true
-                    implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                    text: tab.sioul.text("ui-back")
-                    icon.name: "go-previous"
-                    icon.color: tab.theme.text
+                    sioul: tab.sioul
+                    theme: tab.theme
                     onClicked: tab.detail = null
                 }
                 Item {
@@ -601,12 +598,10 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Button {
+                BackButton {
                     objectName: "declarationBack"
-                    flat: true
-                    text: tab.sioul.text("ui-back")
-                    icon.name: "go-previous"
-                    icon.color: tab.theme.text
+                    sioul: tab.sioul
+                    theme: tab.theme
                     onClicked: tab.closeDeclaration()
                 }
                 Item {

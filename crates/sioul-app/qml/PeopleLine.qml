@@ -107,6 +107,10 @@ Row {
                 height: Math.min(listColumn.implicitHeight + list.topPadding + list.bottomPadding, list.roomHeight - 2 * list.safeGap)
                 padding: 10
 
+                background: PopupGround {
+                    theme: line.theme
+                }
+
                 ScrollView {
                     id: listScroll
 

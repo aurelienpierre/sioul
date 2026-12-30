@@ -1453,7 +1453,7 @@ SafeDialog {
                             TapHandler {
                                 onTapped: howMenu.popup()
                             }
-                            Menu {
+                            SioulMenu {
                                 id: howMenu
 
                                 MenuItem {
@@ -1480,7 +1480,7 @@ SafeDialog {
                         ToolTip.text: dialog.sioul.text("own-remind-add")
                         onClicked: addOwnMenu.popup()
 
-                        Menu {
+                        SioulMenu {
                             id: addOwnMenu
 
                             Instantiator {

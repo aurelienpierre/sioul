@@ -76,10 +76,8 @@ SafePopup {
     // Never past the window less its margins (a phone's 412 points).
     width: Math.min(Math.max(column.implicitWidth + 2 * menu.padding, 240), (menu.parent ? menu.roomWidth : 412) - 2 * menu.safeGap)
 
-    background: Rectangle {
-        color: menu.theme.surface
-        radius: menu.theme.radius
-        border.color: menu.theme.line
+    background: PopupGround {
+        theme: menu.theme
     }
 
     contentItem: ColumnLayout {

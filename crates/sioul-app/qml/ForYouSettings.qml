@@ -300,11 +300,10 @@ ColumnLayout {
                         openPicker.now().show({ uri: "" }, "")
                     }
                 }
-                ToolButton {
+                RemoveButton {
                     objectName: "forYouOpensClear"
                     visible: (editor.draft.open || "") !== ""
-                    text: "×"
-                    Accessible.name: section.sioul.text("for-you-opens-clear")
+                    what: section.sioul.text("for-you-opens-clear")
                     onClicked: editor.change(one => one.open = "")
                 }
             }

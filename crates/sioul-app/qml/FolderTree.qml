@@ -369,7 +369,7 @@ ColumnLayout {
     }
 
     // A line's menu: the same words in the same order in every tree.
-    Menu {
+    SioulMenu {
         id: lineMenu
 
         property string path: ""

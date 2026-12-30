@@ -840,12 +840,8 @@ Item {
                                 color: compose.theme.text
                                 font.pixelSize: 13
                             }
-                            ToolButton {
-                                text: "×"
-                                font.pixelSize: 14
-                                Accessible.name: compose.sioul.text("ui-remove")
-                                ToolTip.visible: hovered
-                                ToolTip.text: compose.sioul.text("ui-remove")
+                            RemoveButton {
+                                what: compose.sioul.text("ui-remove")
                                 // Taken off on the drafts' writer; the chips read again once written.
                                 onClicked: compose.sioul.detach(compose.draftId, chip.modelData.index, !!chip.modelData.forwarded)
                             }

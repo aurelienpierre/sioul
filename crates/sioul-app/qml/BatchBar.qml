@@ -254,6 +254,10 @@ ColumnLayout {
                 // Escape, and a phone's Back, close it (SafePopup.qml).
                 focus: true
 
+                background: PopupGround {
+                    theme: bar.theme
+                }
+
                 ColumnLayout {
                     spacing: 6
 

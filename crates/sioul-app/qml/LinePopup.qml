@@ -70,10 +70,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    background: Rectangle {
-        color: popup.theme.surface
-        radius: popup.theme.radius
-        border.color: popup.theme.line
+    background: PopupGround {
+        theme: popup.theme
     }
 
     contentItem: Flickable {

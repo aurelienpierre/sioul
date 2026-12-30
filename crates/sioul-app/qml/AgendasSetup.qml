@@ -139,7 +139,7 @@ ColumnLayout {
             }
         }
 
-        Menu {
+        SioulMenu {
             id: cellMenu
 
             Repeater {
@@ -720,6 +720,10 @@ ColumnLayout {
                                     objectName: "agendaColourMenu"
                                     y: dot.height + 4
                                     padding: 8
+
+                                    background: PopupGround {
+                                        theme: setup.theme
+                                    }
 
                                     contentItem: Row {
                                         spacing: 6

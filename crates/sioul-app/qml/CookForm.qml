@@ -46,10 +46,8 @@ SafePopup {
     width: Math.min(popup.roomWidth - 2 * popup.safeGap, 360)
     padding: 14
 
-    background: Rectangle {
-        radius: popup.theme.radius
-        color: popup.theme.background
-        border.color: popup.theme.line
+    background: PopupGround {
+        theme: popup.theme
     }
 
     contentItem: ColumnLayout {

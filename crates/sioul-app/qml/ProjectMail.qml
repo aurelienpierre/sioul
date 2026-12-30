@@ -310,13 +310,12 @@ ColumnLayout {
                                                 textFormat: Text.PlainText
                                                 color: card.theme.text
                                             }
-                                            ToolButton {
+                                            RemoveButton {
                                                 objectName: "projectMailChipRemove"
                                                 enabled: !card.shown.readOnly
-                                                text: "×"
                                                 implicitWidth: 28
                                                 implicitHeight: 28
-                                                Accessible.name: card.sioul.textWith("project-mail-take-off", "value", chip.modelData)
+                                                what: card.sioul.textWith("project-mail-take-off", "value", chip.modelData)
                                                 onClicked: card.takeOff(blockItem.modelData, list.modelData.field, chip.index)
                                             }
                                         }

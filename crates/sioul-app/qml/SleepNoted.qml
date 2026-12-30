@@ -339,10 +339,8 @@ SafePopup {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: view.editing = null
 
-        background: Rectangle {
-            color: view.theme.surface
-            border.color: view.theme.line
-            radius: view.theme.radius
+        background: PopupGround {
+            theme: view.theme
         }
 
         contentItem: ColumnLayout {

@@ -508,13 +508,12 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
 
-                Button {
+                BackButton {
                     objectName: "invoiceEditorBack"
-                    flat: true
-                    text: editor.compact ? "" : editor.sioul.text("invoices-keep-draft")
-                    icon.name: "go-previous"
-                    icon.color: editor.theme.text
-                    Accessible.name: editor.sioul.text("invoices-keep-draft")
+                    sioul: editor.sioul
+                    theme: editor.theme
+                    compact: editor.compact
+                    words: editor.sioul.text("invoices-keep-draft")
                     // What was typed is written as the list comes back (`leave`).
                     onClicked: editor.closed()
                 }
@@ -776,9 +775,8 @@ Item {
                             font.features: { "tnum": 1 }
                             color: editor.theme.text
                         }
-                        ToolButton {
-                            text: "×"
-                            Accessible.name: editor.sioul.text("invoices-line-remove")
+                        RemoveButton {
+                            what: editor.sioul.text("invoices-line-remove")
                             onClicked: editor.removeLine(lineItem.index)
                         }
                     }

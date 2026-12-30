@@ -569,13 +569,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
 
-                Button {
+                BackButton {
                     objectName: "invoicePaneBack"
-                    flat: true
-                    text: tab.compact ? "" : tab.sioul.text("ui-back")
-                    icon.name: "go-previous"
-                    icon.color: tab.theme.text
-                    Accessible.name: tab.sioul.text("ui-back")
+                    sioul: tab.sioul
+                    theme: tab.theme
+                    compact: tab.compact
                     onClicked: tab.back()
                 }
                 // Its words, each selected and copied (CopyText.qml); its number by the menu too.

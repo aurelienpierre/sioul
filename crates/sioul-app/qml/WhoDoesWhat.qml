@@ -67,10 +67,8 @@ SafePopup {
     onMineChanged: week.read()
     onChildChanged: week.read()
 
-    background: Rectangle {
-        color: week.theme.surface
-        border.color: week.theme.line
-        radius: week.theme.radius
+    background: PopupGround {
+        theme: week.theme
     }
 
     contentItem: ScrollView {
@@ -97,9 +95,9 @@ SafePopup {
                     elide: Text.ElideRight
                     color: week.theme.text
                 }
-                ToolButton {
-                    text: "×"
-                    Accessible.name: week.sioul.text("ui-close")
+                CardClose {
+                    sioul: week.sioul
+                    theme: week.theme
                     onClicked: week.close()
                 }
             }

@@ -521,10 +521,8 @@ ColumnLayout {
         padding: 12
         width: Math.min(Math.max(sheetLines.implicitWidth + 2 * sheet.padding, 280), (sheet.parent ? sheet.roomWidth : 412) - 2 * sheet.safeGap)
 
-        background: Rectangle {
-            color: head.theme.surface
-            radius: head.theme.radius
-            border.color: head.theme.line
+        background: PopupGround {
+            theme: head.theme
         }
 
         contentItem: ColumnLayout {

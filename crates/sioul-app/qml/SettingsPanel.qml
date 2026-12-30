@@ -236,9 +236,9 @@ SafePopup {
                     font.pixelSize: 18
                     color: panel.theme.text
                 }
-                ToolButton {
-                    text: "×"
-                    Accessible.name: panel.sioul.text("ui-close")
+                CardClose {
+                    sioul: panel.sioul
+                    theme: panel.theme
                     onClicked: panel.close()
                 }
             }

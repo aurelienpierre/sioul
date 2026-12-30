@@ -151,6 +151,10 @@ ColumnLayout {
                 height: Math.min(implicitHeight, dialog.roomHeight - 2 * block.theme.gap)
                 padding: 16
 
+                background: PopupGround {
+                    theme: block.theme
+                }
+
                 contentItem: ScrollView {
                     contentWidth: availableWidth
 

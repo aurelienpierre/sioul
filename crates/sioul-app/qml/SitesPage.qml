@@ -1324,10 +1324,8 @@ Item {
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-        background: Rectangle {
-            color: page.theme.surface
-            border.color: page.theme.line
-            radius: page.theme.radius
+        background: PopupGround {
+            theme: page.theme
         }
         contentItem: ColumnLayout {
             spacing: 8

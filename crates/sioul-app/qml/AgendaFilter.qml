@@ -183,10 +183,8 @@ Button {
                 y: filter.narrow ? (parent ? parent.height : 800) - list.height - list.bottomMargin : list.at.y
                 onAboutToShow: list.at = filter.mapToItem(null, 0, filter.height + 4)
 
-                background: Rectangle {
-                    color: filter.theme.surface
-                    border.color: filter.theme.line
-                    radius: filter.theme.radius
+                background: PopupGround {
+                    theme: filter.theme
                 }
 
                 contentItem: ScrollView {
@@ -213,9 +211,9 @@ Button {
                                 elide: Text.ElideRight
                                 color: filter.theme.text
                             }
-                            ToolButton {
-                                text: "×"
-                                Accessible.name: filter.sioul.text("ui-close")
+                            CardClose {
+                                sioul: filter.sioul
+                                theme: filter.theme
                                 onClicked: list.close()
                             }
                         }
@@ -271,9 +269,8 @@ Button {
                                             setChoice.checked = Qt.binding(() => set.modelData.showing === true)
                                         }
                                     }
-                                    ToolButton {
-                                        text: "×"
-                                        Accessible.name: filter.sioul.textWith("agendas-set-forget", "name", set.modelData.name)
+                                    RemoveButton {
+                                        what: filter.sioul.textWith("agendas-set-forget", "name", set.modelData.name)
                                         onClicked: filter.forgetSet(set.modelData.name)
                                     }
                                 }

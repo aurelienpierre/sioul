@@ -407,10 +407,8 @@ TextField {
                         field.editingFinished()
                 }
 
-                background: Rectangle {
-                    color: field.theme.surface
-                    border.color: field.theme.line
-                    radius: field.theme.radius
+                background: PopupGround {
+                    theme: field.theme
                 }
 
                 contentItem: GridLayout {

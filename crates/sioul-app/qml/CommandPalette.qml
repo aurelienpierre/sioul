@@ -296,10 +296,8 @@ SafePopup {
     width: Math.min(640, finder.roomWidth - 2 * finder.safeGap)
     height: Math.min(column.implicitHeight + 2 * padding, finder.roomHeight * 0.8)
 
-    background: Rectangle {
-        radius: 8
-        color: finder.theme.surface
-        border.color: finder.theme.edge
+    background: PopupGround {
+        theme: finder.theme
     }
 
     // Things are read a moment after the last letter, as "Link to…" reads them.

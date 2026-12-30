@@ -2087,13 +2087,10 @@ CardFrame {
                 }
             }
         }
-        ToolButton {
+        RemoveButton {
             objectName: "taskDetach"
             visible: panel.canEdit && !panel.form
-            text: "×"
-            Accessible.name: panel.sioul.text("pair-detach")
-            ToolTip.visible: hovered
-            ToolTip.text: panel.sioul.text("pair-detach")
+            what: panel.sioul.text("pair-detach")
             onClicked: error.text = panel.sioul.detachFromEvent(panel.uid)
         }
     }
@@ -2380,13 +2377,10 @@ CardFrame {
             elide: Text.ElideRight
             onActivated: panel.uid = panel.detail.edit.parent
         }
-        ToolButton {
+        RemoveButton {
             objectName: "taskMakeOwn"
             visible: panel.canEdit && (panel.making || !panel.form)
-            text: "×"
-            Accessible.name: panel.sioul.text("task-make-own")
-            ToolTip.visible: hovered
-            ToolTip.text: panel.sioul.text("task-make-own")
+            what: panel.sioul.text("task-make-own")
             onClicked: {
                 if (panel.making)
                     panel.holdStepOf("", "")
@@ -2502,6 +2496,10 @@ CardFrame {
                     width: stepOf.width
                     padding: 4
 
+                    background: PopupGround {
+                        theme: panel.theme
+                    }
+
                     ListView {
                         id: stepOfList
 
@@ -2568,6 +2566,16 @@ CardFrame {
                     theme: panel.theme
                     text: panel.sioul.text("task-steps")
                 }
+                // Spread by the waits between its steps: its minutes of hands, and the time in all.
+                Label {
+                    objectName: "taskSpread"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: panel.detail ? panel.theme.plain(panel.detail.spread_said || "") : ""
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: panel.theme.muted
+                }
                 Button {
                     objectName: "taskStepByStep"
                     visible: panel.openSteps().length > 0
@@ -2591,8 +2599,22 @@ CardFrame {
 
                         objectName: "taskStep"
                         Layout.fillWidth: true
-                        implicitHeight: stepRow.implicitHeight
+                        implicitHeight: stepRow.implicitHeight + (stepWait.visible ? stepWait.implicitHeight + 2 : 0)
 
+                        // The wait its end starts, or until when at most it can be done (taskview.rs `step_waits`).
+                        Label {
+                            id: stepWait
+
+                            objectName: "taskStepWait"
+                            anchors.top: stepRow.bottom
+                            x: 32
+                            width: parent.width - 32
+                            visible: text !== ""
+                            text: panel.detail && panel.detail.step_waits ? panel.theme.plain(panel.detail.step_waits[stepHolder.index] || "") : ""
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: panel.theme.muted
+                        }
                         TaskRow {
                             id: stepRow
 
@@ -2717,14 +2739,11 @@ CardFrame {
                                 elide: Text.ElideRight
                                 onActivated: panel.uid = wait.modelData[0]
                             }
-                            ToolButton {
+                            RemoveButton {
                                 objectName: "taskWaitsRemove"
                                 // Its line only in lists read only: nothing to take away (review 7 S6).
                                 visible: panel.canEdit && !wait.givenUp && (panel.detail.fixed || []).indexOf(wait.modelData[0]) < 0
-                                text: "×"
-                                Accessible.name: panel.sioul.text("task-waits-remove")
-                                ToolTip.visible: hovered
-                                ToolTip.text: panel.sioul.text("task-waits-remove")
+                                what: panel.sioul.text("task-waits-remove")
                                 onClicked: {
                                     if (panel.fresh || panel.making)
                                         panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0, 0, "tell")
@@ -2784,13 +2803,10 @@ CardFrame {
                             elide: Text.ElideRight
                             onActivated: panel.uid = freed.modelData[0]
                         }
-                        ToolButton {
+                        RemoveButton {
                             objectName: "taskFreesRemove"
                             visible: panel.canEdit && (panel.detail.fixed || []).indexOf(freed.modelData[0]) < 0
-                            text: "×"
-                            Accessible.name: panel.sioul.text("task-frees-remove")
-                            ToolTip.visible: hovered
-                            ToolTip.text: panel.sioul.text("task-frees-remove")
+                            what: panel.sioul.text("task-frees-remove")
                             onClicked: {
                                 if (panel.fresh || panel.making)
                                     panel.freeOf(freed.modelData[0], freed.modelData[1], false)
@@ -2956,6 +2972,10 @@ CardFrame {
                         width: waitsFor.width
                         padding: 4
 
+                        background: PopupGround {
+                            theme: panel.theme
+                        }
+
                         ListView {
                             id: found
 
@@ -3008,6 +3028,10 @@ CardFrame {
                         objectName: "taskThenWaitPopup"
                         y: thenWait.height
                         padding: 10
+
+                        background: PopupGround {
+                            theme: panel.theme
+                        }
 
                         GridLayout {
                             columns: 3
@@ -4277,6 +4301,10 @@ CardFrame {
                 padding: 10
                 modal: false
 
+                background: PopupGround {
+                    theme: panel.theme
+                }
+
                 GridLayout {
                     columns: 2
                     columnSpacing: 8
@@ -4362,6 +4390,10 @@ CardFrame {
                 width: Math.min(Math.max(380, whenForm.dayLine + 2 * whenForm.padding + 2), whenForm.room)
                 margins: panel.pad
                 padding: 10
+
+                background: PopupGround {
+                    theme: panel.theme
+                }
 
                 GridLayout {
                     width: parent.width
@@ -4512,7 +4544,7 @@ CardFrame {
                                     enabled: panel.canEdit
                                     onTapped: taskHowMenu.popup()
                                 }
-                                Menu {
+                                SioulMenu {
                                     id: taskHowMenu
 
                                     MenuItem {
@@ -4539,7 +4571,7 @@ CardFrame {
                             ToolTip.text: panel.sioul.text("own-remind-add")
                             onClicked: taskAddMenu.popup()
 
-                            Menu {
+                            SioulMenu {
                                 id: taskAddMenu
 
                                 Instantiator {

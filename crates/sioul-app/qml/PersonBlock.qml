@@ -547,6 +547,10 @@ ColumnLayout {
                 width: Math.min(420, choose.roomWidth - 16)
                 height: Math.min(480, choose.roomHeight - 16)
 
+                background: PopupGround {
+                    theme: block.theme
+                }
+
                 contentItem: ColumnLayout {
                     spacing: 6
 

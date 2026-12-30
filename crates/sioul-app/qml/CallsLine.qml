@@ -240,13 +240,11 @@ ColumnLayout {
                         wrapMode: Text.Wrap
                         color: line.theme.text
                     }
-                    Button {
+                    RemoveButton {
                         objectName: "callsRemove-" + gridRow.modelData.id
                         visible: gridRow.modelData.group === true
                         implicitWidth: implicitHeight
-                        flat: true
-                        text: "×"
-                        Accessible.name: line.sioul.text("phone-calls-remove-group") + ": " + gridRow.modelData.label
+                        what: line.sioul.text("phone-calls-remove-group") + ": " + gridRow.modelData.label
                         onClicked: line.say("calls.group.remove", gridRow.modelData.label)
                     }
                 }
@@ -341,12 +339,10 @@ ColumnLayout {
                         }
                     }
                 }
-                Button {
+                RemoveButton {
                     visible: listRow.modelData.group === true
                     implicitWidth: implicitHeight
-                    flat: true
-                    text: "×"
-                    Accessible.name: line.sioul.text("phone-calls-remove-group") + ": " + listRow.modelData.label
+                    what: line.sioul.text("phone-calls-remove-group") + ": " + listRow.modelData.label
                     onClicked: line.say("calls.group.remove", listRow.modelData.label)
                 }
             }
@@ -404,7 +400,7 @@ ColumnLayout {
             text: line.sioul.text("phone-calls-add-group")
             onClicked: groupMenu.popup(addGroup, 0, addGroup.height)
 
-            Menu {
+            SioulMenu {
                 id: groupMenu
 
                 Repeater {

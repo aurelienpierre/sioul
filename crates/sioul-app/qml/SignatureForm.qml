@@ -276,14 +276,10 @@ SafeDialog {
                                     Accessible.name: form.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: form.sioul.text("ui-signature-" + pictureRow.modelData), value: text }))
                                     onClicked: form.choose(pictureRow.modelData)
                                 }
-                                ToolButton {
+                                RemoveButton {
                                     objectName: "signatureRemove-" + pictureRow.modelData
                                     visible: pictureRow.picture !== ""
-                                    text: "×"
-                                    Accessible.name: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
-                                    ToolTip.delay: 500
+                                    what: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
                                     onClicked: form.setPicture(pictureRow.modelData, "")
                                 }
                             }
@@ -352,9 +348,8 @@ SafeDialog {
                                     redrawing.restart()
                                 }
                             }
-                            ToolButton {
-                                text: "×"
-                                Accessible.name: form.sioul.textWith("ui-signature-remove-link", "label", linkRow.label || linkRow.address)
+                            RemoveButton {
+                                what: form.sioul.textWith("ui-signature-remove-link", "label", linkRow.label || linkRow.address)
                                 onClicked: {
                                     linkRows.remove(linkRow.index)
                                     form.redraw()

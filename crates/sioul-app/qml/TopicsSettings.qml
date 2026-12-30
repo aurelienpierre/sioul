@@ -219,11 +219,8 @@ ColumnLayout {
                         font.pixelSize: 13
                         color: page.theme.muted
                     }
-                    ToolButton {
-                        text: "×"
-                        Accessible.name: page.sioul.text("topics-sender-off")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("topics-sender-off")
+                    RemoveButton {
+                        what: page.sioul.text("topics-sender-off")
                         onClicked: page.sioul.forgetSenderTopic(rule.modelData[0], topic.modelData.id)
                     }
                 }

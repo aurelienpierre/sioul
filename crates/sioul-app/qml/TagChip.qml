@@ -82,13 +82,12 @@ Rectangle {
             font.weight: chip.strong ? Font.DemiBold : Font.Normal
             color: chip.tint
         }
-        ToolButton {
+        RemoveButton {
             visible: chip.removable
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: 22
             implicitHeight: 22
-            text: "×"
-            Accessible.name: chip.removeName
+            what: chip.removeName
             onClicked: chip.removeAsked()
         }
     }

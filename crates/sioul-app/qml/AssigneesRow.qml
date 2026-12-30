@@ -94,13 +94,11 @@ Flow {
                 text: one.modelData.name || one.modelData.address || ""
                 widest: 220
             }
-            Button {
+            RemoveButton {
                 objectName: "assignedRemove"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: row.editable
-                flat: true
-                text: "×"
-                Accessible.name: row.sioul.textWith("task-assigned-remove", "name", one.modelData.name || one.modelData.address || "")
+                what: row.sioul.textWith("task-assigned-remove", "name", one.modelData.name || one.modelData.address || "")
                 onClicked: row.remove(one.index)
             }
         }

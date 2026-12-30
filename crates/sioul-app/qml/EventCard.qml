@@ -1433,13 +1433,10 @@ CardFrame {
                                 onTapped: card.host.follow({ kind: "event", srcKey: part.legOf.key, srcStart: part.legOf.start, title: part.legOf.title })
                             }
                         }
-                        ToolButton {
+                        RemoveButton {
                             objectName: "eventCardUntieLeg"
                             visible: card.editable
-                            text: "×"
-                            Accessible.name: card.sioul.text("leg-untie")
-                            ToolTip.visible: hovered
-                            ToolTip.text: card.sioul.text("leg-untie")
+                            what: card.sioul.text("leg-untie")
                             onClicked: {
                                 card.said(card.sioul.untieLeg(card.event.key))
                                 part.read()
@@ -1596,12 +1593,9 @@ CardFrame {
                     visible: active
 
                     sourceComponent: Component {
-                        ToolButton {
+                        RemoveButton {
                             objectName: "eventBeforeUntie"
-                            text: "×"
-                            Accessible.name: card.sioul.text("pair-untie-task")
-                            ToolTip.visible: hovered
-                            ToolTip.text: card.sioul.text("pair-untie-task")
+                            what: card.sioul.text("pair-untie-task")
                             onClicked: card.beforeTie(toDo.modelData.uid, toDo.modelData.title, false)
                         }
                     }
@@ -1673,6 +1667,10 @@ CardFrame {
                         y: beforeField.height
                         width: beforeField.width
                         padding: 4
+
+                        background: PopupGround {
+                            theme: card.theme
+                        }
 
                         ListView {
                             id: beforeList
@@ -2439,10 +2437,8 @@ CardFrame {
 
         objectName: "eventWhy"
         padding: 10
-        background: Rectangle {
-            color: card.theme.surface
-            radius: card.theme.radius
-            border.color: card.theme.edge
+        background: PopupGround {
+            theme: card.theme
         }
         margins: card.pad
         width: Math.min(320, card.width - 2 * card.pad)

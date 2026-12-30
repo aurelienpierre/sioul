@@ -113,10 +113,8 @@ Item {
             list.closedAt = Date.now()
         }
 
-        background: Rectangle {
-            color: filter.theme.surface
-            radius: filter.theme.radius
-            border.color: filter.theme.line
+        background: PopupGround {
+            theme: filter.theme
         }
 
         contentItem: ColumnLayout {

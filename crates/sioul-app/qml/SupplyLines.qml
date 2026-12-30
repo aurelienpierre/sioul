@@ -121,16 +121,11 @@ ColumnLayout {
                 textFormat: Text.PlainText
                 color: lines.theme.muted
             }
-            Button {
+            RemoveButton {
                 objectName: "supplyRemove:" + line.index
                 visible: lines.editable
-                flat: true
-                icon.name: "window-close"
-                icon.color: lines.theme.text
                 implicitWidth: implicitHeight
-                Accessible.name: lines.sioul.text("supplies-line-remove")
-                ToolTip.visible: hovered
-                ToolTip.text: lines.sioul.text("supplies-line-remove")
+                what: lines.sioul.text("supplies-line-remove")
                 onClicked: lines.changed(line.index, null)
             }
         }

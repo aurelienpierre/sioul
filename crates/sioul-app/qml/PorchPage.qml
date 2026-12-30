@@ -2160,6 +2160,10 @@ Item {
                 height: Math.min(implicitHeight, help.roomHeight - 2 * page.theme.gap)
                 padding: 16
 
+                background: PopupGround {
+                    theme: page.theme
+                }
+
                 // The help scrolls; Close stays in the popup's foot, never scrolled away.
                 contentItem: ColumnLayout {
                     spacing: 8

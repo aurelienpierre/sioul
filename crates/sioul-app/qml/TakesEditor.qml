@@ -95,14 +95,8 @@ ColumnLayout {
                     editor.edited()
                 }
             }
-            ToolButton {
-                // An ×: the medicine's own row has the bin.
-                icon.name: "window-close"
-                icon.color: editor.theme.text
-                Accessible.name: editor.sioul.text("health-take-remove")
-                ToolTip.delay: 400
-                ToolTip.visible: hovered
-                ToolTip.text: editor.sioul.text("health-take-remove")
+            RemoveButton {
+                what: editor.sioul.text("health-take-remove")
                 onClicked: {
                     rows.remove(row.index)
                     editor.edited()

@@ -673,11 +673,12 @@ SafeDialog {
                         spacing: 0
 
                         // On a phone: back to the objects.
-                        Button {
+                        BackButton {
                             objectName: "ruleObjectsBack"
+                            sioul: form.sioul
+                            theme: form.theme
                             visible: form.narrow && form.fixedType === ""
-                            flat: true
-                            text: "‹  " + form.sioul.text("rules-other-objects")
+                            words: form.sioul.text("rules-other-objects")
                             onClicked: form.pickedType = ""
                         }
                         Label {
@@ -988,15 +989,11 @@ SafeDialog {
                                 Accessible.name: form.sioul.text("rules-test")
                                 onPicked: id => form.setTest(condition.index, id)
                             }
-                            ToolButton {
+                            RemoveButton {
                                 objectName: "ruleConditionRemove"
                                 Layout.row: 0
                                 Layout.column: form.narrow ? 1 : 2
-                                text: "✕"
-                                Accessible.name: form.sioul.text("rules-condition-remove")
-                                ToolTip.visible: hovered
-                                ToolTip.text: form.theme.plain(Accessible.name)
-                                ToolTip.delay: 400
+                                what: form.sioul.text("rules-condition-remove")
                                 onClicked: form.removeCondition(condition.index)
                             }
                         }

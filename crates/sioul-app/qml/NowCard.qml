@@ -395,10 +395,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    background: Rectangle {
-        color: card.theme.surface
-        radius: card.theme.radius
-        border.color: card.theme.line
+    background: PopupGround {
+        theme: card.theme
     }
 
     onOpened: card.toFirst(card.openedByKey ? Qt.TabFocusReason : Qt.PopupFocusReason)
@@ -578,6 +576,10 @@ Popup {
             card.said(card.sioul.changeNeed(JSON.stringify({ date: "", key: "sleep", action: "wake", to: wakeField.clock })))
             wakePopup.close()
             card.close()
+        }
+
+        background: PopupGround {
+            theme: card.theme
         }
 
         contentItem: RowLayout {

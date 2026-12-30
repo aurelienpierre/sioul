@@ -328,10 +328,9 @@ SafeDialog {
                             elide: Text.ElideRight
                             color: card.setup.theme.text
                         }
-                        ToolButton {
+                        RemoveButton {
                             objectName: "agendaUnshare"
-                            text: "×"
-                            Accessible.name: card.setup.sioul.textWith("agenda-unshare", "who", sharee.modelData.name)
+                            what: card.setup.sioul.textWith("agenda-unshare", "who", sharee.modelData.name)
                             onClicked: card.setup.sioul.unshareAgenda(card.agendaId, sharee.modelData.id)
                         }
                     }

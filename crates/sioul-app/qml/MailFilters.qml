@@ -761,15 +761,11 @@ ColumnLayout {
                             Accessible.name: filters.sioul.text("filter-ui-test")
                             onActivated: index => filters.setTest(condition.index, condition.field.tests[index].id)
                         }
-                        ToolButton {
+                        RemoveButton {
                             Layout.row: 0
                             Layout.column: filters.narrow ? 1 : 2
                             visible: condition.removable
-                            text: "×"
-                            Accessible.name: filters.sioul.text("filter-ui-remove")
-                            ToolTip.visible: hovered
-                            ToolTip.text: filters.theme.plain(Accessible.name)
-                            ToolTip.delay: 400
+                            what: filters.sioul.text("filter-ui-remove")
                             onClicked: {
                                 filters.draft.conditions.splice(condition.index, 1)
                                 filters.saveDraft(true)
@@ -968,15 +964,11 @@ ColumnLayout {
                             Layout.columnSpan: action.removable ? 1 : 2
                             Layout.fillWidth: true
                         }
-                        ToolButton {
+                        RemoveButton {
                             Layout.row: 0
                             Layout.column: filters.narrow ? 1 : 2
                             visible: action.removable
-                            text: "×"
-                            Accessible.name: filters.sioul.text("filter-ui-remove")
-                            ToolTip.visible: hovered
-                            ToolTip.text: filters.theme.plain(Accessible.name)
-                            ToolTip.delay: 400
+                            what: filters.sioul.text("filter-ui-remove")
                             onClicked: {
                                 filters.draft.actions.splice(action.index, 1)
                                 filters.saveDraft(true)

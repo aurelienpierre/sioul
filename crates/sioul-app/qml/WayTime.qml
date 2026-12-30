@@ -46,10 +46,8 @@ Popup {
     width: Math.min(420, (parent ? parent.width : 420) - 24)
     padding: form.theme.cardPadding
 
-    background: Rectangle {
-        color: form.theme.surface
-        radius: form.theme.radius
-        border.color: form.theme.line
+    background: PopupGround {
+        theme: form.theme
     }
 
     ColumnLayout {

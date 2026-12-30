@@ -139,11 +139,9 @@ Panel {
                 elide: Text.ElideRight
                 color: view.theme.text
             }
-            ToolButton {
-                text: "×"
-                Accessible.name: view.sioul.text("ui-close")
-                ToolTip.visible: hovered
-                ToolTip.text: view.sioul.text("ui-close")
+            CardClose {
+                sioul: view.sioul
+                theme: view.theme
                 onClicked: view.closeAsked()
             }
         }
