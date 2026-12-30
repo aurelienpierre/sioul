@@ -132,14 +132,14 @@ Item {
         // as drawn, the others have no key.
         function test_the_places_in_the_menus_order() {
             const places = createTemporaryObject(placesComponent, root)
-            compare(names(places).join(" "), "ui-porch ui-health ui-projects ui-mail texts-page-title ui-agenda ui-tasks ui-contacts ui-notes ui-papers ui-sites ui-bookmarks ui-letters ui-time ui-budgets ui-supplies")
+            compare(names(places).join(" "), "ui-porch ui-health ui-projects ui-mail texts-page-title ui-agenda ui-tasks ui-contacts ui-notes ui-papers ui-sites ui-bookmarks ui-letters ui-time ui-budgets ui-supplies ui-clients")
             compare(places.repeater.itemAt(0).keys, "Ctrl+1")
             compare(places.repeater.itemAt(2).keys, "Ctrl+3", "Projects")
             compare(places.repeater.itemAt(9).keys, "Ctrl+0", "Papers, the tenth")
             compare(places.repeater.itemAt(10).keys, "", "Sites, the eleventh, has none")
         }
 
-        // A place far down the list, Supplies the last, comes into view chosen: as the drawer opens on a
+        // A place far down the list, Clients the last, comes into view chosen: as the drawer opens on a
         // phone and as the page changes, in a list too short for every place.
         function test_the_place_shown_comes_into_view() {
             fakeWindow.page = 0
@@ -147,9 +147,9 @@ Item {
             tryVerify(() => places.list.interactive, 2000, "a list shorter than its places")
             compare(places.list.contentY, 0)
             const last = places.repeater.itemAt(places.repeater.count - 1)
-            compare(last.name, "ui-supplies")
-            fakeWindow.page = 17
-            tryVerify(() => last.y + last.height <= places.list.contentY + places.list.height + 0.5, 2000, "Supplies in view")
+            compare(last.name, "ui-clients")
+            fakeWindow.page = 20
+            tryVerify(() => last.y + last.height <= places.list.contentY + places.list.height + 0.5, 2000, "Clients in view")
             places.list.contentY = 0
             fakeWindow.placesOpen = true
             tryVerify(() => places.list.contentY > 0, 2000, "in view again as the drawer opens")

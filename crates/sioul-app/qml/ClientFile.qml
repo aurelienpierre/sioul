@@ -1,0 +1,424 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// One client's page (ClientsPage.qml; `clients::view::Whole`): what can be
+// done now (bill, write today's session), who they are (their cards, what
+// invoices print, folded), what is tied to them, their file (your own words,
+// the records by kind, the notes and the attachments by folder; one inviting
+// line until something is kept) and their history, folded. A record and a
+// note open their form (ClientRowDialog.qml, ClientNoteDialog.qml).
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: view
+
+    // The page it stands on (ClientsPage.qml): its acts and its forms.
+    required property var page
+    required property var sioul
+    required property var theme
+    required property var window
+    property var file: ({})
+
+    // The description being written, over the one read then.
+    property bool writing: false
+    property string writtenFor: ""
+    property string generation: ""
+    readonly property bool holds: !view.file.elsewhere && view.file.id !== undefined
+    readonly property var kinds: (view.file.databases || []).filter(d => d.adds)
+    readonly property var records: (view.file.databases || []).filter(d => (d.rows || []).length > 0)
+    readonly property var folders: (view.file.folders || []).filter(f => (f.notes || []).length > 0 || (f.files || []).length > 0)
+
+    function write() {
+        view.writtenFor = view.file.id
+        view.generation = view.file.description_generation || ""
+        words.text = view.file.description || ""
+        view.writing = true
+        words.forceActiveFocus()
+    }
+    // Kept only once Rust says so: refused (changed elsewhere meanwhile), what was typed stays.
+    function saveWords() {
+        view.page.act("description", { client: view.writtenFor, text: words.text, generation: view.generation }, answer => {
+            if (answer.problem === "")
+                view.writing = false
+        })
+    }
+    onFileChanged: {
+        if (view.writing && view.file.id !== undefined && view.file.id !== view.writtenFor)
+            view.writing = false
+    }
+
+    spacing: 6
+
+    // A thing one press opens: its title, and what is said of it under it.
+    component ThingLine: ItemDelegate {
+        id: line
+
+        property string title: ""
+        property string says: ""
+
+        Layout.fillWidth: true
+        padding: 6
+        Accessible.name: [line.title, line.says].filter(t => t !== "").join(", ")
+        background: Rectangle {
+            color: line.hovered ? view.theme.surface : "transparent"
+            radius: view.theme.radius
+            border.color: line.visualFocus ? view.theme.focus : "transparent"
+        }
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            Label {
+                Layout.fillWidth: true
+                text: line.title
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: view.theme.text
+            }
+            Label {
+                visible: line.says !== ""
+                Layout.fillWidth: true
+                text: line.says
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: view.theme.muted
+            }
+        }
+    }
+
+    // What can be done now.
+    Flow {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Button {
+            objectName: "clientSession"
+            visible: view.holds && !!view.file.session && ((view.file.session_kind || "") !== "" || (view.file.session.row || "") !== "")
+            highlighted: true
+            text: view.file.session && (view.file.session.row || "") !== "" ? view.sioul.text("clients-session-open") : view.sioul.text("clients-session-write")
+            onClicked: view.page.openSession(view.file.session)
+        }
+        Button {
+            objectName: "clientBill"
+            text: view.sioul.text("clients-bill")
+            onClicked: view.window.makeInvoiceDraft({ client: view.file.uri })
+        }
+    }
+    Label {
+        objectName: "clientDamaged"
+        visible: (view.file.damaged || 0) > 0
+        Layout.fillWidth: true
+        text: view.sioul.text("clients-error-damaged")
+        wrapMode: Text.Wrap
+        color: view.theme.warm
+    }
+
+    // Who they are.
+    Repeater {
+        model: view.file.cards || []
+
+        delegate: ThingLine {
+            required property var modelData
+
+            objectName: "clientCard"
+            title: modelData.name
+            says: modelData.line
+            onClicked: view.window.openContact(modelData.key)
+        }
+    }
+    Fold {
+        visible: (view.file.billing || []).length > 0
+        Layout.fillWidth: true
+        theme: view.theme
+        title: view.sioul.text("clients-billing")
+
+        Label {
+            text: (view.file.billing || []).join("\n")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: view.theme.text
+        }
+    }
+
+    // What is tied to them.
+    DetailHead {
+        visible: (view.file.tied || []).length > 0
+        theme: view.theme
+        text: view.sioul.text("clients-tied")
+    }
+    Repeater {
+        model: view.file.tied || []
+
+        delegate: ThingLine {
+            required property var modelData
+
+            objectName: "clientTied"
+            title: modelData.title
+            says: [modelData.date, modelData.detail].filter(t => (t || "") !== "").join("  ·  ")
+            onClicked: view.window.openThing({ uri: modelData.uri, kind: modelData.kind, key: modelData.key, title: modelData.title, start: modelData.when })
+        }
+    }
+
+    // Their file.
+    DetailHead {
+        theme: view.theme
+        text: view.sioul.text("clients-file")
+    }
+    Label {
+        objectName: "clientElsewhere"
+        visible: view.file.elsewhere === true
+        Layout.fillWidth: true
+        text: view.sioul.text("clients-error-not-here")
+        wrapMode: Text.Wrap
+        color: view.theme.muted
+    }
+    // Nothing kept yet: one inviting line, which starts their description.
+    Button {
+        objectName: "clientInvite"
+        visible: view.holds && view.file.used !== true && !view.writing
+        flat: true
+        text: view.sioul.text("clients-file-invite")
+        onClicked: view.write()
+    }
+    Label {
+        objectName: "clientWords"
+        visible: view.holds && !view.writing && (view.file.description || "") !== ""
+        Layout.fillWidth: true
+        text: view.file.description || ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: view.theme.text
+    }
+    MarkdownField {
+        id: words
+
+        objectName: "clientWordsField"
+        visible: view.writing
+        Layout.fillWidth: true
+        Layout.minimumHeight: 120
+        theme: view.theme
+        placeholderText: view.sioul.text("clients-description-hint")
+        Accessible.name: view.sioul.text("clients-description")
+        onFinished: view.saveWords()
+    }
+    Flow {
+        visible: view.writing
+        Layout.fillWidth: true
+        spacing: 8
+
+        Button {
+            objectName: "clientWordsSave"
+            highlighted: true
+            text: view.sioul.text("ui-save")
+            onClicked: view.saveWords()
+        }
+        Button {
+            flat: true
+            text: view.sioul.text("ui-cancel")
+            onClicked: view.writing = false
+        }
+    }
+    // What can be added to it.
+    Flow {
+        visible: view.holds && !view.writing
+        Layout.fillWidth: true
+        spacing: 4
+
+        Button {
+            objectName: "clientDescribe"
+            visible: view.file.used === true
+            flat: true
+            icon.name: "document-edit"
+            icon.color: view.theme.text
+            text: view.sioul.text("clients-description")
+            onClicked: view.write()
+        }
+        Repeater {
+            model: view.kinds
+
+            delegate: Button {
+                required property var modelData
+
+                objectName: "clientAddRow"
+                flat: true
+                icon.name: "list-add"
+                icon.color: view.theme.text
+                text: view.theme.plain(modelData.name)
+                Accessible.name: view.sioul.textWith("clients-add-record", "kind", modelData.name)
+                onClicked: view.page.openRow(view.file.id, modelData.id, "", null)
+            }
+        }
+        Button {
+            objectName: "clientAddNote"
+            flat: true
+            icon.name: "list-add"
+            icon.color: view.theme.text
+            text: view.sioul.text("clients-note")
+            onClicked: view.page.openNote(view.file.id, "", "")
+        }
+        Button {
+            objectName: "clientAttach"
+            flat: true
+            icon.name: "mail-attachment"
+            icon.color: view.theme.text
+            text: view.sioul.text("ui-attach")
+            onClicked: view.page.attach()
+        }
+        Button {
+            objectName: "clientTemplates"
+            flat: true
+            text: view.sioul.text("clients-templates")
+            onClicked: view.page.openTemplates()
+        }
+    }
+    // The records, a fold a kind, the newest first.
+    Repeater {
+        model: view.records
+
+        delegate: Fold {
+            id: database
+
+            required property var modelData
+
+            objectName: "clientDatabase"
+            Layout.fillWidth: true
+            theme: view.theme
+            title: database.modelData.name
+            open: true
+
+            ColumnLayout {
+                spacing: 0
+
+                Repeater {
+                    model: database.modelData.rows
+
+                    delegate: ThingLine {
+                        required property var modelData
+
+                        objectName: "clientRecord"
+                        title: modelData.day
+                        says: modelData.line
+                        onClicked: view.page.openRow(view.file.id, modelData.kind, modelData.id, null)
+                    }
+                }
+            }
+        }
+    }
+    // The folders with something in them; what is in none first, under no name.
+    Repeater {
+        model: view.folders
+
+        delegate: Fold {
+            id: folder
+
+            required property var modelData
+
+            objectName: "clientFolder"
+            Layout.fillWidth: true
+            theme: view.theme
+            title: [folder.modelData.name !== "" ? folder.modelData.name : view.sioul.text("clients-no-folder"), folder.modelData.says].filter(t => (t || "") !== "").join("  ·  ")
+            open: true
+
+            ColumnLayout {
+                spacing: 0
+
+                Repeater {
+                    model: folder.modelData.notes
+
+                    delegate: ThingLine {
+                        required property var modelData
+
+                        objectName: "clientNote"
+                        title: modelData.title
+                        says: modelData.day
+                        onClicked: view.page.openNote(view.file.id, modelData.id, folder.modelData.id)
+                    }
+                }
+                Repeater {
+                    model: folder.modelData.files
+
+                    delegate: RowLayout {
+                        id: attached
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        ThingLine {
+                            objectName: "clientAttachment"
+                            title: attached.modelData.name
+                            says: attached.modelData.line
+                            onClicked: view.page.openFile(attached.modelData.id)
+                        }
+                        ToolButton {
+                            id: attachedMore
+
+                            objectName: "clientAttachmentMenu"
+                            icon.name: "overflow-menu"
+                            icon.color: view.theme.text
+                            Accessible.name: view.sioul.text("ui-more")
+                            onClicked: {
+                                fileMenu.asked = attached.modelData
+                                fileMenu.popup(attachedMore, 0, attachedMore.height)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SioulMenu {
+        id: fileMenu
+
+        property var asked: ({})
+
+        MenuItem {
+            text: view.sioul.text("ui-save-as")
+            onTriggered: view.page.saveFile(fileMenu.asked.id, fileMenu.asked.name)
+        }
+        MenuItem {
+            text: view.sioul.text("ui-remove")
+            onTriggered: view.page.act("remove", { what: "file", client: view.file.id, id: fileMenu.asked.id })
+        }
+    }
+
+    // What happened, on one line of time.
+    Fold {
+        objectName: "clientHistory"
+        visible: (view.file.history || []).length > 0
+        Layout.fillWidth: true
+        theme: view.theme
+        title: view.sioul.text("clients-history")
+
+        ColumnLayout {
+            spacing: 0
+
+            Repeater {
+                model: view.file.history || []
+
+                delegate: ThingLine {
+                    required property var modelData
+
+                    objectName: "clientMoment"
+                    title: modelData.title
+                    says: [modelData.date, modelData.detail].filter(t => (t || "") !== "").join("  ·  ")
+                    onClicked: {
+                        const at = (modelData.key || "").split("/")
+                        if (modelData.kind === "row" && at.length === 2)
+                            view.page.openRow(view.file.id, at[0], at[1], null)
+                        else if (modelData.kind === "client-note")
+                            view.page.openNote(view.file.id, modelData.key, "")
+                        else
+                            view.window.openThing({ uri: modelData.uri, kind: modelData.kind, key: modelData.key, title: modelData.title, start: modelData.when })
+                    }
+                }
+            }
+        }
+    }
+}

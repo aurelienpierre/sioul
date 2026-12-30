@@ -292,6 +292,12 @@ fn main() {
         // Supplies: the page, a supply's block on its side card, a task's lines of supplies, what a task done used.
         "qml/SuppliesPage.qml",
         "qml/SuppliesTable.qml",
+        // Clients (docs/clients.md): the page, a client's own, the forms of a record and of a note, the templates.
+        "qml/ClientsPage.qml",
+        "qml/ClientFile.qml",
+        "qml/ClientRowDialog.qml",
+        "qml/ClientNoteDialog.qml",
+        "qml/ClientTemplates.qml",
         // Bookmarks (docs/bookmarks.md): the page and Sioul's view of a page, on computers only as the Sites page; the card and the capture bar.
         "qml/BookmarksPage.qml",
         "qml/BookmarkView.qml",

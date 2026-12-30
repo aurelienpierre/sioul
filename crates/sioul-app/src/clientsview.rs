@@ -1,0 +1,635 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The Clients page (docs/clients.md, "The view"; `qml/ClientsPage.qml`):
+//! what it asks, off the window's thread (`view`, `one`, `row`, `found`,
+//! `templates`), and what it does, on the forms' thread (`act`), each change
+//! said with « Annuler ». What it shows is made by the core
+//! (`sioul_core::clients::view`); nothing here is kept between two asks, and
+//! nothing said here goes to a log: a client's name is never in one.
+
+use crate::backend::{QtThread, Shared, load_config, local_path, say, tr};
+use serde_json::{Value, json};
+use sioul_core::agenda::Occurrence;
+use sioul_core::clients::address::Address;
+use sioul_core::clients::door::{Door, Opening};
+use sioul_core::clients::ties::{Index, Said, Sources};
+use sioul_core::clients::view::{self, Base};
+use sioul_core::clients::{self, Clients, ClientRecord, Error, file, keep, record, template, ties};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// An error in the person's words (`Error::words`).
+fn words(e: &Error) -> String {
+    match e {
+        Error::KeptUntil(day) => say(e.words(), &[("day", tr().day_in(*day, today()))]),
+        _ => say(e.words(), &[("why", e.to_string())]),
+    }
+}
+
+fn today() -> jiff::civil::Date {
+    sioul_core::zone::now().date()
+}
+
+fn door() -> Result<Arc<dyn Door>, String> {
+    clients::door::opened().map_err(|e| words(&e))
+}
+
+/// The clients' profiles file (`sioul-clients.toml`), when the device has one.
+fn profiles_file() -> Option<PathBuf> {
+    load_config().records_root().map(|root| clients::file_in(&root))
+}
+
+fn profiles() -> Result<Clients, String> {
+    match load_config().records_root() {
+        Some(root) => Clients::read_file(&root),
+        None => Ok(Clients::default()),
+    }
+}
+
+/// What the page reads, handed to `f`: the clients listed (one whose Delete
+/// waits for Undo's seconds aside), the tie index, today's and tomorrow's appointments.
+fn with_base<T>(shared: &Shared, door: &dyn Door, f: impl FnOnce(&Base, &Clients, &[Occurrence]) -> Result<T, Error>) -> Result<T, String> {
+    let config = load_config();
+    let loaded = crate::work::loaded(shared);
+    let hidden = crate::mail::hidden_later(shared);
+    let all = record::list(door).map_err(|e| words(&e))?.items;
+    let listed: Vec<ClientRecord> = all.into_iter().filter(|c| !hidden.contains(&c.uri())).collect();
+    let profiles = profiles()?;
+    let folder = sioul_core::invoice::folder();
+    let mut invoices = sioul_core::invoice::all_in(&folder);
+    invoices.extend(sioul_core::invoice::drafts_in(&folder));
+    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Sources::default() };
+    let index = Index::build(door, &listed, &sources);
+    let built = crate::work::ties_now(shared, &loaded);
+    let world = built.world(&loaded);
+    let zone = sioul_core::zone::current();
+    let today = today();
+    let from = today.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let occurrences = crate::agenda::every_event_between(shared, from, from + 2 * 86_400);
+    let describe = |uri: &str| world.describe(uri);
+    let base = Base { door, settings: &config.clients, clients: &listed, contacts: &loaded.contacts, events: &loaded.events, index: &index, today, zone: &zone, tr: tr(), describe: &describe };
+    f(&base, &profiles, &occurrences).map_err(|e| words(&e))
+}
+
+/// The profiles no client of the store names yet, as rows that open their
+/// side card (`profile:<id>`): a device whose files are not sealed holds these alone.
+fn profile_rows(shared: &Shared, listed: &[ClientRecord]) -> Vec<Value> {
+    let hidden = crate::mail::hidden_later(shared);
+    let mut rows: Vec<Value> = profiles()
+        .unwrap_or_default()
+        .list
+        .iter()
+        .filter(|p| !crate::clientcard::removing(p, &hidden, listed) && !listed.iter().any(|c| c.profile == p.id))
+        .map(|p| json!({ "id": format!("{}{}", crate::clientcard::PROFILE, p.id), "name": p.name, "line": "", "card": true }))
+        .collect();
+    rows.sort_by_key(|r| r["name"].as_str().unwrap_or_default().to_lowercase());
+    rows
+}
+
+/// The page (`ask("clients-view")`): `{state, problem, word, visits, clients,
+/// archived, starts, kinds}`; `state`: "open", "none" (no store on this
+/// device: the billing profiles alone) or "wait" (its store not open yet).
+pub(crate) fn view(shared: &Shared) -> String {
+    let config = load_config();
+    let mut out = json!({ "state": "open", "problem": "", "word": config.clients.word.trim(), "visits": [], "clients": [], "archived": [] });
+    match clients::door::opening() {
+        Opening::Open(door) => match with_base(shared, door.as_ref(), |base, _, occurrences| Ok((view::page(base, occurrences), profile_rows(shared, base.clients)))) {
+            Ok((page, rows)) => {
+                out["visits"] = json!(page.visits);
+                out["clients"] = json!(page.clients);
+                out["archived"] = json!(page.archived);
+                if let Some(list) = out["clients"].as_array_mut() {
+                    list.extend(rows);
+                }
+            }
+            Err(e) => out["problem"] = json!(e),
+        },
+        Opening::NoStore => {
+            out["state"] = json!("none");
+            out["clients"] = json!(profile_rows(shared, &[]));
+        }
+        Opening::Wait => {
+            out["state"] = json!("wait");
+            out["problem"] = json!(tr().text("clients-error-not-open", None));
+        }
+    }
+    out.to_string()
+}
+
+/// One client's page, by {id} (`ask("client-file")`): `view::Whole`, what
+/// waits for Undo's seconds left out; `{gone, problem}` when it is not there.
+pub(crate) fn one(shared: &Shared, id: &str) -> String {
+    let hidden = crate::mail::hidden_later(shared);
+    let read = door().and_then(|door| with_base(shared, door.as_ref(), |base, profiles, occurrences| view::whole(base, id, profiles, occurrences)));
+    match read {
+        Ok(mut whole) => {
+            leave_out(&mut whole, &hidden);
+            json!(whole).to_string()
+        }
+        Err(e) => json!({ "id": id, "gone": true, "problem": e }).to_string(),
+    }
+}
+
+/// The notes, rows and attachments whose removal waits (`hidden`, their addresses) out of a client's page.
+fn leave_out(whole: &mut view::Whole, hidden: &BTreeSet<String>) {
+    let id = whole.id.clone();
+    let waits = |a: Address| hidden.contains(&a.uri());
+    for d in &mut whole.databases {
+        d.rows.retain(|r| !waits(Address::Row { client: id.clone(), kind: r.kind.clone(), row: r.id.clone() }));
+    }
+    for f in &mut whole.folders {
+        f.notes.retain(|n| !waits(Address::Note { client: id.clone(), note: n.id.clone() }));
+        f.files.retain(|a| !waits(Address::File { client: id.clone(), file: a.id.clone() }));
+    }
+    whole.history.retain(|m| !hidden.contains(&m.uri) && !(m.kind == "client-note" && waits(Address::Note { client: id.clone(), note: m.key.clone() })));
+}
+
+/// A row as its form reads it, by {client, kind, id}, or a new one's blank
+/// form, by {client, kind, start} (`ask("client-row")`).
+pub(crate) fn row(shared: &Shared, asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let (client, kind, id) = (text(&asked, "client"), text(&asked, "kind"), text(&asked, "id"));
+    let start = asked["start"].as_i64().unwrap_or(0);
+    let read = door().and_then(|door| with_base(shared, door.as_ref(), |base, _, _| if id.is_empty() { view::blank_row(base, &client, &kind, start) } else { view::row(base, &client, &kind, &id) }));
+    match read {
+        Ok(row) => json!(row).to_string(),
+        Err(e) => json!({ "client": client, "kind": kind, "id": id, "gone": true, "problem": e }).to_string(),
+    }
+}
+
+/// A note whole, by {client, id} (`ask("client-note")`).
+pub(crate) fn note(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let (client, id) = (text(&asked, "client"), text(&asked, "id"));
+    let read = door().and_then(|door| file::note(door.as_ref(), &client, &id).map_err(|e| words(&e))?.ok_or_else(|| words(&Error::NotFound)));
+    match read {
+        // Its generation as a text: a number of 64 bits is more than the page's numbers hold.
+        Ok(n) => json!({ "client": client, "id": n.id, "title": n.title, "text": n.text, "folder": n.folder, "generation": n.generation.to_string() }).to_string(),
+        Err(e) => json!({ "client": client, "id": id, "gone": true, "problem": e }).to_string(),
+    }
+}
+
+/// The search over every file, by {words} (`ask("clients-search")`).
+pub(crate) fn found(shared: &Shared, asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let typed = text(&asked, "words");
+    match door().and_then(|door| with_base(shared, door.as_ref(), |base, _, _| view::search(base, &typed))) {
+        Ok(read) => json!({ "words": typed, "found": read.found, "damaged": read.damaged, "problem": "" }).to_string(),
+        Err(e) => json!({ "words": typed, "found": [], "damaged": 0, "problem": e }).to_string(),
+    }
+}
+
+/// The templates as « Dossiers et fiches… » shows them (`ask("clients-templates")`):
+/// the folders, the kinds and their fields, the starts by trade, the types a field can be.
+pub(crate) fn templates() -> String {
+    let settings = load_config().clients;
+    let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0 })).collect();
+    let kinds: Vec<Value> = settings
+        .kinds()
+        .into_iter()
+        .map(|(id, k)| {
+            let mut fields: Vec<_> = k.field.iter().collect();
+            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
+            let fields: Vec<Value> = fields.into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "removed": f.removed > 0, "choices": f.choice.iter().filter(|(_, c)| c.archived == 0).map(|(_, c)| c.name.clone()).collect::<Vec<_>>() })).collect();
+            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "fields": fields })
+        })
+        .collect();
+    let starts: Vec<Value> = template::starts(tr().language()).into_iter().map(|s| json!({ "id": s.id, "name": s.name, "about": s.about })).collect();
+    let types: Vec<Value> = template::FieldType::KNOWN.iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply)).map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
+    json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types }).to_string()
+}
+
+fn type_words(id: &str) -> String {
+    tr().own(&format!("clients-type-{id}")).unwrap_or_else(|| id.to_string())
+}
+
+// ---------------------------------------------------------------- what it does
+
+fn text(asked: &Value, name: &str) -> String {
+    match &asked[name] {
+        Value::String(t) => t.clone(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// What an act made: the id of what it wrote, and what else its answer gives.
+type Made = Result<(String, Value), String>;
+
+/// One act of the page (`Sioul::client_act`), on the forms' thread:
+/// `{kind: "client-file", act, id, problem, …}`.
+pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let made = match act {
+        "description" => describe(qt, shared, &asked),
+        "note" => note_saved(qt, shared, &asked),
+        "row" => row_saved(qt, shared, &asked),
+        "remove" => remove(qt, shared, &asked),
+        "attach" => attach(&asked),
+        "open" => open(&asked),
+        "save-as" => save_as(&asked),
+        "archive" => archive(qt, shared, &asked),
+        "erase-asks" => erase_asks(shared, &asked),
+        "erase" => erase(shared, &asked),
+        "export" => export(shared, &asked),
+        "tie" => tie_visit(qt, shared, &asked),
+        "start" => start(&asked),
+        "template" => evolve(qt, shared, &asked),
+        _ => Err(tr().text("task-save-failed-unknown", None)),
+    };
+    let (id, problem, more) = match made {
+        Ok((id, more)) => (id, String::new(), more),
+        Err(problem) => (String::new(), problem, Value::Null),
+    };
+    let mut answer = json!({ "kind": "client-file", "act": act, "id": id, "problem": problem });
+    for (key, value) in more.as_object().into_iter().flatten() {
+        answer[key] = value.clone();
+    }
+    answer.to_string()
+}
+
+/// A part of a file written by `write`, offered back by « Annuler » as it was
+/// (`file::put_part_back`: never over a later change). `undone` runs once it is.
+fn write_part(qt: &QtThread, shared: &Arc<Shared>, path: &str, before: Option<String>, line: String, undone: impl Fn(&dyn Door) + Send + Sync + 'static) -> Result<(), String> {
+    let door = door()?;
+    let after = file::part_text(door.as_ref(), path).map_err(|e| words(&e))?;
+    if after == before {
+        return Ok(());
+    }
+    let path = path.to_string();
+    crate::mail::offer_back(qt, shared, line, move |_, _| {
+        let door = match self::door() {
+            Ok(door) => door,
+            Err(e) => return e,
+        };
+        match file::put_part_back(door.as_ref(), &path, before.as_deref(), after.as_deref()) {
+            Ok(true) => {
+                undone(door.as_ref());
+                String::new()
+            }
+            Ok(false) => words(&Error::Changed),
+            Err(e) => words(&e),
+        }
+    });
+    Ok(())
+}
+
+/// The generation a form read, sent back as a text; none when it says none.
+fn generation(asked: &Value) -> Option<u64> {
+    text(asked, "generation").trim().parse().ok().filter(|g| *g > 0)
+}
+
+fn describe(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "client");
+    let path = file::description_path(&id);
+    let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
+    file::write_description(door.as_ref(), &id, &text(asked, "text"), generation(asked), &load_config().clients).map_err(|e| words(&e))?;
+    write_part(qt, shared, &path, before, tr().text("clients-said-description", None), |_| {})?;
+    Ok((id, Value::Null))
+}
+
+/// A note written: a new one (no `id`), or its title, text and folder over
+/// the one read. A new note with nothing in it is not kept.
+fn note_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let (client, id) = (text(asked, "client"), text(asked, "id"));
+    let (title, body) = (text(asked, "title"), text(asked, "text"));
+    if id.is_empty() && title.trim().is_empty() && body.trim().is_empty() {
+        return Err(words(&Error::Empty));
+    }
+    let mut note = if id.is_empty() {
+        file::Note { folder: text(asked, "folder"), ..file::Note::default() }
+    } else {
+        file::note(door.as_ref(), &client, &id).map_err(|e| words(&e))?.ok_or_else(|| words(&Error::NotFound))?
+    };
+    // Over the note as the form read it: one changed elsewhere meanwhile is said, never written over.
+    if let Some(read) = generation(asked).filter(|_| !id.is_empty()) {
+        note.generation = read;
+    }
+    note.title = title;
+    note.text = if body.is_empty() || body.ends_with('\n') { body } else { format!("{body}\n") };
+    if asked["folder"].is_string() {
+        note.folder = text(asked, "folder");
+    }
+    let before = if id.is_empty() { None } else { file::part_text(door.as_ref(), &file::note_path(&client, &id)).map_err(|e| words(&e))? };
+    let made = file::write_note(door.as_ref(), &client, &note, &load_config().clients).map_err(|e| words(&e))?;
+    write_part(qt, shared, &file::note_path(&client, &made.id), before, tr().text("clients-said-note", None), |_| {})?;
+    Ok((made.id, Value::Null))
+}
+
+/// A row written from its form: `{client, kind, id, day, time, fields: {id: value}, event}`;
+/// only the fields the form sends are written. A new one with no field filled is not kept; one
+/// made for an appointment (`event`, its address) is tied to it and to its projects.
+fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let settings = load_config().clients;
+    let (client, kind, id) = (text(asked, "client"), text(asked, "kind"), text(asked, "id"));
+    let def = settings.kind.get(&kind).ok_or_else(|| words(&Error::NotFound))?;
+    let mut fields = Vec::new();
+    for (field, value) in asked["fields"].as_object().into_iter().flatten() {
+        let known = def.field.get(field).ok_or_else(|| words(&Error::NewerTemplate))?;
+        fields.push((field.clone(), view::typed(known, value).map_err(|name| say("clients-value-unreadable", &[("field", name)]))?));
+    }
+    let day: jiff::civil::Date = text(asked, "day").trim().parse().map_err(|_| say("papers-bad-date", &[("date", text(asked, "day"))]))?;
+    let when = view::when_of(day, &text(asked, "time"), &sioul_core::zone::current());
+    if !id.is_empty() {
+        let path = file::row_path(&client, &kind, &id);
+        let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
+        let change = file::RowChange { fields, when: Some(when), ..file::RowChange::default() };
+        file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings).map_err(|e| words(&e))?;
+        write_part(qt, shared, &path, before, say("clients-said-row", &[("kind", def.name.clone())]), |_| {})?;
+        return Ok((id, Value::Null));
+    }
+    let filled = fields.into_iter().filter_map(|(f, v)| Some((f, v?))).collect();
+    let made = file::add_row(door.as_ref(), &client, &kind, &when, filled, &settings).map_err(|e| words(&e))?;
+    let at = Address::Row { client: client.clone(), kind: kind.clone(), row: made.id.clone() };
+    let mut tied: Vec<String> = Vec::new();
+    let event = text(asked, "event");
+    if !event.is_empty() {
+        let loaded = crate::work::loaded(shared);
+        let found = loaded.events.iter().find(|e| sioul_core::links::event_uri(&e.uid) == event);
+        let title = found.map(|e| e.summary.clone()).unwrap_or_default();
+        let projects = found.map(|e| e.projects.iter().map(|p| sioul_core::links::project_uri(p)).collect::<Vec<_>>()).unwrap_or_default();
+        for (other, said) in std::iter::once((event, Said { day: Some(day), title })).chain(projects.into_iter().map(|p| (p, Said::default()))) {
+            ties::tie(door.as_ref(), &at, &other, &said).map_err(|e| words(&e))?;
+            tied.push(other);
+        }
+        sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    }
+    // Its ties go with it, then its row out of the list (`remove_row`, the row itself already taken out).
+    let back = (client.clone(), kind.clone(), made.id.clone());
+    write_part(qt, shared, &file::row_path(&client, &kind, &made.id), None, say("clients-said-row", &[("kind", def.name.clone())]), move |door| {
+        for other in &tied {
+            let _ = ties::untie(door, &at, other);
+        }
+        let _ = file::remove_row(door, &back.0, &back.1, &back.2);
+    })?;
+    Ok((made.id, Value::Null))
+}
+
+/// A note, a row or an attachment taken out: left out of the page at once,
+/// removed once Undo's seconds are past, so that « Annuler » loses nothing of it nor of its ties.
+fn remove(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    door()?;
+    let (client, kind, id) = (text(asked, "client"), text(asked, "kind"), text(asked, "id"));
+    let (at, line) = match text(asked, "what").as_str() {
+        "note" => (Address::Note { client, note: id.clone() }, "clients-said-note-removed"),
+        "row" => (Address::Row { client, kind, row: id.clone() }, "clients-said-row-removed"),
+        "file" => (Address::File { client, file: id.clone() }, "clients-said-file-removed"),
+        _ => return Err(words(&Error::NotFound)),
+    };
+    // An id that names no place of a file is refused before anything is said.
+    let Some(at) = Address::parse(&at.uri()) else { return Err(words(&Error::NotFound)) };
+    crate::mail::offer_back_then(
+        qt,
+        shared,
+        tr().text(line, None),
+        at.uri(),
+        |_, _| {
+            sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+            String::new()
+        },
+        move |_| {
+            let removed = self::door().and_then(|door| {
+                match &at {
+                    Address::Note { client, note } => file::remove_note(door.as_ref(), client, note),
+                    Address::Row { client, kind, row } => file::remove_row(door.as_ref(), client, kind, row),
+                    Address::File { client, file: id } => file::remove_attachment(door.as_ref(), client, id),
+                    _ => Ok(false),
+                }
+                .map_err(|e| words(&e))
+            });
+            removed.err()
+        },
+    );
+    // Said once it waits (`hidden_later`): the page and the search read again leave it out.
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    Ok((id, Value::Null))
+}
+
+/// Files chosen in the dialog attached, each under its own name, sealed in
+/// the file; a PDF's own text read where Poppler is, for the search.
+fn attach(asked: &Value) -> Made {
+    let door = door()?;
+    let settings = load_config().clients;
+    let (client, folder) = (text(asked, "client"), text(asked, "folder"));
+    let mut last = String::new();
+    for url in asked["files"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        let chosen = crate::chosen::take(url)?;
+        let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        // Never the file's name nor its path in what is said to a log; here it is the person's own page.
+        let bytes = crate::files::read(chosen.path()).map_err(|e| format!("{name}: {e}"))?;
+        let media = sioul_core::compose::mime_of(&name);
+        let made = file::attach(door.as_ref(), &client, &name, &folder, "", media, &bytes, &settings).map_err(|e| words(&e))?;
+        if media == "application/pdf"
+            && let Some(found) = sioul_sync::ocr::own_text(chosen.path())
+        {
+            // Its words not kept: the file is attached all the same, found by its name.
+            let _ = file::set_pdf_text(door.as_ref(), &client, &made.id, &found);
+        }
+        last = made.id;
+    }
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    Ok((last, Value::Null))
+}
+
+/// An attachment's name and bytes.
+fn attachment(asked: &Value) -> Result<(String, Vec<u8>), String> {
+    let door = door()?;
+    let (client, id) = (text(asked, "client"), text(asked, "id"));
+    let found = file::attachments(door.as_ref(), &client).map_err(|e| words(&e))?.items.into_iter().find(|a| a.id == id).ok_or_else(|| words(&Error::NotFound))?;
+    let bytes = file::attachment_bytes(door.as_ref(), &client, &id).map_err(|e| words(&e))?;
+    Ok((found.name, bytes))
+}
+
+/// An attachment opened by the system's program: a copy in clear in the
+/// session's own folder, gone at the next start (`storegate::openable_bytes`);
+/// a program or a script never opens.
+fn open(asked: &Value) -> Made {
+    let (name, bytes) = attachment(asked)?;
+    if sioul_core::links::is_program(&name) {
+        return Err(say("clients-file-program", &[("name", name)]));
+    }
+    let copy = crate::storegate::openable_bytes(&text(asked, "id"), &name, &bytes).ok_or_else(|| tr().text("clients-file-not-opened", None))?;
+    Ok((text(asked, "id"), json!({ "url": crate::backend::file_url(&copy) })))
+}
+
+fn save_as(asked: &Value) -> Made {
+    let (name, bytes) = attachment(asked)?;
+    let saved = crate::chosen::save(&text(asked, "to"), &name, &bytes, |path| sioul_core::filelock::replace(path, &bytes).map_err(|e| e.to_string()))?;
+    Ok((text(asked, "id"), json!({ "said": saved })))
+}
+
+fn archive(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "client");
+    let on = asked["on"].as_bool().unwrap_or(true);
+    let before = record::record_text(door.as_ref(), &id).map_err(|e| words(&e))?;
+    keep::archive(door.as_ref(), &id, on.then(today)).map_err(|e| words(&e))?;
+    let after = record::record_text(door.as_ref(), &id).map_err(|e| words(&e))?;
+    let path = record::record_path(&id);
+    crate::mail::offer_back(qt, shared, tr().text(if on { "clients-said-archived" } else { "clients-said-unarchived" }, None), move |_, _| {
+        match self::door().and_then(|door| record::put_back(door.as_ref(), &path, before.as_deref(), after.as_deref()).map_err(|e| words(&e))) {
+            Ok(true) => String::new(),
+            Ok(false) => words(&Error::Changed),
+            Err(e) => e,
+        }
+    });
+    Ok((id, Value::Null))
+}
+
+/// What erasing says before it is confirmed: what goes and when, what stays
+/// (issued invoices, drafts, projects, cards, appointments), a line each.
+fn erase_asks(shared: &Shared, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "client");
+    let says = with_base(shared, door.as_ref(), |base, _, _| {
+        let client = base.clients.iter().find(|c| c.id == id).ok_or(Error::NotFound)?;
+        let stays = keep::stays(client, base.index);
+        let mut says = vec![tr().text("clients-erase-says", None)];
+        for (n, word) in [(stays.invoices.len(), "clients-stays-invoices"), (stays.drafts.len(), "clients-stays-drafts"), (stays.projects.len(), "clients-stays-projects"), (stays.cards.len(), "clients-stays-cards"), (stays.events.len(), "clients-stays-events")] {
+            if n > 0 {
+                says.push(tr().text(word, Some(&tr().counted(n))));
+            }
+        }
+        Ok((client.shown_name(base.contacts), says))
+    })?;
+    Ok((id, json!({ "name": says.0, "says": says.1.join("\n\n") })))
+}
+
+/// A client's file and record erased, here now and on the other devices at
+/// their exchange (`keep::erase`): the person confirmed it, nothing undoes it.
+fn erase(shared: &Shared, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "client");
+    let file = profiles_file();
+    // The mark each record joined into it leaves is forgotten by the sharing too.
+    let mut ids: Vec<String> = record::joined_into(door.as_ref(), &id).map_err(|e| words(&e))?.into_iter().map(|c| c.id).collect();
+    ids.push(id.clone());
+    with_base(shared, door.as_ref(), |base, _, _| keep::erase(door.as_ref(), &id, base.settings, base.index, base.today, file.as_deref()))?;
+    for id in &ids {
+        if sioul_sync::share::forget_erased_client(&crate::share::memory_path(), id).is_err() {
+            eprintln!("sioul: clients: the sharing's earlier versions of a client erased stay until the next pass");
+        }
+    }
+    Ok((id, Value::Null))
+}
+
+/// « Exporter pour… »: the client's whole file in clear, in a new folder of
+/// the one chosen, named by the day alone.
+fn export(shared: &Shared, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "client");
+    let made = with_base(shared, door.as_ref(), |base, profiles, _| keep::export(door.as_ref(), &id, base.settings, profiles, base.contacts))?;
+    let into = local_path(&text(asked, "folder"));
+    let name = say("clients-export-folder", &[("day", today().to_string())]);
+    let folder = std::iter::once(into.join(&name)).chain((2..1000).map(|n| into.join(format!("{name} ({n})")))).find(|f| !crate::files::exists(f)).ok_or_else(|| words(&Error::Refused("folder")))?;
+    for (path, bytes) in &made.files {
+        let to = folder.join(path);
+        let write = to.parent().map_or(Ok(()), crate::files::create_dir_all).and_then(|()| crate::files::write(&to, bytes));
+        write.map_err(|e| format!("{}: {e}", folder.display()))?;
+    }
+    Ok((id, json!({ "said": say("ui-saved", &[("path", folder.display().to_string())]) })))
+}
+
+/// « Avec … ? » answered yes: the appointment tied to the client by hand.
+fn tie_visit(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let (id, uri) = (text(asked, "client"), text(asked, "uri"));
+    let at = Address::parse(&clients::client_uri(&id)).ok_or_else(|| words(&Error::NotFound))?;
+    let day = asked["start"].as_i64().and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| t.to_zoned(sioul_core::zone::current()).date());
+    ties::tie(door.as_ref(), &at, &uri, &Said { day, title: text(asked, "title") }).map_err(|e| words(&e))?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    crate::mail::offer_back(qt, shared, tr().text("clients-said-tied", None), move |_, _| {
+        let undone = self::door().and_then(|door| ties::untie(door.as_ref(), &at, &uri).map_err(|e| words(&e)));
+        sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+        undone.err().unwrap_or_default()
+    });
+    Ok((id, Value::Null))
+}
+
+/// « Partir de… »: a trade's folders and records written into the templates,
+/// nothing over what is there.
+fn start(asked: &Value) -> Made {
+    let (info, _) = template::start_from(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language())?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    Ok((info.id, Value::Null))
+}
+
+/// One evolution of the templates: `what` ("folder", "kind", "field",
+/// "choice"), `does` ("add", "rename", "remove", "back"); a removal hides, it never takes
+/// what a file holds.
+fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let path = sioul_core::config::default_path();
+    let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
+    let evolved = match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
+        ("folder", "add") => template::add_folder(&path, &name, ""),
+        ("folder", "rename") => template::rename_folder(&path, &id, &name),
+        ("folder", "remove") => template::remove_folder(&path, &id),
+        ("folder", "back") => template::bring_back_folder(&path, &id),
+        ("kind", "add") => template::add_kind(&path, &name),
+        ("kind", "rename") => template::rename_kind(&path, &id, &name),
+        ("kind", "remove") => template::archive_kind(&path, &id),
+        ("kind", "back") => template::bring_back_kind(&path, &id),
+        ("kind", "appointments") => template::set_kind(&path, &id, &template::KindChange { appointments: asked["on"].as_bool(), ..template::KindChange::default() }),
+        ("field", "add") => template::add_field(&path, &kind, &name, &text(asked, "type")),
+        ("field", "rename") => template::rename_field(&path, &kind, &id, &name),
+        ("field", "remove") => template::remove_field(&path, &kind, &id),
+        ("field", "back") => template::bring_back_field(&path, &kind, &id),
+        ("choice", "add") => template::add_choice(&path, &kind, &id, &name),
+        _ => return Err(tr().text("task-save-failed-unknown", None)),
+    };
+    let done = evolved?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    let made = done.id.clone();
+    crate::mail::offer_back(qt, shared, tr().text("clients-said-template", None), move |_, _| {
+        let undone = template::undo(&path, &done);
+        sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+        undone.err().unwrap_or_default()
+    });
+    Ok((made, Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What waits for Undo's seconds is left out of a client's page, everywhere it shows.
+    #[test]
+    fn what_is_being_removed_shows_nowhere_on_the_page() {
+        let moment = |kind: &str, uri: &str, key: &str| sioul_core::projectview::Moment { when: 1, date: String::new(), kind: kind.into(), title: String::new(), detail: String::new(), uri: uri.into(), key: key.into(), coming: false };
+        let mut whole = view::Whole {
+            id: "c-1".into(),
+            databases: vec![view::Database { id: "visit".into(), rows: vec![view::RowLine { id: "r-1".into(), kind: "visit".into(), ..Default::default() }, view::RowLine { id: "r-2".into(), kind: "visit".into(), ..Default::default() }], ..Default::default() }],
+            folders: vec![view::FolderFile { notes: vec![view::NoteLine { id: "n-1".into(), ..Default::default() }], files: vec![view::FileLine { id: "f-1".into(), ..Default::default() }], ..Default::default() }],
+            history: vec![moment("row", "sioul:client/c-1/db/visit/r-1", "visit/r-1"), moment("client-note", "", "n-1"), moment("event", "sioul:event/e-1", "k")],
+            ..Default::default()
+        };
+        let hidden = BTreeSet::from(["sioul:client/c-1/db/visit/r-1".to_string(), "sioul:client/c-1/note/n-1".to_string(), "sioul:client/c-1/file/f-1".to_string()]);
+        leave_out(&mut whole, &hidden);
+        assert_eq!(whole.databases[0].rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["r-2"]);
+        assert!(whole.folders[0].notes.is_empty() && whole.folders[0].files.is_empty());
+        assert_eq!(whole.history.iter().map(|m| m.kind.as_str()).collect::<Vec<_>>(), ["event"]);
+    }
+
+    /// A file's text or a client's name never goes to a log from here: what is said there holds no value.
+    #[test]
+    fn nothing_of_a_client_is_logged() {
+        let source = include_str!("clientsview.rs").split("#[cfg(test)]").next().unwrap();
+        for line in source.lines().filter(|l| l.contains("eprintln!")) {
+            assert!(!line.contains('{'), "{line}");
+        }
+    }
+
+    /// The page's generation goes as a text, and comes back as the number it was.
+    #[test]
+    fn a_generation_survives_the_page() {
+        let big = u64::MAX - 3;
+        assert_eq!(generation(&json!({ "generation": big.to_string() })), Some(big));
+        assert_eq!(generation(&json!({ "generation": "" })), None);
+        assert_eq!(generation(&json!({})), None);
+    }
+}

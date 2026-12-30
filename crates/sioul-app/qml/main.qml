@@ -241,9 +241,9 @@ SioulWindow {
     }
 
     // Each page's name, by its place in the pages' stack.
-    readonly property var pageNames: ["ui-porch", "ui-tasks", "ui-mail", "ui-sites", "ui-agenda", "ui-contacts", "ui-notes", "ui-projects", "ui-time", "ui-budgets", "ui-health", "ui-accounts", "ui-parameters", "ui-papers", "texts-page-title", "ui-letters", "ui-ties", "ui-supplies", "ui-bookmarks", "ui-rules"]
+    readonly property var pageNames: ["ui-porch", "ui-tasks", "ui-mail", "ui-sites", "ui-agenda", "ui-contacts", "ui-notes", "ui-projects", "ui-time", "ui-budgets", "ui-health", "ui-accounts", "ui-parameters", "ui-papers", "texts-page-title", "ui-letters", "ui-ties", "ui-supplies", "ui-bookmarks", "ui-rules", "ui-clients"]
     // The guide's section about each page (docs/manual.md): the bar's « ? » on a phone, and F1 where no « ? » shows.
-    readonly property var pagePlaces: ["porch#in-short", "tasks#in-short", "mail#in-short", "sites#in-short", "agenda#in-short", "contacts#in-short", "notes#in-short", "projects#in-short", "time#the-time-page", "budgets#in-short", "health#in-short", "accounts#in-short", "settings#in-short", "papers#in-short", "texts#what-you-see", "papers#paper-letters", "ties#in-short", "supplies#in-short", "bookmarks#in-short", "rules#in-short"]
+    readonly property var pagePlaces: ["porch#in-short", "tasks#in-short", "mail#in-short", "sites#in-short", "agenda#in-short", "contacts#in-short", "notes#in-short", "projects#in-short", "time#the-time-page", "budgets#in-short", "health#in-short", "accounts#in-short", "settings#in-short", "papers#in-short", "texts#what-you-see", "papers#paper-letters", "ties#in-short", "supplies#in-short", "bookmarks#in-short", "rules#in-short", "client-files#in-short"]
     onManualWanted: window.openManualAt(sioul, cardHost.open && cardHost.manual !== "" ? cardHost.manual : window.pagePlaces[window.page] || "")
     // Each page is made when it is first shown, and let go once it has not shown for a while
     // (PageKeeper.qml: two minutes on a phone, fifteen on a computer), the page shown and the
@@ -254,7 +254,7 @@ SioulWindow {
     PageKeeper {
         id: pageKeeper
 
-        loaders: [porchPageLoader, tasksPageLoader, mailPageLoader, sitesPageLoader, agendaPageLoader, contactsPageLoader, notesPageLoader, projectsPageLoader, timePageLoader, budgetsPageLoader, healthPageLoader, accountsPageLoader, parametersPageLoader, papersPageLoader, textsPageLoader, lettersPageLoader, chainPageLoader, suppliesPageLoader, bookmarksPageLoader, rulesPageLoader]
+        loaders: [porchPageLoader, tasksPageLoader, mailPageLoader, sitesPageLoader, agendaPageLoader, contactsPageLoader, notesPageLoader, projectsPageLoader, timePageLoader, budgetsPageLoader, healthPageLoader, accountsPageLoader, parametersPageLoader, papersPageLoader, textsPageLoader, lettersPageLoader, chainPageLoader, suppliesPageLoader, bookmarksPageLoader, rulesPageLoader, clientsPageLoader]
         files: window.pageFiles
         // Settings takes no window; Accounts takes it for Bitwarden's key page (`vaultKeys`).
         given: index => index === 12 ? { sioul: sioul, theme: theme } : { sioul: sioul, theme: theme, window: window }
@@ -263,7 +263,7 @@ SioulWindow {
         // the step lists that measure or test the window as in use make the first page alone and
         // let pages go as people get them (`grabAsInUse`).
         releasing: sioul.grabFolder() === "" || window.grabAsInUse
-        made: sioul.grabFolder() !== "" && !window.grabAsInUse ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+        made: sioul.grabFolder() !== "" && !window.grabAsInUse ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true }) : ({ [window.startPage]: true })
         // The pages let go collected: the memory they freed handed back to the system (off the window's thread).
         onCollected: sioul.handBackMemory()
     }
@@ -307,7 +307,7 @@ SioulWindow {
     // Each page's file, read the first time it is made (setSource, for their
     // required properties): what it imports (maps, PDFs, sites, sounds) is
     // loaded then, not as the window opens. Android has its own Sites page.
-    readonly property var pageFiles: ["PorchPage.qml", "TasksPage.qml", "MailPage.qml", Qt.platform.os === "android" ? "android/SitesPage.qml" : "SitesPage.qml", "AgendaPage.qml", "ContactsPage.qml", "NotesPage.qml", "ProjectsPage.qml", "TimePage.qml", "BudgetsPage.qml", "HealthPage.qml", "AccountsPage.qml", "ParametersPage.qml", "PapersPage.qml", "TextsPage.qml", "LettersPage.qml", "ChainPage.qml", "SuppliesPage.qml", Qt.platform.os === "android" ? "" : "BookmarksPage.qml", "RulesPage.qml"]
+    readonly property var pageFiles: ["PorchPage.qml", "TasksPage.qml", "MailPage.qml", Qt.platform.os === "android" ? "android/SitesPage.qml" : "SitesPage.qml", "AgendaPage.qml", "ContactsPage.qml", "NotesPage.qml", "ProjectsPage.qml", "TimePage.qml", "BudgetsPage.qml", "HealthPage.qml", "AccountsPage.qml", "ParametersPage.qml", "PapersPage.qml", "TextsPage.qml", "LettersPage.qml", "ChainPage.qml", "SuppliesPage.qml", Qt.platform.os === "android" ? "" : "BookmarksPage.qml", "RulesPage.qml", "ClientsPage.qml"]
     // The pages asked made and not yet (PageKeeper.qml's `makeAll`), each timed in the log.
     function makePages() {
         pageKeeper.makeAll()
@@ -351,6 +351,8 @@ SioulWindow {
     readonly property var bookmarksPage: bookmarksPageLoader.item
     // Rules: what Sioul does by itself when something happens, the last place (RulesPage.qml).
     readonly property var rulesPage: rulesPageLoader.item
+    // Clients: the people you work for and their files, the last place (ClientsPage.qml).
+    readonly property var clientsPage: clientsPageLoader.item
     // The page it was opened from, which Back gives again.
     property int chainFrom: 0
     // The thing last shown with its card's buttons (ThingActions.qml), whose ties Ctrl+G opens.
@@ -1428,6 +1430,9 @@ SioulWindow {
         // A project's address, or as it was written before the one name ("sioul:case/").
         else if (item.kind === "project")
             window.openProject(item.key || decodeURIComponent(item.uri.replace(/^sioul:(project|case)\//, "")))
+        // A client, or a part of their file: their page (ClientsPage.qml); a billing profile alone, its side card.
+        else if (item.kind === "client")
+            window.openClient(decodeURIComponent((item.uri || "").slice("sioul:client/".length).split("/")[0]))
         else if (item.kind === "health")
             window.page = 10
         // The usual meals, naps and the night, in Settings ▸ Hours at their heading (the
@@ -1576,6 +1581,13 @@ SioulWindow {
         function onInvoiceDraftMade(token, answer) {
             window.invoiceDraftHeard(token, answer)
         }
+    }
+
+    // A client's page, by their id.
+    function openClient(id) {
+        cardHost.leave()
+        window.page = 20
+        window.clientsPage.open(id)
     }
 
     // Money ▸ Invoices, an issued invoice in its pane.
@@ -7734,7 +7746,7 @@ SioulWindow {
             property var tourOpened: []
             readonly property var tourTicks: Array(2400).fill(() => grabber.tourTick())
             // The places in the menu's order (PlaceOrder.qml), by page; Health, Accounts and Settings have parts of their own.
-            readonly property var tourPlaces: [[0, "porch"], [7, "projects"], [2, "mail"], [14, "texts"], [4, "agenda"], [1, "tasks"], [5, "contacts"], [6, "notes"], [13, "papers"], [3, "sites"], [15, "letters"], [8, "time"], [9, "money"], [17, "supplies"], [19, "rules"]]
+            readonly property var tourPlaces: [[0, "porch"], [7, "projects"], [2, "mail"], [14, "texts"], [4, "agenda"], [1, "tasks"], [5, "contacts"], [6, "notes"], [13, "papers"], [3, "sites"], [15, "letters"], [8, "time"], [9, "money"], [17, "supplies"], [20, "clients"], [19, "rules"]]
 
             function tourTick() {
                 if (!grabber.tourStarted) {
@@ -9074,7 +9086,7 @@ SioulWindow {
                             theme: theme
                             rule: false
                             ground: theme.surface
-                            name: sioul.text(window.pageNames[window.page] || "ui-porch")
+                            name: keyOrder.said(window.pageNames[window.page] || "ui-porch", sioul)
                             model: barTabs.given ? barTabs.given.model : []
                             current: barTabs.given ? barTabs.given.current : ""
                             onChosen: id => barTabs.given.choose(id)
@@ -9082,7 +9094,7 @@ SioulWindow {
                         Label {
                             visible: !barTree.visible && !barTabs.visible
                             Layout.fillWidth: true
-                            text: sioul.text(window.pageNames[window.page] || "ui-porch")
+                            text: keyOrder.said(window.pageNames[window.page] || "ui-porch", sioul)
                             textFormat: Text.PlainText
                             font.pixelSize: 18
                             color: theme.text
@@ -9117,7 +9129,7 @@ SioulWindow {
                             Layout.fillHeight: true
                             sioul: sioul
                             theme: theme
-                            about: cardHost.open ? "" : sioul.text(window.pageNames[window.page] || "ui-porch")
+                            about: cardHost.open ? "" : keyOrder.said(window.pageNames[window.page] || "ui-porch", sioul)
                             place: cardHost.open ? cardHost.manual : window.shownPage !== null && window.shownPage.barManual ? window.shownPage.barManual : window.pagePlaces[window.page] || ""
                         }
                         // The page's ⚙, where the page gives its rows' whole width to its tabs (Money: `barSettings`).
@@ -9218,6 +9230,9 @@ SioulWindow {
                     }
                     Loader {
                         id: rulesPageLoader
+                    }
+                    Loader {
+                        id: clientsPageLoader
                     }
                 }
 

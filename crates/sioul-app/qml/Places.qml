@@ -147,7 +147,7 @@ Item {
                     height: column.row
                     theme: column.theme
                     iconName: placeButton.modelData.iconName
-                    name: column.sioul.text(placeButton.modelData.name)
+                    name: placeOrder.said(placeButton.modelData.name, column.sioul)
                     // The first ten places' keys, by their place in the menu.
                     keys: placeOrder.keyAt(placeButton.index)
                     named: column.named

@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// A record of a client's file (ClientsPage.qml; `clients::view::RowView`): its
+// day and its hour, then its kind's fields in their order, each by its type.
+// A session begins here with its appointment's day and hour, the cursor in
+// the first field; one saved with nothing filled is not kept. Only the fields
+// changed are written, so that what another device wrote meanwhile stays; one
+// written with a newer template shows, and nothing of it changes here.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+SafeDialog {
+    id: dialog
+
+    // The page it stands on (ClientsPage.qml): its acts.
+    required property var page
+    required property var sioul
+    required property var theme
+
+    property var asked: ({ client: "", kind: "", id: "", visit: null })
+    property var row: null
+    // The fields changed, by id: what each holds now.
+    property var changed: ({})
+    property string problem: ""
+    property bool saving: false
+    readonly property bool readOnly: dialog.row !== null && dialog.row.read_only === true
+
+    readonly property Asked rowAsk: Asked {
+        sioul: dialog.sioul
+        onArrived: text => {
+            // Read once: an answer made again while it is written never takes what was typed.
+            if (!dialog.visible || dialog.row !== null)
+                return
+            const got = JSON.parse(text)
+            if (got.gone) {
+                dialog.problem = got.problem || ""
+                return
+            }
+            dialog.day = got.day
+            dialog.time = got.time
+            dialog.row = got
+            Qt.callLater(dialog.focusFirst)
+        }
+    }
+    property string day: ""
+    property string time: ""
+
+    function begin(asked) {
+        dialog.asked = asked
+        dialog.row = null
+        dialog.changed = {}
+        dialog.problem = ""
+        dialog.saving = false
+        dialog.open()
+        dialog.rowAsk.kind = "client-row"
+        dialog.rowAsk.args = JSON.stringify({ client: asked.client, kind: asked.kind, id: asked.id, start: asked.visit ? asked.visit.start : 0 })
+        // Read anew: what this device showed of it before may be old.
+        dialog.rowAsk.text = ""
+        dialog.rowAsk.textKey = ""
+        dialog.rowAsk.again(true)
+    }
+    function focusFirst() {
+        const first = fields.itemAt(0)
+        if (first && dialog.visible && !dialog.readOnly)
+            first.focusField()
+    }
+    function change(id, value) {
+        const changed = Object.assign({}, dialog.changed)
+        changed[id] = value
+        dialog.changed = changed
+    }
+    function save() {
+        if (dialog.saving || dialog.row === null)
+            return
+        dialog.saving = true
+        dialog.problem = ""
+        dialog.page.act("row", { client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id, day: dayField.date, time: timeField.text.trim(), fields: dialog.changed, event: dialog.asked.visit ? dialog.asked.visit.uri : "" }, answer => {
+            dialog.saving = false
+            if (answer.problem !== "")
+                dialog.problem = answer.problem
+            else
+                dialog.close()
+        })
+    }
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    modal: true
+    // What is typed is never lost by a press outside: Cancel or Esc says it.
+    closePolicy: Popup.CloseOnEscape
+    width: Math.min(560, (parent ? dialog.roomWidth : 560) - 2 * dialog.theme.gap)
+    title: dialog.row === null ? dialog.sioul.text("clients-record") : dialog.theme.plain(dialog.row.kind_name + "  ·  " + dialog.row.client_name)
+
+    header: DialogHead {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        title: dialog.title
+        closes: false
+    }
+
+    contentItem: ScrollView {
+        id: scroll
+
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 8
+
+            Label {
+                visible: dialog.readOnly
+                Layout.fillWidth: true
+                text: dialog.sioul.text("clients-row-read-only")
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
+            }
+            Flow {
+                visible: dialog.row !== null
+                enabled: !dialog.readOnly
+                Layout.fillWidth: true
+                spacing: 8
+
+                DateField {
+                    id: dayField
+
+                    objectName: "clientRowDay"
+                    theme: dialog.theme
+                    sioul: dialog.sioul
+                    pickLabel: dialog.sioul.text("clients-day")
+                    date: dialog.day
+                }
+                TextField {
+                    id: timeField
+
+                    objectName: "clientRowTime"
+                    width: 90
+                    text: dialog.time
+                    placeholderText: "14:00"
+                    inputMethodHints: Qt.ImhTime
+                    Accessible.name: dialog.sioul.text("clients-hour")
+                }
+            }
+            Repeater {
+                id: fields
+
+                model: dialog.row !== null ? dialog.row.fields : []
+
+                delegate: ColumnLayout {
+                    id: field
+
+                    required property var modelData
+                    // Shown and never written here: a type this Sioul does not know, a value of a
+                    // newer template, a supply or an attachment.
+                    readonly property bool fixed: dialog.readOnly || ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"].indexOf(field.modelData.type) < 0
+                    readonly property bool typedLine: ["line", "number", "amount", "duration"].indexOf(field.modelData.type) >= 0
+
+                    function focusField() {
+                        for (const one of [lineEdit, textEdit, choiceEdit, yesEdit]) {
+                            if (one.visible) {
+                                one.forceActiveFocus()
+                                return
+                            }
+                        }
+                    }
+
+                    objectName: "clientField"
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: field.modelData.name + (field.modelData.unit !== "" ? " (" + field.modelData.unit + ")" : "")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: dialog.theme.muted
+                    }
+                    Label {
+                        visible: field.fixed
+                        Layout.fillWidth: true
+                        text: field.modelData.words !== "" ? field.modelData.words : "–"
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: dialog.theme.text
+                    }
+                    TextField {
+                        id: lineEdit
+
+                        objectName: "clientFieldLine"
+                        visible: !field.fixed && field.typedLine
+                        Layout.fillWidth: true
+                        text: field.typedLine && field.modelData.value !== null ? String(field.modelData.value) : ""
+                        Accessible.name: field.modelData.name
+                        onTextEdited: dialog.change(field.modelData.id, lineEdit.text)
+                        onAccepted: dialog.save()
+                    }
+                    MarkdownField {
+                        id: textEdit
+
+                        property bool ready: false
+
+                        objectName: "clientFieldText"
+                        visible: !field.fixed && field.modelData.type === "text"
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: 80
+                        theme: dialog.theme
+                        Accessible.name: field.modelData.name
+                        onTextChanged: if (textEdit.ready) dialog.change(field.modelData.id, textEdit.text)
+                        onFinished: dialog.save()
+                        Component.onCompleted: {
+                            textEdit.text = field.modelData.type === "text" && field.modelData.value !== null ? String(field.modelData.value) : ""
+                            textEdit.ready = true
+                        }
+                    }
+                    Loader {
+                        active: !field.fixed && field.modelData.type === "day"
+                        visible: active
+
+                        sourceComponent: Component {
+                            DateField {
+                                id: dayEdit
+
+                                theme: dialog.theme
+                                sioul: dialog.sioul
+                                pickLabel: field.modelData.name
+                                date: field.modelData.value !== null ? String(field.modelData.value) : ""
+                                onEdited: dialog.change(field.modelData.id, dayEdit.date)
+                            }
+                        }
+                    }
+                    PlainComboBox {
+                        id: choiceEdit
+
+                        readonly property var ids: [""].concat((field.modelData.choices || []).map(c => c.id))
+
+                        objectName: "clientFieldChoice"
+                        visible: !field.fixed && field.modelData.type === "choice"
+                        Layout.fillWidth: true
+                        model: ["–"].concat((field.modelData.choices || []).map(c => dialog.theme.plain(c.name)))
+                        currentIndex: Math.max(0, choiceEdit.ids.indexOf((Array.isArray(field.modelData.value) ? field.modelData.value : [])[0] || ""))
+                        Accessible.name: field.modelData.name
+                        onActivated: index => dialog.change(field.modelData.id, choiceEdit.ids[index])
+                    }
+                    PlainComboBox {
+                        id: yesEdit
+
+                        objectName: "clientFieldYesNo"
+                        visible: !field.fixed && field.modelData.type === "yes-no"
+                        model: ["–", dialog.sioul.text("clients-yes"), dialog.sioul.text("clients-no")]
+                        currentIndex: field.modelData.value === true ? 1 : field.modelData.value === false ? 2 : 0
+                        Accessible.name: field.modelData.name
+                        onActivated: index => dialog.change(field.modelData.id, index === 0 ? null : index === 1)
+                    }
+                    Flow {
+                        visible: !field.fixed && field.modelData.type === "choices"
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Repeater {
+                            id: ticks
+
+                            model: field.modelData.type === "choices" ? field.modelData.choices : []
+
+                            delegate: CheckBox {
+                                id: tick
+
+                                required property var modelData
+
+                                objectName: "clientFieldTick"
+                                text: dialog.theme.plain(tick.modelData.name)
+                                checked: (Array.isArray(field.modelData.value) ? field.modelData.value : []).indexOf(tick.modelData.id) >= 0
+                                onToggled: {
+                                    const ids = []
+                                    for (let i = 0; i < ticks.count; i++) {
+                                        const one = ticks.itemAt(i)
+                                        if (one["checked"])
+                                            ids.push(one["modelData"].id)
+                                    }
+                                    dialog.change(field.modelData.id, ids)
+                                }
+                            }
+                        }
+                    }
+                    Label {
+                        visible: (field.modelData.says || "") !== ""
+                        Layout.fillWidth: true
+                        text: field.modelData.says || ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        color: dialog.theme.muted
+                    }
+                }
+            }
+        }
+    }
+
+    footer: DialogFoot {
+        sioul: dialog.sioul
+        theme: dialog.theme
+        mainText: dialog.sioul.text("ui-save")
+        mainEnabled: dialog.row !== null && !dialog.readOnly && !dialog.saving
+        problem: dialog.problem
+        onAccepted: dialog.save()
+        onRejected: dialog.reject()
+
+        Button {
+            objectName: "clientRowRemove"
+            visible: dialog.row !== null && dialog.asked.id !== ""
+            flat: true
+            text: dialog.sioul.text("ui-remove")
+            onClicked: {
+                dialog.page.act("remove", { what: "row", client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id })
+                dialog.close()
+            }
+        }
+    }
+}

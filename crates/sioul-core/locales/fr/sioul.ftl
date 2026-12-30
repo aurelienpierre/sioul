@@ -14481,6 +14481,115 @@ clients-error-not-here = Le dossier de ce client n’est pas sur cet appareil.
 clients-error-not-open = Ce que Sioul garde sur cet appareil n’est pas encore ouvert : cela s’ouvre avec votre session.
 clients-error-other = Cela n’a pas pu être fait : { $why }
 
+# The Clients page (ClientsPage.qml, clientsview.rs; docs/clients.md, "The view").
+ui-clients = Clients
+clients-tab-today = Aujourd’hui
+clients-tab-all = Tous
+clients-tomorrow = Demain
+clients-today-none = Aucun rendez-vous avec un client aujourd’hui ni demain.
+clients-no-store = Les fichiers que Sioul garde sur cet appareil ne sont pas encore scellés : aucun dossier de client n’y est gardé. Les coordonnées de facturation de vos clients sont sous « Tous ».
+clients-none = Pas encore de client. Un client se crée avec « Nouveau », ou depuis la carte d’un contact.
+clients-none-found = Rien dans les dossiers de vos clients ne contient ces mots.
+clients-found-damaged = Une partie du dossier d’un client ne s’ouvre pas : rien n’y a été cherché.
+clients-archived = Archivés
+clients-is-archived = Archivé
+clients-visit-with = Avec { $name } ?
+clients-since = Client depuis { $month }
+clients-last = dernier rendez-vous : { $day }
+clients-next = prochain : { $day }
+clients-last-on = Dernier rendez-vous : { $day }
+clients-place-card = Carte
+clients-place-description = Description
+clients-place-note = Note
+clients-place-row = { $kind }, { $day }
+clients-place-attachment = Pièce jointe
+clients-yes = Oui
+clients-no = Non
+clients-card-gone = Une carte qui n’est plus dans vos contacts
+clients-note-untitled = Note sans titre
+clients-session-write = Écrire la séance
+clients-session-open = Ouvrir la séance
+clients-billing = Coordonnées de facturation
+clients-tied = Lié à ce client
+clients-file = Son dossier
+clients-description = Description
+clients-description-hint = Ce qui reste vrai de cette personne, dans vos mots
+clients-add-record = Ajouter une fiche : { $kind }
+clients-record = Fiche
+clients-records = Vos fiches
+clients-record-new = Un nouveau modèle de fiche : un soin, une visite…
+clients-note = Note
+clients-note-title = Titre
+clients-folder = Dossier
+clients-no-folder = Hors dossier
+clients-folders = Vos dossiers
+clients-folder-new = Un nouveau dossier
+clients-day = Jour
+clients-hour = Heure
+clients-history = Historique
+clients-templates = Dossiers et fiches…
+clients-start-from = Partir d’un métier
+clients-fields = Ses champs
+clients-field-new = Un nouveau champ
+clients-field-type = Ce que le champ contient
+clients-choice-new = Un nouveau choix
+clients-kind-appointments = Proposée sur un rendez-vous, comme sa séance
+clients-template-back = Remettre
+clients-type-line = Une ligne
+clients-type-text = Un texte
+clients-type-number = Un nombre
+clients-type-amount = Un montant
+clients-type-day = Un jour
+clients-type-duration = Une durée
+clients-type-choice = Un choix
+clients-type-choices = Plusieurs choix
+clients-type-yes-no = Oui ou non
+clients-type-supply = Un article des stocks
+clients-type-attachment = Une pièce jointe
+clients-value-unreadable = « { $field } » : ce qui est écrit ne se lit pas comme ce que ce champ contient.
+clients-attach-title = Joindre à son dossier
+clients-file-program = « { $name } » est un programme ou un script : Sioul ne l’ouvre pas.
+clients-file-not-opened = La pièce jointe n’a pas pu être copiée pour s’ouvrir dans une autre application.
+clients-export = Exporter pour cette personne…
+clients-export-title = Où va son dossier, lisible par qui l’ouvre
+clients-export-folder = Dossier client { $day }
+clients-unarchive = Sortir des archives
+clients-erase = Effacer…
+clients-erase-title = Effacer { $name } ?
+clients-erase-do = Effacer
+clients-stays-invoices = { $n ->
+    [one] Sa facture émise reste, comme la loi le demande.
+   *[other] Ses { $count } factures émises restent, comme la loi le demande.
+}
+clients-stays-drafts = { $n ->
+    [one] Son brouillon de facture reste.
+   *[other] Ses { $count } brouillons de factures restent.
+}
+clients-stays-projects = { $n ->
+    [one] Son projet reste.
+   *[other] Ses { $count } projets restent.
+}
+clients-stays-cards = { $n ->
+    [one] Sa carte reste dans Contacts.
+   *[other] Ses { $count } cartes restent dans Contacts.
+}
+clients-stays-events = { $n ->
+    [one] Son rendez-vous reste dans l’agenda.
+   *[other] Ses { $count } rendez-vous restent dans l’agenda.
+}
+clients-said-description = Description enregistrée.
+clients-said-note = Note enregistrée.
+clients-said-row = { $kind } : enregistré.
+clients-said-note-removed = Note retirée.
+clients-said-row-removed = Fiche retirée.
+clients-said-file-removed = Pièce jointe retirée.
+clients-said-archived = Client archivé.
+clients-said-unarchived = Client sorti des archives.
+clients-said-tied = Rendez-vous lié au client.
+clients-said-template = Dossiers et fiches modifiés.
+set-clients-word = Comment vous les appelez
+set-clients-word-help = Le nom de ce lieu : patients, adhérents, élèves… Vide, c’est « Clients ».
+
 ## Signets (docs/bookmarks.md) : les phrases du coffre, des agents et de la ligne de commande.
 bookmarks-error-not-open = Ce que Sioul garde sur cet appareil n’est pas encore ouvert : il s’ouvre avec votre session.
 bookmarks-error-no-store = Les signets vivent dans le coffre scellé de Sioul, que cet appareil ne garde pas encore.

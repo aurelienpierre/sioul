@@ -248,8 +248,7 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
         Kind::Invoices | Kind::Issued => sioul.as_mut().invoices_changed(),
         Kind::Supplies => sioul.as_mut().supplies_changed(),
         Kind::Rules => sioul.as_mut().rules_changed(),
-        // The clients' view adds its signal here.
-        Kind::Clients => {}
+        Kind::Clients => sioul.as_mut().clients_changed(),
         Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts => {}
         Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings => {}
     }

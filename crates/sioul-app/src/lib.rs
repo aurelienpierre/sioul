@@ -155,6 +155,8 @@ mod children;
 mod chosen;
 // A client on the one side card: its record, its writes where it lives, its Delete (card-unity step 13c).
 mod clientcard;
+// The Clients page: what it reads and does (docs/clients.md, "The view").
+mod clientsview;
 mod contactcard;
 // Clients' files once the store is open: the move, clients erased elsewhere (docs/clients.md).
 mod clientfiles;

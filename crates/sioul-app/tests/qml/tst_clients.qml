@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Clients (docs/clients.md, "The view"): the page (ClientsPage.qml) on a
+// stand-in for Sioul, at a phone's width and at a computer's: today's and
+// tomorrow's appointments, every client and the archived folded, one search
+// that opens the record holding the words; a client's page (ClientFile.qml),
+// its one inviting line while nothing is kept, its records, notes and
+// attachments; a session written from its appointment, only what was typed
+// sent; a refusal that keeps what was typed; what is asked before erasing.
+// Every person here is invented. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 1100
+    height: 891
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
+        signal clientsChanged
+
+        property var calls: []
+        property string word: ""
+        property string refuses: ""
+        property bool used: true
+        property string status: ""
+
+        function visit(more) {
+            return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", tomorrow: false, row: "" }, more)
+        }
+        function page() {
+            return { state: "open", problem: "", word: mock.word, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }
+        }
+        function file(id) {
+            const blank = { id: id, uri: "sioul:client/" + id, name: id === "c-1" ? "Marie Exemple" : "Paul Exemple", archived: false, line: "Client since March 2025", cards: [{ uid: "u", name: "Marie Exemple", line: "marie@example.org", key: "card" }], billing: ["Marie Exemple", "1 rue Exemple"], session: null, session_kind: "treatment", session_name: "Treatment", tied: [{ title: "Invoice 12", detail: "", date: "3 November", when: 5, kind: "invoice", uri: "sioul:invoice/12", key: "12" }], used: false, elsewhere: false, description: "", description_generation: "", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [] }], history: [], damaged: 0 }
+            if (id !== "c-1" || !mock.used)
+                return blank
+            return Object.assign(blank, { used: true, session: mock.visit({}), description: "Prefers mornings.", description_generation: "18446744073709551612", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [{ id: "r-1", kind: "treatment", day: "3 November", line: "Peeling · 45.00" }] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [{ id: "n-1", title: "First visit", day: "3 November", health: false }], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [{ id: "f-1", name: "consent.pdf", line: "PDF", health: false }] }], history: [{ when: 5, date: "3 November", kind: "row", title: "Treatment", detail: "Peeling", uri: "", key: "treatment/r-1", coming: false }] })
+        }
+        function row(asked) {
+            const there = asked.id !== ""
+            return { client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: there ? "2026-11-03" : "2026-12-30", time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }
+        }
+        function answerOf(kind, asked) {
+            if (kind === "clients-view")
+                return mock.page()
+            if (kind === "client-file")
+                return mock.file(asked.id)
+            if (kind === "client-row")
+                return mock.row(asked)
+            if (kind === "client-note")
+                return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: "", generation: "7" }
+            if (kind === "clients-search")
+                return { words: asked.words, found: asked.words === "nothing" ? [] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
+            if (kind === "clients-templates")
+                return { folders: [{ id: "consents", name: "Consents", parent: "", removed: false }], kinds: [{ id: "treatment", name: "Treatment", removed: false, appointments: true, fields: [{ id: "services", name: "Services", type: "line", type_words: "A line", removed: false, choices: [] }] }], starts: [{ id: "beauty", name: "Beauty care", about: "Treatments and consents" }], types: [{ id: "line", name: "A line" }, { id: "choice", name: "One choice" }] }
+            return {}
+        }
+        function ask(kind, args) {
+            Qt.callLater(() => mock.answered(kind + " " + args, JSON.stringify(mock.answerOf(kind, JSON.parse(args || "{}")))))
+            return ""
+        }
+        function askSaid(kind, args) {
+            return mock.ask(kind, args)
+        }
+        function clientAct(token, act, json) {
+            mock.calls.push({ act: act, args: JSON.parse(json) })
+            const answer = { kind: "client-file", act: act, id: "c-1", problem: mock.refuses }
+            if (act === "erase-asks")
+                Object.assign(answer, { name: "Marie Exemple", says: "What goes.\n\nWhat stays." })
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
+        }
+        function text(key) {
+            return key === "qt-locale" ? "en_GB" : key
+        }
+        function textWith(key, name, value) {
+            return key + ": " + value
+        }
+        function textArgs(key, args) {
+            return key + " " + args
+        }
+        function textCounted(key, n) {
+            return key + " " + n
+        }
+        function settings(view) {
+            return "[]"
+        }
+    }
+
+    QtObject {
+        id: shell
+
+        property bool compact: false
+        property var opened: []
+        property var billed: []
+        readonly property QtObject cardHost: QtObject {
+            function startNew(kind, fill) {}
+        }
+        function openCard(ref) {
+            shell.opened.push(ref)
+        }
+        function openThing(item) {
+            shell.opened.push(item)
+        }
+        function openContact(key) {
+            shell.opened.push({ kind: "contact", key: key })
+        }
+        function makeInvoiceDraft(making) {
+            shell.billed.push(making)
+        }
+        function showNewMenu(item) {}
+    }
+
+    Component {
+        id: pageComponent
+
+        ClientsPage {
+            anchors.fill: parent
+            sioul: mock
+            theme: testTheme
+            window: shell
+        }
+    }
+
+    TestCase {
+        name: "Clients"
+        when: windowShown
+
+        function init() {
+            mock.calls = []
+            mock.word = ""
+            mock.refuses = ""
+            mock.used = true
+            shell.opened = []
+            shell.billed = []
+            shell.compact = false
+            root.width = 1100
+        }
+
+        function all(item, name, into) {
+            const found = into || []
+            if (!item)
+                return found
+            if (item.objectName === name && item.visible)
+                found.push(item)
+            for (let i = 0; i < (item.children || []).length; ++i)
+                all(item.children[i], name, found)
+            return found
+        }
+        function one(item, name) {
+            tryVerify(() => all(item, name).length > 0, 3000, name + " shows")
+            return all(item, name)[0]
+        }
+        // Pressed once the layout has placed it (a Flow and a scrolled page settle a frame later).
+        function tap(item) {
+            wait(60)
+            mouseClick(item)
+        }
+        function made() {
+            const page = createTemporaryObject(pageComponent, root)
+            verify(page !== null, "the page")
+            tryVerify(() => page.shown.clients.length === 3, 3000, "its lists came")
+            return page
+        }
+        // What stands over the page (a dialog) hangs from the window's overlay.
+        function overlay() {
+            return root.Overlay.overlay
+        }
+        function fields() {
+            tryVerify(() => all(overlay(), "clientField").length === 7, 3000, "the form's fields")
+            return all(overlay(), "clientField")
+        }
+        function pressed(name) {
+            const buttons = one(overlay(), name)
+            tap(buttons)
+        }
+
+        function test_today_and_tomorrow_first() {
+            const page = made()
+            compare(all(page, "clientsVisit").length, 2)
+            compare(all(page, "clientsVisitTie").length, 1, "only the one a title names is asked")
+            tap(all(page, "clientsVisitTie")[0])
+            compare(mock.calls[0].act, "tie")
+            compare(mock.calls[0].args.client, "c-2")
+            compare(mock.calls[0].args.uri, "sioul:event/e-2")
+        }
+
+        function test_every_client_and_the_archived_folded() {
+            const page = made()
+            page.tab = "all"
+            compare(all(page, "clientsRow").length, 3)
+            const archived = one(page, "clientsArchived")
+            verify(!archived.open)
+            // A billing profile alone has no file: its side card.
+            tap(all(page, "clientsRow")[2])
+            compare(shell.opened[0].itemId, "profile:shop")
+            compare(page.openId, "")
+        }
+
+        function test_your_word_for_them_names_the_page() {
+            mock.word = "Patients"
+            const page = made()
+            compare(page.called, "Patients")
+        }
+
+        function test_one_search_opens_the_record_that_holds_the_words() {
+            const page = made()
+            page.search("peeling")
+            const found = one(page, "clientsFound")
+            verify(found.Accessible.name.indexOf("Treatment of 3 November") >= 0)
+            tap(found)
+            compare(page.openId, "c-1")
+            compare(all(fields()[0], "clientFieldLine")[0].text, "Peeling")
+            page.search("nothing")
+            one(page, "clientsNoneFound")
+        }
+
+        function test_a_client_with_nothing_kept_has_one_inviting_line() {
+            mock.used = false
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientInvite"))
+            const field = one(page, "clientWordsField")
+            field.text = "Prefers mornings."
+            tap(one(page, "clientWordsSave"))
+            compare(mock.calls[0].act, "description")
+            compare(mock.calls[0].args.text, "Prefers mornings.")
+            tryVerify(() => all(page, "clientWordsField").length === 0, 2000, "written: read again")
+        }
+
+        // Changed elsewhere meanwhile: said, and what was typed stays; its generation went whole.
+        function test_a_refusal_keeps_what_was_typed() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientDescribe"))
+            const field = one(page, "clientWordsField")
+            compare(field.text, "Prefers mornings.")
+            field.text = "Prefers evenings."
+            mock.refuses = "Changed elsewhere."
+            tap(one(page, "clientWordsSave"))
+            compare(mock.calls[0].args.generation, "18446744073709551612")
+            tryCompare(page, "problem", "Changed elsewhere.")
+            compare(one(page, "clientWordsField").text, "Prefers evenings.")
+            verify(page.keepMade, "the page stays made while it is written")
+        }
+
+        function test_a_file_shows_its_records_notes_and_attachments() {
+            const page = made()
+            page.open("c-1")
+            compare(one(page, "clientRecord").title, "3 November")
+            compare(one(page, "clientNote").title, "First visit")
+            compare(one(page, "clientAttachment").title, "consent.pdf")
+            compare(one(page, "clientWords").text, "Prefers mornings.")
+            compare(all(page, "clientMoment").length, 0, "the history is folded")
+            tap(one(page, "clientBill"))
+            compare(shell.billed[0].client, "sioul:client/c-1")
+            one(page, "clientAttachment").clicked()
+            compare(mock.calls[0].act, "open")
+            compare(mock.calls[0].args.id, "f-1")
+        }
+
+        // A session: the appointment's day and hour given, only what was typed sent, tied to it.
+        function test_a_session_is_written_from_its_appointment() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientSession"))
+            const form = fields()
+            compare(one(overlay(), "clientRowTime").text, "14:00")
+            const line = all(form[0], "clientFieldLine")[0]
+            tryVerify(() => line.activeFocus, 2000, "the cursor in the first field")
+            keyClick("P")
+            keyClick("e")
+            const choice = all(form[3], "clientFieldChoice")[0]
+            choice.activated(2)
+            const ticks = all(form[4], "clientFieldTick")
+            ticks[1].click()
+            all(form[5], "clientFieldYesNo")[0].activated(1)
+            compare(all(form[6], "clientFieldLine").length, 0, "a supply is shown, not typed")
+            pressed("dialogMain")
+            compare(mock.calls.length, 1)
+            const sent = mock.calls[0].args
+            compare(mock.calls[0].act, "row")
+            compare(sent.event, "sioul:event/e-1")
+            compare(sent.day, "2026-12-30")
+            compare(sent.time, "14:00")
+            compare(JSON.stringify(sent.fields), JSON.stringify({ services: "Pe", skin: "oily", areas: ["hands"], photo: true }))
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000, "saved: the form closes")
+        }
+
+        function test_a_record_refused_keeps_its_form() {
+            const page = made()
+            page.open("c-1")
+            one(page, "clientRecord").clicked()
+            all(fields()[1], "clientFieldLine")[0].text = "x"
+            all(fields()[1], "clientFieldLine")[0].textEdited()
+            mock.refuses = "Not an amount."
+            pressed("dialogMain")
+            wait(50)
+            compare(all(fields()[1], "clientFieldLine")[0].text, "x")
+            compare(mock.calls[0].args.fields.price, "x")
+            verify(mock.calls[0].args.fields.services === undefined, "what was not changed is not sent")
+        }
+
+        function test_a_note_goes_with_the_generation_read() {
+            const page = made()
+            page.open("c-1")
+            one(page, "clientNote").clicked()
+            const text = one(overlay(), "clientNoteText")
+            tryCompare(text, "text", "Agreed.\n")
+            text.text = "Agreed, twice."
+            pressed("dialogMain")
+            compare(mock.calls[0].act, "note")
+            compare(mock.calls[0].args.generation, "7")
+            compare(mock.calls[0].args.text, "Agreed, twice.")
+        }
+
+        // Nothing is erased before it is confirmed, by name, with what stays.
+        function test_erasing_asks_first() {
+            const page = made()
+            page.open("c-1")
+            one(page, "clientMenu")
+            page.askErase()
+            const erase = one(overlay(), "dialogMain")
+            compare(mock.calls.map(c => c.act).join(" "), "erase-asks")
+            compare(erase.text, "clients-erase-do")
+            tap(erase)
+            compare(mock.calls[1].act, "erase")
+            compare(mock.calls[1].args.client, "c-1")
+            tryCompare(page, "openId", "")
+        }
+
+        function test_the_templates_change_one_thing_at_a_time() {
+            const page = made()
+            page.openTemplates()
+            const names = one(overlay(), "templateKindAdd")
+            const typed = all(names, "templateNew")[0]
+            typed.text = "Consultation"
+            typed.accepted()
+            compare(mock.calls[0].act, "template")
+            compare(JSON.stringify(mock.calls[0].args), JSON.stringify({ what: "kind", does: "add", name: "Consultation" }))
+            compare(typed.text, "")
+        }
+
+        // On a phone, the client open takes the page; Back gives the list again; nothing past the edge.
+        function test_a_phone_shows_one_at_a_time() {
+            root.width = 412
+            shell.compact = true
+            const page = made()
+            verify(all(page, "clientsHead").length === 1)
+            page.open("c-1")
+            one(page, "clientName")
+            compare(all(page, "clientsHead").length, 0)
+            verify(page.canGoBack)
+            for (const name of ["clientName", "clientRecord", "clientNote", "clientAttachmentMenu", "clientMenu", "clientAttach", "clientTemplates"]) {
+                const item = one(page, name)
+                const right = item.mapToItem(page, item.width, 0).x
+                verify(right <= page.width + 0.5, name + " ends at " + right)
+            }
+            page.back()
+            compare(all(page, "clientsHead").length, 1)
+        }
+
+        // Let go and made again (PageKeeper.qml): the client open, the tab and the words given back.
+        function test_the_page_comes_back_as_it_was() {
+            const page = made()
+            page.tab = "all"
+            page.open("c-1")
+            const state = page.keptState()
+            const again = made()
+            again.restoreState(state)
+            compare(again.tab, "all")
+            compare(again.openId, "c-1")
+            tryVerify(() => again.file !== null, 2000)
+        }
+    }
+}

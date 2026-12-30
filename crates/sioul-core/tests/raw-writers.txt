@@ -1396,8 +1396,8 @@ sioul-core/src/sealed/moving.rs	remove_empty_folders_all	1	std::fs::remove_dir(d
 sioul-core/src/sealed/moving.rs	remove_old_locks	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/moving.rs	remove_old_locks	1	std::fs::remove_file(&place)
 
-# sioul-app/src/storegate.rs: a sealed paper's, letter's or note's file copied in clear into the runtime folder (else Sioul's cache) for another program to open, and those copies taken away at the next start: no item.
-sioul-app/src/storegate.rs	openable	1	crate::files::write(&copy, bytes)
+# sioul-app/src/storegate.rs: a sealed paper's, letter's or note's file, or a client's attachment, copied in clear into the runtime folder (else Sioul's cache) for another program to open, and those copies taken away at the next start: no item.
+sioul-app/src/storegate.rs	copied	1	crate::files::write(&copy, bytes)
 sioul-app/src/storegate.rs	forget_opened	1	sioul_core::filelock::remove_dir_wiping(&folder)
 # sioul-app/src/work.rs: a voice memo recorded in clear beside a sealed notes folder, sealed into its place, at its end or at the next start: no item.
 sioul-app/src/work.rs	memo_settled	1	crate::files::rename(&beside, &place)
@@ -1538,3 +1538,6 @@ sioul-sync/src/hours.rs	save	1	crate::files::write(Self::path(state), text)
 # sioul-sync/src/bound.rs: the servers each secret of this device was given for (TOML in Sioul's state, never shared) and the mark that the once-per-device binding ran, written whole (files::write_whole: private from its creation, put on the disk, then moved): no calendar's item. The door of events' writers (vdir::write_item…) holds calendars' items only.
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(path, &temporary, text)
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(&mark, &mark.with_extension("new")
+
+# sioul-app/src/clientsview.rs: a client's file exported in clear, on the person's ask, in a new folder of the one chosen: no item.
+sioul-app/src/clientsview.rs	export	1	crate::files::write(&to, bytes)

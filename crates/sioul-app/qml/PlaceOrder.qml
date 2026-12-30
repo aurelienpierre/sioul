@@ -5,7 +5,7 @@
 // draws and the keys Ctrl+1 to Ctrl+0 follow (main.qml): Porch, Health,
 // Projects (the umbrella of what follows), Mail, Texts, Agenda, Tasks,
 // Contacts, Notes, Papers, Sites, Bookmarks, Letters, Time, Budgets,
-// Supplies; Clients last once they have a page of their own. Rules are not
+// Supplies, and Clients last, under the word you call them (`said`). Rules are not
 // among them: their button is in the bar at the column's foot, after
 // Accounts (the owner's word of 5 December 2026: Rules hold no object of
 // their own, only actions between objects; Places.qml). Only the order
@@ -37,6 +37,19 @@ QtObject {
         }
     }
 
+    // The places under a word of yours (`clients.word`, "patients"), by their name.
+    readonly property var called: {
+        try {
+            return JSON.parse(order.features || "{}").called || {}
+        } catch (e) {
+            return {}
+        }
+    }
+    // A place's name as it shows: your own word for it, else Sioul's.
+    function said(name, sioul) {
+        return order.called[name] || sioul.text(name)
+    }
+
     // Every place, in the menu's order.
     readonly property var all: [
         { page: 0, name: "ui-porch", iconName: "mail-folder-inbox" },
@@ -54,9 +67,8 @@ QtObject {
         { page: 15, name: "ui-letters", iconName: "mail-read" },
         { page: 8, name: "ui-time", iconName: "clock" },
         { page: 9, name: "ui-budgets", iconName: "wallet-open" },
-        { page: 17, name: "ui-supplies", iconName: "sioul-supplies" }
-        // Clients here, last, once they have a page of their own (today a
-        // client's profile is on their contact's page or their project's).
+        { page: 17, name: "ui-supplies", iconName: "sioul-supplies" },
+        { page: 20, name: "ui-clients", iconName: "view-financial-account" }
     ]
     // The places this device shows, in that order.
     readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true) && order.hidden.indexOf(place.name) < 0)

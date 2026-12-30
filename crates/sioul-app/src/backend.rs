@@ -952,6 +952,12 @@ pub mod qobject {
         #[qinvokable]
         fn dated_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
+        /// An act of the Clients page (`clientsview::act`: a description, a note, a row, an
+        /// attachment, archive, erase, export, the templates), made by the forms' thread and told
+        /// by `thing_written` with its token.
+        #[qinvokable]
+        fn client_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
+
         /// An appointment as part F says it, for its card (`agenda::appointment_card`):
         /// when to leave, what prepares it, Before and Bring. Reads only.
         #[qinvokable]
@@ -4339,6 +4345,10 @@ pub mod qobject {
         #[qsignal]
         fn agendas_changed(self: Pin<&mut Sioul>);
 
+        /// A client, its file or the clients' templates changed (`changes`): the Clients page reads them again.
+        #[qsignal]
+        fn clients_changed(self: Pin<&mut Sioul>);
+
         /// The papers changed (`changes`): the Papers page and a person's page read them again.
         #[qsignal]
         fn papers_changed(self: Pin<&mut Sioul>);
@@ -5824,6 +5834,10 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         tell(qt, shared, sioul_core::features::said_switched(tr(), &load_config(), feature, *on));
         features_now(qt);
     }
+    // What the clients are called names their place in the column.
+    if key == "clients.word" {
+        features_now(qt);
+    }
     // What the setting changes is shown again.
     if let Some(project) = key.strip_prefix("project.").and_then(|k| k.strip_suffix(".routes")) {
         retie_project(qt, shared, project.to_string());
@@ -5906,6 +5920,11 @@ fn features_json() -> String {
     let profile = features::Profile::of(&config);
     let today = sioul_core::zone::now().date();
     let offer: Option<Feature> = features::offer_due(&config, &profile, today).filter(|f| features::offer(&config_path(), *f, today).is_ok());
+    // The places under a word of the person's own (PlaceOrder.qml's `said`).
+    json["called"] = match config.clients.word.trim() {
+        "" => serde_json::json!({}),
+        word => serde_json::json!({ "ui-clients": word }),
+    };
     json["offer"] = offer.map_or(serde_json::Value::Null, |f| serde_json::json!({ "id": f.id(), "line": say("feature-offer", &[("name", f.name(tr()))]) }));
     json.to_string()
 }
@@ -9720,6 +9739,20 @@ impl qobject::Sioul {
         );
     }
 
+    fn client_act(&self, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                // An act that breaks is still answered, so that its button never waits for good.
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::clientsview::act(&qt, &shared, &act, &json)))
+                    .unwrap_or_else(|_| serde_json::json!({ "kind": "client-file", "act": act, "id": "", "problem": tr().text("task-save-failed-unknown", None) }).to_string());
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
+    }
+
     fn letter_dates(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let problem = crate::dated::letter_dates(&id.to_string(), &edit.to_string());
         if problem.is_empty() {
@@ -13421,6 +13454,32 @@ impl qobject::Sioul {
             // « Left »): the wallet (PapersPage.qml), the letters (LettersPage.qml), each leaving out
             // what waits for its Undo's seconds (in memory); the Porch's cards (PorchPage.qml): the
             // sharing's withheld stores, GitHub's invitation, the topics' first card, the spam card.
+            // The Clients page (ClientsPage.qml, `clientsview`): its lists, a client's page by {id}, a
+            // row's form by {client, kind, id} or {client, kind, start}, a note by {client, id}, the
+            // search over every file by {words}, the templates; every client's file read and opened here.
+            "clients-view" => {
+                let shared = self.shared();
+                Arc::new(move || crate::clientsview::view(&shared))
+            }
+            "client-file" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let id = asked["id"].as_str().unwrap_or_default().to_string();
+                let shared = self.shared();
+                Arc::new(move || crate::clientsview::one(&shared, &id))
+            }
+            "client-row" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::row(&shared, &asked))
+            }
+            "client-note" => {
+                let asked = json.clone();
+                Arc::new(move || crate::clientsview::note(&asked))
+            }
+            "clients-search" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::found(&shared, &asked))
+            }
+            "clients-templates" => Arc::new(crate::clientsview::templates),
             "papers-view" => {
                 let shared = self.shared();
                 Arc::new(move || crate::papers::view(&crate::mail::hidden_later(&shared)))

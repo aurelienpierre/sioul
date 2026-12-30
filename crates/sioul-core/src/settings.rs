@@ -580,6 +580,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("supplies.compare", "supplies-compare", Kind::Text, SettingValue::Text(config.supplies.compare.clone().unwrap_or_else(|| crate::config::SupplySettings::COMPARE.to_string())));
             tag_looks(&mut b, crate::looks::SUPPLY, tr);
         }
+        // The Clients page's own: what the person calls them, which names their place.
+        "clients" => {
+            b.push("clients.word", "clients-word", Kind::Text, SettingValue::Text(config.clients.word.clone()));
+        }
         // The Bookmarks page's own: its categories' looks.
         "bookmarks" => {
             tag_looks(&mut b, crate::looks::BOOKMARK, tr);
@@ -2443,6 +2447,7 @@ mod tests {
         assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.from_shows", "looks.letter"]);
         assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
         assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
+        assert_eq!(keys("clients"), vec!["clients.word"]);
         // Each type's tags with their looks, last in its own page's ⚙ (docs/looks.md).
         assert_eq!(keys("bookmarks"), vec!["looks.bookmark"]);
         // No line says where another page's setting is: the lanes' help says it, by their mail.
@@ -2537,14 +2542,14 @@ mod tests {
         assert_eq!(for_view("texts", &config, &tr, &[], None).iter().map(|s| (s.key.as_str(), s.kind)).collect::<Vec<_>>(), [("texts.sending", Kind::TextsSending)]);
         let regions = for_view("contacts", &config, &tr, &[], None).into_iter().find(|s| s.key == "contacts.region").unwrap().choices;
         assert!(regions.len() > 30 && regions.iter().all(|c| !c.label.starts_with("country-")), "{regions:?}");
-        for view in ["porch", "mail", "accounts", "account:a", "senders", "agenda", "tasks", "notes", "sites", "bitwarden", "money", "texts", "contacts", "letters", "papers", "supplies", "bookmarks", "parameters"] {
+        for view in ["porch", "mail", "accounts", "account:a", "senders", "agenda", "tasks", "notes", "sites", "bitwarden", "money", "texts", "contacts", "letters", "papers", "supplies", "clients", "bookmarks", "parameters"] {
             for key in keys(view) {
                 if let Some(other) = seen.insert(key.clone(), view) {
                     panic!("{key} is set in {other} and in {view}");
                 }
             }
         }
-        for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "bookmarks"] {
+        for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "clients", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
         }
     }
@@ -3138,7 +3143,7 @@ mod tests {
         let (config, tr) = (Config::default(), Translator::new("en"));
         let none = Features::only(&[]);
         let all = Features::all_on();
-        for (view, feature) in [("money", Feature::Budgets), ("papers", Feature::Papers), ("letters", Feature::Letters), ("supplies", Feature::Supplies)] {
+        for (view, feature) in [("money", Feature::Budgets), ("papers", Feature::Papers), ("letters", Feature::Letters), ("supplies", Feature::Supplies), ("clients", Feature::Clients)] {
             assert!(!for_view(view, &config, &tr, &[], None).is_empty(), "{view} has rows");
             assert!(for_view_with(view, &config, &tr, &[], None, &none).is_empty(), "{view}: {feature:?} off");
             assert_eq!(for_view_with(view, &config, &tr, &[], None, &Features::only(&[feature])).len(), for_view(view, &config, &tr, &[], None).len(), "{view}: {feature:?} on");

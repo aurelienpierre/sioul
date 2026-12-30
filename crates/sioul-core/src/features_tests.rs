@@ -284,7 +284,7 @@ fn the_window_hides_only_what_is_listed() {
     }
     let none = Features::only(&[]).json(&tr);
     let hidden = |part: &str| -> Vec<String> { none["hidden"][part].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect() };
-    assert_eq!(hidden("places"), ["ui-supplies", "ui-time", "ui-budgets", "ui-papers", "ui-letters"]);
+    assert_eq!(hidden("places"), ["ui-clients", "ui-supplies", "ui-time", "ui-budgets", "ui-papers", "ui-letters"]);
     assert_eq!(hidden("sections"), ["invoices"]);
     assert_eq!(hidden("parts"), ["clients", "invoices", "medicines"]);
     for never in ["ui-health", "ui-porch", "ui-projects", "ui-mail", "ui-agenda", "ui-tasks", "ui-contacts", "ui-notes", "ui-sites", "ui-bookmarks"] {

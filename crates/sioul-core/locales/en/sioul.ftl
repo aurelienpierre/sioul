@@ -14018,6 +14018,115 @@ clients-error-not-here = This client's file is not on this device.
 clients-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.
 clients-error-other = It could not be done: { $why }
 
+# The Clients page (ClientsPage.qml, clientsview.rs; docs/clients.md, "The view").
+ui-clients = Clients
+clients-tab-today = Today
+clients-tab-all = All
+clients-tomorrow = Tomorrow
+clients-today-none = No appointment with a client today or tomorrow.
+clients-no-store = The files Sioul keeps on this device are not sealed yet, so no client's file is kept here. Your clients' billing details are under All.
+clients-none = No client yet. A client is made with New, or from a contact's card.
+clients-none-found = Nothing in your clients' files holds these words.
+clients-found-damaged = A part of a client's file does not open: it was not searched.
+clients-archived = Archived
+clients-is-archived = Archived
+clients-visit-with = With { $name }?
+clients-since = Client since { $month }
+clients-last = last on { $day }
+clients-next = next on { $day }
+clients-last-on = Last on { $day }
+clients-place-card = Card
+clients-place-description = Description
+clients-place-note = Note
+clients-place-row = { $kind } of { $day }
+clients-place-attachment = Attachment
+clients-yes = Yes
+clients-no = No
+clients-card-gone = A card that is no longer in your contacts
+clients-note-untitled = Untitled note
+clients-session-write = Write the session
+clients-session-open = Open the session
+clients-billing = Billing details
+clients-tied = Tied to this client
+clients-file = Their file
+clients-description = Description
+clients-description-hint = What stays true of them, in your words
+clients-add-record = Add a record: { $kind }
+clients-record = Record
+clients-records = Your records
+clients-record-new = A new kind of record: a treatment, a visit…
+clients-note = Note
+clients-note-title = Title
+clients-folder = Folder
+clients-no-folder = In no folder
+clients-folders = Your folders
+clients-folder-new = A new folder
+clients-day = Day
+clients-hour = Hour
+clients-history = History
+clients-templates = Folders and records…
+clients-start-from = Start from a trade
+clients-fields = Its fields
+clients-field-new = A new field
+clients-field-type = What the field holds
+clients-choice-new = A new choice
+clients-kind-appointments = Offered on an appointment, as its session
+clients-template-back = Bring back
+clients-type-line = A line
+clients-type-text = A text
+clients-type-number = A number
+clients-type-amount = An amount
+clients-type-day = A day
+clients-type-duration = A duration
+clients-type-choice = One choice
+clients-type-choices = Several choices
+clients-type-yes-no = Yes or no
+clients-type-supply = A supply
+clients-type-attachment = An attachment
+clients-value-unreadable = “{ $field }” does not read as what this field holds.
+clients-attach-title = Attach to their file
+clients-file-program = “{ $name }” is a program or a script: Sioul does not open it.
+clients-file-not-opened = The attachment could not be copied for another application to open.
+clients-export = Export for them…
+clients-export-title = Where their file goes, readable by anyone who opens it
+clients-export-folder = Client file { $day }
+clients-unarchive = Take out of the archive
+clients-erase = Erase…
+clients-erase-title = Erase { $name }?
+clients-erase-do = Erase
+clients-stays-invoices = { $n ->
+    [one] Their issued invoice stays, as the law asks.
+   *[other] Their { $count } issued invoices stay, as the law asks.
+}
+clients-stays-drafts = { $n ->
+    [one] Their draft invoice stays.
+   *[other] Their { $count } draft invoices stay.
+}
+clients-stays-projects = { $n ->
+    [one] Their project stays.
+   *[other] Their { $count } projects stay.
+}
+clients-stays-cards = { $n ->
+    [one] Their contact card stays in Contacts.
+   *[other] Their { $count } contact cards stay in Contacts.
+}
+clients-stays-events = { $n ->
+    [one] Their appointment stays in the agenda.
+   *[other] Their { $count } appointments stay in the agenda.
+}
+clients-said-description = Description saved.
+clients-said-note = Note saved.
+clients-said-row = { $kind }: saved.
+clients-said-note-removed = Note removed.
+clients-said-row-removed = Record removed.
+clients-said-file-removed = Attachment removed.
+clients-said-archived = Client archived.
+clients-said-unarchived = Client out of the archive.
+clients-said-tied = Appointment tied to the client.
+clients-said-template = Folders and records changed.
+set-clients-word = What you call them
+set-clients-word-help = The name of this place: patients, members, students… Empty, it is Clients.
+
 ## Bookmarks (docs/bookmarks.md): the store's sentences, the agents' and the command line's.
 bookmarks-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.
 bookmarks-error-no-store = Bookmarks live in Sioul's sealed store, which this device does not keep yet.

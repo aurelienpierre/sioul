@@ -623,10 +623,25 @@ pub(crate) fn openable(path: &std::path::Path) -> Option<std::path::PathBuf> {
     let bytes = crate::files::read(path).ok()?;
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut hasher);
-    let top = opened_folder();
-    let folder = top.join(format!("{:016x}", hasher.finish()));
+    copied(hasher.finish(), path.file_name()?, &bytes)
+}
+
+/// A client's attachment (`id`, sealed under it, its name inside the seal) in clear for another
+/// program to open, as `openable` does: its own name without any folder.
+pub(crate) fn openable_bytes(id: &str, name: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    ("client-file", id).hash(&mut hasher);
+    let safe: String = name.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c }).collect();
+    let safe = safe.trim().trim_matches('.');
+    copied(hasher.finish(), std::ffi::OsStr::new(if safe.is_empty() { "file" } else { safe }), bytes)
+}
+
+/// `bytes` written in clear as `name`, in `opened_folder`'s folder of their own (`own`).
+fn copied(own: u64, name: &std::ffi::OsStr, bytes: &[u8]) -> Option<std::path::PathBuf> {
+    let folder = opened_folder().join(format!("{own:016x}"));
     crate::files::DirBuilder::new().recursive(true).mode(0o700).create(&folder).ok()?;
-    let copy = folder.join(path.file_name()?);
+    let copy = folder.join(name);
     crate::files::write(&copy, bytes).ok()?;
     Some(copy)
 }

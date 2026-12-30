@@ -179,7 +179,8 @@ pub struct Whole {
     /// It is not on this device: nothing of it is read nor written here.
     pub elsewhere: bool,
     pub description: String,
-    pub description_generation: u64,
+    /// The generation it was read at, as a text (a number of 64 bits is more than the page's numbers hold); "" none.
+    pub description_generation: String,
     pub databases: Vec<Database>,
     pub folders: Vec<FolderFile>,
     pub history: Vec<Moment>,
@@ -610,7 +611,7 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
     let mut damaged = 0;
     if let Some(d) = part(file::description(base.door, id), &mut damaged)? {
         out.description = d.text;
-        out.description_generation = d.generation;
+        out.description_generation = d.generation.to_string();
     }
     let notes = part(file::notes(base.door, id), &mut damaged)?;
     let attachments = part(file::attachments(base.door, id), &mut damaged)?;

@@ -1,0 +1,705 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Clients (docs/clients.md, "The view"; clientsview.rs): the people you work
+// for, under the word you call them. « Aujourd'hui », the clients of today's
+// and tomorrow's appointments, in their order, each a press away from writing
+// its session; « Tous », every client, the archived folded at the end, and
+// one search over every file (names, notes, records, attachments), which
+// says where the words are. At the right, the one open (ClientFile.qml); on a
+// phone it takes the page and Back closes it. A client this device holds the
+// billing profile of alone opens its side card. Everything is read and
+// written off the window's thread (`ask`, `clientAct`).
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Dialogs
+import QtQuick.Layouts
+
+Item {
+    id: page
+
+    required property var sioul
+    required property var theme
+    required property var window
+
+    property var shown: ({ state: "open", problem: "", word: "", visits: [], clients: [], archived: [] })
+    // The clients of today and tomorrow ("today"), or every client ("all").
+    property string tab: "today"
+    property string query: ""
+    // What the search found over every file; null until its answer.
+    property var found: null
+    property bool archivedShown: false
+    property string problem: ""
+    // The client open, by its id, and its page as Rust made it last (`view::Whole`); null until then.
+    property string openId: ""
+    property var file: null
+    // What this place is called: your own word, else « Clients ».
+    readonly property string called: (page.shown.word || "") !== "" ? page.shown.word : page.sioul.text("ui-clients")
+    readonly property bool searching: page.tab === "all" && page.query.trim() !== ""
+    readonly property var visitsNow: (page.shown.visits || []).filter(v => !v.tomorrow)
+    readonly property var visitsThen: (page.shown.visits || []).filter(v => v.tomorrow)
+
+    // On a phone, the client open takes the page; Back closes it (main.qml).
+    readonly property bool canGoBack: page.openId !== ""
+    readonly property string barManual: page.openId !== "" ? "client-files#a-clients-file" : ""
+    function back() {
+        page.openId = ""
+        page.file = null
+    }
+
+    // What is asked of the forms' thread (`clientAct`) and not yet answered: what its answer does, by token.
+    property var pending: ({})
+    property int asks: 0
+    // Let go after a while unseen (PageKeeper.qml): never while an act waits for its answer or a
+    // form is open; made again as it was, held in the keeper's memory (never written).
+    readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || templates.visible || fileView.writing
+    function keptState() {
+        return { tab: page.tab, query: page.query, archived: page.archivedShown, open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
+    }
+    function restoreState(state) {
+        if (!state)
+            return
+        page.tab = state.tab || "today"
+        page.query = state.query || ""
+        page.archivedShown = state.archived === true
+        if (state.open) {
+            page.open(state.open)
+            detailScroll.restore(state.detail)
+        }
+        listScroll.restore(state.list)
+    }
+    KeptScroll {
+        id: listScroll
+
+        sioul: page.sioul
+        writes: false
+        view: scroll
+    }
+    KeptScroll {
+        id: detailScroll
+
+        sioul: page.sioul
+        writes: false
+        view: detail
+    }
+
+    readonly property Asked viewAsk: Asked {
+        sioul: page.sioul
+        kind: "clients-view"
+        onArrived: text => listPlace.keep(() => {
+            page.shown = JSON.parse(text)
+        })
+    }
+    readonly property Asked fileAsk: Asked {
+        sioul: page.sioul
+        kind: page.openId !== "" ? "client-file" : ""
+        args: page.openId !== "" ? JSON.stringify({ id: page.openId }) : ""
+        onArrived: text => page.fileCame(text)
+    }
+    readonly property Asked searchAsk: Asked {
+        sioul: page.sioul
+        kind: page.searching ? "clients-search" : ""
+        args: page.searching ? JSON.stringify({ words: page.query.trim() }) : ""
+        onArrived: text => {
+            const got = JSON.parse(text)
+            if (page.searching && got.words === page.query.trim())
+                page.found = got
+        }
+    }
+
+    // The client's page came: shown when it is the one open; one no longer there closes, its reason said.
+    function fileCame(text) {
+        const got = JSON.parse(text)
+        if (got.id !== page.openId)
+            return
+        if (got.gone) {
+            page.problem = got.problem || ""
+            page.back()
+            return
+        }
+        detailPlace.keep(() => {
+            page.file = got
+        })
+    }
+
+    function reload() {
+        page.viewAsk.again()
+        if (page.openId !== "")
+            page.fileAsk.again()
+        if (page.searching)
+            page.searchAsk.again()
+    }
+
+    // The words typed, searched a moment after the last letter: every file is read at each search.
+    Timer {
+        id: searchSoon
+
+        interval: 250
+        onTriggered: page.searchAsk.again()
+    }
+    function search(words) {
+        page.query = words
+        page.found = null
+        if (words.trim() === "")
+            return
+        page.tab = "all"
+        searchSoon.restart()
+    }
+
+    // One client's page; a client of the profiles alone, its side card.
+    function open(id) {
+        if (id.startsWith("profile:")) {
+            page.window.openCard({ kind: "client", itemId: id })
+            return
+        }
+        if (id !== page.openId)
+            page.file = null
+        page.problem = ""
+        page.openId = id
+        page.fileAsk.again()
+    }
+
+    // An act, its answer handed to `then` (an object with its `id`, its `problem`…); its problem said.
+    function act(name, asked, then) {
+        page.asks += 1
+        const token = "client-act " + Date.now() + " " + page.asks
+        const pending = Object.assign({}, page.pending)
+        pending[token] = then || (() => {})
+        page.pending = pending
+        page.problem = ""
+        page.sioul.clientAct(token, name, JSON.stringify(asked))
+    }
+    function heard(token, text) {
+        if (!Object.prototype.hasOwnProperty.call(page.pending, token))
+            return
+        const then = page.pending[token]
+        const pending = Object.assign({}, page.pending)
+        delete pending[token]
+        page.pending = pending
+        const answer = JSON.parse(text || "{}")
+        page.problem = answer.problem || ""
+        then(answer)
+        page.reload()
+    }
+
+    // A record's form: one there (`id`), or a new one of `kind`; `visit`, the appointment it is
+    // written about: its day, its hour and its ties given.
+    function openRow(client, kind, id, visit) {
+        rowDialog.begin({ client: client, kind: kind, id: id || "", visit: visit || null })
+    }
+    function openNote(client, id, folder) {
+        noteDialog.begin({ client: client, id: id || "", folder: folder || "", folders: page.file ? page.file.folders || [] : [] })
+    }
+    // What a search found: the client's page, and the note or the record that holds the words.
+    function openFound(row) {
+        page.open(row.client)
+        if (row.opens === "row")
+            page.openRow(row.client, row.kind, row.id, null)
+        else if (row.opens === "note")
+            page.openNote(row.client, row.id, "")
+    }
+    // The session of an appointment: its record when one is written already, else a new one.
+    function openSession(visit) {
+        const at = (visit.row || "").split("/")
+        if (at.length === 2)
+            page.openRow(visit.client, at[0], at[1], null)
+        else
+            page.openRow(visit.client, page.file.session_kind, "", visit)
+    }
+
+    // A client's menu: what is rarely done.
+    function archive(on) {
+        page.act("archive", { client: page.openId, on: on })
+    }
+    // Erasing asks first, by name, saying what goes and what stays; nothing undoes it.
+    function askErase() {
+        page.act("erase-asks", { client: page.openId }, answer => {
+            if (answer.problem !== "")
+                return
+            eraseAsk.client = answer.id
+            eraseAsk.ask(page.sioul.textWith("clients-erase-title", "name", answer.name), answer.says, page.sioul.text("clients-erase-do"))
+        })
+    }
+
+    onVisibleChanged: if (page.visible) page.reload()
+    Component.onCompleted: page.reload()
+
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            page.heard(token, answer)
+        }
+        function onClientsChanged() {
+            if (page.visible)
+                page.reload()
+        }
+        function onLinksChanged() {
+            if (page.visible)
+                page.reload()
+        }
+        function onInvoicesChanged() {
+            if (page.visible)
+                page.reload()
+        }
+    }
+
+    ConfirmDialog {
+        id: eraseAsk
+
+        property string client: ""
+
+        sioul: page.sioul
+        theme: page.theme
+        onConfirmed: page.act("erase", { client: eraseAsk.client }, answer => {
+            if (answer.problem === "" && page.openId === eraseAsk.client)
+                page.back()
+        })
+    }
+    FileDialog {
+        id: attachPicker
+
+        property string client: ""
+
+        title: page.sioul.text("clients-attach-title")
+        fileMode: FileDialog.OpenFiles
+        onAccepted: page.act("attach", { client: attachPicker.client, folder: "", files: Array.from(attachPicker.selectedFiles, f => f.toString()) })
+    }
+    function attach() {
+        attachPicker.client = page.openId
+        attachPicker.open()
+    }
+    FileDialog {
+        id: savePicker
+
+        property var asked: ({})
+
+        title: page.sioul.text("ui-save-as")
+        fileMode: FileDialog.SaveFile
+        onAccepted: page.act("save-as", Object.assign({ to: savePicker.selectedFile.toString() }, savePicker.asked), answer => {
+            if (answer.problem === "")
+                page.sioul.status = page.sioul.textWith("ui-saved", "path", answer.said || "")
+        })
+    }
+    function saveFile(id, name) {
+        savePicker.asked = { client: page.openId, id: id }
+        savePicker.selectedFile = savePicker.currentFolder + "/" + encodeURIComponent(name)
+        savePicker.open()
+    }
+    function openFile(id) {
+        page.act("open", { client: page.openId, id: id }, answer => {
+            if (answer.problem === "" && (answer.url || "") !== "")
+                Qt.openUrlExternally(answer.url)
+        })
+    }
+    // « Exporter pour… »: the whole file in clear in a folder of yours (a computer's; a phone gives no folder).
+    FolderDialog {
+        id: exportPicker
+
+        property string client: ""
+
+        title: page.sioul.text("clients-export-title")
+        onAccepted: page.act("export", { client: exportPicker.client, folder: exportPicker.selectedFolder.toString() }, answer => {
+            if (answer.problem === "")
+                page.sioul.status = answer.said || ""
+        })
+    }
+
+    ClientRowDialog {
+        id: rowDialog
+
+        page: page
+        sioul: page.sioul
+        theme: page.theme
+    }
+    ClientNoteDialog {
+        id: noteDialog
+
+        page: page
+        sioul: page.sioul
+        theme: page.theme
+    }
+    ClientTemplates {
+        id: templates
+
+        page: page
+        sioul: page.sioul
+        theme: page.theme
+    }
+    function openTemplates() {
+        templates.begin()
+    }
+
+    SioulMenu {
+        id: clientMenu
+
+        MenuItem {
+            text: page.file && page.file.archived ? page.sioul.text("clients-unarchive") : page.sioul.text("ui-archive")
+            onTriggered: page.archive(!page.file.archived)
+        }
+        MenuItem {
+            visible: Qt.platform.os !== "android"
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("clients-export")
+            onTriggered: {
+                exportPicker.client = page.openId
+                exportPicker.open()
+            }
+        }
+        MenuItem {
+            text: page.sioul.text("clients-erase")
+            onTriggered: page.askErase()
+        }
+    }
+
+    ListPlace {
+        id: listPlace
+
+        view: scroll
+    }
+    ListPlace {
+        id: detailPlace
+
+        view: detail
+    }
+
+    // A client's line: its name, what is said under it, one press opens it.
+    component ClientLine: ItemDelegate {
+        id: line
+
+        property string name: ""
+        property string says: ""
+        property bool faint: false
+        property string clientId: ""
+
+        Layout.fillWidth: true
+        padding: 8
+        highlighted: line.clientId !== "" && page.openId === line.clientId
+        Accessible.name: [line.name, line.says].filter(t => t !== "").join(", ")
+        background: Rectangle {
+            color: line.highlighted || line.hovered ? page.theme.surface : "transparent"
+            radius: page.theme.radius
+            border.color: line.visualFocus ? page.theme.focus : line.highlighted ? page.theme.line : "transparent"
+        }
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            Label {
+                Layout.fillWidth: true
+                text: line.name
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: line.faint ? page.theme.muted : page.theme.text
+            }
+            Label {
+                visible: line.says !== ""
+                Layout.fillWidth: true
+                text: line.says
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.pixelSize: 12
+                color: page.theme.muted
+            }
+        }
+    }
+
+    // An appointment with a client: its hour and its title, and « Avec … ? » when the title alone names them.
+    component VisitLine: ColumnLayout {
+        id: visit
+
+        required property var modelData
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        ClientLine {
+            objectName: "clientsVisit"
+            name: visit.modelData.name
+            clientId: visit.modelData.offered ? "" : visit.modelData.client
+            says: [visit.modelData.time, visit.modelData.title].filter(t => t !== "").join("  ·  ")
+            onClicked: page.open(visit.modelData.client)
+        }
+        Button {
+            objectName: "clientsVisitTie"
+            visible: visit.modelData.offered === true
+            flat: true
+            text: page.theme.plain(page.sioul.textWith("clients-visit-with", "name", visit.modelData.name))
+            onClicked: page.act("tie", { client: visit.modelData.client, uri: visit.modelData.uri, title: visit.modelData.title, start: visit.modelData.start })
+        }
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: page.theme.gap
+        spacing: page.theme.gap
+
+        ColumnLayout {
+            visible: !(page.window.compact && page.openId !== "")
+            Layout.fillHeight: true
+            Layout.fillWidth: page.window.compact || page.openId === ""
+            Layout.preferredWidth: 320
+            spacing: 8
+
+            ViewHead {
+                id: head
+
+                objectName: "clientsHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                manual: "client-files#in-short"
+                manualAbout: page.called
+                tools: page.tab === "all"
+                searchText: page.query
+                onSearched: words => page.search(words)
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                tabs: Tabs {
+                    objectName: "clientsTabs"
+                    theme: page.theme
+                    name: page.called
+                    model: [{ id: "today", text: page.sioul.text("clients-tab-today") }, { id: "all", text: page.sioul.text("clients-tab-all") }]
+                    current: page.tab
+                    onChosen: id => page.tab = id
+                }
+                settings: SettingsButton {
+                    sioul: page.sioul
+                    theme: page.theme
+                    view: "clients"
+                }
+            }
+
+            Label {
+                objectName: "clientsProblem"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: page.problem !== "" ? page.problem : page.shown.problem || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
+
+            ScrollView {
+                id: scroll
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                clip: true
+
+                PageColumn {
+                    theme: page.theme
+                    room: scroll.availableWidth
+                    spacing: 4
+
+                    // « Aujourd'hui »
+                    ColumnLayout {
+                        visible: page.tab === "today"
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Label {
+                            objectName: "clientsNoVisit"
+                            visible: (page.shown.visits || []).length === 0
+                            Layout.fillWidth: true
+                            text: page.shown.state === "none" ? page.sioul.text("clients-no-store") : page.sioul.text("clients-today-none")
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        DetailHead {
+                            visible: page.visitsNow.length > 0
+                            theme: page.theme
+                            text: page.sioul.text("clients-tab-today")
+                        }
+                        Repeater {
+                            model: page.visitsNow
+
+                            delegate: VisitLine {}
+                        }
+                        DetailHead {
+                            visible: page.visitsThen.length > 0
+                            theme: page.theme
+                            text: page.sioul.text("clients-tomorrow")
+                        }
+                        Repeater {
+                            model: page.visitsThen
+
+                            delegate: VisitLine {}
+                        }
+                    }
+
+                    // « Tous », and what the words typed were found in.
+                    ColumnLayout {
+                        visible: page.tab === "all" && !page.searching
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            objectName: "clientsNone"
+                            visible: page.viewAsk.known && (page.shown.clients || []).length === 0
+                            Layout.fillWidth: true
+                            text: page.sioul.text("clients-none")
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        Repeater {
+                            model: page.shown.clients || []
+
+                            delegate: ClientLine {
+                                required property var modelData
+
+                                objectName: "clientsRow"
+                                name: modelData.name
+                                says: modelData.line || ""
+                                clientId: modelData.id
+                                onClicked: page.open(modelData.id)
+                            }
+                        }
+                        Fold {
+                            objectName: "clientsArchived"
+                            visible: (page.shown.archived || []).length > 0
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            title: page.sioul.text("clients-archived")
+                            controlled: true
+                            open: page.archivedShown
+                            onToggled: open => page.archivedShown = open
+
+                            ColumnLayout {
+                                spacing: 0
+
+                                Repeater {
+                                    model: page.shown.archived || []
+
+                                    delegate: ClientLine {
+                                        required property var modelData
+
+                                        name: modelData.name
+                                        says: modelData.line || ""
+                                        faint: true
+                                        clientId: modelData.id
+                                        onClicked: page.open(modelData.id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        visible: page.searching
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            objectName: "clientsNoneFound"
+                            visible: page.found !== null && page.found.found.length === 0
+                            Layout.fillWidth: true
+                            text: page.found !== null && page.found.problem !== "" ? page.found.problem : page.sioul.text("clients-none-found")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        // A file with a part that does not open: the search said what it could read.
+                        Label {
+                            visible: page.found !== null && page.found.damaged > 0
+                            Layout.fillWidth: true
+                            text: page.sioul.text("clients-found-damaged")
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                        Repeater {
+                            model: page.searching && page.found !== null ? page.found.found : []
+
+                            delegate: ClientLine {
+                                required property var modelData
+
+                                objectName: "clientsFound"
+                                name: [modelData.name, modelData.place].filter(t => (t || "") !== "").join("  ·  ")
+                                says: modelData.line || ""
+                                clientId: modelData.client
+                                onClicked: page.openFound(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The one open: its name and its own acts fixed at the top, its page scrolling.
+        ColumnLayout {
+            visible: page.openId !== ""
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+
+            RowLayout {
+                visible: page.file !== null
+                Layout.fillWidth: true
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    spacing: 2
+
+                    Label {
+                        objectName: "clientName"
+                        Layout.fillWidth: true
+                        text: page.file ? page.file.name : ""
+                        textFormat: Text.PlainText
+                        font.pixelSize: 22
+                        wrapMode: Text.Wrap
+                        color: page.theme.text
+                    }
+                    Label {
+                        objectName: "clientLine"
+                        visible: text !== ""
+                        Layout.fillWidth: true
+                        text: page.file ? [page.file.archived ? page.sioul.text("clients-is-archived") : "", page.file.line].filter(t => t !== "").join("  ·  ") : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: page.theme.muted
+                    }
+                }
+                Button {
+                    objectName: "clientEdit"
+                    flat: true
+                    text: page.sioul.text("ui-edit")
+                    icon.name: "document-edit"
+                    icon.color: page.theme.text
+                    onClicked: page.window.openCard({ kind: "client", itemId: page.openId, title: page.file ? page.file.name : "" })
+                }
+                ToolButton {
+                    id: clientMore
+
+                    objectName: "clientMenu"
+                    icon.name: "overflow-menu"
+                    icon.color: page.theme.text
+                    Accessible.name: page.sioul.text("ui-more")
+                    onClicked: clientMenu.popup(clientMore, 0, clientMore.height)
+                }
+            }
+            ScrollView {
+                id: detail
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                clip: true
+
+                ClientFile {
+                    id: fileView
+
+                    width: detail.availableWidth
+                    visible: page.file !== null
+                    page: page
+                    sioul: page.sioul
+                    theme: page.theme
+                    window: page.window
+                    file: page.file || ({})
+                }
+            }
+        }
+    }
+}

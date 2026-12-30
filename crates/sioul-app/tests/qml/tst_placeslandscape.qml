@@ -123,10 +123,10 @@ Item {
                 verify(text.lineCount <= 2, words + ": " + text.lineCount + " lines")
                 verify(text.height <= places.row, words + " stays in its row")
             }
-            // The last place, Supplies, still reached by scrolling: the list keeps its places.
-            fakeWindow.page = 17
+            // The last place, Clients, still reached by scrolling: the list keeps its places.
+            fakeWindow.page = 20
             const last = places.repeater.itemAt(places.repeater.count - 1)
-            tryVerify(() => last.y >= list.contentY - 0.5 && last.y + last.height <= list.contentY + list.height + 0.5, 2000, "Supplies in view")
+            tryVerify(() => last.y >= list.contentY - 0.5 && last.y + last.height <= list.contentY + list.height + 0.5, 2000, "Clients in view")
         }
 
         // A tall column (a computer's window, a pointer's rows): closing the day stays in the

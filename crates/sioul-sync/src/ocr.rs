@@ -202,6 +202,18 @@ pub fn text_of(file: &Path, work: &Path, wanted: &[String]) -> Result<String, Un
     read
 }
 
+/// A PDF's own text (Poppler's `pdftotext`), its pages never read as images
+/// and nothing written: none where Poppler is not, or where it holds no words.
+/// At most `PAGES_READ` pages.
+pub fn own_text(file: &Path) -> Option<String> {
+    if !runs("pdftotext") {
+        return None;
+    }
+    let read = crate::command(program("pdftotext")).args(["-layout"]).args(first_pages()).arg(file).arg("-").output().ok()?;
+    let text = String::from_utf8_lossy(&read.stdout).trim().to_string();
+    (read.status.success() && !text.is_empty()).then_some(text)
+}
+
 /// A PDF's pages made images in `work`, then read in their order.
 fn pages_read(file: &Path, work: &Path, wanted: &[String]) -> Result<String, Unread> {
     let made = crate::command(program("pdftoppm")).args(["-r", "300", "-png"]).args(first_pages()).arg(file).arg(work.join("page")).output().map_err(|e| Unread::Failed(e.to_string()))?;

@@ -165,6 +165,7 @@ pub static PLACES: &[&str] = &[
     "sites#in-short", "sites#a-site-open",
     "ties#in-short",
     "supplies#in-short",
+    "client-files#in-short", "client-files#a-clients-file",
     "bookmarks#in-short",
     "rules#in-short",
     "accounts#in-short",
