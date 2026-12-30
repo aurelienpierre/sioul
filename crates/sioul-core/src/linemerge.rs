@@ -136,7 +136,8 @@ fn role(kind: &str, line: &str) -> Role {
             // A step has one bigger task: its line is one fact, whatever it names.
             if reltype.is_empty() || reltype == "PARENT" { Role::Fact("RELATED-TO;PARENT".into()) } else { Role::Fact(format!("RELATED-TO;{reltype};{}", value.trim())) }
         }
-        "LINK" => Role::Fact(format!("LINK;{}", value.trim())),
+        // By what it names: a link by UID is one fact in either form (`interop::own_form`).
+        "LINK" => Role::Fact(format!("LINK;{}", crate::tasks::link_of(line).uri)),
         // A task's type is one fact, whatever it names: changed on both sides, one is kept (review 26 R26-9).
         "CONCEPT" if crate::tasks::kind_of_concept(value).is_some() => Role::Fact("CONCEPT;task-type".into()),
         "CONCEPT" => Role::Fact(format!("CONCEPT;{}", value.trim())),
@@ -450,6 +451,19 @@ mod tests {
         a.sort();
         b.sort();
         assert_eq!(a, b);
+    }
+
+    /// One tie in the form written before 30 December 2026 (`VALUE=UID`) and in
+    /// the form since is one fact: the rewrite of one side never doubles it.
+    #[test]
+    fn a_tie_in_both_forms_is_one_tie() {
+        let (old, new) = ("X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-1", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:meal-1");
+        let base = task(&["SUMMARY:Courses", "LAST-MODIFIED:20261220T100000Z", old]);
+        let mine = task(&["SUMMARY:Courses", "LAST-MODIFIED:20261221T100000Z", new]);
+        let theirs = task(&["SUMMARY:Courses du samedi", "LAST-MODIFIED:20261221T110000Z", old]);
+        let (merged, _) = merge(&base, &mine, &theirs, NOW).unwrap();
+        assert!(has(&merged, "SUMMARY:Courses du samedi"), "{merged}");
+        assert_eq!(lines::unfold(&merged).iter().filter(|l| l.contains("meal-1")).count(), 1, "{merged}");
     }
 
     /// One removes a tie, the other changes the title: the tie gone, the title kept.
