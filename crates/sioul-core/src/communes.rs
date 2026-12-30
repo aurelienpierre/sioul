@@ -5,9 +5,10 @@
 //! commune's official code (INSEE's "code officiel géographique"), its name,
 //! its postal codes and, where the table holds it, its centre, one line each,
 //! `code<TAB>name<TAB>postcodes<TAB>latitude,longitude`. Made
-//! on 15 December 2026 from geo.api.gouv.fr's `/communes` (INSEE's code
+//! on 15 December 2026 (the centres on 30 December, to about a hundred metres)
+//! from geo.api.gouv.fr's `/communes` (INSEE's code
 //! officiel géographique and La Poste's base officielle des codes postaux,
-//! both under Licence Ouverte 2.0); 34,969 communes, 335 KB compressed.
+//! both under Licence Ouverte 2.0); 34,969 communes, 520 KB compressed.
 //!
 //! A town named by a task, an appointment or a card becomes its commune's
 //! code here, on the device: the State's directory of public services is
@@ -162,6 +163,9 @@ mod tests {
         assert_eq!(grenoble.len(), 1);
         assert_eq!(grenoble[0].code, "38185");
         assert_eq!(grenoble[0].department(), "38");
+        // Its centre, and nearly every other's.
+        assert!(grenoble[0].centre.is_some_and(|p| p.coarse && crate::itinerary::Point::at(45.19, 5.72, false).is_some_and(|there| p.metres(there) < 5000.0)));
+        assert!(all.iter().filter(|c| c.centre.is_some()).count() > 34_900);
         // Hyphens, apostrophes and accents aside.
         assert!(!named(&all, "SAINT ETIENNE", None, None).is_empty());
         assert_eq!(key("L’Haÿ-les-Roses"), "l hay les roses");
