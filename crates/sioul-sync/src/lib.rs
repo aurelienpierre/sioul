@@ -117,6 +117,7 @@ compile_error!("insecure-test-tls accepts any certificate: for test builds only,
 
 /// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
 macro_rules! eprintln {
+    () => { sioul_core::logline::said(::std::format_args!("")) };
     ($($words:tt)*) => { sioul_core::logline::said(::std::format_args!($($words)*)) };
 }
 
