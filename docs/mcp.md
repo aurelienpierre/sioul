@@ -676,13 +676,13 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `note` | read and written | | what |
 | `picture` | read and written | A `data:image/…` address. | what |
 | `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. | what |
-| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`); a new lot comes in through `supply_stock`. | inventory |
+| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`), a medicine's box's `serial` and `full` among it; a new lot comes in through `supply_stock`. | inventory |
 | `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. | identity |
-| `per_pack` | read only | Set on its card; agents write it once the medicines' tools do. | buying |
-| `ean_also` | read only | Joined on its card when a box is read under another code. | buying |
-| `medicine` | read only | Tied on its card (`healthsupplies::tie`). | inventory |
+| `per_pack` | read and written | A number above 0, the units a full box holds; null: unsaid. | buying |
+| `ean_also` | read and written | A list of codes, each checked as `ean`; one another supply holds is refused. | buying |
+| `medicine` | read and written | A medicine's id, for a supply of the health list alone, through `healthsupplies::tie`; "" unties. | inventory |
 | `medicine_since` | read only | Stamped by Sioul when the tie is made. | inventory |
-| `per_take` | read only | Set on its card. | inventory |
+| `per_take` | read and written | A number above 0, for a supply of the health list; null: read from the take's amount. | inventory |
 | `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. | inventory |
 | `planned` | read only | Computed from the open tasks' supplies. | inventory |
 | `free` | read only | Computed. | inventory |

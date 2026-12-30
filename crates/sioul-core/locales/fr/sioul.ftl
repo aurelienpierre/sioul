@@ -17380,6 +17380,8 @@ gesture-no-moment = Un geste du quotidien vient après un repas, au réveil ou a
 gesture-no-meal = Ce repas n’est pas parmi les vôtres dans Paramètres ▸ Heures.
 agent-gesture-set = Un agent d’IA a changé les gestes du quotidien dans Paramètres ▸ Heures : « { $name } ».
 agent-gesture-removed = Un agent d’IA a retiré « { $name } » des gestes du quotidien.
+agent-medicine-set = Un agent d’IA a modifié les réglages du médicament « { $name } ».
+agent-dose-repeat-set = Un agent d’IA a changé le rythme auquel une prise non notée est rappelée.
 
 ## Ce qu’il y a à payer, prévu dans son budget (phase 34, docs/tasks.md)
 

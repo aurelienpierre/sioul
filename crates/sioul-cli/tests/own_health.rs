@@ -197,6 +197,11 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     assert!(!agenda.to_string().contains("Velloxine") && !agenda.to_string().contains("A prescription ends"), "{agenda}");
     let refused = server.ask("tools/call", json!({ "name": "health", "arguments": {} }));
     assert!(refused.to_string().contains("Your own health") && !refused.to_string().contains("Velloxine") && !refused.to_string().contains("could not read"), "closed by the person: {refused}");
+    // A medicine's settings are the person's own health too: not listed, refused, nothing written.
+    assert!(!listed(&mut server).iter().any(|n| n == "update_medicine"));
+    let refused = server.ask("tools/call", json!({ "name": "update_medicine", "arguments": { "id": "velloxine", "repeat": 30, "person_asked": true } }));
+    assert!(refused.to_string().contains("Your own health"), "{refused}");
+    assert!(!root.join("data/sioul/health-medicines.toml").exists(), "nothing written while closed");
     // The record of sleep is the person's own health too: not listed, refused, nothing written.
     assert!(!listed(&mut server).iter().any(|n| n == "sleep" || n == "update_sleep"));
     for (tool, arguments) in [("sleep", json!({})), ("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "23:10", "person_asked": true }))] {
@@ -335,6 +340,24 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let gone = server.call("update_gestures", json!({ "action": "remove", "id": id, "person_asked": true }));
     assert!(gone["structuredContent"]["changed"] == true, "{gone}");
     assert!(one(&mut server).is_null());
+
+    // What a medicine says besides its times (the medicines' redesign of 30 December 2026):
+    // read by `health`, written by `update_medicine` only as the person asked, in
+    // health-medicines.toml alone; the health file stays byte for byte as it was.
+    assert!(listed(&mut server).iter().any(|n| n == "update_medicine"));
+    let health_file = root.join("data/sioul/health.toml");
+    let before = std::fs::read(&health_file).unwrap();
+    let unasked = server.call("update_medicine", json!({ "id": "velloxine", "repeat": 30 }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person_asked"), "{unasked}");
+    let set = server.call("update_medicine", json!({ "id": "velloxine", "repeat": 30, "needs_prescription": false, "person_asked": true }));
+    assert!(set["isError"] != true && set["structuredContent"]["changed"] == true && text(&set).contains("Velloxine"), "{set}");
+    let read = server.call("health", json!({}));
+    let velloxine = &read["structuredContent"]["medicine"][0];
+    assert_eq!((velloxine["repeat"].as_u64(), velloxine["needs_prescription"].as_bool(), velloxine["needs_prescription_said"].as_bool(), read["structuredContent"]["repeat"].as_u64()), (Some(30), Some(false), Some(true), Some(15)), "{read}");
+    assert!(read["structuredContent"]["doses_today"].as_array().is_some_and(|doses| doses.iter().all(|d| d["medicine"] == "velloxine")), "today's doses, never an every-few-hours medicine's: {read}");
+    assert!(!read.to_string().contains("1790000000"), "{read}");
+    assert_eq!(std::fs::read(&health_file).unwrap(), before, "the health file as it was");
+    assert!(std::fs::read_to_string(root.join("data/sioul/health-medicines.toml")).unwrap().contains("[medicine.velloxine]"), "in the medicines' own file");
     drop(server);
 
     // A watch's reading of this morning that sets the day, the person's own health open: the day's

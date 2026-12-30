@@ -15,6 +15,14 @@
 //! computer's own file of movements. Each change is said in the window with
 //! Undo. The tables are `sioul_core::fields`.
 //!
+//! The supplies are two lists read as one (`healthsupplies::Shelves`): the
+//! plain one, and the health one, a medicine's boxes. The health list is the
+//! person's own health: its supplies are given and written only while the row
+//! "Your own health" of Settings ▸ AI agents is open (`Protection::OwnHealth`,
+//! as the `health` tool), whatever their projects say; closed, they are
+//! counted among what is left out and refused by address. With Health
+//! switched off, the list is not read at all.
+//!
 //! A field given as it reads changes nothing: the whole record read can be
 //! given back with one field changed. What the agent may not see stays out
 //! of what it reads (a renewal task, a contract's paper, a movement's task
@@ -34,6 +42,7 @@ use sioul_core::contracts::{self, Contract, Contracts};
 use sioul_core::letters::{Letter, Letters};
 use sioul_core::links::{self, Kind, Loaded, World};
 use sioul_core::papers::{self, Paper, Wallet};
+use sioul_core::healthsupplies::{self, Shelves};
 use sioul_core::supplies::{self, Qty, Supply};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -649,7 +658,17 @@ fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply) -> Map<Strin
     let lines = supplies::lines_of(&stock.latest, &supply.id);
     let lots: Vec<Value> = supplies::lots(supply, &lines, false)
         .iter()
-        .map(|l| json!({ "id": l.item.id, "quantity": l.quantity, "in": l.item.came_in, "expiry": l.item.expiry, "batch": l.item.batch, "order": l.item.order, "order_mail": l.item.order_mail }))
+        .map(|l| {
+            let mut lot = json!({ "id": l.item.id, "quantity": l.quantity, "in": l.item.came_in, "expiry": l.item.expiry, "batch": l.item.batch, "order": l.item.order, "order_mail": l.item.order_mail });
+            // A medicine's box: its serial and what it held when full, said only where there is one, as its item says them.
+            if !l.item.serial.is_empty() {
+                lot["serial"] = json!(l.item.serial);
+            }
+            if let Some(full) = l.item.full {
+                lot["full"] = json!(full);
+            }
+            lot
+        })
         .collect();
     let moves: Vec<Value> = lines
         .iter()
@@ -673,6 +692,76 @@ fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply) -> Map<Strin
 struct SupplyAsked {
     change: supplies::Change,
     items: Vec<(String, supplies::ItemChange)>,
+    /// The medicine it is the stock of, said anew ("" unties): written by
+    /// the tie's own path (`Shelves::tie`), never through `change`.
+    medicine: Option<String>,
+}
+
+impl SupplyAsked {
+    fn nothing(&self) -> bool {
+        self.change == supplies::Change::default() && self.items.is_empty() && self.medicine.is_none()
+    }
+}
+
+/// The two lists of supplies as agents reach them.
+struct Lists {
+    shelves: Shelves,
+    /// The person's own health is open to agents: the health list's supplies are given.
+    health_open: bool,
+}
+
+impl Lists {
+    /// The plain list, and the health one while Health is on (`features`):
+    /// read even while the person's own health is closed, so that its
+    /// supplies are counted among what is left out and their ids stay taken.
+    fn read(s: &Session) -> Result<Lists, String> {
+        let root = records_root(s)?;
+        let health_on = sioul_core::features::on(&s.config, sioul_core::features::Feature::Health);
+        let health_root = health_on.then(healthsupplies::default_root);
+        Ok(Lists { shelves: Shelves::load(Some(&root), health_root.as_deref())?, health_open: super::health::open(s).is_ok() })
+    }
+
+    /// Whether a supply reaches agents: one of the health list while the
+    /// person's own health is open, whatever its project; any other by its
+    /// projects (`supply_open`).
+    fn open(&self, consent: &Consent, supply: &Supply) -> bool {
+        if self.shelves.is_health(&supply.id) { self.health_open } else { supply_open(consent, supply) }
+    }
+}
+
+/// A supply named, with what was read to find it.
+struct Named {
+    /// The folder of the list that holds it.
+    root: PathBuf,
+    supply: Supply,
+    /// It is one of the health list: a medicine's boxes.
+    health: bool,
+    lists: Lists,
+    loaded: Loaded,
+    consent: Consent,
+}
+
+/// The codes given in `ean_also`: a list of texts, each a code that reads
+/// (checked again by the list's writer); one another supply holds is refused
+/// here, as a box read under it is (`Shelves::join_code`).
+fn codes_given(s: &Session, value: &Value, lists: &Lists, id: &str) -> Result<Vec<String>, String> {
+    let wrong = || "“ean_also” is a list of codes, each a text of 8, 12, 13 or 14 digits; [] for none.".to_string();
+    let typed: Vec<String> = match value {
+        Value::Null => Vec::new(),
+        Value::Array(items) => items.iter().map(|c| c.as_str().map(|c| c.trim().to_string()).ok_or_else(wrong)).collect::<Result<_, _>>()?,
+        _ => return Err(wrong()),
+    };
+    for code in typed.iter().filter(|c| !c.is_empty()) {
+        if sioul_core::barcodes::gtin(code).is_none() {
+            return Err(s.say("supplies-ean-unreadable", &[("what", one_line(code))]));
+        }
+        let holds = |other: &&Supply| other.id != id && (sioul_core::barcodes::same_gtin(&other.ean, code) || other.ean_also.iter().any(|also| sioul_core::barcodes::same_gtin(also, code)));
+        if let Some(other) = lists.shelves.all().find(holds) {
+            // A supply the agent may not see is not named.
+            return Err(s.say("supplies-code-taken", &[("what", if lists.shelves.is_health(&other.id) && !lists.health_open { "…".to_string() } else { one_line(other.name_shown()) })]));
+        }
+    }
+    Ok(typed)
 }
 
 /// A supply's custom fields given (`fields`): each by a field id the
@@ -716,8 +805,8 @@ fn custom_fields(s: &Session, value: &Value, was: &Value) -> Result<BTreeMap<Str
 /// they differ from what it holds; a lot left out stays as it is. Days are
 /// checked here, before anything is written.
 fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(String, supplies::ItemChange)>, String> {
-    const KEYS: [&str; 5] = ["in", "expiry", "batch", "order", "order_mail"];
-    let wrong = || "“items” is a list of lots, each {id, in, expiry, batch, order, order_mail}: the id of one of its lots (lots gives them); a new lot comes in through supply_stock.".to_string();
+    const KEYS: [&str; 7] = ["in", "expiry", "batch", "order", "order_mail", "serial", "full"];
+    let wrong = || "“items” is a list of lots, each {id, in, expiry, batch, order, order_mail, serial, full}: the id of one of its lots (lots gives them); a new lot comes in through supply_stock.".to_string();
     let items = match value {
         Value::Array(items) => items,
         Value::Null => return Ok(Vec::new()),
@@ -741,8 +830,22 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
             let text = match given {
                 Value::Null => String::new(),
                 Value::String(t) => one_line(t).trim().to_string(),
+                // What a box held when full is a number, read as its item says it.
+                Value::Number(n) if key == "full" => n.to_string(),
                 _ => return Err(format!("A lot's “{key}” is a text.")),
             };
+            if key == "full" {
+                let said = |text: &str| Qty::parse(text).filter(|q| *q > Qty::ZERO);
+                if !text.is_empty() && said(&text).is_none() {
+                    return Err(format!("A lot's “full” is a number above 0, the units it held when full, or \"\"; not “{}”.", one_line(&text)));
+                }
+                let was = there.and_then(|t| t.get("full")).and_then(|v| serde_json::from_value::<Qty>(v.clone()).ok());
+                if was == said(&text) {
+                    continue;
+                }
+                change.full = Some(text);
+                continue;
+            }
             if there.is_some_and(|t| t[key].as_str().unwrap_or_default() == text) || (there.is_none() && text.is_empty()) {
                 continue;
             }
@@ -754,6 +857,7 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
                 "expiry" => &mut change.expiry,
                 "batch" => &mut change.batch,
                 "order" => &mut change.order,
+                "serial" => &mut change.serial,
                 _ => &mut change.order_mail,
             };
             *slot = Some(text);
@@ -768,8 +872,11 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
 /// A supply's `fields` (`given`) over its record, each checked as its card
 /// checks it: a name, an area, numbers that read, a project open to agents,
 /// a picture's data: address, its own fields, its lots; a field read only
-/// refused, saying why. Nothing is written here.
-fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, given: &Map<String, Value>, lots: &[String]) -> Result<SupplyAsked, String> {
+/// refused, saying why. What a medicine's supply alone says (`medicine`,
+/// `per_take`) is refused for a supply of the plain list (`health`: it is
+/// one of the health list, or is being made there). Nothing is written here.
+fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, given: &Map<String, Value>, lots: &[String], lists: &Lists, health: bool) -> Result<SupplyAsked, String> {
+    let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
     let changed = changed_over("supply", &as_shown(s, record), record, given)?;
     let mut asked = SupplyAsked::default();
     let c = &mut asked.change;
@@ -810,6 +917,39 @@ fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, gi
                     c.bought_by = Some(typed);
                 }
             }
+            // What a full box holds, for any supply; what a take uses, for a medicine's alone.
+            "per_pack" | "per_take" => {
+                if key == "per_take" && !health {
+                    return Err(s.tr.text("supplies-medicine-not-health", None));
+                }
+                let typed = number_text(key, value)?;
+                if !typed.is_empty() && Qty::parse(&typed).filter(|q| *q > Qty::ZERO).is_none() {
+                    return Err(format!("“{key}” is a number above 0, or null; not “{}”.", one_line(&typed)));
+                }
+                if key == "per_pack" {
+                    c.per_pack = Some(typed);
+                } else {
+                    c.per_take = Some(typed);
+                }
+            }
+            "ean_also" => c.ean_also = Some(codes_given(s, value, lists, &id)?),
+            // The medicine it is the stock of: one of the health file's, for a supply of the health list.
+            "medicine" => {
+                let medicine = line_given(key, value)?;
+                if !health {
+                    return Err(s.tr.text("supplies-medicine-not-health", None));
+                }
+                if !medicine.is_empty() {
+                    let known = sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).map_err(|_| "The person's health file could not be read on this computer: their Health page says why. Nothing was changed.".to_string())?;
+                    if !known.medicines.iter().any(|m| m.id == medicine) {
+                        return Err(format!("No medicine has the id “{}”: health gives them.", one_line(&medicine)));
+                    }
+                    if let Some(other) = lists.shelves.health.supplies.iter().find(|other| other.id != id && other.medicine == medicine) {
+                        return Err(s.say("supplies-medicine-tied", &[("what", one_line(other.name_shown()))]));
+                    }
+                }
+                asked.medicine = Some(medicine);
+            }
             "project" => {
                 let project = line_given(key, value)?;
                 if !project.is_empty() && !consent.knows(&project) {
@@ -840,19 +980,22 @@ fn supply_files(root: &std::path::Path) -> Vec<(PathBuf, Option<String>)> {
     vec![before(&supplies::file_in(root)), before(&supplies::moves_dir(root).join(supplies::device_file(&device())))]
 }
 
-/// The supply named by its id or address, the agent may see; with the list's root and what is read.
-fn supply_named(s: &Session, args: &Args) -> Result<(PathBuf, Supply, Loaded, Consent), String> {
-    let root = records_root(s)?;
+/// The supply named by its id or address, in either list, the agent may see
+/// (`Lists::open`); with its list's folder and what is read.
+fn supply_named(s: &Session, args: &Args) -> Result<Named, String> {
+    let lists = Lists::read(s)?;
     let id = id_given(&args.needed("supply")?);
     let uri = links::supply_uri(&id);
-    let list = supplies::List::load(&root)?;
-    let supply = list.get(&id).cloned().ok_or_else(|| format!("No supply is at <{uri}>: supplies gives their addresses."))?;
+    let gone = || format!("No supply is at <{uri}>: supplies gives their addresses.");
+    let supply = lists.shelves.get(&id).cloned().ok_or_else(gone)?;
+    let root = lists.shelves.root_of(&id).map(std::path::Path::to_path_buf).ok_or_else(gone)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
-    if !supply_open(&consent, &supply) {
+    if !lists.open(&consent, &supply) {
         return Err(access::kept("This supply"));
     }
-    Ok((root, supply, loaded, consent))
+    let health = lists.shelves.is_health(&id);
+    Ok(Named { root, supply, health, lists, loaded, consent })
 }
 
 /// A quantity in words, its unit after it.
@@ -956,21 +1099,25 @@ pub fn prepare_supplies(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = records_root(s)?;
     let archived = args.flag("archived")?;
-    let list = supplies::List::load(&root)?;
+    let lists = Lists::read(s)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
-    let stock = stock_of(&root, &loaded);
+    let plain = stock_of(&root, &loaded);
+    // The health list's own movements, read only when one of its supplies is given.
+    let medicines = lists.shelves.health_root.as_deref().filter(|_| lists.health_open && !lists.shelves.health.supplies.is_empty()).map(|root| stock_of(root, &loaded));
     let mut closed = 0;
     let mut lines = Vec::new();
     let mut out = Vec::new();
-    for supply in &list.supplies {
-        if !supply_open(&consent, supply) {
+    for supply in lists.shelves.all() {
+        if !lists.open(&consent, supply) {
             closed += 1;
             continue;
         }
         if supply.archived && !archived {
             continue;
         }
+        let health = lists.shelves.is_health(&supply.id);
+        let stock = medicines.as_ref().filter(|_| health).unwrap_or(&plain);
         let standing = supplies::standing(supply, &stock.latest, &stock.planned);
         let lots = supplies::lots(supply, &supplies::lines_of(&stock.latest, &supply.id), false);
         let uri = links::supply_uri(&supply.id);
@@ -984,6 +1131,8 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
         out.push(json!({
             "id": supply.id, "uri": uri, "name": supply.name, "unit": supply.unit, "category": supply.category, "project": supply.project, "archived": supply.archived,
             "stock": standing.stock, "planned": standing.planned, "free": standing.free, "low": standing.low, "none_left": standing.none_left, "expiry": supplies::nearest_expiry(&lots),
+            // One of the health list: a medicine's boxes, and the medicine it is the stock of ("" none).
+            "health": health, "medicine": supply.medicine,
         }));
     }
     if out.is_empty() && closed == 0 {
@@ -994,11 +1143,11 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
 }
 
 pub fn get_supply(s: &Session, args: &Args) -> Result<Answer, String> {
-    let (root, supply, loaded, consent) = supply_named(s, args)?;
+    let Named { root, supply, health, loaded, consent, .. } = supply_named(s, args)?;
     let uri = links::supply_uri(&supply.id);
     let record = supply_record(&stock_of(&root, &loaded), &consent, &supply);
     let text = format!("{} · {}  <{uri}>", one_line(supply.name_shown()), amount_said(s, serde_json::from_value(record["stock"].clone()).unwrap_or_default(), &supply.unit));
-    Ok(Answer { text, data: json!({ "supply": uri, "fields": record }) })
+    Ok(Answer { text, data: json!({ "supply": uri, "health": health, "fields": record }) })
 }
 
 pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -1017,21 +1166,39 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
+    let lists = Lists::read(s)?;
+    // A medicine named: the supply is its stock, made in the health list, which is the person's own health.
+    let health = given.get("medicine").and_then(Value::as_str).is_some_and(|m| !m.trim().is_empty());
+    if health {
+        super::health::open(s)?;
+        if lists.shelves.health_root.is_none() {
+            return Err("Health is switched off (Settings ▸ Features): a medicine's supply is kept with it. Nothing was added.".into());
+        }
+    }
     let empty = Supply::default();
     let mut base = match serde_json::to_value(&empty) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
     };
     base.remove("opening");
-    let asked = supply_fields(s, &consent, &base, &given, &[])?;
+    let mut asked = supply_fields(s, &consent, &base, &given, &[], &lists, health)?;
     if asked.change.name.as_deref().is_none_or(|n| n.trim().is_empty()) {
         return Err(s.tr.text("supplies-name-needed", None));
     }
-    // In its project, open to agents; in none, while things outside projects are open.
-    write::may_write(&consent, &asked.change.project.iter().filter(|p| !p.is_empty()).cloned().collect::<Vec<_>>())?;
-    let was = supply_files(&root);
-    let id = supplies::change(&root, "", &asked.change).map_err(|r| r.sentence(&s.tr))?;
     let now = sioul_core::zone::now().timestamp().as_second();
+    let root = if health {
+        // Tied from now on: the doses due before never move its stock.
+        asked.change.medicine = asked.medicine.take();
+        asked.change.medicine_since = Some(now);
+        healthsupplies::default_root()
+    } else {
+        // In its project, open to agents; in none, while things outside projects are open.
+        write::may_write(&consent, &asked.change.project.iter().filter(|p| !p.is_empty()).cloned().collect::<Vec<_>>())?;
+        root
+    };
+    let was = supply_files(&root);
+    // Its id from its name, taken in neither list.
+    let id = lists.shelves.add(health, &asked.change).map_err(|r| r.sentence(&s.tr))?;
     match first {
         Some(quantity) if lot != supplies::ItemChange::default() => {
             supplies::add_item(&root, &device(), &id, &lot, quantity, now).map_err(|r| r.sentence(&s.tr))?;
@@ -1044,23 +1211,27 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let uri = links::supply_uri(&id);
     let list = supplies::List::load(&root)?;
     let record = list.get(&id).map(|added| supply_record(&stock_of(&root, &loaded), &consent, added));
-    Ok(Answer { text: format!("Supply “{}” added: <{uri}>. What there is comes through supply_stock.", one_line(&name)), data: json!({ "supply": uri, "fields": record }) })
+    Ok(Answer { text: format!("Supply “{}” added: <{uri}>. What there is comes through supply_stock.", one_line(&name)), data: json!({ "supply": uri, "health": health, "fields": record }) })
 }
 
 pub fn update_supply(s: &Session, args: &Args) -> Result<Answer, String> {
-    let (root, supply, loaded, consent) = supply_named(s, args)?;
+    let Named { root, supply, health, lists, loaded, consent } = supply_named(s, args)?;
     let uri = links::supply_uri(&supply.id);
     let given = given(args)?.ok_or("“fields” is needed: the fields to change, as get_supply gives them.")?;
     let stock = stock_of(&root, &loaded);
     let record = supply_record(&stock, &consent, &supply);
     let lots: Vec<String> = supplies::lots(&supply, &supplies::lines_of(&stock.latest, &supply.id), true).into_iter().map(|l| l.item.id).collect();
-    let asked = supply_fields(s, &consent, &record, &given, &lots)?;
-    if asked.change == supplies::Change::default() && asked.items.is_empty() {
+    let asked = supply_fields(s, &consent, &record, &given, &lots, &lists, health)?;
+    if asked.nothing() {
         return Ok(Answer { text: "Nothing to change: every field given reads as it is.".into(), data: json!({ "supply": uri, "changed": false }) });
     }
     let was = supply_files(&root);
     if asked.change != supplies::Change::default() {
         supplies::change(&root, &supply.id, &asked.change).map_err(|r| r.sentence(&s.tr))?;
+    }
+    // Its medicine, by the tie's own path: tied from now on, a second supply for one medicine refused.
+    if let Some(medicine) = &asked.medicine {
+        lists.shelves.tie(&supply.id, medicine, sioul_core::zone::now().timestamp().as_second()).map_err(|r| r.sentence(&s.tr))?;
     }
     for (item, change) in &asked.items {
         supplies::change_item(&root, &supply.id, item, change).map_err(|r| r.sentence(&s.tr))?;
@@ -1069,7 +1240,7 @@ pub fn update_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let after = list.get(&supply.id).cloned().unwrap_or(supply);
     say_in_window(s.say("agent-supply-changed", &[("name", one_line(after.name_shown()))]), was.into_iter().flat_map(undo_of).collect());
     let record = supply_record(&stock_of(&root, &loaded), &consent, &after);
-    Ok(Answer { text: format!("Supply “{}” changed: <{uri}>.", one_line(after.name_shown())), data: json!({ "supply": uri, "changed": true, "fields": record }) })
+    Ok(Answer { text: format!("Supply “{}” changed: <{uri}>.", one_line(after.name_shown())), data: json!({ "supply": uri, "health": health, "changed": true, "fields": record }) })
 }
 
 /// A quantity given as a number or as text ("12", "1.5"), 0 or more.
@@ -1083,54 +1254,143 @@ fn quantity_given(args: &Args) -> Result<Qty, String> {
 }
 
 /// What is known of what came in (`lot` of supply_stock): its day in, its
-/// expiry, batch, order and order's mail, checked as a lot's are.
+/// expiry, batch, order and order's mail, and a medicine's box's serial,
+/// checked as a lot's are.
 fn lot_given(value: Option<&Value>) -> Result<supplies::ItemChange, String> {
     let Some(value) = value else { return Ok(supplies::ItemChange::default()) };
-    let mut lot = value.as_object().cloned().ok_or("“lot” is what is known of what came in: {in, expiry, batch, order, order_mail}.")?;
+    let mut lot = value.as_object().cloned().ok_or("“lot” is what is known of what came in: {in, expiry, batch, order, order_mail, serial}.")?;
     lot.insert("id".into(), json!("new"));
     let changes = items_given(&Value::Array(vec![Value::Object(lot)]), &Value::Null, &["new".to_string()])?;
     Ok(changes.into_iter().next().map(|(_, change)| change).unwrap_or_default())
 }
 
+/// A whole number of boxes given (`boxes`), 1 to 999.
+fn boxes_given(args: &Args) -> Result<Option<i64>, String> {
+    if args.has("boxes") { args.number("boxes", 1, 0, 999).map(Some) } else { Ok(None) }
+}
+
+/// A number of units given under `name` (`left`, `missing`), 0 or more; none when not given.
+fn units_given(args: &Args, name: &str) -> Result<Option<Qty>, String> {
+    let read = match args.raw(name) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Number(n)) => n.as_i64().map(Qty::whole).or_else(|| n.as_f64().and_then(Qty::of_f64)),
+        Some(Value::String(t)) => Qty::parse(t),
+        _ => None,
+    };
+    read.filter(|q| *q >= Qty::ZERO).map(Some).ok_or_else(|| format!("“{name}” is a number, 0 or more: 12, 1.5."))
+}
+
 pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
-    let (root, supply, loaded, consent) = supply_named(s, args)?;
+    let Named { root, supply, health, loaded, consent, .. } = supply_named(s, args)?;
     let uri = links::supply_uri(&supply.id);
-    let quantity = quantity_given(args)?;
+    let kind = args.needed("kind")?;
+    let boxes = boxes_given(args)?;
+    let (left, missing) = (units_given(args, "left")?, units_given(args, "missing")?);
+    let by_box = boxes.is_some() || left.is_some() || missing.is_some();
+    // In units (`quantity`), or in boxes: each box of what a full one holds (`per_pack`).
+    let quantity = if args.has("quantity") || !by_box { Some(quantity_given(args)?) } else { None };
     let device = device();
     let now = sioul_core::zone::now().timestamp().as_second();
     let was = supply_files(&root);
-    let said = match args.needed("kind")?.as_str() {
+    let (said, moved) = match kind.as_str() {
         "received" => {
             if args.has("item") {
                 return Err("“item” names a lot counted again (kind count); what came in is a lot of its own, said in “lot”.".into());
             }
             let lot = lot_given(args.raw("lot"))?;
-            supplies::add_item(&root, &device, &supply.id, &lot, quantity, now).map_err(|r| r.sentence(&s.tr))?;
-            "agent-supply-received"
+            if by_box {
+                // Boxes, each an item of its own (`healthsupplies::receive`): full ones, or one already started.
+                if quantity.is_some() {
+                    return Err("What came in is said in units (“quantity”) or in boxes (“boxes”, or “left” or “missing” for one box already started): give one of them.".into());
+                }
+                if left.is_some() && missing.is_some() {
+                    return Err("A box already started says what is left in it (“left”) or what is missing from a full one (“missing”): give one of them.".into());
+                }
+                let started = left.is_some() || missing.is_some();
+                let count = boxes.unwrap_or(1);
+                if count < 1 || (started && count != 1) {
+                    return Err("“boxes” is how many full boxes came in, 1 or more; a box already started (“left” or “missing”) is one box.".into());
+                }
+                if count > 1 && lot.serial.as_deref().is_some_and(|serial| !serial.trim().is_empty()) {
+                    return Err("A serial is one box's: say each box of its own with its serial.".into());
+                }
+                if lot.full.is_some() {
+                    return Err("A box that comes in holds what the supply's “per_pack” says when full: “full” of a lot is put right afterwards, through update_supply's items.".into());
+                }
+                // What is missing is counted from a full box: the supply says what one holds.
+                if let Some(missing) = missing {
+                    let Some(full) = supply.per_pack else { return Err(s.say("supplies-box-size-needed", &[("what", one_line(supply.name_shown()))])) };
+                    if missing > full {
+                        return Err(format!("“missing” is at most what a full box holds ({}): say what is left in it instead.", full.text()));
+                    }
+                }
+                let came = healthsupplies::BoxIn { expiry: lot.expiry.clone().unwrap_or_default(), batch: lot.batch.clone().unwrap_or_default(), serial: lot.serial.clone().unwrap_or_default(), left, missing };
+                let mut units = Qty::ZERO;
+                for _ in 0..count {
+                    // Each box read again: the one before is in the list by now.
+                    let as_now = supplies::List::load(&root)?.get(&supply.id).cloned().unwrap_or_else(|| supply.clone());
+                    let item = healthsupplies::receive(&root, &device, &as_now, &came, now).map_err(|r| r.sentence(&s.tr))?;
+                    // What the receipt does not write, as `lot` says it: the day it came in, its order.
+                    let rest = supplies::ItemChange { came_in: lot.came_in.clone(), order: lot.order.clone(), order_mail: lot.order_mail.clone(), ..supplies::ItemChange::default() };
+                    if rest != supplies::ItemChange::default() {
+                        supplies::change_item(&root, &supply.id, &item, &rest).map_err(|r| r.sentence(&s.tr))?;
+                    }
+                    units = units + match (left, missing, supply.per_pack) {
+                        (Some(left), _, _) => left,
+                        (None, Some(missing), Some(full)) => full - missing,
+                        (_, _, full) => full.unwrap_or(Qty::ZERO),
+                    };
+                }
+                ("agent-supply-received", units)
+            } else {
+                let quantity = quantity.unwrap_or(Qty::ZERO);
+                // A box read twice is one box: its serial is at home already.
+                if let Some(there) = lot.serial.as_deref().and_then(|serial| healthsupplies::box_of_serial(&supply, serial)) {
+                    return Err(s.say("supplies-box-there", &[("what", there.came_in.clone())]));
+                }
+                supplies::add_item(&root, &device, &supply.id, &lot, quantity, now).map_err(|r| r.sentence(&s.tr))?;
+                ("agent-supply-received", quantity)
+            }
         }
         "count" => {
             if args.has("lot") {
                 return Err("“lot” is what is known of what came in (kind received); a count names its lot by “item”.".into());
             }
-            match args.text("item")? {
-                Some(item) => {
+            if left.is_some() || missing.is_some() {
+                return Err("“left” and “missing” say a box already started that comes in (kind received); a count says full boxes in “boxes” and the units besides in “quantity”.".into());
+            }
+            match (args.text("item")?, boxes) {
+                (Some(_), Some(_)) => return Err("One lot is counted in units (“quantity”); “boxes” counts the whole supply.".into()),
+                (Some(item), None) => {
+                    let quantity = quantity.unwrap_or(Qty::ZERO);
                     let stock = stock_of(&root, &loaded);
                     let lots = supplies::lots(&supply, &supplies::lines_of(&stock.latest, &supply.id), true);
                     if !lots.iter().any(|l| l.item.id == item) {
                         return Err(format!("No lot has the id “{}”: get_supply's lots gives them.", one_line(&item)));
                     }
                     supplies::count_item(&root, &device, &supply, &item, quantity, now)?;
+                    ("agent-supply-counted", quantity)
                 }
-                None => supplies::record(&root, &device, &[supplies::by_hand(&supply.id, supplies::Kind::Count, quantity, now)], &[])?,
+                // Full boxes and the units besides, written as units, as a medicine's card counts again.
+                (None, Some(boxes)) => {
+                    let Some(full) = supply.per_pack else { return Err(s.say("supplies-box-size-needed", &[("what", one_line(supply.name_shown()))])) };
+                    let loose = quantity.unwrap_or(Qty::ZERO);
+                    healthsupplies::recount(&root, &device, &supply, boxes, loose, now)?;
+                    ("agent-supply-counted", full.times(boxes) + loose)
+                }
+                (None, None) => {
+                    let quantity = quantity.unwrap_or(Qty::ZERO);
+                    supplies::record(&root, &device, &[supplies::by_hand(&supply.id, supplies::Kind::Count, quantity, now)], &[])?;
+                    ("agent-supply-counted", quantity)
+                }
             }
-            "agent-supply-counted"
         }
         other => return Err(format!("“kind” is received (so many came in) or count (there are so many now); not “{}”.", one_line(other))),
     };
-    let amount = amount_said(s, quantity, &supply.unit);
+    let amount = amount_said(s, moved, &supply.unit);
     say_in_window(s.say(said, &[("quantity", amount.clone()), ("name", one_line(supply.name_shown()))]), was.into_iter().flat_map(undo_of).collect());
     let after = supplies::List::load(&root)?.get(&supply.id).cloned().unwrap_or(supply);
     let record = supply_record(&stock_of(&root, &loaded), &consent, &after);
     let text = format!("{}: {} now  <{uri}>", one_line(after.name_shown()), amount_said(s, serde_json::from_value(record["stock"].clone()).unwrap_or_default(), &after.unit));
-    Ok(Answer { text, data: json!({ "supply": uri, "fields": record }) })
+    Ok(Answer { text, data: json!({ "supply": uri, "health": health, "fields": record }) })
 }
