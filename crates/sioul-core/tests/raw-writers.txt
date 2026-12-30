@@ -577,6 +577,7 @@ sioul-core/src/filelock.rs	windows_whole	1	std::fs::OpenOptions::new()
 
 # sioul-core/src/handed.rs: requests handed between Sioul's programs: no item.
 sioul-core/src/handed.rs	hand	1	write_whole(&path, &serde_json::to_string(handed).map_err(|e| e.to_string())?)
+sioul-core/src/handed.rs	keep	1	crate::files::write(&file, bytes)
 sioul-core/src/handed.rs	waiting	1	crate::files::rename(&path, path.with_extension("unread"))
 sioul-core/src/handed.rs	mark	1	write_whole(&self.named(id, ".draft"), &serde_json::to_string(&mark).map_err(|e| e.to_string())?)
 sioul-core/src/handed.rs	mark	1	crate::files::remove_file(self.named(id, ".json"))

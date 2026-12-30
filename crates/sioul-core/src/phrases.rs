@@ -130,6 +130,15 @@ impl Inserts {
         })
     }
 
+    /// The person as their words name them, and the address of `account`, else the one their letters
+    /// show from home, else a mailbox's.
+    pub fn own(config: &crate::config::Config, account: &str) -> Inserts {
+        let me = crate::persons::here().me();
+        let address = config.account(account).and_then(|a| a.address.clone().or_else(|| Some(a.id.clone()).filter(|id| id.contains('@'))));
+        let email = address.or_else(|| me.sender_email("home")).or_else(|| config.accounts.iter().filter(|a| a.syncs()).find_map(|a| a.address.clone())).unwrap_or_default();
+        Inserts { name: me.written_name(), email, ..Inserts::default() }
+    }
+
     /// What a mail being written says of itself: whom it is for, the first of its recipients that
     /// has a name, and what it is about (`about`), over what is known already.
     pub fn of_draft(mut self, draft: &crate::compose::Draft, loaded: &Loaded, today: jiff::civil::Date, tr: &Translator) -> Inserts {

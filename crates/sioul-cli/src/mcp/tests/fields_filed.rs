@@ -964,6 +964,72 @@ fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
     let _ = std::fs::remove_file(calendar.state_path());
 }
 
+/// « In writing » through the drafting tools (docs/written-kit.md): `phrase` puts one of the
+/// person's ready sentences in a draft, its inserts filled from whom it is for and what it is tied
+/// to, what is left to fill said; `sheet` joins their sheet as a PDF. Never sent; a note outside the
+/// folder is no sentence, a sentence kept from agents is refused, and so are both while agents do
+/// not read the notes.
+#[test]
+fn a_ready_sentence_and_the_sheet_go_into_a_draft() {
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-written.toml");
+    std::fs::write(&path, std::fs::read_to_string(&home.config).unwrap()).unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let root = s.config.notes_root_path().unwrap();
+    let folder = root.join("Zz writing");
+    std::fs::create_dir_all(folder.join("Sentences")).unwrap();
+    std::fs::write(folder.join("Sheet.md"), "# Sheet\n\nWrite to me, please.\n").unwrap();
+    std::fs::write(folder.join("Sentences/Answer in writing.md"), "Hello {to.name}, please answer in writing about “{task}” ({date}).\n").unwrap();
+    std::fs::write(folder.join("Sentences/Kept.md"), "---\nlinks: sioul:project/taxes\n---\n\nNot for agents.\n").unwrap();
+    std::fs::write(folder.join("Other.md"), "No sentence.\n").unwrap();
+    // Set as edit_config sets them.
+    for (key, value) in [("written.sheet", "Zz writing/Sheet.md"), ("written.phrases", "Zz writing/Sentences")] {
+        let asked = json!({ "key": key, "value": value }).as_object().cloned().unwrap();
+        super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&asked)).unwrap_or_else(|e| panic!("{key}: {e}"));
+    }
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let task = call(&mut server, "add_task", json!({ "title": "Ask for the plan" }));
+    let task = format!("sioul:task/{}", task["structuredContent"]["uid"].as_str().unwrap());
+    let made = call(&mut server, "draft_message", json!({ "to": ["Jane Roe <jane@example.org>"], "subject": "Plan", "body": "Good morning.\n\n{phrase}\n\nThank you.", "phrase": "answer in writing", "sheet": true, "links": [task] }));
+    assert_eq!((made["isError"].clone(), made["structuredContent"]["sent"].clone(), made["structuredContent"]["to_fill"].clone()), (json!(false), json!(false), json!(["date"])), "{made}");
+    assert!(text(&made).contains("To fill in: the date."), "{}", text(&made));
+    let draft = sioul_core::compose::Draft::by_id(made["structuredContent"]["id"].as_str().unwrap()).unwrap();
+    assert!(draft.body.starts_with("Good morning.\n\nHello Jane Roe, please answer in writing about “Ask for the plan” (…).\n\nThank you."), "{}", draft.body);
+    assert_eq!(draft.attachments.len(), 1);
+    assert_eq!(draft.attachments[0].file_name().unwrap(), "Sheet.pdf");
+    assert!(std::fs::read(&draft.attachments[0]).unwrap().starts_with(b"%PDF"));
+    // By its address, with no words beside it.
+    let alone = call(&mut server, "draft_message", json!({ "to": ["jane@example.org"], "subject": "Plan", "phrase": "sioul:note/Zz%20writing/Sentences/Answer%20in%20writing.md" }));
+    assert_eq!(alone["structuredContent"]["to_fill"], json!(["to.name", "task", "date"]), "{alone}");
+    // A letter: the sentence in its words, the sheet printed after it.
+    let letter = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office des Formulaires", "address": "1 rue A\n69001 Lyon" }], "subject": "Plan", "phrase": "Answer in writing", "sheet": true, "date": "2026-12-14" }));
+    assert_eq!(letter["isError"], false, "{letter}");
+    assert!(text(&letter).contains("Attached: ") && text(&letter).contains("To fill in: "), "{}", text(&letter));
+    assert_eq!(letter["structuredContent"]["attachments"].as_array().map(Vec::len), Some(1), "{letter}");
+    // No sentence: a note of another folder, one kept from agents (never named), an unknown name.
+    for wanted in ["Zz writing/Other.md", "Kept", "Zz writing/Sentences/Kept.md", "../secrets"] {
+        let refused = call(&mut server, "draft_message", json!({ "to": ["jane@example.org"], "subject": "Plan", "body": "Hello.", "phrase": wanted }));
+        assert!(refused["isError"] == true && text(&refused).contains("Those open to agents: Answer in writing."), "{wanted}: {refused}");
+    }
+    // Agents not reading the notes: neither.
+    let closed = home.root.join("config/sioul/config-written-closed.toml");
+    std::fs::copy(&path, &closed).unwrap();
+    sioul_core::config::set_toml_literal(&closed, "mcp.reach.notes", "\"off\"").unwrap();
+    let mut server = super::super::protocol::Server::new(&closed, "en");
+    for asked in [json!({ "phrase": "Answer in writing" }), json!({ "sheet": true, "body": "Hello." })] {
+        let mut asked = asked;
+        asked["to"] = json!(["jane@example.org"]);
+        asked["subject"] = json!("Plan");
+        let refused = call(&mut server, "draft_message", asked);
+        assert!(refused["isError"] == true && text(&refused).contains("agents do not read the notes"), "{refused}");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+    for made in [&path, &closed] {
+        let _ = std::fs::remove_file(made);
+    }
+}
+
 /// « La journée » through MCP (bullet journal 15o): a day nobody wrote on
 /// reads empty and makes no file; a line added makes the page with its date,
 /// said with Undo; strike, change, tie to a task and remove name the line by

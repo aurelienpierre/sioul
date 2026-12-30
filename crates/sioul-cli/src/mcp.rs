@@ -86,6 +86,7 @@ mod issues;
 // kept, timenoted, routines, calendars, projects: the records Sioul keeps in its own files and
 // folders, every field read and written (step 4 of the plan of 12 December 2026).
 mod kept;
+mod kit;
 mod calendars;
 pub(crate) use calendars::every_record as agenda_records;
 mod projects;

@@ -153,6 +153,18 @@ impl Incoming {
         self.files().join(id)
     }
 
+    /// A file made for one draft (« How to communicate with me » as a PDF), in a folder of its own:
+    /// it goes with the draft that takes it, or `tidy` removes it a day after no draft holds it.
+    pub fn keep(&self, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let folder = self.files_of(&format!("made-{}-{:x}", new_id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+        let fail = |e: std::io::Error| format!("{}: {e}", folder.display());
+        crate::files::create_dir_all(&folder).map_err(fail)?;
+        let file = folder.join(name);
+        crate::files::write(&file, bytes).map_err(fail)?;
+        Ok(file)
+    }
+
     /// A request handed for the window to take: written whole or not at all.
     pub fn hand(&self, handed: &Handed) -> Result<PathBuf, String> {
         if !valid_id(&handed.id) {

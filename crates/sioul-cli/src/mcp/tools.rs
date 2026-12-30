@@ -958,13 +958,12 @@ pub const TOOLS: &[Tool] = &[
         idempotent: false,
         open_world: false,
         schema: || {
-            object(
-                json!({
-                    "to": { "type": "string", "description": "A conversation's id of one person (`texts`), or a phone number." },
-                    "body": { "type": "string", "description": "The words of the text, at most 1,600 characters." },
-                }),
-                &["to", "body"],
-            )
+            let mut properties = json!({
+                "to": { "type": "string", "description": "A conversation's id of one person (`texts`), or a phone number." },
+                "body": { "type": "string", "description": "The words of the text, at most 1,600 characters." },
+            });
+            super::kit::declare(&mut properties, false);
+            object(properties, &["to"])
         },
         run: phone::draft_text,
     },
@@ -2136,15 +2135,14 @@ pub const TOOLS: &[Tool] = &[
         idempotent: false,
         open_world: true,
         schema: || {
-            object(
-                json!({
-                    "message": { "type": "string", "description": "The message answered: its address (mid:…, sioul:mail/…), its key, or its Message-ID; one not on this computer is brought from its server first, read only." },
-                    "body": { "type": "string", "description": "The reply, in Markdown. The message answered is quoted below it when sent." },
-                    "reply_all": { "type": "boolean", "description": "Also to everyone the message went to." },
-                    "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses it belongs with: a task, a note, a project." },
-                }),
-                &["message", "body"],
-            )
+            let mut properties = json!({
+                "message": { "type": "string", "description": "The message answered: its address (mid:…, sioul:mail/…), its key, or its Message-ID; one not on this computer is brought from its server first, read only." },
+                "body": { "type": "string", "description": "The reply, in Markdown. The message answered is quoted below it when sent." },
+                "reply_all": { "type": "boolean", "description": "Also to everyone the message went to." },
+                "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses it belongs with: a task, a note, a project." },
+            });
+            super::kit::declare(&mut properties, true);
+            object(properties, &["message"])
         },
         run: write::draft_reply,
     },
@@ -2156,17 +2154,16 @@ pub const TOOLS: &[Tool] = &[
         idempotent: false,
         open_world: false,
         schema: || {
-            object(
-                json!({
-                    "to": { "type": "array", "items": { "type": "string" }, "description": "Addresses: \"jane@example.org\" or \"Jane <jane@example.org>\"." },
-                    "cc": { "type": "array", "items": { "type": "string" } },
-                    "subject": { "type": "string" },
-                    "body": { "type": "string", "description": "Markdown." },
-                    "account": { "type": "string", "description": "The account it goes from, by id; the first one otherwise." },
-                    "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses it belongs with: a task, a note, a project." },
-                }),
-                &["to", "subject", "body"],
-            )
+            let mut properties = json!({
+                "to": { "type": "array", "items": { "type": "string" }, "description": "Addresses: \"jane@example.org\" or \"Jane <jane@example.org>\"." },
+                "cc": { "type": "array", "items": { "type": "string" } },
+                "subject": { "type": "string" },
+                "body": { "type": "string", "description": "Markdown." },
+                "account": { "type": "string", "description": "The account it goes from, by id; the first one otherwise." },
+                "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses it belongs with: a task, a note, a project." },
+            });
+            super::kit::declare(&mut properties, true);
+            object(properties, &["to", "subject"])
         },
         run: write::draft_message,
     },
@@ -2435,6 +2432,7 @@ pub const TOOLS: &[Tool] = &[
                     "reply_to": { "type": "string", "description": "A received letter's address, sioul:letter/…, this one answers." },
             });
             properties["signature_picture"] = json!({ "type": "boolean", "description": "Refused: the signature's picture is placed by the person alone." });
+            super::kit::declare(&mut properties, true);
             object(properties, &[])
         },
         run: written::draft_letter,

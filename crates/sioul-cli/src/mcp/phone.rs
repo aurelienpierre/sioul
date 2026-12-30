@@ -595,8 +595,13 @@ pub(super) fn find_texts(s: &Session, query: &str, limit: usize) -> Result<Vec<s
 pub fn draft_text(s: &Session, args: &Args) -> Result<Answer, String> {
     use sioul_core::texts;
     let to = args.needed_line("to")?;
-    let body = args.body("body")?;
     let region = sioul_core::reach::region(&s.config);
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let key = phones::key(&to, region);
+    let phrase = super::kit::asked(s, args, &consent)?;
+    let inserts = sioul_core::phrases::Inserts { to_name: known_name(s, &loaded, &key).unwrap_or_default(), ..sioul_core::phrases::Inserts::own(&s.config, "") };
+    let (body, missing) = super::kit::with(&args.body("body")?, phrase.as_deref(), &inserts);
     if to.contains([',', ';']) {
         return Err("A draft goes to one person: Sioul does not send texts to a group from a computer.".into());
     }
@@ -608,9 +613,6 @@ pub fn draft_text(s: &Session, args: &Args) -> Result<Answer, String> {
             other => format!("This text cannot be drafted: {other}."),
         });
     }
-    let key = phones::key(&to, region);
-    let loaded = Loaded::read(&s.config);
-    let consent = access::of(s, &loaded);
     if !consent.outside || Kept::of(s, &loaded, &consent).holds("", &key) {
         return Err(access::kept("This conversation"));
     }
@@ -618,12 +620,14 @@ pub fn draft_text(s: &Session, args: &Args) -> Result<Answer, String> {
     let draft = sioul_core::textdraft::TextDraft { id: texts::new_key(), to: key.clone(), conversation: texts::conversation_id(std::slice::from_ref(&key)), body, written: sioul_core::zone::now().timestamp().as_millisecond(), by: String::new() };
     sioul_core::textdraft::add(&draft, &seal)?;
     let who = known_name(s, &loaded, &key).unwrap_or_else(|| calls::shown_number(&key, region));
-    let text = format!(
+    let mut text = format!(
         "Saved as a draft in the Texts page, in the conversation with {}  [{}]\n(Not sent: the person reads it there, then uses it and sends it themselves, or discards it.)",
         one_line(&who),
         draft.conversation
     );
-    Ok(Answer { text, data: json!({ "id": draft.id, "conversation": draft.conversation, "to": who, "sent": false }) })
+    let mut data = json!({ "id": draft.id, "conversation": draft.conversation, "to": who, "sent": false });
+    super::kit::say(s, &missing, &mut text, &mut data);
+    Ok(Answer { text, data })
 }
 
 // ---------------------------------------------------------------- every field (step 8 of the plan of 12 December 2026)

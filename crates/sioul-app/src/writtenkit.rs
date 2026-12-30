@@ -116,15 +116,6 @@ fn set(part: &str, path: &str) -> Result<(), String> {
     sioul_core::config::set_value(&config_path(), &format!("written.{part}"), &SettingValue::Text(path.to_string()))
 }
 
-/// The person as their words name them, and the address of `account`, else the one their letters
-/// show from home.
-fn own(config: &Config, account: &str) -> Inserts {
-    let me = sioul_core::persons::here().me();
-    let address = config.accounts.iter().find(|a| !account.is_empty() && a.id == account).and_then(|a| a.address.clone().or_else(|| Some(a.id.clone()).filter(|id| id.contains('@'))));
-    let email = address.or_else(|| me.sender_email("home")).or_else(|| config.accounts.iter().filter(|a| a.syncs()).find_map(|a| a.address.clone())).unwrap_or_default();
-    Inserts { name: me.written_name(), email, ..Inserts::default() }
-}
-
 /// A sentence's words, filled for the mail `draft` ("" elsewhere) leaving from `account`, for
 /// `name` where no draft says whom.
 fn phrase(shared: &Arc<Shared>, path: &str, draft: &str, account: &str, name: &str) -> Value {
@@ -141,7 +132,7 @@ fn phrase(shared: &Arc<Shared>, path: &str, draft: &str, account: &str, name: &s
     };
     // A conversation with a number no card knows is titled by it: a number is nobody's name.
     let name = if name.chars().any(char::is_alphabetic) { name } else { "" };
-    let mut inserts = Inserts { to_name: name.to_string(), ..own(&config, account) };
+    let mut inserts = Inserts { to_name: name.to_string(), ..Inserts::own(&config, account) };
     if let Some(draft) = Some(draft).filter(|d| !d.is_empty()).and_then(sioul_core::compose::Draft::by_id) {
         inserts = inserts.of_draft(&draft, &crate::work::loaded(shared), sioul_core::zone::now().date(), tr());
     }
@@ -160,10 +151,6 @@ fn sheet(account: &str) -> Result<PathBuf, String> {
         return Err(say("written-not-there", &[("path", path)]));
     }
     let profile = sioul_core::persons::here();
-    let (name, pdf) = phrases::sheet_file(&root, &path, &own(&config, account), tr().language(), &crate::writing::context(&profile))?;
-    let folder = sioul_core::handed::Incoming::here().files_of(&crate::mail::dialog_copies());
-    crate::files::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let file = folder.join(name);
-    crate::files::write(&file, pdf).map_err(|e| format!("{}: {e}", file.display()))?;
-    Ok(file)
+    let (name, pdf) = phrases::sheet_file(&root, &path, &Inserts::own(&config, account), tr().language(), &crate::writing::context(&profile))?;
+    sioul_core::handed::Incoming::here().keep(&name, &pdf)
 }

@@ -1519,13 +1519,27 @@ fn sender<'a>(s: &'a Session, asked: Option<&str>) -> Result<&'a Account, String
     s.config.accounts.iter().filter(|a| a.syncs()).min_by_key(|a| a.priority).ok_or_else(|| s.tr.text("mail-no-account", None))
 }
 
-/// A draft's text: needed, and in Markdown.
+/// A draft's text: needed, and in Markdown; left out only with a ready sentence (`phrase`).
 fn draft_body(args: &Args) -> Result<String, String> {
     let body = args.body("body")?;
-    if body.trim().is_empty() {
+    if body.trim().is_empty() && args.line("phrase")?.is_none() {
         return Err("“body” is needed: the text of the draft, in Markdown.".into());
     }
     Ok(body)
+}
+
+/// The person's ready sentence and sheet put in a mail (`kit`), before its signature is looked
+/// for: the sentence filled for it, the sheet attached. What is left to fill, given back.
+fn from_kit(s: &Session, args: &Args, loaded: &Loaded, consent: &sioul_core::consent::Consent, draft: &mut Draft) -> Result<Vec<&'static str>, String> {
+    let phrase = super::kit::asked(s, args, consent)?;
+    let inserts = sioul_core::phrases::Inserts::own(&s.config, &draft.account).of_draft(draft, loaded, sioul_core::zone::now().date(), &s.tr);
+    let (body, missing) = super::kit::with(&draft.body, phrase.as_deref(), &inserts);
+    draft.body = body;
+    let me = super::written::profile(s);
+    if let Some((name, pdf)) = super::kit::sheet(s, args, consent, &draft.account, &super::written::context(s, &me))? {
+        draft.attachments.push(sioul_core::handed::Incoming::here().keep(&name, &pdf)?);
+    }
+    Ok(missing)
 }
 
 /// A recipient as the agent wrote it, checked: one address
@@ -1548,17 +1562,18 @@ pub(super) fn recipient(entry: &str) -> Result<String, String> {
 /// under a name no other draft has: never over another one. Its subject as
 /// mail is given to agents (`mask::message`, with `excerpt`, the text of the
 /// message answered): "Re: 482913 is your verification code" gives no code.
-fn draft_saved(s: &Session, draft: &Draft, excerpt: &str) -> Result<Answer, String> {
+fn draft_saved(s: &Session, draft: &Draft, excerpt: &str, missing: &[&'static str]) -> Result<Answer, String> {
     draft.save()?;
     let uri = links::draft_uri(&draft.id);
     let subject = super::mask::message_as(&sioul_core::words::Words::of(&s.config), &draft.subject, excerpt, super::mask::of(s)).0;
-    let text = format!(
+    let mut text = format!(
         "{}\nTo: {}\nSubject: {}\n<{uri}>\n(Not sent: the person reads it in Sioul's window and sends it themselves.)",
         s.tr.text("compose-kept", None),
         draft.to.iter().chain(&draft.cc).map(|r| one_line(r)).collect::<Vec<_>>().join(", "),
         one_line(&subject)
     );
-    let data = json!({ "id": draft.id, "uri": uri, "account": draft.account, "to": draft.to, "cc": draft.cc, "subject": subject, "encrypt": draft.encrypt, "sent": false });
+    let mut data = json!({ "id": draft.id, "uri": uri, "account": draft.account, "to": draft.to, "cc": draft.cc, "subject": subject, "encrypt": draft.encrypt, "sent": false });
+    super::kit::say(s, missing, &mut text, &mut data);
     Ok(Answer { text, data })
 }
 
@@ -1592,13 +1607,14 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     // A copy of the message answered stays with the draft: it may be archived before the answer leaves.
     draft.keep_original()?;
     draft.body = body;
+    draft.links = links;
+    let missing = from_kit(s, args, &loaded, &consent, &mut draft)?;
     draft.quote_plain = sioul_core::standing::plain_when_quoted(sioul_core::spam::labels::said_word(&judged.card), sioul_sync::mailbox::folder_of(account, &path).map(|f| f.role), &judged.lane);
     draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
-    draft.links = links;
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.
     let encrypted = sioul_core::maildir::read_one(&path).and_then(|c| c.headers.first("Content-Type").map(|t| t.trim().to_ascii_lowercase().starts_with("multipart/encrypted"))).unwrap_or(false);
     draft.encrypt = encrypted;
-    draft_saved(s, &draft, &judged.card.excerpt)
+    draft_saved(s, &draft, &judged.card.excerpt, &missing)
 }
 
 pub fn draft_message(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -1621,9 +1637,10 @@ pub fn draft_message(s: &Session, args: &Args) -> Result<Answer, String> {
     draft.cc = cc;
     draft.subject = subject;
     draft.body = body;
-    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
     draft.links = links;
-    draft_saved(s, &draft, "")
+    let missing = from_kit(s, args, &loaded, &consent, &mut draft)?;
+    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
+    draft_saved(s, &draft, "", &missing)
 }
 
 /// Writes what makes a tie: a note through the notes, a task or an event as an item of its collection.

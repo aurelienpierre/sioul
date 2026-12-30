@@ -37,14 +37,14 @@ use std::path::{Path, PathBuf};
 /// the household opened to agents, whose details `profile` gives agents
 /// already; one kept from agents answers nothing here, and the sender is
 /// then what the letter writes.
-fn profile(s: &Session) -> sioul_core::persons::Persons {
+pub(super) fn profile(s: &Session) -> sioul_core::persons::Persons {
     let mut store = super::profile::store(s);
     store.persons.retain(|p| p.agents);
     store
 }
 
 /// The render's context: today, and the defaults of Letters ▸ ⚙.
-fn context<'a>(s: &Session, profile: &'a dyn letter::Profile) -> Context<'a> {
+pub(super) fn context<'a>(s: &Session, profile: &'a dyn letter::Profile) -> Context<'a> {
     let mut c = Context::new(sioul_core::zone::now().date(), profile);
     let settings = &s.config.letters;
     if let Some(format) = &settings.format {
@@ -470,8 +470,13 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.push(project.clone());
     }
     write::may_write(&consent, &projects)?;
-    let body = args.body("body")?;
-    let steps = match wanted_attachments(args)? {
+    let phrase = super::kit::asked(s, args, &consent)?;
+    let mut inserts = sioul_core::phrases::Inserts::own(&s.config, "");
+    inserts.to_name = h.to.first().map(|to| if to.attention.trim().is_empty() { to.name.clone() } else { to.attention.clone() }).unwrap_or_default();
+    let project_uri = (!project.is_empty()).then(|| links::project_uri(&project));
+    let inserts = inserts.about(ties.iter().chain(&project_uri), &loaded, sioul_core::zone::now().date(), &s.tr);
+    let (body, missing) = super::kit::with(&args.body("body")?, phrase.as_deref(), &inserts);
+    let mut steps = match wanted_attachments(args)? {
         Some(wanted) => resolve(&places, &consent, &[], wanted)?,
         None => Vec::new(),
     };
@@ -480,6 +485,9 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let me = profile(s);
     let ctx = context(s, &me);
     let mut made: Vec<PathBuf> = Vec::new();
+    if let Some((name, bytes)) = super::kit::sheet(s, args, &consent, "", &ctx)? {
+        steps.push(Step::Add { bytes, name, from: String::new(), wanted: Wanted::default() });
+    }
     let (letter, rendered) = Letters::try_change_at(&places, |all| {
         let (mut letter, mut rendered) = written::create(all, h.clone(), &body, &folder, &ctx)?;
         if !steps.is_empty() {
@@ -510,7 +518,9 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    Ok(Answer { text, data: json!({ "letter": uri, "state": letter.state.id(), "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) }) })
+    let mut data = json!({ "letter": uri, "state": letter.state.id(), "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
+    super::kit::say(s, &missing, &mut text, &mut data);
+    Ok(Answer { text, data })
 }
 
 /// The letter of an address, refused when kept from agents.
