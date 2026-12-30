@@ -617,7 +617,7 @@ public final class SiteScreenCheck
         expect("a dose tapped is kept before Sioul comes up", dose.indexOf("DoseAlarms.opened(this, key)") >= 0 && dose.indexOf("DoseAlarms.opened(this, key)") < dose.indexOf("getLaunchIntentForPackage"));
         expect("a dose's reminder opens DoseOpener", code(read(java.resolve("DoseAlarms.java"))).contains("new Intent(context, DoseOpener.class)"));
         String windowQml = read(Paths.get(System.getProperty("sioul.root"), "crates", "sioul-app", "qml", "main.qml"));
-        expect("the window takes what was tapped as it becomes active", Pattern.compile("(?s)Qt\\.application\\.state === Qt\\.ApplicationActive\\)\\s*\\{\\s*sioul\\.backHere\\(\\)").matcher(windowQml).find());
+        expect("the window takes what was tapped as it becomes active", Pattern.compile("(?s)\\bApplication\\.state === Qt\\.ApplicationActive\\)\\s*\\{\\s*sioul\\.backHere\\(\\)").matcher(windowQml).find());
         String backend = read(Paths.get(System.getProperty("sioul.root"), "crates", "sioul-app", "src", "backend.rs"));
         expect("back here, Rust takes the taps, a dose's first", body(backend, "    fn back_here(mut self: Pin<&mut Self>) {", "    ").contains("self.as_mut().take_taps();") && body(backend, "    fn take_taps(mut self: Pin<&mut Self>) {", "    ").contains("crate::alarms::opened()"));
         // The screen never sends Sioul's task back; it reorders it for a fill alone (toWindow, comeBack),
