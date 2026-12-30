@@ -162,10 +162,16 @@ impl Engine<'_> {
         let rules: Vec<(&Rule, String)> = self.rules.running().chain(&presets).filter(|r| kinds.contains(r.when.kind.as_str())).map(|r| (r, engine::same(r))).collect();
         let now = self.now.timestamp().as_second();
         let moment = Moment { now, today: self.now.date(), zone: self.zone.clone() };
-        // Never looked, or not since a rule newer than the last look: this pass records what is there and acts on
-        // no change nor first sight (a rule made again weeks later never acts on what changed meanwhile).
-        let baseline = |kind: &str| memory.looked.get(kind).is_none_or(|at| *at == 0 || rules.iter().any(|(r, _)| r.when.kind == kind && r.since > *at));
-        let baselines: BTreeSet<&'static str> = kinds.iter().copied().filter(|k| baseline(k)).collect();
+        // Never looked: this pass records what is there and acts on no change nor first sight.
+        let last_look = |kind: &str| memory.looked.get(kind).copied().filter(|at| *at != 0);
+        let baselines: BTreeSet<&'static str> = kinds.iter().copied().filter(|k| last_look(k).is_none()).collect();
+        // A rule newer than the last look (made again weeks later, or come from another device) never acts on what
+        // changed meanwhile: this pass is its first look, and its own alone. The older rules act on each change.
+        let newer = |r: &Rule| last_look(&r.when.kind).is_some_and(|at| r.since > at);
+        let (new, old): (Vec<(&Rule, String)>, Vec<(&Rule, String)>) = rules.iter().cloned().partition(|(r, _)| newer(r));
+        // When a thing without its own hour is first seen beside such a rule: as at the last look, so that no
+        // later pass takes it for one made since the rule; no older than what the rules still act on.
+        let sights: std::collections::BTreeMap<&'static str, i64> = kinds.iter().copied().filter(|k| new.iter().any(|(r, _)| r.when.kind == *k)).filter_map(|k| last_look(k).map(|at| (k, at.max(now - engine::NEWEST + 60)))).collect();
         // A rule about removals keeps each object's fields: what its conditions read once the object is gone.
         let whole: BTreeSet<String> = rules.iter().filter(|(r, _)| r.when.event == "is-deleted").map(|(r, _)| r.when.kind.clone()).collect();
         // The lists, calendars and address books this device saw things in. A thing in one it never saw (an
@@ -187,7 +193,7 @@ impl Engine<'_> {
             let first_look = baselines.contains(item.kind);
             // A text is one place: one restored onto a new phone is the one already seen (its fingerprint).
             let new_place = !matches!(item.kind, "note" | "text") && !known.contains(&(item.kind.to_string(), item.list.clone()));
-            let first = *memory.first.entry(item.address.clone()).or_insert(if first_look || new_place { 0 } else { now });
+            let first = *memory.first.entry(item.address.clone()).or_insert(if first_look || new_place { 0 } else { sights.get(item.kind).copied().unwrap_or(now) });
             let before = memory.seen.get(&item.address).cloned();
             let mut mark = Mark::of(item, whole.contains(item.kind));
             if item.kind == "event" {
@@ -221,14 +227,19 @@ impl Engine<'_> {
             let before = if first_look { None } else { before };
             // A mark kept before phase 3 knows an event's start, not its digest: no change is read against it.
             let changes_known = before.as_ref().is_some_and(|b| !b.digest.is_empty());
-            for happening in happened(&item, before.as_ref(), &moment) {
-                if happening.event == "changes" && !changes_known {
+            for (hooks, before) in [(&old, before.as_ref()), (&new, None)] {
+                if hooks.is_empty() {
                     continue;
                 }
-                let signal = Signal { kind: item.kind, event: happening.event, object: happening.object, at: Some(happening.at), only: None };
-                let hooked = self.hooked(&signal, &rules, Mode::Arrival, &pass.work);
-                if !hooked.is_empty() {
-                    self.dispatch(&signal, &Subject::Item(&item), &hooked, Mode::Arrival, &mut pass, tr);
+                for happening in happened(&item, before, &moment) {
+                    if happening.event == "changes" && !(changes_known && before.is_some()) {
+                        continue;
+                    }
+                    let signal = Signal { kind: item.kind, event: happening.event, object: happening.object, at: Some(happening.at), only: None };
+                    let hooked = self.hooked(&signal, hooks, Mode::Arrival, &pass.work);
+                    if !hooked.is_empty() {
+                        self.dispatch(&signal, &Subject::Item(&item), &hooked, Mode::Arrival, &mut pass, tr);
+                    }
                 }
             }
         }
@@ -267,7 +278,7 @@ impl Engine<'_> {
             }
             let action = if *event == "is-cancelled" { "cancel-preparation" } else { "restore-preparation" };
             let signal = Signal { kind: "event", event, object: objects::moment_object(&item.address, event, key), at: Some(*at), only: Some(("task", action)) };
-            let hooked = self.hooked(&signal, &rules, Mode::Arrival, &pass.work);
+            let hooked = self.hooked(&signal, &old, Mode::Arrival, &pass.work);
             if !hooked.is_empty() {
                 self.dispatch(&signal, &Subject::Item(item), &hooked, Mode::Arrival, &mut pass, tr);
             }
@@ -287,7 +298,7 @@ impl Engine<'_> {
             let Some(item) = mark.item(&address) else { continue };
             let happening = objects::deleted(&address, &mark.digest, &moment);
             let signal = Signal { kind: item.kind, event: happening.event, object: happening.object, at: Some(happening.at), only: None };
-            let hooked = self.hooked(&signal, &rules, Mode::Arrival, &pass.work);
+            let hooked = self.hooked(&signal, &old, Mode::Arrival, &pass.work);
             if !hooked.is_empty() {
                 self.dispatch(&signal, &Subject::Item(&item), &hooked, Mode::Arrival, &mut pass, tr);
             }

@@ -216,6 +216,18 @@ fn first_sight_and_a_newer_rule_act_on_no_history() {
     let again = event_item(&bare.replace("DTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z", "DTSTART:20261125T090000Z\r\nDTEND:20261125T093000Z"));
     let out = engine(vec![moves]).on_items(std::slice::from_ref(&again), &kinds_of(std::slice::from_ref(&again)), &mut starts, &tr);
     assert_eq!(out.done.len(), 1);
+    // A rule newer than the last look hides no move from an older one: the older acts, the newer records.
+    starts.looked.insert("event".into(), at("2026-11-23T11:40"));
+    let older = Rule { since: at("2026-11-23T11:30"), ..rule("r-older", "event", "moves", vec![condition("guests", "missing", &[])], ("none", "tell"), &[("level", "quiet")]) };
+    let newer = Rule { since: at("2026-11-23T11:50"), ..rule("r-newer", "event", "moves", vec![condition("guests", "missing", &[])], ("none", "tell"), &[("level", "loud")]) };
+    let since = event_item(&bare.replace("DTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z", "DTSTART:20261126T090000Z\r\nDTEND:20261126T093000Z"));
+    let late = event_item(&bare.replace("UID:e-dentist", "UID:e-late"));
+    let newer_made = Rule { since: at("2026-11-23T11:50"), ..rule("r-newer-made", "event", "is-made", vec![condition("title", "has-words", &["dentist"])], ("none", "tell"), &[("level", "loud")]) };
+    let both = [since, late];
+    let out = engine(vec![older.clone(), newer.clone(), newer_made.clone()]).on_items(&both, &kinds_of(&both), &mut starts, &tr);
+    assert_eq!(out.done.iter().map(|d| d.act.rule.as_str()).collect::<Vec<_>>(), ["r-older"], "{:?}", out.done);
+    let out = engine(vec![older, newer, newer_made]).on_items(&both, &kinds_of(&both), &mut starts, &tr);
+    assert!(out.done.is_empty(), "seen before the newer rule as far as this device knows: {:?}", out.done);
     // A pass is worth making after a change, else a quarter of an hour on.
     assert!(worth_a_pass(&dir.join("never.json"), at("2026-11-23T12:00")));
     let _ = std::fs::remove_dir_all(&dir);
