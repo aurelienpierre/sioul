@@ -126,7 +126,7 @@ fn part_name(disposition: Option<&[(std::borrow::Cow<'_, str>, std::borrow::Cow<
 }
 
 /// A message's attachments as its BODYSTRUCTURE describes them, their names
-/// and types: the parts that have a name, OpenPGP's own left out (as `Card`
+/// and types: the parts that have a name, the message's own protection left out (as `Card`
 /// counts them).
 fn parts_of(structure: &BodyStructure<'_>, out: &mut Vec<(String, String)>) {
     let (common, children): (&async_imap::imap_proto::BodyContentCommon<'_>, &[BodyStructure<'_>]) = match structure {
@@ -140,12 +140,13 @@ fn parts_of(structure: &BodyStructure<'_>, out: &mut Vec<(String, String)>) {
         return;
     }
     let mime = format!("{}/{}", common.ty.ty, common.ty.subtype).to_ascii_lowercase();
-    if matches!(mime.as_str(), "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys") {
-        return;
-    }
     let disposition = common.disposition.as_ref().and_then(|d| d.params.as_deref());
     let is_attachment = common.disposition.as_ref().is_some_and(|d| d.ty.eq_ignore_ascii_case("attachment"));
-    if let Some(name) = part_name(disposition, common.ty.params.as_deref()) {
+    let name = part_name(disposition, common.ty.params.as_deref());
+    if sioul_core::reading::is_protection(&mime, name.as_deref().unwrap_or("")) {
+        return;
+    }
+    if let Some(name) = name {
         if mime == "application/octet-stream" && name.eq_ignore_ascii_case("encrypted.asc") {
             return;
         }

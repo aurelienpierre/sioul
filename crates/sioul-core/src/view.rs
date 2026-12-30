@@ -1715,7 +1715,7 @@ pub fn message_from(
         (tags.to_string(), shown.to_string())
     };
     // A signature, or the encrypted payload, is not something to open.
-    reading.attachments.retain(|a| !matches!(a.mime.to_ascii_lowercase().as_str(), "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys"));
+    reading.attachments.retain(|a| !a.is_protection());
     let mut people: Vec<String> = reading
         .to
         .iter()

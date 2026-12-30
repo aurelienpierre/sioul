@@ -297,6 +297,13 @@ sioul-app/src/topics.rs	day_one_by_itself	1	sioul_core::filelock::replace(&card_
 # sioul-app/src/work.rs: how the pages were left (state), written by the view's writer (viewstate.rs): no item.
 sioul-app/src/work.rs	save_to	1	crate::files::write(path, text)
 
+# sioul-app/src/phonemsgs.rs: the changes waiting for a yes on this phone, as they were told (state): no item.
+sioul-app/src/phonemsgs.rs	tell_asked	1	crate::files::remove_file(&path)
+sioul-app/src/phonemsgs.rs	tell_asked	1	sioul_core::filelock::replace(&path, told.as_bytes())
+
+# sioul-cli/src/mcp/access.rs: the projects whose refusal the window said (state/mcp/refused.json): no item.
+sioul-cli/src/mcp/access.rs	say_refused	1	sioul_core::filelock::replace(&path, serde_json::to_string(&said).unwrap_or_default().as_bytes())
+
 # sioul-cli/src/mcp/kept.rs: a reminder put off or said again by an agent, this device's older mark of told taken out (state): no item.
 sioul-cli/src/mcp/kept.rs	update_reminder	1	crate::files::remove_file(&mark)
 

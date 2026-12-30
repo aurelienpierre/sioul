@@ -570,7 +570,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     };
     let to: Vec<String> = reading.as_ref().map(|r| r.to.iter().map(person).map(|p| one_line(&p)).collect()).unwrap_or_default();
     let cc: Vec<String> = reading.as_ref().map(|r| r.cc.iter().map(person).map(|p| one_line(&p)).collect()).unwrap_or_default();
-    let attachments: Vec<&reading::Attachment> = reading.as_ref().map(|r| r.attachments.iter().filter(|a| !a.mime.to_ascii_lowercase().starts_with("application/pgp")).collect()).unwrap_or_default();
+    let attachments: Vec<&reading::Attachment> = reading.as_ref().map(|r| r.attachments.iter().filter(|a| !a.is_protection()).collect()).unwrap_or_default();
     let lane = lane_title(s, &t, store);
     let reasons: Vec<String> = t.reasons.iter().map(|r| one_line(&s.tr.reason(r, store))).collect();
     // The project whose conversation it cites without being its (`link` ties it there), "" for most.

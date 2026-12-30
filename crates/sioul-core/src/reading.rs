@@ -39,6 +39,13 @@ pub struct Attachment {
     pub size: usize,
 }
 
+impl Attachment {
+    /// Part of the message's protection, not something to open (`is_protection`).
+    pub fn is_protection(&self) -> bool {
+        is_protection(&self.mime, &self.name)
+    }
+}
+
 /// A piece of a message's text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -275,6 +282,19 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
             .collect(),
         parts: parts(&text),
         html,
+    }
+}
+
+/// A part that protects its message rather than something attached to it:
+/// OpenPGP's signature, payload and keys, and S/MIME's signature
+/// (`smime.p7s`). A `.p7s` of another name signs a document sent with it: it
+/// is a file like the others.
+pub fn is_protection(mime: &str, name: &str) -> bool {
+    let name = name.trim();
+    match mime.to_ascii_lowercase().as_str() {
+        "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys" => true,
+        "application/pkcs7-signature" | "application/x-pkcs7-signature" => name.is_empty() || name.eq_ignore_ascii_case("smime.p7s"),
+        _ => false,
     }
 }
 

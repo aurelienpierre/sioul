@@ -83,7 +83,7 @@ impl Card {
             date: message.date().map(|d| d.to_timestamp()),
             message_id: message.message_id().map(str::to_string),
             excerpt,
-            attachments: message.attachments().filter(|p| !is_pgp_part(p)).filter_map(|p| p.attachment_name()).map(str::to_string).collect(),
+            attachments: message.attachments().filter(|p| !is_pgp_part(p) && !is_smime_signature(p)).filter_map(|p| p.attachment_name()).map(str::to_string).collect(),
             is_list: is_list(&headers),
             headers,
             shape: shape_of(message),
@@ -152,6 +152,13 @@ fn is_pgp_part(part: &mail_parser::MessagePart) -> bool {
     })
 }
 
+/// An S/MIME message's own signature (`smime.p7s`): nothing attached either.
+/// The spam filter's shape still counts it, as it learned it.
+fn is_smime_signature(part: &mail_parser::MessagePart) -> bool {
+    use mail_parser::MimeHeaders;
+    part.content_type().is_some_and(|t| crate::reading::is_protection(&format!("{}/{}", t.ctype(), t.subtype().unwrap_or("")), part.attachment_name().unwrap_or("")))
+}
+
 /// What a message is made of, for the spam filter (`spam::features`): whether
 /// it has a text version and an HTML version to read, and the name and type
 /// of each of its other parts, attached or inline (an OpenPGP part is none).
@@ -191,6 +198,22 @@ fn is_list(headers: &RawHeaders) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `smime.p7s` is the message's own signature; a document's signature,
+    /// named after it, is a file sent with it.
+    #[test]
+    fn an_smime_signature_is_no_attachment() {
+        let mail = |name: &str| {
+            format!(
+                "From: a@example.org\r\nSubject: Report\r\nMIME-Version: 1.0\r\nContent-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; micalg=sha-256; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHello.\r\n--b\r\nContent-Type: application/pkcs7-signature; name=\"{name}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n\r\nMIAGCSqGSIb3DQEHAqCAMIACAQExDzANBglghkgBZQMEAgEFADCABgkqhkiG9w0BBwEAAA==\r\n--b--\r\n"
+            )
+        };
+        let card = |name: &str| Card::from_bytes(mail(name).as_bytes()).expect("read").attachments;
+        assert!(card("smime.p7s").is_empty());
+        assert_eq!(card("contract.pdf.p7s"), ["contract.pdf.p7s"]);
+        let shown = |name: &str| crate::reading::read_bytes(mail(name).as_bytes()).expect("read").attachments.iter().filter(|a| !a.is_protection()).count();
+        assert_eq!((shown("smime.p7s"), shown("contract.pdf.p7s")), (0, 1));
+    }
 
     #[test]
     fn reads_a_simple_message() {

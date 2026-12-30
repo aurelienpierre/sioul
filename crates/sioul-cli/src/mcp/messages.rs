@@ -209,7 +209,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     record.insert("headers".into(), json!(header_lines));
     let attachments: Vec<Value> = reading
         .as_ref()
-        .map(|r| r.attachments.iter().filter(|a| !a.mime.to_ascii_lowercase().starts_with("application/pgp")).map(|a| json!({ "index": a.index, "name": a.name, "mime": a.mime, "size": a.size })).collect())
+        .map(|r| r.attachments.iter().filter(|a| !a.is_protection()).map(|a| json!({ "index": a.index, "name": a.name, "mime": a.mime, "size": a.size })).collect())
         .unwrap_or_default();
     record.insert("attachments".into(), json!(attachments));
     record.insert("text".into(), if hostile || locked { Value::Null } else { json!(read::given(&text, total)) });
@@ -275,7 +275,7 @@ fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<
     if t.lane == Lane::Hostile || encrypted(&t.card) {
         return Err("Its words are kept from agents (hostile mail to a shielded address, or encrypted mail): its attachments too. Sioul's window opens them.".into());
     }
-    let listed = reading::read(path).and_then(|r| r.attachments.into_iter().find(|a| a.index == index && !a.mime.to_ascii_lowercase().starts_with("application/pgp")));
+    let listed = reading::read(path).and_then(|r| r.attachments.into_iter().find(|a| a.index == index && !a.is_protection()));
     let Some(listed) = listed else { return Err(format!("This message has no attachment {index}: read_message's `fields` lists them, each with its index.")) };
     let (_, bytes) = reading::attachment(path, index).ok_or_else(|| s.tr.text("mail-message-gone", None))?;
     let about = json!({ "index": listed.index, "name": listed.name, "mime": listed.mime, "size": listed.size });
