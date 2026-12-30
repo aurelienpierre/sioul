@@ -270,60 +270,75 @@ msgstr "Le numéro de chaque téléphone est sur sa carte dans **Paramètres ▸
 
 #. heading
 #: docs/guide/calls.md:91
+msgid "With an AI agent"
+msgstr "Avec un agent d’IA"
+
+#. paragraph
+#: docs/guide/calls.md:93
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your phones' calls only while **Calls** is on, among the protections of **Settings ▸ AI agents**; until you set it, it follows the row **Texts**. It is told who, when, how long, and whether the call was answered or missed, and follows a call to its person and its task."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) ne lit les appels de vos téléphones que tant que **Appels** est allumé, parmi les protections de **Paramètres ▸ Agents d’IA** ; jusqu’à ce que vous le régliez, il suit la ligne **SMS**. L’agent apprend avec qui, quand, combien de temps, et si l’appel a été pris ou manqué, et suit un appel jusqu’à sa personne et sa tâche."
+
+#. paragraph
+#: docs/guide/calls.md:95
+msgid "When you ask, it marks a call read, done or dismissed on the Porch, with **Undo** in the window. It never calls anyone."
+msgstr "Quand vous le demandez, il marque un appel comme lu, fait ou écarté sur le Porche, avec **Annuler** dans la fenêtre. Il n’appelle jamais personne."
+
+#. heading
+#: docs/guide/calls.md:97
 msgid "What Sioul never does"
 msgstr "Ce que Sioul ne fait jamais"
 
 #. paragraph
-#: docs/guide/calls.md:93
+#: docs/guide/calls.md:99
 msgid "It never answers a call, never records one, never listens, and sends no number anywhere: no server, no lookup. The list of calls your phone screened travels only to your own devices, sealed, while the part **Calls** of the sharing is on; so does a phone's own number, with what each device says of itself and with your settings ([Several phones](#several-phones)). Texts are held as other apps' messages are, by who wrote, when Sioul has Android's notification access ([Other apps' notifications, on Android](notifications.md#other-apps-on-a-phone)); Android's own blocked numbers stop a number's calls and texts for every app."
 msgstr "Il ne décroche jamais, n’enregistre jamais un appel, n’écoute jamais, et n’envoie aucun numéro nulle part : aucun serveur, aucune recherche. La liste des appels filtrés par votre téléphone ne voyage que vers vos propres appareils, scellée, tant que la partie **Appels** du partage est activée ; de même le numéro d’un téléphone, avec ce que chaque appareil dit de lui-même et avec vos réglages ([Plusieurs téléphones](#several-phones)). Les SMS sont retenus comme les messages des autres applications, selon qui écrit, quand Sioul a l’accès aux notifications d’Android ([Les notifications des autres applications, sur Android](notifications.md#other-apps-on-a-phone)) ; les numéros bloqués d’Android arrêtent les appels et les SMS d’un numéro dans toutes les applications."
 
 #. heading
-#: docs/guide/calls.md:95
+#: docs/guide/calls.md:101
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/calls.md:97
+#: docs/guide/calls.md:103
 msgid "78 % of autistic adults avoid the phone where they can, and 61 % avoid voicemail too (Doherty et al. 2022); people anxious about admin find it the hardest channel (Holkar, Evans & Langston 2018). So a call can wait for its time, and the Porch says afterwards who called, with **Text back**."
 msgstr "78 % des adultes autistes évitent le téléphone quand ils le peuvent, et 61 % évitent aussi la messagerie vocale (Doherty et al. 2022) ; les personnes anxieuses devant les démarches le trouvent le canal le plus dur (Holkar, Evans & Langston 2018). Alors un appel peut attendre son moment, et le Porche dit ensuite qui a appelé, avec **Répondre par SMS**."
 
 #. item
-#: docs/guide/calls.md:98
+#: docs/guide/calls.md:104
 msgid "Not knowing what comes weighs: intolerance of uncertainty and anxiety go together in autism (Jenkinson, Milne & Thompson 2020). So the rules are yours, and each call that did not ring is said."
 msgstr "Ne pas savoir ce qui vient pèse : l’intolérance à l’incertitude et l’anxiété vont ensemble dans l’autisme (Jenkinson, Milne & Thompson 2020). Alors les règles sont les vôtres, et chaque appel qui n’a pas sonné est dit."
 
 #. item
-#: docs/guide/calls.md:99
+#: docs/guide/calls.md:105
 msgid "One phone is often both a work tool and a personal one: rules that differ by phone keep a work number from ringing at dinner without silencing your family. Each column is a moment you already set (your hours, the night, busy), so nothing new has to be kept in mind."
 msgstr "Un même téléphone sert souvent au travail et à la vie à soi : des règles propres à chaque téléphone empêchent un numéro de travail de sonner au dîner sans faire taire votre famille. Chaque colonne est un moment que vous avez déjà réglé (vos heures, la nuit, indisponible) : rien de nouveau à garder en tête."
 
 #. item
-#: docs/guide/calls.md:100
+#: docs/guide/calls.md:106
 msgid "No study tests call screening itself: this rests on what people say they prefer, and on a plausible mechanism."
 msgstr "Aucune étude ne teste le filtrage des appels lui-même : ceci repose sur ce que les personnes disent préférer, et sur un mécanisme plausible."
 
 #. paragraph
-#: docs/guide/calls.md:102
+#: docs/guide/calls.md:108
 msgid "More in [what the research says](../dev/research.md), finding 34, and in [Screening phone calls](../dev/research/call-screening.md)."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constat 34, et dans [le filtrage des appels (en anglais)](../dev/research/call-screening.md)."
 
 #. heading
-#: docs/guide/calls.md:104
+#: docs/guide/calls.md:110
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/calls.md:106
+#: docs/guide/calls.md:112
 msgid "Some go further than Sioul can. Google's Call Screen, on Pixel phones, answers a caller with a voice; in France only when you tap \"Screen call\", and it saves the screening audio unless you change that. Apple's Live Voicemail writes out what a caller says on the iPhone, and iOS 26 can ask an unknown caller why they call before the phone rings. Android keeps answering with a voice to the system's own phone app, so Sioul sends a call to voicemail and never answers it."
 msgstr "Certaines vont plus loin que Sioul ne le peut. Le filtrage d’appels de Google, sur les téléphones Pixel, répond à l’appelant d’une voix ; en France seulement quand vous touchez « Screen call », et il garde le son du filtrage tant que vous ne changez pas ce réglage. Live Voicemail, d’Apple, écrit sur l’iPhone ce que dit l’appelant, et iOS 26 peut demander à un inconnu pourquoi il appelle avant que le téléphone sonne. Android réserve le fait de répondre d’une voix à l’application de téléphone du système : Sioul envoie donc un appel vers la messagerie et n’y répond jamais."
 
 #. paragraph
-#: docs/guide/calls.md:108
+#: docs/guide/calls.md:114
 msgid "Truecaller and CallApp name callers from directories fed by their users' address books, which Sioul never does: it looks no number up, and the list of screened calls travels only to your own devices, sealed. Exodus Privacy finds 30 trackers in Truecaller's store build, 24 in CallApp's and 3 in Hiya's; its reports find tracker code and do not prove that it runs."
 msgstr "Truecaller et CallApp nomment les appelants d’après des annuaires nourris par les carnets d’adresses de leurs utilisateurs, ce que Sioul ne fait jamais : il ne recherche aucun numéro, et la liste des appels filtrés ne voyage que vers vos propres appareils, scellée. Exodus Privacy trouve 30 traqueurs dans la version de Truecaller sur le magasin d’applications, 24 dans celle de CallApp et 3 dans celle de Hiya ; ses rapports trouvent le code d’un traqueur, sans prouver qu’il tourne."
 
 #. paragraph
-#: docs/guide/calls.md:110
+#: docs/guide/calls.md:116
 msgid "As of October 2026, from each app's own documentation and Exodus Privacy's reports ([the research](../dev/research/call-screening.md), §4.4 and §5.2)."
 msgstr "En octobre 2026, d’après la documentation de chaque application et les rapports d’Exodus Privacy ([la recherche, en anglais](../dev/research/call-screening.md), §4.4 et §5.2)."

@@ -296,6 +296,12 @@ Sioul for Android shares the same way, through the folder your sync app keeps on
 - **The sites' gathered notification** comes on the device you are using.
 - **Invoices** are numbered on one device only, so that a number is never given twice. Another device says where they are made, and offers **Make invoices on this device**. A device that numbers them and has not been heard from (its sync stopped, or late on Android) still holds them, until it is heard from, closes Sioul, or a day goes by without its news. A device whose sharing leaves **Drafts and invoices** off issues none: the others' numbers would not reach it. Nor does one whose sharing cannot read its key, such as when its keyring is locked: it could not tell which device numbers them. On a computer, the command line issues an invoice only while Sioul's window runs there and keeps the invoices, by the same rules as the window. See [Time and invoices](time.md#on-several-computers).
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) lists your devices and what each one shares while **Settings, hours and devices** is on **Read** in **Settings ▸ AI agents**.
+
+On **Read and write**, and when you ask, it names a device, says what it is for, and turns a part of the sharing on or off for the computer it runs on, with **Undo** in the window. It never joins nor removes a device. You turn on **Notes** and **Papers** yourself.
+
 ## Not there yet {#not-there-yet}
 
 Sizes padded to steps, so that the folder tells even less; a database server instead of a folder, for those who would rather have one; phones other than Android's. The format is plain and documented ([the design notes](../dev/database.md)).

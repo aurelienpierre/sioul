@@ -88,6 +88,12 @@ When more than one phone shares its calls with your devices (a work phone and a 
 
 Each phone's number is on its card in **Settings ▸ Devices**, under **This phone's number**. Sioul fills it in on the phone itself when Android gives it with the permissions Sioul already holds for your texts (reading them, and your SIMs' names): it asks nothing more. Many SIMs carry no number; then nothing is filled in, and the lines name the phone. What Sioul filled in counts until you change it: **Change the number…** (**Give its number…** while none is known), from any of your devices, typed as you write it; it travels with your settings, sealed. Emptied, the one Android gives comes back, when it gives one. A phone with two SIMs that do not give one number gets none: Android does not tell Sioul which SIM a call came on, so its lines name it by its name.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your phones' calls only while **Calls** is on, among the protections of **Settings ▸ AI agents**; until you set it, it follows the row **Texts**. It is told who, when, how long, and whether the call was answered or missed, and follows a call to its person and its task.
+
+When you ask, it marks a call read, done or dismissed on the Porch, with **Undo** in the window. It never calls anyone.
+
 ## What Sioul never does {#what-sioul-never-does}
 
 It never answers a call, never records one, never listens, and sends no number anywhere: no server, no lookup. The list of calls your phone screened travels only to your own devices, sealed, while the part **Calls** of the sharing is on; so does a phone's own number, with what each device says of itself and with your settings ([Several phones](#several-phones)). Texts are held as other apps' messages are, by who wrote, when Sioul has Android's notification access ([Other apps' notifications, on Android](notifications.md#other-apps-on-a-phone)); Android's own blocked numbers stop a number's calls and texts for every app.

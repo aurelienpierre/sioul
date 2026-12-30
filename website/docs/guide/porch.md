@@ -219,6 +219,12 @@ A letter leaves the Porch once it is dealt with: when you file it, when you dism
 
 Sioul on Android reads no scans: it shows the letters your computer read.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the Porch lane by lane while **Mail and drafts** is on **Read** in **Settings ▸ AI agents**: who each message is from, and whether it is genuine or forged. A code that came is said, and masked unless you open codes. Outside your admin hours it is told when the Porch opens, and reads it only if you ask it to.
+
+On **Read and write**, and when you ask, it says a message is legitimate, usurped or spam, or gives it a topic. Sioul's window does it, with **Undo**.
+
 ## Why it works this way {#why-it-works-this-way}
 
 - Checking mail three times a day lowered daily stress in a randomised trial (Kushlev & Dunn 2015). Batching notifications helped attention and mood, while having none at all made people more anxious (Fitz et al. 2019): what helps is predictability, not silence. So the Porch opens in hours you choose, and says when.

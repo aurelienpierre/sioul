@@ -230,6 +230,12 @@ Outside working hours, work addresses fold in the column, without their dots; so
 
 Emptying the trash or the junk in one go, copying a message to a folder, saving it as a file, sending later, an encrypted subject, revoking an OpenPGP key or extending one kept on this device, lookalike domain names: none is built. Sioul has no S/MIME.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your messages while **Mail and drafts** is on **Read** in **Settings ▸ AI agents**: received, sent, and spam when it asks. Codes, sign-in links, account and card numbers are masked unless you open them. Encrypted mail and a message that gives a password are not given.
+
+On **Read and write**, it leaves you a reply or a new message in **Drafts**. When you ask, it marks a message read, flags it, moves it, archives it or puts it in the trash: the window does it, with **Undo** for ten seconds first. It never sends mail. Leaving a mailing list and automatic replies are special permissions, off until you turn them on.
+
 ## Going further {#going-further}
 
 ### Searching {#searching}

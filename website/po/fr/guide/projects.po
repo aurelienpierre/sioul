@@ -409,397 +409,410 @@ msgstr "**Domaine**, dans l’en-tête de la page, dit son nom tant que tous les
 
 #. heading
 #: docs/guide/projects.md:124
+msgid "With an AI agent"
+msgstr "Avec un agent d’IA"
+
+#. paragraph
+#: docs/guide/projects.md:126
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents**, or its new card as you make it. It then reads what the project's page gathers, and where the project stands. In its mail, one-time codes, sign-in links, account and card numbers are masked unless you open them. Of a closed project it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects, those done when it asks, and an archived one only by its name."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) ne voit un projet que tant qu’il est ouvert : sa ligne dans **Paramètres ▸ Agents d’IA**, ou sa nouvelle carte quand vous le créez. Il lit alors ce que rassemble la page du projet, et où en est le projet. Dans ses courriels, les codes à usage unique, les liens de connexion, les numéros de compte et de carte sont masqués sauf si vous les ouvrez. D’un projet fermé, il ne voit rien ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Il liste les projets en cours, les projets terminés quand il les demande, et un projet archivé seulement par son nom."
+
+#. paragraph
+#: docs/guide/projects.md:128
+msgid "It adds tasks, notes, ties and drafts to an open project, never to one that is done or archived. When you ask, it makes a project, changes anything its page holds, closes, archives or reopens it, with **Undo** in the window. Its main note can only be a note the agent may read. Whether agents see a project stays yours alone."
+msgstr "Il ajoute des tâches, des notes, des liens et des brouillons à un projet ouvert, jamais à un projet terminé ou archivé. Quand vous le demandez, il crée un projet, change tout ce que contient sa page, le termine, l’archive ou le rouvre, avec **Annuler** dans la fenêtre. Sa note principale ne peut être qu’une note que l’agent peut lire. C’est vous, jamais lui, qui décidez si les agents voient un projet."
+
+#. heading
+#: docs/guide/projects.md:130
 msgid "Going further"
 msgstr "Pour aller plus loin"
 
 #. item
-#: docs/guide/projects.md:126
+#: docs/guide/projects.md:132
 msgid "**A lane on the Porch**: **Projects shown here**, in the Porch's ⚙, gives a project its own lane there ([The Porch](porch.md))."
 msgstr "**Une file sur le Porche** : **Projets montrés ici**, dans le ⚙ du Porche, donne à un projet sa propre file ([Le Porche](porch.md))."
 
 #. item
-#: docs/guide/projects.md:127
+#: docs/guide/projects.md:133
 msgid "**Creative and leisure** were kinds of their own before 12 December 2026: a project that said one of them is personal now, and its file says so at its next change; a combined one keeps its other kinds (\"admin+leisure\" becomes \"admin+personal\", the same hours). A former leisure or creative project alone now also comes in your admin hours."
 msgstr "**Créatif et loisirs** étaient des types à part avant le 12 décembre 2026 : un projet qui disait l’un d’eux est personnel désormais, et son fichier le dit à son prochain changement ; un projet qui en combinait plusieurs garde ses autres types (« admin+leisure » devient « admin+personal », les mêmes heures). Un ancien projet de loisirs ou créatif seul vient désormais aussi dans vos heures de démarches."
 
 #. item
-#: docs/guide/projects.md:128
+#: docs/guide/projects.md:134
 msgid "**On a device not updated yet**: an older Sioul still counts a client's project with nothing ticked as work. Update every device to have the same reading everywhere."
 msgstr "**Sur un appareil pas encore mis à jour** : un Sioul plus ancien compte encore comme travail le projet d’un client sans rien de coché. Mettez chaque appareil à jour pour avoir la même lecture partout."
 
 #. item
-#: docs/guide/projects.md:129
+#: docs/guide/projects.md:135
 msgid "**By hand, if you like**: the list of projects is a readable file, `sioul-projects.toml`, which you can edit; its form is [below](#for-technical-readers)."
 msgstr "**À la main, si vous voulez** : la liste des projets est un fichier lisible, `sioul-projects.toml`, que vous pouvez modifier ; sa forme est [plus bas](#for-technical-readers)."
 
-#. item
-#: docs/guide/projects.md:130
-msgid "**An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents** (or, as it is made, its new card). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail unless you open them, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id, and reads where each stands. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project. It changes a project's fields (what should be true when it is done, what it waits for, the day to look again, its main note, its name, its client, its rate, its budget and what it is for) only when you ask, said in the window with Undo; its main note can only be a note it may read."
-msgstr "**Un agent d’IA que vous connectez** ([Avec un agent d’IA](ai-agent.md)) ne voit un projet que tant qu’il est ouvert : sa ligne dans **Paramètres ▸ Agents d’IA** (ou, au moment de le créer, sa nouvelle fiche). Il lit alors ce que la page du projet rassemble, les codes à usage unique, les liens de connexion, les numéros de compte et de carte masqués dans ses courriels sauf si vous les ouvrez, et peut y ajouter des tâches, des notes, des liens et des brouillons. D’un projet laissé fermé aux agents, il ne voit rien ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Il liste les projets en cours ; les fermés quand il le demande, les archivés seulement par leur nom ou leur identifiant, et lit où en est chacun. Il ne ferme, n’archive ou ne rouvre un projet que quand vous le lui demandez, dit dans la fenêtre avec Annuler, et n’ajoute rien à un projet fermé ou archivé. Il ne change les champs d’un projet (ce qui doit être vrai une fois fini, ce qu’il attend, le jour où y revenir, sa note principale, son nom, son client, son tarif, son budget et ce à quoi il sert) que quand vous le demandez, dit dans la fenêtre avec Annuler ; sa note principale ne peut être qu’une note qu’il peut lire."
-
 #. heading
-#: docs/guide/projects.md:132
+#: docs/guide/projects.md:137
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/projects.md:134
+#: docs/guide/projects.md:139
 msgid "Filing mail by hand costs and fails: in 345 people's mail, finding a message by its folder took 59 seconds, by a search 17, and those who filed most found no more (Whittaker et al. 2011). So a project's mail comes to it by the routes you give it once, after Sioul checked who sent it, and you file nothing. Visual supports help many autistic people (Steinbrenner et al. 2020): a project's tasks can be drawn on a Gantt when that helps, and never must be."
 msgstr "Classer ses courriels à la main coûte et échoue : dans les courriels de 345 personnes, retrouver un courriel par son dossier prenait 59 secondes, par une recherche 17, et celles qui classaient le plus n’en retrouvaient pas davantage (Whittaker et al. 2011). Les courriels d’un projet y viennent donc par les règles que vous lui donnez une fois, après que Sioul a vérifié qui les envoie, et vous ne classez rien. Les supports visuels aident beaucoup de personnes autistes (Steinbrenner et al. 2020) : les tâches d’un projet peuvent se dessiner sur un Gantt quand cela aide, sans jamais y être obligées."
 
 #. paragraph
-#: docs/guide/projects.md:136
+#: docs/guide/projects.md:141
 msgid "The list follows your hours as Mail does, since work cues in the evening undo recovery, and everything is one tick away: a list is for managing too."
 msgstr "La liste suit vos heures comme les Courriels, puisque les rappels du travail le soir défont la récupération, et tout est à une case près : une liste sert aussi à gérer."
 
 #. paragraph
-#: docs/guide/projects.md:138
+#: docs/guide/projects.md:143
 msgid "Coming back to a matter after days away costs most when its state lives only in your head. Getting Things Done tells a project, an outcome that takes more than one action, from its next action, and keeps what supports it at hand (Allen 2015); the W3C's guidance for people with cognitive and learning disabilities asks that people know how to start a task and what it involves (W3C 2021). So a project's page answers four questions by itself, what should be true at the end, the next step, what it waits for and the next date, and its main note comes first. The outcome stays optional: for many matters the name says it. This part came from an outside review of Sioul's projects (3 December 2026) and was not tested with people yet. More in [what the research says](../dev/research.md), findings 13, 21, 61 and 99."
 msgstr "Revenir à une affaire après des jours d’absence coûte le plus quand son état ne vit que dans votre tête. Getting Things Done distingue un projet, un résultat qui demande plus d’une action, de sa prochaine action, et garde à portée de main ce qui le soutient (Allen 2015) ; les recommandations du W3C pour les personnes ayant des troubles cognitifs et d’apprentissage demandent qu’on sache comment commencer une tâche et ce qu’elle demande (W3C 2021). La page d’un projet répond donc d’elle-même à quatre questions, ce qui doit être vrai à la fin, la prochaine étape, ce qu’il attend et la prochaine date, et sa note principale vient en premier. Le résultat reste facultatif : pour bien des affaires, le nom le dit. Cette partie vient d’une relecture extérieure des projets de Sioul (3 décembre 2026) et n’a pas encore été essayée avec des personnes. Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 13, 21, 61 et 99."
 
 #. heading
-#: docs/guide/projects.md:140
+#: docs/guide/projects.md:145
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/projects.md:142
+#: docs/guide/projects.md:147
 msgid "As of October 2026, from each app's own documentation."
 msgstr "En octobre 2026, d’après la documentation de chaque application."
 
 #. paragraph
-#: docs/guide/projects.md:144
+#: docs/guide/projects.md:149
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Trello"
 msgstr "Trello"
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Asana"
 msgstr "Asana"
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Notion"
 msgstr "Notion"
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Nextcloud Deck"
 msgstr "Nextcloud Deck"
 
 #. cell
-#: docs/guide/projects.md:146
+#: docs/guide/projects.md:151
 msgctxt "table: "
 msgid "Vikunja"
 msgstr "Vikunja"
 
 #. cell
-#: docs/guide/projects.md:148
+#: docs/guide/projects.md:153
 msgid "Mail filed into the project by itself, by your rules"
 msgstr "Les courriels rangés tout seuls dans le projet, selon vos règles"
 
 #. cell
-#: docs/guide/projects.md:148
+#: docs/guide/projects.md:153
 msgctxt "column: Trello"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/projects.md:148
+#: docs/guide/projects.md:153
 msgctxt "column: Asana"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/projects.md:149
+#: docs/guide/projects.md:154
 msgid "Board"
 msgstr "Tableau"
 
 #. cell
-#: docs/guide/projects.md:150
+#: docs/guide/projects.md:155
 msgid "List"
 msgstr "Liste"
 
 #. cell
-#: docs/guide/projects.md:150 docs/guide/projects.md:151
+#: docs/guide/projects.md:155 docs/guide/projects.md:156
 msgctxt "column: Trello"
 msgid "partly⁶"
 msgstr "en partie⁶"
 
 #. cell
-#: docs/guide/projects.md:151
+#: docs/guide/projects.md:156
 msgid "Calendar or timeline (Gantt)"
 msgstr "Calendrier ou frise chronologique (Gantt)"
 
 #. cell
-#: docs/guide/projects.md:151 docs/guide/projects.md:157
+#: docs/guide/projects.md:156 docs/guide/projects.md:162
 msgctxt "column: Nextcloud Deck"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/projects.md:152
+#: docs/guide/projects.md:157
 msgid "Tasks that wait for others"
 msgstr "Des tâches qui en attendent d’autres"
 
 #. cell
-#: docs/guide/projects.md:153
+#: docs/guide/projects.md:158
 msgid "Time spent, noted on the project"
 msgstr "Le temps passé, noté sur le projet"
 
 #. cell
-#: docs/guide/projects.md:153
+#: docs/guide/projects.md:158
 msgctxt "column: Vikunja"
 msgid "partly¹³"
 msgstr "en partie¹³"
 
 #. cell
-#: docs/guide/projects.md:154
+#: docs/guide/projects.md:159
 msgid "Invoices made from the project's time"
 msgstr "Des factures faites du temps du projet"
 
 #. cell
-#: docs/guide/projects.md:155
+#: docs/guide/projects.md:160
 msgid "Links both ways to notes, people and events"
 msgstr "Des liens dans les deux sens vers les notes, les personnes et les événements"
 
 #. cell
-#: docs/guide/projects.md:155
+#: docs/guide/projects.md:160
 msgctxt "column: Notion"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/projects.md:155
+#: docs/guide/projects.md:160
 msgctxt "column: Vikunja"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/projects.md:156
+#: docs/guide/projects.md:161
 msgid "Shared with other people"
 msgstr "Partagé avec d’autres personnes"
 
 #. cell
-#: docs/guide/projects.md:156
+#: docs/guide/projects.md:161
 msgctxt "column: Sioul"
 msgid "partly¹⁶"
 msgstr "en partie¹⁶"
 
 #. cell
-#: docs/guide/projects.md:157
+#: docs/guide/projects.md:162
 msgid "Tasks other apps can read (CalDAV)"
 msgstr "Des tâches que d’autres applications lisent (CalDAV)"
 
 #. cell
-#: docs/guide/projects.md:158
+#: docs/guide/projects.md:163
 msgid "Free software, on your own device or server"
 msgstr "Logiciel libre, sur votre appareil ou votre serveur"
 
 #. item
-#: docs/guide/projects.md:160
+#: docs/guide/projects.md:165
 msgid "You send or forward a message to the board's own address; it becomes a card."
 msgstr "Vous envoyez ou transférez un courriel à l’adresse propre au tableau ; il devient une carte."
 
 #. item
-#: docs/guide/projects.md:161
+#: docs/guide/projects.md:166
 msgid "From Gmail or Outlook, by hand, with Asana's add-on. A project's own e-mail address could not be confirmed: Asana's help centre could not be read."
 msgstr "Depuis Gmail ou Outlook, à la main, avec le module d’Asana. Une adresse électronique propre à un projet n’a pas pu être confirmée : le centre d’aide d’Asana n’a pas pu être lu."
 
 #. item
-#: docs/guide/projects.md:162
+#: docs/guide/projects.md:167
 msgid "Notion Mail's pages could not be read."
 msgstr "Les pages de Notion Mail n’ont pas pu être lues."
 
 #. item
-#: docs/guide/projects.md:163
+#: docs/guide/projects.md:168
 msgid "Not in Deck's documentation. Nextcloud Mail can make a calendar task from a message, by hand, and its filters move mail into folders, not boards."
 msgstr "Absent de la documentation de Deck. Nextcloud Mail peut faire une tâche d’agenda à partir d’un courriel, à la main, et ses filtres déplacent les courriels dans des dossiers, pas dans des tableaux."
 
 #. item
-#: docs/guide/projects.md:164
+#: docs/guide/projects.md:169
 msgid "Not on Vikunja's features page."
 msgstr "Absent de la page des fonctions de Vikunja."
 
 #. item
-#: docs/guide/projects.md:165
+#: docs/guide/projects.md:170
 msgid "Table, Calendar and Timeline views are in the Premium and Enterprise plans; the Planner, on a calendar, in the paid plans."
 msgstr "Les vues Tableau (Table), Calendrier et Frise sont dans les offres Premium et Enterprise ; le Planner, sur un calendrier, dans les offres payantes."
 
 #. item
-#: docs/guide/projects.md:166
+#: docs/guide/projects.md:171
 msgid "Not in Deck's user documentation, which describes boards of stacks of cards."
 msgstr "Absent de la documentation d’utilisation de Deck, qui décrit des tableaux faits de piles de cartes."
 
 #. item
-#: docs/guide/projects.md:167
+#: docs/guide/projects.md:172
 msgid "The project's **Gantt** button opens the Tasks page's Gantt, kept to the project."
 msgstr "Le bouton **Gantt** du projet ouvre le Gantt de la page Tâches, limité au projet."
 
 #. item
-#: docs/guide/projects.md:168
+#: docs/guide/projects.md:173
 msgid "Each board is offered over CalDAV as a list of tasks, read only, so cards with a date show in Nextcloud's calendar (from Deck's code)."
 msgstr "Chaque tableau est offert en CalDAV comme une liste de tâches, en lecture seule : les cartes datées s’affichent dans l’agenda de Nextcloud (d’après le code de Deck)."
 
 #. item
-#: docs/guide/projects.md:169
+#: docs/guide/projects.md:174
 msgid "Not in its documentation or its plan list."
 msgstr "Absent de sa documentation et de la liste de ses offres."
 
 #. item
-#: docs/guide/projects.md:170
+#: docs/guide/projects.md:175
 msgid "From the Starter plan."
 msgstr "À partir de l’offre Starter."
 
 #. item
-#: docs/guide/projects.md:171
+#: docs/guide/projects.md:176
 msgid "From the Advanced plan, estimated time against actual time."
 msgstr "À partir de l’offre Advanced, le temps estimé face au temps réel."
 
 #. item
-#: docs/guide/projects.md:172
+#: docs/guide/projects.md:177
 msgid "A Pro feature for self-hosted instances, \"in private beta\", not in Vikunja's cloud."
 msgstr "Une fonction Pro pour les installations auto-hébergées, « in private beta », absente du nuage de Vikunja."
 
 #. item
-#: docs/guide/projects.md:173
+#: docs/guide/projects.md:178
 msgid "Two-way relations between databases."
 msgstr "Des relations dans les deux sens entre bases de données."
 
 #. item
-#: docs/guide/projects.md:174
+#: docs/guide/projects.md:179
 msgid "Relations between tasks, also across projects (\"a subtask or blocking task\")."
 msgstr "Des relations entre tâches, aussi d’un projet à l’autre (« a subtask or blocking task »)."
 
 #. item
-#: docs/guide/projects.md:175
+#: docs/guide/projects.md:180
 msgid "Its tasks alone: they can sit in a list you share on your CalDAV server, each assigned to people ([Tasks given to others](tasks.md#tasks-given-to-others)). The project itself, with its mail, its notes, its time and its invoices, travels only between your own devices."
 msgstr "Ses tâches seulement : elles peuvent être dans une liste que vous partagez sur votre serveur CalDAV, chacune assignée à des personnes ([Tâches confiées à d’autres](tasks.md#tasks-given-to-others)). Le projet lui-même, avec ses courriels, ses notes, son temps et ses factures, ne voyage qu’entre vos propres appareils."
 
 #. item
-#: docs/guide/projects.md:176
+#: docs/guide/projects.md:181
 msgid "Vikunja describes its CalDAV as \"in an early alpha stage\"; over CalDAV it writes only parent and child relations, not its blocking ones."
 msgstr "Vikunja décrit son CalDAV comme « in an early alpha stage » ; en CalDAV, il n’écrit que les relations parent et enfant, pas ses relations de blocage."
 
 #. item
-#: docs/guide/projects.md:177
+#: docs/guide/projects.md:182
 msgid "A hosted service under its own terms; no free-software licence is published for it."
 msgstr "Un service hébergé, selon ses propres conditions ; aucune licence libre n’est publiée pour lui."
 
 #. paragraph
-#: docs/guide/projects.md:179
+#: docs/guide/projects.md:184
 msgid "Others do more for working together: every other app here shares a whole project with other people, and Notion's and Asana's many views and automations, and Trello's and Asana's integrations, go well beyond Sioul's. What Sioul keeps in one place is the client's mail filed by itself, the time noted and the invoices made from it, with its tasks kept as standard CalDAV tasks."
 msgstr "D’autres en font plus pour le travail à plusieurs : chacune des autres applications ici partage un projet entier avec d’autres personnes, et les nombreuses vues et automatisations de Notion et d’Asana, comme les intégrations de Trello et d’Asana, vont bien au-delà de ce que fait Sioul. Ce que Sioul garde en un seul endroit, ce sont les courriels du client rangés tout seuls, le temps noté et les factures faites de ce temps, avec ses tâches gardées comme des tâches CalDAV standard."
 
 #. title
-#: docs/guide/projects.md:181
+#: docs/guide/projects.md:186
 msgid "Sources"
 msgstr "Sources"
 
 #. paragraph
-#: docs/guide/projects.md:182
+#: docs/guide/projects.md:187
 msgid "All read on 8 October 2026."
 msgstr "Toutes lues le 8 octobre 2026."
 
 #. item
-#: docs/guide/projects.md:184
+#: docs/guide/projects.md:189
 msgid "**Trello**, Atlassian's page on creating cards by email, and its prices and plans: <https://support.atlassian.com/trello/docs/creating-cards-by-email/>, <https://trello.com/pricing>"
 msgstr "**Trello**, la page d’Atlassian sur la création de cartes par courriel, et ses prix et offres : <https://support.atlassian.com/trello/docs/creating-cards-by-email/>, <https://trello.com/pricing>"
 
 #. item
-#: docs/guide/projects.md:185
+#: docs/guide/projects.md:190
 msgid "**Asana**, its prices and plans, and its page on the e-mail integrations: <https://asana.com/pricing>, <https://asana.com/apps/email>"
 msgstr "**Asana**, ses prix et offres, et sa page sur les intégrations de courriel : <https://asana.com/pricing>, <https://asana.com/apps/email>"
 
 #. item
-#: docs/guide/projects.md:186
+#: docs/guide/projects.md:191
 msgid "**Notion**, its help pages on views, tasks and dependencies, relations and rollups, and its prices: <https://www.notion.com/help/views-filters-and-sorts>, <https://www.notion.com/help/tasks-and-dependencies>, <https://www.notion.com/help/relations-and-rollups>, <https://www.notion.com/pricing>"
 msgstr "**Notion**, ses pages d’aide sur les vues, les tâches et dépendances, les relations et les agrégations, et ses prix : <https://www.notion.com/help/views-filters-and-sorts>, <https://www.notion.com/help/tasks-and-dependencies>, <https://www.notion.com/help/relations-and-rollups>, <https://www.notion.com/pricing>"
 
 #. item
-#: docs/guide/projects.md:187
+#: docs/guide/projects.md:192
 msgid "**Nextcloud Deck**, its README, its user documentation and its CalDAV code (`lib/DAV/Calendar.php`, `CalendarObject.php`), and Nextcloud Mail's user manual: <https://github.com/nextcloud/deck>, <https://deck.readthedocs.io/en/latest/User_documentation_en/>, <https://github.com/nextcloud/deck/blob/main/lib/DAV/Calendar.php>, <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html>"
 msgstr "**Nextcloud Deck**, son README, sa documentation d’utilisation et son code CalDAV (`lib/DAV/Calendar.php`, `CalendarObject.php`), et le manuel d’utilisation de Nextcloud Mail : <https://github.com/nextcloud/deck>, <https://deck.readthedocs.io/en/latest/User_documentation_en/>, <https://github.com/nextcloud/deck/blob/main/lib/DAV/Calendar.php>, <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html>"
 
 #. item
-#: docs/guide/projects.md:188
+#: docs/guide/projects.md:193
 msgid "**Vikunja**, its features page and its pages on CalDAV and task relations: <https://vikunja.io/features/>, <https://vikunja.io/help/caldav/>, <https://vikunja.io/help/task-relations/>"
 msgstr "**Vikunja**, sa page des fonctions et ses pages sur CalDAV et les relations entre tâches : <https://vikunja.io/features/>, <https://vikunja.io/help/caldav/>, <https://vikunja.io/help/task-relations/>"
 
 #. heading
-#: docs/guide/projects.md:190
+#: docs/guide/projects.md:195
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. heading
-#: docs/guide/projects.md:192
+#: docs/guide/projects.md:197
 msgid "The file"
 msgstr "Le fichier"
 
 #. paragraph
-#: docs/guide/projects.md:194
+#: docs/guide/projects.md:199
 msgid "`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = \"project\"` for a client's, `client`, `rate`, `budget`, `status` (nothing for open, `waiting`, `closed`; archived is `status = \"closed\"` with `archived = true`, so that an older Sioul reads it as closed; any other word reads as open), `area` for what it is for (`work`, `admin`, `personal`, joined by `+`; `creative` and `leisure` read as `personal`), `files` for its notes, `ai`, and where it stands said by hand: `outcome`, `waiting_for`, `look_again` (a day, `2027-01-15`) and `record`, its main note or file, a path in the notes folder; plain strings, which an older Sioul keeps as they are), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = \"made\"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping."
 msgstr "`sioul-projects.toml`, dans `records/` du dossier de données de Sioul (à la racine de votre dossier de notes tant que les listes de Sioul n’ont pas été déplacées) : du TOML, un `[[project]]` par projet (`id`, `title`, `kind = \"project\"` pour celui d’un client, `client`, `rate`, `budget`, `status` (rien pour ouvert, `waiting`, `closed` ; archivé s’écrit `status = \"closed\"` avec `archived = true`, pour qu’un Sioul plus ancien le lise fermé ; tout autre mot se lit ouvert), `area` pour ce à quoi il sert (`work`, `admin`, `personal`, joints par `+` ; `creative` et `leisure` se lisent `personal`), `files` pour ses notes, `ai`, et où il en est, dit à la main : `outcome`, `waiting_for`, `look_again` (un jour, `2027-01-15`) et `record`, sa note ou son fichier principal, un chemin dans le dossier de notes ; de simples textes, qu’un Sioul plus ancien garde tels quels), chacun avec ses lignes `[[project.route]]`, et ses modèles de tâche, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), qu’une règle nomme dans `makes` ([Une tâche de chaque courriel](#a-task-of-each-message)). Une tâche qu’une règle a faite porte `X-SIOUL-ORIGIN:mid:<Message-ID>`, son UID fait du projet et du courriel, et elle est liée à son courriel dans `links.toml` (`how = \"made\"`). Le premier nom du fichier, `sioul-cases.toml`, avec `[[case]]` et `[[case.route]]`, se lit de même et garde ses noms quand Sioul l’écrit ; le renommer vérifie que rien ne change avant d’écrire, et garde `sioul-cases.toml.before-rename`. Les tâches et les événements d’un projet portent son `id` dans `X-SIOUL-REFID` (le `REFID` de la RFC 9253 §8.3 sous le nom propre à Sioul, que les gestionnaires de comptes d’Android peuvent renvoyer ; `REFID` est lu aussi), pour que les autres programmes CalDAV gardent le regroupement."
 
 #. heading
-#: docs/guide/projects.md:196
+#: docs/guide/projects.md:201
 msgid "How routes match"
 msgstr "Comment les règles correspondent"
 
 #. item
-#: docs/guide/projects.md:198
+#: docs/guide/projects.md:203
 msgid "`from_domains`: the sender's domain or any subdomain (\"example.org\" takes \"mail.example.org\", never \"notexample.org\"); `from_addresses`: exact, case ignored; `subject_contains`, `text_contains`: whole words, case and accents ignored; `attachment_contains`: anywhere in the file's name, case and accents ignored. Every list filled must match; any item of a list will do."
 msgstr "`from_domains` : le domaine de l’expéditeur ou l’un de ses sous-domaines (« example.org » prend « mail.example.org », jamais « notexample.org ») ; `from_addresses` : exactes, sans tenir compte de la casse ; `subject_contains`, `text_contains` : des mots entiers, sans tenir compte de la casse ni des accents ; `attachment_contains` : n’importe où dans le nom du fichier, sans tenir compte de la casse ni des accents. Chaque liste remplie doit correspondre ; n’importe quel élément d’une liste suffit."
 
 #. item
-#: docs/guide/projects.md:199
+#: docs/guide/projects.md:204
 msgid "The text is read in its first 6,000 characters (the HTML part, read as text, when the text part is only a stub)."
 msgstr "Le texte est lu dans ses 6 000 premiers caractères (la partie HTML, lue comme du texte, quand la partie texte n’est qu’une ébauche)."
 
 #. item
-#: docs/guide/projects.md:200
+#: docs/guide/projects.md:205
 msgid "Conversations follow `In-Reply-To` and `References`, through the messages the checks let in, from the conversation's own people only (who wrote or received the message cited, your addresses, a sender the blocks name): a forged reply, or anyone else citing one of its messages, neither shows nor joins it; such a message says « cites a conversation of the project … » on the Porch, and **Link to…** on it opens on that project. A message filed as it arrives is tied to its project (`links.toml`: `mid:` ↔ `sioul:project/<id>`; `sioul:case/<id>`, as written before, reads the same), so it stays when routes change; a Message-ID this device holds from two senders ties neither message (tie it by hand with **Link to…**). Changing a project's routes ties the mail already here that its text or attachment routes take, after the same checks."
 msgstr "Les conversations suivent `In-Reply-To` et `References`, à travers les courriels que les vérifications laissent passer, de la part des seules personnes de la conversation (qui a écrit ou reçu le courriel cité, vos adresses, un expéditeur que les blocs nomment) : une réponse falsifiée, ou quiconque d’autre cite l’un de ses courriels, ne se montre pas et ne la rejoint pas ; un tel courriel dit « cite une conversation du projet… » sur le Porche, et **Lier à…** l’ouvre sur ce projet. Un courriel rangé à son arrivée est lié à son projet (`links.toml` : `mid:` ↔ `sioul:project/<id>` ; `sioul:case/<id>`, écrit avant, se lit de même), et y reste quand les règles changent ; un Message-ID que cet appareil a reçu de deux expéditeurs ne lie aucun des deux courriels (liez-le à la main avec **Lier à…**). Changer les règles d’un projet lie les courriels déjà là que ses règles sur le texte ou les pièces jointes prennent, après les mêmes vérifications."
 
 #. heading
-#: docs/guide/projects.md:202
+#: docs/guide/projects.md:207
 msgid "Security, precisely"
 msgstr "La sécurité, précisément"
 
 #. item
-#: docs/guide/projects.md:204
+#: docs/guide/projects.md:209
 msgid "When mail arrives, on the Porch, on a project's page and in what an agent reads of a project, one function decides (`porch::admission`), in the order of protection: a blocked sender stays blocked; forged mail (DMARC failing under a `quarantine` or `reject` policy) and mail whose display name borrows a known one are set aside; one-time codes keep their lane; then project routes. Authentication results come from your own provider's `Authentication-Results` (RFC 8601, only from an `authserv-id` you trust) and from Sioul's own check of each message as it is fetched ([Every message checked](privacy-security.md#every-message-checked))."
 msgstr "À l’arrivée des courriels, sur le Porche, sur la page d’un projet et dans ce qu’un agent lit d’un projet, une seule fonction décide (`porch::admission`), dans l’ordre de la protection : un expéditeur bloqué reste bloqué ; les courriels falsifiés (DMARC en échec sous une politique `quarantine` ou `reject`) et ceux dont le nom affiché emprunte un nom connu sont mis de côté ; les codes à usage unique gardent leur file ; puis viennent les règles des projets. Les résultats d’authentification viennent du `Authentication-Results` de votre propre fournisseur (RFC 8601, seulement d’un `authserv-id` auquel vous faites confiance) et de la vérification que fait Sioul de chaque courriel à sa réception ([Chaque courriel vérifié](privacy-security.md#every-message-checked))."
 
 #. item
-#: docs/guide/projects.md:205
+#: docs/guide/projects.md:210
 msgid "Mail that is not authenticated (SPF and DKIM both failed, no DMARC pass, no ARC seal from a forwarder you trust) is routed with its sender removed, so `from_domains` and `from_addresses` cannot take it, while subject, text and attachment routes still can. A message with no results, or with only one of the two failing, keeps its sender: a sender route then trusts the address as written."
 msgstr "Les courriels non authentifiés (SPF et DKIM tous deux en échec, aucun succès DMARC, aucun sceau ARC d’un relais de confiance) sont rangés sans leur expéditeur : `from_domains` et `from_addresses` ne peuvent pas les prendre, tandis que les règles sur l’objet, le texte et les pièces jointes le peuvent encore. Un courriel sans résultats, ou dont un seul des deux échoue, garde son expéditeur : une règle sur l’expéditeur se fie alors à l’adresse telle qu’elle est écrite."
 
 #. item
-#: docs/guide/projects.md:206
+#: docs/guide/projects.md:211
 msgid "A matching route wins over a provider's spam flag, and Sioul's own spam filter leaves a project's conversations alone."
 msgstr "Une règle qui correspond l’emporte sur la marque d’indésirable du fournisseur, et le propre filtre à indésirables de Sioul laisse en paix les conversations d’un projet."
 
 #. item
-#: docs/guide/projects.md:207
+#: docs/guide/projects.md:212
 msgid "The sharing part **Projects and money** seals the projects' file (`sioul-projects.toml`, or `sioul-cases.toml`) with the client profiles, budgets, bank, movements and contracts files, and, once Sioul's lists have moved, the papers' and letters' lists: each record with XChaCha20-Poly1305, under a key made from your passphrase with Argon2id (64 MiB, 3 passes) and kept in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 msgstr "La partie **Projets et argent** du partage scelle le fichier des projets (`sioul-projects.toml`, ou `sioul-cases.toml`) avec les fichiers des fiches des clients, des budgets, de la banque, des mouvements et des contrats et, une fois les listes de Sioul déplacées, les listes des papiers et des courriers : chaque enregistrement avec XChaCha20-Poly1305, sous une clé tirée de votre phrase de passe par Argon2id (64 Mio, 3 passes) et gardée dans le trousseau de chaque appareil ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
+
+#~ msgid "**An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents** (or, as it is made, its new card). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail unless you open them, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id, and reads where each stands. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project. It changes a project's fields (what should be true when it is done, what it waits for, the day to look again, its main note, its name, its client, its rate, its budget and what it is for) only when you ask, said in the window with Undo; its main note can only be a note it may read."
+#~ msgstr "**Un agent d’IA que vous connectez** ([Avec un agent d’IA](ai-agent.md)) ne voit un projet que tant qu’il est ouvert : sa ligne dans **Paramètres ▸ Agents d’IA** (ou, au moment de le créer, sa nouvelle fiche). Il lit alors ce que la page du projet rassemble, les codes à usage unique, les liens de connexion, les numéros de compte et de carte masqués dans ses courriels sauf si vous les ouvrez, et peut y ajouter des tâches, des notes, des liens et des brouillons. D’un projet laissé fermé aux agents, il ne voit rien ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Il liste les projets en cours ; les fermés quand il le demande, les archivés seulement par leur nom ou leur identifiant, et lit où en est chacun. Il ne ferme, n’archive ou ne rouvre un projet que quand vous le lui demandez, dit dans la fenêtre avec Annuler, et n’ajoute rien à un projet fermé ou archivé. Il ne change les champs d’un projet (ce qui doit être vrai une fois fini, ce qu’il attend, le jour où y revenir, sa note principale, son nom, son client, son tarif, son budget et ce à quoi il sert) que quand vous le demandez, dit dans la fenêtre avec Annuler ; sa note principale ne peut être qu’une note qu’il peut lire."
 
 #~ msgid "Your projects are yours: they travel only between your own devices. Sioul has no team features."
 #~ msgstr "Vos projets sont à vous : ils ne voyagent qu’entre vos propres appareils. Sioul n’a pas de fonctions d’équipe."
@@ -836,9 +849,6 @@ msgstr "La partie **Projets et argent** du partage scelle le fichier des projets
 
 #~ msgid "**The task's model**: its name (\"Send a gift card\"), words before its title (\"Send:\"), the list it goes into (your usual one unless you choose), **the date asked**, so many business days after the mail came (3 at first: a sale on Friday is asked for Wednesday), its first estimate, and the supplies each task will use ([Supplies](supplies.md)), which count as planned at once. The rule's card names a new model by its name, words, list and days; its estimate and supplies are set in the form a message opens, **Make a task of mail like this…**."
 #~ msgstr "**Le modèle de la tâche** : son nom (« Envoyer une carte cadeau »), des mots devant son titre (« Envoyer : »), la liste où elle va (votre liste habituelle, sauf si vous en choisissez une), **la date demandée**, tant de jours travaillés après l’arrivée du courriel (3 au départ : une vente du vendredi est demandée pour le mercredi), sa première estimation, et les stocks qu’utilisera chaque tâche ([Stocks](supplies.md)), comptés comme prévus aussitôt. La fiche de la règle nomme un nouveau modèle par son nom, ses mots, sa liste et ses jours ; son estimation et ses stocks se règlent dans le formulaire qu’ouvre un courriel, **Faire une tâche des courriels comme celui-ci…**."
-
-#~ msgid "**An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents** (or the form that makes it). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail unless you open them, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id, and reads where each stands. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project. It changes a project's fields (what should be true when it is done, what it waits for, the day to look again, its main note, its name, its client, its rate, its budget and what it is for) only when you ask, said in the window with Undo; its main note can only be a note it may read."
-#~ msgstr "**Un agent d’IA que vous connectez** ([Avec un agent d’IA](ai-agent.md)) ne voit un projet que tant qu’il est ouvert : sa ligne dans **Paramètres ▸ Agents d’IA** (ou dans le formulaire qui le crée). Il lit alors ce que la page du projet rassemble, les codes à usage unique, les liens de connexion, les numéros de compte et de carte masqués dans ses courriels sauf si vous les ouvrez, et peut y ajouter des tâches, des notes, des liens et des brouillons. D’un projet laissé fermé aux agents, il ne voit rien ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Il liste les projets en cours ; les fermés quand il le demande, les archivés seulement par leur nom ou leur identifiant, et lit où en est chacun. Il ne ferme, n’archive ou ne rouvre un projet que quand vous le lui demandez, dit dans la fenêtre avec Annuler, et n’ajoute rien à un projet fermé ou archivé. Il ne change les champs d’un projet (ce qui doit être vrai une fois fini, ce qu’il attend, le jour où y revenir, sa note principale, son nom, son client, son tarif, son budget et ce à quoi il sert) que quand vous le demandez, dit dans la fenêtre avec Annuler ; sa note principale ne peut être qu’une note qu’il peut lire."
 
 #~ msgid "`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = \"project\"` for a client's, `client`, `rate`, `budget`, `status` (nothing for open, `waiting`, `closed`; archived is `status = \"closed\"` with `archived = true`, so that an older Sioul reads it as closed; any other word reads as closed), `area` for what it is for (`work`, `admin`, `personal`, joined by `+`; `creative` and `leisure` read as `personal`), `files` for its notes, `ai`, and where it stands said by hand: `outcome`, `waiting_for`, `look_again` (a day, `2027-01-15`) and `record`, its main note or file, a path in the notes folder; plain strings, which an older Sioul keeps as they are), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = \"made\"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping."
 #~ msgstr "`sioul-projects.toml`, dans `records/` du dossier de données de Sioul (à la racine de votre dossier de notes tant que les listes de Sioul n’ont pas été déplacées) : du TOML, un `[[project]]` par projet (`id`, `title`, `kind = \"project\"` pour celui d’un client, `client`, `rate`, `budget`, `status` (rien pour ouvert, `waiting`, `closed` ; archivé s’écrit `status = \"closed\"` avec `archived = true`, pour qu’un Sioul plus ancien le lise fermé ; tout autre mot se lit fermé), `area` pour ce à quoi il sert (`work`, `admin`, `personal`, joints par `+` ; `creative` et `leisure` se lisent `personal`), `files` pour ses notes, `ai`, et où il en est, dit à la main : `outcome`, `waiting_for`, `look_again` (un jour, `2027-01-15`) et `record`, sa note ou son fichier principal, un chemin dans le dossier de notes ; de simples textes, qu’un Sioul plus ancien garde tels quels), chacun avec ses lignes `[[project.route]]`, et ses modèles de tâche, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), qu’une règle nomme dans `makes` ([Une tâche de chaque courriel](#a-task-of-each-message)). Une tâche qu’une règle a faite porte `X-SIOUL-ORIGIN:mid:<Message-ID>`, son UID fait du projet et du courriel, et elle est liée à son courriel dans `links.toml` (`how = \"made\"`). Le premier nom du fichier, `sioul-cases.toml`, avec `[[case]]` et `[[case.route]]`, se lit de même et garde ses noms quand Sioul l’écrit ; le renommer vérifie que rien ne change avant d’écrire, et garde `sioul-cases.toml.before-rename`. Les tâches et les événements d’un projet portent son `id` dans `X-SIOUL-REFID` (le `REFID` de la RFC 9253 §8.3 sous le nom propre à Sioul, que les gestionnaires de comptes d’Android peuvent renvoyer ; `REFID` est lu aussi), pour que les autres programmes CalDAV gardent le regroupement."

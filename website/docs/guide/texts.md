@@ -52,7 +52,6 @@ A text is a thing of its own in Sioul, as a message is: you can make a task from
 - **A text's card** says who it is from or to, their number, when it was written and when it arrived, on which phone, its words and its pictures, and what is tied to it, with **Add** and **Link to…**. **Open the conversation** goes back to the text in its thread.
 - **Nothing is copied by itself.** A text's words go into a task, a note or a payment only when you choose it in Add. A task keeps only the text's address, never a number nor words, so its calendar's server learns nothing of the text.
 - **On the Porch**, a new text's row offers **Add** and **Link to…** in its menu too, made from its newest text.
-- **AI agents**, while you allow texts for them (Settings ▸ AI agents), find texts by their words, follow what is tied to them and tie them to other things, as for mail ([AI agents](ai-agent.md)).
 
 ## Each text once {#each-text-once}
 
@@ -76,6 +75,12 @@ Your texts and their media travel through your own sharing folder, sealed with y
 ## An archive {#an-archive}
 
 Your computers keep every text and everything a later restore onto a new phone would need: each text as your phone's messages keep it, and each medium. That restore is not built: the archive serves reading and writing on your computers.
+
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads and searches your texts only once you open the row **Texts** in **Settings ▸ AI agents**: it stays off until then, as texts carry other people's words. Codes are hidden. It follows what is tied to a text, and ties it to other things.
+
+On **Read and write**, it leaves you a text as a draft in its conversation. You send it yourself, or delete it. It never sends a text, and never writes to a group.
 
 ## Where to find it {#where-to-find-it}
 

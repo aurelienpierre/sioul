@@ -95,10 +95,15 @@ When what is left of a supply is at or under its **Low at**, and no task to resu
 
 Ticked done here, it asks **How many came in?**, filled with **Usually bought by**. Done in another program, what it is usually bought by comes in by itself; when it says none, the supply's card asks once.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your supplies while **Supplies** is on **Read** in **Settings ▸ AI agents**: how many are left, each lot and its expiry, what a task plans to use and what it used. It reads what an event or a task needs and what people have, and sums any set of them.
+
+On **Read and write**, and when you ask, it adds or changes a supply, says what came in or how many there are now, and prepares the shopping or the list to bring as **Prepare…** does, with **Undo** in the window. A task it marks done takes its supplies out as here. It orders nothing.
+
 ## Going further {#going-further}
 
 - **By hand, if you like**: the list is a readable file, `sioul-supplies.toml`; its form is [below](#for-technical-readers).
-- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) reads what a task plans to use and what it used, where it reads the task; marking a task done there takes its supplies out as here. It reads and writes what an event or a task needs and what people have, sums any set of them, and prepares the shopping or the list to bring as **Prepare…** does.
 - **On a device not updated yet**: the supplies travel only once every one of your devices has a Sioul that knows them; until then each device keeps its own. A Sioul older than items (0.1) shows each product with its right total and no items, EAN or new fields, and keeps them as they are; what it receives becomes an item of its own on the updated devices.
 
 ## Why it works this way {#why-it-works-this-way}
