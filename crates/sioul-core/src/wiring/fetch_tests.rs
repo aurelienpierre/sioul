@@ -620,6 +620,8 @@ fn no_rule_acts_on_the_server_while_the_record_does_not_read() {
     let rule = Rule { id: "away".into(), ..Rule::default() };
     let (rules, acts) = with_record(vec![rule.clone()], Acts::default());
     assert!(rules.len() == 1 && acts.whole());
-    let (rules, acts) = with_record(vec![rule], Acts { unread: vec!["desk.jsonl: damaged".into()], ..Acts::default() });
+    let mut damaged = Acts::default();
+    damaged.unread.push("desk.jsonl: damaged".into());
+    let (rules, acts) = with_record(vec![rule], damaged);
     assert!(rules.is_empty() && !acts.whole());
 }
