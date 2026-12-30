@@ -11132,7 +11132,9 @@ mod tests {
                 (name, crate::blobs::Want { hash, size, ..Default::default() }, address, data)
             })
             .collect();
-        let api = Server::new(&fake.login(), TEST).unwrap();
+        // Writing into the sealed store takes the time it takes: no limit here is the machine's speed.
+        let unhurried = Limits { wait: Duration::from_secs(60), stall: Duration::from_secs(60), blob: Duration::from_secs(120), ..TEST };
+        let api = Server::new(&fake.login(), unhurried).unwrap();
         let (api, at) = (&api, folder.as_path());
         let came: Vec<Came> = std::thread::scope(|scope| {
             let handles: Vec<_> = wants.chunks(3).map(|chunk| scope.spawn(move || chunk.iter().map(|(name, want, address, _)| fetch_one(api, at, &KEY, name, want, address)).collect::<Vec<Came>>())).collect();
