@@ -1083,6 +1083,16 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `access` | What an agent may do here ("What an agent may do", below). |
 | `refresh` | The extensions on this computer, and a refresh asked of the window ("Refreshing", below). |
 
+### The medicines' new fields (coming) {#the-medicines-new-fields-coming}
+
+**Not built yet** (the medicines' redesign of 30 December 2026: [health.md](health.md), "Medicines"; [supplies.md](supplies.md#the-health-list)). Built today: a supply's `per_pack`, `ean_also`, `medicine`, `medicine_since` and `per_take` are in the supply's table, read only ("Papers, letters, contracts, supplies: every field", above). What comes, by the rule that every field is read and written:
+
+- **`health`** (read) gains: at the top `repeat`; for each medicine `repeat`, `needs_prescription` and `needs_prescription_said` (whether it is the person's word or what is read unsaid), `ahead_days`, each take's `meal` (`{meal, name, when, minutes}`), `supply` (its address) and `stock` (`{units, full_boxes, loose, doses, until, about, recount}`); for each dose of today `at` (when it falls due), `set` (its key's clock time, when a meal moved it) and `reminded_at`.
+- **`update_medicine`** (new, narrow): `id`, and any of `repeat`, `needs_prescription`, `ahead_days`, `takes` (`[{time, meal, when, minutes}]`; an empty `meal` unties); **`update_health_settings`**: `repeat`. They write `health-medicines.toml` alone, never `health.toml`, refused without the person's word, said in the window with Undo. A medicine's other fields stay closed to writing, under the same tool's name, until the dose sync's redesign.
+- **`get_supply`, `add_supply`, `update_supply`**: `per_pack`, `ean_also`, `medicine`, `per_take` written, `medicine_since` read only; a lot's `serial` and `full`. **`supply_stock`**: `boxes`, and `left` or `missing` for a box already started; `item` to count one box.
+- **The health list under "Your own health"** (`Protection(OwnHealth)`): closed, a medicine's supply is left out of what `supplies` lists and counted among what is left out, and refused by address.
+- **The doses' answers stay closed to agents**, as today: no tool marks a dose taken or not taken, and none is planned here.
+
 ### Refreshing {#refreshing}
 `refresh`, behind the settings' row. `list` (read only) gives the extensions on this computer, each `{id, name, version, enabled, signs_in, signed_in, brings, last_run, last_brought, problem, detail, waiting}` (`waiting`: the version that asks for the person's yes), never a sign-in. `everything` and `extension` (its id or its name) ask Sioul's window to refresh as its button and its card do ([client.md](client.md), "Refresh everything"): one line in the asks' file (`agentmail::Ask::Refresh`), the same ask once a minute at most (`REFRESH_APART_MS`). The window alone runs an extension and holds the syncs' locks. Closed, it drops the ask at its next start, which asks everything already. No Undo: nothing is changed that waiting would not have changed. What still fails is in `issues`. The command line does the same: `sioul refresh`, `sioul extensions`, `sioul extensions refresh <extension>`. Tests: `mcp::tests::refresh`, `agentmail::tests`.
 
