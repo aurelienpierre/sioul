@@ -420,8 +420,8 @@ msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il ajoute ou ch
 
 #. paragraph
 #: docs/guide/supplies.md:128
-msgid "A medicine's boxes are not among what an agent changes yet."
-msgstr "Les boîtes d’un médicament ne font pas encore partie de ce qu’un agent change."
+msgid "An AI agent you connect reads and changes a medicine's boxes only while **Your own health** is open in Settings ▸ AI agents, whatever your projects allow ([Using an AI agent](ai-agent.md)): closed, they are left out of what it lists, and counted. Open, it can make a medicine's card, say a box came in, a started one included, and count again, each change said in the window with **Undo**."
+msgstr "Un agent d’IA que vous connectez ne lit et ne change les boîtes d’un médicament que tant que **Votre propre santé** est ouverte dans Paramètres ▸ Agents d’IA, quoi que vos projets permettent ([Avec un agent d’IA](ai-agent.md)) : fermée, elles sont laissées hors de ce qu’il liste, et comptées. Ouverte, il peut créer la fiche d’un médicament, dire qu’une boîte est arrivée, entamée ou non, et recompter, chaque changement dit dans la fenêtre avec **Annuler**."
 
 #. heading
 #: docs/guide/supplies.md:130
@@ -539,6 +539,9 @@ msgstr "Les boîtes d’un médicament sont dans une seconde liste de la même f
 #: docs/guide/supplies.md:179
 msgid "What came in and went out is in `sioul-supplies-moves/`, a file per device, each written by its own device alone; a task's supplies are lines of the task (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). The rules, the files' forms and how they travel: [Supplies, for developers](../dev/supplies.md)."
 msgstr "Ce qui est arrivé et parti est dans `sioul-supplies-moves/`, un fichier par appareil, chacun écrit par son seul appareil ; les stocks d’une tâche sont des lignes de la tâche (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). Les règles, la forme des fichiers et comment ils voyagent : [les stocks, pour les développeurs (en anglais)](../dev/supplies.md)."
+
+#~ msgid "A medicine's boxes are not among what an agent changes yet."
+#~ msgstr "Les boîtes d’un médicament ne font pas encore partie de ce qu’un agent change."
 
 #~ msgid "**Supplies** keeps what you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each one says how many are left, counted from what came in and what your tasks used; your medicines too, with Health ([A medicine's box](health.md#a-medicine-s-box)). A task can say what it will use (\"1 stamp, 1 envelope, 1 card\"); ticking it done takes that out of the stock, with no question, and one press changes it when a second envelope went into it. When what is left runs low, a task to resupply is made, once, in the list you choose. Nothing turns red, nothing counts what is low."
 #~ msgstr "**Stocks** garde ce que vous utilisez ou vendez : timbres, enveloppes, cartes imprimées à la main, nourriture du chat. Chaque article dit combien il en reste, compté à partir de ce qui est arrivé et de ce que vos tâches ont utilisé ; vos médicaments aussi, avec la Santé ([La boîte d’un médicament](health.md#a-medicine-s-box)). Une tâche peut dire ce qu’elle utilisera (« 1 timbre, 1 enveloppe, 1 carte ») ; la cocher faite le retire du stock, sans question, et une pression le change quand une deuxième enveloppe y est passée. Quand ce qui reste baisse, une tâche pour réapprovisionner est créée, une fois, dans la liste que vous choisissez. Rien ne devient rouge, rien ne compte ce qui est bas."
