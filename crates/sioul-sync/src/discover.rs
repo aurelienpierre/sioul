@@ -94,6 +94,12 @@ pub const YAHOO_IMAP: &str = "imap.mail.yahoo.com";
 pub const YAHOO_IMAP_EXPORT: &str = "export.imap.mail.yahoo.com";
 pub const YAHOO_SMTP: &str = "smtp.mail.yahoo.com";
 
+/// iCloud Mail's servers, which take an app-specific password from another
+/// program (Apple's support, "iCloud Mail server settings for other email
+/// client apps", <https://support.apple.com/102525>, read 30 December 2026).
+pub const APPLE_IMAP: &str = "imap.mail.me.com";
+pub const APPLE_SMTP: &str = "smtp.mail.me.com";
+
 /// Whether a server, receiving or sending, is Yahoo's: by its whole name,
 /// whatever its case.
 pub fn is_yahoo_host(host: &str) -> bool {

@@ -64,6 +64,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 | Gmail and Google Workspace (app password, or signing in with Google with a key of your own) | yes | yes | a Gmail mailbox with an app password, in daily use; never signed in with Google | signing in with Google |
 | Outlook.com and Microsoft 365, signed in on Microsoft's page | yes | yes | no | its sign-in, IMAP and SMTP |
 | Yahoo Mail, with an app password | yes | yes | a Yahoo mailbox on Windows, December 2026, until Yahoo refused its app password and offered no new one ([issue 7](https://github.com/aurelienpierre/sioul/issues/7)) | its servers and its refusals |
+| iCloud Mail, with an app password | yes | yes, without saying where it is made | no | its refusals |
 | Proton Mail through its Bridge | not supported | — | no | no |
 | [Your own spam filter](mail.md#your-own-spam-filter), trained on a computer | yes | yes | measured on a real mailbox | invented mail in the tests |
 | The same filter trained on a phone or a tablet | yes | yes | unknown: whether it ran on a phone is not on record | the tests |

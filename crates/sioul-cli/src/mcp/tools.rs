@@ -62,9 +62,9 @@ pub struct Tool {
     pub run: fn(&Session, &Args) -> Result<Answer, String>,
 }
 
-/// Every tool: the general ones, the brands', the bookmarks', the folder trees', the spam filter's, what the phones share, then what needs fixing what an agent may do and refreshing.
+/// Every tool: the general ones, the brands', the bookmarks', the folder trees', the spam filter's, what the phones share, then what needs fixing, the last connections, what an agent may do and refreshing.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::folders::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter()).chain(super::issues::TOOLS.iter()).chain(super::allowed::TOOLS.iter()).chain(super::refresh::TOOLS.iter())
+    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::folders::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter()).chain(super::issues::TOOLS.iter()).chain(super::connections::TOOLS.iter()).chain(super::allowed::TOOLS.iter()).chain(super::refresh::TOOLS.iter())
 }
 
 /// The tool with this name.

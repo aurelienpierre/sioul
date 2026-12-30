@@ -1668,7 +1668,7 @@ mod tests {
     }
 
     fn block(kind: &'static str, key: &str, from: &str, to: &str, part: u32, pinned: bool) -> Block {
-        Block { start: at(from), end: at(to), kind, title: format!("{key} title"), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part, pinned, note: String::new(), read_only: false, recurring: false, with_others: false }
+        Block { start: at(from), end: at(to), kind, title: format!("{key} title"), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part, pinned, ..Block::default() }
     }
 
     fn laid(blocks: Vec<Block>, unlaid: Vec<String>) -> DayView {

@@ -129,7 +129,7 @@ Already using Sioul on another device? On a device that does not share yet, the 
 4. Type your **password**. It goes to your system's keyring, nowhere else.
 5. Choose **Connect and add**. Sioul tests the password before keeping anything, then fetches your recent mail.
 
-Some providers want an **app password** instead of your usual one when two-step verification is on: you make it in your account's settings at the provider. Gmail and Google Workspace: below. Yahoo Mail wants one from every mail program that does not sign in on Yahoo's own page: below too.
+Some providers want an **app password** instead of your usual one when two-step verification is on: you make it in your account's settings at the provider. Gmail and Google Workspace: below. Yahoo Mail wants one from every mail program that does not sign in on Yahoo's own page, and iCloud Mail from every other mail program: below too.
 
 Outlook.com, Hotmail, Live, MSN and Microsoft 365 take no password at all: you sign in on Microsoft's own page, below.
 
@@ -178,6 +178,10 @@ Yahoo wants an app password from mail programs that do not sign in on Yahoo's ow
 If Yahoo refuses a password later, Sioul says so and names the same page, after a restart too. The account's card in Accounts then shows **App password…** and **Make an app password**: make a new app password at Yahoo, then give it with **App password…**; Sioul tries it, keeps it, and syncs again at once. The card offers **Password…** at any time, whatever it says.
 
 Yahoo decides for each account whether it offers "Create app password", without saying why, and its customer care cannot change that decision. When the button is missing, the one thing Yahoo says helps is to sign in to Yahoo in the same browser, a normal window rather than a private one, on several days in a row, then to look again under "External connections". Without an app password, Sioul cannot sign in to that account: it signs in to Yahoo with an app password only, and signing in on Yahoo's own page, as it does for Google and Microsoft, does not exist yet ([issue #7](https://github.com/aurelienpierre/sioul/issues/7)), with no date promised. Meanwhile, the ways in are Yahoo's webmail, Yahoo's app, and the mail programs that sign in on Yahoo's own page, which keep working when Yahoo offers no app password: Yahoo's help names Apple Mail, Gmail on Android, Samsung Mail, Thunderbird and Windows Mail. Tried with a real Yahoo account. Sources: Yahoo's help, "Generate and manage 3rd-party app passwords", <https://help.yahoo.com/kb/SLN15241.html>, read 9 December 2026, and "Ways to securely access Yahoo Mail", <https://help.yahoo.com/kb/SLN27791.html>, read 29 December 2026.
+
+### iCloud Mail {#icloud-mail}
+
+iCloud Mail (icloud.com, me.com, mac.com) wants an app password from other mail programs, never your Apple Account's own password. Sioul says so before you type anything: **Make an app password** opens account.apple.com. There, under "Sign-In and Security", choose "App-Specific Passwords", and make one for Sioul; your Apple Account must use two-factor authentication. Paste it under **Password**, then choose **Connect and add**. Apple takes every app password back when you change your account's password: Sioul then says so, and names the same page. Not tried yet with a real iCloud account. Sources: Apple's support, <https://support.apple.com/102525> and <https://support.apple.com/102654>, read 30 December 2026.
 
 ### Outlook.com, Hotmail and Microsoft 365 {#outlook-and-microsoft-365}
 

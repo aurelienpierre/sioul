@@ -970,8 +970,8 @@ const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
 const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
 const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
-/// The list of what needs fixing, then what an agent may do: read only; then refreshing, the last of all.
-const PROBLEMS: &[&str] = &["issues", "access", "refresh"];
+/// The list of what needs fixing and the last connections, then what an agent may do: read only; then refreshing, the last of all.
+const PROBLEMS: &[&str] = &["issues", "connections", "access", "refresh"];
 const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
@@ -3242,6 +3242,8 @@ fn health_never_reaches_an_agent() {
         ("issues", json!({}), Answers),
         ("issues", json!({ "state": "all", "part": "mail", "since": last_week.to_string() }), Answers),
         ("issues", json!({ "issue": "000000000000" }), Refused),
+        ("connections", json!({ "failed": true }), Answers),
+        ("connections", json!({ "part": "nowhere" }), Refused),
         ("view_display", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
@@ -8426,6 +8428,7 @@ mod life;
 /// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.
 mod groups;
 // The problems to fix, as an agent reads them (docs/issues.md).
+mod connections;
 mod issues;
 mod refresh;
 

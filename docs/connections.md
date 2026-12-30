@@ -57,6 +57,7 @@ A new way out fails the scan of `network_doors_tests` until it goes through a do
 | **The status line** (`ConnectionsPopup.qml`) | A press on its sentence: that sentence whole, then the last twenty, the newest first. A long press on a touch screen still says the sentence whole. |
 | **Settings ▸ Problems ▸ Last connections…** | The same, when nothing is said in the line. |
 | `sioul connections` | The same in the terminal. `-n`, `--failed`, `--part`, `--host`, `--json` |
+| **An AI agent**, `connections` ([mcp.md](mcp.md#connections)) | The same behind the settings' row, without the words typed, the names asked nor the server a message or a bookmark names |
 | `connections::json` | The rows for a program |
 
 The window reads it off its own thread (`sioul.ask("connections")`).

@@ -2043,7 +2043,7 @@ mod tests {
         let blocks = crate::blocks::Blocks::of(events, tasks, now.timestamp().as_second(), now.time_zone());
         let own = crate::blocks::without_blocks(events.to_vec(), tasks);
         let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_pins(blocks).with_events(&now, &own);
-        settings.places = Some(crate::itinerary::Known { own: ["home".to_string()].into(), towns: BTreeSet::new(), leg });
+        settings.places = Some(crate::itinerary::Known { own: ["home".to_string()].into(), towns: BTreeSet::new(), leg, ..Default::default() });
         let made = plan(tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
         let view = day(&now, events, &made, tasks, &settings);
         let midnight = at("2026-10-05T00:00").timestamp().as_second();

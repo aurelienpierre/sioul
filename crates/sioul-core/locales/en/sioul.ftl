@@ -254,6 +254,7 @@ account-not-found-cli = Give it with --host, and the sending server with --smtp-
 account-smtp-microsoft = Microsoft's mail leaves through Microsoft's own sending server, which its sign-in reaches: --smtp-host, --smtp-port and --smtp-security are not taken for it. Nothing was added.
 account-gmail-hint = Google refuses your account password here: make an app password for Sioul at myaccount.google.com/apppasswords (it needs 2-Step Verification), and give it instead.
 account-yahoo-hint = Yahoo wants an app password here, not your account's own: make one for Sioul on your Yahoo account's security page (login.yahoo.com/account/security), under “External connections”, “Create app password”, and give it instead. If none is offered, sign in to Yahoo in your usual browser, in a normal window, on several days in a row, then look again.
+account-apple-hint = Apple wants an app password here, not your Apple Account's own: make one for Sioul at account.apple.com, under “Sign-In and Security”, “App-Specific Passwords” (it needs two-factor authentication), and give it instead.
 account-app-password-hint = If this account uses two-step verification, it may want an app password.
 account-password-prompt = Password for { $address } (it goes to your system keyring, nowhere else):
 account-connected = Connected: the inbox holds { $n ->
@@ -313,6 +314,10 @@ sync-error-app-password-yahoo = { $account }: Yahoo refused this password{ $said
         [none] {""}
        *[some] {" "}({ $detail })
     }. Yahoo takes only an app password here, never your account's own, and an app password stays valid until you sign out or remove its access. To make a new one for Sioul, open your Yahoo account's security page (login.yahoo.com/account/security), then under “External connections” choose “Create app password”, then “Generate password”. Yahoo decides for each account whether it offers one, and its support cannot change that. If none is offered, sign in to Yahoo in your usual browser, in a normal window rather than a private one, on several days in a row, then look again. Without an app password, Sioul cannot sign in to this account yet: Yahoo's webmail and Yahoo's app are the ways in meanwhile.
+sync-error-app-password-apple = { $account }: Apple refused this password{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. iCloud Mail wants an app password here, not your Apple Account's own: make one for Sioul at account.apple.com, under “Sign-In and Security”, “App-Specific Passwords” (it needs two-factor authentication). Apple takes them all back when you change your account's password.
 sync-error-server = { $account }: the server refused a command{ $said ->
         [none] {""}
        *[some] {" "}({ $detail })
@@ -4727,6 +4732,9 @@ ui-gmail-workspace-app-password = For a Google Workspace address, Google may not
 # Yahoo's mail: an app password only, made on the Yahoo account's security page (Yahoo's help, SLN15241).
 ui-yahoo-app-password-guide = Yahoo takes only an app password here, never your account's own. Make one for Sioul on your Yahoo account's security page (login.yahoo.com/account/security), under “External connections”, “Create app password”, then paste it below. Yahoo decides for each account whether it offers one: if none is offered, sign in to Yahoo in your usual browser, in a normal window, on several days in a row, then look again. Without one, Sioul cannot sign in to this account yet, and Yahoo's webmail and app are the ways in.
 ui-yahoo-app-password-field = App password (from Yahoo)
+# iCloud Mail: an app-specific password, made on the Apple Account's page (Apple's support, 102654).
+ui-apple-app-password-guide = iCloud Mail wants an app password here, not your Apple Account's own. Make one for Sioul at account.apple.com, under “Sign-In and Security”, “App-Specific Passwords” (it needs two-factor authentication), then paste it below.
+ui-apple-app-password-field = App password (from Apple)
 ui-gmail-sign-in-key-kept = Google's page opens in your browser, with your Google key kept on this device. Sioul keeps the access in the system keyring: no password.
 ui-gmail-sign-in-key-kept-short = Google's page opens in your browser, with your Google key kept here: no password.
 ui-gmail-sign-in-own-key = For mail, Google lets in only a key of your own: a free project in Google Cloud, made once, in about fifteen minutes. Google then says the app is not verified: it is yours.

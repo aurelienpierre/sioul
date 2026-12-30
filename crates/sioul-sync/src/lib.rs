@@ -242,6 +242,11 @@ pub const GMAIL_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords
 /// "External connections" (Yahoo's help, SLN15241, read 17 November 2026).
 pub const YAHOO_APP_PASSWORDS: &str = "https://login.yahoo.com/account/security";
 
+/// Where Apple makes them, "app-specific passwords": the Apple Account's own
+/// page, under "Sign-In and Security" (Apple's support,
+/// <https://support.apple.com/102654>, read 30 December 2026).
+pub const APPLE_APP_PASSWORDS: &str = "https://account.apple.com";
+
 /// Sioul's words for what this crate says itself (a hint, a page in your
 /// browser): the configuration's language, else the session's, as the window.
 pub(crate) fn translator() -> Translator {
@@ -451,6 +456,8 @@ pub enum AppPasswords {
     Google,
     /// Yahoo's mail: its account's security page, "External connections".
     Yahoo,
+    /// iCloud Mail: the Apple Account's page, "Sign-In and Security".
+    Apple,
     /// Another server, which asked for one in its own words.
     Elsewhere,
 }
@@ -463,17 +470,20 @@ impl AppPasswords {
         match self {
             AppPasswords::Google => Some(("ui-gmail-app-password-guide", "ui-gmail-app-password-field", GMAIL_APP_PASSWORDS)),
             AppPasswords::Yahoo => Some(("ui-yahoo-app-password-guide", "ui-yahoo-app-password-field", YAHOO_APP_PASSWORDS)),
+            AppPasswords::Apple => Some(("ui-apple-app-password-guide", "ui-apple-app-password-field", APPLE_APP_PASSWORDS)),
             AppPasswords::Elsewhere => None,
         }
     }
 
     /// The provider whose server `host` is, receiving or sending, when it
-    /// takes app passwords only: Google's and Yahoo's, by their names.
+    /// takes app passwords only: Google's, Yahoo's and iCloud's, by their names.
     pub fn only_at(host: &str) -> Option<Self> {
         if host.eq_ignore_ascii_case(discover::GOOGLE_IMAP) || host.eq_ignore_ascii_case(discover::GOOGLE_SMTP) {
             Some(AppPasswords::Google)
         } else if discover::is_yahoo_host(host) {
             Some(AppPasswords::Yahoo)
+        } else if host.eq_ignore_ascii_case(discover::APPLE_IMAP) || host.eq_ignore_ascii_case(discover::APPLE_SMTP) {
+            Some(AppPasswords::Apple)
         } else {
             None
         }
@@ -481,12 +491,13 @@ impl AppPasswords {
 }
 
 /// What the account form says before a password is typed, for the server
-/// found, with the page to open when there is one: where Google or Yahoo
+/// found, with the page to open when there is one: where Google, Yahoo or Apple
 /// makes the app password its server wants, else the general advice.
 pub fn password_hint(host: &str) -> (&'static str, Option<&'static str>) {
     match AppPasswords::only_at(host) {
         Some(AppPasswords::Google) => ("account-gmail-hint", Some(GMAIL_APP_PASSWORDS)),
         Some(AppPasswords::Yahoo) => ("account-yahoo-hint", Some(YAHOO_APP_PASSWORDS)),
+        Some(AppPasswords::Apple) => ("account-apple-hint", Some(APPLE_APP_PASSWORDS)),
         Some(AppPasswords::Elsewhere) | None => ("account-app-password-hint", None),
     }
 }
@@ -519,7 +530,7 @@ pub(crate) fn certificate_refused(error: &rustls::Error, host: &str) -> SyncErro
 }
 
 /// A password the server `host` refused, receiving or sending, in the words
-/// it `said`. Google's and Yahoo's servers take app passwords only: any
+/// it `said`. Google's, Yahoo's and iCloud's servers take app passwords only: any
 /// refusal there says where to make one. So does a server that asks for one
 /// in its own words ("application-specific password required"), without a
 /// page Sioul could name. Any other refusal is said with the server's words.
@@ -628,6 +639,7 @@ impl SyncError {
             SyncError::Login(_) => "sync-error-login",
             SyncError::AppPassword(AppPasswords::Google, _) => "sync-error-app-password-google",
             SyncError::AppPassword(AppPasswords::Yahoo, _) => "sync-error-app-password-yahoo",
+            SyncError::AppPassword(AppPasswords::Apple, _) => "sync-error-app-password-apple",
             SyncError::AppPassword(AppPasswords::Elsewhere, _) => "sync-error-app-password",
             SyncError::Server(_) => "sync-error-server",
             SyncError::Disk(_) => "sync-error-disk",
@@ -860,6 +872,27 @@ mod tests {
         }
         assert_eq!(password_hint("mail.example.org"), ("account-app-password-hint", None));
         assert_eq!((AppPasswords::only_at("smtp.gmail.com"), AppPasswords::only_at("smtp.mail.yahoo.com"), AppPasswords::only_at("smtp.example.org")), (Some(AppPasswords::Google), Some(AppPasswords::Yahoo), None));
+    }
+
+    /// iCloud's servers, receiving and sending: the same, with Apple's page and the names of its menus.
+    #[test]
+    fn icloud_s_app_password_is_made_on_apple_s_page() {
+        let page = APPLE_APP_PASSWORDS.trim_start_matches("https://");
+        for host in ["imap.mail.me.com", "SMTP.mail.me.com"] {
+            assert_eq!(password_hint(host), ("account-apple-hint", Some(APPLE_APP_PASSWORDS)), "{host}");
+            let refused = password_refused(host, "[AUTHENTICATIONFAILED] Authentication Failed");
+            assert_eq!(refused.code(), "sync-error-app-password-apple");
+            for (language, menu) in [("en", "Sign-In and Security"), ("fr", "Connexion et sécurité")] {
+                let tr = Translator::new(language);
+                for said in [refused.sentence(&tr, "jane"), tr.text("account-apple-hint", None), tr.text("ui-apple-app-password-guide", None)] {
+                    assert!(said.contains(page) && said.contains(menu), "{said}");
+                }
+                assert!(refused.sentence(&tr, "jane").contains("Authentication Failed"));
+            }
+        }
+        // As Apple shows it, hyphens included.
+        assert_eq!(tidy_password("imap.mail.me.com", "abcd-efgh-ijkl-mnop"), "abcd-efgh-ijkl-mnop");
+        assert_eq!(AppPasswords::only_at("mail.me.com"), None);
     }
 
     /// A certificate that is valid, but for another name than the one asked:

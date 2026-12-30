@@ -272,6 +272,7 @@ account-not-found-cli = Donnez-le avec --host, et le serveur d’envoi avec --sm
 account-smtp-microsoft = Les courriels de Microsoft partent par le serveur d’envoi de Microsoft, que sa connexion atteint : --smtp-host, --smtp-port et --smtp-security ne sont pas pris pour eux. Rien n’a été ajouté.
 account-gmail-hint = Google refuse ici le mot de passe de votre compte : créez pour Sioul un mot de passe d’application sur myaccount.google.com/apppasswords (il demande la validation en deux étapes), et donnez-le à la place.
 account-yahoo-hint = Yahoo demande ici un mot de passe d’application, et non celui de votre compte : créez-en un pour Sioul sur la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security), sous « Connexions externes », « Créer un mot de passe d’application », et donnez-le à la place. S’il n’en propose aucun, connectez-vous à Yahoo dans votre navigateur habituel, en fenêtre normale, plusieurs jours de suite, puis regardez de nouveau.
+account-apple-hint = Apple demande ici un mot de passe d’application, et non celui de votre compte Apple : créez-en un pour Sioul sur account.apple.com, sous « Connexion et sécurité », « Mots de passe pour applications » (il demande l’identification à deux facteurs), et donnez-le à la place.
 account-app-password-hint = Si ce compte utilise la validation en deux étapes, il peut demander un mot de passe d’application.
 account-password-prompt = Mot de passe pour { $address } (il va dans le trousseau de votre système, nulle part ailleurs) :
 account-connected = Connexion réussie : la boîte de réception contient { $n ->
@@ -331,6 +332,10 @@ sync-error-app-password-yahoo = { $account } : Yahoo a refusé ce mot de passe
         [none] {""}
        *[some] {" "}({ $detail })
     }. Yahoo ne prend ici qu’un mot de passe d’application, jamais celui de votre compte, et un mot de passe d’application reste valable jusqu’à ce que vous vous déconnectiez ou retiriez son accès. Pour en créer un nouveau pour Sioul, ouvrez la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security), puis sous « Connexions externes » choisissez « Créer un mot de passe d’application », puis « Générer le mot de passe ». Yahoo décide pour chaque compte s’il en propose un, et son assistance ne peut rien y changer. S’il n’en propose aucun, connectez-vous à Yahoo dans votre navigateur habituel, en fenêtre normale et non privée, plusieurs jours de suite, puis regardez de nouveau. Sans mot de passe d’application, Sioul ne peut pas encore se connecter à ce compte : d’ici là, le webmail de Yahoo et l’application Yahoo sont les moyens d’y accéder.
+sync-error-app-password-apple = { $account } : Apple a refusé ce mot de passe{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. iCloud Mail demande ici un mot de passe d’application, et non celui de votre compte Apple : créez-en un pour Sioul sur account.apple.com, sous « Connexion et sécurité », « Mots de passe pour applications » (il demande l’identification à deux facteurs). Apple les retire tous quand vous changez le mot de passe de votre compte.
 sync-error-server = { $account } : le serveur a refusé une commande{ $said ->
         [none] {""}
        *[some] {" "}({ $detail })
@@ -4755,6 +4760,9 @@ ui-gmail-workspace-app-password = Pour une adresse Google Workspace, Google peut
 # Les courriels de Yahoo : un mot de passe d’application seulement, créé sur la page de sécurité du compte Yahoo (aide de Yahoo, SLN15241).
 ui-yahoo-app-password-guide = Yahoo ne prend ici qu’un mot de passe d’application, jamais celui de votre compte. Créez-en un pour Sioul sur la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security), sous « Connexions externes », « Créer un mot de passe d’application », puis collez-le ci-dessous. Yahoo décide pour chaque compte s’il en propose un : s’il n’en propose aucun, connectez-vous à Yahoo dans votre navigateur habituel, en fenêtre normale, plusieurs jours de suite, puis regardez de nouveau. Sans lui, Sioul ne peut pas encore se connecter à ce compte, et le webmail et l’application de Yahoo sont les moyens d’y accéder.
 ui-yahoo-app-password-field = Mot de passe d’application (de Yahoo)
+# iCloud Mail : un mot de passe pour application, créé sur la page du compte Apple (assistance d’Apple, 102654).
+ui-apple-app-password-guide = iCloud Mail demande ici un mot de passe d’application, et non celui de votre compte Apple. Créez-en un pour Sioul sur account.apple.com, sous « Connexion et sécurité », « Mots de passe pour applications » (il demande l’identification à deux facteurs), puis collez-le ci-dessous.
+ui-apple-app-password-field = Mot de passe d’application (d’Apple)
 ui-gmail-sign-in-key-kept = La page de Google s’ouvre dans votre navigateur, avec votre clé Google gardée sur cet appareil. Sioul garde l’accès dans le trousseau du système : aucun mot de passe.
 ui-gmail-sign-in-key-kept-short = La page de Google s’ouvre dans votre navigateur, avec votre clé Google gardée ici : pas de mot de passe.
 ui-gmail-sign-in-own-key = Pour les courriels, Google n’accepte qu’une clé à vous : un projet gratuit dans Google Cloud, fait une fois, en un quart d’heure environ. Google dit ensuite que l’application n’est pas validée : c’est la vôtre.

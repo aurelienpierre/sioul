@@ -1476,7 +1476,7 @@ mod tests {
         let odd = CardHours::of(&["X-SIOUL-CLOSED:2026 Dec 24 off\\; Aug off".to_string()]).folded();
         assert_eq!((odd.closed.len(), odd.note.as_str()), (1, "Aug off"));
         // What a task that goes there follows, and one that calls.
-        let cards = Cards(BTreeMap::from([("x".to_string(), Office { uid: "x".into(), name: "Example office".into(), hours: hours.clone(), ..Office::default() })]));
+        let cards = Cards(BTreeMap::from([("x".to_string(), Office { uid: "x".into(), name: "Example office".into(), hours: hours.clone(), ..Office::default() })]), std::sync::Arc::default());
         let none = BTreeSet::new();
         let tr = crate::i18n::Translator::new("en");
         for (kind, opens) in [("out", "9:00"), ("call", "8:00")] {

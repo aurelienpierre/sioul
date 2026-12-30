@@ -263,6 +263,7 @@ Each device keeps a log of the connections Sioul itself makes, so that you can s
 - **Not in it**: the [sites](sites.md) you open in Sioul, where it is a browser; the links you open in your own browser; what a sign-in page loads itself.
 - **Kept on this device only**, encrypted with the rest, never shared, and bounded: 4 MB and the file before it (1 MB on a phone). Where Sioul's files are not [sealed](settings.md#sealing), it leaves out your login, the words typed and the servers' answers.
 - **From the command line**: `sioul connections`.
+- **An AI agent** that you let read the settings ([An AI agent](ai-agent.md)) reads it too, except the words typed, the senders' names, and the servers named by a message, a contact or a bookmark.
 
 ## What Sioul cannot protect {#what-sioul-cannot-protect}
 

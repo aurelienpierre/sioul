@@ -169,7 +169,7 @@ fn care_is_exempt_with_its_own_article() {
     assert_eq!(scheme_on(&s, day("2026-11-16")), ("care".to_string(), "Exonération de TVA, article 261, 4-1° du CGI".to_string()));
     let mut client = business();
     client.kind = "consumer".into();
-    let mut draft = Invoice { currency: "EUR".into(), language: "fr".into(), client, lines: vec![Line { description: "Séance".into(), quantity: 1000, unit: "C62".into(), price: 5500, nature: Nature::Service, ..Line::default() }], ..Invoice::default() };
+    let mut draft = Invoice { currency: "EUR".into(), language: "fr".into(), client, lines: vec![Line { quantity: 1000, unit: "C62".into(), price: 5500, base: 1, ..Line::of_time("Séance", 0, 0, "", 0) }], ..Invoice::default() };
     refresh(&mut draft, &s, day("2026-11-16"));
     assert_eq!((draft.lines[0].category.as_str(), draft.lines[0].rate, draft.totals.tax), ("E", 0, 0));
     assert_eq!(draft.totals.breakdown[0].reason, "Exonération de TVA, article 261, 4-1° du CGI");

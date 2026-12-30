@@ -203,7 +203,10 @@ pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let named = matches!(agenda.whose, sioul_core::agendas::Whose::Child | sioul_core::agendas::Whose::Partner | sioul_core::agendas::Whose::Parent | sioul_core::agendas::Whose::Someone);
     data["whose"] = json!(if named { agenda.whose.id() } else { "" });
     data["whose_said"] = json!(agenda.whose_words(&s.tr));
-    data["another_persons"] = json!(agenda.whose.another_person() && !agenda::with_others(&found.text));
+    // By your own answer, as `agenda` says it (`Occurrence::another_persons`): an invitation there that you declined or left unanswered stays theirs.
+    let own = agenda::own_addresses();
+    let accepted = || agenda::participants(&found.text).iter().any(|p| matches!(p.answer.as_str(), "accepted" | "tentative") && own.iter().any(|o| o.trim().eq_ignore_ascii_case(p.address.trim())));
+    data["another_persons"] = json!(reference.map_or_else(|| agenda.whose.another_person() && !accepted(), |e| e.another_persons()));
     data["clock"] = json!(clock);
     if !clock.is_empty() {
         data["clock_start"] = json!(clock_start);
