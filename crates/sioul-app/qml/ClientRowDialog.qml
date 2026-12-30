@@ -64,10 +64,11 @@ SafeDialog {
         dialog.rowAsk.textKey = ""
         dialog.rowAsk.again(true)
     }
+    // The first field takes the keyboard, once the form is laid out.
+    signal firstWanted
     function focusFirst() {
-        const first = fields.itemAt(0)
-        if (first && dialog.visible && !dialog.readOnly)
-            first.focusField()
+        if (dialog.visible && !dialog.readOnly)
+            dialog.firstWanted()
     }
     function change(id, value) {
         const changed = Object.assign({}, dialog.changed)
@@ -150,14 +151,15 @@ SafeDialog {
                 }
             }
             Repeater {
-                id: fields
-
                 model: dialog.row !== null ? dialog.row.fields : []
 
                 delegate: ColumnLayout {
                     id: field
 
                     required property var modelData
+                    required property int index
+                    // The choices ticked, by id; one no longer offered stays among them.
+                    property var ticked: Array.isArray(field.modelData.value) ? field.modelData.value : []
                     // Shown and never written here: a type this Sioul does not know, a value of a
                     // newer template, a supply or an attachment.
                     readonly property bool fixed: dialog.readOnly || ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"].indexOf(field.modelData.type) < 0
@@ -169,6 +171,15 @@ SafeDialog {
                                 one.forceActiveFocus()
                                 return
                             }
+                        }
+                    }
+
+                    Connections {
+                        target: dialog
+
+                        function onFirstWanted() {
+                            if (field.index === 0)
+                                field.focusField()
                         }
                     }
 
@@ -265,8 +276,6 @@ SafeDialog {
                         spacing: 8
 
                         Repeater {
-                            id: ticks
-
                             model: field.modelData.type === "choices" ? field.modelData.choices : []
 
                             delegate: CheckBox {
@@ -278,13 +287,9 @@ SafeDialog {
                                 text: dialog.theme.plain(tick.modelData.name)
                                 checked: (Array.isArray(field.modelData.value) ? field.modelData.value : []).indexOf(tick.modelData.id) >= 0
                                 onToggled: {
-                                    const ids = []
-                                    for (let i = 0; i < ticks.count; i++) {
-                                        const one = ticks.itemAt(i)
-                                        if (one["checked"])
-                                            ids.push(one["modelData"].id)
-                                    }
-                                    dialog.change(field.modelData.id, ids)
+                                    const others = field.ticked.filter(id => id !== tick.modelData.id)
+                                    field.ticked = tick.checked ? others.concat([tick.modelData.id]) : others
+                                    dialog.change(field.modelData.id, field.ticked)
                                 }
                             }
                         }
