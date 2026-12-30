@@ -195,6 +195,10 @@ CardFrame {
     }
 
     iconName: "milestone"
+    // The thing the date is of, by its type's mark and word, as on its own card; a prescription by its own word.
+    typeKind: ({ "letter": "letter", "letter-appointment": "letter", "notice": "contract", "paper": "paper", "payment": "movement", "invoice": "invoice", "prescription-ends": "prescription", "runs-out": "prescription" })[card.kind] || ""
+    typeWord: card.typeKind === "prescription" ? card.sioul.text("health-field-prescription") : ""
+    manual: "agenda#dates"
     dot: card.theme.accent
     title: card.there ? card.shown.title : card.shown !== null ? card.sioul.text("card-gone") : ""
     when: card.there ? card.shown.when : ""

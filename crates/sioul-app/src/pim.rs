@@ -598,6 +598,8 @@ struct CalendarChoice {
     /// "account/id", to say where a new event goes.
     id: String,
     name: String,
+    /// Its name on an event's card: no owner nor place, unless two are the same (`vdir::short_names`).
+    short: String,
     color: Option<String>,
     /// Where it is kept: this device only, or a server (its icon, PlaceMark.qml).
     kept: sioul_core::vdir::Kept,
@@ -618,11 +620,13 @@ pub(crate) fn calendars() -> String {
     let default = agenda::default_calendar().map(|c| format!("{}/{}", c.account, c.id));
     // Yours before those someone else shares with you (the person's word of 15 December 2026).
     writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.shared_by().is_some(), c.id == sioul_core::blocks::CALENDAR));
+    let short = vdir::short_names(&writable, &config, tr());
     let choices: Vec<CalendarChoice> = writable
         .into_iter()
-        .map(|c| {
+        .zip(short)
+        .map(|(c, short)| {
             let (senders, from) = crate::organized::from_choices(&c);
-            CalendarChoice { id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color.clone(), senders, from }
+            CalendarChoice { id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), short, kept: c.kept(&config, tr()), color: c.color.clone(), senders, from }
         })
         .collect();
     json(&choices)

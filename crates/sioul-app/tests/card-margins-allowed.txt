@@ -7,7 +7,6 @@
 
 # Inside a card, not its side margins: an indent of a line under the one it belongs to.
 EventCard.qml | Layout.leftMargin: toDo.modelData.step ? 24 : 0 | 1 | a task's open step indented under its task
-Reader.qml | Layout.leftMargin: 24 | 1 | the pictures' buttons indented under their sentence
 Reader.qml | Layout.leftMargin: Math.max(0, (part.modelData.depth || 1) - 1) * 12 | 1 | a quoted message indented by its depth
 TaskPanel.qml | Layout.leftMargin: 22 | 2 | a passed time's next one and when to leave, under the appointment's line, past its icon
 TaskPanel.qml | Layout.leftMargin: 28 | 1 | an office's own hours under the place's line, past its icon

@@ -62,10 +62,15 @@ RowLayout {
     // actions do (review 41 R41-3): they keep this room as their minimum.
     readonly property real keptWidth: bar.partsWidth + (ask.visible ? ask.implicitWidth + bar.spacing : 0)
     readonly property real partsWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? back.Layout.minimumWidth + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
-    // The « ? » only where the actions keep their full width beside it.
-    readonly property bool askRoom: bar.width <= 0 || bar.width - bar.partsWidth - ask.implicitWidth - bar.spacing >= bar.actionsNeed
-    // The type's word only where the actions keep their full width beside it.
-    readonly property bool wordRoom: bar.width <= 0 || bar.width - bar.keptWidth - typeWordWidth.advanceWidth - 6 >= bar.actionsNeed
+    // Actions that wrap whatever the mark says (a light card's, wider than the whole bar): the
+    // word and the « ? » would spare them no line, so both stay while the widest action fits
+    // beside them (`actionsWidest`; 0: the actions never wrap).
+    property real actionsWidest: 0
+    readonly property real actionsLeast: bar.actionsWidest > 0 && bar.width - bar.partsWidth < bar.actionsNeed ? bar.actionsWidest : bar.actionsNeed
+    // The « ? » only where the actions keep the room they need beside it.
+    readonly property bool askRoom: bar.width <= 0 || bar.width - bar.partsWidth - ask.implicitWidth - bar.spacing >= bar.actionsLeast
+    // The type's word only where the actions keep the room they need beside it.
+    readonly property bool wordRoom: bar.width <= 0 || bar.width - bar.keptWidth - typeWordWidth.advanceWidth - 6 >= bar.actionsLeast
     // The room the actions have, the type's mark and ✕ kept at their places (review 40 R40-6:
     // the task's Start, Done and Put off pushed ✕ past a side card's edge).
     readonly property real actionsRoom: bar.width - bar.keptWidth - (typeWordLabel.visible ? typeWordLabel.implicitWidth + 6 : 0)

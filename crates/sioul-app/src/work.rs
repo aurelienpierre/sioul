@@ -533,6 +533,8 @@ impl Desk {
 pub(crate) struct ListChoice {
     pub(crate) id: String,
     name: String,
+    /// Its name on a task's card: no owner nor place, unless two are the same (`vdir::short_names`).
+    short: String,
     color: Option<String>,
     /// Waits to be created on the server.
     pending: bool,
@@ -990,10 +992,12 @@ pub(crate) fn remove_routine(id: &str) -> String {
 /// The lists a task can go into.
 pub(crate) fn writable_lists() -> Vec<ListChoice> {
     let config = load_config();
-    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), shared: c.shared_by().is_some(), color: c.color, tasks };
-    let mut lists: Vec<ListChoice> = tasks::lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).map(|c| choice(c, true)).collect();
+    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), short: String::new(), kept: c.kept(&config, tr()), shared: c.shared_by().is_some(), color: c.color, tasks };
+    let mut kept: Vec<(Collection, bool)> = tasks::lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).map(|c| (c, true)).collect();
     // The calendars that keep no task (Google's, event-only ones): greyed, never hidden.
-    lists.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.takes("VTODO")).map(|c| choice(c, false)));
+    kept.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.takes("VTODO")).map(|c| (c, false)));
+    let short = vdir::short_names(&kept.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>(), &config, tr());
+    let mut lists: Vec<ListChoice> = kept.into_iter().zip(short).map(|((c, tasks), short)| ListChoice { short, ..choice(c, tasks) }).collect();
     // Yours first, those shared with you after them (the person's word of 15 December 2026).
     lists.sort_by_key(|l| l.shared);
     lists
@@ -6891,8 +6895,8 @@ mod tests {
         let task = Task { uid: "zz-shop".into(), title: "Zz shopping".into(), ..Task::default() };
         let loaded = sioul_core::links::Loaded { events: vec![event("meal", &["mailto:Noe@example.org", "sam@example.org"]), event("class", &["noe@example.org"])], tasks: vec![task], contacts: vec![card], ..Default::default() };
         let lists = vec![
-            ListChoice { id: "local/tasks".into(), name: "Tasks".into(), color: None, pending: false, tasks: true, kept: sioul_core::vdir::Kept::default(), shared: false },
-            ListChoice { id: "local/events".into(), name: "Events".into(), color: None, pending: false, tasks: false, kept: sioul_core::vdir::Kept::default(), shared: false },
+            ListChoice { id: "local/tasks".into(), name: "Tasks".into(), short: "Tasks".into(), color: None, pending: false, tasks: true, kept: sioul_core::vdir::Kept::default(), shared: false },
+            ListChoice { id: "local/events".into(), name: "Events".into(), short: "Events".into(), color: None, pending: false, tasks: false, kept: sioul_core::vdir::Kept::default(), shared: false },
         ];
         let uris = ["sioul:event/meal".to_string(), "sioul:event/class".into(), "sioul:task/zz-shop".into(), "sioul:task/gone".into()];
         let sheet = prepare_sheet_of(&loaded, &uris, &lists, "local/tasks");

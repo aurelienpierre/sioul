@@ -255,6 +255,11 @@ Item {
 
                 value: 3
             }
+            PlainComboBox {
+                id: combo
+
+                model: ["Waits", "Frees"]
+            }
             // Basic's own, to measure against.
             Basic.Button {
                 id: basicButton
@@ -555,9 +560,14 @@ Item {
             verify(Qt.colorEqual(flat.icon.color, label.color), "the icon tinted as the words")
             verify(Qt.colorEqual(label.icon.color, label.color), "and drawn so")
             verify(Qt.colorEqual(flat.icon.color, basicButton.contentItem.color), "as Basic tints them")
-            // Basic's size.
-            compare(flat.implicitWidth, basicButton.implicitWidth)
-            compare(flat.implicitHeight, basicButton.implicitHeight)
+            // Slimmer than Basic's (30 December 2026): 32 points, as a field, its icon 16 beside its
+            // words, as wide as they are; its words whole.
+            compare(flat.implicitHeight, 32)
+            compare(flat.implicitHeight, field.implicitHeight, "a button and a field: one height")
+            compare(flat.icon.width, 16)
+            verify(flat.implicitWidth < basicButton.implicitWidth)
+            verify(flat.implicitWidth >= flat.implicitContentWidth + flat.leftPadding + flat.rightPadding, "no word cut")
+            compare(iconAlone.implicitWidth, iconAlone.implicitHeight, "an icon alone: a square")
         }
 
         function test_the_main_action_is_filled_with_the_accent() {
@@ -697,7 +707,22 @@ Item {
             verify(Qt.colorEqual(spin.background.color, light.field), "a number box: the field's fill")
             verify(Qt.colorEqual(spin.background.border.color, light.edge), "and the edge")
             compare(spin.implicitWidth, basicSpin.implicitWidth)
-            compare(spin.implicitHeight, basicSpin.implicitHeight)
+            compare(spin.implicitHeight, field.implicitHeight, "a number box: a field's height")
+            compare(combo.implicitHeight, field.implicitHeight, "a combo box too")
+        }
+
+        // On a touch screen, 44 points to the finger and the drawing still 32, for a button as for
+        // a field, a number box and a combo box: side by side, their frames line up.
+        function test_a_finger_has_its_room_around_the_drawing() {
+            light.touch = true
+            for (const control of [flat, field, spin, combo]) {
+                compare(control.implicitHeight, 44, control + ": a finger's room")
+                compare(control.topInset, 6)
+                compare(control.bottomInset, 6)
+            }
+            light.touch = false
+            for (const control of [flat, field, spin, combo])
+                compare(control.implicitHeight, 32, control + ": a pointer's")
         }
 
         function test_a_focused_field_shows_it() {

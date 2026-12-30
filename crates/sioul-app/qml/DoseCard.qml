@@ -27,7 +27,8 @@ import QtQuick.Layouts
 CardFrame {
     id: card
 
-    manual: "agenda#a-dose-s-card"
+    typeKind: "dose"
+    typeWord: card.sioul.text("agenda-dose")
 
     required property var window
     // Its day ("2026-12-14"), the doses' keys at that minute ("<medicine>@<Unix
