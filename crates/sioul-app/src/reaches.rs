@@ -732,8 +732,6 @@ pub(crate) fn view(hours: &crate::hours::Hours, realtime: bool) -> String {
     now_columns.extend([(now.slot, Column::Slot), (now.dnd, Column::Dnd)].iter().filter(|(on, _)| *on).map(|(_, c)| c.id()));
     json!({
         "now": now_sentences(hours, &attention, &now, reach),
-        // As usual, Do not disturb or Reachable, as the status line's button says it.
-        "state": crate::everywhere::moment(hours)["state"].as_str().unwrap_or("usual"),
         "phone": reach.phone,
         "start": {
             "id": start.id(),

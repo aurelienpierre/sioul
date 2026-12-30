@@ -1008,7 +1008,6 @@ fn moment_of(hours: &crate::hours::Hours, look: &Look) -> serde_json::Value {
     });
     let capped: Vec<bool> = [30, 60, 120].iter().map(|minutes| night_end > 0 && stamp + minutes * 60 > night_end).collect();
     let base = serde_json::json!({
-        "button": look.config.dnd.button,
         "end_time": end.map(|e| when(e, now)).unwrap_or_default(),
         "end_at": end.unwrap_or(0),
         "state": if state.reachable.is_some() { "reachable" } else if state.on() { "dnd" } else { "usual" },

@@ -49,6 +49,13 @@ TestCase {
         function text(id) {
             return id
         }
+        function textWith(id, name, value) {
+            return id + " " + value
+        }
+        function textArgs(id, json) {
+            const said = JSON.parse(json)
+            return said.name + ", " + said.end
+        }
         function reachChoose(state, length) {
             words.pressed = words.pressed.concat([state + " " + length])
         }
@@ -103,12 +110,11 @@ TestCase {
     }
 
     function test_the_menu_stays_short() {
-        // The window, the three states, letting everything through, the two closings, "I'm eating
-        // now", « C'est trop », Quit: twelve entries (two of the three "let everything through"
-        // shown at a time, the meal's while a meal is set), five separators.
+        // The window, the card's two lines, the two closings, "I'm eating now", « C'est trop »,
+        // Quit: eight entries (the meal's while a meal is set), four separators.
         const entries = tray.menu.items.filter(item => !item.separator)
-        compare(entries.map(item => item.text), ["tray-hide", "reach-for-60", "reach-usual", "reach-menu-dnd", "through-quarter", "through-open", "through-stop", "review-close-work", "review-close-night", "meal-now", "too-much", "tray-quit"])
-        compare(tray.menu.items.length, 17)
+        compare(entries.map(item => item.text), ["tray-hide", "dnd-switch, reach-len-60", "through-say, reach-len-15", "review-close-work", "review-close-night", "meal-now", "too-much", "tray-quit"])
+        compare(tray.menu.items.length, 12)
     }
 
     // « C'est trop » (the redesign of « now », choice 18): the tray gains it, apart, before
@@ -161,39 +167,32 @@ TestCase {
         shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
     }
 
-    // "Let everything through" (docs/do-not-disturb.md): a quarter of an hour or until stopped while off;
-    // Stop alone while on, and Reachable not ticked for it.
-    function test_the_menu_lets_everything_through() {
+    // The card « Maintenant »'s two lines, with the same ends; the one that holds is ended by
+    // its name, and nothing else is offered while everything is on hold.
+    function test_the_menu_closes_or_opens_the_door() {
+        const dnd = root.entry("trayDnd")
+        const through = root.entry("trayThrough")
         words.pressed = []
-        verify(root.entry("trayThroughQuarter").visible && root.entry("trayThroughOpen").visible && !root.entry("trayThroughStop").visible)
-        root.entry("trayThroughQuarter").triggered()
-        root.entry("trayThroughOpen").triggered()
-        compare(words.pressed, ["through true 15", "through true 0"])
+        dnd.triggered()
+        through.triggered()
+        compare(words.pressed, ["dnd true 60", "through true 15"])
+        shownWindow.moment = { dnd: { on: true, state: "dnd", paused: false } }
+        compare([dnd.text, through.text], ["now-stop-one dnd-switch", "through-say, reach-len-15"])
+        dnd.triggered()
+        compare(words.pressed[2], "dnd false 0")
         shownWindow.moment = { dnd: { on: false, state: "reachable", paused: false, through: { line: "until 14:32", until: "14:32", until_at: 1 } } }
-        verify(!root.entry("trayThroughQuarter").visible && !root.entry("trayThroughOpen").visible && root.entry("trayThroughStop").visible)
-        verify(!root.entry("trayReachable").checked, "letting everything through is not Reachable ticked")
-        root.entry("trayThroughStop").triggered()
-        compare(words.pressed[words.pressed.length - 1], "through false 0")
-        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
-    }
-
-    // The three states (part 5 of "What reaches you"): the one now ticked, each pressed; no Reachable in a pause.
-    function test_the_menu_offers_the_three_states() {
-        words.pressed = []
-        verify(root.entry("trayUsual").checked && !root.entry("trayReachable").checked && !root.entry("trayDnd").checked)
-        root.entry("trayReachable").triggered()
-        root.entry("trayDnd").triggered()
-        compare(words.pressed, ["reachable 60", "dnd true 60"])
-        shownWindow.moment = { dnd: { on: true, state: "dnd", paused: true } }
-        verify(root.entry("trayDnd").checked && !root.entry("trayUsual").checked)
-        verify(!root.entry("trayReachable").visible, "never during a pause")
-        root.entry("trayUsual").triggered()
-        compare(words.pressed[words.pressed.length - 1], "dnd false 0", "as usual: do-not-disturb off")
+        compare([dnd.text, through.text], ["dnd-switch, reach-len-60", "now-stop-one through-say"])
+        through.triggered()
+        compare(words.pressed[3], "through false 0")
+        // « Joignable », said by an older Sioul on another device.
         shownWindow.moment = { dnd: { on: false, state: "reachable", paused: false } }
-        verify(root.entry("trayReachable").checked)
-        root.entry("trayUsual").triggered()
-        compare(words.pressed[words.pressed.length - 1], "usual ", "as usual: Reachable ended")
+        compare(through.text, "now-stop-one through-say")
+        through.triggered()
+        compare(words.pressed[4], "usual ")
+        shownWindow.moment = { dnd: { on: true, state: "dnd", paused: true }, now: { kind: "hold" } }
+        verify(!dnd.visible && !through.visible)
         shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
+        verify(dnd.visible && through.visible)
     }
 
     function test_a_message_clicked_goes_to_the_window() {

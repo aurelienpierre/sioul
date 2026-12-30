@@ -49,7 +49,6 @@ Item {
         // What `reaches::view` gives, made up.
         property var view: ({
             now: ["Now: work, until 17:00."],
-            state: "usual",
             phone: false,
             start: { id: "usual", choices: [{ id: "usual", label: "As Sioul does now" }, { id: "quieter", label: "Quieter" }, { id: "reachable", label: "More reachable" }] },
             rule: [
@@ -510,11 +509,12 @@ Item {
             }
         }
 
-        // The three states: the one on drawn as selected; the other two words read, never framed as buttons.
-        function test_the_states_are_read_not_pressed() {
-            compare(find(wide, "state-usual").background.border.width, 2)
-            compare(find(wide, "state-dnd").background.border.width, 0)
-            compare(find(wide, "state-reachable").background.border.width, 0)
+        // Nothing is said nor ended here: the sentence for now, and the door to the card.
+        function test_now_is_read_and_its_card_is_one_press_away() {
+            for (const page of [wide, narrow]) {
+                verify(find(page, "reachesNow") !== null && find(page, "state-usual") === null)
+                verify(find(page, "reachesStates").visible, "a phone has it too")
+            }
         }
 
         // ✕ on a phone's table of calls asks first, under its line; Keep it, then Take it out.

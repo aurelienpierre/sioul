@@ -3,7 +3,7 @@
 
 // Settings ▸ What reaches you (« Ce qui vous joint »; docs/attention.md, "The
 // page"; the redesign of 24 November 2026): the rule once, then only the
-// exceptions. On top, the sentence for now and the three states. Then:
+// exceptions. On top, the sentence for now and the door to the card that changes it. Then:
 // - The usual rule: a sentence per circle, with how many people and groups
 //   it holds, and the one drop-down "Start from"; its explanation behind "?".
 // - Your exceptions: a sentence each, read from every store as differences
@@ -49,7 +49,7 @@ ColumnLayout {
     // A part asked for (a door from elsewhere): the page scrolled to it.
     signal reveal(var item)
 
-    property var shown: ({ now: [], state: "usual", phone: false, start: { id: "usual", choices: [] }, rule: [], idle: [], exceptions: [], card: { what: [], whom: [], where: [] }, now_columns: [], grid: { columns: [], marks: [], rows: [] }, circle: { title: "", help: "", people: [] } })
+    property var shown: ({ now: [], phone: false, start: { id: "usual", choices: [] }, rule: [], idle: [], exceptions: [], card: { what: [], whom: [], where: [] }, now_columns: [], grid: { columns: [], marks: [], rows: [] }, circle: { title: "", help: "", people: [] } })
     // "rules", or "table" while What comes when, worked out, is open (Settings is wider then).
     property string view: "rules"
     // On a phone, What comes when: the row whose moments are open; "" for the list.
@@ -200,14 +200,14 @@ ColumnLayout {
             circles.want(true)
         if (part === "told")
             toldFold.want(true)
-        // The page itself ("rules", or nothing said): its top, with now and the three states.
+        // The page itself ("rules", or nothing said): its top, with now.
         if (part !== "")
             revealer.ask(part)
         else
             tab.toTop()
     }
 
-    // The status line's card, where the three states are pressed with their lengths.
+    // The status line's card, where what comes through is said, with its ends.
     function openCard_() {
         if (tab.host && tab.host.statusLine && tab.host.statusLine.reachButton)
             tab.host.statusLine.reachButton.openCard()
@@ -380,7 +380,7 @@ ColumnLayout {
         onSave: (key, value, shown) => tab.save(key, value, shown)
     }
 
-    // ---------------------------------------------------------------- now, the three states
+    // ---------------------------------------------------------------- now
     ColumnLayout {
         Layout.fillWidth: true
         spacing: tab.theme.rowGap
@@ -389,62 +389,11 @@ ColumnLayout {
             objectName: "reachesNow"
             text: tab.shown.now.join(" ")
         }
-        // The three states, the one on marked; the status line's card, where they are set, opens
-        // from Change… on a computer, from the row itself on a phone.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            // On a phone they wrap rather than pass the screen's edge.
-            Flow {
-                Layout.fillWidth: true
-                spacing: tab.narrow ? 4 : 6
-                Accessible.role: tab.narrow ? Accessible.Button : Accessible.Grouping
-                Accessible.name: tab.narrow ? tab.sioul.text("attention-change") : ""
-
-                Repeater {
-                    model: [{ id: "usual", label: "reach-moment-usual" }, { id: "dnd", label: "reach-moment-dnd" }, { id: "reachable", label: "reach-moment-reachable" }]
-
-                    delegate: Label {
-                        id: stateWord
-
-                        required property var modelData
-                        readonly property bool current: tab.shown.state === stateWord.modelData.id
-
-                        objectName: "state-" + stateWord.modelData.id
-                        leftPadding: tab.narrow ? 7 : 10
-                        rightPadding: tab.narrow ? 7 : 10
-                        topPadding: 5
-                        bottomPadding: 5
-                        // The one on said by a mark and to a screen reader, not by its colour alone.
-                        text: (stateWord.current ? "✓ " : "") + tab.sioul.text(stateWord.modelData.label)
-                        textFormat: Text.PlainText
-                        font.pixelSize: tab.narrow ? 13 : 14
-                        font.weight: stateWord.current ? Font.DemiBold : Font.Normal
-                        color: stateWord.current ? tab.theme.text : tab.theme.muted
-                        Accessible.name: tab.sioul.text(stateWord.modelData.label) + (stateWord.current ? ", " + tab.sioul.text("reach-state-now") : "")
-                        // Selected (the rulebook's rule 5): the accent's frame and tint, bold, a ✓. The
-                        // other two are words read, never framed as buttons: they are set in the status
-                        // line's card (Change…), not here (rule 11).
-                        background: Rectangle {
-                            radius: tab.theme.radius
-                            color: stateWord.current ? tab.theme.chosenTint : "transparent"
-                            border.width: stateWord.current ? 2 : 0
-                            border.color: tab.theme.accent
-                        }
-                    }
-                }
-                TapHandler {
-                    enabled: tab.narrow
-                    onTapped: tab.openCard_()
-                }
-            }
-            Button {
-                objectName: "reachesStates"
-                visible: !tab.narrow
-                text: tab.sioul.text("attention-change")
-                onClicked: tab.openCard_()
-            }
+        // Said and ended in the status line's card « Maintenant », which this opens.
+        Button {
+            objectName: "reachesStates"
+            text: tab.sioul.text("attention-change")
+            onClicked: tab.openCard_()
         }
         Label {
             visible: tab.problem !== ""
@@ -843,9 +792,6 @@ ColumnLayout {
         }
         Row_ {
             key: "dnd.focus"
-        }
-        Row_ {
-            key: "dnd.button"
         }
         Row_ {
             key: "free_time.nothing"

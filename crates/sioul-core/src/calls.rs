@@ -1293,6 +1293,26 @@ pub fn through_of(switch: &Switch) -> Option<Through> {
         .map(|(_, p)| Through { pressed: p.pressed, on: p.on, until: if p.on { p.until } else { 0 } })
 }
 
+/// Expecting a call as the phone's table reads it: as said (`through_of`), or
+/// while everything is let through (`open`: since when, until when, Unix
+/// seconds; no end, until stopped), whichever lasts longer. "Let everything
+/// through" lets numbers nobody knows and hidden numbers ring too, never a
+/// blocked one, an automated caller, nor a number that cannot be a caller's.
+/// Stamped after what was said, so that a press the table knows never hides it.
+pub fn expecting_with(said: Option<Through>, open: Option<(i64, Option<i64>)>, now: i64) -> Option<Through> {
+    let Some((since, until)) = open else { return said };
+    let open = Through { pressed: since.saturating_mul(1000), on: true, until: until.map_or(0, |u| u.saturating_mul(1000)) };
+    if !open.holds(now) {
+        return said;
+    }
+    let ends = |t: &Through| if t.until <= 0 { i64::MAX } else { t.until };
+    let longest = match said.filter(|s| s.holds(now) && ends(s) > ends(&open)) {
+        Some(said) => said,
+        None => open,
+    };
+    Some(Through { pressed: longest.pressed.max(said.map_or(0, |s| s.pressed.saturating_add(1))), ..longest })
+}
+
 /// Whether some device screens calls: the switch's tables say.
 pub fn screens_anywhere(switch: &Switch) -> bool {
     switch.device.values().any(|d| part_of(d).screens)
@@ -2867,6 +2887,24 @@ pub fn through_line(tr: &Translator, through: Option<&Through>, emergency_at: i6
 mod tests {
     use super::*;
 
+    /// While everything is let through, numbers nobody knows ring as when a call is expected,
+    /// until the later of the two ends; stopped or past, what was said of calls alone holds.
+    #[test]
+    fn letting_everything_through_expects_a_call_too() {
+        let now = 1_000_000_000;
+        let said = |on: bool, until: i64| Some(Through { pressed: now - 5, on, until });
+        assert_eq!(expecting_with(said(false, 0), None, now), said(false, 0), "nothing open: as said");
+        let open = Some((now / 1000 - 60, Some(now / 1000 + 600)));
+        let table = expecting_with(None, open, now).unwrap();
+        assert!(table.holds(now) && !table.holds(now + 600_000), "until its end");
+        let over = expecting_with(said(false, 0), open, now).unwrap();
+        assert!(over.holds(now) && over.pressed > now - 5, "never hidden by the press the table knows");
+        assert!(expecting_with(said(true, now + 3_600_000), open, now).unwrap().holds(now + 1_800_000), "a call expected longer");
+        assert!(expecting_with(said(true, now + 1000), open, now).unwrap().holds(now + 60_000));
+        assert!(expecting_with(said(true, now + 1000), Some((1, None)), now).unwrap().holds(now + 1_000_000_000), "until stopped");
+        assert_eq!(expecting_with(said(false, 0), Some((1, Some(now / 1000 - 1))), now), said(false, 0), "past");
+    }
+
     /// A shared folder's device files, from its listing's entries: the
     /// `.jsonl` files alone, never a hidden one nor a folder so named.
     #[test]
@@ -4340,7 +4378,7 @@ mod tests {
         assert!(history(std::slice::from_ref(&rang), &keys, &l)[0].ends_with("it rang. Your network could not verify the number."));
         rang.verified = String::new();
         rang.why = "expecting".into();
-        assert!(history(std::slice::from_ref(&rang), &keys, &l)[0].ends_with("it rang. You were expecting a call: numbers nobody knows rang."));
+        assert!(history(std::slice::from_ref(&rang), &keys, &l)[0].ends_with("it rang. You were expecting a call, or letting everything through: numbers nobody knows rang."));
         // Called lately and let ring by the screening: its reason alone.
         rang.called = true;
         rang.why = "screening".into();

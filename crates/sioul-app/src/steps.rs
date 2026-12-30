@@ -737,7 +737,13 @@ pub(crate) fn note(hours: &crate::hours::Hours) -> serde_json::Value {
         (true, false) => tr().text("steps-note-calls-screened", None),
     };
     // "Let everything through", said first while it lasts (docs/do-not-disturb.md).
-    let through = through_words(crate::everywhere::reachable(hours).filter(|r| r.all), &sioul_core::zone::now(), tr());
+    let mut through = through_words(crate::everywhere::reachable(hours).filter(|r| r.all), &sioul_core::zone::now(), tr());
+    if calls["through"] == true && through["on"] == true {
+        // Two stops side by side: each says what it stops.
+        let mut args = sioul_core::i18n::args();
+        args.set("name", tr().text("through-say", None));
+        through["stop"] = tr().text("now-stop-one", Some(&args)).into();
+    }
     let text = match through["line"].as_str().filter(|l| !l.is_empty()) {
         Some(line) if text.is_empty() => line.to_string(),
         Some(line) => format!("{line}\n{text}"),
@@ -754,7 +760,8 @@ pub(crate) fn note(hours: &crate::hours::Hours) -> serde_json::Value {
 /// words shown on the lock screen, where the buttons are too.
 pub(crate) fn through_words(reach: Option<sioul_core::everywhere::Reach>, now: &jiff::Zoned, tr: &sioul_core::i18n::Translator) -> serde_json::Value {
     let mut minutes = sioul_core::i18n::args();
-    minutes.set("minutes", sioul_core::everywhere::THROUGH_MINUTES);
+    minutes.set("name", tr.text("through-say", None));
+    minutes.set("end", tr.text("reach-len-15", None));
     let line = reach.as_ref().map(|r| match r.until.and_then(|u| jiff::Timestamp::from_second(u).ok()) {
         Some(until) => {
             let mut args = sioul_core::i18n::args();
@@ -766,7 +773,7 @@ pub(crate) fn through_words(reach: Option<sioul_core::everywhere::Reach>, now: &
     serde_json::json!({
         "on": reach.is_some(),
         "line": line.unwrap_or_default(),
-        "quarter": tr.text("through-quarter", Some(&minutes)),
+        "quarter": tr.text("now-say-one", Some(&minutes)),
         "open": tr.text("through-open", None),
         "stop": tr.text("through-stop-short", None),
         "minutes": sioul_core::everywhere::THROUGH_MINUTES,
@@ -1281,7 +1288,7 @@ mod tests {
             let off = through_words(None, &now, &tr);
             assert_eq!(off["on"], false);
             assert_eq!(off["line"], "");
-            assert_eq!(off["quarter"], tr.text("through-quarter", None));
+            assert_eq!(off["quarter"], if lang == "fr" { "Tout laisser passer, 15 min" } else { "Let everything through, 15 min" });
             assert_eq!(off["open"], tr.text("through-open", None));
             assert_eq!(off["minutes"], 15);
             assert_eq!(off["public"], "Sioul", "nothing of yours on the lock screen");

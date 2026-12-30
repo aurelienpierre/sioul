@@ -4,9 +4,9 @@
 // Sioul in the system tray, on a desktop (main.qml): a click shows the window
 // or hides it, Sioul going on behind it (reminders, medicines, mail at its
 // hours, the sharing); its menu shows or hides the window, closes the work
-// day or the whole day on its sheet in the window (docs/reviews.md), sets
-// Reachable for an hour, As usual or Do not disturb for an hour, lets
-// everything through for a quarter of an hour or until stopped, or quits. On macOS it is in the menu bar. On Windows the end of work's notice
+// day or the whole day on its sheet in the window (docs/reviews.md), says or
+// ends Do not disturb (an hour) and Let everything through (a quarter of an
+// hour), or quits. On macOS it is in the menu bar. On Windows the end of work's notice
 // and the night's come as its messages, and a click on one opens what it
 // offers (main.qml's `onTrayNotice`). Without
 // a tray (`available` false: GNOME without its extension, a bare window
@@ -24,6 +24,16 @@ Platform.SystemTrayIcon {
 
     required property var window
     required property var sioul
+
+    // What reaches you now (everywhere.rs's `moment`), and whether everything is on hold.
+    readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
+    readonly property bool held: !!(tray.window.moment && tray.window.moment.now) && tray.window.moment.now.kind === "hold"
+
+    // A line of the card « Maintenant »: its name and its end, or the word that ends it.
+    function say(held, name, end): string {
+        const said = tray.sioul.text(name)
+        return held ? tray.sioul.textWith("now-stop-one", "name", said) : tray.sioul.textArgs("now-say-one", JSON.stringify({ name: said, end: tray.sioul.text(end) }))
+    }
 
     visible: true
     // Sioul's own icon (app.qrc), as on its windows.
@@ -43,67 +53,31 @@ Platform.SystemTrayIcon {
             onTriggered: tray.window.toggleShown()
         }
         Platform.MenuSeparator {}
-        // The three states (part 5 of "What reaches you"), the one now ticked:
-        // Reachable for an hour (never during a pause), As usual, Do not disturb for an hour.
-        Platform.MenuItem {
-            objectName: "trayReachable"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
-
-            visible: dnd.paused !== true
-            checkable: true
-            checked: dnd.on !== true && dnd.state === "reachable" && !dnd.through
-            text: tray.sioul.text("reach-for-60")
-            onTriggered: tray.sioul.reachChoose("reachable", "60")
-        }
-        Platform.MenuItem {
-            objectName: "trayUsual"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
-
-            checkable: true
-            checked: dnd.on !== true && dnd.state !== "reachable"
-            text: tray.sioul.text("reach-usual")
-            onTriggered: {
-                if (dnd.on === true)
-                    tray.sioul.dndToggle(false, 0)
-                else if (dnd.state === "reachable")
-                    tray.sioul.reachChoose("usual", "")
-            }
-        }
+        // The two lines of the card « Maintenant » that close or open the door, with the same
+        // ends; the one that holds is ended here, by its name. « C'est trop » holds everything:
+        // neither is offered then.
         Platform.MenuItem {
             objectName: "trayDnd"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
+            readonly property bool held: tray.dnd.on === true && !tray.dnd.through
 
-            checkable: true
-            checked: dnd.on === true
-            text: tray.sioul.text("reach-menu-dnd")
-            onTriggered: tray.sioul.dndToggle(true, 60)
-        }
-        Platform.MenuSeparator {}
-        // "Let everything through" (docs/do-not-disturb.md): a quarter of an hour, or until
-        // you stop it, on every device; while on, Stop.
-        Platform.MenuItem {
-            objectName: "trayThroughQuarter"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
-
-            visible: !dnd.through
-            text: tray.sioul.text("through-quarter")
-            onTriggered: tray.sioul.letEverythingThrough(true, 15)
+            visible: !tray.held
+            text: tray.say(held, "dnd-switch", "reach-len-60")
+            onTriggered: held ? tray.sioul.dndToggle(false, 0) : tray.sioul.dndToggle(true, 60)
         }
         Platform.MenuItem {
-            objectName: "trayThroughOpen"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
+            objectName: "trayThrough"
+            // « Joignable », which an older Sioul on another device may still say, is ended here too.
+            readonly property bool reachable: tray.dnd.on !== true && tray.dnd.state === "reachable" && !tray.dnd.through
+            readonly property bool held: !!tray.dnd.through || reachable
 
-            visible: !dnd.through
-            text: tray.sioul.text("through-open")
-            onTriggered: tray.sioul.letEverythingThrough(true, 0)
-        }
-        Platform.MenuItem {
-            objectName: "trayThroughStop"
-            readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
-
-            visible: !!dnd.through
-            text: tray.sioul.text("through-stop")
-            onTriggered: tray.sioul.letEverythingThrough(false, 0)
+            visible: !tray.held
+            text: tray.say(held, "through-say", "reach-len-15")
+            onTriggered: {
+                if (reachable)
+                    tray.sioul.reachChoose("usual", "")
+                else
+                    tray.sioul.letEverythingThrough(!held, held ? 0 : 15)
+            }
         }
         Platform.MenuSeparator {}
         // At any hour, as the places' two buttons: each on its sheet, the window brought back.

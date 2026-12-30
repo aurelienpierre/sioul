@@ -333,6 +333,8 @@ fn make_with(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now:
     let (from, until) = span(now);
     let people = People::load(&People::default_path());
     let line = config.devices.get(&here_id()).and_then(|said| said.calls.as_ref());
+    // While everything is let through, numbers nobody knows ring as when a call is expected.
+    let open = crate::everywhere::reachable(hours).filter(|r| r.all).map(|r| (r.since, r.until));
     rules::build(
         &rules::Inputs {
             made: now.timestamp().as_millisecond(),
@@ -341,7 +343,7 @@ fn make_with(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now:
             clock: &clock,
             layers: &layers(hours),
             people: &people,
-            expecting: rules::through_of(switch),
+            expecting: rules::expecting_with(rules::through_of(switch), open, now.timestamp().as_millisecond()),
             screening: Screening::of(config),
             numbers: numbers(),
             from: &from,

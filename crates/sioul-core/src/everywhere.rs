@@ -158,7 +158,8 @@ pub const VIA_SYSTEM: &str = "system";
 /// What turns do-not-disturb on (`[dnd]` in the configuration, shared with the settings).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct DndSettings {
-    /// The switch in the status line.
+    /// The switch the status line had until 15 December 2026: shown nowhere since, kept as
+    /// written for an older Sioul on another device.
     #[serde(default = "yes")]
     pub button: bool,
     /// While busy (`busy`): an event marked busy, a busy task's timer.
