@@ -7661,6 +7661,12 @@ fn an_agent_drafts_renders_and_checks_letters() {
     assert!(std::fs::read_to_string(store.join(&source)).unwrap().contains("Nouveau texte"));
     let refused = call(&mut server, "update_letter_draft", json!({ "letter": address, "signature_picture": true }));
     assert_eq!(refused["isError"], true, "{refused}");
+    // Put by the person, it goes with an agent's next change.
+    let signed = std::fs::read_to_string(store.join(&source)).unwrap().replacen("letter: 1\n", "letter: 1\nsignature_picture: true\n", 1);
+    std::fs::write(store.join(&source), signed).unwrap();
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": address, "body": "Autre texte." }));
+    assert!(changed["isError"] != true && text(&changed).contains("taken off"), "{changed}");
+    assert!(!std::fs::read_to_string(store.join(&source)).unwrap().contains("signature_picture"));
     // Rendered on demand, with the blocks' places.
     let rendered = call(&mut server, "render_letter", json!({ "letter": address, "placed": true }));
     assert_ne!(rendered["isError"], true, "{rendered}");

@@ -48,6 +48,7 @@ fn build(laid: &Laid, fonts: &Fonts, plan: &Plan, archival: bool) -> Result<Vec<
     let settings = SerializeSettings { configuration, compress_content_streams: true, enable_tagging: false, ..SerializeSettings::default() };
     let mut document = Document::new_with(settings);
     let size = Size::from_wh(laid.paper.0, laid.paper.1).ok_or("paper")?;
+    let signature = laid.signature.as_ref().and_then(|png| Image::from_png(Data::from(png.clone()), false).ok());
     for marks in &laid.pages {
         let mut page = document.start_page_with(PageSettings::new(size));
         let mut surface = page.surface();
@@ -70,6 +71,13 @@ fn build(laid: &Laid, fonts: &Fonts, plan: &Plan, archival: bool) -> Result<Vec<
                         surface.set_fill(None);
                         surface.set_stroke(Some(Stroke { paint: black().into(), width: *width, ..Stroke::default() }));
                         surface.draw_path(&path);
+                    }
+                }
+                Mark::Signature { x, y, width, height } => {
+                    if let (Some(image), Some(drawn)) = (&signature, Size::from_wh(*width, *height)) {
+                        surface.push_transform(&Transform::from_translate(*x, *y));
+                        surface.draw_image(image.clone(), drawn);
+                        surface.pop();
                     }
                 }
             }

@@ -41,7 +41,7 @@ pub(crate) fn fields_of(h: &Header) -> Value {
         "from_name": h.from.name, "from_address": h.from.address, "from_person": h.from.person, "from_place": h.from.place,
         "to_name": to.name, "to_attention": to.attention, "to_address": to.address, "to_contact": to.contact, "to_person": to.person,
         "place": h.place, "date": h.date, "our_ref": h.our_ref, "your_ref": h.your_ref, "subject": h.subject,
-        "opening": h.opening, "closing": h.closing, "signature": h.signature,
+        "opening": h.opening, "closing": h.closing, "signature": h.signature, "signature_picture": h.signature_picture,
         "registered": h.registered.is_some(), "enclosures": h.enclosures.join("\n"), "cc": h.cc.join("\n"), "ps": h.ps,
         "font_size": h.font_size.unwrap_or(0.0), "paper": h.paper,
         "attachments": h.attachments.iter().map(|a| json!({ "file": a.file, "from": a.from, "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>(),
@@ -88,6 +88,9 @@ pub(crate) fn header_with(mut h: Header, fields: &Value) -> Header {
     }
     if let Some(on) = fields.get("registered").and_then(Value::as_bool) {
         h.registered = if on { Some(h.registered.clone().unwrap_or_default()) } else { None };
+    }
+    if let Some(on) = fields.get("signature_picture").and_then(Value::as_bool) {
+        h.signature_picture = on;
     }
     if let Some(size) = fields.get("font_size").and_then(Value::as_f64) {
         h.font_size = (size >= 8.0).then_some((size as f32).min(12.0));

@@ -62,7 +62,6 @@ Through `sioul mcp` ([mcp.md](mcp.md#pdf-forms)):
 - **`profile`** says whether each person has a signature and its size, and gives its picture with `with_signature`; **`update_profile`** takes `signature` (a PNG in base64, or a data URL; made transparent and cropped as the window makes it; "" takes it out).
 
 ## Not built
-- Letters do not place the signature yet: the core's `fill` with a `SignAt::Place` puts it on any PDF, the letters editor (`letter/`) is where it would be wired.
 - A mail's attachment is filled once saved (as a paper, into the notes folder, or anywhere for the window's New ▸ A paper letter ▸ A PDF form to fill…); agents reach notes, papers and letters only.
 - Letters outside WinAnsi in Sioul's own drawing of a field (readers that redraw fields show them).
 - A photo's orientation (EXIF) is not followed when a signature is taken from it.

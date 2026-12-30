@@ -254,8 +254,8 @@ msgstr "sous ses champs, chacun seulement quand il contient quelque chose : sa
 
 #. item
 #: docs/guide/contacts.md:83
-msgid "beside the heading of their postal addresses, a pin: **Directions**, which opens the way there as an event's place does ([Agenda](agenda.md#status-map-directions)), in your maps app on a phone that has one for `geo:` links, else on OpenStreetMap's page, or Apple's on a Mac, with the point the map placed it at when it has one; then **Copy on one line** and **Copy as a block of lines**;"
-msgstr "à côté du titre de ses adresses postales, une épingle : **Itinéraire**, qui ouvre le chemin comme le fait le lieu d’un événement ([Agenda](agenda.md#status-map-directions)), dans votre application de cartes sur un téléphone qui en a une pour les liens `geo:`, sinon sur la page d’OpenStreetMap, ou celle d’Apple sur un Mac, avec le point où la carte l’a placée quand elle l’a ; puis **Copier sur une ligne** et **Copier en bloc de lignes** ;"
+msgid "beside the heading of their postal addresses, a pin: **Directions**, which opens the way there as an event's place does ([Agenda](agenda.md#status-map-directions)), in your maps app on a phone that has one for `geo:` links, else on OpenStreetMap's page, or Apple's on a Mac, with the point the map placed it at when it has one; then **Copy on one line** and **Copy as a block of lines**; then **Write a letter**, which opens the letters' editor with their name and this address ([Writing a letter](papers.md#writing-a-letter));"
+msgstr "à côté du titre de ses adresses postales, une épingle : **Itinéraire**, qui ouvre le chemin comme le fait le lieu d’un événement ([Agenda](agenda.md#status-map-directions)), dans votre application de cartes sur un téléphone qui en a une pour les liens `geo:`, sinon sur la page d’OpenStreetMap, ou celle d’Apple sur un Mac, avec le point où la carte l’a placée quand elle l’a ; puis **Copier sur une ligne** et **Copier en bloc de lignes** ; puis **Écrire une lettre**, qui ouvre l’éditeur de lettres avec son nom et cette adresse ([Écrire une lettre](papers.md#writing-a-letter)) ;"
 
 #. item
 #: docs/guide/contacts.md:84

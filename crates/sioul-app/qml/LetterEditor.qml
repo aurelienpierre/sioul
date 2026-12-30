@@ -129,6 +129,8 @@ SafeDialog {
         delete fields.id
         delete fields.date
         delete fields.attachments
+        // Each letter is signed on its own.
+        delete fields.signature_picture
         editor.saved(editor.letterId)
         editor.newLetter(fields, "", editor.body)
         if (attachments && editor.save())
@@ -712,6 +714,13 @@ SafeDialog {
                             key: "signature"
                             label: editor.sioul.text("letter-editor-signature")
                             several: true
+                        }
+                        CheckBox {
+                            objectName: "letterSignaturePicture"
+                            enabled: !editor.frozen
+                            text: editor.sioul.text("letter-editor-signature-picture")
+                            checked: editor.fields.signature_picture === true
+                            onToggled: editor.setField("signature_picture", checked)
                         }
                         CheckBox {
                             objectName: "letterRegistered"

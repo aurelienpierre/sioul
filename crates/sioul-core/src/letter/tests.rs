@@ -544,3 +544,49 @@ fn a_place_in_fields_is_set_by_the_format() {
     let sent = written_out(&h, &context(&InFields), date(2026, 12, 14), "post", "");
     assert_eq!(sent.from.address, "Example Studio\n742 Evergreen Terrace\nSPRINGFIELD IL 62704");
 }
+
+/// Sample with a signature kept, 300 × 60 pixels.
+struct Signed;
+
+impl Profile for Signed {
+    fn sender(&self, person: &str, place: &str) -> Option<ProfileSender> {
+        Invented.sender(person, place)
+    }
+
+    fn signature(&self, person: &str) -> Option<crate::signature::Signature> {
+        let mut ink = crate::signature::Rgba::blank(300, 60);
+        for x in 0..300 {
+            for y in [0, 30, 59] {
+                ink.pixels[(y * 300 + x) * 4..][..4].copy_from_slice(&[10, 20, 90, 255]);
+            }
+        }
+        (person == "me").then(|| crate::signature::Signature::from_rgba(ink).unwrap())
+    }
+}
+
+/// The signature's picture takes the pen's place above the printed name, at
+/// most 60 × 20 mm with its proportions, only on a letter that asks for it;
+/// asked for and not kept, it is said and the pen's place stays.
+#[test]
+fn the_signatures_picture_stands_above_the_name_when_asked() {
+    let fonts = Fonts::load().unwrap();
+    let (mut h, body) = header::parse(EXAMPLE).unwrap().unwrap();
+    let place = |laid: &layout::Laid| laid.pages.iter().flatten().find_map(|m| if let layout::Mark::Signature { x, y, width, height } = m { Some((*x, *y, *width, *height)) } else { None });
+    let plain = layout::lay_out(&h, &body, &context(&Signed), &fonts);
+    assert!(place(&plain).is_none() && plain.signature.is_none());
+    h.signature_picture = true;
+    let laid = layout::lay_out(&h, &body, &context(&Signed), &fonts);
+    let (_, y, width, height) = place(&laid).unwrap();
+    let mm = 72.0 / 25.4;
+    let kept = Signed.signature("me").unwrap();
+    assert!(width <= 60.01 * mm && height <= 20.01 * mm, "{width} × {height}");
+    assert!((width / height - kept.width as f32 / kept.height as f32).abs() < 0.01, "{width} × {height}");
+    let name = laid.pages[0].iter().rev().find_map(|m| if let layout::Mark::Text { baseline, text, .. } = m { (text == "Camille" || text.starts_with("Camille Ex")).then_some(*baseline) } else { None }).unwrap();
+    assert!(name > y + height, "the name under the picture");
+    let source = header::write(&h, &body);
+    let with = render(&source, &context(&Signed)).unwrap();
+    assert!(with.pdf.windows(6).any(|w| w == b"/Image") && with.pdf.windows(9).any(|w| w == b"/OutputIn"), "drawn, and still archival");
+    assert_eq!(with.pdf, render(&source, &context(&Signed)).unwrap().pdf);
+    let none = render(&source, &context(&Invented)).unwrap();
+    assert!(none.remarks.contains(&Remark::NoSignature) && !with.remarks.contains(&Remark::NoSignature));
+}

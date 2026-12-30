@@ -543,6 +543,8 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
         h.to = to;
     }
     header_fields(args, &mut h)?;
+    // Signed by the person for the words it had: an agent's change takes the picture off.
+    let unsigned = std::mem::take(&mut h.signature_picture);
     if args.has("body") {
         body = args.body("body")?;
     }
@@ -568,6 +570,9 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     say_in_window(s.say("agent-letter-redrafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} changed and rendered again: <{uri}>, {} page{}.", crate::one_line(&to), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
+    if unsigned {
+        text.push_str(" The signature's picture was taken off, since the letter changed: the person puts it back.");
+    }
     text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));

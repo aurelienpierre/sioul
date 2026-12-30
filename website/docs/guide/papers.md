@@ -135,7 +135,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
 2. **From**: your name and address as they print.
-3. **Letter**: the subject, the place and the date (today's when left empty), your reference and theirs, the greeting and the closing (the usual ones are offered), the name under the signature, enclosures, copies, a postscript, and the registered-mail mention.
+3. **Letter**: the subject, the place and the date (today's when left empty), your reference and theirs, the greeting and the closing (the usual ones are offered), the name under the signature, enclosures, copies, a postscript, and the registered-mail mention. **Print the signature's picture** draws your signature above your name, at most 6 cm wide and 2 cm high: the one kept on your page in Contacts, which you draw or take from a scan. It is off on every new letter; without it, the room for the pen stays. It is a picture, not an electronic signature in the legal sense.
 4. **Page**: the country format (France or the United States), the envelope (DL, C5, US #10, or none), and the size of the text, 8 to 12 points.
 
 Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
@@ -166,7 +166,7 @@ Each attachment then shows its name and a line saying what it is ("PDF, pages 3,
 
 ### Not there yet {#not-there-yet}
 
-Not built: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
+Not built: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
 ## PDF forms {#pdf-forms}
 

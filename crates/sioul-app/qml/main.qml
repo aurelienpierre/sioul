@@ -1329,6 +1329,17 @@ SioulWindow {
         })
     }
 
+    // A new letter in the letters' editor, its recipient given (`to_name`, `to_address`,
+    // `to_contact`): "Write a letter" on a contact's address.
+    function writeLetterTo(fields) {
+        cardHost.leave()
+        window.page = 15
+        Qt.callLater(() => {
+            if (window.lettersPage)
+                window.lettersPage.writeLetter("", fields)
+        })
+    }
+
     // A contract's page, or a budget's (a dated card's "Its page").
     function openPage(kind, key) {
         cardHost.leave()

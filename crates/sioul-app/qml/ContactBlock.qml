@@ -503,8 +503,8 @@ ColumnLayout {
         addressMenu.popup(anchor, 0, anchor ? anchor.height : 0)
     }
     // Three lines a postal address: its way there (named by its first line when there are
-    // several), then its two copies.
-    readonly property var addressLinesMenu: block.addressValues.reduce((out, address) => out.concat(["way", "line", "block"].map(act => ({ act: act, address: address }))), [])
+    // several), its two copies, then a letter to write to it (the letters' editor, docs/letters.md).
+    readonly property var addressLinesMenu: block.addressValues.reduce((out, address) => out.concat(["way", "line", "block", "letter"].map(act => ({ act: act, address: address }))), [])
 
     SioulMenu {
         id: addressMenu
@@ -518,10 +518,12 @@ ColumnLayout {
                 required property var modelData
 
                 objectName: "contactAddress-" + modelData.act
-                text: modelData.act === "way" ? block.theme.plain(block.sioul.text("map-directions") + (block.addressValues.length > 1 ? "  ·  " + block.addressLines(modelData.address)[0] : "")) : block.sioul.text(modelData.act === "line" ? "copy-one-line" : "copy-block")
+                text: modelData.act === "way" ? block.theme.plain(block.sioul.text("map-directions") + (block.addressValues.length > 1 ? "  ·  " + block.addressLines(modelData.address)[0] : "")) : block.sioul.text(({ line: "copy-one-line", block: "copy-block", letter: "contact-write-letter" })[modelData.act])
                 onTriggered: {
                     if (modelData.act === "way")
                         block.directions(modelData.address)
+                    else if (modelData.act === "letter")
+                        block.window.writeLetterTo({ to_name: block.name, to_address: block.addressLines(modelData.address).join("\n"), to_contact: block.uri })
                     else
                         block.copy(block.addressLines(modelData.address).join(modelData.act === "line" ? ", " : "\n"))
                 }

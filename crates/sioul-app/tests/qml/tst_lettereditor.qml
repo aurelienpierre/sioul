@@ -326,6 +326,21 @@ Item {
             compare(editor.problem, "")
         }
 
+        // The signature's picture: off until asked for, written into the source, never on a letter written again from this one.
+        function test_the_signatures_picture_is_asked_for_letter_by_letter() {
+            editor.newLetter({}, "")
+            tryVerify(() => editor.opened)
+            editor.setField("subject", "Relevé")
+            const picture = findChild(editor.contentItem, "letterSignaturePicture")
+            verify(picture !== null && !picture.checked)
+            picture.checked = true
+            picture.toggled()
+            compare(editor.fields.signature_picture, true)
+            editor.copyLetter()
+            compare(editor.fields.subject, "Relevé")
+            verify(!editor.fields.signature_picture)
+        }
+
         // Marked as sent: the day, the way and the number given; then read-only, and back to draft on demand.
         function test_marked_as_sent_it_stays_as_it_left() {
             editor.openLetter("l1")

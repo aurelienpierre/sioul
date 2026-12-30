@@ -84,6 +84,12 @@ pub struct ProfileSender {
 pub trait Profile {
     /// The sender block of `person` ("me", or a person's id) at `place` ("home", "work", a label of theirs).
     fn sender(&self, person: &str, place: &str) -> Option<ProfileSender>;
+
+    /// The signature `person` keeps as a picture, which a letter with
+    /// `signature_picture: true` draws above the printed name.
+    fn signature(&self, _person: &str) -> Option<crate::signature::Signature> {
+        None
+    }
 }
 
 /// No profile: the sender is what the letter writes.
@@ -127,6 +133,8 @@ pub enum Remark {
     NoRecipient,
     /// Nothing is known of the sender: no profile and nothing written.
     NoSender,
+    /// The letter asks for the signature's picture, and the sender keeps none.
+    NoSignature,
     /// More address lines than the format allows.
     TooManyLines { lines: usize, most: usize },
     /// An address line longer than the format allows.
@@ -171,6 +179,7 @@ impl Remark {
         match self {
             Remark::NoRecipient => "no-recipient",
             Remark::NoSender => "no-sender",
+            Remark::NoSignature => "no-signature",
             Remark::TooManyLines { .. } => "too-many-lines",
             Remark::LongLine { .. } => "long-line",
             Remark::TooWide { .. } => "too-wide",
@@ -199,6 +208,7 @@ impl Remark {
         let id = match self {
             Remark::NoRecipient => "letter-remark-no-recipient",
             Remark::NoSender => "letter-remark-no-sender",
+            Remark::NoSignature => "letter-remark-no-signature",
             Remark::TooManyLines { lines, most } => {
                 args.set("lines", *lines as i64);
                 args.set("most", *most as i64);

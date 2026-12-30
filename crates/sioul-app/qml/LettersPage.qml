@@ -137,11 +137,12 @@ Item {
         section.linkScans()
     }
 
-    // The letters' editor, made at its first use: a letter of the list (`id`), or a new one ("") in the folder shown.
-    function writeLetter(id) {
+    // The letters' editor, made at its first use: a letter of the list (`id`), or a new one ("") in the
+    // folder shown, with the fields given (its recipient, from a contact's card) or none.
+    function writeLetter(id, fields) {
         editorLoader.active = true
         if (id === "")
-            editorLoader.made.newLetter({}, page.stateShown === "draft" ? page.folderShown : "")
+            editorLoader.made.newLetter(fields || {}, page.stateShown === "draft" ? page.folderShown : "")
         else
             editorLoader.made.openLetter(id)
     }

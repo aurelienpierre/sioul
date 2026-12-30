@@ -344,6 +344,8 @@ Item {
 
         function openThing(item) {}
         function writeTo(address) {}
+        property var letterTo: null
+        function writeLetterTo(fields) { letterTo = fields }
         function openPersonSheet(key, which) {}
         property var draftsOpened: []
         function openInvoiceDraft(draft) { shell.draftsOpened = shell.draftsOpened.concat([draft]) }
@@ -848,6 +850,9 @@ Item {
                 }
                 tryVerify(() => menu.opened, 2000, "its menu")
                 compare([menu.itemAt(0).text, menu.itemAt(1).text, menu.itemAt(2).text], ["map-directions", "copy-one-line", "copy-block"])
+                compare(menu.itemAt(3).text, "contact-write-letter")
+                menu.itemAt(3).triggered()
+                compare(block.window.letterTo, { to_name: root.jeanne.name, to_address: "1 rue de l'Exemple\n99999 Exempleville", to_contact: "sioul:contact/" + root.jeanne.uid })
                 menu.itemAt(0).triggered()
                 // A computer opens the page, never a geo: link; a phone, the app for geo: links.
                 const way = (point, os) => block.way.uris(point, root.jeanne.addresses[0].value, os)[os === "android" ? "geo" : "page"]

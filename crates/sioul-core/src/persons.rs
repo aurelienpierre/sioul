@@ -1949,6 +1949,10 @@ impl crate::letter::Profile for Persons {
     fn sender(&self, person: &str, place: &str) -> Option<crate::letter::ProfileSender> {
         self.named_in_letter(person)?.letter_sender(place)
     }
+
+    fn signature(&self, person: &str) -> Option<crate::signature::Signature> {
+        self.named_in_letter(person)?.signature()
+    }
 }
 
 /// The country phone numbers written without one are read in: the one said

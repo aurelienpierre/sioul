@@ -115,6 +115,8 @@ impl Placed {
 pub enum Mark {
     Text { x: f32, baseline: f32, size: f32, face: Face, text: String },
     Rule { x1: f32, y1: f32, x2: f32, y2: f32, width: f32 },
+    /// The signature's picture (`Laid::signature`), from its top left corner.
+    Signature { x: f32, y: f32, width: f32, height: f32 },
 }
 
 /// A letter laid out.
@@ -136,7 +138,13 @@ pub struct Laid {
     pub language: String,
     pub author: String,
     pub date: jiff::civil::Date,
+    /// The signature's picture, a PNG, when the letter shows it.
+    pub signature: Option<Vec<u8>>,
 }
+
+/// The most the signature's picture takes: 60 mm wide, 20 mm high.
+const SIGNATURE_WIDEST: f32 = 60.0;
+const SIGNATURE_TALLEST: f32 = 20.0;
 
 /// One line of the flow after the head, with what keeps it with the one before.
 struct Row {
@@ -611,8 +619,19 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let signed = if page_shape { String::new() } else if h.signature.trim().is_empty() { sender_name.clone() } else { h.signature.clone() };
     let sign_x = format.signature_x;
     let sign_width = paper_w - m_right - sign_x;
+    // The sender's picture in the pen's place, when the letter asks for it: its proportions kept.
+    let picture = if h.signature_picture && !page_shape { context.profile.signature(if h.from.person.is_empty() { "me" } else { &h.from.person }) } else { None };
+    if h.signature_picture && !page_shape && picture.is_none() {
+        remarks.push(Remark::NoSignature);
+    }
+    let picture_size = picture.as_ref().map(|p| {
+        let (w, h) = (p.width.max(1) as f32, p.height.max(1) as f32);
+        let scale = (SIGNATURE_WIDEST.min(sign_width) / w).min(SIGNATURE_TALLEST / h);
+        (pt(w * scale), pt(h * scale))
+    });
+    let pen_row = rows.len();
     if !page_shape {
-        rows.push(Row { part: Part::Signature, x: sign_x, size, line: Line::default(), height: format.signature_lines as f32 * leading, gap: if rows.is_empty() { 0.0 } else { leading * 0.5 }, keep_with_previous: true });
+        rows.push(Row { part: Part::Signature, x: sign_x, size, line: Line::default(), height: picture_size.map_or(format.signature_lines as f32 * leading, |(_, h)| h), gap: if rows.is_empty() { 0.0 } else { leading * 0.5 }, keep_with_previous: true });
     }
     for text in signed.lines().filter(|l| !l.trim().is_empty()) {
         let runs = printable_runs(fonts, vec![Run::new(text.trim().to_string(), Face::REGULAR)], &mut missing);
@@ -667,11 +686,15 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let pages_count = page + 1;
     let mut pages: Vec<Vec<Mark>> = vec![Vec::new(); pages_count];
     pages[0] = page_one;
-    for (row, (page, top)) in rows.iter().zip(&at) {
+    for (n, (row, (page, top))) in rows.iter().zip(&at).enumerate() {
+        let drawn = picture_size.filter(|_| n == pen_row);
+        if let Some((width, height)) = drawn {
+            pages[*page].push(Mark::Signature { x: pt(row.x), y: *top, width, height });
+        }
         for (dx, run) in &row.line.runs {
             pages[*page].push(Mark::Text { x: pt(row.x) + dx, baseline: top + row.size * 0.95, size: row.size, face: run.face, text: run.text.clone() });
         }
-        let rect = Placed { part: row.part, page: *page, left: row.x + mm(row.line.runs.first().map_or(0.0, |(dx, _)| dx.min(0.0))), top: mm(*top), right: row.x + mm(row.line.width), bottom: mm(top + row.height) };
+        let rect = Placed { part: row.part, page: *page, left: row.x + mm(row.line.runs.first().map_or(0.0, |(dx, _)| dx.min(0.0))), top: mm(*top), right: row.x + mm(drawn.map_or(row.line.width, |(w, _)| w)), bottom: mm(top + row.height) };
         // One rectangle per block and page.
         let near = mm(row.size * LEADING) + mm(leading);
         match placed.iter().rposition(|p| p.part == row.part && p.page == *page && (p.bottom - rect.top).abs() < near) {
@@ -740,5 +763,6 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
         language,
         author: sender_name,
         date: day,
+        signature: picture.map(|p| p.png),
     }
 }
