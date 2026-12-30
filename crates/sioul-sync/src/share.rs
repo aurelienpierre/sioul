@@ -8637,8 +8637,7 @@ pub struct Outcome {
     /// none before sharing joined.
     pub wrote: Option<(u32, u64)>,
     /// Nothing it reads had changed since an exchange left everything
-    /// settled: nothing was read nor written (`quiet`), and the rest here is
-    /// what that exchange said.
+    /// settled: nothing was read nor written (`quiet`).
     pub quiet: bool,
     /// The notes and papers gone many at once here and held, as this exchange
     /// left them (`withheld`); none when it did not get that far (`share-busy`,
@@ -8815,12 +8814,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let reads = |store: &Store| reads_now(sharing, store);
     // What it reads, as it stands before anything is read (`Standing`): as
     // when the last exchange in this process left everything settled, there
-    // is nothing to do, and nothing is read (`quiet`). The folders of notes
-    // and papers, by how this process last listed them (`listed_still`).
+    // is nothing to do, and nothing is read (`quiet`). Not with notes and
+    // papers: the window's exchanges read them through.
     // Its time taken first: whatever was written before it is in the stamps.
-    let taken = clock_ms();
-    let standing = Standing::now(sharing, stores, &reads);
-    if let Some(outcome) = quiet(sharing, &standing, taken, now_ms) {
+    let standing = (!sharing.files).then(|| {
+        let taken = clock_ms();
+        (Standing::now(sharing, stores, &reads), taken)
+    });
+    if let Some(outcome) = standing.as_ref().and_then(|(standing, taken)| quiet(sharing, standing, *taken, now_ms)) {
         return Ok(outcome);
     }
     _stage = sioul_core::stages::enter("share: memory read");
@@ -10971,14 +10972,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Everything settled, nothing said: the next exchanges have nothing to do
     // while nothing they read changes, until the hour's tidying or this
     // device's notes are due again (`quiet`). Changes of others' that wait
-    // only for notes or papers (not read here) wait there as well. An
-    // exchange with notes and papers says the same at each: a name another
-    // file here has, one too large to travel, and what waits for the first;
-    // these stay so while nothing changes, and are said again (`Quiet::problems`).
-    let standing_so = |problem: &String| sharing.files && (problem.starts_with("share-name-clash:") || problem.starts_with("share-too-big:"));
-    let clashes: BTreeSet<&str> = outcome.problems.iter().filter_map(|p| p.strip_prefix("share-name-clash:")).collect();
-    let settled = outcome.problems.iter().all(standing_so)
-        && (!sharing.files || (outcome.written.is_empty() && outcome.waits.is_empty() && !left_for_whole && !hurried() && apart_settled(stores, &memory, &found)))
+    // only for notes or papers (not read here) wait there as well.
+    let settled = outcome.problems.is_empty()
         && memory.joined
         && !memory.switch
         && memory.part_switch.is_empty()
@@ -10991,7 +10986,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         && memory.sealed.missing.is_empty()
         && memory.waiting_for.is_empty()
         && !memory.owed
-        && memory.pending.keys().all(|key| clashes.contains(file_of(key)) || locate(stores, file_of(key)).is_some_and(|(store, _)| !reads(store)));
+        && memory.pending.keys().all(|key| locate(stores, file_of(key)).is_some_and(|(store, _)| !reads(store)));
     // Nothing new until a device that counts turns silent, at the latest:
     // for the rounds (`ROUNDS_SILENT_DAYS`, `readers`), then for the gates
     // (`SILENT_DAYS`, `present`, `Tables`), judged again then.
@@ -11003,8 +10998,6 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         (aged > 0).then(|| [aged + rounds_silent_days(entry.as_ref()) * DAY + 1, aged + SILENT_DAYS * DAY + 1].into_iter().find(|at| *at > now_ms).unwrap_or(aged + SILENT_DAYS * DAY + 1))
     });
     let until = (now_ms + HOUR).min(memory.tidied + HOUR).min(memory.cleaned + DAY).min(seen_due).min(silent_at.min().unwrap_or(i64::MAX));
-    // With notes and papers, no later than the next look for their sealed files (`look_after_sealed`).
-    let until = if sharing.files { until.min(memory.checked + 10 * MINUTE) } else { until };
     let (round, own_size) = (memory.round, memory.own_size);
     // Drafts' versions kept while their draft is known here.
     let drafts: BTreeSet<String> = memory.drafts.keys().filter(|key| !memory.entries.contains_key(*key) && !memory.pending.contains_key(*key)).cloned().collect();
@@ -11041,7 +11034,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Saved: what the memory holds now leaves the journal.
     _stage = sioul_core::stages::enter("share: where it stands written: journal settled");
     journal.settle(&memory);
-    if let Some(reread) = settled.then(|| Reread::of(sharing, &standing, stores, &memory, taken)).flatten() {
+    if let Some((standing, _)) = standing.filter(|(standing, taken)| settled && (standing.newest / 1_000_000) as i64 + settling_ms() < *taken) {
         // Contents taken out that wait for a device to read so: its notes watched,
         // so that the first exchange after it read them sweeps them (`stands`).
         let watched = memory
@@ -11054,22 +11047,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 (path, stamp)
             })
             .collect();
-        let quiet = Quiet {
-            standing,
-            reread,
-            at: now_ms,
-            taken,
-            until,
-            own: memory_stamps(sharing.memory),
-            round,
-            own_size,
-            wrote: outcome.wrote,
-            pending: outcome.pending,
-            problems: outcome.problems.clone(),
-            withheld: outcome.withheld.clone(),
-            client_files: (outcome.client_files_open, outcome.client_files_held, outcome.client_files_elsewhere),
-            watched,
-        };
+        let quiet = Quiet { standing, at: now_ms, until, own: memory_stamps(sharing.memory), round, own_size, wrote: outcome.wrote, pending: outcome.pending, watched };
         if let Ok(mut all) = QUIET.lock() {
             all.insert(sharing.memory.to_path_buf(), quiet);
         }
@@ -11108,12 +11086,6 @@ struct Standing {
     learns: (u32, bool, bool),
     stores: Vec<(String, PathBuf)>,
     files: BTreeMap<PathBuf, FileStamp>,
-    /// Whether it reads notes and papers (`Sharing::files`), and the folders
-    /// of files sealed apart it then reads: each there or not, and what in it
-    /// never travels (`Store::never`). Their files are not stamped, which may
-    /// be thousands: how they stand is asked of their folders (`listed_still`).
-    whole: bool,
-    apart: Vec<(PathBuf, bool, Vec<String>)>,
     folder: BTreeMap<PathBuf, Option<FileStamp>>,
     entries: BTreeMap<String, String>,
     overlay: Option<PathBuf>,
@@ -11121,20 +11093,18 @@ struct Standing {
     /// use (its notes then restated each quarter of an hour, `write_seen`).
     waits: (bool, bool),
     in_use: bool,
+    /// The latest time among the files stamped (nanoseconds).
+    newest: u64,
 }
 
 impl Standing {
     fn now(sharing: &Sharing, stores: &[Store], reads: &dyn Fn(&Store) -> bool) -> Standing {
-        let mut standing = Standing { sharing: (sharing.folder.to_path_buf(), sharing.computer.to_string(), hash(&B64.encode(sharing.key))), whole: sharing.files, ..Standing::default() };
+        let mut standing = Standing { sharing: (sharing.folder.to_path_buf(), sharing.computer.to_string(), hash(&B64.encode(sharing.key))), ..Standing::default() };
         // One pass over the stores (`files::Pass`): each sealed folder's list asked once, each
         // file stamped from its folder's listing (perf, 16 December 2026: three stats a file).
         let pass = crate::files::Pass::new();
         for store in stores.iter().filter(|s| reads(s)) {
             standing.stores.push((store.name.clone(), store.path.clone()));
-            if store.folder && matches!(store.shape, Shape::Files) {
-                standing.apart.push((store.path.clone(), store.path.present_dir(), store.never.clone()));
-                continue;
-            }
             stamp_below_in(&store.path, pass.metadata(&store.path), &mut standing.files, &pass);
         }
         let overlay = crate::remote::overlay(sharing.folder);
@@ -11162,125 +11132,9 @@ impl Standing {
         }
         standing.waits = (frugal(sharing.memory), importing(sharing.memory));
         standing.in_use = crate::devices::in_use(sharing.memory);
+        standing.newest = standing.files.values().chain(standing.folder.values().flatten()).map(|s| s.modified).max().unwrap_or(0);
         standing
     }
-
-    /// The files stamped otherwise than in `was`, everything else the same as
-    /// there; none when anything else moved, or a file came or went.
-    fn restamped<'a>(&'a self, was: &Standing) -> Option<Vec<&'a PathBuf>> {
-        // Each field named: one added later is compared too, or this does not build.
-        let Standing { sharing, learns, stores, files, whole, apart, folder, entries, overlay, waits, in_use } = self;
-        let same = *sharing == was.sharing
-            && *learns == was.learns
-            && *stores == was.stores
-            && *whole == was.whole
-            && *apart == was.apart
-            && *folder == was.folder
-            && *entries == was.entries
-            && *overlay == was.overlay
-            && *waits == was.waits
-            && *in_use == was.in_use
-            && files.len() == was.files.len()
-            && files.keys().eq(was.files.keys());
-        same.then(|| files.iter().zip(was.files.values()).filter(|((_, now), before)| *now != *before).map(|((path, _), _)| path).collect())
-    }
-}
-
-/// Whether every note and paper was read as it stands and long enough after
-/// it changed (`Stat::seen`): none unknown (being written, unreadable) but
-/// those too large to travel, none still settling.
-fn apart_settled(stores: &[Store], memory: &Memory, found: &Found) -> bool {
-    memory.sealed.changing.is_empty()
-        && stores.iter().filter(|s| s.folder && matches!(s.shape, Shape::Files)).all(|store| {
-            let within = |file: &&String| file.starts_with(store.name.as_str());
-            found.unknown.iter().filter(within).all(|file| found.too_big.contains(file))
-                && found.files.range(store.name.clone()..).take_while(|(file, _)| within(file)).all(|(_, s)| s.seen == 0 || (s.modified / 1_000_000) as i64 + settling_ms() < s.seen)
-        })
-}
-
-/// Whether a folder of notes or papers stands as this process last listed it
-/// (`Listed`), as the exchange's own look tells it (`Listing::list`): each of
-/// its folders of the time it had then, none told of a change since
-/// (`told_folders`), none sealed through, the whole listing not due again
-/// (`RELIST_MS`). Its files are not asked.
-fn listed_still(root: &Path, never: &[String], clock: i64) -> bool {
-    let Some((whole_at, dirs)) = LISTED.lock().ok().and_then(|all| all.get(root).map(|l| (l.whole_at, l.dirs.clone()))) else { return false };
-    if clock < whole_at || clock - whole_at >= relist_ms() {
-        return false;
-    }
-    let mut left = vec![(root.to_path_buf(), String::new())];
-    while let Some((dir, within)) = left.pop() {
-        if !within.is_empty() && never.iter().any(|never| within_never(&within, never)) {
-            continue;
-        }
-        let Some(seen) = dirs.get(&dir) else { return false };
-        let modified = crate::files::metadata(&dir).map_or(0, |m| modified_ns(&m));
-        let same = modified > 0 && seen.modified == modified && seen.listed - (modified / 1_000_000) as i64 > RACY_MS;
-        if !same || (dir != root && dir.join("seal.toml").present_file()) {
-            return false;
-        }
-        left.extend(seen.dirs.iter().map(|name| (dir.join(name), format!("{within}{name}/"))));
-    }
-    true
-}
-
-/// How many settings files written again are read for what they say, at most
-/// (`Reread`); past them the exchange runs.
-const REREAD_AT_MOST: usize = 8;
-
-/// The settings files (`Shape::Toml`) an exchange with notes and papers read,
-/// each with its store and what its entries were (`entries_digest`): one
-/// written again since with the same entries (a time kept for this device
-/// alone, the same words saved anew) changes nothing for the others. `fresh`:
-/// those changed a moment before they were stamped, which may have changed
-/// again at the same stamp (a coarse clock): read again whatever their stamp.
-#[derive(Debug, Clone, Default)]
-struct Reread {
-    files: BTreeMap<PathBuf, (Store, u64)>,
-    fresh: Vec<PathBuf>,
-}
-
-impl Reread {
-    /// What the exchange that ends now read; none when a file it cannot read
-    /// again so changed within `settling_ms` of its stamp.
-    fn of(sharing: &Sharing, standing: &Standing, stores: &[Store], memory: &Memory, taken: i64) -> Option<Reread> {
-        let settled = |s: &FileStamp| (s.modified / 1_000_000) as i64 + settling_ms() < taken;
-        if !standing.folder.values().flatten().all(settled) {
-            return None;
-        }
-        let fresh: Vec<PathBuf> = standing.files.iter().filter(|(_, stamp)| !settled(stamp)).map(|(path, _)| path.clone()).collect();
-        let mut files = BTreeMap::new();
-        if sharing.files {
-            for (file, stat) in memory.files.iter().filter(|(file, _)| !file.starts_with(FILES)) {
-                let Some((store, path)) = locate(stores, file).filter(|(store, _)| matches!(store.shape, Shape::Toml(_))) else { continue };
-                // The look's own, of the file as it was stamped: never one kept from before (a file unknown).
-                if standing.files.get(&path).is_some_and(|stamp| stamp.size == stat.size && stamp.modified == stat.modified) {
-                    files.insert(path, (store.clone(), entries_digest(&stat.entries)));
-                }
-            }
-        }
-        (fresh.len() <= REREAD_AT_MOST && fresh.iter().all(|path| files.contains_key(path))).then_some(Reread { files, fresh })
-    }
-
-    /// Whether the files of `restamped`, and the `fresh` ones, still say what they said.
-    fn says_the_same(&self, restamped: &[&PathBuf]) -> bool {
-        let read: BTreeSet<&PathBuf> = restamped.iter().copied().chain(&self.fresh).collect();
-        read.len() <= REREAD_AT_MOST
-            && read.into_iter().all(|path| {
-                self.files.get(path).is_some_and(|(store, was)| {
-                    let entries = sioul_core::filelock::read_whole_with(path).ok().and_then(|(bytes, _)| entries_of(store, &bytes));
-                    entries.is_some_and(|entries| entries_digest(&entries.into_iter().map(|(entry, value)| (entry, hash(&value))).collect::<Vec<_>>()) == *was)
-                })
-            })
-    }
-}
-
-/// A file's entries, each with its value's hash (`Stat::entries`), in one number, for this process alone.
-fn entries_digest(entries: &[(String, String)]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    entries.hash(&mut hasher);
-    hasher.finish()
 }
 
 /// Every file below `path` (or `path` itself, `meta` what it is), hidden
@@ -11312,21 +11166,13 @@ fn stamp_below_in(path: &Path, meta: std::io::Result<crate::files::Metadata>, ou
 #[derive(Clone)]
 struct Quiet {
     standing: Standing,
-    reread: Reread,
     at: i64,
-    /// When what it read was stamped (this computer's clock).
-    taken: i64,
     until: i64,
     own: MemoryStamps,
     round: u32,
     own_size: u64,
     wrote: Option<(u32, u64)>,
     pending: usize,
-    /// What it said and what stays so: names that clash, files too large; the
-    /// notes and papers held; where clients' files stand (`Outcome::client_files_open`, held, elsewhere).
-    problems: Vec<String>,
-    withheld: Option<Vec<Withheld>>,
-    client_files: (bool, bool, bool),
     /// The notes of the devices that contents taken out wait for (`Leaving::unread`),
     /// here and fetched beside, as they stood: one changed, and the next exchange sweeps.
     watched: Vec<(PathBuf, Option<FileStamp>)>,
@@ -11339,9 +11185,7 @@ static QUIET: std::sync::Mutex<BTreeMap<PathBuf, Quiet>> = std::sync::Mutex::new
 /// (`Quiet`), and since then nothing it reads changed (`Standing`, noted at
 /// `taken`, this computer's clock), neither its memory nor this device's own
 /// file in the folder (a sync app putting back an older copy changes its
-/// size), and nothing fell due. An exchange with notes and papers asks their
-/// folders too (`listed_still`), and reads a few settings files written again
-/// for what they say (`Reread`). Its outcome is that one's: nothing sent,
+/// size), and nothing fell due. Its outcome is that one's: nothing sent,
 /// nothing received, how far this device wrote, and its files looked at when
 /// their stamps were: as they were, so every answer captured here before is
 /// in its records (`Outcome::looked`). Else none, and the exchange runs.
@@ -11350,13 +11194,11 @@ fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Opt
     // left out only while it is still the one looked at (a newer exchange's kept).
     let quiet = QUIET.lock().ok()?.get(sharing.memory)?.clone();
     let own_size = crate::files::metadata(round_file(sharing.folder, sharing.computer, quiet.round)).map_or(0, |m| m.len());
-    let still = (quiet.at..quiet.until).contains(&now_ms)
-        && own_size == quiet.own_size
+    let still = quiet.standing == *standing
+        && (quiet.at..quiet.until).contains(&now_ms)
         && memory_stamps(sharing.memory) == quiet.own
-        && quiet.watched.iter().all(|(path, stamp)| stamp_at(path) == *stamp)
-        && (!sharing.files || (0..relist_ms()).contains(&(taken - quiet.taken)))
-        && standing.apart.iter().all(|(path, there, never)| !there || listed_still(path, never, taken))
-        && standing.restamped(&quiet.standing).is_some_and(|restamped| quiet.reread.says_the_same(&restamped));
+        && own_size == quiet.own_size
+        && quiet.watched.iter().all(|(path, stamp)| stamp_at(path) == *stamp);
     if !still {
         if let Ok(mut all) = QUIET.lock()
             && all.get(sharing.memory).is_some_and(|now| now.at == quiet.at && now.round == quiet.round && now.own == quiet.own)
@@ -11367,8 +11209,7 @@ fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Opt
     }
     #[cfg(test)]
     QUIETED.with(|n| n.set(n.get() + 1));
-    let (client_files_open, client_files_held, client_files_elsewhere) = quiet.client_files;
-    Some(Outcome { looked: taken, wrote: quiet.wrote, pending: quiet.pending, problems: quiet.problems, withheld: quiet.withheld, client_files_open, client_files_held, client_files_elsewhere, quiet: true, ..Outcome::default() })
+    Some(Outcome { looked: taken, wrote: quiet.wrote, pending: quiet.pending, quiet: true, ..Outcome::default() })
 }
 
 #[cfg(test)]
