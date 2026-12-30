@@ -36,7 +36,7 @@ Item {
     }
 
     // A catalog's simple messages: `key = value`, a value on the next indented lines
-    // joined; attributes and variants left as written (they only make words longer).
+    // joined; one that chooses among forms, its default form.
     function catalog(lang) {
         const file = new XMLHttpRequest()
         file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/" + lang + "/sioul.ftl"), false)
@@ -50,6 +50,9 @@ Item {
                 words[key] = said[2]
             } else if (key !== "" && /^\s+[^.\s*[]/.test(line) && words[key] === "") {
                 words[key] = line.trim()
+            } else if (key !== "" && /->$/.test(words[key]) && /^\s+\*\[[a-z0-9]+\] [^{]*$/.test(line)) {
+                // One that chooses among forms: its default form, as a form shows one.
+                words[key] = line.replace(/^\s+\*\[[a-z0-9]+\] /, "")
             } else if (!/^\s/.test(line)) {
                 key = ""
             }

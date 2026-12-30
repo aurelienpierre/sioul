@@ -760,12 +760,16 @@ SafeDialog {
             // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the
             // same. A meeting with others keeps it in your own file, never in the meeting.
             RowLayout {
+                Layout.fillWidth: true
                 spacing: 4
 
-                CheckBox {
+                // Its words wrap on a narrow phone rather than widen the form.
+                WrapCheckBox {
                     id: forYouMark
 
                     objectName: "eventForYouMark"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     text: dialog.sioul.text("event-for-you")
                     checked: dialog.forYou
                     onToggled: dialog.forYou = forYouMark.checked
@@ -1263,6 +1267,7 @@ SafeDialog {
                 }
                 RowLayout {
                     visible: repeat.currentIndex > 0
+                    Layout.fillWidth: true
                     spacing: 6
 
                     SpinBox {
@@ -1276,6 +1281,10 @@ SafeDialog {
                         editable: true
                     }
                     Label {
+                        // Cut rather than pushing the form past a narrow phone's edge.
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                         text: dialog.sioul.textArgs("event-repeat-unit", JSON.stringify({ unit: dialog.repeats[repeat.currentIndex], n: every.value }))
                         textFormat: Text.PlainText
                         color: dialog.theme.muted
