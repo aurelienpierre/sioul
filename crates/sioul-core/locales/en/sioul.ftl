@@ -5174,8 +5174,26 @@ sign-in-window-title = Sign in on { $host }
 sign-in-site = You sign in on: { $host }
 sign-in-loading = The next page is on its way. It shows here once it has come, with its site above it.
 sign-in-not-shown = This page could not be shown. Close this window and press Sign in… again.
-ui-refresh-all = Refresh everything: mail, agenda, tasks, contacts (F5)
+ui-refresh-all = Refresh everything: mail, agendas, tasks, contacts, files on your server, your devices, extensions (F5)
 ui-refreshing = Refreshing…
+refresh-done = Everything refreshed at { $time }.
+refresh-refused-again = { $n ->
+    [one] One item was refused again by its server: Accounts lists it, under « What did not reach its server ».
+   *[other] { $n } items were refused again by their server: Accounts lists them, under « What did not reach its server ».
+}
+refresh-subscriptions-kept = { $n ->
+    [one] One calendar by its address could not be read: its line in Agenda ⚙ says why.
+   *[other] { $n } calendars by their address could not be read: their lines in Agenda ⚙ say why.
+}
+refresh-signed-out = { $n ->
+    [one] Extension not signed in on this device, so not refreshed: { $names }.
+   *[other] Extensions not signed in on this device, so not refreshed: { $names }.
+}
+refresh-still = Still under way, and going on by itself: { $names }.
+refresh-part-files = files on your server
+refresh-part-subscriptions = calendars by their address
+refresh-part-sharing = sharing between your devices
+refresh-part-extensions = extensions
 # The column of the places, on the left of the window.
 ui-places = Places
 ui-places-names-show = Show the names

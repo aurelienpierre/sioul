@@ -4109,10 +4109,53 @@ impl Sending {
         self.rate > 0 && self.rate < SLOW
     }
 
+    /// Whether a send, or a file of one, waits after a failure.
+    fn waits(&self) -> bool {
+        self.tries > 0 || self.retry_at > 0 || self.held.values().any(|held| held.until > 0)
+    }
+
     /// When the next try is due, when a send waits (Unix seconds): the server
     /// unreachable, or a file held back; 0 when nothing waits.
     pub fn next_try(&self) -> i64 {
         self.held.values().map(|h| h.until).chain([self.retry_at]).filter(|at| *at > 0).min().unwrap_or(0)
+    }
+}
+
+/// The person asked ("Refresh everything", "Exchange now"): this device's files
+/// whose send failed and waits go at the next send, on both lanes. Only
+/// Sioul's own waits are let go: one the server asked for is the host's
+/// (`hostclock`), which every request still meets. It waits for a send under
+/// way, so it is asked right before the next one, never before an exchange.
+pub fn send_again_now(memory: &Path) {
+    for lane in [Lane::Main, Lane::Urgent] {
+        if !Sending::load_lane(memory, lane).waits() {
+            continue;
+        }
+        let done: Result<(), String> = sioul_core::filelock::with_lock(&lane.lock(memory), || {
+            let mut sending = Sending::load_lane(memory, lane);
+            (sending.tries, sending.retry_at) = (0, 0);
+            for held in sending.held.values_mut() {
+                held.until = 0;
+            }
+            sending.save(memory, lane)
+        });
+        if let Err(e) = done {
+            eprintln!("sioul: sharing: {e}");
+        }
+    }
+}
+
+/// The person asked (`send_again_now`): the others' sealed files that failed to
+/// come and wait may be asked again now, and their folder listed again.
+pub fn fetch_again_now(memory: &Path) {
+    let wanted = crate::blobs::Wanted::change(memory, |wanted| {
+        for want in wanted.blobs.values_mut().chain(wanted.media.values_mut()) {
+            (want.tries, want.again) = (0, 0);
+        }
+    });
+    let listed = if State::load(memory).blobs_again == 0 { Ok(()) } else { State::choose(memory, |state| (state.blobs_tries, state.blobs_again) = (0, 0)).map(|_| ()) };
+    for e in [wanted, listed].into_iter().filter_map(Result::err) {
+        eprintln!("sioul: sharing: {e}");
     }
 }
 
@@ -8575,6 +8618,28 @@ mod tests {
         assert!(w.pull(DUE + 1300).problem.is_none());
     }
 
+    /// The person asked: the sealed files that did not come and wait, and
+    /// their folder's listing, may be asked again now; what waits for nothing
+    /// is left as it is.
+    #[test]
+    fn asked_by_the_person_sealed_files_are_waited_for_no_longer() {
+        let w = World::new("fetch-again");
+        assert!(w.find(DUE).confirmed_for(&w.phone_folder));
+        let memory = &w.phone.memory;
+        crate::blobs::Wanted::change(memory, |wanted| {
+            wanted.blobs.insert("a.blob".into(), crate::blobs::Want { size: 9, tries: 4, again: DUE + 3600, ..Default::default() });
+            wanted.media.insert("b.blob".into(), crate::blobs::Want { size: 9, tries: 1, again: DUE + 60, ..Default::default() });
+        })
+        .unwrap();
+        State::choose(memory, |state| (state.blobs_tries, state.blobs_again) = (2, DUE + 3600)).unwrap();
+        fetch_again_now(memory);
+        let wanted = crate::blobs::Wanted::load(memory);
+        assert!(wanted.blobs.values().chain(wanted.media.values()).all(|want| (want.tries, want.again, want.size) == (0, 0, 9)), "{wanted:?}");
+        let state = State::load(memory);
+        assert_eq!((state.blobs_tries, state.blobs_again), (0, 0));
+        assert!(state.confirmed_for(&w.phone_folder), "the rest of it as it was");
+    }
+
     /// The server unreachable, or refusing: nothing tried again before the backoff.
     #[test]
     fn a_failed_send_waits_for_its_backoff() {
@@ -8589,6 +8654,11 @@ mod tests {
         w.fake.forget_seen();
         let early = send_with(&w.desk.memory, &desk_folder, &w.desk.id, &w.fake.login(), &BTreeMap::new(), DUE + 41 + backoff(1) - 1, false, TEST);
         assert!(early.problem.as_deref().is_some_and(|p| p.starts_with("waiting:")) && w.fake.seen().is_empty(), "{early:?} {:?}", w.fake.seen());
+        // Asked by the person: at once, and it counts as a first failure again.
+        send_again_now(&w.desk.memory);
+        let asked = send_with(&w.desk.memory, &desk_folder, &w.desk.id, &w.fake.login(), &BTreeMap::new(), DUE + 41, false, TEST);
+        assert!(asked.problem.as_deref().is_some_and(|p| p.starts_with("server:")) && !w.fake.seen().is_empty(), "{asked:?}");
+        assert_eq!(Sending::load(&w.desk.memory).retry_at, DUE + 41 + backoff(1));
         // Failing again: two minutes, then five.
         let again = send_with(&w.desk.memory, &desk_folder, &w.desk.id, &w.fake.login(), &BTreeMap::new(), DUE + 41 + backoff(1), false, TEST);
         assert!(again.problem.is_some());

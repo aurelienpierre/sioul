@@ -5200,8 +5200,26 @@ sign-in-window-title = Connexion sur { $host }
 sign-in-site = Vous vous connectez sur : { $host }
 sign-in-loading = La page suivante arrive. Elle s’affiche ici une fois arrivée, avec son site au-dessus.
 sign-in-not-shown = Cette page n’a pas pu s’afficher. Fermez cette fenêtre et appuyez à nouveau sur Se connecter…
-ui-refresh-all = Tout actualiser : courriels, agenda, tâches, contacts (F5)
+ui-refresh-all = Tout actualiser : courriels, agendas, tâches, contacts, fichiers sur votre serveur, vos appareils, extensions (F5)
 ui-refreshing = Actualisation…
+refresh-done = Tout est actualisé à { $time }.
+refresh-refused-again = { $n ->
+    [one] Un élément a encore été refusé par son serveur : Comptes le montre, dans « Ce qui n’a pas atteint son serveur ».
+   *[other] { $n } éléments ont encore été refusés par leur serveur : Comptes les montre, dans « Ce qui n’a pas atteint son serveur ».
+}
+refresh-subscriptions-kept = { $n ->
+    [one] Un calendrier par son adresse n’a pas pu être lu : sa ligne dans Agenda ⚙ dit pourquoi.
+   *[other] { $n } calendriers par leur adresse n’ont pas pu être lus : leurs lignes dans Agenda ⚙ disent pourquoi.
+}
+refresh-signed-out = { $n ->
+    [one] Extension non connectée sur cet appareil, donc non actualisée : { $names }.
+   *[other] Extensions non connectées sur cet appareil, donc non actualisées : { $names }.
+}
+refresh-still = Encore en cours, et la suite se fait seule : { $names }.
+refresh-part-files = fichiers sur votre serveur
+refresh-part-subscriptions = calendriers par leur adresse
+refresh-part-sharing = partage entre vos appareils
+refresh-part-extensions = extensions
 # La colonne des lieux, à gauche de la fenêtre.
 ui-places = Lieux
 ui-places-names-show = Afficher les noms

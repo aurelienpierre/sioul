@@ -6644,6 +6644,61 @@ mod tests {
         assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), refused::PATIENCE as usize + 1, "tried again now");
     }
 
+    /// "Refresh everything" sends every item that waits, even asked while its
+    /// account's sync lock is held, and none kept on this device only; a newer
+    /// Sioul sends each once more by itself, then lets it wait as usual.
+    #[test]
+    fn refreshing_or_a_newer_sioul_sends_what_waits() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let account = account("refused-all");
+        let (dav, home) = Dav::start(&["plan"]);
+        dav.holds("plan", &["VTODO"]);
+        Homes { calendars: Some(home), contacts: None }.save(&account.id).unwrap();
+        sync_with(&client(), &account).unwrap();
+        for name in ["one", "two", "kept"] {
+            let task = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:all-{name}\r\nDTSTAMP:20261030T174138Z\r\nSUMMARY:{name}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+            std::fs::write(folder("refused-all", "plan").join(format!("{name}.ics")), task).unwrap();
+        }
+        let puts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&puts);
+        dav.fault(move |r: &stand_in::Request| {
+            let ours = r.method == "PUT" && r.path.starts_with("/cal/plan/");
+            if ours {
+                counted.fetch_add(1, Relaxed);
+            }
+            ours.then_some(Fault::Status(500))
+        });
+        for _ in 0..refused::PATIENCE {
+            sync_with(&client(), &account).unwrap();
+        }
+        let key = |name: &str| format!("calendars/refused-all/plan/{name}.ics");
+        crate::unsent::keep_here(&key("kept"), true).unwrap();
+        let sent = || {
+            puts.store(0, Relaxed);
+            sync_with(&client(), &account).unwrap();
+            puts.load(Relaxed)
+        };
+        assert_eq!(sent(), 0, "they wait");
+        let held = crate::unsent::hold_sync(&account.id, Duration::from_secs(5)).unwrap();
+        assert!(crate::unsent::retry_all().unwrap() >= 2);
+        drop(held);
+        assert_eq!(sent(), 2, "both sent, not the one kept here");
+        for _ in 1..refused::PATIENCE {
+            sent();
+        }
+        assert_eq!(sent(), 0, "refused again, they wait again");
+        // Last tried by an older Sioul, or by one that named no version.
+        let by = |name: &str, version: &str| {
+            refused::change(&refused::Log::path(&state_dir()), |log| log.get_mut(&key(name)).unwrap().by = version.into()).unwrap();
+        };
+        by("one", "0.1.0");
+        by("kept", "0.1.0");
+        assert_eq!(sent(), 1, "the newer Sioul tries it");
+        assert_eq!(sent(), 0, "once");
+        by("two", "");
+        assert_eq!((sent(), sent()), (1, 0));
+    }
+
     /// F1: a calendar the server fails on, or whose connection drops, does
     /// not keep the others from syncing.
     #[test]

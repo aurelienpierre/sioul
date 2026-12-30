@@ -86,6 +86,20 @@ pub fn has_work(account: &Account, attachments: bool) -> bool {
     work_for(account, attachments).is_some()
 }
 
+/// The person asked ("Refresh everything"): `account`'s drafts that failed and
+/// wait are tried at its next round.
+pub(crate) fn try_again(account: &Account) {
+    let path = Mirror::default_path();
+    // Nothing waits: the drafts are not read, nor the file locked.
+    if Mirror::load(&path).drafts.values().all(|e| e.retry.is_none()) {
+        return;
+    }
+    let drafts = draftserver::drafts_here();
+    if let Err(e) = Mirror::update(&path, |m| m.try_again(&account.id, &drafts)) {
+        eprintln!("an account: the drafts on the server: {e}");
+    }
+}
+
 /// The account's drafts round's own lock, across processes (the window and
 /// a phone's background step, `sioul sync`): one round at a time, the others
 /// skip theirs, so that two never place versions over each other.
@@ -792,6 +806,11 @@ mod tests {
         wait_over(&first.id);
         let (done, said, _) = round_on(&folder, &account);
         assert_eq!((done.failed.len(), said.len()), (1, 0));
+        // Asked by the person ("Refresh everything"): tried at once, and the refusal said again.
+        assert!(!has_work(&account, true), "it waits");
+        try_again(&account);
+        let (done, said, _) = round_on(&folder, &account);
+        assert_eq!((done.failed.len(), said.len()), (1, 1));
         // Room again: placed, and another draft with it.
         folder.lock().unwrap().full = false;
         wait_over(&first.id);
