@@ -378,13 +378,14 @@ fn decide(here: &str, asked: &(Vec<Ask>, std::collections::BTreeSet<(String, Str
         return false;
     }
     let lines = phonemsgs::read_file(&calls::own_file(root, phonemsgs::LOG, here));
+    // The phone's switch per app, "Answer from your computers" (Settings ▸ Devices ▸ this phone's card ▸ On your
+    // computers), in its line of the settings; not known while they do not read: decided at the next step.
+    let Some((_, choices)) = crate::phonemsgs::applied(here) else { return false };
     // The replies its listener said were not sent: they never hold the same words back; those it said went.
     let (unsent, went) = (rules::unsent(private), rules::went_keys(private));
     let ledger_path = private.join(sioul_core::texts::LEDGER);
     let decided = sioul_core::filelock::with_lock(&ledger_path, || -> Result<(Vec<rules::Due>, Vec<Outcome>), String> {
         let mut ledger = rules::open_ledger(private, now)?;
-        // The phone's switch per app, "Answer from your computers" (Settings ▸ Devices ▸ this phone's card ▸ On your computers).
-        let choices = phonemsgs::Choices::load(&phonemsgs::Choices::default_path());
         let answers = |app: &str| choices.answers(app);
         let (mut lines_out, mut due, mut said) = (Vec::new(), Vec::new(), Vec::new());
         for ask in rules::in_turn(asks, here) {

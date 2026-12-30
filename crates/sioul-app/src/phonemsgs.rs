@@ -26,7 +26,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
-use crate::backend::{load_config, tr};
+use crate::backend::{config_path, config_read, load_config, tr};
 use jiff::Zoned;
 use serde_json::{Value, json};
 use sioul_core::appnotes::{Decision, Kind, Ledger, Posted};
@@ -62,15 +62,13 @@ pub(crate) fn note(json: &str, posted: &Posted, kind: &Kind, who: Option<Who>, c
     if !phone() {
         return false;
     }
-    let path = Choices::default_path();
-    let mut choices = Choices::load(&path);
     // The phone's SMS app noted, for the tab, when it changed.
-    if posted.sms_app && choices.sms_app != posted.package {
+    if posted.sms_app && Choices::load(&Choices::default_path()).sms_app != posted.package {
         note_sms_app(&posted.package);
-        choices.sms_app = posted.package.clone();
     }
-    let config = load_config();
     let here = sioul_sync::share::Here::load(&state_dir());
+    // Settings there but not read: what its app may send is not known, so nothing leaves.
+    let Some((config, choices)) = applied(&here.id) else { return false };
     if here.id.is_empty() || here.folder.is_none() || !here.shares(rules::PART, &config) {
         return false;
     }
@@ -149,6 +147,106 @@ pub(crate) fn withdraw_read(here: &str) {
     let said_read = |l: &Line| states.of(&sioul_core::notices::phone_id(&l.device, &l.id), sioul_core::notices::State::default()).mark == sioul_core::notices::Mark::Read;
     let names = rules::withdrawn(&own, here, &live, &read_upto, &said_read);
     if let Err(e) = (sioul_core::replies::Withdraw { at: now, names }).save(&sioul_core::replies::private_folder()) {
+        eprintln!("sioul: phone messages: {e}");
+    }
+}
+
+/// The settings, and what this phone (`id`) applies to its apps: its line of
+/// them (`Choices::of`), its older file's apps moved into it first, once.
+/// None while the settings, or the phone's own file, are there and do not
+/// read: what an app may send is then not known.
+pub(crate) fn applied(id: &str) -> Option<(Config, Choices)> {
+    let (path, settings) = (Choices::default_path(), config_path());
+    match rules::move_choices(&path, &settings, id) {
+        Ok(false) => {}
+        Ok(true) => eprintln!("sioul: phone messages: what each app sends is now in this phone's line of the settings"),
+        Err(e) => eprintln!("sioul: phone messages: {e}"),
+    }
+    // A file of choices that does not read may have held « Ask me here first ».
+    if !Choices::reads(&path) {
+        return None;
+    }
+    let config = match config_read() {
+        Some(config) => config,
+        None if crate::files::metadata(&settings).is_ok() => return None,
+        None => load_config(),
+    };
+    let choices = Choices::of(&path, &config, id);
+    Some((config, choices))
+}
+
+/// Each app this phone saw lately, or that something is said of, with its
+/// name, by its package; Sioul's own never.
+fn apps_seen(choices: &Choices) -> std::collections::BTreeMap<String, String> {
+    let ledger = Ledger::load(&Ledger::default_path());
+    let named = |label: &str, package: &str| if label.is_empty() { package.to_string() } else { label.to_string() };
+    let mut apps: std::collections::BTreeMap<String, String> = choices.app.iter().map(|(package, chosen)| (package.clone(), named(&chosen.label, package))).collect();
+    apps.extend(choices.no_answers.iter().filter(|package| !choices.app.contains_key(*package)).map(|package| (package.clone(), package.clone())));
+    apps.extend(ledger.apps.iter().map(|(package, seen)| (package.clone(), named(&seen.label, package))));
+    apps.remove(sioul_core::appnotes::OWN);
+    apps
+}
+
+/// What a phone's entry says of its apps' messages (`Entry::apps`, its SMS
+/// app, whether it asks here first): what it applies to each now, while it shares its messages (`parts`);
+/// nothing else, and nothing on a computer.
+pub(crate) fn said_in_entry(parts: &[String]) -> (std::collections::BTreeMap<String, sioul_sync::devices::AppApplied>, String, bool) {
+    if !phone() || !parts.iter().any(|part| part == rules::PART) {
+        return Default::default();
+    }
+    let Some((_, choices)) = applied(&here_id()) else { return Default::default() };
+    let apps = apps_seen(&choices).into_iter().map(|(package, name)| {
+        let said = sioul_sync::devices::AppApplied { name, send: choices.send(&package, false).id().to_string(), answers: choices.answers(&package) };
+        (package, said)
+    });
+    (apps.collect(), choices.sms_app.clone(), choices.ask_here)
+}
+
+/// What another device asks of this phone's apps, waiting for a yes here
+/// ("Ask me here first"), in words, one line an app.
+fn asked_said(choices: &Choices, asked: &rules::Asked, names: &std::collections::BTreeMap<String, String>) -> String {
+    let app = Some(&asked.name).filter(|name| !name.is_empty()).or_else(|| names.get(&asked.package)).unwrap_or(&asked.package).clone();
+    let sends = tr().text(&format!("phonemsgs-send-{}", asked.send.resolved(choices.is_sms(&asked.package)).id()), None);
+    let id = match (choices.answers(&asked.package), asked.answers) {
+        (true, false) => "phonemsgs-asked-no-answers",
+        (false, true) => "phonemsgs-asked-answers",
+        _ => "phonemsgs-asked",
+    };
+    crate::backend::say(id, &[("app", app), ("sends", sends)])
+}
+
+/// Where this phone keeps what it told of the changes waiting for a yes.
+const ASKED_TOLD: &str = "phone-messages-asked.json";
+
+/// On a phone, after each exchange: the changes another device asks for
+/// ("Ask me here first"), told in one notice to act on, once for the same
+/// ones; it opens the phone's card, where each is accepted or declined, and
+/// goes once none waits.
+pub(crate) fn tell_asked() {
+    use sioul_core::notice::{Class, Kind, Notice, address::PHONE_MESSAGES};
+    if !cfg!(target_os = "android") {
+        return;
+    }
+    let Some((config, choices)) = applied(&here_id()) else { return };
+    let asked = choices.asked(&config, &here_id());
+    let path = state_dir().join(ASKED_TOLD);
+    if asked.is_empty() {
+        if crate::files::metadata(&path).is_ok() {
+            crate::eventalarms::withdraw(PHONE_MESSAGES);
+            let _ = crate::files::remove_file(&path);
+        }
+        return;
+    }
+    let names = apps_seen(&choices);
+    let lines: Vec<String> = asked.iter().map(|asked| asked_said(&choices, asked, &names)).collect();
+    let Ok(told) = serde_json::to_string(&lines) else { return };
+    if crate::files::read_to_string(&path).is_ok_and(|kept| kept == told) {
+        return;
+    }
+    let notice = Notice::new(PHONE_MESSAGES, Kind::Own(sioul_core::attention::Kind::Dates), tr().text("phonemsgs-asked-title", None), lines.join("\n")).of_class(Class::Actionable);
+    if crate::eventalarms::code_note(&notice, false)
+        && let Err(e) = sioul_core::filelock::replace(&path, told.as_bytes())
+    {
         eprintln!("sioul: phone messages: {e}");
     }
 }
@@ -433,7 +531,6 @@ pub(crate) fn history(numbers: &[String]) -> Vec<String> {
 /// help, value, choices}): the part's switch here, then each app seen
 /// lately, the SMS app first, then by name.
 fn setup() -> Value {
-    let config = load_config();
     let here = sioul_sync::share::Here::load(&state_dir());
     // The phone's SMS app, as Android says it now (it may have changed since the listener last saw one).
     if cfg!(target_os = "android")
@@ -441,17 +538,10 @@ fn setup() -> Value {
     {
         note_sms_app(sms);
     }
-    let choices = Choices::load(&Choices::default_path());
-    let ledger = Ledger::load(&Ledger::default_path());
+    let (config, choices) = applied(&here.id).unwrap_or_else(|| (load_config(), Choices::load(&Choices::default_path())));
     let tr = tr();
     let text = |id: &str| tr.text(id, None);
-    let mut apps: Vec<(String, String)> = ledger.apps.iter().map(|(package, seen)| (package.clone(), seen.label.clone())).collect();
-    for (package, chosen) in &choices.app {
-        if !apps.iter().any(|(p, _)| p == package) {
-            apps.push((package.clone(), if chosen.label.is_empty() { package.clone() } else { chosen.label.clone() }));
-        }
-    }
-    apps.retain(|(package, _)| package != sioul_core::appnotes::OWN);
+    let mut apps: Vec<(String, String)> = apps_seen(&choices).into_iter().collect();
     apps.sort_by_cached_key(|(package, label)| (*package != choices.sms_app, sioul_core::text::fold(label).into_iter().collect::<String>()));
     let offered: Vec<Value> = [Send::Off, Send::Who, Send::Words].iter().map(|s| json!({ "value": s.id(), "label": text(&format!("phonemsgs-send-{}", s.id())) })).collect();
     // Each app's choice, and under each that sends, "Answer from your computers" (on unless switched off).
@@ -460,44 +550,45 @@ fn setup() -> Value {
         .flat_map(|(package, label)| {
             let help = if package == choices.sms_app { text("phonemsgs-setup-sms") } else { String::new() };
             let send = choices.send(&package, false);
-            let mut rows = vec![json!({ "key": format!("app.{package}"), "kind": "choice", "label": if label.is_empty() { package.clone() } else { label }, "help": help, "value": send.id(), "choices": offered })];
+            let mut rows = vec![json!({ "key": format!("app.{package}"), "kind": "choice", "label": label, "help": help, "value": send.id(), "choices": offered })];
             if send != Send::Off {
                 rows.push(json!({ "key": format!("answers.{package}"), "kind": "bool", "label": text("phonemsgs-setup-answers"), "help": text("phonemsgs-setup-answers-help"), "value": choices.answers(&package), "choices": [] }));
             }
             rows
         })
         .collect();
+    let names = apps_seen(&choices);
+    let asked: Vec<Value> = choices.asked(&config, &here.id).iter().map(|a| json!({ "package": a.package, "name": a.name, "send": a.send.id(), "answers": a.answers, "line": asked_said(&choices, a, &names) })).collect();
     json!({
         "android": cfg!(target_os = "android"),
         "sharing": here.folder.is_some(),
+        "ask": { "key": "ask", "kind": "bool", "label": text("phonemsgs-setup-ask"), "help": text("phonemsgs-setup-ask-help"), "value": choices.ask_here, "choices": [] },
+        "asked": asked,
         "part": { "key": "part", "kind": "bool", "label": text("phonemsgs-setup-part"), "help": text("share-part-phone-messages-carries"), "value": here.shares(rules::PART, &config), "choices": [] },
         "apps": apps,
     })
 }
 
-/// An app's choice written (`value`: "off", "who", "words"): what its usual
-/// says is kept as usual, so that the SMS app changed stays followed.
+/// An app's choice written into this phone's line of the settings (`value`:
+/// "off", "who", "words"): what its usual says is kept as usual, so that the
+/// SMS app changed stays followed.
 fn set(package: &str, value: &str) -> Result<(), String> {
     let Some(send) = Send::read(value) else { return Ok(()) };
-    let path = Choices::default_path();
-    sioul_core::filelock::with_lock(&path, || {
-        let mut choices = Choices::load(&path);
-        let sms = package == choices.sms_app;
-        let send = if Send::Usual.resolved(sms) == send { Send::Usual } else { send };
-        let label = Ledger::load(&Ledger::default_path()).apps.get(package).map(|a| a.label.clone()).or_else(|| choices.app.get(package).map(|a| a.label.clone())).unwrap_or_default();
-        choices.set(package, send, &label);
-        choices.save(&path)
-    })
+    let sms = Choices::load(&Choices::default_path()).is_sms(package);
+    say(package, Some(if Send::Usual.resolved(sms) == send { Send::Usual } else { send }), None)
 }
 
-/// "Answer from your computers" switched for an app, under the choices' lock.
+/// "Answer from your computers" switched for an app, in this phone's line.
 fn set_answers(package: &str, on: bool) -> Result<(), String> {
-    let path = Choices::default_path();
-    sioul_core::filelock::with_lock(&path, || {
-        let mut choices = Choices::load(&path);
-        choices.set_answers(package, on);
-        choices.save(&path)
-    })
+    say(package, None, Some(on))
+}
+
+/// What is said of an app here, once the older file's apps are in the line:
+/// written before, they would come over it.
+fn say(package: &str, send: Option<Send>, answers: Option<bool>) -> Result<(), String> {
+    let (id, settings) = (here_id(), config_path());
+    let label = Ledger::load(&Ledger::default_path()).apps.get(package).map(|app| app.label.clone()).unwrap_or_default();
+    rules::say_here(&Choices::default_path(), &settings, &id, package, send, answers, &label)
 }
 
 /// What the window asks (`Sioul::phone_messages`; the phone's tab through `Sioul::act_off`
@@ -541,10 +632,31 @@ pub(crate) fn call(hours: &crate::hours::Hours, verb: &str, json: &str) -> (Stri
                 Some(package) => set_answers(package, asked["value"] == true),
                 None => set(key.strip_prefix("app.").unwrap_or(&key), &text("value")),
             };
+            // It travels with the settings: your other devices are told now.
+            let told = done.is_ok();
             if let Err(e) = done {
                 eprintln!("sioul: phone messages: {e}");
             }
-            (setup().to_string(), false)
+            (setup().to_string(), told)
+        }
+        // "Ask me here first", said here alone; and what waits, accepted or declined as it was shown.
+        "ask" | "answer" => {
+            let (path, settings, here) = (Choices::default_path(), config_path(), here_id());
+            let done = if verb == "ask" {
+                rules::set_ask_here(&path, &settings, &here, asked["on"] == true)
+            } else {
+                let shown = &asked["asked"];
+                match Send::read(shown["send"].as_str().unwrap_or_default()) {
+                    Some(send) => rules::answer_asked(&path, &settings, &here, &rules::Asked { package: shown["package"].as_str().unwrap_or_default().to_string(), name: shown["name"].as_str().unwrap_or_default().to_string(), send, answers: shown["answers"] != false }, asked["yes"] == true),
+                    None => Ok(()),
+                }
+            };
+            let told = done.is_ok();
+            let mut tab = setup();
+            tab["said"] = json!(done.err().unwrap_or_default());
+            tell_asked();
+            // The others read what this phone applies now, and a no in its line.
+            (tab.to_string(), told)
         }
         "part" => {
             let on = asked["on"].as_bool().unwrap_or(false);

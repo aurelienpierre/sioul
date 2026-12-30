@@ -8,14 +8,15 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 fn main() {
-    // `sioul-app remind …`, as the AppImage's entry for the reminders' watcher starts it: the
+    // `sioul-app remind …`, as the AppImage's entry for the reminders' watcher starts it, and
+    // `sioul-app mcp`, as an AI agent connected to the AppImage does: the
     // `sioul` beside this program runs in its place (`sioul_app::remind_handover`).
     #[cfg(all(unix, not(target_os = "android")))]
     {
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
         if let Some((sioul, args)) = std::env::current_exe().ok().and_then(|exe| sioul_app::remind_handover(&exe, &args)) {
             let error = std::os::unix::process::CommandExt::exec(std::process::Command::new(&sioul).args(&args));
-            eprintln!("Sioul: the program that keeps the reminders did not start: {error}");
+            eprintln!("Sioul: its command line, beside this program, did not start: {error}");
             std::process::exit(127);
         }
     }

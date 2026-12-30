@@ -107,7 +107,7 @@ pub(crate) fn tell_kept(hours: &crate::hours::Hours) {
         let mut args = sioul_core::i18n::args();
         args.set("names", names.join(", "));
         args.set("place", place_name(&at, &here, &config, &books, tr));
-        let notice = sioul_core::notice::Notice::new("sioul:settings/dnd.people", sioul_core::notice::Kind::Minor, tr.text("stars-kept-title", None), tr.text("stars-kept", Some(&args)));
+        let notice = sioul_core::notice::Notice::new(sioul_core::notice::address::settings("attention.people"), sioul_core::notice::Kind::Minor, tr.text("stars-kept-title", None), tr.text("stars-kept", Some(&args)));
         if cfg!(target_os = "android") {
             if let Some(json) = crate::eventalarms::notice_json(&notice.key(), &notice, false, None, jiff::Timestamp::now().as_second()) {
                 crate::steps::java("notice", &json.to_string());

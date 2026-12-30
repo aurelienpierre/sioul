@@ -39,6 +39,9 @@ These changes are on `main` and come with the next version; whether each was tri
 - **From the terminal**, `sioul refresh` and `sioul extensions` ask Sioul's open window to refresh everything, or one extension.
 - **Invoices for care** exempt from VAT, in France, say their own article ([Your country's rules](time.md#your-countrys-rules)).
 - **The invoices of a long history**, brought by an extension, all get their PDF.
+- **On a phone, a notification about a setting** (do not disturb, the people who reach you, address books, languages) opens that setting. Tried with stand-ins only.
+- **What agents changed**: a dated list of the last 30 days in Settings ▸ AI agents, with Undo while it can be ([An AI agent](ai-agent.md)). Tried with stand-ins only.
+- **Connecting an AI agent**: Settings ▸ AI agents gives the command this computer needs, with Copy, and the AppImage serves agents without being unpacked. The window says once when an agent was refused a project you keep ([An AI agent](ai-agent.md#connecting)). Tried with stand-ins only.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
 - **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.
 - **The last connections** ([The connection log](privacy-security.md#the-connection-log)): built, tested with stand-ins only. Not tried yet with real servers nor on a phone.
@@ -47,6 +50,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, rows can be selected with Shift and the arrows, and Alt with an arrow moves a task, a step or a message; keys go to Settings, to the next place, tab or part of the window, and to the page's search ([First steps](first-steps.md)).
 - **The palette** (Ctrl+K): one field that finds what can be done, the places, the settings by their names and your own things ([First steps](first-steps.md#the-palette)).
 - **The keys can be changed**: [Settings ▸ Keys](settings.md#keys) gives the window's commands other keys, or none.
+- **What each app of your phone sends your computers** can be set by an AI agent from a computer, and the phone can ask for your yes first ([Notifications](notifications.md#messages-on-your-computers)). Tested with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

@@ -66,7 +66,7 @@ ColumnLayout {
     // `target` ("cell.unknown.work", "switch.twice": a call's Change) takes the keyboard's focus
     // there, and on the phone itself its call screening is unfolded too (Settings ▸ Calls).
     function reveal(part, target) {
-        const name = part === "calls" ? "foldCalls" : part === "restricted" ? "foldRestricted" : part === "allow" ? "foldAllow" : "fold-lists"
+        const name = part === "calls" ? "foldCalls" : part === "restricted" ? "foldRestricted" : part === "allow" ? "foldAllow" : part === "messages" ? "fold-messages" : "fold-lists"
         let found = null
         for (let i = 0; i < card.children.length; i++) {
             const fold = card.children[i] as Fold

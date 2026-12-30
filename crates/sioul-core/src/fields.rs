@@ -1249,6 +1249,7 @@ const DEVICE_FORM: &[FormRule] = &[
     ("number", ReadWrite, "", "A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); \"\" for the one Android gives again."),
     ("calls", ReadOnly, "What a phone lets ring: written key by key through the devices tool (set calls.…), the card's own door, which says what it rings more than the phone did.", ""),
     ("code_fetch", ReadOnly, "A phone's faster fetch for codes after an unlock, said for that phone: written through the devices tool (set code_fetch: on, off or usual), as the phone's card writes it.", ""),
+    ("messages", ReadWrite, "", "What each app of a phone sends to the person's computers, by its package or its name: {\"Signal\": {\"send\": \"words\", \"answers\": true}}. `send`: off, who (who and when), words, or usual (the words for the phone's SMS app, nothing for another); `answers`: whether the computers may reply. An app left out stays as it is. Needs the row of the phone's messages."),
 ];
 
 const DEVICE_FACTS: &[Fact] = &[
@@ -1261,6 +1262,7 @@ const DEVICE_FACTS: &[Fact] = &[
     ("number_android", ReadOnly, "String", "The number its entry says Android gives; \"\" none.", OF_THE_DEVICE, ""),
     ("calls_offered", ReadOnly, "bool", "Its card has a section Calls: a phone, or a device that screens calls.", OF_THE_DEVICE, ""),
     ("reads_calls_lines", ReadOnly, "bool", "Its Sioul reads a phone's own table of calls.", OF_THE_DEVICE, ""),
+    ("messages_applied", ReadOnly, "Option<Value>", "What a phone last said it applies: `part` (it shares its messages; off, nothing leaves it), `follows` (its Sioul reads `messages`), `sms_app`, and `apps` by package (name, send, answers): not yet as `messages` says, it has not read the change yet. Null for a device that is no phone.", OF_THE_DEVICE, ""),
     ("shares", ReadOnly, "BTreeMap<String,bool>", "What it shares with your other devices, part by part; null when it does not say.", "Chosen on each device alone: this computer's, one part at a time through the devices tool (set shares.<part>: on or off).", ""),
     ("dnd", ReadOnly, "Option<Device>", "Its do-not-disturb as it last wrote it (kind, name, pressed, on, until, why, silenced, line, at, via, mode…); null when it never wrote one.", "Written by that device alone, as its switch and its system say.", ""),
 ];
@@ -1920,7 +1922,7 @@ mod tests {
             personal: true,
         };
         check("site", serde_json::to_value(&site).unwrap());
-        let device = crate::device_said::Said { name: Some("Pocket".into()), area: Some("admin".into()), at: [("meals".to_string(), "leisure".to_string())].into(), changed: Some(1), number: Some("+33199001234".into()), calls: None, code_fetch: Some(true) };
+        let device = crate::device_said::Said { name: Some("Pocket".into()), area: Some("admin".into()), at: [("meals".to_string(), "leisure".to_string())].into(), changed: Some(1), number: Some("+33199001234".into()), calls: None, code_fetch: Some(true), messages: [("org.signal".to_string(), crate::device_said::AppMessages { send: Some(crate::phonemsgs::Send::Words), answers: Some(false), name: "Signal".into() })].into() };
         check("device", serde_json::to_value(&device).unwrap());
         assert_eq!(writable("text"), ["read", "archived", "mark"], "a text is the phone's: what Sioul keeps of it alone");
         assert_eq!(writable("call"), ["mark"]);
@@ -1929,7 +1931,7 @@ mod tests {
         assert_eq!(writable("note"), ["path", "front", "body"]);
         assert_eq!(writable("bookmark"), ["title", "folder", "categories", "note", "links"]);
         assert_eq!(writable("capture"), ["keep"], "the person's word on agents is never an agent's");
-        assert_eq!(writable("device"), ["name", "area", "at", "number"]);
+        assert_eq!(writable("device"), ["name", "area", "at", "number", "messages"]);
         for written in ["name", "url", "kind", "categories", "realtime", "muted", "background", "microphone", "camera", "screen", "clipboard", "discard", "announced_by", "area"] {
             assert!(writable("site").iter().any(|w| w == written), "site: {written}");
         }

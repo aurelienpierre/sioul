@@ -34,8 +34,12 @@
 //! `trim_others`), so that a phone gone for good leaves nothing behind for
 //! ever.
 //!
-//! What the phone sends, per app, is its own choice (`Choices`,
-//! `phone-messages.toml` in its configuration), never shared.
+//! What the phone sends, per app, is said in its line of the settings
+//! (`device_said::Said::messages`), on the phone or for it from any device;
+//! the phone alone reads it (`Choices::of`), under a switch no other device
+//! has, the sharing's part. Its own file, `phone-messages.toml`, holds its SMS
+//! app, and what was chosen there before 30 December 2026, moved into the
+//! line once (`move_choices`).
 //!
 //! Each line names the notification it came in by the phone's own name for
 //! it (`Line::notice`, `replies::notice`), and the phone says beside, in its
@@ -46,6 +50,7 @@
 use crate::appnotes::{self, Decision, Kind, Person, Posted, Sender, Why};
 use crate::attention::{self, Attention, Column, Event, Level, Row, Source};
 use crate::calls;
+use crate::device_said::AppMessages;
 use crate::i18n::Translator;
 use crate::phones::{self, Region};
 use crate::reach::{Channel, Who};
@@ -137,8 +142,11 @@ pub struct AppChoice {
     pub label: String,
 }
 
-/// The phone's choices (`$XDG_CONFIG_HOME/sioul/phone-messages.toml`): never
-/// shared, the phone decides what leaves it.
+/// The level of the choices' file once its apps are in the phone's line.
+pub const CHOICES_FORMAT: u32 = 2;
+
+/// The phone's own file (`$XDG_CONFIG_HOME/sioul/phone-messages.toml`), never
+/// shared; and, from `Choices::of`, what the phone applies now.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Choices {
     /// The phone's default SMS app, as the listener last saw it.
@@ -151,6 +159,128 @@ pub struct Choices {
     /// from your computers" switched off; on for every other app).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub no_answers: BTreeSet<String>,
+    /// `CHOICES_FORMAT` once written by a Sioul that keeps the apps in the phone's line; 0 before.
+    #[serde(default, skip_serializing_if = "is_level_zero")]
+    pub format: u32,
+    /// Its apps are in the phone's line (`move_choices`): `app` and
+    /// `no_answers` stay as they were, for an older Sioul put back, and are
+    /// read no more. An older Sioul that writes the file drops this word, and
+    /// what it wrote is moved again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moved: bool,
+    /// "Ask me here first", off at first, said on the phone alone: what the
+    /// line says otherwise than `accepted` waits for a yes here
+    /// (`Choices::asked`). Never in the line, so that no other device, and no
+    /// agent, turns it off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ask_here: bool,
+    /// While `ask_here` is on: what the phone applies, by package, the line
+    /// as it was accepted here. Empty while it is off.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub accepted: BTreeMap<String, AppMessages>,
+}
+
+/// A change said for one of the phone's apps on another device, waiting for
+/// a yes on the phone ("Ask me here first").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub package: String,
+    /// The app's name, as said beside the change; "" unsaid.
+    pub name: String,
+    pub send: Send,
+    pub answers: bool,
+}
+
+/// What a line says of an app, unsaid being the usual.
+fn words_said(said: Option<&AppMessages>) -> (Send, bool) {
+    said.map_or((Send::Usual, true), |said| (said.send.unwrap_or_default(), said.answers.unwrap_or(true)))
+}
+
+fn is_level_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// What the phone `id` applies, its file at `path`: the apps its file still
+/// holds go into its line of the settings at `config`, once, each unless the
+/// line says something of that app already; then the file says so (`moved`).
+/// A file that is missing, holds no app or does not read moves nothing and is
+/// left as it is; settings that cannot be written leave it for the next time
+/// (`Choices::of` reads the file until then). Whether anything was moved.
+pub fn move_choices(path: &Path, config: &Path, id: &str) -> Result<bool, String> {
+    let holds = |choices: &Choices| !choices.moved && !(choices.app.is_empty() && choices.no_answers.is_empty());
+    if !holds(&Choices::load(path)) || id.trim().is_empty() {
+        return Ok(false);
+    }
+    crate::filelock::with_lock(path, || {
+        let mut choices = Choices::load(path);
+        if !holds(&choices) {
+            return Ok(false);
+        }
+        // No settings yet: nothing said there.
+        let mut settings = if crate::files::metadata(config).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) { crate::config::Config::default() } else { crate::config::Config::load(config)? };
+        let said = settings.devices.remove(id).unwrap_or_default().messages;
+        let packages: BTreeSet<&String> = choices.app.keys().chain(&choices.no_answers).filter(|package| !said.contains_key(*package)).collect();
+        for package in packages {
+            let app = choices.app.get(package);
+            crate::device_said::set_messages(config, id, package, app.map(|app| app.send), Some(choices.answers(package)), app.map_or("", |app| app.label.as_str()))?;
+        }
+        (choices.format, choices.moved) = (CHOICES_FORMAT, true);
+        choices.save(path)?;
+        Ok(true)
+    })
+}
+
+/// "Ask me here first" said on the phone `id`: on, what its line says now is
+/// what was accepted; off, the line applies again, what waited with it.
+pub fn set_ask_here(path: &Path, config: &Path, id: &str, on: bool) -> Result<(), String> {
+    move_choices(path, config, id)?;
+    crate::filelock::with_lock(path, || {
+        let mut choices = Choices::load(path);
+        if choices.ask_here == on {
+            return Ok(());
+        }
+        choices.accepted = if on && crate::files::metadata(config).is_ok() { crate::config::Config::load(config)?.devices.remove(id).unwrap_or_default().messages } else { BTreeMap::new() };
+        choices.ask_here = on;
+        choices.save(path)
+    })
+}
+
+/// What an app sends, or whether it may be answered, said on the phone `id`
+/// itself: into its line, and accepted as it is made while it asks first.
+/// The word not said stays as the phone applies it, never as another device
+/// asked: one change made here accepts no other.
+pub fn say_here(path: &Path, config: &Path, id: &str, package: &str, send: Option<Send>, answers: Option<bool>, name: &str) -> Result<(), String> {
+    move_choices(path, config, id)?;
+    crate::filelock::with_lock(path, || {
+        let mut choices = Choices::load(path);
+        if !choices.ask_here {
+            return crate::device_said::set_messages(config, id, package, send, answers, name);
+        }
+        let applied = words_said(choices.accepted.get(package));
+        let (send, answers) = (send.unwrap_or(applied.0), answers.unwrap_or(applied.1));
+        crate::device_said::set_messages(config, id, package, Some(send), Some(answers), name)?;
+        choices.accept(package, send, answers, name);
+        choices.save(path)
+    })
+}
+
+/// What another device asked, as it was shown on the phone `id`, answered
+/// there: accepted, it is applied, whatever the line says since (that is
+/// asked again); declined, the line says again what the phone applies, so
+/// that every device reads it.
+pub fn answer_asked(path: &Path, config: &Path, id: &str, asked: &Asked, yes: bool) -> Result<(), String> {
+    crate::filelock::with_lock(path, || {
+        let mut choices = Choices::load(path);
+        if !choices.ask_here {
+            return Ok(());
+        }
+        if yes {
+            choices.accept(&asked.package, asked.send, asked.answers, &asked.name);
+            return choices.save(path);
+        }
+        let (send, answers) = words_said(choices.accepted.get(&asked.package));
+        crate::device_said::set_messages(config, id, &asked.package, Some(send), Some(answers), &asked.name)
+    })
 }
 
 impl Choices {
@@ -161,6 +291,68 @@ impl Choices {
     /// As kept; what does not read is no choice at all (each app as usual).
     pub fn load(path: &Path) -> Choices {
         crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// What the phone `id` applies: its file (`path`), and over it what its
+    /// line of the settings says, app by app; the file's own apps only until
+    /// they are in the line (`move_choices`). To read, never to be saved.
+    pub fn of(path: &Path, config: &crate::config::Config, id: &str) -> Choices {
+        let mut choices = Choices::load(path);
+        if choices.moved || choices.ask_here {
+            choices.app.clear();
+            choices.no_answers.clear();
+        }
+        // Asked here first: what was accepted, whatever the line says since.
+        let accepted = choices.ask_here.then(|| choices.accepted.clone());
+        for (package, said) in accepted.iter().flatten().chain(config.devices.get(id).filter(|_| accepted.is_none()).into_iter().flat_map(|line| &line.messages)) {
+            choices.set(package, said.send.unwrap_or_default(), &said.name);
+            choices.set_answers(package, said.answers.unwrap_or(true));
+        }
+        choices
+    }
+
+    /// Whether the file at `path` reads, or is not there yet. While it does
+    /// not, whether the phone asks first is not known.
+    pub fn reads(path: &Path) -> bool {
+        match crate::files::read_to_string(path) {
+            Ok(text) => toml::from_str::<Choices>(&text).is_ok(),
+            Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        }
+    }
+
+    /// What the line of the phone `id` says otherwise than was accepted
+    /// here, app by app: nothing while the phone does not ask first.
+    pub fn asked(&self, config: &crate::config::Config, id: &str) -> Vec<Asked> {
+        if !self.ask_here {
+            return Vec::new();
+        }
+        let none = BTreeMap::new();
+        let line = config.devices.get(id).map_or(&none, |line| &line.messages);
+        let packages: BTreeSet<&String> = line.keys().chain(self.accepted.keys()).collect();
+        packages
+            .into_iter()
+            .filter(|package| words_said(line.get(*package)) != words_said(self.accepted.get(*package)))
+            .map(|package| {
+                let (send, answers) = words_said(line.get(package));
+                let name = [line.get(package), self.accepted.get(package)].into_iter().flatten().map(|said| said.name.clone()).find(|name| !name.is_empty()).unwrap_or_default();
+                Asked { package: package.clone(), name, send, answers }
+            })
+            .collect()
+    }
+
+    /// An app's words accepted here; the usual takes it out.
+    fn accept(&mut self, package: &str, send: Send, answers: bool, name: &str) {
+        let said = AppMessages { send: (send != Send::Usual).then_some(send), answers: (!answers).then_some(false), name: name.to_string() };
+        if said.send.is_none() && said.answers.is_none() {
+            self.accepted.remove(package);
+        } else {
+            self.accepted.insert(package.to_string(), said);
+        }
+    }
+
+    /// Whether `package` is the phone's SMS app, as the listener last saw it.
+    pub fn is_sms(&self, package: &str) -> bool {
+        !self.sms_app.is_empty() && package == self.sms_app
     }
 
     /// Written whole beside, then put in place, yours alone.
@@ -181,7 +373,7 @@ impl Choices {
     /// What an app sends (`sms_app`: Android says it is the phone's SMS app).
     pub fn send(&self, package: &str, sms_app: bool) -> Send {
         let chosen = self.app.get(package).map_or(Send::Usual, |c| c.send);
-        chosen.resolved(sms_app || (!self.sms_app.is_empty() && package == self.sms_app))
+        chosen.resolved(sms_app || self.is_sms(package))
     }
 
     /// Whether your computers may answer an app's notifications (`replies`): on unless switched off.
@@ -1440,6 +1632,109 @@ mod tests {
         let path = dir.join(CHOICES_FILE);
         choices.save(&path).unwrap();
         assert_eq!(Choices::load(&path), choices);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Ask me here first": the phone applies what it accepted, a change said
+    /// elsewhere waits; accepted, it applies as it was shown; declined, the
+    /// line says again what the phone applies; made on the phone, it is
+    /// accepted as made and accepts no other; turned off, the line applies.
+    #[test]
+    fn what_another_device_asks_waits_for_a_yes_while_the_phone_asks_first() {
+        let dir = std::env::temp_dir().join(format!("sioul-phonemsgs-asks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, settings, id) = (dir.join(CHOICES_FILE), dir.join("config.toml"), "phone-1");
+        let config = || crate::config::Config::load(&settings).unwrap();
+        let elsewhere = |package: &str, send: Send, answers: Option<bool>| crate::device_said::set_messages(&settings, id, package, Some(send), answers, "").unwrap();
+        let applied = |package: &str| {
+            let choices = Choices::of(&path, &config(), id);
+            (choices.send(package, false), choices.answers(package))
+        };
+        let asked = || Choices::load(&path).asked(&config(), id);
+        std::fs::write(&settings, "language = \"en\"\n").unwrap();
+        crate::device_said::set_messages(&settings, id, "signal", Some(Send::Who), None, "Signal").unwrap();
+        assert!(asked().is_empty(), "off at first");
+        set_ask_here(&path, &settings, id, true).unwrap();
+        assert!(asked().is_empty() && applied("signal") == (Send::Who, true), "what applied is accepted");
+        assert!(!std::fs::read_to_string(&settings).unwrap().contains("ask"), "never in the settings");
+
+        elsewhere("signal", Send::Words, Some(false));
+        elsewhere("discord", Send::Words, None);
+        assert_eq!((applied("signal"), applied("discord")), ((Send::Who, true), (Send::Off, true)), "waiting");
+        assert_eq!(asked().iter().map(|a| (a.package.as_str(), a.name.as_str(), a.send, a.answers)).collect::<Vec<_>>(), [("discord", "", Send::Words, true), ("signal", "Signal", Send::Words, false)]);
+
+        // One word changed on the phone: the other asked for stays unaccepted, and the line follows the phone.
+        say_here(&path, &settings, id, "signal", None, Some(false), "Signal").unwrap();
+        assert_eq!((applied("signal"), config().devices[id].messages["signal"].send), ((Send::Who, false), Some(Send::Who)));
+
+        // Accepted as shown: what the line says since is asked again.
+        let shown = asked().remove(0);
+        elsewhere("discord", Send::Who, None);
+        answer_asked(&path, &settings, id, &shown, true).unwrap();
+        assert_eq!((applied("discord").0, asked()[0].send), (Send::Words, Send::Who));
+        // Declined: every device reads what the phone applies.
+        answer_asked(&path, &settings, id, &asked()[0], false).unwrap();
+        assert!(asked().is_empty());
+        assert_eq!((applied("discord").0, config().devices[id].messages["discord"].send), (Send::Words, Some(Send::Words)));
+        // Taken back to the usual elsewhere: asked too; declined, said again.
+        elsewhere("discord", Send::Usual, None);
+        assert_eq!(asked()[0].send, Send::Usual);
+        answer_asked(&path, &settings, id, &asked()[0], false).unwrap();
+        assert_eq!(config().devices[id].messages["discord"].send, Some(Send::Words));
+
+        // Turned off: the line applies, what waited with it.
+        elsewhere("signal", Send::Words, None);
+        set_ask_here(&path, &settings, id, false).unwrap();
+        assert_eq!((applied("signal"), asked().len(), Choices::load(&path).accepted.len()), ((Send::Words, false), 0, 0));
+        assert!(Choices::reads(&path) && Choices::reads(&dir.join("none")));
+        std::fs::write(&path, "ask_here = ").unwrap();
+        assert!(!Choices::reads(&path), "whether it asks is not known then");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The phone's apps chosen in its file go into its line once, and the
+    /// phone then follows the line; until they could be moved, the file still
+    /// holds; a file that does not read moves nothing and stays as it is.
+    #[test]
+    fn the_file_s_apps_go_into_the_phone_s_line_once() {
+        let dir = std::env::temp_dir().join(format!("sioul-phonemsgs-moved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, settings, id) = (dir.join(CHOICES_FILE), dir.join("config.toml"), "phone-1");
+        let config = || crate::config::Config::load(&settings).unwrap();
+        std::fs::write(&settings, "language = \"en\"\n").unwrap();
+        assert_eq!(move_choices(&path, &settings, id), Ok(false), "no file");
+        assert!(!path.exists());
+        let mut choices = Choices { sms_app: "sms".into(), ..Choices::default() };
+        choices.set("signal", Send::Words, "Signal");
+        choices.set("sms", Send::Off, "Message");
+        choices.set("discord", Send::Who, "Discord");
+        choices.set_answers("signal", false);
+        choices.set_answers("mail", false);
+        choices.save(&path).unwrap();
+        // The line says something of one of them already: its word stays.
+        crate::device_said::set_messages(&settings, id, "discord", Some(Send::Off), None, "Discord").unwrap();
+        let applied = |choices: &Choices| ["signal", "sms", "discord", "mail"].map(|app| (choices.send(app, false), choices.answers(app)));
+        let expected = [(Send::Words, false), (Send::Off, true), (Send::Off, true), (Send::Off, false)];
+        assert_eq!(applied(&Choices::of(&path, &config(), id)), expected, "before it is moved");
+        assert_eq!(move_choices(&path, &settings, id), Ok(true));
+        assert_eq!(applied(&Choices::of(&path, &config(), id)), expected, "and after");
+        assert_eq!(config().devices[id].messages["signal"].name, "Signal");
+        let kept = Choices::load(&path);
+        assert!(kept.moved && kept.format == CHOICES_FORMAT && kept.app.len() == 3, "an older Sioul finds what it had: {kept:?}");
+        // Once: the line changed since is never put back.
+        crate::device_said::set_messages(&settings, id, "signal", Some(Send::Usual), Some(true), "").unwrap();
+        crate::device_said::set_messages(&settings, id, "sms", Some(Send::Usual), None, "").unwrap();
+        assert_eq!(move_choices(&path, &settings, id), Ok(false));
+        assert_eq!(applied(&Choices::of(&path, &config(), id)), [(Send::Off, true), (Send::Words, true), (Send::Off, true), (Send::Off, false)], "as usual: the SMS app's words, nothing of the others");
+        // Settings that do not read: not moved, the file still holds.
+        choices.save(&path).unwrap();
+        std::fs::write(&settings, "language = \n").unwrap();
+        assert!(move_choices(&path, &settings, id).is_err() && !Choices::load(&path).moved);
+        std::fs::write(&path, "app = 3").unwrap();
+        assert_eq!(move_choices(&path, &settings, id), Ok(false));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "app = 3");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

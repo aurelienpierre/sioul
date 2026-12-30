@@ -15739,6 +15739,49 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// What an app of a phone sends, said on a computer for that phone,
+    /// travels with the settings, and the phone applies it; changed on the
+    /// phone, the computer reads it; two apps changed on two devices in one
+    /// exchange are both kept.
+    #[test]
+    fn what_a_phone_s_app_sends_said_on_a_computer_reaches_the_phone() {
+        use sioul_core::device_said::set_messages;
+        use sioul_core::phonemsgs::{Choices, Send};
+        let base = scratch("devices-messages");
+        let folder = base.join("Nextcloud").join("sioul-shared");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let settings = |computer: &Computer| computer.path("config/config.toml");
+        let choices = |computer: &Computer| Choices::of(&computer.path("config/no-file.toml"), &Config::load(&settings(computer)).unwrap(), &phone.id);
+        desk.write("config/config.toml", "language = \"en\"\n");
+        phone.write("config/config.toml", "language = \"en\"\n");
+        desk.exchange(&folder, &key, NOW);
+        phone.exchange(&folder, &key, NOW + MINUTE);
+        assert_eq!(choices(&phone).send("org.signal", false), Send::Off, "nothing until chosen");
+
+        set_messages(&settings(&desk), &phone.id, "org.signal", Some(Send::Words), None, "Signal").unwrap();
+        assert!(desk.exchange(&folder, &key, NOW + 2 * MINUTE).sent > 0);
+        phone.exchange(&folder, &key, NOW + 3 * MINUTE);
+        assert_eq!(choices(&phone).send("org.signal", false), Send::Words, "{}", phone.read("config/config.toml"));
+
+        set_messages(&settings(&phone), &phone.id, "org.signal", Some(Send::Off), Some(false), "Signal").unwrap();
+        set_messages(&settings(&desk), &phone.id, "com.discord", Some(Send::Who), None, "Discord").unwrap();
+        phone.exchange(&folder, &key, NOW + 4 * MINUTE);
+        desk.exchange(&folder, &key, NOW + 5 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 6 * MINUTE);
+        for computer in [&desk, &phone] {
+            let now = choices(computer);
+            assert_eq!((now.send("org.signal", false), now.answers("org.signal"), now.send("com.discord", false)), (Send::Off, false, Send::Who), "{}", computer.read("config/config.toml"));
+        }
+
+        set_messages(&settings(&desk), &phone.id, "com.discord", Some(Send::Usual), None, "").unwrap();
+        desk.exchange(&folder, &key, NOW + 7 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 8 * MINUTE);
+        // An empty table may stay in the phone's file, as for any table the sharing empties: it says nothing.
+        assert_eq!(Config::load(&settings(&phone)).unwrap().devices[&phone.id].messages.keys().collect::<Vec<_>>(), ["org.signal"], "as usual: taken out on both: {}", phone.read("config/config.toml"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// A phone's faster fetch for codes said for it on a computer (an
     /// agent's change, `device_said::set_code_fetch`) travels in the
     /// phone's line, as its name does, and there wins over the phone's own

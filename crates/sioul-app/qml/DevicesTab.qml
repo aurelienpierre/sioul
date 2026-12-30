@@ -197,7 +197,7 @@ ColumnLayout {
         const part = pieces[0]
         const phone = pieces.length > 1 && tab.calls[pieces[1]] !== undefined ? pieces[1] : ""
         const target = pieces.length > 2 ? pieces.slice(2).join("/") : ""
-        const id = part === "calls" ? (phone || tab.callsDoor) : part === "apps" ? tab.appsDoor : part === "here" || part === "allow" ? tab.hereDoor : ""
+        const id = part === "calls" ? (phone || tab.callsDoor) : part === "apps" ? tab.appsDoor : part === "here" || part === "allow" || part === "messages" ? tab.hereDoor : ""
         const device = id === "" ? null : tab.detailsOf(id)
         const card = device ? tab.cardOf(device, id) : null
         const found = !card ? null : part === "here" ? card : card.reveal(part, target)

@@ -27,7 +27,7 @@ The command line, `sioul`, is in each computer's package, beside the window (`si
 | Windows installer | `sioul.exe`, beside `sioul-app.exe`, in the folder Sioul was installed in: `%LOCALAPPDATA%\Programs\Sioul` when installed for you alone, as the installer does unless run as an administrator, else `C:\Program Files\Sioul`. It is not added to the `PATH`: give its full path. |
 | macOS disk image | `/Applications/Sioul.app/Contents/MacOS/sioul`, once Sioul is in Applications. |
 | Flatpak | `flatpak run --command=sioul com.aurelienpierre.Sioul`, followed by what you would type after `sioul`: it runs in the Flatpak's sandbox, with the window's settings and data. |
-| AppImage | inside the AppImage, which starts the window only: `./Sioul-<version>-x86_64.AppImage --appimage-extract` unpacks it into a folder `squashfs-root`, where `squashfs-root/usr/bin/sioul` is the command line. |
+| AppImage | inside the AppImage. An AI agent needs nothing unpacked: `./Sioul-<version>-x86_64.AppImage mcp` serves it, and [Settings ▸ AI agents](ai-agent.md#connecting) gives the whole command. For the other commands, `./Sioul-<version>-x86_64.AppImage --appimage-extract` unpacks it into a folder `squashfs-root`, where `squashfs-root/usr/bin/sioul` is the command line. |
 | Built from the sources | `sioul`, in `~/.local/bin` once installed as [Into your application menu](#into-your-application-menu) says. |
 | Android | none. |
 

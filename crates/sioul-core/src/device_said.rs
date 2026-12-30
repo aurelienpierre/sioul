@@ -36,6 +36,7 @@
 
 use crate::areas::{Area, Line, Time};
 use crate::config::Config;
+use crate::phonemsgs::Send;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -87,7 +88,32 @@ pub struct Said {
     /// it in the file, as any field of the line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_fetch: Option<bool>,
+    /// What each app of a phone sends to your computers, by its package
+    /// (`[device."<id>".messages."<package>"]`, docs/android.md, "Messages
+    /// on your computers"), said on the phone or for it from any device: an
+    /// agent on a computer, for one. An app not here sends as usual. Read by
+    /// that phone alone (`phonemsgs::Choices::of`), which keeps a switch of
+    /// its own over all of them, the sharing's part.
+    #[serde(default, deserialize_with = "messages", skip_serializing_if = "BTreeMap::is_empty")]
+    pub messages: BTreeMap<String, AppMessages>,
 }
+
+/// What you said of one app's messages, each field unsaid until you say it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppMessages {
+    /// What it sends: nothing, who and when, or the words; unsaid, as usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<Send>,
+    /// Whether your computers may answer its notifications; unsaid, they may.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answers: Option<bool>,
+    /// Its name as last seen, so that a device names it without the phone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+}
+
+/// The key of `Said::messages` in `[device."<id>"]`.
+pub const MESSAGES: &str = "messages";
 
 /// The key of `Said::changed` in `[device."<id>"]`.
 pub const CHANGED: &str = "changed";
@@ -102,6 +128,29 @@ fn cells<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<BTreeMap<S
 /// `[device."<id>".calls]`, leniently (`calls_line::read`): anything that does not read is no line.
 fn calls<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<crate::calls_line::Said>, D::Error> {
     Ok(toml::Value::deserialize(deserializer).ok().as_ref().and_then(crate::calls_line::read))
+}
+
+/// `[device."<id>".messages]`, leniently (`messages_of`).
+fn messages<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<BTreeMap<String, AppMessages>, D::Error> {
+    Ok(toml::Value::deserialize(deserializer).map(|value| messages_of(&value)).unwrap_or_default())
+}
+
+/// The same from a value already read: each app whose table says something
+/// this Sioul reads; a word it does not know, or a value of the wrong type,
+/// is unsaid, and stays in the file.
+fn messages_of(value: &toml::Value) -> BTreeMap<String, AppMessages> {
+    let Some(apps) = value.as_table() else { return BTreeMap::new() };
+    apps.iter()
+        .filter_map(|(package, app)| {
+            let app = app.as_table()?;
+            let said = AppMessages {
+                send: app.get("send").and_then(toml::Value::as_str).and_then(Send::read).filter(|send| *send != Send::Usual),
+                answers: app.get("answers").and_then(toml::Value::as_bool),
+                name: app.get("name").and_then(toml::Value::as_str).unwrap_or_default().to_string(),
+            };
+            (said.send.is_some() || said.answers.is_some()).then(|| (package.clone(), said))
+        })
+        .collect()
 }
 
 /// The same from a value already read: the keys of a table whose values are texts.
@@ -176,7 +225,7 @@ fn read(value: &toml::Value) -> BTreeMap<String, Said> {
     let changed = |line: &toml::Table| line.get(CHANGED).and_then(toml::Value::as_integer);
     devices
         .iter()
-        .filter_map(|(id, line)| line.as_table().map(|line| (id.clone(), Said { name: word(line, "name"), area: word(line, "area"), number: word(line, "number"), at: cells(line), changed: changed(line), calls: line.get(crate::calls_line::KEY).and_then(crate::calls_line::read), code_fetch: line.get(CODE_FETCH).and_then(toml::Value::as_bool) })))
+        .filter_map(|(id, line)| line.as_table().map(|line| (id.clone(), Said { name: word(line, "name"), area: word(line, "area"), number: word(line, "number"), at: cells(line), changed: changed(line), calls: line.get(crate::calls_line::KEY).and_then(crate::calls_line::read), code_fetch: line.get(CODE_FETCH).and_then(toml::Value::as_bool), messages: line.get(MESSAGES).map(messages_of).unwrap_or_default() })))
         .collect()
 }
 
@@ -195,6 +244,80 @@ pub fn code_fetch_of(config: &Config, id: &str) -> bool {
 /// switch again. Written in place, the line's other fields and comments kept.
 pub fn set_code_fetch(path: &Path, id: &str, on: Option<bool>) -> Result<(), String> {
     set_value(path, id, CODE_FETCH, on.map(toml_edit::Value::from))
+}
+
+/// What an app of the phone `id` sends to your computers, and whether they
+/// may answer it, written into its line in place, each `None` left as it is:
+/// `Send::Usual`, and answers on, are the usual, and take their word out;
+/// the app's table goes with its last word, `messages` with its last app, the
+/// line with its last field. `name`, the app's as last seen, is kept beside
+/// what is said of it; "" leaves the one there.
+pub fn set_messages(path: &Path, id: &str, package: &str, send: Option<Send>, answers: Option<bool>, name: &str) -> Result<(), String> {
+    let (id, package) = (id.trim(), package.trim());
+    if id.is_empty() || package.is_empty() || id.chars().chain(package.chars()).any(char::is_control) {
+        return Err("a device's id and an app's are needed".to_string());
+    }
+    let words: [(&str, Option<Option<toml_edit::Value>>); 2] = [("send", send.map(|send| (send != Send::Usual).then(|| send.id().into()))), ("answers", answers.map(|on| (!on).then(|| false.into())))];
+    crate::filelock::with_lock(path, || {
+        let mut doc = crate::config::read_document(path)?;
+        let there = doc.get("device").and_then(toml_edit::Item::as_table_like).and_then(|d| d.get(id)).and_then(toml_edit::Item::as_table_like).and_then(|l| l.get(MESSAGES)).and_then(toml_edit::Item::as_table_like).is_some_and(|m| m.get(package).is_some_and(toml_edit::Item::is_table_like));
+        if !there && words.iter().all(|(_, word)| !matches!(word, Some(Some(_)))) {
+            return Ok(());
+        }
+        // A line, or a table of it, that is not a table (nothing reads it: `lenient`) gives way to one, as in `set`.
+        let table = |implicit: bool| {
+            let mut table = toml_edit::Table::new();
+            table.set_implicit(implicit);
+            toml_edit::Item::Table(table)
+        };
+        if doc.get("device").is_none_or(|item| !item.is_table_like()) {
+            doc.insert("device", table(true));
+        }
+        let devices = doc.get_mut("device").and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{}: device is not a table", path.display()))?;
+        if devices.get(id).is_none_or(|line| !line.is_table_like()) {
+            devices.insert(id, table(true));
+        }
+        let line = devices.get_mut(id).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{id}: not a table"))?;
+        if line.get(MESSAGES).is_none_or(|m| !m.is_table_like()) {
+            line.insert(MESSAGES, table(true));
+        }
+        let apps = line.get_mut(MESSAGES).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{id}: messages is not a table"))?;
+        if apps.get(package).is_none_or(|app| !app.is_table_like()) {
+            apps.insert(package, table(false));
+        }
+        let app = apps.get_mut(package).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{package}: not a table"))?;
+        for (key, word) in words {
+            match word {
+                None => {}
+                Some(None) => {
+                    app.remove(key);
+                }
+                Some(Some(value)) => match app.get_mut(key) {
+                    Some(slot) => *slot = toml_edit::Item::Value(value),
+                    None => {
+                        app.insert(key, toml_edit::Item::Value(value));
+                    }
+                },
+            }
+        }
+        // Its name alone says nothing.
+        if app.iter().all(|(key, _)| key == "name") {
+            apps.remove(package);
+        } else if !name.trim().is_empty() && app.get("name").and_then(toml_edit::Item::as_str) != Some(name.trim()) {
+            app.insert("name", toml_edit::value(name.trim()));
+        }
+        if apps.is_empty() {
+            line.remove(MESSAGES);
+        }
+        if line.is_empty() {
+            devices.remove(id);
+        }
+        stamp(devices, id, false);
+        if devices.is_empty() {
+            doc.remove("device");
+        }
+        crate::config::write_document(path, &doc)
+    })
 }
 
 /// The longest name a device is given, in characters: a line of a card.
@@ -772,5 +895,41 @@ mod tests {
         std::fs::write(&path, "[dnd]\ncode_fetch = false\n\n[device.\"7b1c9e04-52a8-4c0d-8f0e-93c1b2a4d5e6\"]\ncode_fetch = \"yes\"\nname = \"Pocket\"\n").unwrap();
         assert_eq!((code_fetch_of(&read(), PHONE), name_of(&read(), PHONE)), (false, Some("Pocket")), "no switch: passed over, the rest read");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What an app of a phone sends, said in its line: read leniently,
+    /// written in place, the usual taking its word out, the tables going with
+    /// their last word; kept through an older Sioul's writers.
+    #[test]
+    fn what_an_app_sends_is_said_in_the_phone_s_line() {
+        let path = {
+            let dir = std::env::temp_dir().join(format!("sioul-device-said-messages-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            dir.join("config.toml")
+        };
+        std::fs::write(&path, format!("language = \"en\"\n\n# mine\n[device.\"{PHONE}\"]\nname = \"Pocket\"\n")).unwrap();
+        let said = || toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap()).unwrap().devices.get(PHONE).map(|s| s.messages.clone()).unwrap_or_default();
+        set_messages(&path, PHONE, "org.signal", Some(Send::Usual), Some(true), "Signal").unwrap();
+        assert!(said().is_empty() && !std::fs::read_to_string(&path).unwrap().contains("signal"), "the usual writes nothing");
+        set_messages(&path, PHONE, "org.signal", Some(Send::Words), None, "Signal").unwrap();
+        set_messages(&path, PHONE, "com.discord", None, Some(false), "").unwrap();
+        assert_eq!(said()["org.signal"], AppMessages { send: Some(Send::Words), answers: None, name: "Signal".into() });
+        assert_eq!(said()["com.discord"], AppMessages { send: None, answers: Some(false), name: String::new() });
+        older::set_name(&path, PHONE, "Phone").unwrap();
+        assert_eq!(said().len(), 2, "kept through an older writer");
+        set_messages(&path, PHONE, "org.signal", Some(Send::Usual), None, "Signal").unwrap();
+        set_messages(&path, PHONE, "com.discord", None, Some(true), "Discord").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("messages") && text.contains("# mine") && text.contains("name = \"Phone\"") && !text.contains(CHANGED), "{text}");
+        // By a hand edit, or a newer Sioul: passed over, the rest read, and kept in the file.
+        std::fs::write(&path, format!("[device.\"{PHONE}\".messages]\nodd = 3\n[device.\"{PHONE}\".messages.a]\nsend = \"pictures\"\nanswers = false\n[device.\"{PHONE}\".messages.b]\nsend = 4\n[device.\"{PHONE}\".messages.c]\nsend = \"who\"\nlater = 1\n")).unwrap();
+        assert_eq!(said().keys().cloned().collect::<Vec<_>>(), ["a", "c"]);
+        assert_eq!((said()["a"].send, said()["a"].answers, said()["c"].send), (None, Some(false), Some(Send::Who)));
+        set_messages(&path, PHONE, "c", Some(Send::Off), None, "").unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("later = 1"));
+        std::fs::write(&path, "[device.x]\nmessages = \"all\"\nname = \"Pocket\"\n").unwrap();
+        assert_eq!(toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap()).unwrap().devices["x"].name.as_deref(), Some("Pocket"));
+        set_messages(&path, "x", "c", Some(Send::Off), None, "").unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("send = \"off\""), "a line that is no table gives way");
     }
 }

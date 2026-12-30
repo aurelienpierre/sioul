@@ -130,6 +130,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
     let own_number = crate::calls::own_number();
     // Whether it holds clients' files (its files sealed, the part on), asked before the entry's lock.
     let client_files = crate::clientfiles::said_in_entry();
+    // What a phone's apps send to the computers, as it applies it now, while it shares its messages.
+    let apps = crate::phonemsgs::said_in_entry(&parts);
     // Whether what Sioul keeps here is sealed (a profile with its store, open or still waiting
     // for its keyring), for every device's card to say (Settings ▸ Devices).
     let sealed = !matches!(crate::files::profile_store(), Ok(None));
@@ -210,6 +212,9 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.learns = crate::spam::learns_level();
         // It reads a phone's own calls' table: the card of a phone that does not says so (M12).
         entry.calls_lines = sioul_sync::devices::CALLS_LINES;
+        // It reads what a phone's apps send from the phone's line of the settings; a phone says what it applies.
+        entry.messages_line = sioul_sync::devices::MESSAGES_LINE;
+        (entry.apps, entry.sms_app, entry.asks_on_phone) = apps;
         // It knows the circle Your people: the card of a phone that does not shows no row of theirs (M8).
         entry.circle = sioul_sync::devices::CIRCLE;
         // It rings an alarm of yours on one device only, and says which it rings (`sioul_sync::ringer`).
@@ -275,7 +280,9 @@ pub(crate) fn form_changed(hours: &crate::hours::Hours) {
 pub(crate) fn cells_now(hours: &crate::hours::Hours) {
     let Some((_, Some(_))) = crate::share::vault() else { return };
     let said = sioul_sync::devices::own(&sioul_sync::devices::own_path(&sioul_core::config::state_dir()));
-    if (said.cells, said.known) != crate::dispatch::said_in_entry(hours) {
+    // A phone says as soon what it applies of its apps' messages, said for it elsewhere.
+    let apps = crate::phonemsgs::said_in_entry(&crate::share::parts_shared());
+    if (said.apps, said.sms_app, said.asks_on_phone) != apps || (said.cells, said.known) != crate::dispatch::said_in_entry(hours) {
         let _ = write(hours, |_| {});
     }
 }

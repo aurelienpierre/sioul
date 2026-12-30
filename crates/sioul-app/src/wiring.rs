@@ -2296,7 +2296,7 @@ mod tests {
         turned.reminders.asked_days = 0;
         turned.reminders.before_event = 0;
         let reaches = ["attention.own", "attention.dnd", "attention.exceptions", "attention.circles", "attention.rules", "attention.apps"];
-        let devices = ["devices.here", "devices.calls", "devices.apps"];
+        let devices = ["devices.here", "devices.calls", "devices.apps", "devices.messages"];
         for config in [Config::default(), turned] {
             let mail: Vec<String> = for_view("mail", &config, tr(), &[], None).into_iter().map(|s| s.key).collect();
             let parameters: Vec<String> = for_view("parameters", &config, tr(), &[], None).into_iter().map(|s| s.key).collect();

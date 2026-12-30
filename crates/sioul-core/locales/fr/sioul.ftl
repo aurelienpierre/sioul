@@ -2775,6 +2775,7 @@ how-prepared-by = Ses étapes et sa liste
 agent-attached = Un agent d’IA a lié « { $title } » au rendez-vous « { $event } ».
 agent-attached-time = Un agent d’IA a lié « { $title } » à « { $event } », { $when }.
 agent-detached = Un agent d’IA a délié « { $title } » de son rendez-vous.
+agent-refused-project = Un agent d’IA a demandé quelque chose dans « { $project } », que vous gardez hors de portée des agents. Paramètres ▸ Agents d’IA l’ouvre.
 agent-meal-started = Un agent d’IA a commencé le repas « { $name } » maintenant, à votre demande, jusqu’à { $until }.
 agent-meal-ended = Un agent d’IA a terminé le repas « { $name } » à { $time }, à votre demande.
 agent-time-noted = Un agent d’IA a noté { $minutes } min pour « { $what } ».
@@ -3169,6 +3170,10 @@ set-ai-general = Agents d’IA
 set-ai-general-help = Désactivé, aucun agent n’atteint rien dans Sioul, quoi que disent les lignes ci-dessous. Activé, les agents atteignent ce que les lignes ouvrent.
 set-ai-general-clients = Connectés dernièrement : { $clients }.
 set-ai-client-unnamed = un programme sans nom
+set-ai-connect-code = Connecter Claude Code
+set-ai-connect-code-help = À coller une fois dans un terminal : Sioul est alors présent dans chaque session de Claude Code sur cet ordinateur. Pour déconnecter : claude mcp remove sioul --scope user.
+set-ai-connect-program = Connecter Claude Desktop ou un autre programme
+set-ai-connect-program-help = Pour le fichier où le programme garde ses serveurs MCP (dans Claude Desktop : Settings, Developer, Edit Config). Si le fichier contient déjà « mcpServers », ajoutez seulement la ligne de « sioul » à l’intérieur. Quittez ensuite le programme et relancez-le.
 set-ai-reach-group = Ce que les agents atteignent
 set-ai-reach = Chaque type de chose
 set-ai-reach-help = Lecture : un agent les liste, les cherche et les lit. Lecture et écriture : il peut aussi en ajouter et les changer, chaque changement dit dans la fenêtre de Sioul avec Annuler. Désactivé : il ne les voit pas, et une liste dit seulement que des choses ont été laissées de côté. Un type que vous n’avez jamais réglé suit l’interrupteur ci-dessous. Paramètres, heures et appareils ouvre aussi la liste des problèmes : l’adresse de vos comptes, le nom de vos serveurs et leurs réponses vont alors au fournisseur de l’agent.
@@ -9216,6 +9221,7 @@ phonemsgs-history-withheld = { $when } : un message sur { $app } ; ses mots 
 phonemsgs-blocked-said = Bloqué : ses appels vont sur votre messagerie, et ses messages attendent pour de bon sur votre téléphone, jamais sur vos ordinateurs.
 phonemsgs-block-title = Bloquer ce numéro ?
 phonemsgs-block-ask = { $number } rejoint votre liste de numéros bloqués : ses appels vont sur votre messagerie, ses messages attendent pour de bon sur votre téléphone, et rien de lui n’atteint vos ordinateurs.
+phonemsgs-send-usual = Comme d’habitude
 phonemsgs-send-off = Pas sur vos ordinateurs
 phonemsgs-send-who = Qui et quand
 phonemsgs-send-words = Qui, quand et les mots
@@ -9230,6 +9236,16 @@ phonemsgs-setup-apps-help = L’application de SMS du téléphone envoie ses mot
 phonemsgs-setup-sms = L’application de SMS du téléphone
 phonemsgs-setup-answers = Répondre depuis vos ordinateurs
 phonemsgs-setup-answers-help = Une réponse écrite sur un ordinateur passe par la fonction Répondre de cette application, comme depuis sa notification ici.
+phonemsgs-setup-ask = Me demander ici d’abord
+phonemsgs-setup-ask-help = Ce qu’un autre de vos appareils, ou un agent sur cet appareil, change pour une application attend votre oui sur ce téléphone, qui le dit par une notification. Désactivé, un changement s’applique au prochain échange. Le désactiver applique ce qui attend.
+phonemsgs-setup-asked = En attente de votre oui
+phonemsgs-setup-accept = Accepter
+phonemsgs-setup-decline = Refuser
+phonemsgs-asked-title = Un autre appareil demande ce que vos applications envoient
+# { $sends }: what the app would send, one of the phonemsgs-send-… words.
+phonemsgs-asked = { $app } : { $sends }
+phonemsgs-asked-answers = { $app } : { $sends }. Vos ordinateurs peuvent répondre.
+phonemsgs-asked-no-answers = { $app } : { $sends }. Vos ordinateurs ne peuvent plus répondre.
 phonemsgs-setup-none = Aucune application n’a envoyé de notification depuis que Sioul peut les voir.
 # texts: SMS phase (b), texts read and sent through your phone (docs/texts.md). States of a text sent from a computer.
 texts-waiting = En attente de votre téléphone.
@@ -10453,6 +10469,11 @@ agent-hours-taken-out = Un agent d’IA a retiré vos { $kind ->
         [household] heures pour le ménage
        *[work] heures de travail
     } du { $day }.
+agent-changes-open = Ce que les agents ont changé…
+agent-changes-title = Ce que les agents d’IA ont changé
+agent-changes-about = Les 30 derniers jours sur cet appareil, le plus récent d’abord. Annuler s’affiche tant que tout ce qu’un changement a écrit est resté tel quel. Les courriels s’annulent dans les dix secondes qui suivent, ou à la main.
+agent-changes-none = Aucun agent d’IA n’a rien changé sur cet appareil ces 30 derniers jours.
+agent-changes-undone = Annulé.
 agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a fait { $count } { $n ->
         [one] changement. Il est proposé avec Annuler.
        *[other] changements. Chacun est proposé avec Annuler, le dernier d’abord.

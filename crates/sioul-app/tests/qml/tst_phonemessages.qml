@@ -39,6 +39,8 @@ Item {
         property bool partOn: false
         property string pharmacy: "off"
         property bool answers: true
+        property bool askHere: false
+        property var waiting: []
         property var flags: ({})
         // Made up: no real person, fiction numbers only.
         property var lines: []
@@ -127,12 +129,18 @@ Item {
                 mock.answers = args.value === true
             if (verb === "part")
                 mock.partOn = args.on
+            if (verb === "ask")
+                mock.askHere = args.on
+            if (verb === "answer")
+                mock.waiting = []
             if (verb === "set")
                 mock.pharmacy = args.value
             return JSON.stringify({
                 android: true,
                 sharing: true,
                 said: "",
+                ask: { key: "ask", kind: "bool", label: "Ask me here first", help: "", value: mock.askHere, choices: [] },
+                asked: mock.waiting,
                 part: { key: "part", kind: "bool", label: "Messages from your phone", help: "", value: mock.partOn, choices: [] },
                 apps: [{ key: "app.foundation.e.message", kind: "choice", label: "Message", help: "The phone's SMS app", value: "words", choices: [{ value: "off", label: "Not on your computers" }, { value: "who", label: "Who and when" }, { value: "words", label: "Who, when and the words" }] },
                        { key: "answers.foundation.e.message", kind: "bool", label: "Answer from your computers", help: "", value: mock.answers, choices: [] }]
@@ -491,6 +499,28 @@ Item {
             verify(answers)
             answers.save("answers.foundation.e.message", false, true)
             verify(!mock.answers)
+        }
+
+        // "Ask me here first": the switch, then what another device asks, answered as it was shown.
+        function test_what_another_device_asks_is_answered_on_the_phone() {
+            const last = () => mock.asked[mock.asked.length - 1]
+            const waits = () => buttons(setup, "phonemsgs-setup-accept")
+            compare(waits().length, 0)
+            const row = walk(setup, i => i.visible && i.setting !== undefined && i.save !== undefined && i.setting.key === "ask", [])[0]
+            verify(row)
+            row.save("ask", true, false)
+            verify(mock.askHere)
+            for (const yes of [true, false]) {
+                mock.waiting = [{ package: "org.signal", name: "Signal", send: "words", answers: true, line: "Signal: Who, when and the words" }]
+                setup.act("setup", {})
+                compare(labels(setup, "Signal: Who, when and the words").length, 1)
+                const button = yes ? waits()[0] : buttons(setup, "phonemsgs-setup-decline")[0]
+                verify(button && button.width > 0)
+                button.clicked()
+                compare(last()[0], "answer")
+                compare([last()[1].yes, last()[1].asked.package, last()[1].asked.send], [yes, "org.signal", "words"])
+                compare(waits().length, 0)
+            }
         }
     }
 }

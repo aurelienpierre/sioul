@@ -332,6 +332,16 @@ pub mod address {
         format!("{address}#{}", super::encode(key))
     }
 
+    /// This phone's card in Settings ▸ Devices, at what its apps send to your
+    /// computers: where a change another device asks for is answered.
+    pub const PHONE_MESSAGES: &str = "sioul:settings/devices.messages";
+
+    /// The places of Settings a notice is about, and the only ones a phone's
+    /// notice opens (`eventalarms::is_notice_address`, ReminderOpener.java):
+    /// another is no thing of a notice's. A notice about a new one adds it
+    /// here, there and in EventOpenCheck.
+    pub const SETTINGS: &[&str] = &["devices.messages", "attention.dnd", "attention.people", "addressbooks", "words.languages"];
+
     /// A tab of Settings, by its key ("words.languages").
     pub fn settings(key: &str) -> String {
         format!("sioul:settings/{key}")

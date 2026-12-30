@@ -336,6 +336,28 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub calls_lines: u32,
+    /// Whether a phone's Sioul reads what its apps send to your computers
+    /// from its line of the settings (`[device."<id>".messages]`,
+    /// `sioul_core::device_said`): `MESSAGES_LINE` (1) from a build that does
+    /// (30 December 2026), 0 from an older one, which follows its own file
+    /// whatever the line says. An older Sioul passes over it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub messages_line: u32,
+    /// A phone, while its part "Messages from your phone" is on: each app it
+    /// saw lately, or that something is said of, with what the phone applies
+    /// now, by its package, so that another device can name the app and see
+    /// that the phone followed. Empty while the part is off: which apps it has
+    /// stays on it. Sealed with the rest; an older Sioul passes over it.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub apps: std::collections::BTreeMap<String, AppApplied>,
+    /// A phone that asks there first before what is said for it elsewhere
+    /// applies (`phonemsgs::Choices::ask_here`), said with `apps`: a change
+    /// waits for its yes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks_on_phone: bool,
+    /// Its SMS app's package, said with `apps`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sms_app: String,
     /// Whether its Sioul knows the circle Your people (`attention`'s rows
     /// `mail.people`, `calls.people`, `messages.people`; a calls' table's
     /// numbers "people"), format `CIRCLE`: 1 from a build that does, 0 from an
@@ -516,6 +538,18 @@ impl Replaced {
     }
 }
 
+/// What a phone applies to one of its apps (`Entry::apps`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppApplied {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// "off", "who" or "words" (`phonemsgs::Send::id`, what "as usual" makes said).
+    #[serde(default)]
+    pub send: String,
+    #[serde(default)]
+    pub answers: bool,
+}
+
 fn is_zero(n: &u32) -> bool {
     *n == 0
 }
@@ -530,6 +564,9 @@ pub const AREAS: u32 = 1;
 
 /// What a device's entry says once its Sioul reads a phone's own calls' table (`Entry::calls_lines`).
 pub const CALLS_LINES: u32 = 1;
+
+/// What a device's entry says once its Sioul reads what a phone's apps send from its line (`Entry::messages_line`).
+pub const MESSAGES_LINE: u32 = 1;
 
 /// What a device's entry says once its Sioul knows the circle Your people (`Entry::circle`).
 pub const CIRCLE: u32 = 1;

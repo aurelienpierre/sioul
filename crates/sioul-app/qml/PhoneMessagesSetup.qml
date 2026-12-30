@@ -8,7 +8,10 @@
 // that should show them), what never leaves the phone, then each app seen
 // lately: not on your computers, who and when, or the words too. The SMS app
 // sends its words unless you say otherwise; every other app sends nothing
-// until you choose it. Nothing here touches what reaches you on the phone.
+// until you choose it. Last, "Ask me here first": what another device
+// changes then waits here for Accept or Decline, above the apps, where its
+// notification opens (docs/android.md, "Where the list lives"). Nothing here
+// touches what reaches you on the phone.
 
 pragma ComponentBehavior: Bound
 
@@ -22,8 +25,9 @@ ColumnLayout {
     required property var sioul
     required property var theme
 
-    // phonemsgs.rs's `setup`: {android, sharing, part: a SettingRow's row, apps: [rows]}.
-    property var shown: ({ android: false, sharing: false, part: null, apps: [] })
+    // phonemsgs.rs's `setup`: {android, sharing, part: a SettingRow's row, apps: [rows],
+    // ask: a row, asked: [{package, name, send, answers, line}]}.
+    property var shown: ({ android: false, sharing: false, part: null, apps: [], ask: null, asked: [] })
     property string said: ""
 
     // Acts whose answer the tab waits for, made off the window's thread (ActsOff.qml).
@@ -31,7 +35,7 @@ ColumnLayout {
         sioul: setup.sioul
     }
 
-    // "setup", "set", "part": the choices' file read or written and Android asked off the
+    // "setup", "set", "part", "ask", "answer": the choices' file read or written and Android asked off the
     // window's thread (`actOff` "phone-messages"); the tab shown again from the answer.
     function act(verb, args) {
         setup.actsOff.act("phone-messages", { verb: verb, args: args || {} }, () => setup.sioul.phoneMessages(verb, JSON.stringify(args || {})), answer => {
@@ -91,6 +95,52 @@ ColumnLayout {
         color: setup.theme.muted
     }
 
+    // What another device asks, answered as it is shown.
+    Label {
+        visible: asks.count > 0
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        text: setup.sioul.text("phonemsgs-setup-asked")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.bold: true
+        color: setup.theme.text
+    }
+    Repeater {
+        id: asks
+
+        model: setup.shown.asked || []
+
+        delegate: Flow {
+            id: ask
+
+            required property var modelData
+
+            objectName: "asked-" + ask.modelData.package
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                width: ask.width
+                text: ask.modelData.line
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: setup.theme.text
+            }
+            Button {
+                text: setup.sioul.text("phonemsgs-setup-accept")
+                Accessible.name: text + ", " + ask.modelData.line
+                onClicked: setup.act("answer", { asked: ask.modelData, yes: true })
+            }
+            Button {
+                flat: true
+                text: setup.sioul.text("phonemsgs-setup-decline")
+                Accessible.name: text + ", " + ask.modelData.line
+                onClicked: setup.act("answer", { asked: ask.modelData, yes: false })
+            }
+        }
+    }
+
     ManualHeading {
         Layout.topMargin: 12
         sioul: setup.sioul
@@ -121,5 +171,15 @@ ColumnLayout {
             heldUntilWritten: false
             onSave: (key, value) => setup.act("set", { key: key, value: value })
         }
+    }
+    SettingRow {
+        visible: !!setup.shown.ask && setup.shown.sharing === true
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        setting: setup.shown.ask || { key: "ask", kind: "bool", label: "", help: "", value: false, choices: [] }
+        sioul: setup.sioul
+        theme: setup.theme
+        heldUntilWritten: false
+        onSave: (key, value) => setup.act("ask", { on: value === true })
     }
 }

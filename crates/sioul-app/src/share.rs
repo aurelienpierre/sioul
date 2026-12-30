@@ -2297,6 +2297,8 @@ fn exchanged(hours: &crate::hours::Hours, outcome: &share::Outcome, began_ms: i6
         *whole = Some(whole.unwrap_or(0).max(began_ms / 1000));
     }
     crate::devices::exported(hours, outcome);
+    // What another device asks of this phone's apps, while it asks here first.
+    crate::phonemsgs::tell_asked();
     // A night or a nap said on another device: the record of sleep filled from the days' file.
     if outcome.written.contains("data/health-days.toml") {
         crate::sleepnoted::keep_now();

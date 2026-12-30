@@ -208,8 +208,8 @@ msgstr "AppImage"
 #. cell
 #: docs/guide/install.md:30
 msgctxt "column: Where `sioul` is, and how to call it"
-msgid "inside the AppImage, which starts the window only: `./Sioul-<version>-x86_64.AppImage --appimage-extract` unpacks it into a folder `squashfs-root`, where `squashfs-root/usr/bin/sioul` is the command line."
-msgstr "dans l’AppImage, qui ne lance que la fenêtre : `./Sioul-<version>-x86_64.AppImage --appimage-extract` la déballe dans un dossier `squashfs-root`, où `squashfs-root/usr/bin/sioul` est la ligne de commande."
+msgid "inside the AppImage. An AI agent needs nothing unpacked: `./Sioul-<version>-x86_64.AppImage mcp` serves it, and [Settings ▸ AI agents](ai-agent.md#connecting) gives the whole command. For the other commands, `./Sioul-<version>-x86_64.AppImage --appimage-extract` unpacks it into a folder `squashfs-root`, where `squashfs-root/usr/bin/sioul` is the command line."
+msgstr "dans l’AppImage. Un agent d’IA n’a besoin de rien déballer : `./Sioul-<version>-x86_64.AppImage mcp` le sert, et [Paramètres ▸ Agents d’IA](ai-agent.md#connecting) donne la commande entière. Pour les autres commandes, `./Sioul-<version>-x86_64.AppImage --appimage-extract` la déballe dans un dossier `squashfs-root`, où `squashfs-root/usr/bin/sioul` est la ligne de commande."
 
 #. cell
 #: docs/guide/install.md:31

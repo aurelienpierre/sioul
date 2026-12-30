@@ -104,6 +104,16 @@ pub struct Row {
     /// Its Sioul reads no phone's own calls' table (`Entry::calls_lines` 0): its card says so (M12).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub no_lines: bool,
+    /// What a phone says of its apps' messages (`Entry::messages_line`, `apps`, `sms_app`):
+    /// for the agents' `devices` alone, never sent to the window.
+    #[serde(skip)]
+    pub follows_messages: bool,
+    #[serde(skip)]
+    pub apps: std::collections::BTreeMap<String, crate::devices::AppApplied>,
+    #[serde(skip)]
+    pub sms_app: String,
+    #[serde(skip)]
+    pub asks_on_phone: bool,
     /// Its Sioul does not know the circle Your people (`Entry::circle` 0): a
     /// phone's card shows no row of theirs, and says so (review M8).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -289,6 +299,10 @@ fn of_entry(row: &mut Row, entry: &Entry, clock: &Clock) {
     row.version = entry.build();
     row.older = sioul_core::build::older(&entry.version, sioul_core::build::VERSION);
     row.no_lines = entry.calls_lines < crate::devices::CALLS_LINES;
+    row.follows_messages = entry.messages_line >= crate::devices::MESSAGES_LINE;
+    row.apps = entry.apps.clone();
+    row.sms_app = entry.sms_app.clone();
+    row.asks_on_phone = entry.asks_on_phone;
     row.no_circle = entry.circle < crate::devices::CIRCLE;
     row.build = match (row.version.is_empty(), row.older) {
         (true, _) => String::new(),

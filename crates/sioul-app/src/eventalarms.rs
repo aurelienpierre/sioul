@@ -643,7 +643,8 @@ fn opened_of(said: &serde_json::Value) -> Option<(String, String)> {
 /// A thing's address as a notice of Sioul's carries it on a phone
 /// (`notice::address`, the links'), never a file: an event's
 /// (`is_event_address`), a message's (`is_mail_address`; a code's is its
-/// message's), the mailbox, the Porch, a need (`sioul:need/<block>`), the end
+/// message's), the mailbox, the Porch, a place of Settings a notice is about
+/// (`notice::address::SETTINGS`, no other), a need (`sioul:need/<block>`), the end
 /// of the work day or of the whole day (`sioul:day/work:2026-10-14`), a site
 /// and the web notice's key (`sioul:site/<id>#<key>`: its screen opens), or
 /// another thing of Sioul's by its kind and id (a task, a paper, a contract,
@@ -656,6 +657,9 @@ pub(crate) fn is_notice_address(key: &str) -> bool {
     }
     if is_event_address(key) || is_mail_address(key) || key == sioul_core::notice::address::MAILBOX || key == sioul_core::notice::address::PORCH {
         return true;
+    }
+    if let Some(place) = key.strip_prefix("sioul:settings/") {
+        return sioul_core::notice::address::SETTINGS.contains(&place);
     }
     if let Some(day) = key.strip_prefix("sioul:day/") {
         let Some((sheet, date)) = day.split_once(':') else { return false };
@@ -977,11 +981,30 @@ mod tests {
         assert_eq!(of(r#"{"kind":"settings:devices.calls","key":""}"#), None);
         assert_eq!(of(r#"{"key":"work"}"#), None);
         let notice = |key: &str| of(&serde_json::json!({ "kind": "notice", "key": key }).to_string());
-        for taken in ["sioul:event/yoga-1@example.org#1793520000", "mid:code-1@example.org", "sioul:mail/home/0123456789abcdef", "sioul:mailbox", "sioul:porch", "sioul:need/meal:0", "sioul:need/sleep", "sioul:day/work:2026-11-14", "sioul:day/night:2026-11-14", "sioul:task/a%2Fb", "sioul:budget/#rent", "sioul:paper/passport", "sioul:site/chat#1", "sioul:site/team-chat", "sioul:site/team-chat#room%2F1"] {
+        for taken in ["sioul:event/yoga-1@example.org#1793520000", "mid:code-1@example.org", "sioul:mail/home/0123456789abcdef", "sioul:mailbox", "sioul:porch", "sioul:settings/devices.messages", "sioul:settings/attention.dnd", "sioul:settings/attention.people", "sioul:settings/addressbooks", "sioul:settings/words.languages", "sioul:need/meal:0", "sioul:need/sleep", "sioul:day/work:2026-11-14", "sioul:day/night:2026-11-14", "sioul:task/a%2Fb", "sioul:budget/#rent", "sioul:paper/passport", "sioul:site/chat#1", "sioul:site/team-chat", "sioul:site/team-chat#room%2F1"] {
             assert_eq!(notice(taken), Some(("notice".into(), taken.into())), "{taken}");
         }
-        for refused in ["/data/user/0/com.aurelienpierre.sioul/files/mail/home/cur/1", "file:///sdcard/x.eml", "sioul:need/", "sioul:need/../x", "sioul:need/a/b", "sioul:day/work:yesterday", "sioul:day/lunch:2026-11-14", "sioul:day/work", "sioul:task/..", "sioul:task/a/../b", "sioul:settings/words", "sioul:move", "sioul:site/", "sioul:site/..", "sioul:site/a/b", "sioul:site/a#b/c", "sioul:site/a#b#c", "sioul:dose/a", "mid:../../etc/passwd", "sioul:task/a\\b", ""] {
+        for refused in ["/data/user/0/com.aurelienpierre.sioul/files/mail/home/cur/1", "file:///sdcard/x.eml", "sioul:need/", "sioul:need/../x", "sioul:need/a/b", "sioul:day/work:yesterday", "sioul:day/lunch:2026-11-14", "sioul:day/work", "sioul:task/..", "sioul:task/a/../b", "sioul:settings/words", "sioul:settings/attention.dnd/x", "sioul:settings/", "sioul:move", "sioul:site/", "sioul:site/..", "sioul:site/a/b", "sioul:site/a#b/c", "sioul:site/a#b#c", "sioul:dose/a", "mid:../../etc/passwd", "sioul:task/a\\b", ""] {
             assert_eq!(notice(refused), None, "{refused}");
+        }
+    }
+
+    /// Every place of Settings a notice of the window's is about opens from a phone's notice too:
+    /// each `address::settings("…")` of the sources is in `address::SETTINGS`.
+    #[test]
+    fn every_place_of_settings_a_notice_names_opens_on_a_phone() {
+        let call = concat!("address::", "settings(\"");
+        let mut found = std::collections::BTreeSet::new();
+        for file in std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "rs")) {
+            let source = std::fs::read_to_string(&file).unwrap();
+            for (at, _) in source.match_indices(call) {
+                let rest = &source[at + call.len()..];
+                found.insert(rest[..rest.find('"').unwrap()].to_string());
+            }
+        }
+        assert!(found.len() >= 4, "{found:?}");
+        for key in &found {
+            assert!(is_notice_address(&sioul_core::notice::address::settings(key)), "{key}: add it to address::SETTINGS and ReminderOpener.java");
         }
     }
 

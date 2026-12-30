@@ -67,7 +67,8 @@ public final class ReminderOpener extends Activity
      * A thing's address as a notice of Sioul's carries it (Rust's
      * notice::address, the links'), never a file: an event's
      * (`isEventAddress`), a message's (`isMailAddress`; a code's is its
-     * message's), the mailbox, the Porch, a need ({@code sioul:need/meal:0}),
+     * message's), the mailbox, the Porch, a place of Settings a notice is about
+     * (no other), a need ({@code sioul:need/meal:0}),
      * the end of the work day or of the whole day
      * ({@code sioul:day/work:2026-10-14}), a site ({@link #isSiteAddress}), or another thing of Sioul's by its
      * kind and id (a task, a paper, a contract, a budget's line: a tablet's
@@ -83,6 +84,9 @@ public final class ReminderOpener extends Activity
             return false;
         if (isEventAddress(key) || isMailAddress(key) || key.equals("sioul:mailbox") || key.equals("sioul:porch"))
             return true;
+        // The places of Settings a notice is about, no other (notice.rs, SETTINGS).
+        if (key.startsWith("sioul:settings/"))
+            return key.matches("sioul:settings/(devices\\.messages|attention\\.dnd|attention\\.people|addressbooks|words\\.languages)");
         if (key.startsWith("sioul:day/"))
             return key.matches("sioul:day/(work|night):\\d{4}-\\d{2}-\\d{2}") && validDate(key.substring(key.indexOf(':', "sioul:day/".length()) + 1));
         if (key.startsWith("sioul:site/"))

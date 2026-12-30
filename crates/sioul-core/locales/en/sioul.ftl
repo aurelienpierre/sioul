@@ -2746,6 +2746,7 @@ how-prepared-by = Its steps and list
 agent-attached = An AI agent tied “{ $title }” to the appointment “{ $event }”.
 agent-attached-time = An AI agent tied “{ $title }” to “{ $event }”, { $when }.
 agent-detached = An AI agent untied “{ $title }” from its appointment.
+agent-refused-project = An AI agent asked for something in “{ $project }”, which you keep from agents. Settings ▸ AI agents opens it.
 agent-meal-started = An AI agent started the meal “{ $name }” now, as you asked, until { $until }.
 agent-meal-ended = An AI agent ended the meal “{ $name }” at { $time }, as you asked.
 agent-time-noted = An AI agent noted { $minutes } min for “{ $what }”.
@@ -3140,6 +3141,10 @@ set-ai-general = AI agents
 set-ai-general-help = Off, no agent reaches anything in Sioul, whatever the rows below say. On, agents reach what the rows open.
 set-ai-general-clients = Connected lately: { $clients }.
 set-ai-client-unnamed = a program without a name
+set-ai-connect-code = Connect Claude Code
+set-ai-connect-code-help = Paste this in a terminal once: Sioul is then there in every Claude Code session on this computer. To disconnect: claude mcp remove sioul --scope user.
+set-ai-connect-program = Connect Claude Desktop or another program
+set-ai-connect-program-help = For the file where the program keeps its MCP servers (in Claude Desktop: Settings, Developer, Edit Config). If the file already has “mcpServers”, add only the line of “sioul” inside it. Then quit the program and start it again.
 set-ai-reach-group = What agents reach
 set-ai-reach = Each type of thing
 set-ai-reach-help = Read: an agent lists, searches and reads them. Read and write: it may also add and change them, each change said in Sioul's window with Undo. Off: it does not see them, and a list only says that some things were left out. A type you never set follows the switch below. Settings, hours and devices also opens the list of problems: the address of your accounts, the name of your servers and what they answer then go to the agent's provider.
@@ -9165,6 +9170,7 @@ phonemsgs-history-withheld = { $when }: a message on { $app }; its words stay on
 phonemsgs-blocked-said = Blocked: their calls go to voicemail, and their messages wait on your phone for good, never on your computers.
 phonemsgs-block-title = Block this number?
 phonemsgs-block-ask = { $number } goes on your blocked list: their calls go to voicemail, their messages wait on your phone for good, and nothing of theirs reaches your computers.
+phonemsgs-send-usual = As usual
 phonemsgs-send-off = Not on your computers
 phonemsgs-send-who = Who and when
 phonemsgs-send-words = Who, when and the words
@@ -9179,6 +9185,16 @@ phonemsgs-setup-apps-help = The phone's SMS app sends its words unless you say o
 phonemsgs-setup-sms = The phone's SMS app
 phonemsgs-setup-answers = Answer from your computers
 phonemsgs-setup-answers-help = A reply written on a computer goes through this app's own Reply, as from its notification here.
+phonemsgs-setup-ask = Ask me here first
+phonemsgs-setup-ask-help = What another of your devices, or an agent there, changes for an app waits for your yes on this phone, which says so in a notification. Off, a change applies at the next exchange. Turning it off applies what waits.
+phonemsgs-setup-asked = Waiting for your yes
+phonemsgs-setup-accept = Accept
+phonemsgs-setup-decline = Decline
+phonemsgs-asked-title = Another device asks what your apps send
+# { $sends }: what the app would send, one of the phonemsgs-send-… words.
+phonemsgs-asked = { $app }: { $sends }
+phonemsgs-asked-answers = { $app }: { $sends }. Your computers may answer.
+phonemsgs-asked-no-answers = { $app }: { $sends }. Your computers may no longer answer.
 phonemsgs-setup-none = No app has sent a notification since Sioul could see them.
 # texts: SMS phase (b), texts read and sent through your phone (docs/texts.md). States of a text sent from a computer.
 texts-waiting = Waiting for your phone.
@@ -10392,6 +10408,11 @@ agent-hours-taken-out = An AI agent took out your { $kind ->
         [household] household hours
        *[work] working hours
     } on { $day }.
+agent-changes-open = What agents changed…
+agent-changes-title = What AI agents changed
+agent-changes-about = The last 30 days on this device, the latest first. Undo shows while everything a change wrote is still as it left it. Mail is undone in the ten seconds after it, or by hand.
+agent-changes-none = No AI agent changed anything on this device these 30 days.
+agent-changes-undone = Undone.
 agent-changes-while-closed = While Sioul was closed, an AI agent made { $count } { $n ->
         [one] change. It is offered with Undo.
        *[other] changes. Each is offered with Undo, the last first.
