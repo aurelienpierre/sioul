@@ -342,7 +342,7 @@ fn every_field_of_a_bookmark_and_a_capture_is_read_and_written_through_mcp() {
     };
     let mut served = Served::start(&root, true);
     let read = |served: &mut Served| -> Value {
-        let about = served.call("read_bookmark", json!({ "bookmark": mark.uri() }));
+        let about = served.call("read_bookmark", json!({ "bookmark": mark.uri(), "groups": ["all"] }));
         assert_eq!(about["isError"], false, "{about}");
         about["structuredContent"].clone()
     };
