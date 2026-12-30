@@ -74,7 +74,9 @@ Item {
             return ""
         }
         property var display: ({})
+        property int displaysRead: 0
         signal viewDisplaysChanged()
+        function reloadViewDisplays() { mock.displaysRead += 1 }
         function viewDisplay(view) { return view === "day" ? JSON.stringify(mock.display) : "{}" }
         function setViewDisplay(view, text) {
             verifyView.view = view
@@ -139,7 +141,9 @@ Item {
         // TODO 15ed: what was asked before today and is still open, under « D'avant », each with its
         // date; the filter hides it or keeps it alone, kept on this device; nothing from before, no filter.
         function test_what_was_asked_before_today_is_shown_hidden_or_alone() {
+            const read = mock.displaysRead
             const without = made()
+            verify(mock.displaysRead > read, "the kept choice is read as the page opens")
             verify(!find(without, "dayPassed").visible, "nothing from before: no filter")
             without.destroy()
             const day = JSON.parse(JSON.stringify(root.page))
@@ -148,7 +152,7 @@ Item {
             mock.pageText = JSON.stringify(day)
             const page = made()
             const keys = () => page.rows.filter(r => !r.shown).map(r => r.type === "head" ? r.title : r.key || r.words)
-            compare(keys(), ["Monday 21 December", "Zz batteries", "/c/zz-dentist.ics", "zz-laid", "zz-bin", "day-from-before", "zz-form", "Zz the plumber comes", "zz-call"])
+            compare(keys(), ["Monday 21 December", "Zz batteries", "/c/zz-dentist.ics", "zz-laid", "zz-bin", "Zz the plumber comes", "zz-call", "day-from-before", "zz-form"])
             compare(page.wordsOf(page.rows.find(r => r.key === "zz-form")), "asked for Monday 14")
             const drop = find(page, "dayPassed")
             verify(drop.visible && !drop.isSet)

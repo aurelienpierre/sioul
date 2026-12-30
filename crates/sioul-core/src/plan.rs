@@ -888,11 +888,14 @@ pub enum WhyNot {
     TooShort,
     /// What is laid first takes its hours of today.
     DayFull,
+    /// Its hours of today have room for it, kept free: the slot of time for you, the margin for steps
+    /// running long, the moved end's light minutes.
+    KeptFree,
 }
 
 impl WhyNot {
     /// Its word, as agents read it: "waits", "no-hours", "day-closed", "place-shut", "sky",
-    /// "day-heavy", "too-short", "day-full".
+    /// "day-heavy", "too-short", "day-full", "kept-free".
     pub fn id(self) -> &'static str {
         match self {
             WhyNot::Waits => "waits",
@@ -903,6 +906,7 @@ impl WhyNot {
             WhyNot::DayHeavy => "day-heavy",
             WhyNot::TooShort => "too-short",
             WhyNot::DayFull => "day-full",
+            WhyNot::KeptFree => "kept-free",
         }
     }
 }
@@ -1995,12 +1999,15 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let taken = used.entry(today).or_insert_with(|| vec![0; room.0.len()]);
             // The hours of `kinds` left before its hour: from now, meals and times for you aside,
             // what the events and what is laid already took out (`room_on`).
-            let left_before = |kinds: Area, taken: &[u32]| -> u32 {
+            let hours_before = |kinds: Area| -> u32 {
                 let mut kept = settings.kept_on(today, &plan_zone, today);
                 kept.push((i64::MIN, moment));
                 kept.push((until, i64::MAX));
                 let runs = less(&settings.hours_on(today, &plan_zone).into_iter().filter(|h| h.2.meets(kinds)).collect::<Vec<_>>(), &kept);
-                let before = u32::try_from(runs.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0).saturating_sub(dated_used);
+                u32::try_from(runs.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0)
+            };
+            let left_before = |kinds: Area, taken: &[u32]| -> u32 {
+                let before = hours_before(kinds).saturating_sub(dated_used);
                 let free: u32 = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).map(|k| room.0[k].1.saturating_sub(taken[k])).sum();
                 before.min(free)
             };
@@ -2027,9 +2034,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 waived |= (0..5).any(|s| load[s] > 0.0 && held[s] + load[s] > limit[s] + 1e-3);
             }
             let mut owed = minutes + settings.pause;
-            // The hours open to fewer kinds first: those it shares stay for the chores.
+            // The hours open to fewer kinds first, once « Ménage » has hours: those it shares stay for the chores.
             let mut open_to_it: Vec<usize> = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).collect();
-            open_to_it.sort_by_key(|&k| room.0[k].0.count());
+            if settings.hours.household_hours {
+                open_to_it.sort_by_key(|&k| room.0[k].0.count());
+            }
             for k in open_to_it {
                 let take = room.0[k].1.saturating_sub(taken[k]).min(owed);
                 taken[k] += take;
@@ -2047,7 +2056,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             out.budget_waived[i] = fits && waived;
             out.dated_tight[i] = !fits;
             if !fits {
-                let all: u32 = room.0.iter().filter(|r| r.0.meets(usable[i])).map(|r| r.1).sum();
+                // Its hours before the hour it is asked by, nothing laid in them.
+                let all = room.0.iter().filter(|r| r.0.meets(usable[i])).map(|r| r.1).sum::<u32>().min(hours_before(usable[i]));
                 out.why[i] = Some(if !place_holds {
                     WhyNot::PlaceShut
                 } else if all < minutes {
@@ -2172,12 +2182,19 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let at_place = (!cheap_shut && by_minutes_here && day <= minutes_until).then(|| place_room(i, day, waive_sky, whole && !alone));
                 let place_shut = at_place.is_some_and(|m| m < need && !alone) || (alone && at_place == Some(0));
                 if day == today && (cheap_shut || place_shut) {
+                    // Would the day hold it whatever its sky? Else its hours, or its place's, are what is short.
+                    let any_sky = || sky_asked(i) && !waive_sky && {
+                        let room = place_room(i, day, true, whole && !alone);
+                        if alone { room > 0 } else { room >= need }
+                    };
                     out.why[i] = Some(if settings.closed.contains(&day) {
                         WhyNot::DayClosed
-                    } else if tasks[i].office_hours && (place_shut || !office_days[i][weekday] || office_closed(i, day)) {
+                    } else if tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day)) {
                         WhyNot::PlaceShut
-                    } else if place_shut {
+                    } else if place_shut && any_sky() {
                         WhyNot::Sky
+                    } else if place_shut {
+                        if tasks[i].office_hours { WhyNot::PlaceShut } else { WhyNot::TooShort }
                     } else {
                         WhyNot::DayHeavy
                     });
@@ -2199,6 +2216,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     let open_here: u32 = kinds.iter().map(|&k| free_in(k, taken)).sum::<u32>().saturating_sub(pause);
                     // No more than its place and its sky leave of the day.
                     let open_here = at_place.filter(|_| !alone).map_or(open_here, |m| open_here.min(m));
+                    // What its hours still have, before what is kept free in them.
+                    let still_open = open_here;
                     // The moved end's minutes not taken yet stay for light steps.
                     let kept_light = if day == today { settings.light_only.saturating_sub(light_used) } else { 0 };
                     let open_here = if light[i] { open_here } else { open_here.saturating_sub(kept_light) };
@@ -2284,6 +2303,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                             WhyNot::DayHeavy
                         } else if all < need {
                             WhyNot::TooShort
+                        } else if still_open >= need && (first || !alone) {
+                            WhyNot::KeptFree
                         } else {
                             WhyNot::DayFull
                         });
@@ -4086,6 +4107,16 @@ mod tests {
         assert_eq!(why(&[Task { start: "2026-12-29".into(), ..admin("later", 20) }], &settings, "later"), Some(WhyNot::Waits));
         assert_eq!(why(&[Task { priority: 1, ..admin("first", 30) }, Task { priority: 9, ..admin("second", 20) }], &settings, "second"), Some(WhyNot::DayFull));
         assert_eq!(why(&[Task { status: Status::Completed, ..admin("done", 20) }], &settings, "done"), None);
+        // Room left in its hours, kept free: the half hour for you.
+        let two_hours = Settings::of_hours(&[window("monday", "10:00", "12:00", "admin"), window("tuesday", "10:00", "12:00", "admin")], TaskAreas::usual());
+        let mut kept = two_hours.clone();
+        kept.capacity.gain_slot = crate::capacity::GAIN_SLOT_MINUTES;
+        let pair = [Task { priority: 1, ..admin("first", 60) }, Task { priority: 9, ..admin("second", 30) }];
+        assert_eq!(why(&pair, &two_hours, "second"), None, "laid with nothing kept");
+        assert_eq!(why(&pair, &kept, "second"), Some(WhyNot::KeptFree));
+        // Asked by an hour its hours reach too late: they are short, nothing took them.
+        let soon = Task { due: "2026-12-28T10:15".into(), ..admin("soon", 30) };
+        assert_eq!(why(&[soon], &two_hours, "soon"), Some(WhyNot::TooShort));
         let mut off = settings.clone();
         off.closed.insert(today);
         assert_eq!(why(&[admin("short", 20)], &off, "short"), Some(WhyNot::DayClosed));
@@ -4222,6 +4253,12 @@ mod tests {
         let made = plan(std::slice::from_ref(&windows_task), today, &settings, &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["windows"].start, Some(day("2026-12-22")), "the rain today, dry tomorrow");
         assert_eq!(made.items["windows"].sky_waived, None);
+        assert_eq!(made.items["windows"].why_not_today, Some(WhyNot::Sky));
+        // Half an hour of hours today would not hold it under any sky: they are what is short.
+        let short_day: Vec<AdminWindow> = every_day.iter().map(|d| window(d, "12:00", if *d == "monday" { "12:30" } else { "15:00" }, "admin")).collect();
+        let short = Settings { now: Some(midnight), sky: sky.clone(), ..Settings::of_hours(&short_day, TaskAreas::usual()) };
+        let made = plan(std::slice::from_ref(&windows_task), today, &short, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["windows"].why_not_today, Some(WhyNot::TooShort), "{:?}", made.items["windows"]);
         // No forecast: nothing held back.
         let blind = Settings { sky: crate::conditions::Sky { point: None, ..crate::conditions::Sky::default() }, ..settings.clone() };
         let made = plan(std::slice::from_ref(&windows_task), today, &blind, &BTreeMap::new(), &BTreeSet::new());

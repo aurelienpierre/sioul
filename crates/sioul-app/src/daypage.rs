@@ -200,7 +200,7 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
             row.put_back_said = sioul_core::taskview::put_back_words(&cx, &row.key);
         }
     }
-    let mut before = shown.as_ref().map(|s| days::placed_from_before(date, laid.as_ref(), &loaded.tasks, &later, s.aside())).unwrap_or_default();
+    let mut before = shown.as_ref().map(|s| days::placed_from_before(date, laid.as_ref(), &loaded.tasks, &later, s.aside(), &sioul_core::agendas::out_of_plan(&config))).unwrap_or_default();
     // A date asked that is behind is said as the date it was (docs/tasks.md).
     for row in placed.iter_mut().chain(before.iter_mut()) {
         if let Ok(asked) = row.asked.parse() {

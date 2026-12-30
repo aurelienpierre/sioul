@@ -96,7 +96,7 @@ Item {
     // head and one list by time (tasks-availability §6.1): whole days, then the
     // appointments, the tasks the day lays and the written lines that start with
     // an hour (« 15:00 appeler la banque »), by their time; then the tasks the
-    // hours do not hold; then the other lines written, as built.
+    // hours do not hold; then the other lines written, as built; today, « D'avant » last.
     readonly property var rows: {
         const out = []
         if (!page.shown)
@@ -128,14 +128,14 @@ Item {
         timed.sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.time - b.time : 0) || a.index - b.index)
         for (const row of timed)
             out.push(row)
+        for (const line of only ? [] : page.shown.lines || [])
+            if (!(line.hour > 0))
+                out.push(Object.assign({ type: "line", date: page.shown.date }, line))
         const before = hidden ? [] : page.shown.before || []
         if (before.length > 0)
             out.push({ type: "head", title: page.sioul.text("day-from-before"), date: "before" })
         for (const placed of before)
             out.push(Object.assign({ type: "placed" }, placed))
-        for (const line of only ? [] : page.shown.lines || [])
-            if (!(line.hour > 0))
-                out.push(Object.assign({ type: "line", date: page.shown.date }, line))
         return out
     }
     // Where the list opens on today: the first row of the day still to come (its end, or its
@@ -319,8 +319,20 @@ Item {
     Component.onCompleted: {
         if (typeof page.sioul.viewText === "function")
             page.hoursShown = page.sioul.viewText("day-hours") === "1"
+        page.askDisplay()
         page.readDisplay()
         page.load()
+    }
+    // Shown again: an agent may have set the filter meanwhile.
+    onVisibleChanged: {
+        if (page.visible)
+            page.askDisplay()
+    }
+
+    // The filter as this device kept it: read off the window's thread, then told (`readDisplay`).
+    function askDisplay() {
+        if (typeof page.sioul.reloadViewDisplays === "function")
+            page.sioul.reloadViewDisplays()
     }
 
     // « Date passée » as this device kept it, set here or by an agent.

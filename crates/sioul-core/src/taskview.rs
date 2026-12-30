@@ -745,6 +745,7 @@ fn why_key(why: crate::plan::WhyNot) -> &'static str {
         WhyNot::DayHeavy => "task-why-day-heavy",
         WhyNot::TooShort => "task-why-too-short",
         WhyNot::DayFull => "task-why-day-full",
+        WhyNot::KeptFree => "task-why-kept-free",
     }
 }
 
@@ -2145,7 +2146,7 @@ mod tests {
         assert_eq!(said("2026-12-30", Some(WhyNot::Waits)).1, "");
         for lang in ["en", "fr"] {
             let tr = Translator::new(lang);
-            for why in [WhyNot::NoHours, WhyNot::DayClosed, WhyNot::PlaceShut, WhyNot::Sky, WhyNot::DayHeavy, WhyNot::TooShort, WhyNot::DayFull] {
+            for why in [WhyNot::NoHours, WhyNot::DayClosed, WhyNot::PlaceShut, WhyNot::Sky, WhyNot::DayHeavy, WhyNot::TooShort, WhyNot::DayFull, WhyNot::KeptFree] {
                 assert_ne!(tr.text(why_key(why), None), why_key(why), "{lang}: {}", why.id());
             }
         }

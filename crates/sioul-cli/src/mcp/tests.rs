@@ -7879,6 +7879,15 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     assert_eq!(rows.len(), 1, "once: {day}");
     assert_eq!(rows[0]["asked_before"], before, "{day}");
     assert_eq!(row["asked_before"], "", "{row}");
+    // `day` says it too, for today alone.
+    let from_before = |server: &mut Server, args: Value| {
+        let page = call(server, "day", args);
+        page["structuredContent"]["before"].as_array().map(|b| b.iter().filter(|t| t["uri"] == format!("sioul:task/{passed}")).map(|t| t["asked_before"].as_str().unwrap().to_string()).collect::<Vec<_>>())
+    };
+    if let Some(said) = from_before(&mut server, json!({})) {
+        assert_eq!(said, [before.clone()]);
+        assert_eq!(from_before(&mut server, json!({ "date": today.tomorrow().unwrap().to_string() })), Some(Vec::new()));
+    }
     let _ = call(&mut server, "delete_task", json!({ "task": passed }));
     // A start ahead: the plan's reason, in the list and in the task.
     let ahead = call(&mut server, "add_task", json!({ "title": "Zz starts later", "start": today.tomorrow().unwrap().to_string(), "estimate": 25 }));

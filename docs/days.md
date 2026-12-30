@@ -41,7 +41,7 @@ The same list reaches Today (review 27 R27-6): `dayview::today` keeps it as `Day
 
 ### From before (« D'avant »)
 
-30 December 2026. What was asked before today and is still open stays on today's page, after the day's own list, under one calm heading: `days::from_before`, the oldest date first, each row with the date it was asked for (« demandé pour lundi 14 décembre »), its tick and its menu. It leaves once done, moved to another date or a later start, or put off for the day; a task at rest, someone else's, one that waits for an open task or one whose step the day shows is not there. One the day gives an hour keeps its place in the list by time, its date said there. Nothing is called late and nothing is counted.
+30 December 2026. What was asked before today and is still open stays on today's page, after the day's own list and the lines written, under one calm heading: `days::from_before`, the oldest date first, each row with the date it was asked for (« demandé pour lundi 14 décembre »), its tick and its menu. It leaves once done, moved to another date or a later start, or put off for the day; a task at rest, someone else's (a child's task another takes too), one of a list kept out of the plan or one whose step the day shows is not there. One that waits for an open task is there, as no other list of the day says it. One the day gives an hour keeps its place in the list by time, its date said there. Nothing is called late and nothing is counted.
 
 « Date passée » (`PassedDrop.qml`), shown only while there is something from before or while it is set, shows them with the rest, hides them or keeps them alone; the choice is the view "day" of the views' displays (`viewdisplay`, its one field `passed`), kept on this device, read and set by agents (`view_display`). Tasks' full views have the same filter, each keeping its own choice (docs/tasks.md, "The head of Tasks"). Tests: `days::tests::what_was_asked_before_today_stays_on_the_page`, `taskhead::tests::what_was_asked_before_today_is_shown_hidden_or_alone`, `tst_daypage.qml`.
 
@@ -57,7 +57,7 @@ A day's page is a note: Notes' tree shows its folder, a search finds its lines. 
 
 ## Agents
 
-`list_tasks` view `today` gives `of_the_day`, each task with `at`, `until`, `by`, `dated_today`, `fits`, `minutes`, `put_back`, `done`, `asked_before` (the date asked of an open task when it is behind, "" otherwise; those the day does not lay come last, as « D'avant » on the page), `budget_waived`, `tight`, `why` (why the day gives it no time: `plan::WhyNot`, docs/tasks.md, "" when it does); `day` gives `by`, `dated_today`, `minutes`, `put_back` on its tasks.
+`list_tasks` view `today` gives `of_the_day`, each task with `at`, `until`, `by`, `dated_today`, `fits`, `minutes`, `put_back`, `done`, `asked_before` (the date asked of an open task when it is behind, "" otherwise; those the day does not lay come last, as « D'avant » on the page), `budget_waived`, `tight`, `why` (why the day gives it no time: `plan::WhyNot`, docs/tasks.md; "" when it does, and for a task the plan lays on no day: an optional one, a bigger task whose steps count instead); `day` gives `by`, `dated_today`, `minutes`, `put_back` on its tasks, and for today `before`, what was asked for an earlier day and is still open, whether or not today gives it an hour.
 
 `day` and `write_day` ([mcp.md](mcp.md#days)): behind the notes' type gate; a page whose folder is in a project closed to agents is refused; written under the notes' lock, said with Undo.
 

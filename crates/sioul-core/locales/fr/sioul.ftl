@@ -2040,6 +2040,7 @@ task-why-sky = Pas de moment pour elle aujourd’hui : pas assez de jour ou de
 task-why-day-heavy = Pas de moment pour elle aujourd’hui : la journée est déjà assez chargée.
 task-why-too-short = Pas de moment pour elle aujourd’hui : ses heures n’ont pas de moment assez long.
 task-why-day-full = Pas de moment pour elle aujourd’hui : ses heures sont déjà prises.
+task-why-kept-free = Pas de moment pour elle aujourd’hui : ce qui reste de ses heures est gardé libre.
 task-done-on = Faite le { $date }
 task-set-aside-on = Mise de côté le { $date }, son rendez-vous passé
 task-set-aside-over = Mise de côté, son rendez-vous passé

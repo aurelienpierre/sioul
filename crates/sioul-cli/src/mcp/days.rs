@@ -56,13 +56,27 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
     // Each task's facts on that day (tasks-availability T2, `days::of_the_day`): the hour it is asked
     // by, dated that day, its minutes, put back for later today.
     let now = sioul_core::zone::now();
-    let later = if day == now.date() { sioul_core::today::Today::load(&sioul_core::today::Today::default_path(), day).later } else { Default::default() };
+    let of_today = (day == now.date()).then(|| sioul_core::today::Today::load(&sioul_core::today::Today::default_path(), day));
+    let later = of_today.as_ref().map(|t| t.later.clone()).unwrap_or_default();
+    // Today: what was asked for an earlier day and is still open (`days::from_before`), whether the
+    // plan gives it an hour today or not: the plan is not made here.
+    let before: Vec<(String, String, String, u32)> = of_today
+        .map(|t| days::from_before(day, None, &loaded.tasks, &later, &t.aside, &sioul_core::agendas::out_of_plan(&s.config)))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|f| consent.allows(&links::task_uri(&f.uid)))
+        .filter_map(|f| {
+            let task = loaded.tasks.iter().find(|t| t.uid == f.uid)?;
+            Some((links::task_uri(&f.uid), task.title.clone(), f.asked_before.map(|d| d.to_string()).unwrap_or_default(), f.minutes))
+        })
+        .collect();
     let facts = days::of_the_day(day, &zone, None, &loaded.tasks, &later);
     let fact = |uid: &str| facts.iter().find(|f| f.uid == uid).cloned().unwrap_or_default();
     let lines: Vec<serde_json::Value> = page.lines.iter().enumerate().map(|(n, (_, l))| json!({ "line": n + 1, "words": l.words, "link": l.link, "struck": l.struck })).collect();
     let mut text = vec![format!("{day}")];
     text.extend(events.iter().map(|e| format!("  ▏ {}  <{}>", one_line(&e.summary), links::event_uri(&e.uid))));
     text.extend(tasks.iter().map(|t| format!("  ○ {}  <{}>", one_line(&t.title), links::task_uri(&t.uid))));
+    text.extend(before.iter().map(|(uri, title, asked, _)| format!("  ○ {} (asked for {asked})  <{uri}>", one_line(title))));
     text.extend(page.lines.iter().enumerate().map(|(n, (_, l))| format!("{}. {}{}", n + 1, if l.struck { "(struck) " } else { "" }, one_line(&l.words))));
     if page.lines.is_empty() {
         text.push("Nothing written on this day.".into());
@@ -77,6 +91,7 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
                 let by = jiff::Timestamp::from_second(f.by).ok().filter(|_| f.by > 0).map(|b| b.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default();
                 json!({ "uri": links::task_uri(&t.uid), "title": t.title, "by": by, "dated_today": f.dated_today, "minutes": f.minutes, "put_back": f.put_back })
             }).collect::<Vec<_>>(),
+            "before": before.iter().map(|(uri, title, asked, minutes)| json!({ "uri": uri, "title": title, "asked_before": asked, "minutes": minutes })).collect::<Vec<_>>(),
             "lines": lines,
             "note": note,
         }),
