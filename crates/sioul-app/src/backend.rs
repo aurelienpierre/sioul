@@ -6877,8 +6877,8 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             }
             answer
         }
-        // A text sent or sent again from the Porch (PhoneMessagesSection.qml): `texts::call`, your
-        // phone told at once.
+        // What the Texts page and the Porch (PhoneMessagesSection.qml) write or open of your texts:
+        // `texts::call`, your phone told at once of what travels.
         "texts" => {
             let (answer, travels) = crate::texts::call(&shared.hours, &text("verb"), &asked["args"].to_string());
             if travels {
@@ -15404,6 +15404,10 @@ mod tests {
         let page = std::fs::read_to_string(dir.join("qml/TextsPage.qml")).unwrap();
         for synchronous in ["texts(\"view\"", "texts(\"conversation\""] {
             assert!(!page.contains(synchronous), "TextsPage.qml asks {synchronous} on the window's thread");
+        }
+        // What it writes or opens goes to the acts' worker (`actOff` "texts").
+        for verb in ["send", "send-mms", "again", "archive", "delete", "draft-use", "draft-discard", "media", "save-media", "close"] {
+            assert!(!page.contains(&format!("page.act(\"{verb}\"")), "TextsPage.qml makes {verb} on the window's thread");
         }
         assert!(page.contains("ask(\"texts-view\"") && page.contains("ask(\"texts-conversation\""), "asked through `ask`");
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();

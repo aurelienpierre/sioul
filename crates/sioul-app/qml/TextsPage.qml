@@ -111,7 +111,7 @@ Item {
     // words in the box keep it, typed or not (an agent's draft taken in is no longer kept
     // anywhere else, `useDraft`), and files being made fit; what is attached goes as the page
     // hides, `onVisibleChanged`.
-    readonly property bool keepMade: draft.text !== "" || page.attaching
+    readonly property bool keepMade: draft.text !== "" || page.attaching || page.writing > 0 || Object.keys(page.unsent).length > 0
     function keptState() {
         return { open: page.openId, list: listScroll.place() }
     }
@@ -153,6 +153,42 @@ Item {
 
     function back() {
         page.close()
+    }
+
+    // What the page writes or opens (a text to send, a conversation archived, a picture's copy),
+    // off the window's thread, one after the other: `then` is given the answer.
+    readonly property ActsOff acts: ActsOff {
+        sioul: page.sioul
+    }
+    // How many of them wait for their answer; the conversation a text is on its way for, its
+    // box waiting with its words; and the words that did not go, by their conversation, for
+    // its box once it is open again (in memory only).
+    property int writing: 0
+    property string sendingTo: ""
+    property var unsent: ({})
+
+    function actOff(verb, args, then) {
+        if (!page.sioul)
+            return
+        page.writing += 1
+        page.acts.act("texts", { verb: verb, args: args || {} }, () => page.sioul.texts(verb, JSON.stringify(args || {})), answer => {
+            page.writing -= 1
+            if (then)
+                then(answer)
+        })
+    }
+    // An act on a whole conversation answered: the list read again, its words in the status line.
+    function settled(done) {
+        page.reload()
+        if (done.said)
+            page.sioul.status = done.said
+    }
+    // Words back in the box of their conversation: at once while it is open, else once it is.
+    function giveBack(id, words) {
+        if (page.openId === id)
+            draft.text = words
+        else if (words !== "")
+            page.unsent = Object.assign({}, page.unsent, { [id]: words })
     }
 
     function act(verb, args) {
@@ -293,8 +329,11 @@ Item {
             page.said = ""
             page.talkText = ""
             page.atEnd = true
-            draft.text = ""
             page.clearAttached(true)
+            const waiting = Object.assign({}, page.unsent)
+            draft.text = waiting[id] || ""
+            delete waiting[id]
+            page.unsent = waiting
         }
         page.openId = id
         page.reload()
@@ -325,7 +364,7 @@ Item {
     // attached already, as they share one message. Before your phone said what
     // its carrier takes, why not, in words.
     function attachFiles(urls) {
-        if (page.talk === null || !page.talk.can_write)
+        if (page.talk === null || !page.talk.can_write || page.sendingTo !== "")
             return
         if (page.talk.attach !== true) {
             page.said = page.talk.attach_said || ""
@@ -368,7 +407,10 @@ Item {
         page.attached = []
         page.attachSaid = []
         page.attachMax = 0
-        if (remove && had)
+        // While a message goes, its files are still read: let go after it, in its turn.
+        if (remove && had && page.sendingTo !== "")
+            page.actOff("unattach", {})
+        else if (remove && had)
             page.act("unattach", {})
     }
 
@@ -386,20 +428,38 @@ Item {
     }
 
     // The words, and what is attached, to your phone: a text, or one multimedia message.
+    // The box waits for the answer with its words: refused, they stay.
     function send() {
+        if (page.sendingTo !== "" || page.talk === null)
+            return
+        const id = page.openId
+        const words = draft.text
         const multimedia = page.attached.length > 0
-        const answer = multimedia
-            ? page.act("send-mms", { to: page.talk.id, words: draft.text, media: page.attached.map(m => ({ ct: m.ct, path: m.path })) })
-            : page.act("send", { to: page.talk.id, body: draft.text })
-        page.said = answer.said || ""
-        if (answer.shared) {
-            draft.text = ""
-            // Their files went with it, sealed (texts.rs deleted the ones made here).
-            page.clearAttached(false)
-            page.count()
+        page.said = ""
+        page.sendingTo = id
+        const then = answer => {
+            page.sendingTo = ""
+            const here = page.openId === id
+            if (here)
+                page.said = answer.said || ""
+            else if (answer.said)
+                page.sioul.status = answer.said
+            if (answer.shared && here) {
+                draft.text = ""
+                // Their files went with it, sealed (texts.rs deleted the ones made here).
+                page.clearAttached(false)
+                page.count()
+            } else if (!answer.shared && !here) {
+                page.giveBack(id, words)
+            }
+            page.reload()
+            if (here)
+                Qt.callLater(() => thread.positionViewAtEnd())
         }
-        page.reload()
-        Qt.callLater(() => thread.positionViewAtEnd())
+        if (multimedia)
+            page.actOff("send-mms", { to: page.talk.id, words: words, media: page.attached.map(m => ({ ct: m.ct, path: m.path })) }, then)
+        else
+            page.actOff("send", { to: page.talk.id, body: words }, then)
     }
 
     // The search through the texts' words (also the window's pictures).
@@ -427,8 +487,12 @@ Item {
             page.opener("sms:" + page.openId + "?body=" + encodeURIComponent(waiting[index].body || ""))
             return
         }
-        draft.text = page.act("draft-use", { id: waiting[index].id }).body || draft.text
-        page.reload()
+        const id = page.openId
+        page.actOff("draft-use", { id: waiting[index].id }, answer => {
+            if (answer.body)
+                page.giveBack(id, answer.body)
+            page.reload()
+        })
     }
 
     // A media file opened for the page, saved where you choose.
@@ -456,7 +520,7 @@ Item {
             page.reload()
         } else {
             page.clearAttached(false)
-            page.act("close", {})
+            page.actOff("close", {})
         }
     }
     Component.onCompleted: page.reload()
@@ -540,8 +604,9 @@ Item {
 
         fileMode: FileDialog.SaveFile
         onAccepted: {
-            const answer = page.act("save-media", { hash: saving.part.hash, ct: saving.part.ct, path: saving.selectedFile.toString() })
-            page.said = page.sioul.text(answer.saved ? "texts-saved" : "texts-not-saved")
+            page.actOff("save-media", { hash: saving.part.hash, ct: saving.part.ct, path: saving.selectedFile.toString() }, answer => {
+                page.said = page.sioul.text(answer.saved ? "texts-saved" : "texts-not-saved")
+            })
         }
     }
 
@@ -840,11 +905,8 @@ Item {
                     flat: true
                     text: page.archivedView ? page.sioul.text("texts-restore") : page.sioul.text("texts-archive")
                     onClicked: {
-                        const done = page.act(page.archivedView ? "restore" : "archive", { id: page.openId })
+                        page.actOff(page.archivedView ? "restore" : "archive", { id: page.openId }, page.settled)
                         page.close()
-                        page.reload()
-                        if (done.said)
-                            page.sioul.status = done.said
                     }
                 }
                 // Deleted in Sioul: Sioul is not the phone's SMS app, so its texts
@@ -1033,7 +1095,18 @@ Item {
                                             required property var modelData
                                             readonly property bool here: shown.modelData.hash !== ""
                                             // A picture's copy for the page; the other media copied only when opened.
-                                            readonly property string picture: shown.here && shown.modelData.kind === "picture" ? (page.act("media", { hash: shown.modelData.hash, ct: shown.modelData.ct }).url || "") : ""
+                                            // Opened off the window's thread; its box is set, so the rows stay.
+                                            property string picture: ""
+
+                                            Component.onCompleted: {
+                                                if (!shown.here || shown.modelData.kind !== "picture")
+                                                    return
+                                                page.actOff("media", { hash: shown.modelData.hash, ct: shown.modelData.ct }, answer => {
+                                                    // The row may be gone by then.
+                                                    if (shown)
+                                                        shown.picture = answer.url || ""
+                                                })
+                                            }
 
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -1071,7 +1144,10 @@ Item {
                                                 Button {
                                                     flat: true
                                                     text: page.sioul.text("texts-open")
-                                                    onClicked: Qt.openUrlExternally(page.act("media", { hash: shown.modelData.hash, ct: shown.modelData.ct }).url || "")
+                                                    onClicked: page.actOff("media", { hash: shown.modelData.hash, ct: shown.modelData.ct }, answer => {
+                                                        if (answer.url)
+                                                            page.opener(answer.url)
+                                                    })
                                                 }
                                                 Button {
                                                     flat: true
@@ -1169,10 +1245,16 @@ Item {
                                     flat: true
                                     text: page.sioul.text("texts-again")
                                     onClicked: {
-                                        const answer = page.act("again", { key: message.modelData.key })
-                                        page.said = answer.said || ""
-                                        page.reload()
-                                        Qt.callLater(() => thread.positionViewAtEnd())
+                                        const id = page.openId
+                                        again.enabled = false
+                                        page.actOff("again", { key: message.modelData.key }, answer => {
+                                            if (again)
+                                                again.enabled = true
+                                            if (page.openId === id)
+                                                page.said = answer.said || ""
+                                            page.reload()
+                                            Qt.callLater(() => thread.positionViewAtEnd())
+                                        })
                                     }
                                 }
                             }
@@ -1264,8 +1346,7 @@ Item {
                             flat: true
                             text: page.sioul.text("texts-agent-draft-discard")
                             onClicked: {
-                                page.act("draft-discard", { id: agentDraft.modelData.id })
-                                page.reload()
+                                page.actOff("draft-discard", { id: agentDraft.modelData.id }, () => page.reload())
                             }
                         }
                     }
@@ -1333,7 +1414,7 @@ Item {
                                 ToolButton {
                                     text: "×"
                                     font.pixelSize: 14
-                                    enabled: !page.attaching
+                                    enabled: !page.attaching && page.sendingTo === ""
                                     Accessible.name: page.sioul.text("ui-remove")
                                     ToolTip.visible: hovered
                                     ToolTip.text: page.sioul.text("ui-remove")
@@ -1407,6 +1488,7 @@ Item {
 
                         objectName: "textsDraft"
                         placeholderText: page.sioul.text("texts-write")
+                        readOnly: page.sendingTo !== "" && page.sendingTo === page.openId
                         wrapMode: TextEdit.Wrap
                         Accessible.name: page.sioul.text("texts-write")
                         onTextChanged: page.count()
@@ -1435,7 +1517,7 @@ Item {
                         id: sendButton
 
                         objectName: "textsSend"
-                        enabled: !page.attaching && (draft.text.trim() !== "" || page.attached.length > 0) && page.counted.over !== true
+                        enabled: !page.attaching && page.sendingTo === "" && (draft.text.trim() !== "" || page.attached.length > 0) && page.counted.over !== true
                         text: page.sioul.text("texts-send")
                         icon.name: "document-send"
                         icon.color: page.theme.text
@@ -1445,7 +1527,7 @@ Item {
                     Button {
                         objectName: "textsAttach"
                         visible: page.talk !== null && page.talk.attach === true
-                        enabled: !page.attaching
+                        enabled: !page.attaching && page.sendingTo === ""
                         flat: true
                         text: page.sioul.text("ui-attach")
                         icon.name: "mail-attachment"
@@ -1510,11 +1592,8 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onConfirmed: {
-                    const done = page.act("delete", { id: page.openId })
+                    page.actOff("delete", { id: page.openId }, page.settled)
                     page.close()
-                    page.reload()
-                    if (done.said)
-                        page.sioul.status = done.said
                 }
             }
         }

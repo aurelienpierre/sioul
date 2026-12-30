@@ -35,6 +35,11 @@ Item {
     QtObject {
         id: mock
 
+        // Set by a test that holds the answers back (ActsOff.qml); else each act is made at once.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
+        property string status: ""
+
         // What the page asked, in order: [verb, args].
         property var asked: []
         // An AI agent's drafts for the conversation, made up; taken by « draft-use ».
@@ -539,6 +544,40 @@ Item {
             compare(page.attached.length, 0)
             compare(box.text, "")
             compare(count("unattach"), 0, "their files deleted by texts.rs once shared")
+        }
+
+        // Written off the window's thread: the box waits with its words; refused, they stay; and
+        // refused once another conversation is open, they are back in the box of theirs.
+        function test_a_text_waits_for_its_answer_with_its_words() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                const box = findChild(page, "textsDraft")
+                const send = findChild(page, "textsSend")
+                box.text = "On arrive."
+                page.send()
+                page.send()
+                compare(asked.length, 1, "one text")
+                compare([asked[0].act, asked[0].json.verb, asked[0].json.args.body], ["texts", "send", "On arrive."])
+                verify(box.readOnly && !send.enabled && page.keepMade, "the box waits")
+                compare(box.text, "On arrive.")
+                mock.actedOff(asked[0].token, JSON.stringify({ said: "Not sent.", shared: false }))
+                verify(!box.readOnly && send.enabled)
+                compare([box.text, page.said], ["On arrive.", "Not sent."])
+                page.send()
+                page.select("+33199001235")
+                compare(box.text, "")
+                mock.actedOff(asked[1].token, JSON.stringify({ said: "Not sent.", shared: false }))
+                compare([box.text, page.said], ["", ""], "never in another's box")
+                page.select("+33199001234")
+                compare(box.text, "On arrive.")
+                page.send()
+                mock.actedOff(asked[2].token, JSON.stringify({ said: "", shared: true }))
+                compare(box.text, "")
+                verify(!page.keepMade)
+            } finally {
+                mock.actOff = undefined
+            }
         }
 
         // Ctrl+Enter in the writing box sends as Send does, only while Send can be pressed; Enter alone is a new line.
