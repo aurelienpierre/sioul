@@ -283,6 +283,16 @@ SafeDialog {
                 font.pixelSize: 12
                 color: search.theme.muted
             }
+            // No hours in any answer: Google's page, on a press alone.
+            MapsElsewhere {
+                objectName: "placeSearchElsewhere"
+                visible: search.step === "answered" && !search.examples && !search.found.some(place => place.hours !== "")
+                Layout.fillWidth: true
+                sioul: search.sioul
+                theme: search.theme
+                what: whatField.text
+                where: whereField.text
+            }
             Label {
                 visible: search.problem !== ""
                 Layout.fillWidth: true

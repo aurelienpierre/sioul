@@ -390,6 +390,17 @@ SafeDialog {
                         color: lookup.theme.warm
                     }
                 }
+                // No hours in any answer: Google's page, on a press alone.
+                MapsElsewhere {
+                    objectName: "openingHoursLookupElsewhere"
+                    visible: lookup.step === "answered" && !lookup.examples && !lookup.found.some(office => office.hours !== "")
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    sioul: lookup.sioul
+                    theme: lookup.theme
+                    what: words.text
+                    where: place.text
+                }
             }
 
             // Picked: the hours are on the card; what it lacks, offered.

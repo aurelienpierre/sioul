@@ -15957,6 +15957,8 @@ rules-feature-off = { $name } is off: these rules do nothing.
 rules-feature-off-then = { $name } is off: the rules here that act on it do nothing.
 
 # Looking for a place on the map, and the card a pick makes (places, step 17; placesearch.rs, PlaceSearchDialog.qml).
+maps-elsewhere-open = See it on Google Maps
+maps-elsewhere-sends = Opens Google’s page in your browser, with these words: { $words }. Sioul asks Google nothing itself.
 place-search-title = Look for a place
 place-search-what = What
 place-search-where = Where

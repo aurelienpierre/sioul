@@ -679,6 +679,7 @@ Item {
             waitForRendering(holder.contentItem)
             verify(root.named(holder.contentItem, "openingHoursLookupPick0").visible)
             verify(!root.named(holder.contentItem, "openingHoursLookupPick1").visible, "no hours there: nothing to take")
+            verify(!root.named(holder.contentItem, "openingHoursLookupElsewhere").visible, "hours found: no other map")
             compare(root.inside(holder.contentItem, holder.contentItem.width), "")
             compare(mock.added.length, 0)
             mouseClick(root.named(holder.contentItem, "openingHoursLookupPick0"))
@@ -690,6 +691,28 @@ Item {
             mouseClick(add)
             compare(mock.added, ["phone=+33 1 98 76 54 32"])
             tryVerify(() => !add.visible, 2000, "added once answered")
+            holder.close()
+        }
+
+        // No hours in any answer: Google's page offered, with the words asked, opened on a press alone.
+        function test_without_hours_google_s_page_is_offered() {
+            const holder = createTemporaryObject(lookupComponent, root, {})
+            holder.begin("/books/hall.vcf", root.hall)
+            holder.width = 412
+            tryVerify(() => holder.opened, 2000)
+            const elsewhere = root.named(holder.contentItem, "openingHoursLookupElsewhere")
+            verify(!elsewhere.visible, "nothing answered yet")
+            mouseClick(root.named(holder.footer, "openingHoursLookupGo"))
+            const press = JSON.parse(mock.asked[mock.asked.length - 1]).press
+            const bare = { source: "openstreetmap.org", name: "Example post office", address: "", phone: "", hours: "", note: "", lines: [], source_name: "OpenStreetMap" }
+            mock.hoursFound("/books/hall.vcf", JSON.stringify({ press: press, found: [bare], failed: [] }))
+            tryVerify(() => elsewhere.visible, 2000)
+            elsewhere.what = "Crêperie & fils"
+            elsewhere.where = "3 Rue Haute\n99999 Exempleville"
+            compare(elsewhere.url, "https://www.google.com/maps/search/?api=1&query=Cr%C3%AAperie%20%26%20fils%2C%203%20Rue%20Haute%2C%2099999%20Exempleville")
+            verify(root.named(elsewhere, "mapsElsewhereSends").text.indexOf("Crêperie & fils, 3 Rue Haute, 99999 Exempleville") > 0, "what goes, said")
+            waitForRendering(holder.contentItem)
+            compare(root.inside(holder.contentItem, holder.contentItem.width), "")
             holder.close()
         }
 

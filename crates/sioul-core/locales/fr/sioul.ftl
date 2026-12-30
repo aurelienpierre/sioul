@@ -16445,6 +16445,8 @@ rules-feature-off = La fonctionnalité { $name } est désactivée : ces règle
 rules-feature-off-then = La fonctionnalité { $name } est désactivée : les règles d’ici qui agissent sur elle ne font rien.
 
 # Chercher un lieu sur la carte, et la fiche qu'un choix crée (lieux, étape 17 ; placesearch.rs, PlaceSearchDialog.qml).
+maps-elsewhere-open = Voir sur Google Maps
+maps-elsewhere-sends = Ouvre la page de Google dans votre navigateur, avec ces mots : { $words }. Sioul ne demande rien à Google lui-même.
 place-search-title = Chercher un lieu
 place-search-what = Quoi
 place-search-where = Où

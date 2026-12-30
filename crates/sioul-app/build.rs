@@ -264,6 +264,7 @@ fn main() {
         "qml/JourneyEditor.qml",
         "qml/PlaceSearchDialog.qml",
         "qml/HoursLinks.qml",
+        "qml/MapsElsewhere.qml",
         "qml/SitesPage.qml",
         "qml/SitesWeb.qml",
         "qml/SiteDownloads.qml",

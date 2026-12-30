@@ -173,6 +173,17 @@ Item {
             compare(mock.asked.length, 0, "opened without the row: waits for « Chercher »")
         }
 
+        // No hours in any answer: Google's page, with the two fields' words.
+        function test_without_hours_google_s_page_is_offered() {
+            search.begin("boulangerie")
+            tryCompare(field("placeSearchWhere"), "text", "Exempleville")
+            verify(!field("placeSearchElsewhere").visible)
+            search.ask()
+            root.answer(search.press, [])
+            tryVerify(() => field("placeSearchElsewhere").visible, 2000)
+            compare(field("placeSearchElsewhere").words, "boulangerie, Exempleville")
+        }
+
         function test_nothing_is_asked_while_the_map_is_off() {
             mock.map = "off"
             search.begin("boulangerie")
