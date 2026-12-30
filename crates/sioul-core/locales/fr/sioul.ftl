@@ -5709,6 +5709,15 @@ share-withheld-size = { $count ->
     [one] Son contenu dans le dossier : { $size }.
    *[other] Leurs contenus dans le dossier : { $size }.
 }
+share-space = Votre dossier de partage occupe { $size } sur cet appareil.
+share-space-room = Votre dossier de partage occupe { $size } sur cet appareil. Il reste { $left } à votre compte sur { $host }.
+share-space-audio = Audio { $size }
+share-space-pictures = Images { $size }
+share-space-documents = PDF et documents { $size }
+share-space-texts = Notes écrites { $size }
+share-space-others = Autres fichiers { $size }
+share-space-older = Versions précédentes et images de vos SMS { $size }
+share-space-records = Registres de Sioul { $size }
 share-leaving-title = Ce qui quitte le serveur de votre dossier
 share-leaving-weight = Votre dossier de partage occupe { $size } sur cet appareil, dont { $leaving } qui en partiront d’eux-mêmes, comme dit ci-dessous.
 share-leaving-unread = { $count ->

@@ -5683,6 +5683,15 @@ share-withheld-size = { $count ->
     [one] Its content in the folder: { $size }.
    *[other] Their contents in the folder: { $size }.
 }
+share-space = Your sharing folder takes { $size } on this device.
+share-space-room = Your sharing folder takes { $size } on this device. Your account on { $host } has { $left } left.
+share-space-audio = Audio { $size }
+share-space-pictures = Pictures { $size }
+share-space-documents = PDF and documents { $size }
+share-space-texts = Text notes { $size }
+share-space-others = Other files { $size }
+share-space-older = Earlier versions and pictures of your texts { $size }
+share-space-records = Sioul's records { $size }
 share-leaving-title = Leaving your folder's server
 share-leaving-weight = Your sharing folder holds { $size } on this device, { $leaving } of which will leave by itself, as said below.
 share-leaving-unread = { $count ->

@@ -555,6 +555,8 @@ struct Status {
     gone_devices: Vec<GoneRow>,
     /// What this device takes out of the folder and its server, and why each waits (`leaving_rows`).
     leaving: Vec<LeavingRow>,
+    /// The folder's weight here, the room left on its server, and what it is made of (`space_lines`).
+    space: Vec<String>,
     /// The other devices' files fetched from the server too: where it stands, the switch, the place given by hand.
     backup: Backup,
     /// The accounts Sioul can keep the folder in step with itself (`remote::MIRROR`).
@@ -749,7 +751,8 @@ pub(crate) fn status(folder: &str) -> String {
     let add_device = if on && !cfg!(target_os = "android") { crate::join::add_device(server_place(mirror.as_ref(), &path)) } else { Vec::new() };
     let gone_devices = if on { gone_rows(&path) } else { Vec::new() };
     let leaving = if on { leaving_rows(&path) } else { Vec::new() };
-    json(&Status { on, folder: chosen, sealed: share::sealed(&path), projects: here.shares("projects", &config), never: config.share_never.clone(), lines, problems, parts, vanished, medicines, days, withheld, gone_devices, leaving, backup, servers: server_accounts(&config), mirrored: mirror.is_some(), build, can_again, again, carried_ask, replace, add_device })
+    let space = if on { space_of(&path) } else { Vec::new() };
+    json(&Status { on, folder: chosen, sealed: share::sealed(&path), projects: here.shares("projects", &config), never: config.share_never.clone(), lines, problems, parts, vanished, medicines, days, withheld, gone_devices, leaving, space, backup, servers: server_accounts(&config), mirrored: mirror.is_some(), build, can_again, again, carried_ask, replace, add_device })
 }
 
 /// Settings ▸ Devices, as JSON: whether sharing is on here, and every
@@ -1324,6 +1327,30 @@ fn leaving_rows(folder: &Path) -> Vec<LeavingRow> {
         rows.push(LeavingRow { text: say("share-leaving-next", &[("count", count.to_string()), ("size", size_words(bytes))]), device: String::new() });
     }
     rows
+}
+
+/// The sharing folder's weight here with the room its server said was left
+/// (`remote::State::room`, a day old at most), then what it is made of, the
+/// largest first; nothing while it cannot be read.
+fn space_of(folder: &Path) -> Vec<String> {
+    let Some(key) = key() else { return Vec::new() };
+    let memory = memory_path();
+    let state = sioul_sync::remote::State::load(&memory);
+    space_lines(&share::space(folder, &key, &memory, &here().id), &state, jiff::Timestamp::now().as_second())
+}
+
+/// `space_of`'s words.
+fn space_lines(space: &share::Space, state: &sioul_sync::remote::State, now: i64) -> Vec<String> {
+    if space.total == 0 {
+        return Vec::new();
+    }
+    let size = size_words(space.total);
+    let weight = match state.room.filter(|_| state.room_at > 0 && now - state.room_at <= 86_400 && !state.host().is_empty()) {
+        Some(room) => say("share-space-room", &[("size", size), ("host", state.host()), ("left", size_words(room))]),
+        None => say("share-space", &[("size", size)]),
+    };
+    let kinds: Vec<String> = space.kinds.iter().map(|(kind, bytes)| say(&format!("share-space-{kind}"), &[("size", size_words(*bytes))])).collect();
+    vec![weight, kinds.join(" · ")]
 }
 
 /// The sharing folder's weight on this device, and how much of it leaves by
@@ -5102,6 +5129,23 @@ mod tests {
         std::fs::write(base.join("blobs").join("b"), vec![b'b'; 2_500]).unwrap();
         assert_eq!(weight_of(&base), 3_500, "every file, its folders walked");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The folder's weight with the room its server has left, then its kinds;
+    /// the room left out when the server said none, or long ago.
+    #[test]
+    fn the_folder_s_space_is_said_with_the_room_left() {
+        let now = 1_800_000_000;
+        let space = share::Space { total: 640_000_000, kinds: vec![("audio", 400_000_000), ("pictures", 200_000_000), ("documents", 20_000_000), ("texts", 10_000_000), ("others", 4_000_000), ("older", 3_000_000), ("records", 3_000_000)] };
+        let state = sioul_sync::remote::State { url: "https://cloud.example.org/remote.php/dav/files/someone/Sioul/".into(), room: Some(3_000_000_000), room_at: now - 60, ..Default::default() };
+        let said = space_lines(&space, &state, now);
+        assert_eq!(said[0], say("share-space-room", &[("size", size_words(640_000_000)), ("host", "cloud.example.org".into()), ("left", size_words(3_000_000_000))]));
+        assert_eq!(said[1].split(" · ").count(), 7, "{said:?}");
+        assert!(!said[1].contains("share-space"), "each kind has its words: {said:?}");
+        let alone = say("share-space", &[("size", size_words(640_000_000))]);
+        assert_eq!(space_lines(&space, &sioul_sync::remote::State { room: None, ..state.clone() }, now)[0], alone);
+        assert_eq!(space_lines(&space, &sioul_sync::remote::State { room_at: now - 100_000, ..state.clone() }, now)[0], alone);
+        assert!(space_lines(&share::Space::default(), &state, now).is_empty());
     }
 
     /// The host's room short of this device's records waiting to go up is

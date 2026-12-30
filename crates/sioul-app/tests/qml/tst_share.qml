@@ -159,6 +159,7 @@ Item {
                     { text: "The contents of 3 notes and papers taken out, 12.4 MB, leave once The phone (FP5) has read that they were. The phone (FP5) has been silent since Sat 3 Oct 09:00: if it is no longer in use, “Forget it and remove its files…” lets them go at the next exchange.", device: "a" },
                     { text: "2 earlier versions and contents used lately, 1.1 MB, leave two weeks after their last use.", device: "" }
                 ] : [],
+                space: mock.leaving ? ["Your sharing folder takes 640 MB on this device. Your account on cloud.example.org has 3.2 GB left.", "Audio 400 MB · Pictures 200 MB"] : [],
                 gone_devices: mock.held ? [{ id: "c", name: "The phone (Model 7)", state: "Forgotten here. Its files are still in the folder: 16.1 MB." }] : [],
                 backup: { shown: true, line: "Also fetched directly from cloud.example.org, last at 10:41.", on: true, given: "", found: true, send: !mock.sendsOff(), send_switch: said.sendSwitch, send_line: said.sendLine },
                 servers: [],
@@ -579,6 +580,8 @@ Item {
             panel.reload()
             wait(50)
             verify(shown("share-leaving-title") !== null, "its heading")
+            verify(shown("Your sharing folder takes 640 MB on this device. Your account on cloud.example.org has 3.2 GB left.") !== null, "the room left")
+            verify(shown("Audio 400 MB · Pictures 200 MB") !== null, "what the folder is made of")
             const waiting = "The contents of 3 notes and papers taken out, 12.4 MB, leave once The phone (FP5) has read that they were. The phone (FP5) has been silent since Sat 3 Oct 09:00: if it is no longer in use, “Forget it and remove its files…” lets them go at the next exchange."
             verify(shown(waiting) !== null, "the device it waits for, named")
             verify(shown("2 earlier versions and contents used lately, 1.1 MB, leave two weeks after their last use.") !== null)

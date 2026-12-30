@@ -5644,6 +5644,58 @@ pub fn leaving(memory: &Path, computer: &str) -> Leaving {
     Memory::load(memory, computer).leaving
 }
 
+/// What the sharing folder holds on this device, by the kind of what is
+/// sealed in it, for Settings (`space`): sizes, never a name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Space {
+    /// Every file's size, summed.
+    pub total: u64,
+    /// The same, by kind, the largest first, none empty: "audio",
+    /// "pictures", "documents" (PDF and office files), "texts", "others"
+    /// (any other file a current record names), "older" (sealed contents no
+    /// current file is: earlier versions, the texts' pictures) and
+    /// "records" (the devices' records and what goes with them).
+    pub kinds: Vec<(&'static str, u64)>,
+}
+
+/// The kind of a shared file, by its name (`Space::kinds`).
+fn space_kind(name: &str) -> &'static str {
+    use sioul_core::notes::NoteKind;
+    match sioul_core::notes::kind_of_file(name) {
+        Some(NoteKind::Audio) => "audio",
+        Some(NoteKind::Image) => "pictures",
+        Some(NoteKind::Pdf | NoteKind::Document) => "documents",
+        Some(NoteKind::Text) => "texts",
+        None => "others",
+    }
+}
+
+/// The folder's weight here, by kind (`Space`): its folders walked, sizes
+/// only, nothing opened; each sealed content's kind from the file this
+/// device's memory names it by.
+pub fn space(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str) -> Space {
+    let memory = Memory::read_all(memory, computer);
+    let kinds: BTreeMap<String, &'static str> = memory.entries.iter().filter(|(name, known)| name.starts_with(FILES) && !known.h.is_empty()).map(|(name, known)| (crate::blobs::name(key, &known.h), space_kind(file_of(name)))).collect();
+    let mut by_kind: BTreeMap<&'static str, u64> = BTreeMap::new();
+    let blobs = folder.join("blobs");
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(dir) = folders.pop() {
+        for item in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+            let Ok(meta) = item.metadata() else { continue };
+            if meta.present_dir() {
+                folders.push(item.path());
+            } else if meta.present_file() {
+                let kind = if dir == blobs { kinds.get(item.file_name().to_string_lossy().as_ref()).copied().unwrap_or("older") } else { "records" };
+                *by_kind.entry(kind).or_default() += meta.len();
+            }
+        }
+    }
+    let total = by_kind.values().sum();
+    let mut kinds: Vec<(&'static str, u64)> = by_kind.into_iter().filter(|(_, bytes)| *bytes > 0).collect();
+    kinds.sort_by_key(|(kind, bytes)| (std::cmp::Reverse(*bytes), *kind));
+    Space { total, kinds }
+}
+
 /// The parts whose files are sealed apart (`Shape::Files`): what one of their
 /// records names is a sealed file of the folder, the same bytes the same
 /// file whatever the part (`blobs::name`): a note and a paper alike.

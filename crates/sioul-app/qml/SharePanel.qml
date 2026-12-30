@@ -1327,6 +1327,25 @@ ColumnLayout {
             }
         }
     }
+    // The folder's weight here with the room left on its server, then what it
+    // is made of, the largest first: sizes, never a file's name.
+    Repeater {
+        model: panel.status.space || []
+
+        delegate: Label {
+            required property int index
+            required property string modelData
+
+            objectName: "shareSpace" + index
+            Layout.topMargin: index === 0 ? 12 : 0
+            Layout.fillWidth: true
+            text: modelData
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: index === 0 ? panel.theme.text : panel.theme.muted
+        }
+    }
     // What this device takes out of the folder and its server, and why each
     // waits (docs/database.md, "Old contents go"): sizes, never a file's name;
     // a device it waits for named, with "Forget it and remove its files…".

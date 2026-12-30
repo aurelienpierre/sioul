@@ -3418,3 +3418,44 @@ fn a_device_that_lost_its_memory_marks_its_own_never_take_outs_again() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+
+/// The folder's weight is said by kind, the largest first, and adds up to
+/// every file in it: the contents by the notes that name them, an earlier
+/// version apart, the records apart.
+#[test]
+fn the_folder_s_weight_is_said_by_kind() {
+    // Bytes that do not compress.
+    let noise = |seed: u32, len: usize| -> Vec<u8> {
+        let mut x = seed;
+        (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                (x >> 8) as u8
+            })
+            .collect()
+    };
+    let base = scratch("space");
+    let folder = base.join("shared");
+    std::fs::create_dir_all(&folder).unwrap();
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let a = Computer::new(&base, "aaaa0001");
+    let notes = base.join("notes");
+    put(&notes, "memo.opus", &noise(7, 90_000));
+    put(&notes, "plan.PDF", &noise(8, 40_000));
+    put(&notes, "trip/map.png", &noise(9, 20_000));
+    put(&notes, "list.md", b"bread");
+    with_notes(&a, &folder, &key, NOW, &notes);
+    // The memo recorded again: its first sound is an earlier version.
+    put(&notes, "memo.opus", &noise(6, 80_000));
+    with_notes(&a, &folder, &key, NOW + MINUTE, &notes);
+    let space = space(&folder, &key, &a.memory, &a.id);
+    let of = |kind: &str| space.kinds.iter().find(|(k, _)| *k == kind).map_or(0, |(_, bytes)| *bytes);
+    for (kind, least) in [("audio", 80_000), ("documents", 40_000), ("pictures", 20_000), ("texts", 5), ("older", 90_000), ("records", 1)] {
+        assert!(of(kind) >= least, "{kind}: {space:?}");
+    }
+    assert!(of("audio") < 90_000, "the earlier version is apart: {space:?}");
+    assert_eq!(space.kinds[0].0, "older", "the largest first: {space:?}");
+    assert_eq!(space.kinds.iter().map(|(_, bytes)| bytes).sum::<u64>(), space.total);
+}
