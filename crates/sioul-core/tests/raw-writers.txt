@@ -1543,4 +1543,5 @@ sioul-sync/src/bound.rs	save	1	crate::files::write_whole(&mark, &mark.with_exten
 
 # sioul-core/src/mailsign/mod.rs: a signature's picture, by its content's name, kept or let go (data/signatures): no item.
 sioul-core/src/mailsign/mod.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
-sioul-core/src/mailsign/mod.rs	let_go	1	crate::files::remove_file(folder.join(name))
+sioul-core/src/mailsign/mod.rs	tidy	1	crate::files::remove_file(folder.join(&name))
+sioul-core/src/mailsign/mod.rs	tidy	1	crate::filelock::replace(unnamed, text.as_bytes())

@@ -617,6 +617,11 @@ pub mod qobject {
         #[qinvokable]
         fn mail_preview(self: &Sioul, markdown: &QString) -> QString;
 
+        /// The signature of `account` as it leaves below the text of the
+        /// draft `id`, for that Preview (`mail::signature_below`).
+        #[qinvokable]
+        fn signature_below(self: &Sioul, id: &QString, account: &QString) -> QString;
+
         /// The writing window's text once « From » changes: the signature of
         /// the address before gives way to the new one's
         /// (`compose::Draft::signature_swapped`); a pure function of its words.
@@ -9382,6 +9387,10 @@ impl qobject::Sioul {
 
     fn mail_preview(&self, markdown: &QString) -> QString {
         QString::from(&sioul_core::compose::mail_html(&markdown.to_string()))
+    }
+
+    fn signature_below(&self, id: &QString, account: &QString) -> QString {
+        QString::from(&crate::mail::signature_below(&id.to_string(), &account.to_string()))
     }
 
     fn signature_swapped(&self, body: &QString, before: &QString, after: &QString) -> QString {

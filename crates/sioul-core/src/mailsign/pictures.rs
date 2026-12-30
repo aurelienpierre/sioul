@@ -17,6 +17,9 @@ use std::io::Cursor;
 pub const LARGEST_FILE: u64 = 20 << 20;
 /// The most pixels decoded (a phone's photo holds 12 to 50 million).
 const MOST_PIXELS: u64 = 64_000_000;
+/// A photo larger than twice this on its short side is averaged by blocks as it is read, down to
+/// this at least: more than any place needs (`Place::drawn`, twice).
+const SHRUNK_TO: u32 = 512;
 const FIRST_QUALITY: u8 = 88;
 const LAST_QUALITY: u8 = 40;
 
@@ -102,6 +105,11 @@ fn blank_of(width: u32, height: u32) -> Result<Rgba, Refused> {
 
 /// Pixels of one to four channels, eight bits each, as RGBA.
 fn rgba_of(width: u32, height: u32, channels: usize, data: &[u8]) -> Result<Rgba, Refused> {
+    // A large photo is averaged by blocks as it is read, never held twice whole (a phone's memory).
+    let block = width.min(height) / SHRUNK_TO;
+    if matches!(channels, 1 | 3) && block > 1 {
+        return blocks_of(width, height, channels, data, block);
+    }
     let mut image = blank_of(width, height)?;
     if data.len() < image.pixels.len() / 4 * channels {
         return Err(Refused::Unread);
@@ -114,6 +122,31 @@ fn rgba_of(width: u32, height: u32, channels: usize, data: &[u8]) -> Result<Rgba
             [r, g, b, a] => [r, g, b, a],
             _ => return Err(Refused::Unread),
         });
+    }
+    Ok(image)
+}
+
+/// The same, each `block` × `block` square of its pixels made one; no transparency.
+fn blocks_of(width: u32, height: u32, channels: usize, data: &[u8], block: u32) -> Result<Rgba, Refused> {
+    let (wide, square) = (width as usize, block as usize);
+    if data.len() < wide * height as usize * channels {
+        return Err(Refused::Unread);
+    }
+    let mut image = blank_of(width / block, height / block)?;
+    for y in 0..image.height {
+        for x in 0..image.width {
+            let mut sum = [0u32; 3];
+            for sy in 0..square {
+                let from = ((y as usize * square + sy) * wide + x as usize * square) * channels;
+                for p in data[from..from + square * channels].chunks_exact(channels) {
+                    for (total, value) in sum.iter_mut().zip([p[0], p[channels / 2], p[channels - 1]]) {
+                        *total += u32::from(value);
+                    }
+                }
+            }
+            let [r, g, b] = sum.map(|total| (total / (block * block)) as u8);
+            image.set(x, y, [r, g, b, 255]);
+        }
     }
     Ok(image)
 }

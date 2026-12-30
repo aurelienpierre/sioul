@@ -202,10 +202,11 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
     // The address it goes from changed, its words not: a signature typed in the text follows, as in
     // the window; the one below it is the address's own already.
     if new.account != draft.account && !new.signature_below && !changed.contains_key("body") {
-        let signature = |id: &str| s.config.account(id).map(|a| sioul_core::mailsign::Block::of(a).typed()).unwrap_or_default();
+        let signature = |id: &str| s.config.account(id).map(|a| sioul_core::mailsign::typed_in(&new.body, a)).unwrap_or_default();
         let before = signature(&draft.account);
         if !before.is_empty() {
-            new.body = Draft::signature_swapped(&new.body, Some(&before), Some(&signature(&new.account)));
+            let after = signature(&new.account);
+            new.body = Draft::signature_swapped(&new.body, Some(&before), Some(&after));
         }
     }
     Ok(new)

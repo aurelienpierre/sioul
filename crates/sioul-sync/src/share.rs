@@ -17792,7 +17792,7 @@ mod tests {
         let came = phone.exchange(&folder, &key, NOW + 2 * MINUTE);
         assert!(came.written.contains(SIGNATURES) && came.pending == 0, "{came:?}");
         assert_eq!(mailsign::kept(&of(&phone), &name), Some(made));
-        mailsign::let_go(&of(&desk), &[name.clone()], &[]);
+        std::fs::remove_file(of(&desk).join(&name)).unwrap();
         desk.exchange(&folder, &key, NOW + 3 * MINUTE);
         phone.exchange(&folder, &key, NOW + 4 * MINUTE);
         assert_eq!(mailsign::kept(&of(&phone), &name), None, "gone from both");

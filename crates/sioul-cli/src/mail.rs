@@ -144,7 +144,7 @@ pub(crate) fn run(s: &Session, command: MailCommand) -> Result<(), String> {
                 draft.subject = subject;
             }
             draft.body = body;
-            draft.signature_below = true;
+            draft.signature_below = !sioul_core::mailsign::closes(&draft.body, &account);
             draft.attachments = attach;
             draft.sign = sign;
             draft.encrypt = encrypt;
