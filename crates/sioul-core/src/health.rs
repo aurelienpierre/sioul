@@ -775,11 +775,11 @@ impl Health {
                 && p.until.is_none_or(|until| out_of <= until)
             {
                 let day = out_of.checked_sub(Span::new().days(2)).unwrap_or(out_of);
-                out.push(Errand { key: format!("refill:{}:{}", p.id, out_of), prescription: p.id.clone(), kind: ErrandKind::Refill, day, title: p.title.clone() });
+                out.push(Errand { key: format!("refill:{}:{}", p.id, out_of), prescription: p.id.clone(), kind: ErrandKind::Refill, day, title: p.title.clone(), ..Errand::default() });
             }
             if let Some(until) = p.until {
                 let day = until.checked_sub(Span::new().days(14)).unwrap_or(until);
-                out.push(Errand { key: format!("renew:{}:{until}", p.id), prescription: p.id.clone(), kind: ErrandKind::Renew, day, title: p.title.clone() });
+                out.push(Errand { key: format!("renew:{}:{until}", p.id), prescription: p.id.clone(), kind: ErrandKind::Renew, day, title: p.title.clone(), ..Errand::default() });
             }
         }
         out.sort_by_key(|e| e.day);
@@ -1422,7 +1422,23 @@ pub struct Errand {
     pub kind: ErrandKind,
     /// From when the task can start.
     pub day: Date,
+    /// The prescription's title; a medicine's name for one bought freely
+    /// (`prescription` is then empty).
     pub title: String,
+    /// What the task's note says: the usual order (« 3 boxes »), or each
+    /// medicine running low, one a line. "" none.
+    pub note: String,
+    /// An errand by stock: the supply whose stock ends (the first of them). "" by date.
+    pub supply: String,
+    /// The other keys this one task stands for (several medicines of one
+    /// prescription running low together): recorded with `key` once made.
+    pub also: Vec<String>,
+}
+
+impl Default for Errand {
+    fn default() -> Errand {
+        Errand { key: String::new(), prescription: String::new(), kind: ErrandKind::Refill, day: Date::constant(1970, 1, 1), title: String::new(), note: String::new(), supply: String::new(), also: Vec::new() }
+    }
 }
 
 /// What an errand's task is titled, in each language Sioul writes: its

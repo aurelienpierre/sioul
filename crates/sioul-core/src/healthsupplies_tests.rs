@@ -517,3 +517,272 @@ fn ids_are_unique_across_both_lists() {
     let _ = std::fs::remove_dir_all(&plain);
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
+
+// The errands (docs/health.md, "Prescriptions"): the pharmacy and the doctor, from dates and from stocks.
+
+fn day(month: i8, day: i8) -> Date {
+    jiff::civil::date(2030, month, day)
+}
+
+/// 10 March 2030.
+fn today() -> Date {
+    day(3, 10)
+}
+
+fn a_stock(medicine: &str, counted: i64, ends: Option<Date>, order: &str) -> StockOf {
+    StockOf { supply: medicine.into(), medicine: medicine.into(), counted: Some(counted), ends, order: order.into() }
+}
+
+fn prescribed(id: &str, prescription: &str) -> Medicine {
+    Medicine { prescription: Some(prescription.into()), ..medicine(id, "1 tablet", &["08:00"]) }
+}
+
+fn prescription(id: &str, until: Option<Date>, rhythm: Option<(u32, Date)>) -> crate::health::Prescription {
+    crate::health::Prescription { id: id.into(), title: format!("Dr Example, {id}"), until, refill_days: rhythm.map(|r| r.0), last_refill: rhythm.map(|r| r.1), ..Default::default() }
+}
+
+/// (key, kind, day) of each errand, none made yet.
+fn made_of(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets) -> Vec<(String, ErrandKind, Date)> {
+    errands(health, extras, stocks, presets, &|_| false, today()).into_iter().map(|e| (e.key, e.kind, e.day)).collect()
+}
+
+#[test]
+fn without_prescription_the_errand_comes_by_stock_alone_with_its_days_ahead() {
+    let magnelia = medicine("magnelia", "1 tablet", &["08:00"]);
+    let health_ = health(vec![magnelia.clone()]);
+    let mut extras = Extras::default();
+    let presets = Presets::shipped();
+    // Ten days of stock: nothing yet, a week being the notice.
+    let ten = [a_stock("magnelia", 100, Some(day(3, 20)), "3 boxes")];
+    assert!(errands(&health_, &extras, &ten, &presets, &|_| false, today()).is_empty());
+    // A week left: the pharmacy, at any time, the usual order in its note; never a renewal.
+    let seven = [a_stock("magnelia", 100, Some(day(3, 17)), "3 boxes")];
+    let made = errands(&health_, &extras, &seven, &presets, &|_| false, today());
+    assert_eq!(made.len(), 1);
+    assert_eq!((made[0].key.as_str(), made[0].kind, made[0].day, made[0].prescription.as_str()), ("stock:magnelia:100", ErrandKind::Refill, today(), ""));
+    assert_eq!((made[0].title.as_str(), made[0].note.as_str(), made[0].supply.as_str()), ("magnelia", "3 boxes", "magnelia"));
+    // Two weeks kept ahead: the same ten days of stock ask for it, from eleven days ago.
+    extras.apply(&magnelia, &crate::medicine_extras::Edit { ahead_days: Some(14), ..Default::default() }, &[]).unwrap();
+    assert_eq!(made_of(&health_, &extras, &ten, &presets), [("stock:magnelia:100".to_string(), ErrandKind::Refill, day(2, 27))]);
+    // Prescribed but sold freely: said so, it goes by its stock, and its prescription asks for nothing.
+    let mut free = health(vec![prescribed("magnelia", "p")]);
+    free.prescriptions.push(prescription("p", Some(day(3, 15)), Some((30, day(2, 10)))));
+    let mut said = Extras::default();
+    said.apply(&free.medicines[0], &crate::medicine_extras::Edit { needs_prescription: Some(Some(false)), ..Default::default() }, &[]).unwrap();
+    assert_eq!(made_of(&free, &said, &seven, &presets), [("stock:magnelia:100".to_string(), ErrandKind::Refill, today())]);
+    // Bought on a prescription not kept here: by its stock, without the days ahead.
+    let mut needs = Extras::default();
+    needs.apply(&magnelia, &crate::medicine_extras::Edit { needs_prescription: Some(Some(true)), ahead_days: Some(14), ..Default::default() }, &[]).unwrap();
+    assert!(made_of(&health_, &needs, &ten, &presets).is_empty());
+    assert_eq!(made_of(&health_, &needs, &seven, &presets).len(), 1);
+}
+
+#[test]
+fn without_prescription_and_without_stock_nothing_is_made() {
+    let health_ = health(vec![medicine("magnelia", "1 tablet", &["08:00"])]);
+    let presets = Presets::shipped();
+    assert!(errands(&health_, &Extras::default(), &[], &presets, &|_| false, today()).is_empty(), "no supply");
+    let never = [StockOf { supply: "magnelia".into(), medicine: "magnelia".into(), counted: None, ends: None, order: String::new() }];
+    assert!(errands(&health_, &Extras::default(), &never, &presets, &|_| false, today()).is_empty(), "a supply never counted");
+    // Paused, or past its last day: nothing, whatever its stock.
+    let low = [a_stock("magnelia", 100, Some(day(3, 11)), "")];
+    for stopped in [Medicine { paused: true, ..medicine("magnelia", "1 tablet", &["08:00"]) }, Medicine { until: Some(day(3, 9)), ..medicine("magnelia", "1 tablet", &["08:00"]) }] {
+        assert!(errands(&health(vec![stopped]), &Extras::default(), &low, &presets, &|_| false, today()).is_empty());
+    }
+}
+
+#[test]
+fn with_prescription_the_errand_waits_for_a_valid_prescription() {
+    let mut health_ = health(vec![prescribed("corvan", "p")]);
+    health_.prescriptions.push(prescription("p", Some(day(6, 30)), None));
+    let presets = Presets::shipped();
+    let extras = Extras::default();
+    // Fifteen days of stock: only the renewal by its date, two weeks before the end.
+    let far = [a_stock("corvan", 100, Some(day(3, 25)), "")];
+    assert_eq!(made_of(&health_, &extras, &far, &presets), [("renew:p:2030-06-30".to_string(), ErrandKind::Renew, day(6, 16))]);
+    // Five days of stock, the prescription valid until then: the pharmacy, titled by the prescription.
+    let low = [a_stock("corvan", 100, Some(day(3, 15)), "1 box")];
+    let made = errands(&health_, &extras, &low, &presets, &|_| false, today());
+    assert_eq!(made.iter().map(|e| (e.key.as_str(), e.kind, e.day)).collect::<Vec<_>>(), [("stock:corvan:100", ErrandKind::Refill, day(3, 8)), ("renew:p:2030-06-30", ErrandKind::Renew, day(6, 16))]);
+    assert_eq!((made[0].prescription.as_str(), made[0].title.as_str(), made[0].note.as_str()), ("p", "Dr Example, p", "1 box"));
+    // The days ahead are not read for a medicine with prescription: the pharmacy gives its rhythm at a time.
+    let mut ahead = Extras::default();
+    ahead.apply(&health_.medicines[0], &crate::medicine_extras::Edit { ahead_days: Some(30), ..Default::default() }, &[]).unwrap();
+    assert_eq!(made_of(&health_, &ahead, &far, &presets).len(), 1);
+    // The prescription ended: the pharmacy cannot serve it, no pharmacy errand.
+    health_.prescriptions[0].until = Some(day(3, 1));
+    assert!(made_of(&health_, &extras, &low, &presets).iter().all(|(_, kind, _)| *kind == ErrandKind::Renew));
+    // A prescription without an end is always valid.
+    health_.prescriptions[0].until = None;
+    assert_eq!(made_of(&health_, &extras, &low, &presets), [("stock:corvan:100".to_string(), ErrandKind::Refill, day(3, 8))]);
+}
+
+#[test]
+fn a_stock_ending_after_the_prescription_makes_the_renewal_once_with_the_date_s_own_key() {
+    let mut health_ = health(vec![prescribed("corvan", "p")]);
+    health_.prescriptions.push(prescription("p", Some(day(3, 12)), None));
+    let low = [a_stock("corvan", 100, Some(day(3, 15)), "")];
+    let extras = Extras::default();
+    // The prescription ends on the 12th, the stock on the 15th: one renewal, the date's own key and day.
+    assert_eq!(made_of(&health_, &extras, &low, &Presets::shipped()), [("renew:p:2030-03-12".to_string(), ErrandKind::Renew, day(2, 26))]);
+    // The renewal by date turned off: the stock alone makes it, the same key, so never a second task.
+    let by_stock_alone = Presets { renewal: None, ..Presets::shipped() };
+    assert_eq!(made_of(&health_, &extras, &low, &by_stock_alone), [("renew:p:2030-03-12".to_string(), ErrandKind::Renew, day(3, 8))]);
+    // The date's notice shorter than the stock's: from the earlier of the two days.
+    let short = Presets { renewal: Some(1), ..Presets::shipped() };
+    assert_eq!(made_of(&health_, &extras, &low, &short), [("renew:p:2030-03-12".to_string(), ErrandKind::Renew, day(3, 8))]);
+    // The stock still far: the date alone.
+    let far = [a_stock("corvan", 100, Some(day(4, 30)), "")];
+    assert_eq!(made_of(&health_, &extras, &far, &by_stock_alone), []);
+    assert_eq!(made_of(&health_, &extras, &far, &Presets::shipped()), [("renew:p:2030-03-12".to_string(), ErrandKind::Renew, day(2, 26))]);
+}
+
+#[test]
+fn a_counted_stock_silences_the_errand_by_date() {
+    // The pharmacy gave 30 days on 10 February: by its rhythm the medicines run out on 12 March.
+    let mut health_ = health(vec![prescribed("corvan", "p"), prescribed("lumiel", "p")]);
+    health_.prescriptions.push(prescription("p", None, Some((30, day(2, 10)))));
+    let (extras, presets) = (Extras::default(), Presets::shipped());
+    let by_rhythm = ("refill:p:2030-03-12".to_string(), ErrandKind::Refill, day(3, 10));
+    assert_eq!(made_of(&health_, &extras, &[], &presets), [by_rhythm.clone()], "nothing counted: as before");
+    assert_eq!(made_of(&health_, &extras, &[], &presets), health_.errands().into_iter().map(|e| (e.key, e.kind, e.day)).collect::<Vec<_>>(), "exactly today's errand");
+    // Both counted, and lasting: the rhythm says nothing, the boxes do.
+    let both = [a_stock("corvan", 100, Some(day(4, 20)), ""), a_stock("lumiel", 100, Some(day(4, 2)), "")];
+    assert!(made_of(&health_, &extras, &both, &presets).is_empty());
+    // One counted, one not: the rhythm still speaks for the one nobody counted, and the counted
+    // stock adds no second errand while it lasts until the rhythm's own.
+    let one = [a_stock("corvan", 100, Some(day(3, 14)), "")];
+    assert_eq!(made_of(&health_, &extras, &one, &presets), [by_rhythm.clone()]);
+    // A counted stock that ends before the rhythm's errand would begin has its own.
+    let early = [a_stock("corvan", 100, Some(day(3, 9)), "")];
+    assert_eq!(made_of(&health_, &extras, &early, &presets), [("stock:corvan:100".to_string(), ErrandKind::Refill, day(3, 2)), by_rhythm.clone()]);
+    // A prescription no medicine is tied to keeps its errands by date.
+    let alone = Health { prescriptions: health_.prescriptions.clone(), ..Health::default() };
+    assert_eq!(made_of(&alone, &extras, &[], &presets), [by_rhythm]);
+    // Its medicines all paused: no pharmacy.
+    let mut paused = health_.clone();
+    paused.medicines.iter_mut().for_each(|m| m.paused = true);
+    paused.prescriptions[0].until = Some(day(5, 1));
+    assert_eq!(made_of(&paused, &extras, &[], &presets), [("renew:p:2030-05-01".to_string(), ErrandKind::Renew, day(4, 17))], "the renewal by its date only");
+}
+
+#[test]
+fn a_stock_to_count_again_goes_by_date() {
+    let dir = folder("errands-recount");
+    let root = dir.join("health-supplies");
+    ensure(&root).unwrap();
+    let corvan = prescribed("corvan", "p");
+    let mut health_ = health(vec![corvan.clone()]);
+    health_.prescriptions.push(prescription("p", None, Some((30, day(2, 10)))));
+    let supply = tied(&root, &corvan, stamp(1, 9, 0));
+    let tr = crate::i18n::Translator::new("en");
+    let read = |now: &Zoned| {
+        let list = List::load(&root).unwrap();
+        stocks(&health_, &list, &supplies::latest(&supplies::read_moves(&root, "desk").lines), now, &tr)
+    };
+    let now = at(10, 9, 0);
+    // A full box: counted, it lasts a month, and the rhythm's errand is silent.
+    let counted = read(&now);
+    assert_eq!((counted.len(), counted[0].counted, counted[0].ends), (1, Some(stamp(1, 9, 0)), Some(day(4, 9))));
+    assert!(made_of(&health_, &Extras::default(), &counted, &Presets::shipped()).is_empty());
+    // Counted at nothing while the doses go on: to count again, so the date speaks, as with no stock.
+    recount(&root, "desk", &supply, 0, Qty::ZERO, stamp(10, 8, 30)).unwrap();
+    let again = read(&now);
+    assert_eq!((again[0].counted, again[0].ends), (Some(stamp(10, 8, 30)), None));
+    assert_eq!(made_of(&health_, &Extras::default(), &again, &Presets::shipped()), [("refill:p:2030-03-12".to_string(), ErrandKind::Refill, day(3, 10))]);
+}
+
+#[test]
+fn once_per_count_or_arrival() {
+    let dir = folder("errands-once");
+    let root = dir.join("health-supplies");
+    ensure(&root).unwrap();
+    let magnelia = medicine("magnelia", "1 tablet", &["08:00"]);
+    let health_ = health(vec![magnelia.clone()]);
+    let supply = tied(&root, &magnelia, stamp(1, 9, 0));
+    supplies::change(&root, &supply.id, &Change { bought_by: Some("90".into()), ..Change::default() }).unwrap();
+    let tr = crate::i18n::Translator::new("en");
+    let (extras, presets) = (Extras::default(), Presets::shipped());
+    let read = |now: &Zoned| stocks(&health_, &List::load(&root).unwrap(), &supplies::latest(&supplies::read_moves(&root, "desk").lines), now, &tr);
+    let mut done: BTreeSet<String> = BTreeSet::new();
+    // Counted again at five tablets on the 10th: five days left, the pharmacy, its usual three boxes in the note.
+    recount(&root, "desk", &supply, 0, q("5"), stamp(10, 8, 30)).unwrap();
+    let now = at(10, 9, 0);
+    let made = errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date());
+    let first = format!("stock:{}:{}", supply.id, stamp(10, 8, 30));
+    assert_eq!(made.iter().map(|e| (e.key.clone(), e.note.clone())).collect::<Vec<_>>(), [(first.clone(), "3 boxes".to_string())]);
+    // Its task made: nothing more for that count, the next day either.
+    done.insert(first.clone());
+    assert!(errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date()).is_empty());
+    assert!(errands(&health_, &extras, &read(&at(11, 9, 0)), &presets, &|key| done.contains(key), day(3, 11)).is_empty());
+    // A started box arrives on the 11th, one tablet left in it: still low, and a new arrival is a new turn.
+    let list = List::load(&root).unwrap();
+    receive(&root, "desk", list.get(&supply.id).unwrap(), &BoxIn { serial: "71203984519999".into(), left: Some(q("1")), ..BoxIn::default() }, stamp(11, 10, 0)).unwrap();
+    let now = at(11, 10, 5);
+    let made = errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date());
+    assert_eq!(made.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), [format!("stock:{}:{}", supply.id, stamp(11, 10, 0))]);
+    // Three full boxes arrive: nothing to buy, and receiving them ticks no errand (`errands` writes nothing).
+    for serial in ["71203984510001", "71203984510002", "71203984510003"] {
+        let list = List::load(&root).unwrap();
+        receive(&root, "desk", list.get(&supply.id).unwrap(), &BoxIn { serial: serial.into(), ..BoxIn::default() }, stamp(11, 11, 0)).unwrap();
+    }
+    assert!(errands(&health_, &extras, &read(&at(11, 11, 5)), &presets, &|key| done.contains(key), day(3, 11)).is_empty());
+}
+
+#[test]
+fn several_medicines_of_one_prescription_make_one_errand() {
+    let mut health_ = health(vec![prescribed("corvan", "p"), prescribed("lumiel", "p"), prescribed("osteva", "p")]);
+    health_.prescriptions.push(prescription("p", None, None));
+    let (extras, presets) = (Extras::default(), Presets::shipped());
+    let low = [a_stock("lumiel", 200, Some(day(3, 16)), "2 boxes"), a_stock("corvan", 100, Some(day(3, 14)), ""), a_stock("osteva", 300, Some(day(5, 1)), "")];
+    let made = errands(&health_, &extras, &low, &presets, &|_| false, today());
+    assert_eq!(made.len(), 1, "one visit to the pharmacy");
+    assert_eq!((made[0].key.as_str(), made[0].also.clone(), made[0].day), ("stock:corvan:100", vec!["stock:lumiel:200".to_string()], day(3, 7)));
+    assert_eq!((made[0].title.as_str(), made[0].note.as_str()), ("Dr Example, p", "corvan\nlumiel · 2 boxes"), "titled by the prescription, each medicine a line");
+    // Made, its other key recorded with it: nothing again.
+    let done = ["stock:corvan:100", "stock:lumiel:200"];
+    assert!(errands(&health_, &extras, &low, &presets, &|key| done.contains(&key), today()).is_empty());
+    // One that runs low after the task was made is an errand of its own.
+    let later = [low[0].clone(), low[1].clone(), a_stock("osteva", 300, Some(day(3, 17)), "")];
+    let made = errands(&health_, &extras, &later, &presets, &|key| done.contains(&key), today());
+    assert_eq!(made.iter().map(|e| (e.key.as_str(), e.note.as_str(), e.also.len())).collect::<Vec<_>>(), [("stock:osteva:300", "osteva", 0)]);
+}
+
+#[test]
+fn each_preset_off_makes_nothing() {
+    // One of each: a renewal by date (p), a pharmacy by rhythm (q), a pharmacy by stock (r),
+    // a renewal by stock (s), a medicine bought freely.
+    let mut health_ = health(vec![prescribed("corvan", "q"), prescribed("lumiel", "r"), prescribed("osteva", "s"), medicine("magnelia", "1 tablet", &["08:00"])]);
+    health_.prescriptions.extend([prescription("p", Some(day(3, 20)), None), prescription("q", None, Some((30, day(2, 10)))), prescription("r", None, None), prescription("s", Some(day(3, 12)), None)]);
+    let low = [a_stock("lumiel", 1, Some(day(3, 14)), ""), a_stock("osteva", 2, Some(day(3, 15)), ""), a_stock("magnelia", 3, Some(day(3, 13)), "")];
+    let extras = Extras::default();
+    let keys = |presets: &Presets| -> BTreeSet<String> { errands(&health_, &extras, &low, presets, &|_| false, today()).into_iter().map(|e| e.key).collect() };
+    let all = keys(&Presets::shipped());
+    let expected: BTreeSet<String> = ["renew:p:2030-03-20", "refill:q:2030-03-12", "stock:lumiel:1", "renew:s:2030-03-12", "stock:magnelia:3"].into_iter().map(String::from).collect();
+    assert_eq!(all, expected);
+    let off = |presets: Presets, gone: &[&str]| {
+        let left: BTreeSet<String> = expected.iter().filter(|key| !gone.contains(&key.as_str())).cloned().collect();
+        assert_eq!(keys(&presets), left, "{presets:?}");
+    };
+    // The renewal by date off: p's goes; s's is still made, by its stock.
+    off(Presets { renewal: None, ..Presets::shipped() }, &["renew:p:2030-03-20"]);
+    off(Presets { refill_by_rhythm: None, ..Presets::shipped() }, &["refill:q:2030-03-12"]);
+    off(Presets { refill_by_stock: None, ..Presets::shipped() }, &["stock:lumiel:1"]);
+    // The renewal by stock off: s's is still made, by its date.
+    off(Presets { renewal_by_stock: None, ..Presets::shipped() }, &[]);
+    off(Presets { renewal: None, renewal_by_stock: None, ..Presets::shipped() }, &["renew:p:2030-03-20", "renew:s:2030-03-12"]);
+    off(Presets { refill_free: None, ..Presets::shipped() }, &["stock:magnelia:3"]);
+    assert!(keys(&Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None }).is_empty());
+    // As the settings say them: on unless said, their days and the way a dose counts their own.
+    let read = |text: &str| Presets::of(&toml::from_str::<crate::config::Config>(text).unwrap());
+    assert_eq!(read(""), Presets::shipped());
+    assert_eq!(read("[presets.pharmacy-by-stock]\non = false\n"), Presets { refill_by_stock: None, ..Presets::shipped() });
+    assert_eq!(read("[presets.prescription-renewal.params]\ndays = \"21\"\n[presets.pharmacy-without-prescription.params]\ndays = \"10\"\n"), Presets { renewal: Some(21), refill_free: Some(10), ..Presets::shipped() });
+    assert_eq!(read("[presets.pharmacy-by-rhythm.params]\ndays = \"soon\"\n"), Presets::shipped(), "a number that does not read: as shipped");
+    assert_eq!(read("[presets.medicine-stock-follows-doses.params]\ncounts = \"taken\"\n").counts, Some(Counts::Taken));
+    assert_eq!(read("[presets.medicine-stock-follows-doses]\non = false\n").counts, None);
+    for (id, entry) in PRESETS.iter().zip(["K.1", "K.2", "K.3", "K.4", "K.7", "K.8"]) {
+        let preset = crate::wiring::declare::presets().into_iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is declared"));
+        assert_eq!(preset.entry, entry);
+    }
+}

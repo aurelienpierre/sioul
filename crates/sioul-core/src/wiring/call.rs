@@ -306,7 +306,16 @@ pub const KEPT_ALSO: &[&str] = &["calls-screened"];
 /// became the engine's in phase 12, each with the same key; a payment
 /// service's proven message counted as its account's line (F.11, 28 December
 /// 2026) is the budgets page's, which reads this switch.
-pub const OWN_SWITCH: &[&str] = &[crate::wiring::declare::PROCESSOR_MAIL_COUNTED];
+pub const OWN_SWITCH: &[&str] = &[
+    crate::wiring::declare::PROCESSOR_MAIL_COUNTED,
+    // Health's errands and a medicine's stock, which `healthsupplies::Presets::of` reads.
+    crate::healthsupplies::RENEWAL,
+    crate::healthsupplies::REFILL_BY_RHYTHM,
+    crate::healthsupplies::REFILL_BY_STOCK,
+    crate::healthsupplies::RENEWAL_BY_STOCK,
+    crate::healthsupplies::STOCK_FOLLOWS_DOSES,
+    crate::healthsupplies::REFILL_FREE,
+];
 
 /// What `KeptByModule` says of a preset its own module keeps; none for one
 /// the engine runs or one kept on every device.

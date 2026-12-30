@@ -36,7 +36,8 @@ use jiff::{Span, Zoned};
 use serde::Serialize;
 
 use crate::doses::{Answered, DoseRecords};
-use crate::health::{Health, HealthState, Medicine, Schedule};
+use crate::health::{Errand, ErrandKind, Health, HealthState, Medicine, Schedule};
+use crate::medicine_extras::Extras;
 use crate::supplies::{self, Change, Item, ItemChange, Kind, List, Lot, Move, Qty, Refused, Supply};
 
 /// The health list's folder, in the data folder.
@@ -674,6 +675,222 @@ pub fn shown(health: &Health, supply: &Supply, latest: &BTreeMap<String, Move>, 
     let today = now.date().to_string();
     let boxes = lots.iter().map(|lot| BoxShown { id: lot.item.id.clone(), words: box_words(lot, &supply.unit, tr), quantity: lot.quantity, full: lot.item.full, serial: lot.item.serial.clone(), expired: !lot.item.expiry.is_empty() && lot.item.expiry < today }).collect();
     Shown { supply: supply.id.clone(), stock: stock_words(&left, &supply.unit, tr), words: left_words(&left, &supply.unit, tr), left, boxes }
+}
+
+/// The preset K.1: a prescription ending soon makes « Doctor: renew the
+/// prescription for … » (`[presets.prescription-renewal]`, its `days`: 14).
+pub const RENEWAL: &str = "prescription-renewal";
+/// K.2: a prescription's medicines running out by its rhythm make
+/// « Pharmacy: … » (`days`: 2), while none of them is counted.
+pub const REFILL_BY_RHYTHM: &str = "pharmacy-by-rhythm";
+/// K.3: the stock of a medicine with prescription ending soon makes
+/// « Pharmacy: … » while the prescription is valid (`days`: 7).
+pub const REFILL_BY_STOCK: &str = "pharmacy-by-stock";
+/// K.4: the same stock, the prescription ended or ending first, makes the
+/// renewal of K.1, one task for both (`days`: 7).
+pub const RENEWAL_BY_STOCK: &str = "prescription-renewal-by-stock";
+/// K.7: a dose takes its units out of its medicine's stock (`counts`:
+/// "due", when it falls due, or "taken", once it is marked).
+pub const STOCK_FOLLOWS_DOSES: &str = "medicine-stock-follows-doses";
+/// K.8: the stock of a medicine bought without prescription ending within
+/// `days` (7) plus its own days ahead makes « Pharmacy: … ».
+pub const REFILL_FREE: &str = "pharmacy-without-prescription";
+
+/// The health presets, in their order on the Rules page: each run by this
+/// module, its switch and its numbers its own (`[presets.<id>]`).
+pub const PRESETS: [&str; 6] = [RENEWAL, REFILL_BY_RHYTHM, REFILL_BY_STOCK, RENEWAL_BY_STOCK, STOCK_FOLLOWS_DOSES, REFILL_FREE];
+
+/// The health presets as the settings say them: each number of days, none
+/// for a preset turned off; `counts`, none when the stock does not follow the doses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Presets {
+    pub renewal: Option<i64>,
+    pub refill_by_rhythm: Option<i64>,
+    pub refill_by_stock: Option<i64>,
+    pub renewal_by_stock: Option<i64>,
+    pub refill_free: Option<i64>,
+    pub counts: Option<Counts>,
+}
+
+impl Presets {
+    /// As Sioul ships them: all on, 14, 2, 7, 7 and 7 days, a dose counted when it falls due.
+    pub fn shipped() -> Presets {
+        Presets { renewal: Some(14), refill_by_rhythm: Some(2), refill_by_stock: Some(7), renewal_by_stock: Some(7), refill_free: Some(7), counts: Some(Counts::Due) }
+    }
+
+    /// As `config` says them (`[presets.<id>] on`, on unless said;
+    /// `[presets.<id>.params] days`, or `counts`): off means off.
+    pub fn of(config: &crate::config::Config) -> Presets {
+        use crate::wiring::call::{preset_on, preset_settings};
+        let shipped = Presets::shipped();
+        let days = |id: &str, shipped: Option<i64>| -> Option<i64> {
+            if !preset_on(config, id) {
+                return None;
+            }
+            preset_settings(config, id).params.get("days").and_then(|v| v.trim().parse::<i64>().ok()).filter(|days| (0..=366).contains(days)).or(shipped)
+        };
+        Presets {
+            renewal: days(RENEWAL, shipped.renewal),
+            refill_by_rhythm: days(REFILL_BY_RHYTHM, shipped.refill_by_rhythm),
+            refill_by_stock: days(REFILL_BY_STOCK, shipped.refill_by_stock),
+            renewal_by_stock: days(RENEWAL_BY_STOCK, shipped.renewal_by_stock),
+            refill_free: days(REFILL_FREE, shipped.refill_free),
+            counts: preset_on(config, STOCK_FOLLOWS_DOSES).then(|| Counts::of(preset_settings(config, STOCK_FOLLOWS_DOSES).params.get("counts").map_or("", String::as_str))),
+        }
+    }
+}
+
+/// A medicine's stock as the errands read it (`stocks`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StockOf {
+    pub supply: String,
+    pub medicine: String,
+    /// When its latest count or arrival happened (Unix seconds); none: never
+    /// counted, nothing says when it ends.
+    pub counted: Option<i64>,
+    /// The day of the last dose it covers; today for one that no longer
+    /// covers a dose. None: not known (never counted, to count again,
+    /// paused, nothing planned, or covered for more than two years).
+    pub ends: Option<Date>,
+    /// Its usual order, in words (« 3 boxes »): the errand's note. "" none said.
+    pub order: String,
+}
+
+/// Each medicine's stock in the health list (`list`, with every device's
+/// movements read, `latest`: `supplies::latest`), for `errands`.
+pub fn stocks(health: &Health, list: &List, latest: &BTreeMap<String, Move>, now: &Zoned, tr: &crate::i18n::Translator) -> Vec<StockOf> {
+    let today = now.date();
+    list.supplies
+        .iter()
+        .filter(|s| !s.medicine.is_empty() && !s.archived)
+        .map(|supply| {
+            let lines = supplies::lines_of(latest, &supply.id);
+            let counted = lines.iter().filter(|m| matches!(m.kind, Kind::Count | Kind::Received)).map(|m| m.when()).max();
+            let left = left(health, supply, &supplies::lots(supply, &lines, false), now);
+            let medicine = health.medicines.iter().find(|m| m.id == supply.medicine);
+            let going = medicine.is_some_and(|m| !m.paused && m.until.is_none_or(|until| until >= today));
+            let ends = match (counted, going) {
+                (Some(_), true) if !left.recount => match left.until.parse::<Date>() {
+                    Ok(day) => Some(day),
+                    // Not one dose covered, or covered for more than two years.
+                    Err(_) => (left.doses == 0).then_some(today),
+                },
+                _ => None,
+            };
+            let order = match (supply.bought_by.filter(|q| *q > Qty::ZERO), supply.per_pack.filter(|q| *q > Qty::ZERO)) {
+                (Some(order), Some(pack)) => {
+                    let boxes = (order.as_f64() / pack.as_f64() + 1e-9).floor() as i64;
+                    stock_words(&Left { full: boxes, loose: order - pack.times(boxes), ..Left::default() }, &supply.unit, tr)
+                }
+                (Some(order), None) => supplies::amount(order, &supply.unit, tr),
+                _ => String::new(),
+            };
+            StockOf { supply: supply.id.clone(), medicine: supply.medicine.clone(), counted, ends, order }
+        })
+        .collect()
+}
+
+/// The pharmacy and the doctor, as errands, from the prescriptions' dates
+/// and the medicines' stocks: what the health minute makes tasks from, in
+/// place of `Health::errands`, which reads the dates alone.
+///
+/// | The medicine | Its stock | Pharmacy | Renewal |
+/// |---|---|---|---|
+/// | without prescription | counted | when it ends within `refill_free` days plus its days ahead | none |
+/// | without prescription | not counted | none: nothing says when | none |
+/// | with prescription | counted | when it ends within `refill_by_stock` days, the prescription valid until then | by its date; and when the stock ends within `renewal_by_stock` days, the prescription ended or ending first: one task, the date's own key |
+/// | with prescription | not counted, or to count again | by the prescription's rhythm, as `Health::errands` | by its date |
+/// | paused, or past its last day | any | none | by its date |
+///
+/// A prescription whose medicines all have a counted stock makes no pharmacy
+/// errand by its rhythm; one with some counted and some not makes it, and a
+/// counted stock's own errand only when that stock ends before the rhythm's
+/// errand would begin. Several medicines of one prescription running low
+/// make one errand, titled by the prescription, its note listing them.
+///
+/// Keys, so that nothing is made twice: by date as ever (`refill:<p>:<day>`,
+/// `renew:<p>:<until>`); by stock `stock:<supply>:<when of its latest count
+/// or arrival>`, once per count or arrival. `made` says which keys have
+/// their task already (`HealthState::errands`): an errand by stock made
+/// already is left out, and what joins it later is an errand of its own;
+/// `Errand::also` holds the other keys one task stands for, to be recorded
+/// with it. Pure. `extras` says which medicine needs a prescription and how
+/// many days ahead one bought freely is kept.
+pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets, made: &dyn Fn(&str) -> bool, today: Date) -> Vec<Errand> {
+    let days = |n: i64| Span::new().days(n);
+    let stock_of = |medicine: &str| stocks.iter().find(|s| s.medicine == medicine);
+    let going = |m: &&Medicine| !m.paused && m.until.is_none_or(|until| until >= today);
+    let name_of = |m: &Medicine| if m.name.trim().is_empty() { m.id.clone() } else { m.name.clone() };
+    let note_of = |m: &Medicine, stock: &StockOf| if stock.order.is_empty() { name_of(m) } else { format!("{} · {}", name_of(m), stock.order) };
+    let mut out: Vec<Errand> = Vec::new();
+    for p in &health.prescriptions {
+        let tied: Vec<&Medicine> = health.medicines.iter().filter(|m| m.prescription.as_deref() == Some(p.id.as_str())).collect();
+        let needing: Vec<&Medicine> = tied.iter().copied().filter(|m| extras.needs_prescription(m)).collect();
+        let live: Vec<&Medicine> = needing.iter().copied().filter(going).collect();
+        // By its date: for a prescription some medicine needs, or one no medicine is tied to (as before the ties).
+        let wanted = tied.is_empty() || !needing.is_empty();
+        if let (Some(before), Some(until), true) = (presets.renewal, p.until, wanted) {
+            let day = until.checked_sub(days(before)).unwrap_or(until);
+            out.push(Errand { key: format!("renew:{}:{until}", p.id), prescription: p.id.clone(), kind: ErrandKind::Renew, day, title: p.title.clone(), ..Errand::default() });
+        }
+        // By its rhythm: unless every medicine that needs it is counted, or none is taken now.
+        let is_counted = |m: &&Medicine| stock_of(&m.id).is_some_and(|s| s.ends.is_some());
+        let by_rhythm = tied.is_empty() || (!live.is_empty() && !live.iter().all(is_counted));
+        let mut rhythm_from: Option<Date> = None;
+        if let (Some(before), Some(every), Some(last), true) = (presets.refill_by_rhythm, p.refill_days, p.last_refill, by_rhythm)
+            && let Ok(out_of) = last.checked_add(days(i64::from(every)))
+            && p.until.is_none_or(|until| out_of <= until)
+        {
+            let day = out_of.checked_sub(days(before)).unwrap_or(out_of);
+            rhythm_from = Some(day);
+            out.push(Errand { key: format!("refill:{}:{}", p.id, out_of), prescription: p.id.clone(), kind: ErrandKind::Refill, day, title: p.title.clone(), ..Errand::default() });
+        }
+        // By stock: each counted medicine, its stock ending soon.
+        let mut low: Vec<(Date, &Medicine, &StockOf, String)> = Vec::new();
+        for m in &live {
+            let Some((stock, ends, counted)) = stock_of(&m.id).and_then(|s| Some((s, s.ends?, s.counted?))) else { continue };
+            if rhythm_from.is_some_and(|from| ends >= from) {
+                continue;
+            }
+            let valid = p.until.is_none_or(|until| until >= ends);
+            if let (true, Some(within)) = (valid, presets.refill_by_stock)
+                && ends <= today.checked_add(days(within)).unwrap_or(today)
+            {
+                let key = format!("stock:{}:{counted}", stock.supply);
+                if !made(&key) {
+                    low.push((ends.checked_sub(days(within)).unwrap_or(ends), m, stock, key));
+                }
+            } else if let (false, Some(within), Some(until)) = (valid, presets.renewal_by_stock, p.until)
+                && ends <= today.checked_add(days(within)).unwrap_or(today)
+            {
+                // The pharmacy could not serve it: the renewal, its own key, from the earlier of the two days.
+                let day = ends.checked_sub(days(within)).unwrap_or(ends);
+                let key = format!("renew:{}:{until}", p.id);
+                match out.iter_mut().find(|e| e.key == key) {
+                    Some(there) => there.day = there.day.min(day),
+                    None => out.push(Errand { key, prescription: p.id.clone(), kind: ErrandKind::Renew, day, title: p.title.clone(), ..Errand::default() }),
+                }
+            }
+        }
+        low.sort_by(|a, b| (a.0, &a.3).cmp(&(b.0, &b.3)));
+        if let Some((day, _, stock, key)) = low.first() {
+            let note = if low.len() == 1 && tied.len() == 1 { stock.order.clone() } else { low.iter().map(|(_, m, stock, _)| note_of(m, stock)).collect::<Vec<_>>().join("\n") };
+            out.push(Errand { key: key.clone(), prescription: p.id.clone(), kind: ErrandKind::Refill, day: *day, title: p.title.clone(), note, supply: stock.supply.clone(), also: low.iter().skip(1).map(|l| l.3.clone()).collect() });
+        }
+    }
+    // Bought freely, or on a prescription not kept here: by stock alone.
+    let held = |m: &&Medicine| m.prescription.as_deref().is_some_and(|id| health.prescriptions.iter().any(|p| p.id == id)) && extras.needs_prescription(m);
+    for m in health.medicines.iter().filter(going).filter(|m| !held(m)) {
+        let needs = extras.needs_prescription(m);
+        let Some(within) = (if needs { presets.refill_by_stock } else { presets.refill_free.map(|days| days + i64::from(extras.ahead_days(&m.id))) }) else { continue };
+        let Some((stock, ends, counted)) = stock_of(&m.id).and_then(|s| Some((s, s.ends?, s.counted?))) else { continue };
+        let key = format!("stock:{}:{counted}", stock.supply);
+        if ends <= today.checked_add(days(within)).unwrap_or(today) && !made(&key) {
+            out.push(Errand { key, prescription: String::new(), kind: ErrandKind::Refill, day: ends.checked_sub(days(within)).unwrap_or(ends), title: name_of(m), note: stock.order.clone(), supply: stock.supply.clone(), also: Vec::new() });
+        }
+    }
+    out.sort_by(|a, b| (a.day, &a.key).cmp(&(b.day, &b.key)));
+    out
 }
 
 #[cfg(test)]
