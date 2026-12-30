@@ -268,6 +268,19 @@ What an AI agent you connect with `sioul mcp` may read and change, on one page. 
 
 See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
 
+## Problems {#problems}
+
+What does not work and needs fixing, on this device and on your others: an account that no longer signs in, a server that refuses, a file your devices cannot exchange, an extension that fails, a stop of Sioul. You have nothing to do on this page: each problem leaves by itself once the same thing works again. It is there for the day you look into one, or ask someone, or your agent, to.
+
+- **One line per problem**, with since when and how many times. Press it to read everything Sioul knows of it, in plain text: the account, its server, what was tried, and what the server answered. You can select it or copy it.
+- **Each device has its own list.** You read your phone's from your computer, once both share.
+- **Settled ones too** shows those that left in the last month.
+- **Copy a report…** makes a text for someone who helps you: no name, no address, no server, no file. Sioul shows it to you whole before you copy it.
+
+**What it keeps**: the address of your accounts, the names of your servers and what they answered, so that a problem can be understood. Never a password, nor the content or the title of anything. It is encrypted with the rest of what Sioul keeps. On a device where Sioul's files are not [sealed](#sealing), the page keeps the problems without those details, and says so.
+
+**Who else reads it**: the page says whether your agents can. They do when **Settings, hours and devices** is open to them in [AI agents](#ai-agents); what they read then goes to the provider of their model. On a phone, a computer connected by USB can read the list only while **Diagnosis** is on, on the phone's card; it is off until you turn it on.
+
 ## Features {#features}
 
 Mail, the agenda, tasks, projects and contacts are always there, and so are notes, sites and bookmarks. The other parts are yours to keep or to turn off, each with one switch, and what it brings behind the **?** of its heading: **Clients**, **Supplies**, **Time spent**, **Invoices**, **Budgets**, **Papers**, **Letters** and **Health**. AI agents have their switch at the top of [AI agents](#ai-agents).

@@ -105,7 +105,7 @@ Item {
             return []
         }
     }
-    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "features"].filter(s => page.hiddenSections.indexOf(s) < 0)
+    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "issues", "features"].filter(s => page.hiddenSections.indexOf(s) < 0)
     // On Android. The system's; the layout test of the tabs sets it to
     // measure a phone's row (tst_settingstabs.qml).
     property bool android: Qt.platform.os === "android"
@@ -128,6 +128,7 @@ Item {
             "invoices": "settings#invoices",
             "extensions": "settings#extensions",
             "ai": "settings#ai-agents",
+            "issues": "settings#problems",
             "features": "settings#features"
         })
     readonly property string barManual: page.listShown ? "" : page.places[page.section] || ""
@@ -161,6 +162,8 @@ Item {
             return page.sioul.text("settings-about-extensions")
         case "ai":
             return page.sioul.text("settings-about-ai")
+        case "issues":
+            return page.sioul.text("settings-about-issues")
         case "features":
             return page.sioul.text("settings-about-features")
         }
@@ -588,7 +591,7 @@ Item {
                 // The rows not come yet (`rowsAsked`): said calmly, in their place.
                 Label {
                     objectName: "settingsReading"
-                    visible: !page.rowsKnown && !page.listed && page.section !== "attention" && page.section !== "words"
+                    visible: !page.rowsKnown && !page.listed && page.section !== "attention" && page.section !== "words" && page.section !== "issues"
                     Layout.fillWidth: true
                     Layout.topMargin: 12
                     text: page.sioul.text("settings-reading")
@@ -777,6 +780,22 @@ Item {
                         ExtensionsTab {
                             sioul: page.sioul
                             theme: page.theme
+                        }
+                    }
+                }
+
+                // What does not work and needs fixing, on this device and the others (docs/issues.md).
+                Loader {
+                    active: page.section === "issues"
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 24
+
+                    sourceComponent: Component {
+                        IssuesTab {
+                            sioul: page.sioul
+                            theme: page.theme
+                            onAgentsAsked: page.showSetting("mcp.reach")
                         }
                     }
                 }

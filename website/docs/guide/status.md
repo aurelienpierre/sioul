@@ -18,7 +18,7 @@ What each part needs from a server or another program, feature by feature: [Work
 
 ## Since 0.7.1, on main only {#since-the-release}
 
-Nothing yet: when this page was checked, `main` was 0.7.1.
+- **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.
 
 ## Systems {#systems}
 
