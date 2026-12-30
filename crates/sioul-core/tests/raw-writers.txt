@@ -39,6 +39,10 @@ sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
 
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/textpictures.rs: the pictures of a draft's text, kept beside it and removed with it (data/drafts): no item.
+sioul-core/src/textpictures.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
+sioul-core/src/textpictures.rs	remove_all	1	crate::files::remove_file(entry.path())
+
 # sioul-core/src/viewdisplay.rs: what each full view's head shows on this device, set one view at a time by the window and by agents (state, view-display.toml): no item.
 sioul-core/src/viewdisplay.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 
@@ -544,6 +548,12 @@ sioul-core/src/filelock.rs	copy_whole	1	std::fs::OpenOptions::new()
 sioul-core/src/filelock.rs	take	1	std::fs::OpenOptions::new()
 # `set_aside`: what a save would have written, beside a file that does not read (never an event: the lists and settings `save_merged` writes).
 sioul-core/src/filelock.rs	set_aside	1	files::write(&copy, &text)
+# `move_whole`: a file moved to another folder, whole or not at all, through a copy beside it when the disk is another one (papers' and scans' files, never an event).
+sioul-core/src/filelock.rs	move_whole	1	files::rename(from, to)
+sioul-core/src/filelock.rs	move_whole	1	files::copy(from, &part)
+sioul-core/src/filelock.rs	move_whole	1	files::remove_file(&part)
+sioul-core/src/filelock.rs	move_whole	1	files::remove_file(from)
+sioul-core/src/filelock.rs	move_whole	1	files::remove_file(to)
 sioul-core/src/filelock.rs	saved	1	std::fs::write(&temporary, &text)
 # `move_broken`: a state file of Sioul's own that will never parse, moved aside whole (`save_state_merged`: the Porch's mark, today's choices, the pauses; never an event).
 sioul-core/src/filelock.rs	move_broken	1	files::rename(path, &copy)
@@ -1480,6 +1490,8 @@ sioul-cli/src/letter.rs	run	1	crate::files::write(&out, &rendered.pdf)
 
 # sioul-cli/src/mcp/filing.rs: a file an agent files, as a paper (its source removed once the copy is whole) or as a letter (its scan placed in the letters' folder): no item.
 sioul-cli/src/mcp/filing.rs	add_paper	1	crate::files::remove_file(source)
+# sioul-cli/src/mcp/filing.rs: a paper's file changed, the copy just made taken out when its record could not be written: no item.
+sioul-cli/src/mcp/filing.rs	update_paper	1	crate::files::remove_file(&copy.path)
 sioul-cli/src/mcp/filing.rs	add_letter	1	sioul_core::filelock::place_new(&source, &all.docs.folder, &names, false)
 
 # Named on 23 December 2026 (CI 51373292242: the raw writes of the 0.6.0 batch, each read; none writes a calendar's item).
