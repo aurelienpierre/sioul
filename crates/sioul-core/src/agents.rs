@@ -54,6 +54,8 @@
 //! Sioul is never looser than the page (`legacy_key`), and its calls, which
 //! follow its texts' switch.
 
+#[allow(unused_imports)]
+use crate::files::Probe as _;
 use crate::config::{Config, McpSettings};
 use crate::links::Kind;
 use crate::mask::Mask;
