@@ -439,13 +439,13 @@ msgstr "le projet auquel elle appartient ;"
 
 #. item
 #: docs/guide/papers.md:123
-msgid "**Done, filed**: the scan moves to `<state>/<year>/` in the letters' folder (inside your folder when it has one), named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away."
-msgstr "**Fini, classé** : le scan va dans `<état>/<année>/` du dossier des courriers (dans votre dossier quand elle en a un), nommé d’après son jour, son expéditeur et son type ; son texte est gardé. Un scan lié reste où il est. La lettre se montre ensuite parmi celles classées, sous son année, son scan à un clic."
+msgid "**Done, filed**: the scan moves to `<state>/<year>/` in the letters' folder (inside your folder when it has one), named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away. **Undo** sets it waiting again; its scan stays where it was filed."
+msgstr "**Fini, classé** : le scan va dans `<état>/<année>/` du dossier des courriers (dans votre dossier quand elle en a un), nommé d’après son jour, son expéditeur et son type ; son texte est gardé. Un scan lié reste où il est. La lettre se montre ensuite parmi celles classées, sous son année, son scan à un clic. **Annuler** la remet en attente ; son scan reste où il a été classé."
 
 #. item
 #: docs/guide/papers.md:124
-msgid "**Move…**: another state or folder ([above](#states-and-folders))."
-msgstr "**Déplacer…** : un autre état ou un autre dossier ([plus haut](#states-and-folders))."
+msgid "**Move…**: another state or folder ([above](#states-and-folders)); **Undo** moves it back."
+msgstr "**Déplacer…** : un autre état ou un autre dossier ([plus haut](#states-and-folders)) ; **Annuler** la remet où elle était."
 
 #. heading
 #: docs/guide/papers.md:126

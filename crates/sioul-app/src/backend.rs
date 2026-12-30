@@ -11265,7 +11265,7 @@ impl qobject::Sioul {
     }
 
     fn letter_move(self: Pin<&mut Self>, id: &QString, state: &QString, folder: &QString) -> QString {
-        QString::from(&crate::letters::move_to(&id.to_string(), &state.to_string(), &folder.to_string()))
+        QString::from(&crate::letters::move_to(&self.qt_thread(), &self.shared(), &id.to_string(), &state.to_string(), &folder.to_string()))
     }
 
     fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
@@ -15871,7 +15871,7 @@ mod tests {
         for part in [
             "\"letter-task\" => (text(\"id\"), crate::letters::make_task(qt, shared, &text(\"id\")))",
             "\"letter-event\" => (text(\"id\"), crate::letters::make_event(qt, shared, &text(\"id\")))",
-            "\"letter-done\" => (text(\"id\"), crate::letters::done(&text(\"id\"), &text(\"project\")))",
+            "\"letter-done\" => (text(\"id\"), crate::letters::done(qt, shared, &text(\"id\"), &text(\"project\")))",
             "\"plan-renewal\" => (text(\"id\"), crate::papers::plan_renewal(qt, shared, &text(\"id\")))",
             "crate::projects::set_paid(qt, shared, &text(\"number\"), asked[\"paid\"].as_bool().unwrap_or(true))",
             "\"refilled\" => (text(\"id\"), crate::health::refilled(&shared.hours, &text(\"id\")))",

@@ -633,6 +633,18 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
         .collect();
 }
 
+/// One letter of the list at `places` changed under the file's lock, over the
+/// letters as they are then: the letter as it was before.
+fn with_letter_at(places: &Places, id: &str, change: impl FnOnce(&mut Letters, &mut Letter) -> Result<(), String>) -> Result<Letter, String> {
+    Letters::try_change_at(places, |letters| {
+        let was = letters.get(id).cloned().ok_or_else(|| tr().text("papers-gone", None))?;
+        let mut letter = was.clone();
+        change(letters, &mut letter)?;
+        letters.put(letter);
+        Ok(was)
+    })
+}
+
 fn with_letter(id: &str, change: impl FnOnce(&mut Letters, &mut Letter) -> Result<String, String>) -> String {
     let result = (|| {
         let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
@@ -757,24 +769,94 @@ pub(crate) fn event_of(letters: &Letters, letter: &Letter, date: jiff::civil::Da
     })
 }
 
-/// Done with it: its project set, its scan filed in `letters/<year>/`.
-pub(crate) fn done(id: &str, project: &str) -> String {
-    with_letter(id, |letters, letter| {
+/// Done with it: its project set, its scan filed in `letters/<year>/`; said
+/// with Undo, which sets it waiting again (`undone_now`). What went wrong, else "".
+pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, id: &str, project: &str) -> String {
+    let id = id.to_string();
+    changed_with_undo(qt, shared, "letters-done-said", |places| done_now(places, &id, project), {
+        let id = id.clone();
+        move |places, was| undone_now(places, &id, was)
+    })
+}
+
+/// `done` over the list at `places`: the letter as it was.
+pub(crate) fn done_now(places: &Places, id: &str, project: &str) -> Result<Letter, String> {
+    with_letter_at(places, id, |letters, letter| {
         if !project.is_empty() {
             letter.project = project.to_string();
         }
         letters.file_away(letter)?;
         letter.status = "done".into();
-        Ok(String::new())
+        Ok(())
     })
 }
 
+/// The Undo of `done_now`: the letter's state of being dealt with and its
+/// project as they were, while it is still done; its scan stays where it was
+/// filed, never moved twice.
+pub(crate) fn undone_now(places: &Places, id: &str, was: &Letter) -> Result<(), String> {
+    with_letter_at(places, id, |_, letter| {
+        if letter.status != "done" {
+            return Err(tr().text("undo-too-late", None));
+        }
+        letter.status = was.status.clone();
+        letter.project = was.project.clone();
+        Ok(())
+    })
+    .map(drop)
+}
+
 /// Moved to another state or folder of the person's own (`Letters::file_into`):
-/// its scan moved there, never copied; a linked scan stays where it is.
-/// Returns what went wrong, else "".
-pub(crate) fn move_to(id: &str, state: &str, folder: &str) -> String {
-    let state = sioul_core::letters::State::of(state).unwrap_or_default();
-    with_letter(id, |letters, letter| letters.file_into(letter, state, folder).map(|()| String::new()))
+/// its scan moved there, never copied; a linked scan stays where it is. Said
+/// with Undo, which moves it back (`unmoved_now`). What went wrong, else "".
+pub(crate) fn move_to(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &str, folder: &str) -> String {
+    let (id, state) = (id.to_string(), sioul_core::letters::State::of(state).unwrap_or_default());
+    changed_with_undo(qt, shared, "letters-moved-said", |places| move_now(places, &id, state, folder), {
+        let id = id.clone();
+        move |places, (was, to): &(LetterPlace, LetterPlace)| unmoved_now(places, &id, was, to)
+    })
+}
+
+/// Where a letter is among the letters: its state, and its folder of the person's own.
+pub(crate) type LetterPlace = (sioul_core::letters::State, String);
+
+/// `move_to` over the list at `places`: where it was, then where it is.
+pub(crate) fn move_now(places: &Places, id: &str, state: sioul_core::letters::State, folder: &str) -> Result<(LetterPlace, LetterPlace), String> {
+    let (mut from, mut to) = (LetterPlace::default(), LetterPlace::default());
+    with_letter_at(places, id, |letters, letter| {
+        from = (letter.state, letters.folder_of(letter));
+        letters.file_into(letter, state, folder)?;
+        to = (letter.state, letters.folder_of(letter));
+        Ok(())
+    })?;
+    Ok((from, to))
+}
+
+/// The Undo of `move_now`: back to the state and the folder it was in, while
+/// it is still where the move put it.
+pub(crate) fn unmoved_now(places: &Places, id: &str, was: &LetterPlace, to: &LetterPlace) -> Result<(), String> {
+    with_letter_at(places, id, |letters, letter| {
+        if (letter.state, letters.folder_of(letter)) != *to {
+            return Err(tr().text("undo-too-late", None));
+        }
+        letters.file_into(letter, was.0, &was.1)
+    })
+    .map(drop)
+}
+
+/// A letter's act made at the notes' places, then said (`line`) with
+/// Undo, which runs `back` on what the act gave.
+fn changed_with_undo<T: Send + Sync + 'static>(qt: &QtThread, shared: &Arc<Shared>, line: &str, act: impl FnOnce(&Places) -> Result<T, String>, back: impl Fn(&Places, &T) -> Result<(), String> + Send + Sync + 'static) -> String {
+    let Some(places) = load_config().places() else { return tr().text("papers-no-store", None) };
+    let was = match act(&places) {
+        Ok(was) => was,
+        Err(e) => return e,
+    };
+    crate::mail::offer_back(qt, shared, tr().text(line, None), move |_, _| match load_config().places() {
+        Some(places) => back(&places, &was).err().unwrap_or_default(),
+        None => tr().text("papers-no-store", None),
+    });
+    String::new()
 }
 
 /// A folder of the person's own made under a state's folder (`Letters::make_folder`), said with
@@ -1099,6 +1181,47 @@ mod tests {
         assert_eq!(folder(&places), "", "its letter stays, with no folder");
         let letters = Letters::load_at(&places).unwrap();
         assert!(letters.file_path(letters.get("b1").unwrap()).exists(), "its scan is where the list says");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// « Done, filed » and « Move… » have their Undo: the letter waits again
+    /// with its project as it was, its scan left where it was filed; moved,
+    /// it goes back to its state and folder. Too late once it was changed since.
+    #[test]
+    fn a_letter_filed_or_moved_is_put_back() {
+        use sioul_core::letters::{Letter, Letters, State};
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-done-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("Notes");
+        std::fs::create_dir_all(&root).unwrap();
+        let places = Places::under(&root);
+        let letters = Letters::load_at(&places).unwrap();
+        std::fs::create_dir_all(&letters.docs.folder).unwrap();
+        let scan = letters.docs.folder.join("scan.pdf");
+        std::fs::write(&scan, b"%PDF stand-in").unwrap();
+        Letters::change_at(&places, |letters| {
+            letters.put(Letter { id: "h1".into(), status: "new".into(), project: "house".into(), file: letters.docs.named(&scan), received: Some(jiff::civil::date(2026, 5, 6)), ..Letter::default() });
+        })
+        .unwrap();
+        let read = || Letters::load_at(&places).unwrap();
+        let there = || {
+            let letters = read();
+            letters.file_path(letters.get("h1").unwrap()).is_file()
+        };
+        let was = super::done_now(&places, "h1", "garden").unwrap();
+        assert_eq!((read().get("h1").unwrap().status.as_str(), read().get("h1").unwrap().project.as_str()), ("done", "garden"));
+        super::undone_now(&places, "h1", &was).unwrap();
+        assert_eq!((read().get("h1").unwrap().status.as_str(), read().get("h1").unwrap().project.as_str()), ("new", "house"));
+        assert!(there(), "its scan is kept");
+        assert!(super::undone_now(&places, "h1", &was).is_err(), "not done any more: too late");
+        let (from, to) = super::move_now(&places, "h1", State::Received, "Health/Insurer").unwrap();
+        assert_eq!((from.1.as_str(), to.1.as_str()), ("", "Health/Insurer"));
+        super::unmoved_now(&places, "h1", &from, &to).unwrap();
+        let letters = read();
+        assert_eq!(letters.folder_of(letters.get("h1").unwrap()), "");
+        assert!(there());
+        assert!(super::unmoved_now(&places, "h1", &from, &to).is_err(), "moved since: too late");
         let _ = std::fs::remove_dir_all(&base);
     }
 

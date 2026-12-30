@@ -94,7 +94,7 @@ pub(crate) fn act(qt: &crate::backend::QtThread, shared: &std::sync::Arc<Shared>
     let (key, problem) = match act {
         "letter-task" => (text("id"), crate::letters::make_task(qt, shared, &text("id"))),
         "letter-event" => (text("id"), crate::letters::make_event(qt, shared, &text("id"))),
-        "letter-done" => (text("id"), crate::letters::done(&text("id"), &text("project"))),
+        "letter-done" => (text("id"), crate::letters::done(qt, shared, &text("id"), &text("project"))),
         "plan-renewal" => (text("id"), crate::papers::plan_renewal(qt, shared, &text("id"))),
         "invoice-paid" => (text("number"), crate::projects::set_paid(qt, shared, &text("number"), asked["paid"].as_bool().unwrap_or(true))),
         "refilled" => (text("id"), crate::health::refilled(&shared.hours, &text("id"))),

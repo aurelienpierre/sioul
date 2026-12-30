@@ -120,8 +120,8 @@ Then:
 - **For…**: whom it is for, when it is one of your people: its address block's name is read ("For Léa"), and you can tick others;
 - **Tags…**: your own words for it, as a paper's (a filed letter has **Tags…** too, beside **See the scan**);
 - the project it belongs to;
-- **Done, filed**: the scan moves to `<state>/<year>/` in the letters' folder (inside your folder when it has one), named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away.
-- **Move…**: another state or folder ([above](#states-and-folders)).
+- **Done, filed**: the scan moves to `<state>/<year>/` in the letters' folder (inside your folder when it has one), named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away. **Undo** sets it waiting again; its scan stays where it was filed.
+- **Move…**: another state or folder ([above](#states-and-folders)); **Undo** moves it back.
 
 ### Icons and colours {#tags-looks}
 
