@@ -388,6 +388,29 @@ pub struct Version {
     pub current: bool,
 }
 
+/// A file with earlier versions (`Store::with_versions`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub path: LogicalPath,
+    pub written_ms: i64,
+    /// How many earlier versions are kept.
+    pub versions: usize,
+    /// Still there: a removed file keeps what it was as its newest earlier version.
+    pub there: bool,
+}
+
+/// Whether the window offers to put back an earlier version of `path`
+/// (Settings ▸ Sealing ▸ Earlier versions): the settings and what is written
+/// in Sioul. Not what follows a server or this device's own memory of it
+/// (calendars, contacts, mail, `state`, `cache`): an old copy there reads as
+/// a change to send. Not health, keys nor clients' files, which
+/// `sioul store restore` reaches when asked for by name.
+pub fn offered_back(path: &LogicalPath) -> bool {
+    let text = path.as_str();
+    let kept_apart = ["data/calendars/", "data/contacts/", "data/mail/", "data/set-aside/"].iter().any(|folder| text.starts_with(folder));
+    matches!(path.root_name(), "config" | "data") && !kept_apart && !export::holds_client_bytes(path) && !text.contains("/pgp/") && !text.split('/').any(|part| part.starts_with("health") || part.starts_with('.'))
+}
+
 /// What a purge removed, how many blobs it could not (a second purge, or the
 /// next `collect`, takes them), and whether its folder's list was written
 /// again at once (false: the next change of the folder does it).

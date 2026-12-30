@@ -6928,6 +6928,20 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         }
         // « Hand over… » (HandOver.qml; `handover::call`): every tie read, a page written among the letters.
         "hand-over" => crate::handover::call(qt, shared, &text("verb"), &asked).to_string(),
+        // « Show earlier versions » of what is sealed (StorePage.qml): its folders' lists read, a file put back.
+        "store-versions" => {
+            let answer = crate::storesettings::versions(&text("verb"), &asked);
+            if answer["said"].is_string() {
+                // Put back as if it came: each kind it holds said to its views, then to the other devices.
+                if let Ok(mut kept) = shared.loaded.lock() {
+                    *kept = None;
+                }
+                crate::changes::arrived_stores(qt, shared, &std::iter::once(crate::share::store_of(&text("path"))).collect());
+                work::show_work(qt, shared);
+                crate::share::exchange(qt, shared);
+            }
+            answer.to_string()
+        }
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
         "health-professional" => crate::health::for_professional(&text("prescription")),
         "task-read" => work::task(shared, &text("uid")),

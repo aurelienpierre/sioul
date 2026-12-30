@@ -172,6 +172,23 @@ Item {
         }
         function setVersionsKept(n) {
         }
+        // `storesettings::versions`: two files, one taken out since.
+        function storeVersions(json) {
+            const asked = JSON.parse(json)
+            mock.note("versions:" + asked.verb + ":" + (asked.path || asked.filter || "") + ":" + (asked.id || ""))
+            switch (asked.verb) {
+            case "list":
+                return JSON.stringify({ more: "", files: [
+                    { path: "config/config.toml", name: "config.toml", folder: "config", when: "10:20", count: "2 versions", there: true },
+                    { path: "data/documents/plan.md", name: "plan.md", folder: "data/documents", when: "09:00", count: "One version", there: false }
+                ].filter(f => f.path.indexOf(asked.filter) >= 0) })
+            case "versions":
+                return JSON.stringify({ versions: [{ id: "7", when: "10:10", size: "2 KB" }, { id: "5", when: "09:10", size: "1 KB" }] })
+            case "read":
+                return JSON.stringify({ text: "theme = \"dark\"" })
+            }
+            return JSON.stringify({ said: "store-versions-back" })
+        }
     }
 
     Component {
@@ -458,6 +475,34 @@ Item {
             compare(mock.calls, ["export:file:///media/safe/copy:true"])
             tryVerify(() => showing(inCard(card, "storeCopySaid")), 2000)
             compare(inCard(card, "storeCopySaid").text, "store-copy-done:12")
+        }
+
+        // The earlier versions: the files, one's versions, a version read, then put back; said in the
+        // card, and a removed file says it is.
+        function test_the_earlier_versions_are_read_and_put_back() {
+            mock.sealed = true
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeVersionsShow").clicked()
+            const card = named(page, "storeVersionsCard")
+            tryVerify(() => card.opened, 2000)
+            const all = name => walk(card.contentItem, i => i.objectName === name && i.visible, [])
+            tryVerify(() => card.read, 2000)
+            compare(all("storeVersionsFile").length, 2)
+            verify(all("storeVersionsFile")[1].Accessible.name.indexOf("store-versions-gone") > 0, "the one taken out")
+            compare(all("storeVersionsBack").length, 0, "no version before a file is chosen")
+            all("storeVersionsFile")[0].clicked()
+            tryVerify(() => all("storeVersionsBack").length === 2, 2000)
+            all("storeVersionsSee")[1].clicked()
+            tryVerify(() => all("storeVersionsWords").length === 1, 2000)
+            compare(all("storeVersionsWords")[0].text, "theme = \"dark\"")
+            all("storeVersionsBack")[1].clicked()
+            tryVerify(() => showing(inCard(card, "storeVersionsSaid")), 2000)
+            verify(mock.calls.indexOf("versions:restore:config/config.toml:5") > 0, JSON.stringify(mock.calls))
+            compare(card.openPath, "config/config.toml", "its versions, read again")
+            const filter = inCard(card, "storeVersionsFilter")
+            filter.text = "plan"
+            card.list()
+            tryVerify(() => all("storeVersionsFile").length === 1, 2000)
         }
 
         // The check at once; the mending behind a confirmation.

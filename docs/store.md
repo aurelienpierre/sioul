@@ -241,6 +241,12 @@ The key comes before the configuration. `storekey::root_key` reads it without ev
 
 Tests and the demo never reach a keyring: the core's tests use `RootKey::test()`, another crate's tests turn on the `test-store-key` feature and set `SIOUL_TEST_STORE_KEY`. That feature is never in Sioul's builds; it leaves the mark `SIOUL_TEST_STORE_KEY` in a binary, which `tools/check-test-marks.sh` refuses in anything about to ship (the packages' workflows, the Flatpak, `install.sh` and `final-pass.sh` run it).
 
+## Earlier versions in the window
+
+"Show earlier versions…", in the page's "Earlier versions" (`StorePage.qml`, `storesettings::versions`, `act_off` "store-versions"), lists the files with one (`Store::with_versions`, a removed file too), reads a version's text and puts one back (`Store::restore`), off the window's thread; the views are then made again as after an exchange, and an exchange follows. `sealed::offered_back` says which files: `config` and `data` alone, without calendars, contacts and mail (an old copy there reads as a change to send to their server; the sharing's own list has them, with the rules of meetings), without `state` and `cache`, and without health, keys and clients' files. The backend refuses any other path, whatever is asked.
+
+Tests: `the_files_with_earlier_versions_are_listed_and_a_removed_one_comes_back`, `test_the_earlier_versions_are_read_and_put_back`.
+
 ## Words
 
 "Store" is the developers' word, and the command's (`sioul store`). What people read never names it: the window and the guide say "what Sioul keeps on this device" (« ce que Sioul garde sur cet appareil ») and that it is sealed (« scellé »); its page in Settings is "Sealing" (« Scellement »), headed "What Sioul keeps on this device". In French, never « magasin » nor « coffre » (the password manager's vault). Earlier versions are "earlier versions", « versions précédentes ».

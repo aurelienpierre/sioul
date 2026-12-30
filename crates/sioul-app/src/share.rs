@@ -523,7 +523,7 @@ fn shorten(path: &Path) -> String {
 }
 
 /// A moment, said shortly: "14:05" today, "Fri 2 Oct 14:05" before.
-fn when(seconds: i64) -> String {
+pub(crate) fn when(seconds: i64) -> String {
     let Ok(at) = jiff::Timestamp::from_second(seconds) else { return String::new() };
     let at = at.to_zoned(sioul_core::zone::current());
     if at.date() == sioul_core::zone::now().date() { at.strftime("%H:%M").to_string() } else { tr().date(&at, true) }

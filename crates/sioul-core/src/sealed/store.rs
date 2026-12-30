@@ -1338,6 +1338,21 @@ impl Store {
         Ok(out)
     }
 
+    /// The files of `under` with an earlier version kept, a removed one included: each its path,
+    /// when it was last written or removed, how many earlier versions, and whether it is there.
+    pub fn with_versions(&self, under: &LogicalPath) -> Result<Vec<super::Kept>, Error> {
+        let mut folders: BTreeSet<LogicalPath> = self.folders(under)?.into_iter().collect();
+        folders.insert(under.clone());
+        let mut out = Vec::new();
+        for folder in folders {
+            let state = self.folder_now(&folder)?;
+            for (name, rec) in state.entries.iter().filter(|(_, rec)| !rec.v.is_empty()) {
+                out.push(super::Kept { path: folder.join(name)?, written_ms: rec.t, versions: rec.v.len(), there: !rec.rm });
+            }
+        }
+        Ok(out)
+    }
+
     pub fn read_version(&self, path: &LogicalPath, generation: u64) -> Result<Opened, Error> {
         Store::file_path(path)?;
         let (_held, state) = self.read_folder(&path.folder())?;

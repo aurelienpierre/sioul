@@ -555,6 +555,11 @@ ColumnLayout {
                 onValueModified: store.sioul.setVersionsKept(value)
             }
         }
+        Button {
+            objectName: "storeVersionsShow"
+            text: store.sioul.text("store-versions-show")
+            onClicked: versionsCard.begin()
+        }
     }
 
     // A copy in clear, in a folder you choose.
@@ -1373,6 +1378,252 @@ ColumnLayout {
                 store.sioul.exportStoreCopy(exportCard.folder, exportClients.checked)
                 store.look()
             }
+        }
+    }
+
+    // The files with an earlier version, the last written first, found by a part of their name; under
+    // one, its versions: read before one is put back. Read off the window's thread
+    // (`actOff` "store-versions", `storesettings::versions`).
+    StoreCardFrame {
+        id: versionsCard
+
+        sioul: store.sioul
+        theme: store.theme
+
+        objectName: "storeVersionsCard"
+        property var files: []
+        property string more: ""
+        property bool read: false
+        property string openPath: ""
+        property var versions: []
+        // The version read, and its words.
+        property string openVersion: ""
+        property string words: ""
+        property string said: ""
+        property bool failed: false
+
+        readonly property ActsOff acts: ActsOff {
+            sioul: store.sioul
+        }
+
+        function ask(args, then) {
+            versionsCard.acts.act("store-versions", args, () => store.sioul.storeVersions(JSON.stringify(args)), answer => {
+                if ((answer.problem || "") !== "") {
+                    versionsCard.said = answer.problem
+                    versionsCard.failed = true
+                    return
+                }
+                then(answer)
+            })
+        }
+        function list() {
+            versionsCard.ask({ verb: "list", filter: versionsFilter.text }, answer => {
+                versionsCard.files = answer.files || []
+                versionsCard.more = answer.more || ""
+                versionsCard.read = true
+            })
+        }
+        function begin() {
+            versionsFilter.text = ""
+            versionsCard.files = []
+            versionsCard.more = ""
+            versionsCard.read = false
+            versionsCard.said = ""
+            versionsCard.failed = false
+            versionsCard.show("")
+            versionsCard.list()
+            versionsCard.open()
+        }
+        // One file's versions; pressed again, folded.
+        function show(path) {
+            versionsCard.openPath = path === versionsCard.openPath ? "" : path
+            versionsCard.versions = []
+            versionsCard.openVersion = ""
+            versionsCard.words = ""
+            if (versionsCard.openPath === "")
+                return
+            const wanted = versionsCard.openPath
+            versionsCard.ask({ verb: "versions", path: wanted }, answer => {
+                if (versionsCard.openPath === wanted)
+                    versionsCard.versions = answer.versions || []
+            })
+        }
+        function see(id) {
+            versionsCard.words = ""
+            versionsCard.openVersion = id === versionsCard.openVersion ? "" : id
+            if (versionsCard.openVersion === "")
+                return
+            versionsCard.ask({ verb: "read", path: versionsCard.openPath, id: id }, answer => {
+                if (versionsCard.openVersion === id)
+                    versionsCard.words = answer.text || store.sioul.text("store-versions-no-words")
+            })
+        }
+        function putBack(id) {
+            const path = versionsCard.openPath
+            versionsCard.ask({ verb: "restore", path: path, id: id }, answer => {
+                versionsCard.said = answer.said || ""
+                versionsCard.failed = false
+                versionsCard.openPath = ""
+                versionsCard.show(path)
+                versionsCard.list()
+            })
+        }
+
+        title: store.sioul.text("store-versions-title")
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-versions-files")
+            sioul: store.sioul
+            notes: [{ text: store.sioul.text("store-versions-card-help") }]
+            body.spacing: 6
+
+            // A part of a file's name or folder: those that hold it.
+            TextField {
+                id: versionsFilter
+
+                objectName: "storeVersionsFilter"
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("share-history-filter")
+                Accessible.name: placeholderText
+                onTextEdited: versionsTimer.restart()
+            }
+            Timer {
+                id: versionsTimer
+
+                interval: 300
+                onTriggered: versionsCard.list()
+            }
+            Label {
+                objectName: "storeVersionsSaid"
+                visible: versionsCard.said !== ""
+                Layout.fillWidth: true
+                text: versionsCard.said
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: versionsCard.failed ? store.theme.warm : store.theme.text
+            }
+            Label {
+                visible: versionsCard.read && versionsCard.files.length === 0
+                Layout.fillWidth: true
+                text: store.sioul.text("share-history-empty")
+                wrapMode: Text.Wrap
+                color: store.theme.muted
+            }
+            Repeater {
+                model: versionsCard.files
+
+                delegate: ColumnLayout {
+                    id: keptFile
+
+                    required property var modelData
+                    readonly property bool opened: versionsCard.openPath === keptFile.modelData.path
+
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    ItemDelegate {
+                        id: fileRow
+
+                        objectName: "storeVersionsFile"
+                        Layout.fillWidth: true
+                        text: keptFile.modelData.name
+                        Accessible.name: text + ", " + where.text
+                        onClicked: versionsCard.show(keptFile.modelData.path)
+
+                        contentItem: ColumnLayout {
+                            spacing: 0
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: fileRow.text
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAnywhere
+                                color: store.theme.text
+                            }
+                            Label {
+                                id: where
+
+                                Layout.fillWidth: true
+                                text: [keptFile.modelData.folder, keptFile.modelData.when, keptFile.modelData.count].concat(keptFile.modelData.there ? [] : [store.sioul.text("store-versions-gone")]).join(" · ")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAnywhere
+                                font.pixelSize: 13
+                                color: store.theme.muted
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: keptFile.opened ? versionsCard.versions : []
+
+                        delegate: ColumnLayout {
+                            id: keptVersion
+
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            spacing: 4
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Label {
+                                    height: seeIt.height
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: keptVersion.modelData.when + " · " + keptVersion.modelData.size
+                                    textFormat: Text.PlainText
+                                    color: store.theme.text
+                                }
+                                Button {
+                                    id: seeIt
+
+                                    objectName: "storeVersionsSee"
+                                    text: store.sioul.text(versionsCard.openVersion === keptVersion.modelData.id ? "store-versions-hide" : "store-versions-see")
+                                    onClicked: versionsCard.see(keptVersion.modelData.id)
+                                }
+                                Button {
+                                    objectName: "storeVersionsBack"
+                                    text: store.sioul.text("share-put-back")
+                                    onClicked: versionsCard.putBack(keptVersion.modelData.id)
+                                }
+                            }
+                            // Its words, to know it by before it is put back: selected and copied.
+                            CopyText {
+                                objectName: "storeVersionsWords"
+                                visible: versionsCard.openVersion === keptVersion.modelData.id && versionsCard.words !== ""
+                                sioul: store.sioul
+                                theme: store.theme
+                                copyButton: false
+                                Layout.fillWidth: true
+                                text: visible ? versionsCard.words : ""
+                                wrapMode: TextEdit.WrapAnywhere
+                                font.pixelSize: 13
+                                color: store.theme.text
+                            }
+                        }
+                    }
+                }
+            }
+            Label {
+                visible: versionsCard.more !== ""
+                Layout.fillWidth: true
+                text: versionsCard.more
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: store.theme.muted
+            }
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text("ui-close")
+            cancels: false
+            onAccepted: versionsCard.close()
         }
     }
 

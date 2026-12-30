@@ -324,6 +324,86 @@ fn finish(done: Result<String, KeyError>) {
     }
 }
 
+/// « Show earlier versions » (StorePage.qml; `act_off` "store-versions"): `verb` "list" {filter}
+/// ({files: [{path, name, folder, when, count, there}], more}), the files a version of which can be
+/// put back (`sealed::offered_back`), the last written first; "versions" {path} ({versions: [{id,
+/// when, size}]}), its earlier ones; "read" {path, id} ({text}), one's words, "" for what is no
+/// text; "restore" {path, id} ({said}), the one it replaces becoming an earlier version in turn.
+pub(crate) fn versions(verb: &str, asked: &serde_json::Value) -> serde_json::Value {
+    let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+    let done = match verb {
+        "list" => files_with_versions(&text("filter")),
+        "versions" => offered(&text("path")).and_then(|path| versions_of(&path)),
+        "read" => offered(&text("path")).and_then(|path| words_of(&path, &text("id"))),
+        "restore" => offered(&text("path")).and_then(|path| put_back(&path, &text("id"))),
+        _ => Err(format!("{verb}?")),
+    };
+    done.unwrap_or_else(|problem| serde_json::json!({ "problem": problem }))
+}
+
+fn why(e: &sioul_core::sealed::Error) -> String {
+    say("store-versions-not", &[("why", e.to_string())])
+}
+
+/// How many files the list shows at most: more are found by a part of their name.
+const FILES_SHOWN: usize = 100;
+/// How much of a version is shown, in characters: enough to know it.
+const WORDS_SHOWN: usize = 20_000;
+
+/// A path the window may put back: never another, whatever asked.
+fn offered(path: &str) -> Result<sioul_core::sealed::LogicalPath, String> {
+    sioul_core::sealed::LogicalPath::new(path).ok().filter(sioul_core::sealed::offered_back).ok_or_else(|| format!("{path}?"))
+}
+
+fn files_with_versions(filter: &str) -> Result<serde_json::Value, String> {
+    let store = sioul_core::sealed::opened().map_err(|e| why(&e))?;
+    let needle = filter.trim().to_lowercase();
+    let mut found = Vec::new();
+    for root in ["config", "data"] {
+        let root = sioul_core::sealed::LogicalPath::new(root).map_err(|e| why(&e))?;
+        found.extend(store.with_versions(&root).map_err(|e| why(&e))?.into_iter().filter(|k| sioul_core::sealed::offered_back(&k.path) && k.path.as_str().to_lowercase().contains(&needle)));
+    }
+    found.sort_by(|a, b| b.written_ms.cmp(&a.written_ms).then_with(|| a.path.cmp(&b.path)));
+    let more = if found.len() > FILES_SHOWN { say("share-history-more", &[("count", (found.len() - FILES_SHOWN).to_string())]) } else { String::new() };
+    let files: Vec<serde_json::Value> = found
+        .iter()
+        .take(FILES_SHOWN)
+        .map(|k| serde_json::json!({ "path": k.path.as_str(), "name": k.path.file_name(), "folder": k.path.folder().as_str(), "when": moment(k.written_ms), "count": say("share-versions", &[("count", k.versions.to_string())]), "there": k.there }))
+        .collect();
+    Ok(serde_json::json!({ "files": files, "more": more }))
+}
+
+fn moment(ms: i64) -> String {
+    crate::share::when(ms / 1000)
+}
+
+fn versions_of(path: &sioul_core::sealed::LogicalPath) -> Result<serde_json::Value, String> {
+    let store = sioul_core::sealed::opened().map_err(|e| why(&e))?;
+    let versions: Vec<serde_json::Value> = store
+        .versions(path)
+        .map_err(|e| why(&e))?
+        .iter()
+        .filter(|v| !v.current)
+        .map(|v| serde_json::json!({ "id": v.generation.to_string(), "when": moment(v.written_ms), "size": sioul_core::view::size(tr(), usize::try_from(v.size).unwrap_or(usize::MAX)) }))
+        .collect();
+    Ok(serde_json::json!({ "versions": versions }))
+}
+
+fn words_of(path: &sioul_core::sealed::LogicalPath, id: &str) -> Result<serde_json::Value, String> {
+    let store = sioul_core::sealed::opened().map_err(|e| why(&e))?;
+    let bytes = store.read_version(path, id.parse().map_err(|_| format!("{id}?"))?).map_err(|e| why(&e))?.bytes;
+    let text = std::str::from_utf8(&bytes).map(|t| t.chars().take(WORDS_SHOWN).collect::<String>()).unwrap_or_default();
+    Ok(serde_json::json!({ "text": text }))
+}
+
+fn put_back(path: &sioul_core::sealed::LogicalPath, id: &str) -> Result<serde_json::Value, String> {
+    let store = sioul_core::sealed::opened().map_err(|e| why(&e))?;
+    let generation: u64 = id.parse().map_err(|_| format!("{id}?"))?;
+    let was = store.versions(path).map_err(|e| why(&e))?.iter().find(|v| !v.current && v.generation == generation).map(|v| moment(v.written_ms)).ok_or_else(|| format!("{id}?"))?;
+    store.restore(path, generation).map_err(|e| why(&e))?;
+    Ok(serde_json::json!({ "said": say("store-versions-back", &[("name", path.file_name().to_string()), ("when", was)]) }))
+}
+
 /// A copy in clear into the folder `url` chose, clients' files with `clients`, on a thread:
 /// its progress, then its counts, on the page.
 pub(crate) fn export(url: &str, clients: bool) -> bool {

@@ -1567,3 +1567,29 @@ fn a_line_appended_after_a_count_that_is_behind_is_refused() {
     assert_eq!(first.append_lines_after(&whole, 2, &["two"], How::default()).unwrap(), 3);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The files the window's list of earlier versions shows (`with_versions`):
+/// those with one, a removed one too, which comes back; and those it offers
+/// to put back (`offered_back`): never what follows a server, health, keys
+/// nor clients' files.
+#[test]
+fn the_files_with_earlier_versions_are_listed_and_a_removed_one_comes_back() {
+    let (base, store) = made("with-versions");
+    for (path, times) in [("config/config.toml", 3), ("data/documents/plan.md", 2), ("data/documents/once.md", 1)] {
+        for n in 0..times {
+            store.write(&p(path), format!("{path} {n}").as_bytes(), How::default()).unwrap();
+        }
+    }
+    store.remove(&p("data/documents/plan.md"), Expect::Any).unwrap();
+    let listed = |root: &str| store.with_versions(&p(root)).unwrap().into_iter().map(|k| (k.path.as_str().to_string(), k.versions, k.there)).collect::<Vec<_>>();
+    assert_eq!(listed("config"), [("config/config.toml".to_string(), 2, true)]);
+    assert_eq!(listed("data"), [("data/documents/plan.md".to_string(), 2, false)], "one written once has none");
+    let last = store.versions(&p("data/documents/plan.md")).unwrap()[0].generation;
+    store.restore(&p("data/documents/plan.md"), last).unwrap();
+    assert_eq!(text(&store, "data/documents/plan.md").unwrap(), "data/documents/plan.md 1");
+    assert!(offered_back(&p("config/config.toml")) && offered_back(&p("data/documents/plan.md")));
+    for kept_apart in ["data/calendars/local/x/a.ics", "data/contacts/local/x/a.vcf", "data/mail/a/cur/1", "state/share/memory.json", "cache/x", "data/health.toml", "data/health/doses.jsonl", "data/pgp/own/a.asc", "data/clients/a.toml", "data/set-aside/2026-12-01/config/config.toml"] {
+        assert!(!offered_back(&p(kept_apart)), "{kept_apart}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
