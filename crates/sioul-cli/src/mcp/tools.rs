@@ -15,7 +15,7 @@
 //! listed after the others. Which tools are offered is Settings ▸ AI
 //! agents' (`reach`): a type's row, a protection's switch.
 
-use super::{clients, filing, health, invoices, items, ledger, money, phone, read, readings, records, sleep, write, written};
+use super::{clients, filing, gestures, health, invoices, items, ledger, money, phone, read, readings, records, sleep, write, written};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -1494,6 +1494,42 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: sleep::update_sleep,
+    },
+    // The gestures of the day (docs/health.md, "A gesture of the day"): the person's own health.
+    Tool {
+        name: "gestures",
+        title: "Gestures of the day",
+        description: "The gestures of the day (brushing the teeth, a cream): what the body needs each day, tied to a meal, to waking or to the evening. Each with its `id`, `name`, `moment` (after-meal, waking, evening), `meal` (its key, meal:2) for after-meal, `before` (minutes before winding down: for evening, and when that day has not that meal), `days`, `notice` (its one quiet notice) and `shows_now` (its line shows on the card “Now”). Nothing is recorded of them: never ask whether one was done, never remind the person of one, never count them. The person's own health only, while open to you.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: gestures::gestures,
+    },
+    Tool {
+        name: "update_gestures",
+        title: "Change the gestures of the day",
+        description: "Changes the gestures of the day in Settings ▸ Hours: `add` (a `name`; after the evening's meal unless `moment` or `meal` says otherwise), `change` (`id`, the fields given alone), `remove` (`id`), or `done` (`id`: its line put away until the next one, as “That's done” on the card “Now” does; nothing else is kept). Said with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["add", "change", "remove", "done"], "description": "The change." },
+                    "id": { "type": "string", "description": "For change, remove and done: the gesture's id, as `gestures` gives it." },
+                    "name": { "type": "string", "description": "In the person's words: Teeth." },
+                    "moment": { "type": "string", "enum": ["after-meal", "waking", "evening"], "description": "When it comes." },
+                    "meal": { "type": "string", "description": "For after-meal: the usual meal's key, meal:0, meal:1…" },
+                    "before": { "type": "integer", "description": "Minutes before winding down, 0 to 360: for evening, and for a day without that meal." },
+                    "days": { "type": "array", "items": { "type": "string" }, "description": "Its weekdays: monday to sunday." },
+                    "notice": { "type": "boolean", "description": "Its one quiet notice." },
+                    "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }
+                }),
+                &["action"],
+            )
+        },
+        run: gestures::update_gestures,
     },
     // The readings of the body's charge a watch's service gave (docs/health.md, « Your watch's readings »): the person's own health.
     Tool {

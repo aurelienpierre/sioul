@@ -119,6 +119,9 @@ pub const GATES: &[(&str, Gate)] = &[
     // The record of sleep, read and changed: the person's own health.
     ("sleep", Gate::Protection(Protection::OwnHealth)),
     ("update_sleep", Gate::Protection(Protection::OwnHealth)),
+    // The gestures of the day, read and changed: the person's own health.
+    ("gestures", Gate::Protection(Protection::OwnHealth)),
+    ("update_gestures", Gate::Protection(Protection::OwnHealth)),
     // The readings of the body's charge, read and changed: the person's own health.
     ("readings", Gate::Protection(Protection::OwnHealth)),
     ("update_reading", Gate::Protection(Protection::OwnHealth)),

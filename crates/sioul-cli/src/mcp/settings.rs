@@ -99,7 +99,7 @@ pub(super) fn told(said: Option<String>) -> String {
 const KINDS: [&str; 3] = ["work", "admin", "household"];
 
 /// The days of the week, in its order, as the hours write them.
-const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+pub(super) const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 /// The setting that holds a kind's week, as Settings ▸ Hours writes it
 /// (`config::set_value`: one kind's week at once, the others' kept).

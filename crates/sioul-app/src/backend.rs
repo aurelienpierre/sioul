@@ -2256,6 +2256,11 @@ pub mod qobject {
         #[qinvokable]
         fn save_needs(self: Pin<&mut Sioul>, edit: &QString, shown: &QString) -> QString;
 
+        /// A gesture of the day added, changed or taken out (`health::save_gesture`), on a
+        /// thread of its own; what went wrong is said in the status line.
+        #[qinvokable]
+        fn save_gesture(self: Pin<&mut Sioul>, asked: &QString);
+
         /// A block skipped today, or not; returns what went wrong, else "".
         #[qinvokable]
         fn skip_need(self: Pin<&mut Sioul>, key: &QString, skip: bool) -> QString;
@@ -4327,6 +4332,10 @@ pub mod qobject {
         /// their sheet, review R4): an open sheet reads itself again, each Undo.
         #[qsignal]
         fn person_put_back(self: Pin<&mut Sioul>);
+
+        /// A gesture of the day written, or refused (`save_gesture`): the settings read it again.
+        #[qsignal]
+        fn gestures_saved(self: Pin<&mut Sioul>);
 
         /// An extension asks the person to choose before its sign-in (a platform): `choices` as JSON [{id, name}].
         #[qsignal]
@@ -11780,6 +11789,11 @@ impl qobject::Sioul {
         // (they are set in Settings ▸ Hours, away from it).
         days_job(self.qt_thread(), self.shared(), move |_, shared| crate::health::save_needs(&shared.hours, &edit, &shown));
         QString::default()
+    }
+
+    fn save_gesture(self: Pin<&mut Self>, asked: &QString) {
+        let (qt, shared, asked) = (self.qt_thread(), self.shared(), asked.to_string());
+        crate::spawn_named("backend", move || crate::health::save_gesture(&qt, &shared, &asked));
     }
 
     fn skip_need(self: Pin<&mut Self>, key: &QString, skip: bool) -> QString {

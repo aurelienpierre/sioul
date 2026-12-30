@@ -17231,3 +17231,29 @@ connection-part-site-check = Vérification d’un site
 connection-carries-site-check = L’adresse du site.
 connection-part-antivirus = Antivirus
 connection-carries-antivirus = Rien de vous.
+
+# --- Un geste du quotidien (Paramètres ▸ Heures, sous les repas) ---
+
+gestures-title = Gestes du quotidien
+gestures-help = Se brosser les dents, une crème : ce dont le corps a besoin, lié à un repas ou au soir. Un avis discret à son moment, une ligne dans la carte Maintenant jusqu’à la nuit, et son nom dans l’avis de la nuit. Puis plus rien : ni liste, ni compte, rien de noté.
+gestures-add = Ajouter un geste du quotidien
+gesture-name-hint = Son nom : dents, une crème…
+gesture-new = Dents
+gesture-moment = Quand
+gesture-after = Après : { $meal }
+gesture-waking = Au réveil
+gesture-evening = Avant de se préparer à dormir
+gesture-before = Minutes avant de se préparer à dormir
+gesture-before-fallback = Sans ce repas ce jour-là : minutes avant de se préparer à dormir
+gesture-notice = Un avis discret
+gesture-needs-night = Il faut régler la nuit, plus haut : il se compte à partir d’elle.
+gesture-meal-gone = Le repas qu’il suivait n’est plus gardé : il vient avant de se préparer à dormir.
+gesture-done = C’est fait
+gesture-line = { $name }.
+gesture-put = { $name } : rangé jusqu’à la prochaine fois.
+gesture-unknown = Ce geste n’est plus dans Paramètres ▸ Heures.
+gesture-no-name = Un geste du quotidien a besoin d’un nom.
+gesture-no-moment = Un geste du quotidien vient après un repas, au réveil ou avant de se préparer à dormir.
+gesture-no-meal = Ce repas n’est pas parmi les vôtres dans Paramètres ▸ Heures.
+agent-gesture-set = Un agent d’IA a changé les gestes du quotidien dans Paramètres ▸ Heures : « { $name } ».
+agent-gesture-removed = Un agent d’IA a retiré « { $name } » des gestes du quotidien.

@@ -310,6 +310,31 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let none = server.call("readings", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
     assert_eq!(none["structuredContent"]["readings"].as_array().map(Vec::len), Some(0), "{none}");
     assert!(!none.to_string().to_lowercase().contains("apikey"), "never a key");
+
+    // Every field of a gesture of the day read and written, only as the person asked; its line
+    // put away is the day's change alone.
+    let unasked = server.call("update_gestures", json!({ "action": "add", "name": "Teeth" }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person asked"), "{unasked}");
+    let added = server.call("update_gestures", json!({ "action": "add", "name": "Teeth", "moment": "evening", "before": 60, "person_asked": true }));
+    assert!(added["isError"] != true && added["structuredContent"]["changed"] == true && text(&added).contains("Teeth"), "{added}");
+    let id = added["structuredContent"]["id"].as_str().unwrap().to_string();
+    let one = |server: &mut Served| server.call("gestures", json!({}))["structuredContent"]["gestures"][0].clone();
+    let read = one(&mut server);
+    assert_eq!((read["id"].as_str(), read["name"].as_str(), read["moment"].as_str(), read["before"].as_u64(), read["days"].as_array().map(Vec::len), read["notice"].as_bool()), (Some(id.as_str()), Some("Teeth"), Some("evening"), Some(60), Some(7), Some(true)), "{read}");
+    let changed = server.call("update_gestures", json!({ "action": "change", "id": id, "name": "Brush", "days": ["monday", "sunday"], "notice": false, "person_asked": true }));
+    assert!(changed["isError"] != true, "{changed}");
+    let read = one(&mut server);
+    assert_eq!((read["name"].as_str(), read["moment"].as_str(), read["days"].clone(), read["notice"].as_bool()), (Some("Brush"), Some("evening"), json!(["monday", "sunday"]), Some(false)), "{read}");
+    for wrong in [json!({ "action": "change", "id": id, "moment": "noon", "person_asked": true }), json!({ "action": "change", "id": id, "days": ["someday"], "person_asked": true }), json!({ "action": "done", "id": "none", "person_asked": true })] {
+        assert_eq!(server.call("update_gestures", wrong.clone())["isError"], true, "{wrong}");
+    }
+    let done = server.call("update_gestures", json!({ "action": "done", "id": id, "person_asked": true }));
+    assert!(done["structuredContent"]["changed"] == true, "{done}");
+    assert!(std::fs::read_to_string(root.join("data/sioul/health-days.toml")).unwrap().contains(&format!("gesture:{id}")), "the day's change");
+    assert_eq!(one(&mut server)["shows_now"], false);
+    let gone = server.call("update_gestures", json!({ "action": "remove", "id": id, "person_asked": true }));
+    assert!(gone["structuredContent"]["changed"] == true, "{gone}");
+    assert!(one(&mut server).is_null());
     drop(server);
 
     // A watch's reading of this morning that sets the day, the person's own health open: the day's

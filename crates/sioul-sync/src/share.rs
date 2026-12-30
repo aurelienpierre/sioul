@@ -605,6 +605,20 @@ pub const TRAVEL_READS: &str = "travel";
 /// What a device's entry says once its Sioul reads them (`devices::Entry::reads["travel"]`).
 pub const TRAVEL_SHARED: u32 = 1;
 
+/// The gestures of the day (`sioul_core::gestures`): each gesture whole, by
+/// its id, so that two devices merge them one by one, and one taken out
+/// leaves whole, never an empty table behind.
+static GESTURES_RULES: Rules = Rules { keyed: &[], whole: &["gesture.*"], local: &[], next: None };
+
+/// The gestures of the day, in the data folder, in the health part.
+pub const GESTURES: &str = "data/health-gestures.toml";
+
+/// Their name in a device's entry (`devices::Entry::reads`).
+pub const GESTURES_READS: &str = "gestures";
+
+/// What a device's entry says once its Sioul reads them (`devices::Entry::reads["gestures"]`).
+pub const GESTURES_SHARED: u32 = 1;
+
 /// Whether store `store` travels at `level`: at least one other device
 /// counts (`present`, the devices `turns_shared` counts), and every one of
 /// them says in its sealed entry that its Sioul reads that store at that
@@ -1792,6 +1806,9 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         file("health", "data/health.toml", d.join("health.toml"), Shape::Toml(&HEALTH_RULES)),
         // Each day's own meals, naps and nights: one entry per field of a block of a day.
         file("health", "data/health-days.toml", d.join("health-days.toml"), Shape::Toml(&PLAIN_RULES)),
+        // The gestures of the day: sealed with the health part; they travel once every other device
+        // says it reads the store (`all_read`).
+        file("health", GESTURES, d.join(sioul_core::gestures::FILE), Shape::Toml(&GESTURES_RULES)),
         file("time", "data/time/running.toml", d.join("time").join("running.toml"), Shape::Whole),
         // Your own time around meetings with others (the unified agenda's part 4): a file
         // of its own, beside `data/time/` and not in it. It travels only once every other
@@ -4676,6 +4693,11 @@ struct Memory {
     /// back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     travel_open: bool,
+    /// The gestures of the day (`GESTURES`) travelled from here once every
+    /// device said it reads the store (`all_read`), as `travel_open`.
+    /// Missing: not yet. An older Sioul writes the memory back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    gestures_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -8983,6 +9005,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if travel && !memory.travel_open && all_read(sharing, &memory, now_ms, TRAVEL_READS, TRAVEL_SHARED) {
         memory.travel_open = true;
     }
+    let gestures = stores.iter().any(|s| s.name == GESTURES);
+    if gestures && !memory.gestures_open && all_read(sharing, &memory, now_ms, GESTURES_READS, GESTURES_SHARED) {
+        memory.gestures_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -9011,6 +9037,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == READINGS && !memory.readings_open)
             || (s.name == PLACES && !memory.places_open)
             || (s.name == TRAVEL && !memory.travel_open)
+            || (s.name == GESTURES && !memory.gestures_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

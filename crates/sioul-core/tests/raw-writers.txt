@@ -1577,6 +1577,9 @@ sioul-core/src/mailsign/mod.rs	tidy	1	crate::filelock::replace(unnamed, text.as_
 sioul-core/src/connections.rs	turn	1	crate::files::rename(&self.0, self.older())
 sioul-core/src/connections.rs	append	1	crate::files::OpenOptions::new()
 
+# sioul-core/src/gestures.rs: the gestures of the day (data/health-gestures.toml): no item.
+sioul-core/src/gestures.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&all).map_err(|e| e.to_string())?)
+sioul-core/src/gestures.rs	change_in	1	crate::files::rename(&temporary, path)
 # sioul-core/src/ways.rs: the person's own times for a way (notes/sioul-ways.toml, its lock held): no item.
 sioul-core/src/ways.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&ways).map_err(|e| e.to_string())?)
 sioul-core/src/ways.rs	change_in	1	crate::files::rename(&temporary, path)

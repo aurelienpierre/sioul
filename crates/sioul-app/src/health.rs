@@ -4487,7 +4487,9 @@ fn needs_now(hours: &crate::hours::Hours, health: &Health, now: &Zoned) -> Vec<(
     let config = crate::backend::load_config();
     // Today's times for you (docs/areas.md, "Time for you"): the word before about the work, and the quiet one at the opening when asked.
     let for_you = sioul_core::for_you::kept_on(&config.for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, now.date(), now.time_zone());
-    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) && for_you.is_empty() {
+    // The gestures of the day, from the times kept free around now: one quiet notice each, no word before.
+    let gestures = gestures_around(hours, needs, &days, now);
+    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) && for_you.is_empty() && gestures.is_empty() {
         return Vec::new();
     }
     let path = sioul_core::needs::Today::default_path();
@@ -4497,6 +4499,7 @@ fn needs_now(hours: &crate::hours::Hours, health: &Health, now: &Zoned) -> Vec<(
     let chain = needs.chain_on(now.date(), now.time_zone(), &days, &held_today(now), &sioul_core::needs::ChainRules::of(&config));
     let mut kept = needs.laid(now.date(), now.time_zone(), &days, &chain);
     kept.extend(for_you);
+    kept.extend(gestures);
     kept.sort_by_key(|k| k.start);
     // Sleep turning do-not-disturb on at the night's start: its own notice a minute before (`needs::said_at`).
     let sleep_dnd = config.dnd.sleep;
@@ -4530,6 +4533,16 @@ fn needs_now(hours: &crate::hours::Hours, health: &Health, now: &Zoned) -> Vec<(
         .collect()
 }
 
+/// The gestures of the day around now (`sioul_core::gestures::around`), each
+/// from its moment until the night begins, those put away left out.
+fn gestures_around(hours: &crate::hours::Hours, needs: &Needs, days: &Days, now: &Zoned) -> Vec<Kept> {
+    let all = sioul_core::gestures::Gestures::load_here();
+    if all.gesture.is_empty() {
+        return Vec::new();
+    }
+    sioul_core::gestures::around(&all, needs, days, &crate::hours::blocks(hours, now).kept, now)
+}
+
 /// Whether work or admin is what `time` is for: a time for you's word before
 /// is about the work, and comes only then.
 fn work_or_admin(time: sioul_core::areas::Time) -> bool {
@@ -4560,8 +4573,9 @@ fn needs_tick(hours: &crate::hours::Hours, health: &Health, now: &Zoned) {
     if cfg!(target_os = "android") {
         return;
     }
+    let gestures = gestures_around(hours, &health.needs, &days(), now);
     for (block, heads_up) in needs_now(hours, health, now) {
-        crate::tell::tell_as(hours, need_notice(&block, heads_up, now), sioul_core::notice::told(Some(sioul_core::attention::Kind::Needs)), None);
+        crate::tell::tell_as(hours, need_notice(&block, heads_up, &gestures, now), sioul_core::notice::told(Some(sioul_core::attention::Kind::Needs)), None);
     }
     no_room_tick(hours, health, now);
 }
@@ -4574,7 +4588,7 @@ fn needs_tick(hours: &crate::hours::Hours, health: &Health, now: &Zoned) {
 /// task"), worth a minute, then the meal's own notice comes; a meal's or a
 /// nap's own, while it lasts. One button besides: the window's question
 /// (later, at another time, not today; a line on where you stopped).
-fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice::Notice {
+fn need_notice(block: &Kept, heads_up: bool, gestures: &[Kept], now: &Zoned) -> sioul_core::notice::Notice {
     use sioul_core::notice::{Act, Kind, Notice, address};
     let hm = |at: i64| clock(at, now.time_zone());
     // A time for you (docs/areas.md, "Time for you"): the word before speaks of the work,
@@ -4585,10 +4599,17 @@ fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice:
         let relevant = if heads_up { Some(block.start) } else { Some(block.end) };
         return Notice::new(address::need(&block.key), Kind::Own(sioul_core::attention::Kind::Needs), title, body).relevant(relevant);
     }
+    // A gesture of the day: its name alone, worth telling until the night begins. Nothing to press.
+    if block.kind == sioul_core::gestures::KIND {
+        return Notice::new(address::need(&block.key), Kind::Own(sioul_core::attention::Kind::Needs), say("gesture-line", &[("name", block.name.clone())]), String::new()).relevant(Some(block.end));
+    }
     let name = name_of(block);
     let about = address::need(&block.key);
     if !heads_up && block.kind == "sleep" {
-        return crate::reviews::closing_notice(&about, sioul_core::attention::Kind::Needs, &name, &hm(block.start), night_offered(block, now), Some(block.end));
+        // The gestures of the day whose line was not put away, named after its time.
+        let left: Vec<String> = sioul_core::gestures::before_night(gestures, block.start).into_iter().map(|name| say("gesture-line", &[("name", name.to_string())])).collect();
+        let body = std::iter::once(hm(block.start)).chain(left).collect::<Vec<_>>().join(" · ");
+        return crate::reviews::closing_notice(&about, sioul_core::attention::Kind::Needs, &name, &body, night_offered(block, now), Some(block.end));
     }
     let (title, body) = if heads_up { (tr().text("need-heads-up", None), say("need-at", &[("name", name), ("time", hm(block.start))])) } else { (name, hm(block.start)) };
     let relevant = (!heads_up).then_some(block.end);
@@ -4704,13 +4725,16 @@ pub(crate) fn coming_night(hours: &crate::hours::Hours, now: &Zoned) -> Vec<(Str
 /// not given here already; each (`"day:need:<Unix seconds>:<block>:heads-up"`,
 /// or ":start", that time), the same from one minute to the next.
 pub(crate) fn coming_needs(hours: &crate::hours::Hours, now: &Zoned) -> Vec<(String, i64)> {
-    let heads_up = i64::from(load().needs.heads_up) * 60;
+    let needs = load().needs;
+    let heads_up = i64::from(needs.heads_up) * 60;
     let today = sioul_core::needs::Today::load(&sioul_core::needs::Today::default_path(), now.date());
     let given = |block: &Kept, what: &str| {
         let date = Timestamp::from_second(block.start).ok().map(|t| t.to_zoned(now.time_zone().clone()).date());
         date == Some(now.date()) && today.sent.contains(&format!("{}:{what}", block.key))
     };
-    needs_alarms(&crate::hours::blocks(hours, now).kept, heads_up, crate::backend::load_config().dnd.sleep, now.timestamp().as_second(), given)
+    let mut kept = crate::hours::blocks(hours, now).kept;
+    kept.extend(gestures_around(hours, &needs, &days(), now));
+    needs_alarms(&kept, heads_up, crate::backend::load_config().dnd.sleep, now.timestamp().as_second(), given)
 }
 
 /// `coming_needs` from the blocks kept, the heads-up's minutes (seconds),
@@ -4746,7 +4770,9 @@ fn need_tag(block: &Kept, heads_up: bool, zone: &TimeZone) -> String {
 /// Android's notifications as a notice to know. Whether any was shown.
 fn tell_needs(hours: &crate::hours::Hours, now: &Zoned) -> bool {
     let mut shown = false;
-    let due = needs_now(hours, &load(), now);
+    let health = load();
+    let due = needs_now(hours, &health, now);
+    let gestures = gestures_around(hours, &health.needs, &days(), now);
     // The needs' card, put up as the moment is (`neednote`): a block it says has no notice at
     // its time, the card being its second notice (design §9.2); its heads-up stays. Android
     // asked again when such a notice is due: a card no longer shown never holds it back (R92-18).
@@ -4756,7 +4782,7 @@ fn tell_needs(hours: &crate::hours::Hours, now: &Zoned) -> bool {
         if !heads_up && carded(&block.key) {
             continue;
         }
-        let mut notice = need_notice(&block, heads_up, now);
+        let mut notice = need_notice(&block, heads_up, &gestures, now);
         // A heads-up on a phone is worth seeing until its block begins, not a minute: it waits for the unlock.
         if heads_up {
             notice.relevant = Some(block.start);
@@ -5402,6 +5428,8 @@ fn statement_edit(needs: &Needs, action: &str, key: &str, today: &[Kept], stamp:
             Some(DayEdit { key: block.to_string(), action: "times".into(), from: from.to_string(), to: to.to_string(), before: Some(0), ..DayEdit::default() })
         }
         "not-today" if !key.is_empty() => edit(key, "off"),
+        // « C'est fait » of a gesture of the day: its line put away until the next one.
+        "gesture-done" if key.starts_with(sioul_core::gestures::KEY_PREFIX) => edit(key, "quiet"),
         _ => None,
     }
 }
@@ -5411,6 +5439,14 @@ fn statement_edit(needs: &Needs, action: &str, key: &str, today: &[Kept], stamp:
 /// `Needs::night_to_end`) and that day's change before and after, or what went wrong.
 fn statement_written(path: &std::path::Path, needs: &Needs, edit: &DayEdit, now: &Zoned, held: &[(i64, i64)]) -> Result<MealPressed, String> {
     days_change(path, now.date(), false, |days: &mut Days| -> Result<MealPressed, String> {
+        // A gesture of the day: the day whose line shows, still the evening's past midnight.
+        if edit.key.starts_with(sioul_core::gestures::KEY_PREFIX) {
+            let shown = sioul_core::gestures::around(&sioul_core::gestures::Gestures::load_here(), needs, days, &needs.kept_around(now, days, held), now);
+            let on = sioul_core::gestures::day_of(&shown, &edit.key, now);
+            let was = days.get(on, &edit.key).cloned();
+            sioul_core::gestures::done(days, on, &edit.key, true);
+            return Ok(MealPressed { date: on, key: edit.key.clone(), was, wrote: days.get(on, &edit.key).cloned() });
+        }
         let on = match edit.action.as_str() {
             "down" => needs.night_to_bed(now, days),
             "up" => needs.night_to_end(now, days),
@@ -5535,6 +5571,10 @@ fn take_back(shared: &Arc<Shared>) -> String {
 fn statement_line(needs: &Needs, days: &Days, press: &MealPressed, now: &Zoned) -> String {
     let zone = now.time_zone().clone();
     let Some(wrote) = press.wrote.as_ref() else { return tr().text("drag-done-plain", None) };
+    if let Some(id) = press.key.strip_prefix(sioul_core::gestures::KEY_PREFIX) {
+        let name = sioul_core::gestures::Gestures::load_here().gesture.get(id).map(|g| g.name.clone()).unwrap_or_default();
+        return say("gesture-put", &[("name", name)]);
+    }
     let up_said = press.was.as_ref().is_none_or(|was| was.up != wrote.up) && !wrote.up.is_empty();
     if press.key == "sleep" {
         return if up_said { say("need-said-up", &[("time", wrote.up.clone())]) } else if !wrote.down.is_empty() { say("need-said-bed", &[("time", wrote.down.clone())]) } else { tr().text("drag-done-plain", None) };
@@ -5563,7 +5603,13 @@ pub(crate) fn need_moment(hours: &crate::hours::Hours, now: &Zoned) -> serde_jso
     let days = days();
     let chain = needs.chain_on(now.date(), now.time_zone(), &days, &held_today(now), &needs.chain.0);
     let paused = crate::hours::hours_mode_at(hours, now).paused();
-    need_moment_of(&needs, &days, &crate::hours::blocks(hours, now).kept, &chain.no_room, now, paused)
+    let mut moment = need_moment_of(&needs, &days, &crate::hours::blocks(hours, now).kept, &chain.no_room, now, paused);
+    // The gestures of the day whose line shows now: none during « It's too much ».
+    if !paused {
+        let around = gestures_around(hours, &needs, &days, now);
+        moment["gestures"] = sioul_core::gestures::now_of(&around, now.timestamp().as_second()).iter().map(|k| serde_json::json!({ "key": k.key, "name": k.name })).collect();
+    }
+    moment
 }
 
 /// The way out « Shorter » of a block with no room (design §7.2), when the
@@ -5775,10 +5821,84 @@ pub(crate) fn needs_page() -> String {
             "sleep": usual_name("sleep", 0),
         },
         "gaps": needs.long_gaps().into_iter().map(|(from, to)| say("need-gap", &[("from", from), ("to", to)])).collect::<Vec<_>>(),
+        "gestures": gestures_page(&sioul_core::gestures::Gestures::load_here(), &needs),
         // The alarm at waking: its weekdays' names, the next ring, what Android refuses it.
         "wake": crate::wake::status(&needs),
     })
     .to_string()
+}
+
+/// The gestures of the day as the settings show them: each with its id, the
+/// moment it has, the ones it may have (each meal by its own name, waking,
+/// the evening), and what it lacks (« il faut régler la nuit »…). Pure.
+fn gestures_page(all: &sioul_core::gestures::Gestures, needs: &Needs) -> serde_json::Value {
+    use sioul_core::gestures::{AFTER_MEAL, EVENING, WAKING};
+    let ids = needs.meal_ids();
+    let mut moments: Vec<serde_json::Value> = Vec::new();
+    if needs.meals_on {
+        for (index, (meal, id)) in needs.meals.iter().zip(&ids).enumerate() {
+            let name = block_name("meal", &format!("meal:{index}"), &meal.name);
+            moments.push(serde_json::json!({ "key": format!("{AFTER_MEAL}:{id}"), "text": say("gesture-after", &[("meal", name)]) }));
+        }
+    }
+    moments.push(serde_json::json!({ "key": WAKING, "text": tr().text("gesture-waking", None) }));
+    moments.push(serde_json::json!({ "key": EVENING, "text": tr().text("gesture-evening", None) }));
+    let list: Vec<serde_json::Value> = all
+        .gesture
+        .iter()
+        .map(|(id, one)| {
+            let after = one.moment == AFTER_MEAL;
+            let kept = needs.meals_on && ids.contains(&one.meal);
+            let lacks = if !needs.sleep_on && !(after && kept) {
+                tr().text("gesture-needs-night", None)
+            } else if after && !kept {
+                tr().text("gesture-meal-gone", None)
+            } else {
+                String::new()
+            };
+            let moment = if after { format!("{AFTER_MEAL}:{}", one.meal) } else { one.moment.clone() };
+            serde_json::json!({ "id": id, "name": one.name, "moment": moment, "before": one.before, "days": one.days, "notice": one.notice, "lacks": lacks })
+        })
+        .collect();
+    serde_json::json!({ "list": list, "moments": moments })
+}
+
+/// A gesture of the day changed as the settings ask (JSON: its `id`, "" for
+/// a new one, `remove`, and `gestures::Edit`; a meal as the moment
+/// "after-meal:<id>"), under the file's lock. Never on the window's thread.
+/// Returns what went wrong, else "".
+fn save_gesture_at(path: &std::path::Path, needs: &Needs, asked: &str) -> String {
+    use sioul_core::gestures::{Edit, Gestures};
+    #[derive(Deserialize)]
+    struct Asked {
+        #[serde(default)]
+        id: String,
+        #[serde(default)]
+        remove: bool,
+        #[serde(flatten)]
+        edit: Edit,
+    }
+    let mut asked: Asked = match serde_json::from_str(asked) {
+        Ok(asked) => asked,
+        Err(e) => return e.to_string(),
+    };
+    if let Some((moment, meal)) = asked.edit.moment.as_deref().and_then(|m| m.split_once(':')) {
+        (asked.edit.meal, asked.edit.moment) = (Some(meal.to_string()), Some(moment.to_string()));
+    }
+    let done = Gestures::change_in(path, |all| if asked.remove { all.remove(&asked.id).map(|_| ()) } else { all.set(&asked.id, &asked.edit, needs).map(|_| ()) });
+    done.err().map(|why| why.said(tr())).unwrap_or_default()
+}
+
+/// `save_gesture_at` of this device's gestures, then the moment, a phone's
+/// alarms and the other devices as after any statement (`meal_said`).
+pub(crate) fn save_gesture(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
+    let needs = load().needs.with_ids();
+    let problem = save_gesture_at(&sioul_core::gestures::Gestures::default_path(), &needs, asked);
+    if !problem.is_empty() {
+        crate::backend::set_status(qt, problem);
+    }
+    let _ = qt.queue(|mut sioul| sioul.as_mut().gestures_saved());
+    meal_said(qt, shared);
 }
 
 /// Where a list lost one block: the place taken out, when the rest is the same.
@@ -9344,14 +9464,63 @@ mod tests {
         assert_eq!(needs_alarms(std::slice::from_ref(&opening), 15 * 60, false, at(9, 0), none).len(), 2, "and at its opening when asked");
         let quiet = Kept { notices: false, ..music.clone() };
         assert!(needs_alarms(std::slice::from_ref(&quiet), 15 * 60, false, at(9, 0), none).is_empty(), "none asked: none");
-        let before = need_notice(&music, true, &now);
+        let before = need_notice(&music, true, &[], &now);
         assert_eq!(before.title, tr().text("need-heads-up", None));
         assert!(before.body.contains("18:00") && !before.body.contains("Music") && !before.title.contains("Music"), "never its words: {}", before.body);
         assert!(before.actions.is_empty(), "nothing to press");
-        let opened = need_notice(&opening, false, &now);
+        let opened = need_notice(&opening, false, &[], &now);
         assert_eq!(opened.title, tr().text("for-you-notice-opening", None));
         assert!(!opened.body.contains("Music"));
         assert!(work_or_admin(sioul_core::areas::Time::Work) && work_or_admin(sioul_core::areas::Time::Admin) && !work_or_admin(sioul_core::areas::Time::Leisure) && !work_or_admin(sioul_core::areas::Time::Meals));
+    }
+
+    /// A gesture of the day: one alarm for a phone at its moment, no word
+    /// before; its notice is its name alone, nothing to press; the night's
+    /// own notice names it while its line was not put away.
+    #[test]
+    fn a_gesture_of_the_day_has_one_notice_and_its_name_in_the_night_s() {
+        let zone = TimeZone::fixed(jiff::tz::offset(1));
+        let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let now = jiff::Timestamp::from_second(at(20, 0)).unwrap().to_zoned(zone.clone());
+        let teeth = Kept { key: "gesture:t".into(), kind: sioul_core::gestures::KIND, name: "Teeth".into(), start: at(20, 0), at: at(20, 0), end: at(22, 30), opening: true, ..Kept::default() };
+        let none = |_: &Kept, _: &str| false;
+        assert_eq!(needs_alarms(std::slice::from_ref(&teeth), 15 * 60, false, at(9, 0), none), [(format!("day:need:{}:gesture:t:start", at(20, 0)), at(20, 0))]);
+        let told = need_notice(&teeth, false, &[], &now);
+        assert_eq!((told.title.clone(), told.body.clone(), told.actions.len()), (say("gesture-line", &[("name", "Teeth".into())]), String::new(), 0));
+        let night = Kept { key: "sleep".into(), kind: "sleep", start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, ..Kept::default() };
+        let said = need_notice(&night, false, std::slice::from_ref(&teeth), &now);
+        assert!(said.body.starts_with("22:30") && said.body.contains("Teeth"), "{}", said.body);
+        assert_eq!(need_notice(&night, false, &[], &now).body, "22:30", "put away: as before");
+    }
+
+    /// The settings' list: each meal by its name among the moments, a change
+    /// written for that gesture alone, what one lacks said.
+    #[test]
+    fn a_gesture_is_set_from_the_settings() {
+        let dir = std::env::temp_dir().join(format!("sioul-gestures-page-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(sioul_core::gestures::FILE);
+        let needs = Needs { meals_on: true, sleep_on: true, ..Needs::default() }.with_ids();
+        assert_eq!(save_gesture_at(&path, &needs, "{\"name\":\"Teeth\"}"), "");
+        let page = |needs: &Needs| gestures_page(&sioul_core::gestures::Gestures::load(&path), needs);
+        let shown = page(&needs);
+        let one = shown["list"][0].clone();
+        let last = format!("after-meal:{}", needs.meal_ids().last().unwrap());
+        assert_eq!((one["name"].as_str(), one["moment"].as_str(), one["lacks"].as_str()), (Some("Teeth"), Some(last.as_str()), Some("")));
+        assert_eq!(shown["moments"].as_array().unwrap().len(), needs.meals.len() + 2);
+        let asked = |edit: serde_json::Value| {
+            let mut asked = edit;
+            asked["id"] = one["id"].clone();
+            save_gesture_at(&path, &needs, &asked.to_string())
+        };
+        assert_eq!(asked(serde_json::json!({ "moment": "evening", "before": 30 })), "");
+        assert_eq!((page(&needs)["list"][0]["moment"].as_str(), page(&needs)["list"][0]["before"].as_u64()), (Some("evening"), Some(30)));
+        assert_eq!(asked(serde_json::json!({ "name": " " })), tr().text("gesture-no-name", None));
+        let no_night = Needs { sleep_on: false, ..needs.clone() };
+        assert_eq!(page(&no_night)["list"][0]["lacks"].as_str(), Some(tr().text("gesture-needs-night", None).as_str()));
+        assert_eq!(asked(serde_json::json!({ "remove": true })), "");
+        assert!(page(&needs)["list"].as_array().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A phone's alarms for the needs (the notifications' decision 6): each
@@ -9577,10 +9746,10 @@ mod tests {
         let now = jiff::civil::date(2026, 10, 7).at(12, 30, 0, 0).to_zoned(zone.clone()).unwrap();
         let at = |h: i8, m: i8| jiff::civil::date(2026, 10, 7).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, start: at(12, 10), at: at(12, 30), end: at(13, 0), notices: true, ..Kept::default() };
-        let told = need_notice(&lunch, false, &now);
+        let told = need_notice(&lunch, false, &[], &now);
         assert_eq!(told.actions.first().map(|a| (a.label.clone(), a.act.clone())), Some((tr().text("need-say-eat", None), sioul_core::notice::Act::Verb("need:eat:meal:1".into()))));
         assert_eq!(told.actions.len(), 2, "« Options… » stays");
-        assert_eq!(need_notice(&lunch, true, &now).actions.len(), 1, "the heads-up: « Options… » alone");
+        assert_eq!(need_notice(&lunch, true, &[], &now).actions.len(), 1, "the heads-up: « Options… » alone");
         let dinner = Kept { key: "meal:2".into(), kind: "meal", index: 2, start: at(19, 0), at: at(19, 30), end: at(20, 0), notices: true, ..Kept::default() };
         let room = sioul_core::needs::NoRoom { key: "meal:2".into(), blocked_by: vec![(at(18, 15), at(22, 30))], ways: vec![sioul_core::needs::Way::NotToday] };
         let notice = no_room_notice(&dinner, &room, &now);

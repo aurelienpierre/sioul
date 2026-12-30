@@ -385,6 +385,7 @@ fn main() {
         "qml/ForYouSettings.qml",
         "qml/ForYouMenu.qml",
         "qml/ForYouMove.qml",
+        "qml/GesturesSection.qml",
         "qml/WayTime.qml",
         "qml/HealthSettings.qml",
         "qml/NeedDayForm.qml",

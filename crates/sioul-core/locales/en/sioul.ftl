@@ -16743,3 +16743,29 @@ connection-part-site-check = Checking a website
 connection-carries-site-check = The site's address.
 connection-part-antivirus = Antivirus
 connection-carries-antivirus = Nothing of yours.
+
+# --- A gesture of the day (Settings ▸ Hours, under the meals) ---
+
+gestures-title = Gestures of the day
+gestures-help = Brushing your teeth, a cream: what the body needs, tied to a meal or to the evening. One quiet notice at its moment, a line on the card Now until the night begins, and its name in the night's notice. Then nothing: no list, no count, nothing recorded.
+gestures-add = Add a gesture of the day
+gesture-name-hint = Its name: teeth, a cream…
+gesture-new = Teeth
+gesture-moment = When
+gesture-after = After: { $meal }
+gesture-waking = At waking
+gesture-evening = Before winding down
+gesture-before = Minutes before winding down
+gesture-before-fallback = No such meal that day: minutes before winding down
+gesture-notice = A quiet notice
+gesture-needs-night = It needs the night set, above: it counts from it.
+gesture-meal-gone = The meal it followed is no longer kept: it comes before winding down.
+gesture-done = That's done
+gesture-line = { $name }.
+gesture-put = { $name }: put away until next time.
+gesture-unknown = This gesture is no longer in Settings ▸ Hours.
+gesture-no-name = A gesture of the day needs a name.
+gesture-no-moment = A gesture of the day comes after a meal, at waking or before winding down.
+gesture-no-meal = This meal is not among yours in Settings ▸ Hours.
+agent-gesture-set = An AI agent changed the gestures of the day in Settings ▸ Hours: “{ $name }”.
+agent-gesture-removed = An AI agent took “{ $name }” out of the gestures of the day.

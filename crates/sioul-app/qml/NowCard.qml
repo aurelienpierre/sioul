@@ -7,7 +7,7 @@
 // others; one press says it and closes the card; lit, it shows the one word
 // that ends it. Lines never move. In order: what you do (« Je mange », « Je
 // dors », « Je travaille », « Temps libre », « Travail fini », « Où j'en
-// suis… »), a thin line and the ⚙ of what reaches you, then what comes
+// suis… », then the gestures of the day whose moment came), a thin line and the ⚙ of what reaches you, then what comes
 // through (« Ne pas déranger », « Tout laisser passer », « J'attends un
 // appel », the held notifications shown once), and a phone's « Sons… ». No
 // title, no sentence, and nothing the door already says. While everything is
@@ -39,6 +39,10 @@ Popup {
     readonly property var meal: card.moment.meal || ({ offered: false, eating: false, choices: [] })
     // The moment of a meal, a nap or the night (health in the plan): what may be said first and besides.
     readonly property var need: card.moment.need || ({ first: [], rest: [], sleep: [] })
+    // The gestures of the day whose line shows now ([{key: "gesture:…", name}]).
+    readonly property var gestures: card.need.gestures || []
+    // Compared as words: the moment read again with the same gestures leaves the lines alone.
+    readonly property string gestureKeys: JSON.stringify(card.gestures.map(gesture => gesture.key))
     // Tonight's waking as planned ("09:00"), offered to change beside the rest (« Réveil à… »).
     readonly property bool wakeOffered: typeof card.need.wake === "string" && card.need.wake !== ""
     // « Réveil jeudi 8 octobre à… »: the morning it is for.
@@ -182,6 +186,10 @@ Popup {
             lines.done = { text: s.text("review-close-work"), help: s.text("review-close-work-tip") }
         lines.stopped = { text: s.text("new-stopped") }
 
+        // The gestures of the day whose moment came: one press puts the line away until the next one.
+        for (const gesture of card.gestures)
+            lines[gesture.key] = { text: gesture.name, end: s.text("gesture-done") }
+
         // What comes through: never both closed and open. « Joignable », which an older Sioul on
         // another device may still say, lights the open one.
         const through = card.dnd.through || null
@@ -239,6 +247,9 @@ Popup {
         case "notes":
             s.letPhoneThrough()
             break
+        default:
+            if (id.startsWith("gesture:"))
+                s.sayNeed("gesture-done", id)
         }
         card.close()
         // What takes the card's place opens once it is closed.
@@ -471,7 +482,7 @@ Popup {
                 Repeater {
                     id: firstLines
 
-                    model: ["hold", "eat", "sleep", "work", "free", "done", "stopped"]
+                    model: ["hold", "eat", "sleep", "work", "free", "done", "stopped"].concat(JSON.parse(card.gestureKeys))
 
                     delegate: lineComponent
                 }

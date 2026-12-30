@@ -22,7 +22,7 @@ ColumnLayout {
 
     required property var sioul
     required property var theme
-    // {needs, usual, gaps, wake}, as the backend gives it.
+    // {needs, usual, gaps, gestures, wake}, as the backend gives it.
     property var shown: ({ needs: { meals_on: false, meals: [], naps_on: false, naps: [], sleep_on: false, sleep: { bed: "23:00", wake: "07:00", wind_down: 60, notices: true, alarm: [false, false, false, false, false, false, false] }, heads_up: 15, later: 15 }, usual: { meals: [], nap: "", sleep: "" }, gaps: [], wake: { phone: false, names: [], short: [], next: "", exact: true, screen: true, notifications: true } })
     property string problem: ""
     // What they are, in a sentence, said first (the row's own, `settings::for_view`).
@@ -51,6 +51,10 @@ ColumnLayout {
         ignoreUnknownSignals: true
 
         function onNeedsViewChanged() {
+            section.reload()
+        }
+        // A gesture of the day written, or refused: as it is now.
+        function onGesturesSaved() {
             section.reload()
         }
     }
@@ -331,6 +335,16 @@ ColumnLayout {
             text: section.theme.plain(trial.answer === null ? "" : trial.answer.button)
             onClicked: section.sioul.wakeSettings(trial.answer.fix)
         }
+    }
+
+    // The gestures of the day, tied to the meals and to the night above.
+    GesturesSection {
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        Layout.bottomMargin: 6
+        sioul: section.sioul
+        theme: section.theme
+        shown: section.shown.gestures || ({ list: [], moments: [] })
     }
 
     // When the notices come, for all of them.

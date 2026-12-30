@@ -334,6 +334,7 @@ pub mod folders;
 pub mod forged;
 pub mod for_you;
 pub mod frommarkup;
+pub mod gestures;
 pub mod github;
 pub mod handed;
 pub mod headers;

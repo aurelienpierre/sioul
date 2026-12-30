@@ -145,6 +145,14 @@ The day follows. The first meal comes at its usual distance after you get up; a 
 
 On a phone, the same words come in the notification shade while a meal, a nap or the night is at its time or goes on: one quiet card, without sound, with its buttons (**I'm eating**, **Later**, **Not today**; **I've finished**, **Undo**; **I'm going to bed**; **I'm getting up**), pressed without opening Sioul. At a block's time this card takes the place of its notice.
 
+### A gesture of the day {#a-gesture-of-the-day}
+
+Some things come back every day and are not worth a task: brushing your teeth, a cream. In [Settings ▸ Hours](settings.md#hours), under the night, **Add a gesture of the day**, give it a name, and choose when it comes: after one of your meals, at waking, or before winding down.
+
+At its moment, one quiet notice says its name, once. A line stays on the card **Now** until the night begins; **That's done** puts it away. If it is still there when it is time to wind down, the night's notice says its name too. Then nothing: no list to tick, no count, nothing kept of whether you did it.
+
+It follows its meal: eat later, and it comes later. On a day without that meal, it comes an hour and a half before winding down, or as many minutes as you set.
+
 ### Sleep noted {#sleep-noted}
 
 What you say of your nights and naps is noted: when you lay down and when you got up, nothing else. These are hours in bed, not hours slept, and Sioul never says how long you slept. Under the day's list, **Sleep noted…** opens them once one is there: a line per day, from noon to noon so that no night is cut, a bar from lying down to getting up, the times in words at the end. A time you did not say stays empty. Choose the period (two weeks, four weeks, three months); under it, a few plain lines: when you usually go to bed and get up, between which times, the usual time in bed, and the naps. A line opens its card, where you correct its two times or **Delete** it. **Show to a doctor** shows the diary over the whole window, in large type, with one sentence saying these are hours said, not measured sleep.
@@ -321,7 +329,7 @@ Others do more in places: Apple reminds again until a dose is logged, with alert
 
 ## For technical readers {#for-technical-readers}
 
-**Files.** `health.toml` (what you enter), `health-days.toml` (the days that differ), `sleep/<year>.toml` (your sleep noted) and `readings/<year>.toml` (your watch's readings) in Sioul's data folder (`~/.local/share/sioul/` on Linux); `health-state.toml` (doses marked, reminders given, errands made, chat minutes), `health-doses.toml` (each dose that fell due, and each device's answer), `health-reminders.toml` (what each device did to remind each dose, kept two days) and `health-back.toml` (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (`~/.local/state/sioul/`). There too, `needs-today.toml` notes which of the day's meal, nap and night notices this device gave; it is not shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders.
+**Files.** `health.toml` (what you enter), `health-days.toml` (the days that differ), `health-gestures.toml` (the gestures of the day), `sleep/<year>.toml` (your sleep noted) and `readings/<year>.toml` (your watch's readings) in Sioul's data folder (`~/.local/share/sioul/` on Linux); `health-state.toml` (doses marked, reminders given, errands made, chat minutes), `health-doses.toml` (each dose that fell due, and each device's answer), `health-reminders.toml` (what each device did to remind each dose, kept two days) and `health-back.toml` (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (`~/.local/state/sioul/`). There too, `needs-today.toml` notes which of the day's meal, nap and night notices this device gave; it is not shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders.
 
 **Doses as records.** Each dose that falls due is a record your devices share. The device that sees it fall due opens it; the first to capture your answer writes it, with when you took it. Each device writes only its own entries, so the sharing never has two devices overwriting one another; answers are merged when read, the earliest first, and answers that differ are all kept. Records are kept nine days.
 

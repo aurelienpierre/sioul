@@ -75,6 +75,7 @@ mod folders;
 // gates: the doors closed to agents until the person's switch opens them (step 9 of the field plan).
 mod gates;
 // groups: the fields' groups at the tools' door: what a read gives, and field_groups.
+mod gestures;
 mod groups;
 // PDF forms read and filled, a signature placed (docs/pdf-forms.md).
 mod forms;

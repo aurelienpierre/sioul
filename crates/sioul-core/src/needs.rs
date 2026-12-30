@@ -1047,9 +1047,10 @@ pub fn said_at(block: &Kept, sleep_dnd: bool) -> i64 {
 }
 
 /// Whether a block's own notice comes at its time: a need's with its
-/// notices; a time for you's only when its opening is said (`Kept::opening`).
+/// notices; a time for you's only when its opening is said (`Kept::opening`),
+/// a gesture of the day's when it has one (`gestures`).
 pub fn told_at_start(block: &Kept) -> bool {
-    if block.kind == crate::for_you::KIND { block.opening } else { block.notices }
+    if matches!(block.kind, crate::for_you::KIND | crate::gestures::KIND) { block.opening } else { block.notices }
 }
 
 /// `at` (Unix seconds) on the clock in `zone`: "12:30".

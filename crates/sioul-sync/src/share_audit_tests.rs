@@ -296,6 +296,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
         e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
         e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
+        e.reads.insert(GESTURES_READS.to_string(), GESTURES_SHARED);
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -513,6 +514,7 @@ const STORES: &[StoreRow] = &[
     store(TOPICS_TABLE, "spam", Check::Test("the_tables_travel_while_a_device_does_not_learn")),
     store("data/health.toml", "health", Check::Key),
     store("data/health-days.toml", "health", Check::Key),
+    store(GESTURES, "health", Check::Test("the_gestures_of_the_day_wait_for_a_device_that_reads_them")),
     store("data/time/running.toml", "time", Check::File),
     store(OWN_TIME, "time", Check::Key),
     store(MEETING_LINES, "time", Check::Key),

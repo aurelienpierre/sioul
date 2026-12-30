@@ -31,7 +31,7 @@ use sioul_core::needs::{Block, Days};
 /// people could not be read here (`access::own_health_refusal`). The gate
 /// asks it first (`reach::refusal`); asked again here, so that the tool never
 /// reads the health file for a call the gate did not see.
-fn open(s: &Session) -> Result<(), String> {
+pub(super) fn open(s: &Session) -> Result<(), String> {
     let access = sioul_core::agents::Access::of(&s.config);
     if access.opens(sioul_core::agents::Protection::OwnHealth) { Ok(()) } else { Err(access::own_health_refusal()) }
 }

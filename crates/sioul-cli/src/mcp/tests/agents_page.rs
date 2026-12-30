@@ -447,6 +447,8 @@ fn a_feature_off_closes_its_tools() {
         "sleep", "update_sleep",
         // The readings of the body's charge, read and changed: the frame's, as the record of sleep.
         "readings", "update_reading",
+        // The gestures of the day, read and changed: the frame's, as the meals they follow.
+        "gestures", "update_gestures",
     ];
     for tool in super::super::tools::all() {
         let places: Vec<&str> = sioul_core::features::LIST.iter().filter(|e| e.tools.contains(&tool.name)).map(|e| e.id).chain(BACKBONE.iter().filter(|b| **b == tool.name).map(|_| "backbone")).collect();

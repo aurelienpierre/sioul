@@ -256,6 +256,24 @@ Item {
             verify(tooMuch.width >= tooMuch.implicitWidth - 0.5, what + ": « C'est trop » whole")
         }
 
+        // A gesture of the day whose moment came: its line last of what you do, one press puts it
+        // away; none before its moment, none while everything is held.
+        function test_a_gesture_of_the_day_has_its_line() {
+            const line = made(1400, false)
+            const card = cardOf(line)
+            compare(card.lineOf("gesture:t"), null)
+            const moment = root.workHours()
+            moment.need = { first: [], rest: [], sleep: [], gestures: [{ key: "gesture:t", name: "Teeth" }] }
+            shell.moment = moment
+            waitForRendering(card.contentItem)
+            const teeth = card.lineOf("gesture:t")
+            verify(teeth !== null && teeth.visible && !teeth.lit)
+            compare(teeth.text, "Teeth")
+            verify(teeth.y > card.lineOf("stopped").y)
+            teeth.row.clicked()
+            compare(last(), "need gesture-done gesture:t")
+        }
+
         // The door says what now is for and the need that follows; nothing about reach while As usual.
         function test_the_door_says_the_time_and_the_need_that_follows() {
             const line = made(1400, false)

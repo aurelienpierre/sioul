@@ -2258,6 +2258,63 @@ fn your_own_ways_wait_for_a_device_that_reads_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The gestures of the day (`GESTURES`), gated as your own ways: each
+/// device's own until both say they read the store; then both devices have
+/// both, one changed on each device both stay, and one taken out leaves
+/// both.
+#[test]
+fn the_gestures_of_the_day_wait_for_a_device_that_reads_them() {
+    use sioul_core::gestures::{Gesture, Gestures};
+    let base = scratch("gestures-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.reads.insert(GESTURES_READS.to_string(), GESTURES_SHARED);
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let held = |c: &Computer| Gestures::load(&c.path(GESTURES));
+    let change = |c: &Computer, change: &dyn Fn(&mut Gestures)| {
+        Gestures::change_in(&c.path(GESTURES), |all| {
+            change(all);
+            Ok(())
+        })
+        .unwrap();
+    };
+    change(&desk, &|all| drop(all.gesture.insert("teeth".into(), Gesture { name: "Teeth".into(), ..Gesture::default() })));
+    change(&phone, &|all| drop(all.gesture.insert("cream".into(), Gesture { name: "Cream".into(), ..Gesture::default() })));
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert_eq!((held(&desk).gesture.len(), held(&phone).gesture.len()), (1, 1), "each its own: {}", phone.read(GESTURES));
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(GESTURES_READS.to_string(), GESTURES_SHARED);
+    });
+    rounds(&mut now);
+    assert_eq!((held(&desk).gesture.len(), held(&phone).gesture.len()), (2, 2), "{}", phone.read(GESTURES));
+    change(&desk, &|all| all.gesture.get_mut("teeth").unwrap().name = "Brush".into());
+    change(&phone, &|all| all.gesture.get_mut("cream").unwrap().days[2] = false);
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let held = held(c).gesture;
+        assert_eq!((held["teeth"].name.as_str(), held["cream"].days[2]), ("Brush", false), "{}: {}", c.id, c.read(GESTURES));
+    }
+    change(&phone, &|all| drop(all.gesture.remove("cream")));
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c).gesture.keys().collect::<Vec<_>>(), ["teeth"], "{}: {}", c.id, c.read(GESTURES));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

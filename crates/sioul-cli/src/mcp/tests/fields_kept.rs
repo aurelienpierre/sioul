@@ -348,6 +348,7 @@ fn every_field_of_the_background_is_read_and_written_through_mcp() {
     written.insert("line".into(), json!("the second test runs"));
     written.insert("planned".into(), json!(12));
     written.insert("asks".into(), json!("Two tests failed"));
+    written.insert("waits".into(), json!("zz-the-first-half"));
     written.insert("asked_by".into(), json!("agent"));
     written.insert("asked_at".into(), json!(since + 30));
     every_writable_field_in("background", &written, &[]);
