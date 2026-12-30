@@ -1,12 +1,12 @@
 ---
-description: Health in Sioul - meals, rest and sleep kept free before any work and changed for one day in a tap, medicines reminded once and quietly on the device you use, never "not taken" when Sioul cannot know, prescriptions and their errands, even days for an illness that limits energy; no score, nothing in red, nothing about food.
+description: Health in Sioul - meals, rest and sleep kept free before any work and changed for one day in a tap, medicines reminded quietly on the device you use and again until you answer, taken with a meal when they must be, their boxes counted, never "not taken" when Sioul cannot know, prescriptions and their errands, even days for an illness that limits energy; no score, nothing in red, nothing about food.
 ---
 
 # Health
 
 ## In short {#in-short}
 
-Health keeps your day's needs first. Your meals, rests and nights are set once and kept free: Sioul plans your work around them, and a day that differs is changed in a tap. Your medicines are reminded once and quietly, on the device you are using; a dose marked on one of your devices is known on the others, and when Sioul cannot know, it says so rather than "not taken". Nothing about food, weight or what was missed is asked or kept: no score, no streak, nothing turns red. Sioul keeps time and reminds you; it gives no medical advice and makes no health claim.
+Health keeps your day's needs first. Your meals, rests and nights are set once and kept free: Sioul plans your work around them, and a day that differs is changed in a tap. Your medicines are reminded quietly, on the device you are using, and again every quarter of an hour until you answer; a take can follow a meal, and a medicine's boxes can be counted, so that Sioul says how many doses are left. A dose marked on one of your devices is known on the others, and when Sioul cannot know, it says so rather than "not taken". Nothing about food, weight or what was missed is asked or kept: no score, no streak, nothing turns red. Sioul keeps time and reminds you; it gives no medical advice and makes no health claim.
 
 <figure markdown="span">
   [![The Health page: "Today" and its date between two arrows; "The week, in the agenda", its ? and the page's settings. The day as a list: each meal with its times and "eating from…", two doses "Taken at 07:41" and "Taken at 12:44", the next one with Taken, dinner and the night with "15 min later" and a menu; then "Add a meal or a rest…" and, in a warm ink, a line saying these doses are known to this device only, and what sharing them changes. Under it, Medicines, with Add a medicine, each with its dose, its times and Edit, then Show to a doctor or pharmacist; then Prescriptions, with Add a prescription.](../assets/screens/health.png){ loading=lazy }](../assets/screens/health.png "Open the picture at full size")
@@ -17,7 +17,8 @@ Health keeps your day's needs first. Your meals, rests and nights are set once a
 
 - **On your devices only.** Your medicines, doses, meals and nights stay on your devices, in files that only you can read there. There is no server of Sioul's.
 - **Sealed between your devices.** Your devices exchange doses only through a folder your own sync app carries, sealed: the folder and its server can read nothing of it ([Sharing](sharing.md)).
-- **One reminder, from one device.** Only the device you are using reminds you, so a dose is not reminded twice; and when Sioul cannot know whether a dose was taken on another device, it says so rather than "not taken", because a dose taken twice can harm.
+- **One first reminder, from one device.** Only the device you are using gives a dose's first reminder; a reminder said again says that it is one, with the hour of the first, so a dose is never announced twice as new; and when Sioul cannot know whether a dose was taken on another device, it says so rather than "not taken", because a dose taken twice can harm.
+- **A medicine's box is read on your device.** Its code is never looked up anywhere, and its batch and serial number stay with your health.
 - **Discreet on a lock screen.** A notice about a meal or a rest shows only its name and its time, so that it can be read on a lock screen or a shared desk.
 - **Out of the recent apps.** On a phone with Android 13 or later, while this page, a dose's question, a prescription's date or a pharmacy or renewal errand is open, the list of recent apps shows Sioul's icon and name instead of the page. Older Android versions show the page there: their only way to hide it would also stop your own screenshots.
 - **An AI agent reads it only if you open it.** **Your own health** in Settings ▸ AI agents decides whether an agent you connect reads this page and the pharmacy and renewal errands ([What an AI agent sees](#what-an-ai-agent-sees)). Your doses are never given.
@@ -49,7 +50,38 @@ On the page, after the day (under its list, or beside it on a wide screen), **Ad
 
 Then **Until** a day, or for as long as it goes; **Taken since**, if you know when it started; the **Prescription** it comes from; **Paused for now**.
 
+Three more settings are in the same form: **Remind again**, how often a dose you have not answered is reminded ([Reminded again](#reminded-again)); **Needs a prescription to be bought**, which follows the prescription you chose unless you change it, for a medicine prescribed but sold freely, or one bought on a prescription Sioul does not hold; and, for a medicine bought without prescription, **Keep ahead**, the days of it you want at home beyond the week Sioul already counts ([Prescriptions](#prescriptions)).
+
 Each medicine is then listed there with its name, generic name and strength ("Thyrolan — levothyroxine 75 µg"), its dose and its times ("07:30", "12:30 · 20:00"), or each take with its own amount when they differ ("08:00 · 1 tablet, 20:00 · 2 tablets"), and until when; one paused, or past its last day, a little quieter. **Edit** opens its form again, where **Take it out** removes it after one question. Whether today's doses were taken is said in the day's list, not here. Each dose says its take's amount wherever it shows: the day's list, its reminder, the Porch, your phone's home screen; those keep the short name.
+
+When you keep its boxes ([Its boxes](#its-boxes)), a line under the medicine says what is left: "42 tablets · 42 doses · until 14 February". Press it to open the boxes' card.
+
+### With a meal {#with-a-meal}
+
+A take can follow one of your meals instead of the clock. In the take's row, choose **Before a meal**, **With a meal** or **After a meal** rather than **At a set time**, then the meal, and for before or after, the minutes: before, so many minutes before you start eating (30 unless you change it); after, so many minutes after the meal ends. Sioul gives no advice on how to take a medicine: copy what its leaflet or your prescription says.
+
+The dose then comes when the meal does, as that day has it:
+
+- a meal moved, later or earlier, moves its dose with it;
+- **I'm eating** brings a dose before or with the meal at once; a dose after the meal comes when the meal ends, or when you say **I've finished**;
+- a meal skipped that day (**Not today**, or a day it is not kept) leaves the dose at the meal's usual time: a medicine is taken whether or not you eat, and the line says "Lunch not today";
+- a meal removed from your settings leaves the dose at the time written in the row, and the form says the take is tied to a meal that is no longer there.
+
+The row keeps a clock time, "else at 12:30": it is when the dose comes on a device that does not have this version yet. Two takes of one medicine cannot follow the same meal the same way. A medicine taken every few hours follows its last take, never a meal.
+
+With two devices, a meal moved on your computer reaches your phone at their next exchange. If Sioul was stopped on the phone meanwhile and the meal moved earlier, the phone reminds you at the old time.
+
+### Its boxes {#its-boxes}
+
+Sioul can count a medicine's boxes, to say how many doses are left and when to go to the pharmacy. **Read a box**, beside **Add a medicine**, reads the code on the box. The first time, Sioul asks **This box is:** choose the medicine, or **Another medicine** and type its name. The boxes are then a card of your [Supplies](supplies.md#a-medicines-boxes), kept with your health: there you say how many a box holds, add each box, say that one was already started, and count again whenever the number is wrong.
+
+From then on:
+
+- each dose takes what its take uses out of the stock when it falls due (two for "2 tablets"), and gives it back if you say **Not taken**. A medicine taken every few hours goes down only when you mark a dose **Taken**. The Rules page has its switch, and the choice to count only the doses you mark ([Rules](rules.md#presets));
+- the medicine's line and its boxes' card say what is left, the doses that covers and until which day; a dose's card says "41 left.";
+- the pharmacy errand follows the stock ([Prescriptions](#prescriptions)).
+
+No colour and no countdown: when the count reaches nothing while doses go on, the line says "to count again", nothing more. What is counted is what was planned, not what you swallowed: when it drifts, **Count again…** puts it right. If you fill a pill organiser for the week and keep that as a task that uses the same supply, the tablets are counted twice: use one or the other.
 
 ### Show to a doctor or pharmacist {#show-to-a-doctor-or-pharmacist}
 
@@ -67,7 +99,7 @@ Each dose of the day, in the day's list with **Taken**, and in the agenda's Day 
 
 ### Reminders {#reminders}
 
-On a computer, one notification per dose, within half an hour of its time, without sound, with **Taken** (on Windows and macOS the notification has no button: mark the dose on this page). Never repeated. Reminders come in quiet time too: they are yours. They come while you sleep as well, since you set their times; to keep them silent then, add an exception in Settings ▸ [What reaches you](notifications.md#doses): **What**, Doses; **When it reaches you**, your own times, **Later** at Sleep. Each then comes when you wake, and so does the question on doses due while Sioul was closed. Sioul never silences a dose without that choice.
+On a computer, one notification per dose, within half an hour of its time, without sound, with **Taken** (on Windows and macOS the notification has no button: mark the dose on this page). That is the first reminder: a dose you do not answer is reminded again ([below](#reminded-again)). Reminders come in quiet time too: they are yours. They come while you sleep as well, since you set their times; to keep them silent then, add an exception in Settings ▸ [What reaches you](notifications.md#doses): **What**, Doses; **When it reaches you**, your own times, **Later** at Sleep. Each then comes when you wake, and so does the question on doses due while Sioul was closed. Sioul never silences a dose without that choice.
 
 **On a phone**, Android stops apps it does not show, so Sioul gives each dose of the next two days, ahead, to Android's alarm clock. At the dose's time the phone wakes Sioul for a moment, even when it was stopped: Sioul first reads what your other devices marked, on your Nextcloud itself where the sharing folder is found there, else asking your sync app to look now when it can; then it reminds you, or says nothing if the dose was marked elsewhere, or says **Check first** when it cannot tell. **Taken** marks it from the notification; more than half an hour late, a tap opens Sioul to ask when you took it. Tapping the notification opens the dose in Sioul, and a dose marked anywhere takes its notification away. These reminders come through Android's "Doses" channel, with the phone's usual notification sound unless you change it in Android's settings. If Android does not let Sioul set exact alarms (Settings ▸ Apps ▸ Sioul ▸ Alarms & reminders), reminders can come late, up to an hour, and this page says so.
 
@@ -94,9 +126,21 @@ What this costs: a phone that never gives its word (an older Sioul, a phone dead
 
 **On the Porch** too, each dose of the day not marked yet waits from its time on, whether its notification reached you or not: its time, its name and **Taken** (more than half an hour late, **Taken…** asks when you took it). It shows whatever your hours, and stays until you mark it, the day ends or twelve hours have passed; while you sleep with doses kept silent, it waits for your waking.
 
+### Reminded again {#reminded-again}
+
+A reminder can reach you when you cannot take the dose: in a meeting, on the road, hands full. So a dose reminded and not answered is reminded again, every 15 minutes, until you answer.
+
+- **It says what it is**: "08:00 · Reminded at 08:00, not marked yet." Never the words of a first reminder; and when another of your devices may hold your answer, it begins with **Check first**, as any reminder does. It takes the place of the one before: one notification per dose, never a pile.
+- **It stops** when you mark the dose **Taken** or say **Not taken**, on any device; when the next dose of the same medicine falls due; or twelve hours after the dose's time. To say **Not taken**, tap the notification: the dose's question has it.
+- **It never sounds while you sleep**, a night or a nap, whatever you chose for doses during sleep: that choice is about the first reminder, and a repeat waits until you wake. It waits through a pause that holds doses too.
+- **Where**: on the computer you are using and on your phone, both, on the same clock, so that it reaches you when you have left the desk. On the phone, with the phone's sound each time. Answer on one, and the other stops at its next repeat; on a phone the notification can stay until then, a quarter of an hour, or half an hour with repeats every 30 minutes.
+- **How often**: in the page's ⚙, **Remind a dose not marked**: 15 min, 30 min or Never, for every medicine; in a medicine's form, **Remind again**: Every 15 min, Every 30 min, Only once, or As the others. There is no "Later" button: choose 30 minutes for a medicine you often take late.
+
+What it cannot do: on a computer whose notifications do not work, the first reminder never showed, so nothing is repeated there; the dose waits on the Porch, and your phone reminds you. A device with an older Sioul repeats nothing. And until all your devices have this version, each keeps these settings for itself; a medicine's form says so: "These settings have not joined your other devices yet."
+
 ### On several devices {#on-several-computers}
 
-Only the device you are using reminds you. A dose marked taken on one goes to the others at once. For that, share between your devices ([Sharing](sharing.md)); without it, the page says the doses are known to this device only.
+Only the device you are using gives a dose's first reminder; a reminder said again comes from the computer you are using and from your phone ([Reminded again](#reminded-again)). A dose marked taken on one goes to the others at once. For that, share between your devices ([Sharing](sharing.md)); without it, the page says the doses are known to this device only.
 
 **When Sioul can't tell.** A dose taken twice can harm, so Sioul never says a dose was not taken unless it knows. Your devices exchange through a folder another program syncs, sometimes late: a phone's sync can bring files only every half hour. When another of your devices has not shared since the dose was due, or not lately, Sioul says so under the dose, on the Porch and on this page, naming it: "Sioul can't tell whether it was taken: the phone was in use and last shared at 07:45. Check before taking it." The same when part of what a device wrote could not be read, or this device's own record of doses could not be read. And, for a minute or two after the dose, when a device closed before it could have been picked up right then to mark it, its news slow to come: Sioul measures how late that device's news usually comes when it opens, and waits that long, plus two minutes for clocks. A reminder in that case first waits up to ten minutes for news, then comes titled **Check first**. Look at the other device, or at your pill box, before taking the dose. How each device knows: [below](#for-technical-readers).
 
@@ -196,6 +240,15 @@ Then Sioul makes the errands, once each:
 - two days before the medicines run out, a task "Pharmacy: …";
 - two weeks before the prescription ends, a task "Doctor: renew the prescription for …".
 
+When you keep a medicine's boxes ([Its boxes](#its-boxes)), the pharmacy errand follows what is left instead of the calendar:
+
+- **a medicine bought without prescription**: "Pharmacy: Magnesium", a week before the stock ends, plus the days you set in **Keep ahead**; its note says your usual order ("3 boxes"). It can be bought at any time and in bulk, so there is no date to respect and no renewal;
+- **a medicine that needs its prescription**: "Pharmacy: …" a week before the stock ends, if the prescription is still valid that day; if it has ended, or ends before the stock does, the task is the renewal instead, the same one as above, never a second;
+- several medicines of one prescription running low in the same week make one errand, and its note lists them;
+- a stock "to count again" goes back to the two days above, and a medicine paused has no pharmacy errand.
+
+A box you add never ticks the errand for you. Each of these errands has its switch and its days on the Rules page ([Rules](rules.md#presets)).
+
 They go into the list you choose under **Errands go to**, in the page's settings (⚙), so that your phone has them. **Fetched today** counts the next visit from today. On the day one starts, a line on the page says so.
 
 Only the errands Sioul makes are errands: Sioul marks each task it makes for a prescription, and remembers it. A task you tag "health" yourself, or title "Pharmacy: …", stays your own task: the agenda shows it by its own title, and rules and an AI agent treat it as any other task.
@@ -221,7 +274,7 @@ What a day holds is learned from the days you said were too much, about right or
 
 ## Where it is kept {#where-it-is-kept}
 
-On this device, in files of Sioul's own folders that only you can read: what you enter, the days that differ, the doses marked, each dose that fell due with the answers your devices gave, and what each device did to remind you of it. They go nowhere, unless you share between your devices: then they travel sealed, through your own synced folder ([Sharing](sharing.md)). The errands are the exception: they are tasks, and go to your task list.
+On this device, in files of Sioul's own folders that only you can read: what you enter, the days that differ, the doses marked, each dose that fell due with the answers your devices gave, what each device did to remind you of it, what each medicine says besides its times, and your medicines' boxes. They go nowhere, unless you share between your devices: then they travel sealed, through your own synced folder ([Sharing](sharing.md)). The errands are the exception: they are tasks, and go to your task list.
 
 ## Going further {#going-further}
 
@@ -237,9 +290,13 @@ On a phone with Sioul for Android: under the night in [Settings ▸ Hours](setti
 
 An AI agent you connect ([Using an AI agent](ai-agent.md)) reads this page only while **Your own health** is open in Settings ▸ AI agents; until you set it, it follows **What you have not set yet**. Open, its `health` tool reads your prescriptions, medicines, meals, naps and nights, the pharmacy and renewal errands come as tasks under their projects, and the agenda gives a prescription's end. Closed, none of that reaches it: the errands, their steps and the time planned for them are left out of what it lists and counted, and it cannot change them. Your doses are never given. Either way, one thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when. It can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, and names the meal by its usual name alone. Open, it also reads [your sleep noted](#sleep-noted), and adds, corrects or deletes a line only when you ask.
 
+An agent does not yet read or change what is newest here: a take's meal, the reminders said again, how a medicine is bought, its boxes. It never marks a dose.
+
 ## Why it works this way {#why-it-works-this-way}
 
-Health follows trauma-informed computing (Chen et al. 2022), which asks software for safety, trust and the person's own choice. In practice: one reminder, never repeated; nothing that says "missed"; everything set by you, and changed for one day in a tap; and when Sioul cannot know, it says why ("the phone was in use and last shared at 07:45").
+Health follows trauma-informed computing (Chen et al. 2022), which asks software for safety, trust and the person's own choice. In practice: a first reminder, then one that says it is a repeat, only until you answer, never during sleep, and yours to turn off; nothing that says "missed"; everything set by you, and changed for one day in a tap; and when Sioul cannot know, it says why ("the phone was in use and last shared at 07:45").
+
+Until December 2026 Sioul gave one reminder per dose and never a second. A single reminder that comes at the wrong moment is lost, and a dose can matter more than a notification: so the reminder is said again, plainly as a repeat, it stops by itself, and **Never** is one of its settings. A take with a meal offers three words and a number of minutes because leaflets and prescriptions say it that way; which one applies is never Sioul's to say.
 
 The meals are designed with eating disorders in mind, from the research on them and on meal reminders. Eating at planned times, rather than waiting for hunger, is a shared first step of tested treatments for several eating disorders (CBT-E; NICE NG69), and hunger is an unreliable cue in several conditions, ADHD and depression among them. But in the studies of people who used meal reminders, the same reminder helped some and got in the way of others, and food numbers, logs, streaks, colours and "missed" messages are linked to harm in people at risk. So the meals keep time and nothing else: times you set, two notices at most, in words about the work rather than the food, names you choose, silence when a meal passes, and no calories, portions, weights, counts, streaks or colours. Nothing records whether a meal was eaten. The night and naps follow what you say rather than the clock: with a late bedtime, the clock's waking would bring notifications back in the middle of the sleep, and a press forgotten must never keep a whole day silent, so a night said ends at its expected waking. The sleep noted keeps hours in bed as you said them and nothing that grades them: chasing a better sleep score can itself keep people awake (Baron et al. 2017), and a diary a doctor reads asks only for the times. Of the spacing between meals, the research gives a ceiling, rarely more than four hours (Murphy et al. 2010), not a floor: three hours between meals is a guess, which is why a meal taken out for it comes back in one press, and the last meal of the day is never taken out by Sioul.
 
@@ -258,7 +315,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 | | Sioul | Medisafe | MyTherapy | Apple Health | Visible | Bearable |
 |---|---|---|---|---|---|---|
 | Reminds each dose | ✓¹ | ✓ | ✓ | ✓ | ✗ | ✓ |
-| Reminds again until the dose is logged | ✗² | ✗ | partly³ | ✓⁴ | — | ✗ |
+| Reminds again until the dose is logged | ✓² | ✗ | partly³ | ✓⁴ | — | ✗ |
 | A dose marked on one device is known on your others | ✓⁵ | ✓⁶ | ✗ | ✓ | — | partly⁷ |
 | Someone who helps you is told about your doses | ✗⁸ | ✓⁹ | ✗ | partly¹⁰ | — | ✗ |
 | A history of doses, and a report for your doctor | partly¹¹ | ✓ | ✓ | ✓ | — | partly¹² |
@@ -271,8 +328,8 @@ As of October 2026, from each app's own documentation. This compares what each a
 | Shows a score, a ring or a streak | ✗²⁵ | partly²⁶ | ✗ | ✓ | ✓ | partly²⁷ |
 | Reads a watch | partly²⁸ | ✗ | ✗ | ✓ | ✓²⁹ | ✓³⁰ |
 
-1. Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped.
-2. By choice: one reminder; the dose then waits on the Porch until you answer, the day ends or twelve hours pass.
+1. A first reminder, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped.
+2. Every 15 or 30 minutes, on the computer you are using and on your phone, until you answer, the medicine's next dose falls due or twelve hours pass; never while you sleep; it can be turned off.
 3. Several snooze options.
 4. A follow-up 30 minutes later when a dose is not logged; Critical Alerts sound even when the phone is muted.
 5. Sealed, through your own synced folder; only the device you are using reminds.
@@ -283,7 +340,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 10. Your list of medications can be shared with a loved one.
 11. No history, by choice: the page keeps no record of past doses. **Show to a doctor or pharmacist** fills the screen with the medicines you take now, each with its takes, how long you have taken it and who prescribed it.
 12. What you entered can be exported.
-13. As tasks: the pharmacy two days before the medicines run out, the doctor two weeks before the prescription ends.
+13. As tasks: the pharmacy a week before a counted stock ends, or two days before the medicines run out by the prescription's rhythm; the doctor two weeks before the prescription ends.
 14. In the U.S. only, including factors such as alcohol.
 15. A sleep schedule with Wind Down reminders and a wake-up alarm; no plan for the rest of the day.
 16. Weight is among the measurements it records.
@@ -316,7 +373,7 @@ As of October 2026, from each app's own documentation. This compares what each a
 3. "If you have the default two-factor authentication enabled."
 4. "Your data is encrypted and thus cannot be read by anyone but yourself."
 
-Others do more in places: Apple reminds again until a dose is logged, with alerts that sound when the phone is muted; Medisafe's Medfriend tells someone who helps you about a missed dose; Medisafe, MyTherapy and Apple keep a history of doses and make a report for your doctor; Medisafe warns of drug interactions, and so does Apple in the U.S.; Visible gives a pacing budget from your heart rate, made for ME/CFS and long COVID; MyTherapy and Bearable record many more kinds of measurement and symptom.
+Others do more in places: Apple's alerts for a dose sound even when the phone is muted; Medisafe's Medfriend tells someone who helps you about a missed dose; Medisafe, MyTherapy and Apple keep a history of doses and make a report for your doctor; Medisafe warns of drug interactions, and so does Apple in the U.S.; Visible gives a pacing budget from your heart rate, made for ME/CFS and long COVID; MyTherapy and Bearable record many more kinds of measurement and symptom.
 
 ??? info "Sources"
     All read on 8 October 2026.
@@ -329,11 +386,13 @@ Others do more in places: Apple reminds again until a dose is logged, with alert
 
 ## For technical readers {#for-technical-readers}
 
-**Files.** `health.toml` (what you enter), `health-days.toml` (the days that differ), `health-gestures.toml` (the gestures of the day), `sleep/<year>.toml` (your sleep noted) and `readings/<year>.toml` (your watch's readings) in Sioul's data folder (`~/.local/share/sioul/` on Linux); `health-state.toml` (doses marked, reminders given, errands made, chat minutes), `health-doses.toml` (each dose that fell due, and each device's answer), `health-reminders.toml` (what each device did to remind each dose, kept two days) and `health-back.toml` (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (`~/.local/state/sioul/`). There too, `needs-today.toml` notes which of the day's meal, nap and night notices this device gave; it is not shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders.
+**Files.** `health.toml` (what you enter), `health-days.toml` (the days that differ), `health-gestures.toml` (the gestures of the day), `health-medicines.toml` (what each medicine says besides its times: a take's meal, its reminders said again, how it is bought), `health-supplies/` (your medicines' boxes, as a list of supplies), `sleep/<year>.toml` (your sleep noted) and `readings/<year>.toml` (your watch's readings) in Sioul's data folder (`~/.local/share/sioul/` on Linux); `health-state.toml` (doses marked, reminders given, errands made, chat minutes), `health-doses.toml` (each dose that fell due, and each device's answer), `health-reminders.toml` (what each device did to remind each dose, kept two days) and `health-back.toml` (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (`~/.local/state/sioul/`). There too, `needs-today.toml` notes which of the day's meal, nap and night notices this device gave, and `dose-repeats.toml` when this device last reminded a dose again; neither is shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders.
 
 **Doses as records.** Each dose that falls due is a record your devices share. The device that sees it fall due opens it; the first to capture your answer writes it, with when you took it. Each device writes only its own entries, so the sharing never has two devices overwriting one another; answers are merged when read, the earliest first, and answers that differ are all kept. Records are kept nine days.
 
 **How Sioul knows.** Each device says of itself, in the sharing folder, when it started, whether it closed cleanly, whether it is in use, and when it last shared. A dose due at a time T is known not taken only when every other device that counts either closed cleanly (everything it wrote has been read here; closed before T, once the news of its openings, as measured lately while this device's own news came in time, and two minutes for clocks, had the time to come) or is in use and has shared since T and within the last five minutes, allowing two minutes for clocks. A device in use and silent for an hour may have stopped without closing: Sioul doubts. One silent for seven days stops counting. A device is declared off by you, never by a guess. A reminder in doubt waits up to ten minutes for news, then comes titled **Check first**.
+
+**Reminded again, and with a meal.** A repeat is counted from the dose's first reminder known shown on any device, so every device uses the same clock; it writes nothing in the files your devices share, only when this device last repeated. A take with a meal keeps its clock time as the dose's name: two devices that see the meal at different times still hold one dose and one answer. The dose files themselves did not change: an older Sioul reads them as before, reminds each dose once, at its clock time, and the new settings travel only once every device reads them.
 
 **One device reminds.** The device you used most recently keeps the medicines' reminders, through a lease in the sharing folder that follows you, and acts once it has kept them a minute and a half, time for the others to know ([Sharing](sharing.md#some-things-one-device-at-a-time)).
 
@@ -341,7 +400,7 @@ Others do more in places: Apple reminds again until a dose is logged, with alert
 
 **On an Android phone.** The next two days of doses (48 hours) are given to Android's alarm clock as exact alarms, which wake Sioul at each one, even when it was stopped; Sioul reads your other devices' news on your Nextcloud first, where the sharing folder is found there, else asks your sync app to look first, when the app offers a way. When neither brings anything at the dose's time (the phone offline), a device last known closed is no longer taken as closed: the reminder says to check first, with when that device closed. Without permission for exact alarms, a reminder can come up to an hour late, and the page says so. The "Doses" channel has Android's default importance.
 
-**Sealed between devices.** The **Health** part of Sioul's sharing carries the six `health` files named above, your sleep noted and your watch's readings, merged entry by entry, sealed as every part is: XChaCha20-Poly1305 (a random 192-bit nonce each), each record bound to the device that wrote it, its place and its time, under a key made from your passphrase (12 characters at least) by Argon2id (64 MiB, three passes), and kept as the derived key in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide)).
+**Sealed between devices.** The **Health** part of Sioul's sharing carries the `health` files named above (all but the two said not shared), your medicines' boxes, your sleep noted and your watch's readings, merged entry by entry, sealed as every part is: XChaCha20-Poly1305 (a random 192-bit nonce each), each record bound to the device that wrote it, its place and its time, under a key made from your passphrase (12 characters at least) by Argon2id (64 MiB, three passes), and kept as the derived key in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide)).
 
 **Even days.** The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget ([What a day holds](../dev/capacity.md)).
 

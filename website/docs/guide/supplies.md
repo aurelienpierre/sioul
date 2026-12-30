@@ -14,6 +14,7 @@ description: Supplies in Sioul - what you use up or sell (stamps, envelopes, car
 - Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other.
 - What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not.
 - The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles ("Resupply: Stamps") are there too.
+- A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never looked up nor compared ([A medicine's boxes](#a-medicines-boxes)).
 
 ## The page {#the-page}
 
@@ -67,6 +68,29 @@ A code never holds a name or a price. Codes a shop prints itself (starting with 
 
   [![The card "Read a code" on a phone, over the Supplies page (For now, All supplies and Inventory, Home behind it): the camera's view, empty here, with "Hold the code inside the frame." above an empty frame in its middle; under it the zoom, a slider at ×1.0, then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png "Open the picture at full size")
 
+## A medicine's boxes {#a-medicines-boxes}
+
+A medicine's boxes are supplies of a list of their own, kept with your health, so that Sioul can say how many doses are left ([Health](health.md#its-boxes)). Their card is a supply's card, with what a medicine needs:
+
+- **Per box**: how many a full box holds (30 tablets). **Per take**: how many one take uses; left empty, Sioul reads it from the take's amount ("2 tablets" is 2, "½ tablet" a half; "75 µg" is a strength, and counts as 1) and shows what it reckons with, to put right there. **Medicine followed**: which of Health's medicines this stock is for.
+- **One card per medicine.** A generic, or another box size, carries another code: that code joins the same card, so the stock is never split in two. A second card for the same medicine is refused, and says why.
+- **In stock**, in boxes and units: "2 boxes and 12 tablets", then "42 doses · until 14 February". For a medicine taken every few hours the line says "about"; for one paused, "paused"; and "to count again" when the count reached nothing while doses go on. No colour, no count of days.
+- **Received…** asks how many full boxes came in. For a box that is not full, open **Box already started** and give one number, whichever you have: what is **left in it**, or what is **missing**.
+- **Count again…** asks the full boxes, then what the started boxes hold. Each box also has its own **Count**: 0 for a box finished early or lost.
+- **Each box** is a row: "12 of 30 · expires on 31 March 2028 · batch AB12". A started box is used first, then the one that expires first. Its **Serial number** is in its details: kept with the box, shown nowhere else.
+- **No prices, no project, no Look it up, no Compare prices** on this card: nothing of a medicine is sent anywhere.
+
+**Reading a box**, with **Read a box** on the Health page or **Read a code** here:
+
+- a box of a medicine you already keep opens its card with **Add this box**, filled with the expiry, the batch and the serial number its code holds; nothing is added until you confirm, and **Read another box** goes on with the next;
+- the same box read twice is recognised by its serial number: "Box already recorded on 30 December.", and nothing is offered to add;
+- a box without a serial number, of the same batch as one at home: **Add another box of this lot**. Sioul does not guess whether it is the same box: you say;
+- a code Sioul has not seen yet, read from the Health page: **This box is:** one of your medicines, or **Another medicine**, with its name.
+
+**What a box's code does not give.** It holds the product's number, the expiry, the batch and the serial number: not the medicine's name, nor how many a box holds. Sioul keeps no list of medicines' names on your device yet, so you type the name, the unit and **Per box** once for each medicine. Each box's expiry and batch are kept, and nothing more is done with them for now.
+
+**The count follows your doses**: each dose takes what its take uses when it falls due, and gives it back if you say it was not taken ([Health](health.md#its-boxes)). It is a count of what was planned; **Count again…** puts it right at any time.
+
 ## Look it up and compare prices {#look-it-up}
 
 - **Look it up**, only when you press it (or **Use it** on a code no supply has): asks Open Food Facts and its sister bases (beauty, pet food, other products) for this EAN, and fills what is empty: the name, the packaging and a small picture. What you typed is never replaced. They receive the EAN alone, with your device's internet address (IP), which Open Food Facts keeps 3 years. Outside food, they know few products; when none knows it, Sioul says "No public base knows this product."
@@ -100,6 +124,8 @@ Ticked done here, it asks **How many came in?**, filled with **Usually bought by
 An agent you connect ([Using an AI agent](ai-agent.md)) reads your supplies while **Supplies** is on **Read** in **Settings ▸ AI agents**: how many are left, each lot and its expiry, what a task plans to use and what it used. It reads what an event or a task needs and what people have, and sums any set of them.
 
 On **Read and write**, and when you ask, it adds or changes a supply, says what came in or how many there are now, and prepares the shopping or the list to bring as **Prepare…** does, with **Undo** in the window. A task it marks done takes its supplies out as here. It orders nothing.
+
+A medicine's boxes are not among what an agent changes yet.
 
 ## Going further {#going-further}
 
@@ -147,5 +173,7 @@ batch = "L2412"
 ```
 
 The file starts with `version = 2` since items.
+
+A medicine's boxes are in a second list of the same form, `health-supplies/sioul-supplies.toml` in Sioul's data folder, with its own `sioul-supplies-moves/`: `per_pack`, `per_take`, `medicine` and `ean_also` (the other boxes' codes) on the supply, `serial` and `full` on each item, one `used` line per dose. It travels in the **Health** part of the sharing, once every one of your devices reads it.
 
 What came in and went out is in `sioul-supplies-moves/`, a file per device, each written by its own device alone; a task's supplies are lines of the task (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). The rules, the files' forms and how they travel: [Supplies, for developers](../dev/supplies.md).
