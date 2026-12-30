@@ -146,6 +146,10 @@ pub(crate) fn valid() -> Vec<Sample> {
     let belgian = client("Atelier Exemple SRL", "Rue de l’Exemple 1", "1000", "Bruxelles", "BE", &[("vat", "BE0123456749")]);
     add("fr-reverse-charge", s.clone(), issued(&s, belgian, "en", "EUR", vec![line("Photography workshop", 1000, "DAY", 45000, Nature::Service, "E", 0)], "2026-003", "2026-11-16"));
 
+    // Care exempt by its nature, billed to a practice.
+    let s = french("care", true);
+    add("fr-care", s.clone(), issued(&s, french_client(), "fr", "EUR", vec![line("Séance", 4000, "C62", 5500, Nature::Service, "E", 0)], "2026-010", "2026-11-16"));
+
     // An EI liable for VAT: two rates, a discount, a deposit invoice and the final one deducting it.
     let s = french("liable", true);
     let mut workshop = line("Atelier photo", 2000, "DAY", 50000, Nature::Service, "S", 2000);

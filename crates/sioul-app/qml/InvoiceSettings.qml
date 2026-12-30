@@ -407,10 +407,13 @@ ColumnLayout {
                     }
                 }
                 TextField {
-                    visible: block.tax[taxRow.index].scheme === "franchise"
+                    // The words that say why nothing bears VAT: the franchise's, or care's; the preset's unless typed.
+                    readonly property string schemeNow: block.tax[taxRow.index].scheme
+
+                    visible: schemeNow === "franchise" || schemeNow === "care"
                     Layout.fillWidth: true
                     text: block.tax[taxRow.index].mention
-                    placeholderText: block.view ? block.theme.plain(block.view.mention_default) : ""
+                    placeholderText: block.view ? block.theme.plain((block.view.schemes.find(s => s.id === schemeNow) || {}).mention || "") : ""
                     onEditingFinished: {
                         if (block.tax[taxRow.index].mention !== text.trim()) {
                             block.tax[taxRow.index].mention = text.trim()

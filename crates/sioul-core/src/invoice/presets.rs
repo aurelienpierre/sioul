@@ -173,13 +173,17 @@ pub struct Rate {
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct Tax {
     /// What the person may choose: "none" (not registered), "franchise" (a
-    /// small-business exemption), "liable"; the first is the default.
+    /// small-business exemption), "care" (care exempt by its nature),
+    /// "liable"; the first is the default.
     #[serde(default)]
     pub schemes: Vec<String>,
     /// The franchise: EN 16931's category, its reason code and the mention,
     /// dated, editable by the person.
     #[serde(default)]
     pub franchise: Option<Exempt>,
+    /// Care exempt by its nature, whatever the turnover, as the franchise is said.
+    #[serde(default)]
+    pub care: Option<Exempt>,
     /// An exempt line under VAT: its category; the line says its exemption.
     #[serde(default)]
     pub exempt: Option<Exempt>,
@@ -498,9 +502,18 @@ impl Preset {
         self.identifier.iter().find(|k| k.kind == kind)
     }
 
-    /// The franchise's mention in force on `day`; "" when the person must write it.
-    pub fn mention_on(&self, day: Date) -> &str {
-        self.tax.franchise.as_ref().and_then(|e| on(&e.mention, day)).map_or("", |m| m.text.as_str())
+    /// What says that nothing of `scheme` bears VAT: the franchise's or care's; None under any other.
+    pub fn exempting(&self, scheme: &str) -> Option<&Exempt> {
+        match scheme {
+            "franchise" => self.tax.franchise.as_ref(),
+            "care" => self.tax.care.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// The mention of `scheme`, the franchise or care, in force on `day`; "" when the person must write it.
+    pub fn mention_on(&self, scheme: &str, day: Date) -> &str {
+        self.exempting(scheme).and_then(|e| on(&e.mention, day)).map_or("", |m| m.text.as_str())
     }
 
     /// The VAT rates in force on `day`.
@@ -574,7 +587,7 @@ mod tests {
                 assert!(!rule.why.get("en").is_empty() && !rule.why.get("fr").is_empty(), "{id}: a rule says why in both languages");
             }
             for scheme in preset.tax.schemes.iter().chain(preset.require.iter().flat_map(|r| &r.scheme)).chain(preset.line.iter().flat_map(|l| &l.scheme)) {
-                assert!(matches!(scheme.as_str(), "none" | "franchise" | "liable"), "{id}: {scheme}");
+                assert!(matches!(scheme.as_str(), "none" | "franchise" | "care" | "liable"), "{id}: {scheme}");
             }
             for form in preset.require.iter().flat_map(|r| &r.form).chain(preset.line.iter().flat_map(|l| &l.form)) {
                 assert!(form == "company" || preset.form(form).is_some(), "{id}: names the form {form}, which it has not");
@@ -588,6 +601,9 @@ mod tests {
             }
             if preset.tax.schemes.iter().any(|s| s == "franchise") {
                 assert!(preset.tax.franchise.is_some(), "{id}: a franchise without its category");
+            }
+            if preset.tax.schemes.iter().any(|s| s == "care") {
+                assert!(preset.tax.care.is_some(), "{id}: exempt care without its category");
             }
             if preset.tax.schemes.iter().any(|s| s == "liable") && preset.id != ELSEWHERE {
                 assert!(!preset.rates_on("2026-11-16".parse().unwrap()).is_empty(), "{id}: VAT without rates");
@@ -605,7 +621,9 @@ mod tests {
     fn french_figures_of_2026() {
         let micro = get("fr");
         let day: Date = "2026-11-16".parse().unwrap();
-        assert_eq!(micro.mention_on(day), "TVA non applicable, article 293 B du CGI");
+        assert_eq!(micro.mention_on("franchise", day), "TVA non applicable, article 293 B du CGI");
+        assert_eq!(micro.mention_on("care", day), "Exonération de TVA, article 261, 4-1° du CGI");
+        assert_eq!(micro.mention_on("liable", day), "");
         let amount = |kind: &str, id: &str| micro.thresholds_on(kind, day).into_iter().find(|t| t.id == id).map(|t| t.amount);
         assert_eq!(amount("micro", "micro-goods"), Some(20_310_000));
         assert_eq!(amount("micro", "micro-services"), Some(8_360_000));

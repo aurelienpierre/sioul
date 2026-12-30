@@ -161,6 +161,27 @@ fn an_invoice_bills_each_hour_once() {
     }
 }
 
+/// Care exempt by its nature: no VAT, its own article cited, never the
+/// franchise's; a line that follows VAT is refused before issue.
+#[test]
+fn care_is_exempt_with_its_own_article() {
+    let s = french("care");
+    assert_eq!(scheme_on(&s, day("2026-11-16")), ("care".to_string(), "Exonération de TVA, article 261, 4-1° du CGI".to_string()));
+    let mut client = business();
+    client.kind = "consumer".into();
+    let mut draft = Invoice { currency: "EUR".into(), language: "fr".into(), client, lines: vec![Line { description: "Séance".into(), quantity: 1000, unit: "C62".into(), price: 5500, nature: Nature::Service, ..Line::default() }], ..Invoice::default() };
+    refresh(&mut draft, &s, day("2026-11-16"));
+    assert_eq!((draft.lines[0].category.as_str(), draft.lines[0].rate, draft.totals.tax), ("E", 0, 0));
+    assert_eq!(draft.totals.breakdown[0].reason, "Exonération de TVA, article 261, 4-1° du CGI");
+    let page = html(&draft, &Translator::new("fr"));
+    assert!(page.contains("article 261, 4-1° du CGI") && !page.contains("293 B"), "{page}");
+    draft.lines[0].own_tax = true;
+    draft.lines[0].category = "S".into();
+    draft.lines[0].rate = 2000;
+    refresh(&mut draft, &s, day("2026-11-16"));
+    assert!(checks(&draft, &s, day("2026-11-16"), &[]).iter().any(|c| c.required && c.text.contains("Soins exonérés")), "VAT on care said");
+}
+
 /// Legal form, income regime and VAT scheme apart: an EI micro-entrepreneur
 /// liable to VAT gets « EI », VAT lines per rate and no franchise mention,
 /// and its declaration counts what it received excluding VAT; a company
@@ -916,7 +937,7 @@ fn each_preset_prints_what_it_requires() {
                     email: "robin@example.org".into(),
                     capital: "1 000".into(),
                     ids: kinds.iter().map(|k| IdSetting { kind: k.clone(), value: value(k), printed: true }).collect(),
-                    tax: vec![TaxSetting { from: String::new(), scheme: scheme.clone(), mention: if preset.mention_on(day("2026-11-16")).is_empty() { "Franchise mention of the person's own".into() } else { String::new() } }],
+                    tax: vec![TaxSetting { from: String::new(), scheme: scheme.clone(), mention: if preset.mention_on(scheme, day("2026-11-16")).is_empty() { "Franchise mention of the person's own".into() } else { String::new() } }],
                     currency: preset.currency.clone(),
                     ..InvoiceSettings::default()
                 };

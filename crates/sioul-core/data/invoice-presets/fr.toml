@@ -237,7 +237,7 @@ why.en = "The client’s EU VAT number."
 why.fr = "Le numéro de TVA intracommunautaire du client."
 
 [tax]
-schemes = ["franchise", "liable"]
+schemes = ["franchise", "care", "liable"]
 
 # The franchise (art. 293 B CGI): no VAT shown (art. 293 E CGI); the mention
 # of BOI-TVA-DECLA-40-10-20 §50. VAT law moves into the CIBS on 1 January
@@ -251,6 +251,19 @@ reason_code = "VATEX-FR-FRANCHISE"
 [[tax.franchise.mention]]
 from = "2000-01-01"
 text = "TVA non applicable, article 293 B du CGI"
+
+# Care exempt by its nature (art. 261, 4-1° CGI): what the regulated health
+# professions do to prevent, diagnose or treat, whatever the turnover. Its
+# mention as the professions' accountants write it (four guides read on 30
+# December 2026, the article cited alike). An act outside the exemption
+# (an expert's report, an act without a therapeutic aim, training) is
+# billed under the scheme it follows. No reason code: none verified.
+[tax.care]
+category = "E"
+
+[[tax.care.mention]]
+from = "2000-01-01"
+text = "Exonération de TVA, article 261, 4-1° du CGI"
 
 # Liable: the rates of the CGI (art. 278: 20 %; 278 bis to 279 bis: 10 %;
 # 278-0 bis: 5.5 %; 281 quater ff.: 2.1 %), not part of the research of
@@ -277,7 +290,7 @@ category = "E"
 # not being located in France (research-fr §10.1).
 [[tax.place]]
 id = "eu-service"
-scheme = ["franchise", "liable"]
+scheme = ["franchise", "care", "liable"]
 zone = ["eu"]
 client = ["business", "public"]
 nature = ["service"]
@@ -307,7 +320,7 @@ mention.fr = "Exonération, art. 262 ter I du CGI"
 # "TVA non applicable – article 259-1 du CGI".
 [[tax.place]]
 id = "abroad-service"
-scheme = ["franchise", "liable"]
+scheme = ["franchise", "care", "liable"]
 zone = ["abroad"]
 client = ["business", "public"]
 nature = ["service"]

@@ -66,7 +66,13 @@ pub fn regime_of(s: &InvoiceSettings) -> String {
     }
 }
 
-/// The VAT scheme on `day` and the franchise's mention: the setting in
+/// Whether nothing billed under `scheme` bears VAT, its mention saying why:
+/// the small-business franchise, or care exempt by its nature.
+pub fn exempting(scheme: &str) -> bool {
+    matches!(scheme, "franchise" | "care")
+}
+
+/// The VAT scheme on `day` and the franchise's or care's mention: the setting in
 /// force that day; without one, the preset's first scheme, an older table's
 /// own VAT line kept word for word as the mention.
 pub fn scheme_on(s: &InvoiceSettings, day: Date) -> (String, String) {
@@ -79,11 +85,11 @@ pub fn scheme_on(s: &InvoiceSettings, day: Date) -> (String, String) {
         None if s.preset.trim().is_empty() => "none".into(),
         None => preset.tax.schemes.first().cloned().unwrap_or_else(|| "none".into()),
     };
-    if scheme != "franchise" {
+    if !exempting(&scheme) {
         return (scheme, String::new());
     }
     let own = set.map(|t| t.mention.trim()).filter(|m| !m.is_empty()).or_else(|| Some(s.vat.trim()).filter(|m| !m.is_empty() && set.is_none()));
-    let mention = own.map_or_else(|| preset.mention_on(day).to_string(), str::to_string);
+    let mention = own.map_or_else(|| preset.mention_on(&scheme, day).to_string(), str::to_string);
     (scheme, mention)
 }
 
@@ -280,8 +286,8 @@ pub fn placed(issuer: &Issuer, client: &Client, nature: Nature, day: Date, langu
         return Placed { category: rule.category.clone(), rate: 0, mention: rule.mention.get(language).to_string(), reason_code: rule.reason_code.clone(), rule: Some(rule.clone()) };
     }
     match issuer.scheme.as_str() {
-        "franchise" => {
-            let franchise = preset.tax.franchise.as_ref();
+        scheme if exempting(scheme) => {
+            let franchise = preset.exempting(scheme);
             Placed { category: franchise.map_or_else(|| "E".into(), |f| f.category.clone()), reason_code: franchise.map(|f| f.reason_code.clone()).unwrap_or_default(), ..Placed::default() }
         }
         "liable" => Placed { category: "S".into(), rate: preset.rates_on(day).first().map_or(0, |r| r.rate), ..Placed::default() },
@@ -606,15 +612,15 @@ pub fn refresh(draft: &mut Invoice, s: &InvoiceSettings, day: Date) {
         draft.period_default = true;
     }
     let issuer = draft.issuer.clone();
-    let franchise_code = preset.tax.franchise.as_ref().map(|f| f.reason_code.clone()).unwrap_or_default();
+    let franchise_code = preset.exempting(&issuer.scheme).map(|f| f.reason_code.clone()).unwrap_or_default();
     // Why a category bears no VAT: its lines' own words (the placement's, or
-    // yours); the franchise's mention for its exempt lines.
+    // yours); the franchise's or care's mention for its exempt lines.
     let reasons = move |category: &str, lines: &[&Line]| -> (String, String) {
         let own = lines.iter().map(|l| l.exemption.trim()).find(|e| !e.is_empty()).map(str::to_string);
         let code = lines.iter().map(|l| l.reason_code.trim()).find(|c| !c.is_empty()).map(str::to_string);
         match (category, own) {
             (_, Some(words)) => (words, code.unwrap_or_default()),
-            ("E", None) if issuer.scheme == "franchise" => (issuer.mention.clone(), code.unwrap_or_else(|| franchise_code.clone())),
+            ("E", None) if exempting(&issuer.scheme) => (issuer.mention.clone(), code.unwrap_or_else(|| franchise_code.clone())),
             (_, None) => (String::new(), code.unwrap_or_default()),
         }
     };
@@ -898,7 +904,7 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
             continue;
         }
         if line.own_tax {
-            let says_nothing = matches!(line.category.as_str(), "K" | "G" | "AE") || (line.category == "E" && issuer.scheme != "franchise") || (line.category == "O" && issuer.scheme != "none");
+            let says_nothing = matches!(line.category.as_str(), "K" | "G" | "AE") || (line.category == "E" && !exempting(&issuer.scheme)) || (line.category == "O" && issuer.scheme != "none");
             if says_nothing {
                 say(true, words("invoice-check-line-exemption"));
             }

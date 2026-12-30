@@ -2268,7 +2268,7 @@ pub struct InvoiceSettings {
     #[serde(default, rename = "id")]
     pub ids: Vec<IdSetting>,
     /// The VAT scheme from a day on: `[[invoice.tax]]` from, scheme ("none",
-    /// "franchise", "liable"), mention (the franchise's, editable).
+    /// "franchise", "care", "liable"), mention (the franchise's or care's, editable).
     #[serde(default)]
     pub tax: Vec<TaxSetting>,
     /// Options printed: "debits" (France: VAT on debits).

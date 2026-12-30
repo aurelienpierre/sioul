@@ -31,7 +31,7 @@ Item {
             limits: "", why_not: "", asks: ["Your SIREN or SIRET."], form: formAsked ? "" : "ei", form_asked: formAsked,
             forms: [{ id: "ei", name: "Entrepreneur individuel", company: false }, { id: "sasu", name: "SASU", company: true }], company: false,
             regime: "micro", regimes: [{ id: "micro", name: "Micro" }, { id: "reel", name: "Réel" }],
-            schemes: [{ id: "franchise", name: "Small-business exemption (franchise)" }, { id: "liable", name: "Liable for VAT" }], tax: mock.taxRows, scheme_now: "franchise", mention_default: "TVA non applicable, art. 293 B du CGI",
+            schemes: [{ id: "franchise", name: "Small-business exemption (franchise)", mention: "TVA non applicable, art. 293 B du CGI" }, { id: "liable", name: "Liable for VAT" }], tax: mock.taxRows, scheme_now: "franchise",
             ids: [{ kind: "siret", value: "732 829 320 00017", printed: true }], id_kinds: [{ kind: "siren", name: "SIREN" }, { kind: "siret", name: "SIRET" }, { kind: "vat", name: "VAT number" }], older_siret: "",
             name: "Camille Exemple", trade_name: "", address: "2 place de l’Exemple", postcode: "69001", city: "Lyon", country: "", country_default: "FR", email: "",
             banks: [{ holder: "Camille Exemple", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "", valid: true }], qr: true, payment: "",

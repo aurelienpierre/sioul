@@ -1642,7 +1642,7 @@ pub(crate) fn settings_view() -> String {
     let presets_list: Vec<Value> = presets::all().iter().map(|p| json!({ "id": p.id, "name": p.name.get(&language), "supported": p.supported, "why_not": p.why_not.get(&language) })).collect();
     let forms: Vec<Value> = preset.legal_form.iter().map(|f| json!({ "id": f.id, "name": f.name.get(&language), "company": f.company })).collect();
     let regimes: Vec<Value> = preset.regime.iter().map(|r| json!({ "id": r.id, "name": r.name.get(&language) })).collect();
-    let schemes: Vec<Value> = preset.tax.schemes.iter().map(|id| json!({ "id": id, "name": tr.text(&format!("invoices-scheme-{id}"), None) })).collect();
+    let schemes: Vec<Value> = preset.tax.schemes.iter().map(|id| json!({ "id": id, "name": tr.text(&format!("invoices-scheme-{id}"), None), "mention": preset.mention_on(id, today) })).collect();
     let id_kinds: Vec<Value> = preset.identifier.iter().map(|k| json!({ "kind": k.kind, "name": k.name.get(&language) })).collect();
     // What the preset asks of you before issuing any invoice, as you are today:
     // its rules for the issuer under your VAT scheme, legal form and activities,
@@ -1705,7 +1705,6 @@ pub(crate) fn settings_view() -> String {
         // Each day as a day (2027-01-01), however it was typed; one that does not read as written, said by the books and refused at issue.
         "tax": s.tax.iter().map(|t| json!({ "from": sioul_core::config::read_day(&t.from).map_or_else(|| t.from.clone(), |d| d.to_string()), "scheme": t.scheme, "mention": t.mention })).collect::<Vec<_>>(),
         "scheme_now": life::scheme_on(s, today).0,
-        "mention_default": preset.mention_on(today),
     });
     let more = json!({
         "ids": s.ids.iter().map(|i| json!({ "kind": i.kind, "value": i.value, "printed": i.printed })).collect::<Vec<_>>(),

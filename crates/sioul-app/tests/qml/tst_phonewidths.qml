@@ -172,7 +172,7 @@ Item {
                 lines: [{ id: "penalty", text: "Pénalités de retard : 12 % (trois fois le taux d’intérêt légal), indemnité forfaitaire de 40 € pour frais de recouvrement", own: "", subject: "", off: false, preset: true }],
                 contributions: [], activities: [], activity_choices: [], asks: ["Le numéro SIRET de votre établissement, imprimé sur chaque facture"],
                 capital: "", country_default: "FR", credit_pattern: "", currency: "EUR", currency_default: "EUR", debits: false, declare: false, declares: false,
-                end_of_month: false, external_overlap: "", insurance: "", language: "fr", mention_default: "", next: "2026-017", older_siret: "",
+                end_of_month: false, external_overlap: "", insurance: "", language: "fr", next: "2026-017", older_siret: "",
                 pattern: "{YYYY}-{N:3}", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", payment: "Virement bancaire à réception de la facture",
                 penalty_default: "", penalty_rate: 12, periods: [], platform: "", qr: false, reset: "never", started: "2026-01-01",
                 terms_days: 30, terms_default: 30, trade: "", unread: [], vat_period: "", vl: false
