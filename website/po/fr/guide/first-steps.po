@@ -701,7 +701,7 @@ msgstr "iCloud Mail"
 #. paragraph
 #: docs/guide/first-steps.md:184
 msgid "iCloud Mail (icloud.com, me.com, mac.com) wants an app password from other mail programs, never your Apple Account's own password. Sioul says so before you type anything: **Make an app password** opens account.apple.com. There, under \"Sign-In and Security\", choose \"App-Specific Passwords\", and make one for Sioul; your Apple Account must use two-factor authentication. Paste it under **Password**, then choose **Connect and add**. Apple takes every app password back when you change your account's password: Sioul then says so, and names the same page. Not tried yet with a real iCloud account. Sources: Apple's support, <https://support.apple.com/102525> and <https://support.apple.com/102654>, read 30 December 2026."
-msgstr ""
+msgstr "iCloud Mail (icloud.com, me.com, mac.com) demande aux autres logiciels de courriel un mot de passe d’application, jamais celui de votre compte Apple. Sioul le dit avant que vous ne tapiez quoi que ce soit : **Créer un mot de passe d’application** ouvre account.apple.com. Là, sous « Connexion et sécurité », choisissez « Mots de passe pour applications », et créez-en un pour Sioul ; votre compte Apple doit utiliser l’identification à deux facteurs. Collez-le sous **Mot de passe**, puis choisissez **Se connecter et ajouter**. Apple retire tous les mots de passe d’application quand vous changez celui de votre compte : Sioul le dit alors, et nomme la même page. Pas encore essayé avec un vrai compte iCloud. Sources : l’assistance d’Apple, <https://support.apple.com/102525> et <https://support.apple.com/102654>, lues le 30 décembre 2026."
 
 #. heading
 #: docs/guide/first-steps.md:186
