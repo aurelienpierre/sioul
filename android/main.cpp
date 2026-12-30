@@ -661,7 +661,7 @@ extern "C" bool sioul_android_take_opened(char *key, int size)
     if (opened.isEmpty())
         return false;
     if (opened.size() >= size) {
-        __android_log_print(ANDROID_LOG_ERROR, "sioul", "A tapped dose's key is longer than %d bytes: %s", size - 1, opened.constData());
+        __android_log_print(ANDROID_LOG_ERROR, "sioul", "A tapped dose's key is longer than %d bytes.", size - 1);
         return false;
     }
     memcpy(key, opened.constData(), size_t(opened.size()) + 1);

@@ -144,6 +144,14 @@ fn no_line_of_the_system_s_log_names_anything() {
         read += text.matches("Log.").count();
         astray.extend(java_leaks(&text).into_iter().map(|leak| format!("{}: {leak}", path.file_name().unwrap().to_string_lossy())));
     }
+    // The phone's own C++: no words handed to Android's log but the error output's lines, cleared before they reach it.
+    let main = std::fs::read_to_string(root.join("android/main.cpp")).unwrap();
+    for (at, call) in main.match_indices("__android_log_print") {
+        let said = inside(&main, at + call.len());
+        if said.contains("%s") {
+            astray.push(format!("main.cpp: %s: {}", said.split_whitespace().collect::<Vec<_>>().join(" ")));
+        }
+    }
     assert!(read > 600, "the sources read: {read} lines of the log");
     assert!(astray.is_empty(), "a line of the system's log says no name, address, account or file (docs/crash-log.md): \"an account\", `logline::file`, a count or a code; in Java, Plain.kind and Plain.of:\n{}", astray.join("\n"));
 }
