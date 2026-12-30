@@ -1254,3 +1254,77 @@ fn the_times_left_out_of_a_series_are_named_as_its_times_are() {
     let days = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;VALUE=DATE:20261104\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;VALUE=DATE:20261111\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
     assert_eq!(crate::agenda::times_out(days, &zone), ["20261111"]);
 }
+
+/// D.10 and D.11 (phase 29): a task tied « Avant » an appointment is not
+/// negotiable, once and quietly; the mark goes with the tie. One the person
+/// took off never comes back, and one the person set stays after the tie. A
+/// step laid after the appointment, and a task tied before the memory knew
+/// ties, are left alone. Off: nothing.
+#[test]
+fn what_prepares_an_appointment_is_not_negotiable_while_tied() {
+    use crate::pairs::{PREPARATION_FIRM, PREPARATION_UNFIRM};
+    let (dir, tr) = (scratch("firm"), Translator::new("en"));
+    let list = list(&dir);
+    let both = [PREPARATION_FIRM, PREPARATION_UNFIRM];
+    let path = |uid: &str| list.dir.join(format!("{uid}.ics"));
+    let named = |uid: &str| tasks_of(&list).into_iter().find(|t| t.uid == uid).unwrap();
+    let mark = |uid: &str| (named(uid).non_negotiable, named(uid).firm_by_tie);
+    let tie = |uid: &str, lines: &[&str], when: &str| {
+        let text = std::fs::read_to_string(path(uid)).unwrap();
+        let text = crate::tasks::replace_lines(&text, |l| l.contains("rel/appointment") || l.contains("X-SIOUL-ANCHOR"), lines.iter().map(ToString::to_string).collect(), &at(when)).unwrap();
+        crate::vdir::write_item(&path(uid), &text).unwrap();
+    };
+    let person = |uid: &str, on: bool, when: &str| {
+        let text = crate::tasks::apply(&std::fs::read_to_string(path(uid)).unwrap(), &TaskEdit { non_negotiable: on, ..TaskEdit::of(&named(uid)) }, &jiff::tz::TimeZone::UTC, &at(when)).unwrap();
+        crate::vdir::write_item(&path(uid), &text).unwrap();
+    };
+    let look = |on: &[&str], device: &str, memory: &mut Memory| {
+        let items = steps_counted(&tasks_of(&list));
+        let out = engine(&dir, device, Acts::read(&dir.join("acts")), on).on_items(&items, &kinds_of(&items), memory, &tr);
+        assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+        let mut did: Vec<String> = out.done.iter().map(|d| format!("{} {} {}", d.act.act, d.act.result.trim_start_matches("sioul:task/"), d.act.wrote)).collect();
+        did.sort_unstable();
+        did
+    };
+    let to = |event: &str| format!("X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL=\"{}\";VALUE=URI:sioul:event/{event}", crate::pairs::APPOINTMENT);
+    let old = at("2026-11-23T07:00");
+    for uid in ["form", "photos", "call", "before"] {
+        write(&list, uid, TaskEdit { non_negotiable: uid == "photos", ..TaskEdit::default() }, &old);
+    }
+    tie("before", &[&to("dentist")], "2026-11-23T07:00");
+    let (mut desk, mut phone, mut off) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")), Memory::load(&dir.join("off.json")));
+    // The first look, as at an upgrade: what was tied is left as it is.
+    look(&[], "off", &mut off);
+    look(&[], "desk", &mut desk);
+    look(&[], "phone", &mut phone);
+    for uid in ["form", "photos"] {
+        tie(uid, &[&to("dentist")], "2026-11-23T08:00");
+    }
+    tie("call", &[&to("dentist"), "X-SIOUL-ANCHOR:AFTER"], "2026-11-23T08:00");
+    assert!(look(&[], "off", &mut off).is_empty() && !named("form").non_negotiable, "off: nothing");
+    assert_eq!(look(&both, "desk", &mut desk), ["firm form true", "firm photos false"]);
+    assert_eq!((mark("form"), mark("photos"), mark("call"), mark("before")), ((true, true), (true, false), (false, false), (false, false)));
+    assert!(look(&both, "phone", &mut phone).is_empty() && look(&both, "desk", &mut desk).is_empty(), "once, on every device");
+    assert!(both.iter().all(|id| declare::said_quietly(&format!("preset:{id}"))));
+    // Untied: the rule's own mark goes, the person's stays.
+    for uid in ["form", "photos"] {
+        tie(uid, &[], "2026-11-23T09:00");
+    }
+    assert_eq!(look(&both, "desk", &mut desk), ["unfirm form true", "unfirm photos false"]);
+    assert_eq!((mark("form"), mark("photos")), ((false, false), (true, false)));
+    // Tied again, marked again; the person takes the mark off: tied to another, it stays off.
+    tie("form", &[&to("dentist")], "2026-11-23T10:00");
+    assert_eq!(look(&both, "desk", &mut desk), ["firm form true"]);
+    person("form", false, "2026-11-23T10:10");
+    assert_eq!(mark("form"), (false, true));
+    tie("form", &[&to("doctor")], "2026-11-23T10:20");
+    assert_eq!(look(&both, "desk", &mut desk), ["firm form false"]);
+    assert_eq!(mark("form"), (false, true), "never set again");
+    // Marked again by the person: theirs, and it stays once untied.
+    person("form", true, "2026-11-23T10:30");
+    assert_eq!(mark("form"), (true, false));
+    tie("form", &[], "2026-11-23T10:40");
+    look(&both, "desk", &mut desk);
+    assert_eq!(mark("form"), (true, false), "the person's own mark");
+    let _ = std::fs::remove_dir_all(&dir);
+}

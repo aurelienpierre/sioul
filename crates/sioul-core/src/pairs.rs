@@ -1523,6 +1523,36 @@ pub fn brought_back(text: &str, now: &Zoned) -> Option<String> {
     tasks::replace_lines(&open, |l| crate::lines::name(l) == SET_ASIDE, vec![format!("{SET_ASIDE};BROUGHT-BACK=TRUE:{}", task.set_aside)], now).ok()
 }
 
+/// In a task a rule marked « Non négociable » as it was tied « Avant » an
+/// appointment (phase 29): the mark is the rule's, and goes with the tie. The
+/// mark taken off by the person leaves this line, which says so: the rule never
+/// sets it again there. Set again by the person, the line goes, and the mark is theirs.
+pub const FIRM_BY_TIE: &str = "X-SIOUL-FIRM-BY-TIE";
+/// The preset that marks what is tied « Avant » an appointment (D.10), and the one that takes its mark back (D.11).
+pub const PREPARATION_FIRM: &str = "preparation-firm";
+pub const PREPARATION_UNFIRM: &str = "preparation-unfirm";
+
+/// The task's text marked « Non négociable » because it prepares an
+/// appointment; None when it is marked already, or was so by this rule before
+/// and the person took the mark off (`FIRM_BY_TIE`).
+pub fn made_firm(text: &str, task: &Task, now: &Zoned) -> Result<Option<String>, String> {
+    if task.non_negotiable || task.firm_by_tie {
+        return Ok(None);
+    }
+    let firm = tasks::apply(text, &TaskEdit { non_negotiable: true, ..TaskEdit::of(task) }, now.time_zone(), now)?;
+    tasks::replace_lines(&firm, |l| crate::lines::name(l) == FIRM_BY_TIE, vec![format!("{FIRM_BY_TIE}:TRUE")], now).map(Some)
+}
+
+/// The task's text without the mark the rule set, once it is tied no more;
+/// None when the mark is not the rule's, or was taken off already.
+pub fn firm_given_up(text: &str, task: &Task, now: &Zoned) -> Result<Option<String>, String> {
+    if !(task.non_negotiable && task.firm_by_tie) {
+        return Ok(None);
+    }
+    let loose = tasks::apply(text, &TaskEdit { non_negotiable: false, ..TaskEdit::of(task) }, now.time_zone(), now)?;
+    tasks::replace_lines(&loose, |l| crate::lines::name(l) == FIRM_BY_TIE, Vec::new(), now).map(Some)
+}
+
 /// A task to prepare the event (its steps and its list): titled as the
 /// event, paired with it, in `list`; on a repeating event, with the time `rid`
 /// (the one its card shows), else the next (`attach_turn`). Its UID with the change.

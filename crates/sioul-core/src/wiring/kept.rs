@@ -169,6 +169,29 @@ pub fn run_follow_hours(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doin
     })
 }
 
+/// « Non négociable » set on a task tied « Avant » an appointment (phase 29,
+/// preset `preparation-firm`), by `pairs::made_firm`: nothing written on one
+/// marked already, nor on one whose mark the rule set was taken off.
+pub fn run_mark_firm(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    edit_tasks(e, c, "firm", &|text, task, now| {
+        if !task.status.is_open() || task.after || crate::pairs::appointment_of(task).is_none() {
+            return Ok(None);
+        }
+        crate::pairs::made_firm(text, task, now).map(|after| after.map(|text| (text, String::new()))).map_err(|_| "rules-refused-write")
+    })
+}
+
+/// The mark the rule set taken off with the tie (phase 29, preset
+/// `preparation-unfirm`), by `pairs::firm_given_up`: a mark of the person's stays.
+pub fn run_unmark_firm(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    edit_tasks(e, c, "unfirm", &|text, task, now| {
+        if crate::pairs::appointment_of(task).is_some() && !task.after {
+            return Ok(None);
+        }
+        crate::pairs::firm_given_up(text, task, now).map(|after| after.map(|text| (text, String::new()))).map_err(|_| "rules-refused-write")
+    })
+}
+
 /// A task's status by its id ("needs-action", "in-process"), as `declare::TASK_STATUSES` names them.
 fn status_id(status: Status) -> &'static str {
     match status {
@@ -321,6 +344,8 @@ pub fn back_task_edit(act: &Act, u: &Undoing) -> Result<bool, String> {
         }
         "aside" => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
         "hours-followed" => crate::tasks::apply(&text, &TaskEdit { office_hours: false, ..TaskEdit::of(&task) }, &zone, &now)?,
+        // The mark taken off, the rule's own line kept: it never sets it again (phase 29).
+        "firm" => crate::tasks::apply(&text, &TaskEdit { non_negotiable: false, ..TaskEdit::of(&task) }, &zone, &now)?,
         // The status it had before the rule set it (phase 24), while still open.
         "status-set" => crate::tasks::set_status(&text, Status::of_id(&act.was).filter(|s| s.is_open()).unwrap_or(Status::NeedsAction), &zone, &now)?,
         // The list to bring's notes as they were before the rule kept it up (phase 21).

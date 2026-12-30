@@ -12313,6 +12313,8 @@ rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
 rules-action-task-cancel-preparation = cancel what prepares it
 rules-action-task-restore-preparation = open again what prepares it
+rules-action-task-mark-firm = mark it « Not negotiable »
+rules-action-task-unmark-firm = take off the mark « Not negotiable » a rule set
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-call-template = call a template for that time
@@ -12700,6 +12702,8 @@ rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
 rule-preset-name-preparation-cancelled = A preparation cancelled with its appointment
 rule-preset-name-preparation-back = A preparation back with its appointment
+rule-preset-name-preparation-firm = What prepares an appointment cannot wait
+rule-preset-name-preparation-unfirm = A preparation untied can wait again
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
 rule-preset-name-call-closes-task = A call closes its task
@@ -12769,6 +12773,8 @@ rule-heading-event-time-comes = When a time of an event is a week away
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
 rule-heading-event-is-restored = When a cancelled event is back
+rule-heading-task-is-tied = When a task is to be done before an appointment
+rule-heading-task-is-untied = When a task is no longer before an appointment
 rule-heading-movement-appears = When a money movement appears
 rule-heading-movement-did-not-leave = When a payment did not leave on its day
 rule-when-message-says = When a message{ $from } { $says }{ $rest }
@@ -13135,6 +13141,8 @@ rule-do-event-end = { $same ->
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
 rule-do-task-cancel-preparation = cancel the tasks that prepare it, with their open steps
 rule-do-task-restore-preparation = open again the tasks cancelled with it
+rule-do-task-mark-firm = mark it « Not negotiable »: kept on its date, before its hour
+rule-do-task-unmark-firm = take off its mark « Not negotiable », when a rule set it
 rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-call-template = call the template { $template } as a task of its own for that time
@@ -13270,6 +13278,8 @@ rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
 rule-preset-preparation-cancelled = When an appointment is cancelled or deleted, or one time of a repeating one, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
 rule-preset-preparation-back = When an appointment cancelled or deleted is back, or one time of a repeating one, the tasks cancelled with it are open again.
+rule-preset-preparation-firm = When you say that a task comes before an appointment, it is marked « Not negotiable »: it stays on its date asked, before its hour. A mark you take off on a task stays off.
+rule-preset-preparation-unfirm = When a task no longer comes before an appointment, the mark « Not negotiable » that Sioul had set goes too. A mark you set yourself stays.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
 rule-preset-conflict-said = When someone else's change makes two events clash, it is said once.
@@ -13348,6 +13358,8 @@ rules-tell-body-item = { $event ->
         [task-held-changes] What people have, in a task, changed: { $title }
         [task-timer-starts] A task's timer started: { $title }
         [task-meal-starts] A meal began, for a cooking tied to it: { $title }
+        [task-is-tied] A task now comes before an appointment: { $title }
+        [task-is-untied] A task no longer comes before an appointment: { $title }
         [event-needs-change] What an event needs changed: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
@@ -14420,6 +14432,14 @@ rule-act-unprepared-time = { $wrote ->
        *[yes] One time of { $Subject } is cancelled: what prepared it too.
     }
 rule-act-prepared-again-time = One time of { $Subject } is back: what prepares it too.
+rule-act-firm = { $wrote ->
+        [no] { $Subject } comes before an appointment: its mark « Not negotiable » is left as it was.
+       *[yes] { $Subject } comes before an appointment: not negotiable.
+    }
+rule-act-unfirm = { $wrote ->
+        [no] { $Subject } no longer comes before an appointment: its mark « Not negotiable » is left as it was.
+       *[yes] { $Subject } no longer comes before an appointment: it can wait.
+    }
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.
@@ -16311,6 +16331,8 @@ rule-act-status-set = { $wrote ->
 
 # A cooking tied to its meal: its meal begins, what is under way, and the preset (phase 25, R9).
 rules-event-task-meal-starts = has its meal begin (a cooking tied to a meal)
+rules-event-task-is-tied = is tied « Before » an appointment
+rules-event-task-is-untied = is no longer tied « Before » an appointment
 rules-field-task-started = it is under way
 rule-if-task-started = { $test ->
         [missing] not under way

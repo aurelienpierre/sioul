@@ -177,7 +177,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES];
 
 /// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
 /// as a short digest, "" for none; an event's, the person's own for it when
@@ -189,6 +189,11 @@ pub const NEEDS: &str = "needs";
 /// (`supplyneeds::held_words`), as a short digest, "" for none. What « what
 /// people have changes » compares (phase 21, `held_changes`).
 pub const HELD: &str = "held";
+
+/// A task's memo: the appointment it is tied « Avant » (its UID, and which time
+/// of a repeating one), "" for none, and for a step laid after its appointment.
+/// What « it is tied » and « it is no longer tied » compare (phase 29).
+pub const PREPARES: &str = "prepares";
 
 /// A memo's words as a short digest; "" stays "" (nothing said).
 fn words_mark(words: &str) -> String {
@@ -357,6 +362,8 @@ pub fn of_task(task: &Task) -> Item {
     // What it needs, and what people said they have in it (phase 21).
     memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(&task.supplies_needed)));
     memo.insert(HELD, words_mark(&crate::supplyneeds::held_words(&task.supplies_held)));
+    let prepares = if task.after { None } else { crate::pairs::appointment_of(task) };
+    memo.insert(PREPARES, prepares.map(|uid| format!("{uid}#{}", task.occurrence)).unwrap_or_default());
     Item {
         kind: "task",
         address: crate::links::task_uri(&task.uid),
@@ -1072,6 +1079,18 @@ fn changed_memo(item: &Item, before: Option<&Mark>, moment: &Moment, key: &str, 
     Some(Happening::of(event, at, moment_object(&item.address, event, &short_digest(format!("{now}@{at}").as_bytes()))))
 }
 
+/// A task tied « Avant » an appointment, or another one than this device saw
+/// (`is-tied`), or no longer tied to any (`is-untied`), by its memo `PREPARES`
+/// (phase 29). Made with its tie: when it was made. Stamped and named as
+/// `needs_change` is; a memory kept before phase 29 raises nothing.
+fn tied(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    let now = item.memo.get(PREPARES)?;
+    if before.is_none() && item.created > 0 && !now.is_empty() {
+        return Some(Happening::of("is-tied", item.created, moment_object(&item.address, "is-tied", &short_digest(format!("{now}@{}", item.created).as_bytes()))));
+    }
+    changed_memo(item, before, moment, PREPARES, if now.is_empty() { "is-untied" } else { "is-tied" })
+}
+
 fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
     before.and_then(|b| b.memo.get(key)).map(String::as_str)
 }
@@ -1084,6 +1103,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     out.extend(follows_hours(item, before, moment));
     out.extend(needs_change(item, before, moment));
     out.extend(held_changes(item, before, moment));
+    out.extend(tied(item, before, moment));
     // Its dry slot to come appeared or went (conditions §4), once a day each way.
     if let (Some(now), Some(was)) = (item.memo.get(DRY_SOON).filter(|m| !m.is_empty()), memo_of(before, DRY_SOON).filter(|m| !m.is_empty()))
         && now != was

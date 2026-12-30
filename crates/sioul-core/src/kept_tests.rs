@@ -293,6 +293,9 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
     let dentist = place.event("dentist", "Dentist");
     let card = place.card("mina", "Mina Okafor", "mina@landlord.example");
     let lease = place.note("flat/lease.md", "# Lease\n");
+    // Written an hour ago: on a slow machine, one written now is read once more by name
+    // two seconds later, found gone there, and the look below has nothing left to say.
+    settled(&lease);
     let mut kept = away();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     ties_same(&mut kept, &place.config, &first, "first");

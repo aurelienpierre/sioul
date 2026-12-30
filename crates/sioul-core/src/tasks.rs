@@ -855,6 +855,9 @@ pub struct Task {
     /// their order, on its date asked and before its hour, whatever the day
     /// holds (`plan`, docs/tasks.md, "Not negotiable").
     pub non_negotiable: bool,
+    /// Marked so by the rule of what prepares an appointment (`pairs::FIRM_BY_TIE`):
+    /// the mark goes with the tie; without the mark, the person took it off.
+    pub firm_by_tie: bool,
     /// Played step by step, each step moves on by itself (`PLAY_AUTO_CONCEPT`, R7).
     pub play_auto: bool,
     /// Its office's own opening hours (`X-SIOUL-OFFICE-HOURS`), as
@@ -1605,6 +1608,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.tie_by = window.by.map(crate::tiewindow::Edge::word).unwrap_or_default();
             }
             TEMPLATE => task.template_of = value.trim().to_string(),
+            crate::pairs::FIRM_BY_TIE => task.firm_by_tie = value.trim().eq_ignore_ascii_case("TRUE"),
             crate::pairs::SET_ASIDE => {
                 task.set_aside = value.trim().to_string();
                 task.brought_back = lines::param(line, "BROUGHT-BACK").is_some_and(|b| b.trim().eq_ignore_ascii_case("TRUE"));
@@ -3008,6 +3012,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                     || (changed.mine && crate::location::mine_of_concept(value).is_some())
                     || (changed.conditions && [crate::conditions::DAYLIGHT_CONCEPT, crate::conditions::DRY_CONCEPT].contains(&value.trim())))
             }
+            // Marked again by the person: the mark is theirs, no longer the rule's (`pairs::made_firm`).
+            crate::pairs::FIRM_BY_TIE => !(changed.non_negotiable && edit.non_negotiable),
             // A further reminder this Sioul does not understand (a newer one's) stays as it is.
             crate::ownremind::ALSO_REMIND => !changed.also_remind || !crate::ownremind::understood(line),
             other => !changed.rewrites(other),

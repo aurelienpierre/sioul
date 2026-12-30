@@ -2064,7 +2064,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "unprepared", "prepared-again", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set", "cooked"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "unprepared", "prepared-again", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set", "cooked", "firm", "unfirm"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

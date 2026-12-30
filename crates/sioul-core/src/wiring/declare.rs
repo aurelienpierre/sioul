@@ -69,8 +69,10 @@ use serde::Serialize;
 /// owner's decision of 28 December 2026): the morning's reading of a watch
 /// lowers the day (`none/lighten-day`, preset J.4), kept on every device by
 /// `readings::weigh`. Phase 28 (`CANCELLED`): what prepares an appointment is
-/// cancelled and comes back with it.
-pub const PHASE: u8 = CANCELLED;
+/// cancelled and comes back with it. Phase 29 (`PREPARED`): what prepares an
+/// appointment is marked not negotiable when it is tied, and no longer when
+/// it is untied.
+pub const PHASE: u8 = PREPARED;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -522,8 +524,9 @@ pub fn at_fetch_act(act: &str) -> bool {
 /// yours to edit); what followed an appointment that moved (moving it back
 /// brings what follows it back with it, and a follower's date put back by
 /// itself would no longer follow its appointment: review of bindings-1, M5);
-/// what came back with its appointment (cancelling it cancels them again).
-pub const NO_UNDO: &[&str] = &["joined", "followed", "prepared-again"];
+/// what came back with its appointment (cancelling it cancels them again);
+/// a mark gone with its tie (tying it again sets it again).
+pub const NO_UNDO: &[&str] = &["joined", "followed", "prepared-again", "unfirm"];
 
 /// The acts a device on an older phase does again by itself after their
 /// Undo, its module reading the state they changed (a time block of a task
@@ -804,6 +807,9 @@ const TASK: TypeDecl = TypeDecl {
         // Its meal begins (`mealtie`, a cooking tied « Avant » a meal): « Je mange » for that meal on its
         // day, by the window, an agent or the phone, read from the days' file (`objects::MEAL`), once per meal.
         event("meal-starts", COOKING),
+        // Tied « Avant » an appointment, or one time of it, and no longer tied (`objects::PREPARES`).
+        event("is-tied", PREPARED),
+        event("is-untied", PREPARED),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -998,6 +1004,34 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_restore_preparation),
             back: None,
             records: &["prepared-again"],
+        },
+        // What is tied « Avant » an appointment cannot wait (preset D.10, phase 29), and the mark the rule set
+        // taken off with the tie (D.11): `pairs::made_firm`, `pairs::firm_given_up`.
+        ActionDecl {
+            id: "mark-firm",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: PREPARED,
+            run: Some(super::kept::run_mark_firm),
+            back: Some(super::kept::back_task_edit),
+            records: &["firm"],
+        },
+        ActionDecl {
+            id: "unmark-firm",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: false,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: PREPARED,
+            run: Some(super::kept::run_unmark_firm),
+            back: None,
+            records: &["unfirm"],
         },
         // After a turn skipped (phase 13, TODO 15m): what waited for that turn skips its own, link by link
         // (`turns::skipped_from`), its steps open again and its turn kept in the record; never a task you
@@ -2080,6 +2114,9 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What prepares it, cancelled and back with it (phase 28).
         ("task", "cancel-preparation") => &["event/is-cancelled"],
         ("task", "restore-preparation") => &["event/is-restored"],
+        // What prepares an appointment cannot wait, while it is tied to it (phase 29).
+        ("task", "mark-firm") => &["task/is-tied"],
+        ("task", "unmark-firm") => &["task/is-untied"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
         ("task", "follow-hours") => &["task/follows-hours"],
         // The list to bring follows what the things need and what people have (phase 21).
@@ -2304,9 +2341,18 @@ pub const MEASURED_NIGHT: u8 = 27;
 /// D.8 `preparation-cancelled`, `pairs::cancelling`), and open again once it
 /// stands again (`event/is-restored` → `task/restore-preparation`, preset D.9
 /// `preparation-back`, `pairs::given_back_where`). A Sioul of phase 27 keeps
-/// such rules and never runs them. The one number to change if the branches
-/// land in another order.
+/// such rules and never runs them.
 pub const CANCELLED: u8 = 28;
+
+/// Phase 29 (30 December 2026, the tasks' model §5.4): a task tied « Avant »
+/// an appointment (`task/is-tied`) is marked « Non négociable »
+/// (`task/mark-firm`, preset D.10 `preparation-firm`, `pairs::made_firm`), and
+/// the mark the rule set goes with the tie (`task/is-untied` →
+/// `task/unmark-firm`, preset D.11 `preparation-unfirm`,
+/// `pairs::firm_given_up`). A Sioul of phase 28 keeps such rules and never
+/// runs them; it reads the mark as its own. The one number to change if the
+/// branches land in another order.
+pub const PREPARED: u8 = 29;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2745,6 +2791,9 @@ const PRESETS: &[PresetDecl] = &[
     // The tasks that prepare an appointment cancelled with it, and open again with it (phase 28, TODO 15aw).
     preset(crate::pairs::PREPARATION_CANCELLED, "D.8", ("event", "is-cancelled"), ("task", "cancel-preparation"), CANCELLED),
     preset(crate::pairs::PREPARATION_BACK, "D.9", ("event", "is-restored"), ("task", "restore-preparation"), CANCELLED),
+    // What prepares an appointment is not negotiable while it is tied to it (phase 29); a mark taken off stays off.
+    preset(crate::pairs::PREPARATION_FIRM, "D.10", ("task", "is-tied"), ("task", "mark-firm"), PREPARED),
+    preset(crate::pairs::PREPARATION_UNFIRM, "D.11", ("task", "is-untied"), ("task", "unmark-firm"), PREPARED),
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -2901,6 +2950,8 @@ pub const BY_ENGINE: &[&str] = &[
     "paired-task-follows",
     crate::pairs::PREPARATION_CANCELLED,
     crate::pairs::PREPARATION_BACK,
+    crate::pairs::PREPARATION_FIRM,
+    crate::pairs::PREPARATION_UNFIRM,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -2968,8 +3019,9 @@ pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 /// said nothing before phase 24, and an Undo beside it would read as undoing
 /// the Start while the timer runs on. A cooking ended as its meal begins
 /// (B.17, decided 28 December 2026 as B.16 was, the no-overhead rule) is
-/// quiet too: « Je mange » is the act, the cooking's end follows it.
-pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE];
+/// quiet too: « Je mange » is the act, the cooking's end follows it. So are
+/// D.10 and D.11: the tie is the act, and the card shows the mark.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM];
 
 /// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
 /// is said in the rule's history alone (`QUIET_PRESETS`).
@@ -3272,6 +3324,8 @@ mod tests {
                 ("task", "held-changes"),
                 ("task", "timer-starts"),
                 ("task", "meal-starts"),
+                ("task", "is-tied"),
+                ("task", "is-untied"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -3370,6 +3424,8 @@ mod tests {
                 ("task", "set-aside-preparation"),
                 ("task", "cancel-preparation"),
                 ("task", "restore-preparation"),
+                ("task", "mark-firm"),
+                ("task", "unmark-firm"),
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
                 ("task", "call-template"),

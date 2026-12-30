@@ -12782,6 +12782,8 @@ rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-cancel-preparation = annuler ce qui le prépare
 rules-action-task-restore-preparation = rouvrir ce qui le prépare
+rules-action-task-mark-firm = la marquer « Non négociable »
+rules-action-task-unmark-firm = retirer la marque « Non négociable » posée par une règle
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
 rules-action-task-call-template = appeler un modèle pour cette date
@@ -13169,6 +13171,8 @@ rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses c
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-preparation-cancelled = Une préparation annulée avec son rendez-vous
 rule-preset-name-preparation-back = Une préparation rétablie avec son rendez-vous
+rule-preset-name-preparation-firm = Ce qui prépare un rendez-vous ne peut pas attendre
+rule-preset-name-preparation-unfirm = Une préparation détachée peut de nouveau attendre
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
 rule-preset-name-call-closes-task = Un appel clôt sa tâche
@@ -13238,6 +13242,8 @@ rule-heading-event-time-comes = Quand une date d’un événement est dans une s
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
 rule-heading-event-is-restored = Quand un événement annulé est rétabli
+rule-heading-task-is-tied = Quand une tâche est à faire avant un rendez-vous
+rule-heading-task-is-untied = Quand une tâche n’est plus à faire avant un rendez-vous
 rule-heading-movement-appears = Quand un mouvement d’argent apparaît
 rule-heading-movement-did-not-leave = Quand un paiement n’est pas parti à sa date
 rule-when-message-says = Quand un courriel{ $from } { $says }{ $rest }
@@ -13604,6 +13610,8 @@ rule-do-event-end = { $same ->
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-cancel-preparation = annuler les tâches qui le préparent, avec leurs étapes ouvertes
 rule-do-task-restore-preparation = rouvrir les tâches annulées avec lui
+rule-do-task-mark-firm = la marquer « Non négociable » : gardée à sa date, avant son heure
+rule-do-task-unmark-firm = retirer sa marque « Non négociable », quand une règle l’a posée
 rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
 rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
@@ -13739,6 +13747,8 @@ rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses cr�
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
 rule-preset-preparation-cancelled = Quand un rendez-vous est annulé ou supprimé, ou une date d’un rendez-vous qui se répète, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
 rule-preset-preparation-back = Quand un rendez-vous annulé ou supprimé est rétabli, ou une date d’un rendez-vous qui se répète, les tâches annulées avec lui sont rouvertes.
+rule-preset-preparation-firm = Quand vous dites qu’une tâche est à faire avant un rendez-vous, elle est marquée « Non négociable » : elle reste à la date demandée, avant son heure. Une marque que vous retirez d’une tâche ne revient pas.
+rule-preset-preparation-unfirm = Quand une tâche n’est plus à faire avant un rendez-vous, la marque « Non négociable » posée par Sioul part aussi. Une marque que vous avez posée vous-même reste.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
 rule-preset-conflict-said = Quand le changement de quelqu’un d’autre fait se chevaucher deux événements, c’est dit une fois.
@@ -13817,6 +13827,8 @@ rules-tell-body-item = { $event ->
         [task-held-changes] Ce que chacun a, dans une tâche, a changé : { $title }
         [task-timer-starts] Le minuteur d’une tâche a démarré : { $title }
         [task-meal-starts] Un repas a commencé, pour une cuisine liée à lui : { $title }
+        [task-is-tied] Une tâche est maintenant à faire avant un rendez-vous : { $title }
+        [task-is-untied] Une tâche n’est plus à faire avant un rendez-vous : { $title }
         [event-needs-change] Ce qu’il faut pour un événement a changé : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
@@ -14885,6 +14897,14 @@ rule-act-unprepared-time = { $wrote ->
        *[yes] Une date de { $Subject } est annulée : ce qui la préparait aussi.
     }
 rule-act-prepared-again-time = Une date de { $Subject } est rétablie : ce qui la prépare aussi.
+rule-act-firm = { $wrote ->
+        [no] { $Subject } est à faire avant un rendez-vous : sa marque « Non négociable » reste comme elle était.
+       *[yes] { $Subject } est à faire avant un rendez-vous : non négociable.
+    }
+rule-act-unfirm = { $wrote ->
+        [no] { $Subject } n’est plus à faire avant un rendez-vous : sa marque « Non négociable » reste comme elle était.
+       *[yes] { $Subject } n’est plus à faire avant un rendez-vous : elle peut attendre.
+    }
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
@@ -16783,6 +16803,8 @@ rule-act-status-set = { $wrote ->
 
 # Une cuisine liée à son repas : son repas commence, ce qui est en cours, et le préréglage (phase 25, R9).
 rules-event-task-meal-starts = voit son repas commencer (une cuisine liée à un repas)
+rules-event-task-is-tied = est liée « Avant » un rendez-vous
+rules-event-task-is-untied = n’est plus liée « Avant » un rendez-vous
 rules-field-task-started = elle est en cours
 rule-if-task-started = { $test ->
         [missing] pas en cours
