@@ -1,34 +1,28 @@
 ---
-description: What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the published version it was checked against (0.7.0, 30 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built.
+description: What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the published version it was checked against (0.7.1, 30 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built.
 ---
 
 # What is built, and how far it was tried {#status}
 
-This guide describes Sioul as it is being developed (the code on `main`). The version you can download is the latest one on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest). This page was checked against **0.7.0, published on 30 December 2026**: what `main` holds since is listed under [Since 0.7.0](#since-the-release); later versions hold it. This page says, for each significant part of Sioul, where it stands:
+This guide describes Sioul as it is being developed (the code on `main`). The version you can download is the latest one on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest). This page was checked against **0.7.1, published on 30 December 2026**: what `main` holds since is listed under [Since 0.7.1](#since-the-release); later versions hold it. This page says, for each significant part of Sioul, where it stands:
 
 - **In main**: in the code being developed, which this guide describes.
-- **In 0.7.0**: in the version published on 30 December 2026, the one this page was checked against. Where 0.7.0 has a part without something this guide describes, the column says what it lacks.
+- **In 0.7.1**: in the version published on 30 December 2026, the one this page was checked against. Where 0.7.1 has a part without something this guide describes, the column says what it lacks.
 - **Tried for real**: run with a real service, a real account, a real device or a real AI client, and with which.
 - **Stand-ins only**: tried only against programs that imitate the service, in Sioul's tests.
 - **Unknown**: no trial is on record, either way.
 
 For an AI agent, **connection tested** means that the client started `sioul mcp`, listed its tools and got an answer from one; **whole workflow tested** means that someone used it to read and prepare real work, through to the result in Sioul's window.
 
-What each part needs from a server or another program, feature by feature: [Works with](compatibility.md). What is planned, and in what order: [the roadmap](../dev/roadmap.md). Checked against the code on 28 December 2026, then against the release notes of 0.7.0 and the changes made since on 30 December 2026, at commit [`4093828b`](https://github.com/aurelienpierre/sioul/commit/4093828b7) of `main`, 14 commits after 0.7.0's ([`741d0328`](https://github.com/aurelienpierre/sioul/commit/741d03287)): what changed after it may not be here yet. A trial not written here is not on record. How the code is tested: [How Sioul is tested](testing.md).
+What each part needs from a server or another program, feature by feature: [Works with](compatibility.md). What is planned, and in what order: [the roadmap](../dev/roadmap.md). Checked against the code on 28 December 2026, then against what 0.7.0 and 0.7.1 changed on 30 December 2026, at 0.7.1's commit ([`4093828b`](https://github.com/aurelienpierre/sioul/commit/4093828b7)): what changed after it may not be here yet. A trial not written here is not on record. How the code is tested: [How Sioul is tested](testing.md).
 
-## Since 0.7.0, on main only {#since-the-release}
+## Since 0.7.1, on main only {#since-the-release}
 
-These changes are on `main` and come with the next version; whether each was tried for real is not on record.
-
-- **Mail by conversation**: a conversation's arrow and its size sit at the end of the sender's column, so that a list no longer pushes every sender to the right ([Mail](mail.md)).
-- **A payment that repeats** is marked as paid by hand, or as an estimate, on its card; household budgets have a heading of their own ([Budgets](budgets.md)).
-- **A damaged record of what your rules did** no longer lets a rule act twice: no rule acts on that device while the record does not open, the Rules page says why, and **Check and mend** writes it again ([Rules](rules.md)).
-- **A folder of bookmarks removed** comes back with its bookmarks in it when you press **Undo** ([Bookmarks](bookmarks.md)).
-- **A task pinned to a time** reaches the calendar servers that refused it with its block ([Tasks](tasks.md)).
+Nothing yet: when this page was checked, `main` was 0.7.1.
 
 ## Systems {#systems}
 
-| System | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| System | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | Linux (AppImage, Flatpak) | yes | yes | in daily use, on one computer (Fedora) | — |
 | Android 9 and later (an APK) | yes | yes | in daily use, on one phone (Android 16) | — |
@@ -40,7 +34,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Mail and the Porch {#mail}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | Mail by IMAP and SMTP, the [Porch](porch.md), each sender checked | yes | yes | a mailbox at Murena, in daily use since 4 October 2026 | GreenMail, a test server |
 | Gmail and Google Workspace (app password, or signing in with Google with a key of your own) | yes | yes | a Gmail mailbox with an app password, in daily use; never signed in with Google | signing in with Google |
@@ -58,7 +52,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Tasks, agenda, contacts and notes {#tasks-agenda}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Tasks](tasks.md) and the plan, with steps, waits and ties, on CalDAV | yes | yes | Murena (Nextcloud), in daily use since 4 October 2026 | Radicale |
 | [Agenda](agenda.md): events on CalDAV, time kept around them | yes | yes | Murena (Nextcloud), in daily use since 4 October 2026 | Radicale |
@@ -77,7 +71,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Your time, your devices, your attention {#attention}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Hours](hours.md): work, your admin, leisure, meals, sleep | yes | yes | in daily use | — |
 | [What reaches you](notifications.md), said in sentences, with a list of exceptions | yes | yes | unknown | — |
@@ -98,7 +92,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Money, work and papers {#money}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Budgets](budgets.md), bank accounts and your bank's exports | yes | yes | unknown | the tests |
 | [Projects, time and invoices](time.md), with Factur-X | yes | yes | unknown | each country's invoices checked by an outside validator (Mustang) in the tests |
@@ -112,7 +106,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Rules {#rules}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Rules](rules.md): one table of "when this happens, do that", starting from messages, calls, texts, tasks, appointments, notes, contacts, papers, letters, contracts, sites, money movements, invoices, supplies, the clock, bookmarks and projects | yes | yes (in 0.1.0, each place had its own) | unknown: the rules run on one Linux computer since 10 December 2026, with no trial on record | the tests |
 | [Rules acting on a message on its server](rules.md#on-the-server): move, archive, spam, mark read, flag, keyword, trash | yes | yes | no trial on record; on that computer, Mail's filters stay filters until every device that shares the rules runs 0.4.0 | the tests |
@@ -121,7 +115,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 ## Sites, logins and agents {#sites}
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | [Sites](sites.md) on a computer, logged in once | yes | yes | Proton Mail's web app, in use | a test page that keeps its login |
 | Calls and security keys inside sites | yes | yes | a security key, a YubiKey 5, on Linux, in one site and for a Bitwarden vault; no call | sharing a screen, on a test page |
@@ -138,7 +132,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 
 Extensions are independent and unofficial: neither Planity nor any school platform makes, endorses or supports them, and a change on the service's side can stop one. [Extensions](settings.md#extensions)
 
-| Part | In main | In 0.7.0 | Tried for real | Stand-ins only |
+| Part | In main | In 0.7.1 | Tried for real | Stand-ins only |
 |---|---|---|---|---|
 | Extensions, offered by a list trusted by its origin, the extensions' repository on GitHub (signed by hand until December 2026) | yes | yes | the signed list read and checked, on a computer and a phone; the list by its origin: unknown | the origin, redirects, hashes and serials against a stand-in of the web |
 | Planity appointments and clients (Planity 0.2.5) | yes | yes | a real Planity Pro account, on Linux, Windows and Android, daily since 26 November 2026; Planity 0.2.5 on the phone since 8 December 2026 | recorded answers |
