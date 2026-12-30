@@ -48,6 +48,7 @@
 
 /// The error output whole for who ran this, cleared in the system's journal (`sioul_core::logline`).
 macro_rules! eprintln {
+    () => { sioul_core::logline::answered(::std::format_args!("")) };
     ($($words:tt)*) => { sioul_core::logline::answered(::std::format_args!($($words)*)) };
 }
 

@@ -205,6 +205,7 @@
 
 /// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
 macro_rules! eprintln {
+    () => { $crate::logline::said(::std::format_args!("")) };
     ($($words:tt)*) => { $crate::logline::said(::std::format_args!($($words)*)) };
 }
 
