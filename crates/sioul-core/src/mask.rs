@@ -544,6 +544,9 @@ fn signing_link_at(chars: &[char], i: usize) -> Option<usize> {
 /// ("auth", "authcode", "authorization"; never "author") counts too.
 const SECRET_NAMES: &[&str] = &["key", "token", "otp", "sig", "signature", "jwt", "pwd", "pass", "password", "passwd", "secret", "oobcode"];
 
+/// Names of a code or a password that is short by nature: any value of four characters or more ("?pin=4821").
+const SHORT_NAMES: &[&str] = &["otp", "pin", "pwd", "pass", "password", "passwd", "passcode", "onetimecode"];
+
 /// Names that hand a secret over only with an opaque value (`opaque`): "?login=jdupont" is a name, "?login=9fK2…" signs in.
 const OPAQUE_NAMES: &[&str] = &["login", "signin", "session", "sessionid", "sid", "ticket", "magic", "code", "state", "nonce", "hash"];
 
@@ -567,7 +570,15 @@ const SIGNING_PATHS: &[&str] = &[
 /// "?upn=…") is none.
 fn carries_secret(link: &str) -> bool {
     let lower = link.to_ascii_lowercase();
-    let decoded = percent_decoded(&lower);
+    // A link wrapped in another, itself wrapped: read down to the innermost.
+    let mut decoded = percent_decoded(&lower);
+    for _ in 0..3 {
+        let once_more = percent_decoded(&decoded);
+        if once_more == decoded {
+            break;
+        }
+        decoded = once_more;
+    }
     // A password before the host.
     let after_scheme = |text: &str| text.split_once("://").map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or("").to_string());
     if after_scheme(&lower).is_some_and(|authority| authority.split_once('@').is_some_and(|(user, _)| user.contains(':'))) {
@@ -580,7 +591,10 @@ fn carries_secret(link: &str) -> bool {
         let name: String = name.chars().filter(|c| !matches!(c, '_' | '-' | '.')).collect();
         let authorises = (name.starts_with("auth") && !name.starts_with("author")) || name == "authorization";
         let strong = SECRET_NAMES.contains(&name.as_str()) || name.ends_with("token") || name.ends_with("key") || authorises || name.contains("signature");
-        if (strong && value.chars().count() >= 8) || (OPAQUE_NAMES.contains(&name.as_str()) && opaque(value)) {
+        let length = value.chars().count();
+        // "?code=482913" is what a message's one-time code is; "?code=summer" or a parcel's long number is none.
+        let one_time = name == "code" && (4..=8).contains(&length) && value.chars().all(|c| c.is_ascii_digit());
+        if (strong && length >= 8) || (SHORT_NAMES.contains(&name.as_str()) && length >= 4) || one_time || (OPAQUE_NAMES.contains(&name.as_str()) && opaque(value)) {
             return true;
         }
         // A campaign's or a tracking link's own words are no token.
@@ -620,8 +634,12 @@ fn percent_decoded(text: &str) -> String {
 
 /// A value no person types: twenty characters or more of letters, digits,
 /// "-", "_", "." and "%", with a run of eight or more that mixes letters and
-/// digits ("9fK2a8Lm", never "2026-11-weekly-digest", whose parts are words and a date).
+/// digits ("9fK2a8Lm", never "2026-11-weekly-digest", whose parts are words and a date);
+/// or twenty digits or more, longer than any order's or parcel's number.
 fn opaque(value: &str) -> bool {
+    if value.len() >= 20 && value.chars().all(|c| c.is_ascii_digit()) {
+        return true;
+    }
     let mixed = value.split(['-', '_', '.', '%']).any(|run| run.chars().count() >= 8 && run.chars().all(|c| c.is_ascii_alphanumeric()) && run.chars().any(|c| c.is_ascii_digit()) && run.chars().any(|c| c.is_ascii_alphabetic()));
     value.chars().count() >= 20 && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '%' | '.')) && mixed
 }
@@ -670,6 +688,26 @@ mod tests {
         assert!(all.contains("[IBAN …0189]") && all.contains(CODE) && !all.contains("482 913"), "the IBAN said by its last four, the code hidden: {all}");
         let numbers = message_as(&words, "Your security code", body, Mask { codes: true, numbers: false }).1;
         assert!(numbers.contains("FR76 3000 6000 0112 3456 7890 189") && !numbers.contains("482 913"), "the IBAN as written, the code hidden: {numbers}");
+    }
+
+    /// A short code or password in a link, a link wrapped twice, a long
+    /// token of digits alone; what only looks like one stays.
+    #[test]
+    fn a_link_s_short_code_its_wrapped_link_and_its_long_number_are_secrets() {
+        for secret in [
+            "https://door.example/open?pin=4821",
+            "https://shop.example/in?otp=48213",
+            "https://shop.example/in?code=482913",
+            "https://meet.example/j/123?pwd=abc12",
+            "https://a.example/r?u=https%253A%252F%252Fb.example%252Fin%253Ftoken%253D9fK2aQ7xZ1",
+            "https://shop.example/in?session=123456789012345678901234",
+            "https://shop.example/confirm/12345678901234567890",
+        ] {
+            assert!(carries_secret(secret), "{secret}");
+        }
+        for plain in ["https://shop.example/sale?code=summer", "https://post.example/track?code=6123456789012", "https://shop.example/orders/1234", "https://shop.example/p?pin=1", "https://shop.example/confirm/1234", "https://a.example/r?u=https%3A%2F%2Fb.example%2Fnews"] {
+            assert!(!carries_secret(plain), "{plain}");
+        }
     }
 
     #[test]

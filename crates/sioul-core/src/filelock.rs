@@ -321,6 +321,24 @@ pub fn place_new(source: &Path, folder: &Path, names: &dyn Fn(u32) -> String, mo
     Pending::prepare(source, folder, moved)?.name(names)
 }
 
+/// `from` moved to `to`, where nothing is: renamed, else copied whole beside
+/// the place under a hidden name, named, then `from` removed, so that no part
+/// of a copy and no second copy stays behind. Failed, `from` is as it was.
+pub fn move_whole(from: &Path, to: &Path) -> std::io::Result<()> {
+    if files::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    let part = to.with_file_name(format!("{PART_PREFIX}{}-move{PART_SUFFIX}", std::process::id()));
+    let copied = files::copy(from, &part).and_then(|_| files::rename(&part, to));
+    if let Err(e) = copied {
+        let _ = files::remove_file(&part);
+        return Err(e);
+    }
+    files::remove_file(from).inspect_err(|_| {
+        let _ = files::remove_file(to);
+    })
+}
+
 /// One plain file name: no separator, not "." nor "..", not empty; no ":"
 /// on Windows (a stream's name).
 fn plain_name(name: &str) -> bool {

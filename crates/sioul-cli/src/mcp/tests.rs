@@ -2668,6 +2668,10 @@ fn the_profile_tools_read_and_change_details() {
     let work = &office["structuredContent"]["person"]["places"][1];
     assert_eq!((work["name"].as_str(), work["state"].as_str()), (Some("Studio Exemple"), Some("NY")), "{office}");
     assert!(work["text"].as_str().unwrap_or_default().starts_with("Studio Exemple\n10 Example Street\n10001 New York NY"), "{office}");
+    // A letter to someone of the household the person opened: their first place is its address, as a card's is.
+    let letter = call(&mut server, "check_address", json!({ "person": "sioul:person/me" }));
+    assert_eq!(letter["isError"], false, "{letter}");
+    assert!(letter["structuredContent"]["lines"].as_array().unwrap().iter().any(|l| l == "1 rue de l'Exemple") && letter["structuredContent"]["lines"].to_string().contains("75011 PARIS"), "{letter}");
     for (tool, arguments) in [("update_profile", json!({ "person": "sioul:person/p-quorvelle", "usual_name": "Someone" })), ("profile", json!({ "person": "sioul:person/p-quorvelle" }))] {
         let closed = call(&mut server, tool, arguments);
         assert!(closed["isError"] == true && text(&closed).contains("kept from agents") && !closed.to_string().contains("Quorvelle"), "{tool}: {closed}");
@@ -6261,6 +6265,17 @@ fn checklists_are_read_apart_ticked_and_kept() {
     assert_eq!(got["structuredContent"]["notes"], "Take the green folder.", "{got}");
     assert_eq!(got["structuredContent"]["checklist"], json!(["1. [ ] Carte Vitale (Bring)", "2. [ ] Mutuelle card (Bring)"]), "{got}");
     let file = |uid: &str| sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
+    // A code or a sign-in link in an item is hidden from the agent as in the notes, whatever tool answers; the file keeps it.
+    let link = "https://door.example.org/open?pin=4821";
+    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": [{ "name": "Bring", "items": ["Carte Vitale", "Mutuelle card", format!("Zz door {link}")] }] }));
+    assert!(set["isError"] == false && !set.to_string().contains("4821") && text(&set).contains("Zz door"), "{set}");
+    let coded = call(&mut server, "check_item", json!({ "of": uid, "item": "3", "state": "done" }));
+    assert!(coded["isError"] == false && !coded.to_string().contains("4821") && text(&coded).contains("3. [x] Zz door"), "{coded}");
+    let unknown = call(&mut server, "check_item", json!({ "of": uid, "item": "Zz nothing", "state": "done" }));
+    assert!(unknown["isError"] == true && text(&unknown).contains("Zz door") && !unknown.to_string().contains("4821"), "{unknown}");
+    assert!(file(&uid).notes.contains(link), "{}", file(&uid).notes);
+    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": [{ "name": "Bring", "items": ["Carte Vitale", "Mutuelle card"] }] }));
+    assert_eq!(set["isError"], false, "{set}");
     // Ticked by its words, accents and capitals aside; by its number.
     let ticked = call(&mut server, "check_item", json!({ "of": uid, "item": "carte vitale", "state": "done" }));
     assert_eq!(ticked["isError"], false, "{ticked}");
@@ -7400,6 +7415,20 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert!(now.starts_with("letters/sent/Town Hall/2027/") && sent["structuredContent"]["status"] == "done", "{sent}");
     assert_eq!(std::fs::read(home.root.join("store").join(&now)).unwrap(), b"%PDF answer");
     assert!(!home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap_or_default()).exists(), "no copy behind: {answer}");
+    // Undo: the scan back where it was, with the list that names it there; then taken there again.
+    let draft = home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap());
+    assert!(said_about("Town Hall").put_back(), "as the agent left it");
+    assert!(draft.is_file() && !home.root.join("store").join(&now).exists(), "its scan back: {now}");
+    let back = call(&mut server, "get_letter", json!({ "letter": address }));
+    assert_eq!(back["structuredContent"]["fields"]["state"], "draft", "{back}");
+    assert_ne!(call(&mut server, "update_letter", json!({ "letter": address, "state": "sent", "folder": "Town Hall", "done": true }))["isError"], true);
+    // A copy made by an agent goes with its Undo; what the person named stays.
+    std::fs::write(inbox.join("flyer.pdf"), b"%PDF flyer").unwrap();
+    let flyer = call(&mut server, "add_letter", json!({ "file": inbox.join("flyer.pdf").display().to_string(), "sender": "Zz Flyer" }));
+    let copy = home.root.join("store").join(flyer["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{flyer}")));
+    assert!(copy.is_file() && said_about("Zz Flyer").put_back());
+    assert!(!copy.exists() && inbox.join("flyer.pdf").is_file());
+    assert_eq!(call(&mut server, "get_letter", json!({ "letter": flyer["structuredContent"]["letter"] }))["isError"], true);
     // An amount read or given is taken away with "none".
     let priced = call(&mut server, "update_letter", json!({ "letter": data["letter"], "amount": 12.5 }));
     assert_eq!(priced["structuredContent"]["amount"], 12.5, "{priced}");

@@ -19,8 +19,9 @@
 //!   remembered, never asked again.
 //! - **Merging** keeps the card whose name you keep as it is and adds what
 //!   only the other one has: numbers, e-mail and postal addresses, web sites,
-//!   categories, chat addresses; notes joined; a photo, an organisation, a
-//!   birthday when it has none. The other card is deleted, and the sync
+//!   categories, chat addresses, nicknames, related names, other dates, and
+//!   another application's lines (`X-…`); notes joined; a photo, an
+//!   organisation, a title, a role, a birthday when it has none. The other card is deleted, and the sync
 //!   deletes it on the server.
 //! - **Undo**: before any change the cards as they were are kept in
 //!   `$XDG_STATE_HOME/sioul/contacts-undo`, thirty days; undoing writes them

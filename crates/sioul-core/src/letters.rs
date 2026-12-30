@@ -718,12 +718,18 @@ impl Letters {
     /// behind (a copy across disks is removed once whole). A scan filed
     /// already keeps its name; one from the inbox is named by its day,
     /// sender and kind. A linked scan (`Letter::linked`) stays where it is:
-    /// its state alone changes.
+    /// its state alone changes. Failed, no file has moved.
     pub fn file_into(&self, letter: &mut Letter, state: State, folder: &str) -> Result<(), String> {
+        self.file_moving(letter, state, folder).map(drop)
+    }
+
+    /// `file_into`, with the files it moved, each from where to where: what an
+    /// Undo moves back.
+    pub fn file_moving(&self, letter: &mut Letter, state: State, folder: &str) -> Result<Vec<(PathBuf, PathBuf)>, String> {
         let folder = folder_path(folder)?;
-        letter.state = state;
         if letter.linked {
-            return Ok(());
+            letter.state = state;
+            return Ok(Vec::new());
         }
         let from = self.file_path(letter);
         let day = letter.reading.dated.or(letter.received).unwrap_or(Date::constant(2000, 1, 1));
@@ -733,7 +739,8 @@ impl Letters {
         }
         target_dir.push(day.year().to_string());
         if from.parent() == Some(target_dir.as_path()) {
-            return Ok(());
+            letter.state = state;
+            return Ok(Vec::new());
         }
         crate::files::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
         let extension = from.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
@@ -750,17 +757,18 @@ impl Letters {
         let free = |base: &str| named(&format!("{base}{extension}")).present() || siblings.iter().any(|(_, rest)| named(&format!("{base}{rest}")).present());
         let base = std::iter::once(base.clone()).chain((2..1000).map(|n| format!("{base} {n}"))).find(|b| !free(b)).ok_or("no free name")?;
         let target = named(&format!("{base}{extension}"));
-        move_file(&from, &target)?;
-        let markdown = (!letter.markdown.is_empty()).then(|| self.docs.path_of(&letter.markdown));
-        for (sibling, rest) in &siblings {
-            let to = named(&format!("{base}{rest}"));
-            move_file(sibling, &to)?;
-            if markdown.as_deref() == Some(sibling.as_path()) {
-                letter.markdown = self.docs.named(&to);
+        let mut moves = vec![(from, target.clone())];
+        moves.extend(siblings.into_iter().map(|(sibling, rest)| (sibling, named(&format!("{base}{rest}")))));
+        move_all(&moves)?;
+        if !letter.markdown.is_empty() {
+            let markdown = self.docs.path_of(&letter.markdown);
+            if let Some((_, to)) = moves.iter().skip(1).find(|(sibling, _)| *sibling == markdown) {
+                letter.markdown = self.docs.named(to);
             }
         }
+        letter.state = state;
         letter.file = self.docs.named(&target);
-        Ok(())
+        Ok(moves)
     }
 
     /// Its scan's place inside the letters' folder, by parts; None for one
@@ -968,13 +976,13 @@ impl Letters {
             let target = folder.join(letter.state.id()).join(rest);
             if path.present() && !target.present() {
                 let siblings = siblings_of(&path);
-                if target.parent().is_some_and(|p| crate::files::create_dir_all(p).is_err()) || move_file(&path, &target).is_err() {
+                if target.parent().is_some_and(|p| crate::files::create_dir_all(p).is_err()) || crate::filelock::move_whole(&path, &target).is_err() {
                     continue;
                 }
                 // Its siblings beside it, under the same names.
                 for (sibling, _) in siblings {
                     if let (Some(name), Some(dir)) = (sibling.file_name(), target.parent()) {
-                        let _ = move_file(&sibling, &dir.join(name));
+                        let _ = crate::filelock::move_whole(&sibling, &dir.join(name));
                     }
                 }
             } else if !target.present() {
@@ -1109,10 +1117,19 @@ fn siblings_of(file: &Path) -> Vec<(PathBuf, String)> {
     out
 }
 
-/// A scan moved to `to`: renamed, else copied whole then removed, so that
-/// no copy stays behind.
-fn move_file(from: &Path, to: &Path) -> Result<(), String> {
-    crate::files::rename(from, to).or_else(|_| crate::files::copy(from, to).and_then(|_| crate::files::remove_file(from))).map_err(|e| e.to_string())
+/// Files moved one after the other, each from where to where: all of them, or
+/// none. One that cannot move sends those before it back where they were, so
+/// that the letters' list, not saved then, still names them.
+fn move_all(moves: &[(PathBuf, PathBuf)]) -> Result<(), String> {
+    for (at, (from, to)) in moves.iter().enumerate() {
+        if let Err(e) = crate::filelock::move_whole(from, to) {
+            for (from, to) in moves[..at].iter().rev() {
+                let _ = crate::filelock::move_whole(to, from);
+            }
+            return Err(format!("{}: {e}", from.display()));
+        }
+    }
+    Ok(())
 }
 
 /// The project a letter belongs with: the one whose name's words it carries most.
@@ -1133,6 +1150,24 @@ pub fn project_of(text: &str, sender: &str, projects: &[crate::projects::Project
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A letter's files move all together: one that cannot go sends back
+    /// those before it, and no part of a copy stays.
+    #[test]
+    fn files_move_all_or_none() {
+        let dir = std::env::temp_dir().join(format!("sioul-letters-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sent")).unwrap();
+        std::fs::write(dir.join("a.pdf"), b"%PDF a").unwrap();
+        let moves = [(dir.join("a.pdf"), dir.join("sent/a.pdf")), (dir.join("a.md"), dir.join("sent/a.md"))];
+        assert!(move_all(&moves).is_err(), "its source is gone");
+        assert!(dir.join("a.pdf").is_file(), "the letter's file is back where its list names it");
+        assert_eq!(std::fs::read_dir(dir.join("sent")).unwrap().count(), 0);
+        std::fs::write(dir.join("a.md"), "source").unwrap();
+        move_all(&moves).unwrap();
+        assert!(dir.join("sent/a.pdf").is_file() && dir.join("sent/a.md").is_file() && !dir.join("a.pdf").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_addressee_is_the_address_block_s_name() {

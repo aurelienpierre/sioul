@@ -956,7 +956,6 @@ pub fn delete_event(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "deleted": true, "sent": false, "legs_kept_back": kept_back }) })
 }
 
-/// A checklist as data: each item's place, group, words, state, detail.
 /// Notes as an agent is given them: masked as a message is (`mask::message`):
 /// a code, a code or a password after its word, a sign-in link hidden.
 pub(super) fn masked_notes(s: &Session, notes: &str) -> String {
@@ -1056,7 +1055,7 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
             let holder = holder(s, &desk, &args.needed("of")?)?;
             let notes = holder.notes();
             let wanted = args.needed("item")?;
-            let item = checklist::find(&notes, &wanted).map_err(|_| format!("No item “{}” alone in the list of “{}”: its items now: {}.", one_line(&wanted), one_line(&holder.title()), checklist_lines(&notes).join("; ")))?;
+            let item = checklist::find(&notes, &wanted).map_err(|_| format!("No item “{}” alone in the list of “{}”: its items now: {}.", one_line(&wanted), one_line(&holder.title()), checklist_lines(&masked_notes(s, &notes)).join("; ")))?;
             let said = s.say(if to == "step" { "agent-item-step" } else { "agent-item-task" }, &[("title", one_line(&item.text))]);
             let planned = match (&holder, to.as_str()) {
                 (Holder::Task(task), "step") => composed::item_to_step(&all, &task.uid, item.line, sioul_core::capabilities::one_level(&s.config, &task.list_id), &now),
@@ -1176,7 +1175,7 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("item")?;
     // Named by its words or its place in the list as it is now: never a guess on a stale reading.
     let item = checklist::find(&notes, &wanted).map_err(|now| {
-        let listed = if now.is_empty() { "it has no list".to_string() } else { format!("its items now: {}", checklist_lines(&notes).join("; ")) };
+        let listed = if now.is_empty() { "it has no list".to_string() } else { format!("its items now: {}", checklist_lines(&masked_notes(s, &notes)).join("; ")) };
         format!("No item “{}” alone in the list of “{}”: {listed}. Name one by its words or its number.", one_line(&wanted), one_line(&holder.title()))
     })?;
     let ticked = checklist::ticked(&notes, item.line, mark).map_err(|_| "The list changed while it was read: read it again.".to_string())?;
@@ -1188,16 +1187,18 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
         Holder::Task(task) => sioul_core::changes::for_its_cards(sioul_core::changes::Kind::Calendars, &task.uid, || holder.write_notes(s, &ticked))?,
         Holder::Event(_) => holder.write_notes(s, &ticked)?,
     };
+    // The agent is given the list as it reads it, its codes and sign-in links hidden; the window says the item's own words.
+    let now = checklist::items(&masked_notes(s, &ticked));
+    let shown = now.iter().find(|i| i.number == item.number).map(|i| one_line(&i.text)).unwrap_or_default();
     match written {
         Some(change) => {
-            let line = s.say("agent-item-checked", &[("item", one_line(&item.text)), ("state", mark.id().to_string()), ("title", one_line(&title))]);
-            say_in_window(line.clone(), vec![change]);
-            lines.push(line);
+            let line = |words: String| s.say("agent-item-checked", &[("item", words), ("state", mark.id().to_string()), ("title", one_line(&title))]);
+            say_in_window(line(one_line(&item.text)), vec![change]);
+            lines.push(line(shown));
         }
         None => lines.push("Nothing changed: the item says so already.".into()),
     }
     // What changed alone, and what is left: the whole list back at each tick was the heaviest answer agents got.
-    let now = checklist::items(&ticked);
     let line = now.iter().find(|i| i.number == item.number).map(checklist_line).unwrap_or_default();
     let open = now.iter().filter(|i| i.mark == Mark::Open).count();
     lines.push(line.clone());
@@ -1268,6 +1269,7 @@ pub fn set_checklist(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         None => lines.push("Nothing changed: the list says so already.".into()),
     }
+    let written = masked_notes(s, &written);
     lines.extend(checklist_lines(&written));
     Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "checklist": checklist_json(&written), "sent": false }) })
 }

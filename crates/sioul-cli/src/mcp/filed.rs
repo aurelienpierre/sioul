@@ -426,7 +426,7 @@ pub fn get_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let letter = all.get(&id).ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
-    if !consent.allows_projects([letter.project.as_str()]) || consent.keeps_for_persons(&uri) {
+    if !consent.allows_letter(&letter.id, &letter.project) {
         return Err(access::kept("This letter"));
     }
     let record = letter_record(&all, letter, &consent);

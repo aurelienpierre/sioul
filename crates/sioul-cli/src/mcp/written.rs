@@ -71,7 +71,7 @@ pub(super) fn freeze(s: &Session, all: &mut Letters, id: &str, sent: Option<jiff
 }
 
 /// A recipient from an address Sioul knows (a card, a person), checked as `link` checks it.
-fn recipient_from(uri: &str, loaded: &Loaded, world: &links::World, consent: &sioul_core::consent::Consent) -> Result<Recipient, String> {
+fn recipient_from(s: &Session, uri: &str, loaded: &Loaded, world: &links::World, consent: &sioul_core::consent::Consent) -> Result<Recipient, String> {
     let uri = write::known(world, consent, uri)?;
     match links::kind_of(&uri) {
         Kind::Contact => {
@@ -81,13 +81,19 @@ fn recipient_from(uri: &str, loaded: &Loaded, world: &links::World, consent: &si
             let address = card.addresses.first().map(|a| a.value.clone()).unwrap_or_default();
             Ok(Recipient { contact: uri, name, address, ..Recipient::default() })
         }
-        Kind::Person => Ok(Recipient { person: uri.clone(), name: world.describe(&uri).title, ..Recipient::default() }),
+        Kind::Person => {
+            // Their address, as a card's: the first of their places, its country named when it is not the letters' own.
+            let person = profile(s).profile(&links::id_of(&uri));
+            let country = letter::format::get(s.config.letters.format.as_deref().unwrap_or("fr")).unwrap_or_default().country;
+            let address = person.as_ref().and_then(|p| p.places_in_order().first().map(|place| place.text(&country, s.tr.language()))).unwrap_or_default();
+            Ok(Recipient { person: uri.clone(), name: world.describe(&uri).title, address, ..Recipient::default() })
+        }
         _ => Err(format!("<{uri}> is neither a card nor a person: give a contact (sioul:contact/…), a person (sioul:person/…), or a name and an address.")),
     }
 }
 
 /// The recipients given: addresses of cards or persons, or objects with name, attention and address.
-fn recipients(args: &Args, loaded: &Loaded, world: &links::World, consent: &sioul_core::consent::Consent) -> Result<Option<Vec<Recipient>>, String> {
+fn recipients(s: &Session, args: &Args, loaded: &Loaded, world: &links::World, consent: &sioul_core::consent::Consent) -> Result<Option<Vec<Recipient>>, String> {
     let Some(given) = args.raw("to") else { return Ok(None) };
     let items: Vec<Value> = match given {
         Value::Array(items) => items.clone(),
@@ -97,7 +103,7 @@ fn recipients(args: &Args, loaded: &Loaded, world: &links::World, consent: &siou
     let mut out = Vec::new();
     for item in items {
         match item {
-            Value::String(text) if text.trim().starts_with("sioul:") => out.push(recipient_from(text.trim(), loaded, world, consent)?),
+            Value::String(text) if text.trim().starts_with("sioul:") => out.push(recipient_from(s, text.trim(), loaded, world, consent)?),
             Value::String(text) => {
                 let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
                 let name = lines.next().unwrap_or("").to_string();
@@ -109,7 +115,7 @@ fn recipients(args: &Args, loaded: &Loaded, world: &links::World, consent: &siou
                 for key in ["contact", "person"] {
                     let uri = text(key);
                     if !uri.is_empty() {
-                        let found = recipient_from(&uri, loaded, world, consent)?;
+                        let found = recipient_from(s, &uri, loaded, world, consent)?;
                         if r.name.is_empty() {
                             r.name = found.name;
                         }
@@ -294,7 +300,7 @@ fn source_of(places: &sioul_core::storage::Places, consent: &sioul_core::consent
         let uri = links::letter_uri(&id);
         let all = Letters::load_at(places)?;
         let letter = all.get(&id).ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
-        if !consent.allows_projects([letter.project.as_str()]) || consent.keeps_for_persons(&uri) {
+        if !consent.allows_letter(&letter.id, &letter.project) {
             return Err(access::kept("That letter"));
         }
         return Ok((all.docs.path_of(&letter.file), uri));
@@ -439,7 +445,7 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         let uri = links::letter_uri(&id);
         let all = Letters::load_at(&places)?;
         let first = all.get(&id).cloned().ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
-        if !consent.allows_projects([first.project.as_str()]) || consent.keeps_for_persons(&uri) {
+        if !consent.allows_letter(&first.id, &first.project) {
             return Err(access::kept("That letter"));
         }
         h.to = vec![Recipient { name: first.reading.sender.clone(), ..Recipient::default() }];
@@ -450,7 +456,7 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         ties.push(uri);
     }
-    if let Some(to) = recipients(args, &loaded, &world, &consent)? {
+    if let Some(to) = recipients(s, args, &loaded, &world, &consent)? {
         h.to = to;
     }
     header_fields(args, &mut h)?;
@@ -514,7 +520,7 @@ fn reachable(s: &Session, id: &str, uri: &str) -> Result<(sioul_core::storage::P
     let consent = access::of(s, &loaded);
     let all = Letters::load_at(&places)?;
     let letter = all.get(id).cloned().ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
-    if !consent.allows_projects([letter.project.as_str()]) || consent.keeps_for_persons(uri) {
+    if !consent.allows_letter(&letter.id, &letter.project) {
         return Err(access::kept("This letter"));
     }
     Ok((places, letter))
@@ -534,7 +540,7 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let all = Letters::load_at(&places)?;
     let (mut h, mut body) = written::read(&all, &letter)?;
-    if let Some(to) = recipients(args, &loaded, &world, &consent)? {
+    if let Some(to) = recipients(s, args, &loaded, &world, &consent)? {
         h.to = to;
     }
     header_fields(args, &mut h)?;
@@ -604,7 +610,7 @@ pub fn check_address(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let mut r = Recipient::default();
     if let Some(uri) = args.text("contact")?.or(args.text("person")?) {
-        r = recipient_from(&uri, &loaded, &world, &consent)?;
+        r = recipient_from(s, &uri, &loaded, &world, &consent)?;
     }
     if let Some(text) = args.text("address")? {
         let text = super::tools::text_lines(&text);

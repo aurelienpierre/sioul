@@ -595,6 +595,21 @@ impl Consent {
 
     /// Whether a thing reaches an agent, by its address.
     pub fn allows(&self, uri: &str) -> bool {
+        self.open_but_projects(uri) && self.allows_projects(self.projects_of(uri).iter().map(String::as_str))
+    }
+
+    /// Whether a paper letter reaches an agent: as `allows` says, its own
+    /// project (its list's, `project`) among those it is tied to.
+    pub fn allows_letter(&self, id: &str, project: &str) -> bool {
+        let uri = links::letter_uri(id);
+        let mut projects = self.projects_of(&uri);
+        projects.insert(project.trim().to_string());
+        self.open_but_projects(&uri) && self.allows_projects(projects.iter().map(String::as_str))
+    }
+
+    /// What `allows` asks beside the projects: its type, its feature, its
+    /// account, whose it is, its health.
+    fn open_but_projects(&self, uri: &str) -> bool {
         if links::kind_of(uri.trim()) == Kind::Mail && self.kept_by_account(Some(uri), None) {
             return false;
         }
@@ -618,10 +633,7 @@ impl Consent {
         if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) || self.legs.contains(uri.trim()) {
             return false;
         }
-        if self.is_health(uri) {
-            return false;
-        }
-        self.allows_projects(self.projects_of(uri).iter().map(String::as_str))
+        !self.is_health(uri)
     }
 
     /// The projects whose files name this note: the file itself, or a folder
