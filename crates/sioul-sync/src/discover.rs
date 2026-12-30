@@ -24,7 +24,8 @@
 //! 5. a guess, `imap.<domain>` then `mail.<domain>` on port 993, checked:
 //!    an alias of a host's server, whose certificate names the host's
 //!    server, is no guess;
-//! 6. the domain's own SRV record `_imaps._tcp` (RFC 6186), checked, after
+//! 6. the domain's own SRV record `_imaps._tcp`, else `_imap._tcp` with
+//!    STARTTLS (RFC 6186), checked, after
 //!    the guess, so that a forged record never wins over an
 //!    `imap.<domain>` that shows its own certificate.
 //!
@@ -476,13 +477,19 @@ fn same_keeper(host: &str, kept: Option<&str>, domain: &str) -> bool {
 }
 
 /// The receiving server the domain's own records name (RFC 6186:
-/// `_imaps._tcp`, TLS from the first byte), when it shows a certificate
-/// valid for its name: said as read in records nothing signs, to check.
+/// `_imaps._tcp`, TLS from the first byte; else `_imap._tcp`, with STARTTLS,
+/// unless it names port 993, where TLS starts at the first byte), when it
+/// shows a certificate valid for its name: said as read in records nothing signs, to check.
 /// Its sending server is found at the first message sent. The login is the
 /// address.
 fn from_records(search: &Search, domain: &str, address: &str) -> Option<Found> {
-    let imap = preferred(search.srv(&format!("_imaps._tcp.{domain}.")))?;
-    search.certified(&imap.target, imap.port, Probe::Tls).then(|| Found { host: imap.target, port: imap.port, security: Security::Tls, username: address.to_string(), by: FoundBy::Records, smtp: None })
+    let found = |service: Service, security: Security| Found { host: service.target, port: service.port, security, username: address.to_string(), by: FoundBy::Records, smtp: None };
+    if let Some(service) = preferred(search.srv(&format!("_imaps._tcp.{domain}."))).filter(|s| search.certified(&s.target, s.port, Probe::Tls)) {
+        return Some(found(service, Security::Tls));
+    }
+    let service = preferred(search.srv(&format!("_imap._tcp.{domain}.")))?;
+    let security = if service.port == 993 { Security::Tls } else { Security::Starttls };
+    search.certified(&service.target, service.port, Probe::receiving(security)).then(|| found(service, security))
 }
 
 /// The sending server the domain's own records name, checked:
@@ -1275,6 +1282,7 @@ mod tests {
                 "TLS imap.example.org:993".to_string(),
                 "TLS mail.example.org:993".to_string(),
                 "SRV _imaps._tcp.example.org.".to_string(),
+                "SRV _imap._tcp.example.org.".to_string(),
             ]
         );
         // Each step that finds ends the search there; what HTTPS gave is offered as it is.
@@ -1407,6 +1415,14 @@ mod tests {
         // A record whose server shows no certificate for its name is not offered; "." says no service.
         let unchecked = Outside { srv: vec![("_imaps._tcp.example.org.", vec![(0, 0, 993, "alias.host.example.")])], ..Outside::default() };
         assert_eq!(unchecked.discover("jane@example.org"), Err(SyncError::NotFound("example.org".into())));
+        // `_imap._tcp`, with STARTTLS, once `_imaps._tcp` gave nothing; on 993, TLS from the first byte; its certificate checked too.
+        let plain = |port, certified: Vec<(&'static str, u16)>| Outside { srv: vec![("_imap._tcp.example.org.", vec![(0, 0, port, "imap.host.example.")])], certified, ..Outside::default() };
+        let found = plain(143, vec![("imap.host.example", 143)]).discover("jane@example.org").unwrap();
+        assert_eq!((found.host.as_str(), found.port, found.security, found.by), ("imap.host.example", 143, Security::Starttls, FoundBy::Records));
+        assert_eq!(plain(993, vec![("imap.host.example", 993)]).discover("jane@example.org").unwrap().security, Security::Tls);
+        assert_eq!(plain(143, Vec::new()).discover("jane@example.org"), Err(SyncError::NotFound("example.org".into())));
+        let both = Outside { srv: vec![("_imaps._tcp.example.org.", vec![(0, 0, 993, "imaps.host.example.")]), ("_imap._tcp.example.org.", vec![(0, 0, 143, "imap.host.example.")])], certified: vec![("imaps.host.example", 993), ("imap.host.example", 143)], ..Outside::default() };
+        assert_eq!(both.discover("jane@example.org").unwrap().host, "imaps.host.example");
         assert_eq!(preferred(vec![Service { priority: 0, weight: 0, port: 993, target: "bad name.example".into() }, Service { priority: 0, weight: 0, port: 0, target: "host.example".into() }, Service { priority: 0, weight: 0, port: 993, target: ".".into() }]), None);
     }
 
