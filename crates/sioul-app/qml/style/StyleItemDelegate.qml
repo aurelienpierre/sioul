@@ -22,7 +22,9 @@
 // buttons skipped (the recheck of 11 December 2026: on the Porch, Down
 // stopped on a row's first button and went nowhere; on the Agenda the list
 // took the key and lost the focus). At either end the focus stays where it
-// is, so that the page never takes the key and loses it. Space activates the
+// is, so that the page never takes the key and loses it. Ctrl+Up and
+// Ctrl+Down go to the first row of the group before and after (`startsGroup`),
+// from inside a group to its own first row before. Space activates the
 // row (`clicked`), as every button. Enter and the menu key stay the page's
 // (`Keys.onReturnPressed` on its rows).
 
@@ -35,6 +37,9 @@ T.ItemDelegate {
 
     // Sioul's row: what Up and Down move among (`rowsIn`).
     readonly property bool keyedRow: true
+    // The first row of its group (a Porch section's title, the first task of a project, of a
+    // day): where Ctrl+Up and Ctrl+Down stop. The row's own file may declare it too.
+    property bool startsGroup: false
     // The ListView the row is a row of: its delegate's own root only; null in a
     // Repeater, a column, or a row laid inside a delegate (the Agenda's days).
     readonly property var listedIn: control.ListView.view && control.parent === control.ListView.view.contentItem ? control.ListView.view : null
@@ -64,29 +69,36 @@ T.ItemDelegate {
         if (at >= 0)
             view.currentIndex = at
     }
-    // The keys that move between rows, with no modifier (the keypad's arrows included).
-    Keys.onUpPressed: event => control.moveTo(event, "previous")
-    Keys.onDownPressed: event => control.moveTo(event, "next")
+    // The keys that move between rows, with no modifier (the keypad's arrows included), or with
+    // Ctrl, between groups.
+    Keys.onUpPressed: event => control.moveTo(event, control.byGroup(event) ? "groupBefore" : "previous")
+    Keys.onDownPressed: event => control.moveTo(event, control.byGroup(event) ? "groupAfter" : "next")
     Keys.onPressed: event => {
         const to = ({ [Qt.Key_Home]: "first", [Qt.Key_End]: "last", [Qt.Key_PageUp]: "pageUp", [Qt.Key_PageDown]: "pageDown" })[event.key]
         if (to !== undefined)
             control.moveTo(event, to)
     }
 
+    function byGroup(event): bool {
+        return (event.modifiers & ~Qt.KeypadModifier) === Qt.ControlModifier
+    }
+
     // The focus to the row `to` names ("previous", "next", "first", "last",
-    // "pageUp", "pageDown"); none there, it stays. A key with a modifier, a key
+    // "pageUp", "pageDown", "groupBefore", "groupAfter"); none there, it stays. A key with a modifier, a key
     // a field or a button inside the row left (a reply's box under a Porch row),
     // and a list laid sideways are not the row's.
     function moveTo(event, to) {
         const sideways = control.listedIn !== null && control.listedIn.orientation !== ListView.Vertical
-        if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier || control.Window.activeFocusItem !== control || sideways) {
+        const grouped = to === "groupBefore" || to === "groupAfter"
+        // Groups are of rows in a column: a ListView's own rows have none.
+        if ((grouped && control.listedIn !== null) || (!grouped && (event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier) || control.Window.activeFocusItem !== control || sideways) {
             event.accepted = false
             return
         }
         event.accepted = true
         const next = control.listedIn ? control.inList(control.listedIn, to) : control.inColumn(to)
         if (next !== null && next !== control)
-            next.forceActiveFocus(to === "previous" || to === "first" || to === "pageUp" ? Qt.BacktabFocusReason : Qt.TabFocusReason)
+            next.forceActiveFocus(to === "previous" || to === "first" || to === "pageUp" || to === "groupBefore" ? Qt.BacktabFocusReason : Qt.TabFocusReason)
     }
 
     // A row one can go to: shown, enabled, taking the focus.
@@ -156,6 +168,13 @@ T.ItemDelegate {
         const above = beside.filter(r => r.at.y < here.y - 0.5).sort((a, b) => b.at.y - a.at.y)
         const page = Math.max(control.height, (scope !== null ? scope.height : root.height) - control.height)
         let target = null
+        // The group's first row may not be made yet (a long day of a list of days): a screen on then.
+        if (to === "groupAfter" || to === "groupBefore") {
+            const rows = to === "groupAfter" ? below : above
+            target = rows.find(r => r.row.startsGroup === true)
+            if (target === undefined && (control.startsGroup || beside.some(r => r.row.startsGroup === true)))
+                to = to === "groupAfter" ? "pageDown" : "pageUp"
+        }
         if (to === "next")
             target = below[0]
         else if (to === "previous")

@@ -445,6 +445,16 @@ CardFrame {
         enabled: reader.visible && reader.reading !== null
         onActivated: reader.act("trash")
     }
+    // Carried elsewhere: a message has no place beside its own, so the key asks where.
+    Shortcut {
+        sequences: ["Alt+Right", "Alt+Left"]
+        enabled: reader.visible && reader.reading !== null && !reader.movesWords(reader.Window.activeFocusItem)
+        onActivated: moveDialog.now().open()
+    }
+    // A field being written in keeps Alt with the arrows (a word on a Mac).
+    function movesWords(item): bool {
+        return !!item && item.cursorPosition !== undefined && item.readOnly === false
+    }
 
     // The cards' one frame (CardFrame.qml, card-unity step 9): its bar, with the type's mark, the
     // actions, which wrap, and ✕ last; the line under it; the subject the frame's title; the text the
@@ -2118,6 +2128,7 @@ CardFrame {
 
                 sioul: reader.sioul
                 theme: reader.theme
+                window: reader.window
                 onAboutToShow: {
                     const place = JSON.parse(reader.sioul.place(reader.key) || "{}")
                     moveDialogForm.fromAccount = place.account || ""

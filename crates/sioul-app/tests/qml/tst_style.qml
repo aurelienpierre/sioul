@@ -369,6 +369,32 @@ Item {
         }
     }
 
+    // Rows in three groups: 0 to 2, 3 to 5, 6 and 7.
+    Flickable {
+        id: groupedColumn
+
+        x: 1100
+        width: 200
+        height: 400
+        contentHeight: 320
+
+        Column {
+            Repeater {
+                model: 8
+
+                StyleItemDelegate {
+                    required property int index
+
+                    objectName: "grouped" + index
+                    startsGroup: index % 3 === 0
+                    width: 200
+                    height: 40
+                    text: "Row " + index
+                }
+            }
+        }
+    }
+
     // A Porch's column in a scrolled page: a section's header and its "?", then
     // rows each holding two buttons of their own; one row hidden, one disabled.
     // Every row and the header 40 points high, so that a page of the view (200
@@ -793,6 +819,26 @@ Item {
             compare(focusedAfter(Qt.Key_Up), "porchHeader", "the section's header above its first row")
             compare(focusedAfter(Qt.Key_Up), "porchHeader", "the first keeps the focus")
             compare(focusedAfter(Qt.Key_Down), "porchRow0", "past the header's ?")
+        }
+
+        // Ctrl+Down and Ctrl+Up: the first row of the group after and before.
+        function test_ctrl_goes_from_group_to_group() {
+            const first = i => findChild(groupedColumn, "grouped" + i)
+            focusOn(first(1))
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            verify(first(3).activeFocus, "the next group")
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            verify(first(6).activeFocus)
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            verify(first(7).activeFocus, "no group after: a screen on, to the last")
+            keyClick(Qt.Key_Up, Qt.ControlModifier)
+            verify(first(6).activeFocus, "from inside a group, its own first row")
+            keyClick(Qt.Key_Up, Qt.ControlModifier)
+            verify(first(3).activeFocus)
+            // Rows of no group leave the key alone.
+            focusOn(findChild(rowColumn, "columnRow0"))
+            keyClick(Qt.Key_Down, Qt.ControlModifier)
+            verify(findChild(rowColumn, "columnRow0").activeFocus)
         }
 
         // A key a button inside a row leaves is not the row's: the focus stays on it.

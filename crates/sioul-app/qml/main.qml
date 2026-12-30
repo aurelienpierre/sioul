@@ -358,6 +358,9 @@ SioulWindow {
     property int chainFrom: 0
     // The thing last shown with its card's buttons (ThingActions.qml), whose ties Ctrl+G opens.
     property var thingShown: null
+    // The folder messages were last moved to, by hand, while Sioul runs ({account, folder}); null
+    // before: where « Déplacer vers… » opens (MoveDialog.qml).
+    property var movedTo: null
 
     // The chain of ties from a thing, by its address (docs/tasks.md, "The chain of ties").
     function openChain(uri) {

@@ -361,7 +361,7 @@ Item {
 
     // A row of the list picked or let go; with `range`, every row from the last one picked.
     function pick(uid, range) {
-        const rows = page.shown ? page.shown.list.groups.reduce((all, g) => all.concat(g.rows), []) : []
+        const rows = page.listRows()
         const at = rows.findIndex(r => r.uid === uid)
         if (at < 0)
             return
@@ -378,6 +378,140 @@ Item {
         }
         page.pickAnchor = uid
         page.picked = now
+    }
+
+    // Shift+Up or Shift+Down on a row: every row from the one the picking began at to the next.
+    function pickNext(uid, by) {
+        const rows = page.listRows()
+        const at = rows.findIndex(r => r.uid === uid)
+        const to = rows[at + by]
+        if (at < 0 || !to)
+            return
+        let from = rows.findIndex(r => r.uid === page.pickFrom)
+        if (from < 0 || page.picked[uid] === undefined)
+            from = at
+        page.pickFrom = rows[from].uid
+        const now = {}
+        for (let i = Math.min(from, at + by); i <= Math.max(from, at + by); i++)
+            now[rows[i].uid] = { thing: "task", key: rows[i].key, uid: rows[i].uid, title: rows[i].title }
+        page.pickAnchor = to.uid
+        page.picked = now
+        page.focusTask(to.uid)
+    }
+
+    // The full list's rows, its groups one after the other.
+    function listRows() {
+        return page.shown ? page.shown.list.groups.reduce((all, g) => all.concat(g.rows), []) : []
+    }
+
+    // Alt with an arrow on a row of the full list: a step before or after the one beside it,
+    // in its task; Right, a step of the task above; Left, a task of its own again. The order
+    // of the tasks themselves is the sort's: Up and Down leave it.
+    function carryInList(uid, way) {
+        const group = (page.shown ? page.shown.list.groups : []).find(g => g.rows.some(r => r.uid === uid))
+        if (!group)
+            return
+        const rows = group.rows
+        const at = rows.findIndex(r => r.uid === uid)
+        const row = rows[at]
+        if (row.read_only)
+            return
+        // The nearest row of its level that way, under the same task; null for none.
+        const beside = by => {
+            for (let i = at + by; i >= 0 && i < rows.length && rows[i].depth >= row.depth; i += by)
+                if (rows[i].depth === row.depth)
+                    return rows[i]
+            return null
+        }
+        if (way === "left" || way === "right") {
+            const above = way === "right" ? beside(-1) : null
+            if (way === "right" ? above === null : row.depth === 0)
+                return
+            const read = JSON.parse(page.sioul.makeStepOf(uid, above ? above.uid : "", false) || "{}")
+            if (read.error || read.losses) {
+                // Refused, or something would be lost in another list: said; its card asks and goes on.
+                page.sioul.status = read.error || read.said
+                if (read.losses)
+                    page.open(uid)
+                return
+            }
+            page.carriedTask(uid)
+            return
+        }
+        const other = row.depth > 0 ? beside(way === "up" ? -1 : 1) : null
+        if (other === null)
+            return
+        let before = other.uid
+        if (way === "down") {
+            const next = rows.slice(rows.indexOf(other) + 1).find(r => r.depth <= row.depth)
+            before = next && next.depth === row.depth ? next.uid : ""
+        }
+        const problem = page.sioul.moveStep(uid, before)
+        if (problem !== "")
+            page.sioul.status = problem
+        else
+            page.carriedTask(uid)
+    }
+
+    // Alt+Left or Alt+Right on the board: the card to the next column that way that a hand
+    // can fill (what waits is told by what it waits for).
+    function carryOnBoard(uid, way) {
+        const by = way === "left" ? -1 : way === "right" ? 1 : 0
+        const columns = page.shown ? page.shown.board.columns : []
+        const from = columns.findIndex(c => c.cards.some(t => t.uid === uid))
+        if (by === 0 || from < 0)
+            return
+        const task = columns[from].cards.find(t => t.uid === uid)
+        if (task.read_only || task.folded)
+            return
+        for (let i = from + by; i >= 0 && i < columns.length; i += by) {
+            const status = page.columnStatus[columns[i].id]
+            if (status && status !== task.status) {
+                page.sioul.setTaskStatus(uid, status)
+                page.carriedTask(uid)
+                return
+            }
+        }
+    }
+    // What a card dropped on a column becomes; the waiting one takes none.
+    readonly property var columnStatus: ({ "ready": "needs-action", "doing": "in-process", "done": "completed" })
+
+    // The task carried by a key keeps the keyboard once the list shows it at its new place.
+    property string carried: ""
+    property double carriedAt: 0
+    // Where Shift with an arrow began to pick.
+    property string pickFrom: ""
+
+    function carriedTask(uid) {
+        page.carried = uid
+        page.carriedAt = Date.now()
+    }
+    function rowsRead() {
+        if (page.carried === "")
+            return
+        // Not found a few seconds later: the keyboard has gone on, and is not taken back.
+        if (Date.now() - page.carriedAt > 5000 || page.focusTask(page.carried))
+            page.carried = ""
+    }
+
+    // The keyboard to a task's row, in the full list or on the board; false when it is not made.
+    function focusTask(uid) {
+        const seek = item => {
+            for (const kid of item.children) {
+                if (!kid.visible)
+                    continue
+                if (kid.task !== undefined && kid.task.uid === uid)
+                    return kid
+                const found = seek(kid)
+                if (found)
+                    return found
+            }
+            return null
+        }
+        const row = seek(page)
+        if (row)
+            row.forceActiveFocus(Qt.ShortcutFocusReason)
+        return row !== null
     }
 
     function tick(task) {
@@ -1569,6 +1703,7 @@ Item {
                                 clip: true
                                 spacing: 14
                                 model: groupsPlace.rows
+                                onModelChanged: Qt.callLater(page.rowsRead)
                                 ScrollBar.vertical: ScrollBar {}
 
                                 delegate: ColumnLayout {
@@ -1599,6 +1734,7 @@ Item {
 
                                         delegate: TaskRow {
                                             required property var modelData
+                                            required property int index
                                             readonly property string placeKey: modelData.uid
 
                                             Layout.fillWidth: true
@@ -1606,6 +1742,7 @@ Item {
                                             theme: page.theme
                                             sioul: page.sioul
                                             actsOff: page.taskActs
+                                            startsGroup: index === 0
                                             depth: modelData.depth
                                             folds: true
                                             selected: page.opened === modelData.uid
@@ -1614,6 +1751,9 @@ Item {
                                             // Choosing: a click or a tap picks it, never opens it.
                                             selecting: page.choosing
                                             onPick: (uid, range) => page.pick(uid, range)
+                                            onPickNext: (uid, by) => page.pickNext(uid, by)
+                                            carries: true
+                                            onCarry: (uid, way) => page.carryInList(uid, way)
                                             onOpen: uid => page.open(uid)
                                             onMenu: task => taskMenu.now().show(task)
                                             onTick: page.tick(modelData)
@@ -1641,7 +1781,7 @@ Item {
                                     const local = column.mapFromItem(null, point.x, point.y)
                                     if (local.x < 0 || local.y < 0 || local.x > column.width || local.y > column.height)
                                         continue
-                                    const status = ({ "ready": "needs-action", "doing": "in-process", "done": "completed" })[page.shown.board.columns[i].id]
+                                    const status = page.columnStatus[page.shown.board.columns[i].id]
                                     if (status && status !== task.status)
                                         page.sioul.setTaskStatus(task.uid, status)
                                 }
@@ -1745,6 +1885,7 @@ Item {
                                                     spacing: 4
                                                     // On a phone, with the board's own (its place is the board's).
                                                     model: page.narrow ? column.cardsNow : cardsPlace.rows
+                                                    onModelChanged: Qt.callLater(page.rowsRead)
                                                     interactive: !page.narrow && page.dragging === null
 
                                                     delegate: Item {
@@ -1771,6 +1912,8 @@ Item {
                                                             onOpen: uid => page.open(uid)
                                                             onMenu: task => taskMenu.now().show(task)
                                                             onTick: page.tick(holder.modelData)
+                                                            carries: true
+                                                            onCarry: (uid, way) => page.carryOnBoard(uid, way)
                                                             onFold: (uid, open) => page.sioul.foldTask(uid, open)
                                                         }
                                                         // With a mouse only: on a touch screen a drag scrolls the board.

@@ -758,9 +758,17 @@ Item {
         return !!item && !item.server && (!!item.spam || !!item.flag || (item.role || page.listRole) === "junk")
     }
 
+    // Delete, Alt+Left and Alt+Right: a row's own, kept from the message's shortcuts beside it.
+    function rowsKey(event): bool {
+        const held = event.modifiers & ~Qt.KeypadModifier
+        return (event.key === Qt.Key_Delete && held === Qt.NoModifier) || ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && held === Qt.AltModifier)
+    }
+    // The row a key moves: the keyboard goes to the one that takes its place; -1 for a move asked otherwise.
+    property int moveAt: -1
     // A row's own keys. Delete puts it in the trash (all the selection, when it is in it), with
     // Undo, never the message open beside another row; from the trash, where that would be for
-    // good, its menu alone does. Shift+Up and Shift+Down select from row to row.
+    // good, its menu alone does. Alt+Left or Alt+Right asks where to move it (or the selection
+    // it is in), on the folder last moved to. Shift+Up and Shift+Down select from row to row.
     function rowKey(event, view, index, item) {
         const plain = (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
         if (event.key === Qt.Key_Delete && plain) {
@@ -777,6 +785,13 @@ Item {
                 if (open)
                     page.back()
             }
+        } else if (page.rowsKey(event)) {
+            event.accepted = true
+            const row = page.rowOf(item)
+            if (event.isAutoRepeat || !row || row.server)
+                return
+            page.askMove(page.selected[item.key] === true ? page.selectedKeys : [item.key])
+            page.moveAt = index
         } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & ~Qt.KeypadModifier) === Qt.ShiftModifier && view) {
             event.accepted = true
             const items = page.listItems
@@ -895,6 +910,7 @@ Item {
         const one = items.length > 0 && items.every(item => (item.account || page.account) === (items[0].account || page.account) && (item.folder || page.folder) === (items[0].folder || page.folder))
         page.moveFromAccount = one ? (items[0].account || page.account) : ""
         page.moveFromFolder = one ? (items[0].folder || page.folder) : ""
+        page.moveAt = -1
         moveDialog.now().open()
     }
 
@@ -2242,7 +2258,11 @@ Item {
                 theme: page.theme
                 fromAccount: page.moveFromAccount
                 fromFolder: page.moveFromFolder
-                onChosen: (account, folder) => page.dropOn(account, folder)
+                window: page.window
+                onChosen: (account, folder) => {
+                    page.focusAt = page.moveAt
+                    page.dropOn(account, folder)
+                }
             }
         }
     }
@@ -2886,9 +2906,9 @@ Item {
                 else
                     page.rowKey(event, boxRow.ListView.view, boxRow.index, boxRow.item)
             }
-            // Its Delete, not the message's open beside it.
+            // Its Delete and its Alt+arrows, not the message's open beside it.
             Keys.onShortcutOverride: event => {
-                if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier)
+                if (page.rowsKey(event))
                     event.accepted = true
             }
 
@@ -3308,9 +3328,9 @@ Item {
                 else
                     page.rowKey(event, phoneRow.ListView.view, phoneRow.index, phoneRow.item)
             }
-            // Its Delete, not the message's open beside it.
+            // Its Delete and its Alt+arrows, not the message's open beside it.
             Keys.onShortcutOverride: event => {
-                if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier)
+                if (page.rowsKey(event))
                     event.accepted = true
             }
             onPressAndHold: {

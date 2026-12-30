@@ -190,8 +190,8 @@ msgstr "**La carte Maintenant** est une seule liste de lignes : un appui dit c
 
 #. item
 #: docs/guide/status.md:47
-msgid "**The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, and rows can be selected with Shift and the arrows ([First steps](first-steps.md))."
-msgstr "**Le clavier** va plus loin : Échap revient d’un pas depuis l’endroit où vous êtes, la touche Menu ouvre le menu d’une ligne, Tab sort de tous les textes, et les lignes se sélectionnent avec Maj et les flèches ([Premiers pas](first-steps.md))."
+msgid "**The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, rows can be selected with Shift and the arrows, and Alt with an arrow moves a task, a step or a message; keys go to Settings, to the next place, tab or part of the window, and to the page's search ([First steps](first-steps.md))."
+msgstr "**Le clavier** va plus loin : Échap revient d’un pas depuis l’endroit où vous êtes, la touche Menu ouvre le menu d’une ligne, Tab sort de tous les textes, les lignes se sélectionnent avec Maj et les flèches, et Alt avec une flèche déplace une tâche, une étape ou un message ; des touches mènent aux Paramètres, au lieu, à l’onglet ou à la partie de la fenêtre qui suit, et à la recherche de la page ([Premiers pas](first-steps.md))."
 
 #. item
 #: docs/guide/status.md:48
@@ -240,60 +240,13 @@ msgid "Linux (AppImage, Flatpak)"
 msgstr "Linux (AppImage, Flatpak)"
 
 #. cell
-#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:56
-#: docs/guide/status.md:57 docs/guide/status.md:66 docs/guide/status.md:67
-#: docs/guide/status.md:68 docs/guide/status.md:69 docs/guide/status.md:70
-#: docs/guide/status.md:72 docs/guide/status.md:73 docs/guide/status.md:74
-#: docs/guide/status.md:75 docs/guide/status.md:76 docs/guide/status.md:77
-#: docs/guide/status.md:79 docs/guide/status.md:85 docs/guide/status.md:86
-#: docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:89
-#: docs/guide/status.md:90 docs/guide/status.md:91 docs/guide/status.md:92
-#: docs/guide/status.md:93 docs/guide/status.md:94 docs/guide/status.md:95
-#: docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98
-#: docs/guide/status.md:104 docs/guide/status.md:105 docs/guide/status.md:106
-#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:109
-#: docs/guide/status.md:110 docs/guide/status.md:111 docs/guide/status.md:112
-#: docs/guide/status.md:113 docs/guide/status.md:114 docs/guide/status.md:115
-#: docs/guide/status.md:116 docs/guide/status.md:117 docs/guide/status.md:118
-#: docs/guide/status.md:119 docs/guide/status.md:125 docs/guide/status.md:126
-#: docs/guide/status.md:127 docs/guide/status.md:128 docs/guide/status.md:129
-#: docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132
-#: docs/guide/status.md:133 docs/guide/status.md:139 docs/guide/status.md:140
-#: docs/guide/status.md:141 docs/guide/status.md:142 docs/guide/status.md:148
-#: docs/guide/status.md:149 docs/guide/status.md:150 docs/guide/status.md:151
-#: docs/guide/status.md:153 docs/guide/status.md:154 docs/guide/status.md:155
-#: docs/guide/status.md:156 docs/guide/status.md:157 docs/guide/status.md:165
-#: docs/guide/status.md:166 docs/guide/status.md:167 docs/guide/status.md:168
-#: docs/guide/status.md:169 docs/guide/status.md:170 docs/guide/status.md:171
+#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:56 docs/guide/status.md:57 docs/guide/status.md:66 docs/guide/status.md:67 docs/guide/status.md:68 docs/guide/status.md:69 docs/guide/status.md:70 docs/guide/status.md:72 docs/guide/status.md:73 docs/guide/status.md:74 docs/guide/status.md:75 docs/guide/status.md:76 docs/guide/status.md:77 docs/guide/status.md:79 docs/guide/status.md:85 docs/guide/status.md:86 docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:89 docs/guide/status.md:90 docs/guide/status.md:91 docs/guide/status.md:92 docs/guide/status.md:93 docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:104 docs/guide/status.md:105 docs/guide/status.md:106 docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:109 docs/guide/status.md:110 docs/guide/status.md:111 docs/guide/status.md:112 docs/guide/status.md:113 docs/guide/status.md:114 docs/guide/status.md:115 docs/guide/status.md:116 docs/guide/status.md:117 docs/guide/status.md:118 docs/guide/status.md:119 docs/guide/status.md:125 docs/guide/status.md:126 docs/guide/status.md:127 docs/guide/status.md:128 docs/guide/status.md:129 docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:139 docs/guide/status.md:140 docs/guide/status.md:141 docs/guide/status.md:142 docs/guide/status.md:148 docs/guide/status.md:149 docs/guide/status.md:150 docs/guide/status.md:151 docs/guide/status.md:153 docs/guide/status.md:154 docs/guide/status.md:155 docs/guide/status.md:156 docs/guide/status.md:157 docs/guide/status.md:165 docs/guide/status.md:166 docs/guide/status.md:167 docs/guide/status.md:168 docs/guide/status.md:169 docs/guide/status.md:170 docs/guide/status.md:171
 msgctxt "column: In main"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:56
-#: docs/guide/status.md:57 docs/guide/status.md:66 docs/guide/status.md:67
-#: docs/guide/status.md:68 docs/guide/status.md:69 docs/guide/status.md:72
-#: docs/guide/status.md:73 docs/guide/status.md:74 docs/guide/status.md:75
-#: docs/guide/status.md:76 docs/guide/status.md:77 docs/guide/status.md:78
-#: docs/guide/status.md:79 docs/guide/status.md:85 docs/guide/status.md:86
-#: docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:89
-#: docs/guide/status.md:90 docs/guide/status.md:91 docs/guide/status.md:92
-#: docs/guide/status.md:93 docs/guide/status.md:94 docs/guide/status.md:95
-#: docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98
-#: docs/guide/status.md:104 docs/guide/status.md:105 docs/guide/status.md:106
-#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:110
-#: docs/guide/status.md:111 docs/guide/status.md:112 docs/guide/status.md:113
-#: docs/guide/status.md:114 docs/guide/status.md:115 docs/guide/status.md:116
-#: docs/guide/status.md:117 docs/guide/status.md:118 docs/guide/status.md:119
-#: docs/guide/status.md:125 docs/guide/status.md:126 docs/guide/status.md:128
-#: docs/guide/status.md:129 docs/guide/status.md:130 docs/guide/status.md:131
-#: docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:140
-#: docs/guide/status.md:141 docs/guide/status.md:142 docs/guide/status.md:148
-#: docs/guide/status.md:149 docs/guide/status.md:150 docs/guide/status.md:151
-#: docs/guide/status.md:153 docs/guide/status.md:154 docs/guide/status.md:155
-#: docs/guide/status.md:156 docs/guide/status.md:157 docs/guide/status.md:165
-#: docs/guide/status.md:166 docs/guide/status.md:167 docs/guide/status.md:168
-#: docs/guide/status.md:169 docs/guide/status.md:170 docs/guide/status.md:171
+#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:56 docs/guide/status.md:57 docs/guide/status.md:66 docs/guide/status.md:67 docs/guide/status.md:68 docs/guide/status.md:69 docs/guide/status.md:72 docs/guide/status.md:73 docs/guide/status.md:74 docs/guide/status.md:75 docs/guide/status.md:76 docs/guide/status.md:77 docs/guide/status.md:78 docs/guide/status.md:79 docs/guide/status.md:85 docs/guide/status.md:86 docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:89 docs/guide/status.md:90 docs/guide/status.md:91 docs/guide/status.md:92 docs/guide/status.md:93 docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:104 docs/guide/status.md:105 docs/guide/status.md:106 docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:110 docs/guide/status.md:111 docs/guide/status.md:112 docs/guide/status.md:113 docs/guide/status.md:114 docs/guide/status.md:115 docs/guide/status.md:116 docs/guide/status.md:117 docs/guide/status.md:118 docs/guide/status.md:119 docs/guide/status.md:125 docs/guide/status.md:126 docs/guide/status.md:128 docs/guide/status.md:129 docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:140 docs/guide/status.md:141 docs/guide/status.md:142 docs/guide/status.md:148 docs/guide/status.md:149 docs/guide/status.md:150 docs/guide/status.md:151 docs/guide/status.md:153 docs/guide/status.md:154 docs/guide/status.md:155 docs/guide/status.md:156 docs/guide/status.md:157 docs/guide/status.md:165 docs/guide/status.md:166 docs/guide/status.md:167 docs/guide/status.md:168 docs/guide/status.md:169 docs/guide/status.md:170 docs/guide/status.md:171
 msgctxt "column: In 0.7.1"
 msgid "yes"
 msgstr "oui"
@@ -375,41 +328,31 @@ msgid "Mail and the Porch"
 msgstr "Le courriel et le Porche"
 
 #. cell
-#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102
-#: docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146
-#: docs/guide/status.md:163
+#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102 docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146 docs/guide/status.md:163
 msgctxt "table: Part"
 msgid "Part"
 msgstr "Partie"
 
 #. cell
-#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102
-#: docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146
-#: docs/guide/status.md:163
+#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102 docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146 docs/guide/status.md:163
 msgctxt "table: Part"
 msgid "In main"
 msgstr "Dans main"
 
 #. cell
-#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102
-#: docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146
-#: docs/guide/status.md:163
+#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102 docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146 docs/guide/status.md:163
 msgctxt "table: Part"
 msgid "In 0.7.1"
 msgstr "Dans la 0.7.1"
 
 #. cell
-#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102
-#: docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146
-#: docs/guide/status.md:163
+#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102 docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146 docs/guide/status.md:163
 msgctxt "table: Part"
 msgid "Tried for real"
 msgstr "Essayé pour de vrai"
 
 #. cell
-#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102
-#: docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146
-#: docs/guide/status.md:163
+#: docs/guide/status.md:64 docs/guide/status.md:83 docs/guide/status.md:102 docs/guide/status.md:123 docs/guide/status.md:137 docs/guide/status.md:146 docs/guide/status.md:163
 msgctxt "table: Part"
 msgid "Stand-ins only"
 msgstr "Doublures seulement"
@@ -457,9 +400,7 @@ msgid "Outlook.com and Microsoft 365, signed in on Microsoft's page"
 msgstr "Outlook.com et Microsoft 365, connectés sur la page de Microsoft"
 
 #. cell
-#: docs/guide/status.md:68 docs/guide/status.md:70 docs/guide/status.md:71
-#: docs/guide/status.md:76 docs/guide/status.md:90 docs/guide/status.md:141
-#: docs/guide/status.md:142
+#: docs/guide/status.md:68 docs/guide/status.md:70 docs/guide/status.md:71 docs/guide/status.md:76 docs/guide/status.md:90 docs/guide/status.md:141 docs/guide/status.md:142
 msgctxt "column: Tried for real"
 msgid "no"
 msgstr "non"
@@ -555,13 +496,7 @@ msgid "unknown: whether it ran on a phone is not on record"
 msgstr "inconnu : s’il a tourné sur un téléphone n’est pas consigné"
 
 #. cell
-#: docs/guide/status.md:73 docs/guide/status.md:79 docs/guide/status.md:94
-#: docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:98
-#: docs/guide/status.md:107 docs/guide/status.md:109 docs/guide/status.md:110
-#: docs/guide/status.md:117 docs/guide/status.md:125 docs/guide/status.md:130
-#: docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133
-#: docs/guide/status.md:139 docs/guide/status.md:140 docs/guide/status.md:141
-#: docs/guide/status.md:153 docs/guide/status.md:171
+#: docs/guide/status.md:73 docs/guide/status.md:79 docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:98 docs/guide/status.md:107 docs/guide/status.md:109 docs/guide/status.md:110 docs/guide/status.md:117 docs/guide/status.md:125 docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:139 docs/guide/status.md:140 docs/guide/status.md:141 docs/guide/status.md:153 docs/guide/status.md:171
 msgctxt "column: Stand-ins only"
 msgid "the tests"
 msgstr "les tests"
@@ -639,15 +574,7 @@ msgid "Forged mail kept apart, under **Forged**"
 msgstr "Le courriel usurpé tenu à part, sous **Usurpations**"
 
 #. cell
-#: docs/guide/status.md:79 docs/guide/status.md:93 docs/guide/status.md:94
-#: docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97
-#: docs/guide/status.md:98 docs/guide/status.md:105 docs/guide/status.md:107
-#: docs/guide/status.md:109 docs/guide/status.md:110 docs/guide/status.md:113
-#: docs/guide/status.md:115 docs/guide/status.md:125 docs/guide/status.md:126
-#: docs/guide/status.md:127 docs/guide/status.md:128 docs/guide/status.md:129
-#: docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132
-#: docs/guide/status.md:150 docs/guide/status.md:153 docs/guide/status.md:167
-#: docs/guide/status.md:169
+#: docs/guide/status.md:79 docs/guide/status.md:93 docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:105 docs/guide/status.md:107 docs/guide/status.md:109 docs/guide/status.md:110 docs/guide/status.md:113 docs/guide/status.md:115 docs/guide/status.md:125 docs/guide/status.md:126 docs/guide/status.md:127 docs/guide/status.md:128 docs/guide/status.md:129 docs/guide/status.md:130 docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:150 docs/guide/status.md:153 docs/guide/status.md:167 docs/guide/status.md:169
 msgctxt "column: Tried for real"
 msgid "unknown"
 msgstr "inconnu"

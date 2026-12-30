@@ -97,6 +97,29 @@ Item {
         page.selected = next
     }
 
+    // Shift+Up or Shift+Down on a row: every card from the one the picking began at to the next.
+    property string pickFrom: ""
+    function pickNext(key, by) {
+        const cards = listPlace.rows
+        const at = cards.findIndex(c => c.key === key)
+        const to = at + by
+        if (at < 0 || to < 0 || to >= cards.length)
+            return
+        let from = cards.findIndex(c => c.key === page.pickFrom)
+        if (from < 0 || page.selected[key] !== true)
+            from = at
+        page.pickFrom = cards[from].key
+        const now = {}
+        for (let i = Math.min(from, to); i <= Math.max(from, to); i++)
+            now[cards[i].key] = true
+        page.selecting = true
+        page.selected = now
+        list.currentIndex = to
+        const row = list.itemAtIndex(to)
+        if (row)
+            row.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     // Contacts ⚙ opened (or closed), scrolled to a setting when one is named (the pictures' steps).
     function openSettings(open, key) {
         contactsSettings.show(open)
@@ -765,6 +788,9 @@ Item {
                             const menu = rowMenu.now()
                             menu.target = row.modelData
                             menu.popup()
+                        } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & ~Qt.KeypadModifier) === Qt.ShiftModifier && row.activeFocus) {
+                            event.accepted = true
+                            page.pickNext(row.modelData.key, event.key === Qt.Key_Up ? -1 : 1)
                         }
                     }
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.

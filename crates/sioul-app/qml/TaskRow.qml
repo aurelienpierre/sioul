@@ -48,6 +48,10 @@ ItemDelegate {
     // Its list is choosing what to change (its Select, or something picked):
     // a box to tick before it, and a click or a tap picks it.
     property bool selecting: false
+    // Its list carries a row by Alt with an arrow (`carry`); else the key goes on to what holds it.
+    property bool carries: false
+    // The first of its group (a project's tasks): Ctrl+Up and Ctrl+Down stop there (StyleItemDelegate.qml).
+    property bool startsGroup: false
     // Pressed with Ctrl ("one") or Shift ("range"): the click that follows picks.
     property string modified: ""
 
@@ -61,6 +65,11 @@ ItemDelegate {
     signal fold(string uid, bool open)
     // Picked or let go for a batch edit; `range`, every row from the last one picked.
     signal pick(string uid, bool range)
+    // Shift+Up (-1) or Shift+Down (1): the rows picked from one to the next.
+    signal pickNext(string uid, int by)
+    // Alt with an arrow: the task itself carried one notch that way ("up", "down", "left",
+    // "right"), where its list has one.
+    signal carry(string uid, string way)
 
     // Its writes under way or failed, as the backend says them (`taskSaves`: {saving, problem,
     // failed, to}); null in the usual case, read only when something is saved at all.
@@ -118,8 +127,22 @@ ItemDelegate {
 
     // The Menu key: its menu, by the row.
     Keys.onPressed: event => {
-        if (row.theme.menuKey(event, row))
+        if (row.theme.menuKey(event, row)) {
             row.menu(row.task)
+            return
+        }
+        const held = event.modifiers & ~Qt.KeypadModifier
+        const way = ({ [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Left]: "left", [Qt.Key_Right]: "right" })[event.key]
+        // A key a button inside the row left is not the row's.
+        if (way === undefined || row.Window.activeFocusItem !== row)
+            return
+        if (held === Qt.ShiftModifier && row.pickable && (way === "up" || way === "down")) {
+            event.accepted = true
+            row.pickNext(row.task.uid, way === "up" ? -1 : 1)
+        } else if (held === Qt.AltModifier && row.carries) {
+            event.accepted = true
+            row.carry(row.task.uid, way)
+        }
     }
     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
     // In the full list on a touch screen, a long press picks it instead.

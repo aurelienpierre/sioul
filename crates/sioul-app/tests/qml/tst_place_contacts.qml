@@ -199,6 +199,20 @@ Item {
             compare(rows()[0].y, top.y, "at the same pixel")
         }
 
+        // Shift with Up and Down: the cards picked from row to row, back again past the first.
+        function test_shift_picks_from_card_to_card() {
+            const at = i => root.people[i].key
+            list.itemAtIndex(3).forceActiveFocus()
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            compare(page.selecting, true)
+            compare(Object.keys(page.selected), [at(3), at(4), at(5)])
+            verify(list.itemAtIndex(5).activeFocus, "the keyboard follows")
+            for (let i = 0; i < 3; ++i)
+                keyClick(Qt.Key_Up, Qt.ShiftModifier)
+            compare(Object.keys(page.selected), [at(2), at(3)])
+        }
+
         function test_the_top_card_deleted_leaves_the_next_one_in_its_place() {
             const top = toMiddle()
             const next = rows()[1]

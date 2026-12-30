@@ -1585,6 +1585,8 @@ Item {
                             id: listed
 
                             required property var modelData
+                            required property int index
+                            startsGroup: listed.index === 0
                             readonly property string placeKey: listed.modelData.id + "|" + (listed.modelData.mark || "")
 
                             Layout.fillWidth: true
@@ -2000,6 +2002,8 @@ Item {
                                 id: monthItem
 
                                 required property var modelData
+                                required property int index
+                                startsGroup: monthItem.index === 0
                                 readonly property string placeKey: monthItem.modelData.id + "|" + (monthItem.modelData.mark || "")
 
                                 Layout.fillWidth: true

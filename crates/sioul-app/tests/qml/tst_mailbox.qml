@@ -365,6 +365,7 @@ Item {
         property var moment: ({ sleep: false, quiet: false })
         property var font: ({ family: "" })
         property alias mailFrom: opener.from
+        property var movedTo: null
         property var asked: []
 
         function openMail(ref) {
@@ -900,6 +901,35 @@ Item {
             compare(mock.acted[0].action, "trash")
             verify([].concat(...mock.acted[0].keys.map(k => [].concat(k))).indexOf(key) >= 0, "the row's own: " + JSON.stringify(mock.acted))
             verify(page.openKey === open, "the message open stays open")
+        }
+
+        // Alt+Right on a row asks where to move it, the keyboard on the first folder, then on the
+        // one last moved to; Enter moves that row, never the message open beside it.
+        function test_alt_and_an_arrow_ask_where_to_move() {
+            const page = made()
+            fakeWindow.movedTo = null
+            const items = page.listItems
+            const row = focusedRow(page, items[0].subject)
+            const folder = () => page.Window.activeFocusItem.modelData
+            keyClick(Qt.Key_Right, Qt.AltModifier)
+            tryVerify(() => folder() !== undefined && folder().name !== undefined, 2000, "the keyboard on a folder")
+            const first = page.Window.activeFocusItem
+            const others = all(page.Overlay.overlay, i => i !== first && i.visible && i.clicked !== undefined && i.modelData !== undefined && i.modelData.name !== undefined)
+            verify(others.length > 0)
+            others[others.length - 1].forceActiveFocus(Qt.TabFocusReason)
+            const second = folder().name
+            verify(second !== undefined && page.Window.activeFocusItem !== first)
+            mock.moved = []
+            keyClick(Qt.Key_Return)
+            compare(mock.moved.length, 1)
+            compare(mock.moved[0].folder, second)
+            verify([].concat(...mock.moved[0].keys.map(k => [].concat(k))).indexOf(row.item.key) >= 0, JSON.stringify(mock.moved))
+            compare(fakeWindow.movedTo, { account: mock.moved[0].account, folder: second })
+            focusedRow(page, items[0].subject)
+            keyClick(Qt.Key_Left, Qt.AltModifier)
+            tryVerify(() => folder() !== undefined && folder().name === second && page.Window.activeFocusItem !== first, 2000, "on the folder last moved to")
+            keyClick(Qt.Key_Escape)
+            compare(mock.moved.length, 1, "Escape moves nothing")
         }
 
         // Ctrl+Space selects the row, Shift+Down goes on to the next, Escape lets go.
