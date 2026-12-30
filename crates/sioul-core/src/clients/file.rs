@@ -872,6 +872,16 @@ pub fn change_attachment(door: &dyn Door, id: &str, file: &str, change: &dyn Fn(
     out.ok_or(Error::NotFound)
 }
 
+/// An attachment put in folder `to` ("" the file's root); a folder marked as
+/// health marks what enters it, as one attached there would be.
+pub fn move_attachment(door: &dyn Door, id: &str, file: &str, to: &str, settings: &Settings) -> Result<Attachment, Error> {
+    let health = settings.folder.get(to).is_some_and(|f| f.health);
+    change_attachment(door, id, file, &|a| {
+        a.folder = to.to_string();
+        a.health |= health;
+    })
+}
+
 /// An attachment taken out: its bytes, its description and its text.
 pub fn remove_attachment(door: &dyn Door, id: &str, file: &str) -> Result<bool, Error> {
     client_folder(id)?;
@@ -896,7 +906,7 @@ pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, set
         }
     }
     for a in attachments(door, id)?.items.into_iter().filter(|a| a.folder == from) {
-        change_attachment(door, id, &a.id, &|a| a.folder = to.to_string())?;
+        move_attachment(door, id, &a.id, to, settings)?;
         moved += 1;
     }
     Ok(moved)

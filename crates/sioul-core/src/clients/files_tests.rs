@@ -121,6 +121,14 @@ fn the_folder_tree_evolves_without_rewriting_files() {
     assert_eq!(file::move_folder_contents(&door, &client.id, "pictures", "consents", &s).unwrap(), 2);
     assert!(file::notes(&door, &client.id).unwrap().items.iter().all(|n| n.folder == "consents"));
     assert!(file::attachments(&door, &client.id).unwrap().items.iter().all(|a| a.folder == "consents"));
+    // One attachment alone, out of its folder and into another: a folder marked for health marks it, and leaving keeps the mark.
+    let one = file::attachments(&door, &client.id).unwrap().items[0].id.clone();
+    let mut marked = s.clone();
+    marked.folder.get_mut("consents").unwrap().health = true;
+    let moved = file::move_attachment(&door, &client.id, &one, "", &marked).unwrap();
+    assert_eq!((moved.folder.as_str(), moved.health), ("", false));
+    assert!(file::move_attachment(&door, &client.id, &one, "consents", &marked).unwrap().health);
+    assert!(file::move_attachment(&door, &client.id, &one, "", &marked).unwrap().health, "never unmarked by a move");
     // Undo puts the part back, the version raised again.
     let removed = template::remove_folder(&path, "consents").unwrap();
     template::undo(&path, &removed).unwrap();

@@ -31,7 +31,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, each one press away.
-- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere or removes it.
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it.
 - **History**: what happened, on one line of time.
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
@@ -39,6 +39,7 @@ When another device changed the same thing while you were writing, Sioul says so
 **⋮** beside the name:
 
 - **Archive** puts a client away; the same menu takes them out of the archive.
+- **Same client as…** joins two clients who are one person: choose the other by a part of their name, and Sioul asks before doing it. Their notes, records, attachments and cards go together. Nothing undoes it.
 - **Export for them…**, on a computer: their whole file, readable without Sioul, in a new folder where you choose. This is what you give someone who asks for what you keep about them. The copy is not sealed.
 - **Erase…** says what goes and what stays, then asks. Their file goes for good, on your other devices too at their next exchange. The invoices you issued stay, as the law asks.
 
@@ -54,5 +55,4 @@ Rename anything at any time. Removing a field, a kind or a folder hides it from 
 ## Not there yet {#not-there-yet}
 
 - Counting across your clients' records (how many treatments this year, by whom).
-- Saying that two clients are the same person.
-- Putting an attachment in a folder, or taking a photo straight into a file.
+- Taking a photo straight into a file.

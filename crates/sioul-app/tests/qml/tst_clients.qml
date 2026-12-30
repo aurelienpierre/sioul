@@ -342,6 +342,43 @@ Item {
             tryCompare(page, "openId", "")
         }
 
+        // « Same client as… »: chosen by a part of the name, asked by both names, then the one kept shown.
+        function test_two_clients_that_are_one_are_joined() {
+            const page = made()
+            page.open("c-2")
+            one(page, "clientName")
+            page.pickSame()
+            const names = () => all(overlay(), "clientJoinOther").map(o => o.modelData.id).join(" ")
+            tryVerify(() => names() === "c-1 c-3", 3000, "the others with a file, the archived too, never a billing profile: " + names())
+            const query = one(overlay(), "clientJoinQuery")
+            query.text = "marie"
+            tryVerify(() => names() === "c-1")
+            query.text = "nobody"
+            one(overlay(), "clientJoinNone")
+            query.text = "mar"
+            tap(one(overlay(), "clientJoinOther"))
+            compare(mock.calls.length, 0, "asked first")
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1)
+            compare(mock.calls[0].act, "join")
+            compare(JSON.stringify(mock.calls[0].args), JSON.stringify({ client: "c-2", other: "c-1" }))
+            tryCompare(page, "openId", "c-1")
+        }
+
+        // An attachment goes to another folder from its menu.
+        function test_an_attachment_moves_to_another_folder() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientAttachmentMenu"))
+            const lines = () => all(overlay(), "clientAttachmentMove")
+            tryVerify(() => lines().length === 1, 3000, "its own folder is not offered")
+            compare(lines()[0].text, "clients-move-out")
+            tap(lines()[0])
+            tryVerify(() => mock.calls.length === 1)
+            compare(mock.calls[0].act, "move")
+            compare(JSON.stringify(mock.calls[0].args), JSON.stringify({ client: "c-1", id: "f-1", folder: "" }))
+        }
+
         function test_the_templates_change_one_thing_at_a_time() {
             const page = made()
             page.openTemplates()

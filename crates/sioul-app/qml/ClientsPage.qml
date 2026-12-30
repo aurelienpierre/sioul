@@ -62,7 +62,7 @@ Item {
     property int asks: 0
     // Let go after a while unseen (PageKeeper.qml): never while an act waits for its answer or a
     // form is open; made again as it was, held in the keeper's memory (never written).
-    readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || templates.visible || fileView.writing
+    readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || joinDialog.visible || templates.visible || fileView.writing
     function keptState() {
         return { tab: page.tab, query: page.query, archived: page.archivedShown, open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
     }
@@ -231,6 +231,18 @@ Item {
         })
     }
 
+    // « Same client as… »: the other chosen among the clients kept here, then asked first, by both
+    // names; joined, the page shows the one kept, whichever it is.
+    function pickSame() {
+        const others = (page.shown.clients || []).concat(page.shown.archived || []).filter(c => !c.card && c.id !== page.openId)
+        joinDialog.begin(page.openId, page.file ? page.file.name : "", others)
+    }
+    function askJoin(client, name, other) {
+        joinAsk.client = client
+        joinAsk.other = other.id
+        joinAsk.ask(page.sioul.textArgs("clients-join-title", JSON.stringify({ name: name, other: other.name })), page.sioul.text("clients-join-says"), page.sioul.text("clients-join-do"))
+    }
+
     onVisibleChanged: if (page.visible) page.reload()
     Component.onCompleted: page.reload()
 
@@ -265,6 +277,22 @@ Item {
         onConfirmed: page.act("erase", { client: eraseAsk.client }, answer => {
             if (answer.problem === "" && page.openId === eraseAsk.client)
                 page.back()
+        })
+    }
+    ConfirmDialog {
+        id: joinAsk
+
+        property string client: ""
+        property string other: ""
+
+        sioul: page.sioul
+        theme: page.theme
+        onConfirmed: page.act("join", { client: joinAsk.client, other: joinAsk.other }, answer => {
+            if (answer.problem !== "")
+                return
+            page.sioul.status = page.sioul.text("clients-said-joined")
+            if (page.openId === joinAsk.client || page.openId === joinAsk.other)
+                page.open(answer.id)
         })
     }
     FileDialog {
@@ -330,6 +358,13 @@ Item {
         sioul: page.sioul
         theme: page.theme
     }
+    ClientJoinDialog {
+        id: joinDialog
+
+        page: page
+        sioul: page.sioul
+        theme: page.theme
+    }
     ClientTemplates {
         id: templates
 
@@ -342,6 +377,8 @@ Item {
         rowDialog.close()
         noteDialog.close()
         templates.close()
+        joinDialog.close()
+        joinAsk.close()
         eraseAsk.close()
     }
     function openTemplates() {
@@ -363,6 +400,11 @@ Item {
                 exportPicker.client = page.openId
                 exportPicker.open()
             }
+        }
+        MenuItem {
+            objectName: "clientSame"
+            text: page.sioul.text("clients-join")
+            onTriggered: page.pickSame()
         }
         MenuItem {
             text: page.sioul.text("clients-erase")

@@ -228,6 +228,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "row" => row_saved(qt, shared, &asked),
         "remove" => remove(qt, shared, &asked),
         "attach" => attach(&asked),
+        "move" => move_attachment(qt, shared, &asked),
+        "join" => join(&asked),
         "open" => open(&asked),
         "save-as" => save_as(&asked),
         "archive" => archive(qt, shared, &asked),
@@ -434,6 +436,27 @@ fn attach(asked: &Value) -> Made {
     }
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     Ok((last, Value::Null))
+}
+
+/// An attachment put in another folder of its file ("" none), with « Annuler ».
+fn move_attachment(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let (client, id, folder) = (text(asked, "client"), text(asked, "id"), text(asked, "folder"));
+    let (_, path, _) = file::attachment_paths(&client, &id);
+    let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
+    file::move_attachment(door.as_ref(), &client, &id, &folder, &load_config().clients).map_err(|e| words(&e))?;
+    write_part(qt, shared, &path, before, tr().text("clients-said-file-moved", None), |_| {})?;
+    Ok((id, Value::Null))
+}
+
+/// « Same client as… »: two clients that are one joined (`keep::same_as`),
+/// the person having confirmed it by both names; the answer's id is the one
+/// kept. Nothing undoes it.
+fn join(asked: &Value) -> Made {
+    let door = door()?;
+    let kept = keep::same_as(door.as_ref(), &text(asked, "client"), &text(asked, "other")).map_err(|e| words(&e))?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    Ok((kept.id, Value::Null))
 }
 
 /// An attachment's name and bytes.

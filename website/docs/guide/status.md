@@ -79,6 +79,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A rule you add** no longer makes the others miss a change that came at the same moment ([Rules](rules.md)). Tried with stand-ins only.
 - **Receiving mail asks less of your server**: where it numbers its changes, a round asks only what changed, not every message's flags ([Works with](compatibility.md)). Tried with Dovecot, a test server.
 - **A subscribed calendar** whose server asks for a wait is left alone until then. Tried with stand-ins only.
+- **Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

@@ -8826,6 +8826,7 @@ spam-kept-worse = The table in place is kept: on the { $n } newest messages it n
 spam-labels = Labels: { $ham } ham, { $spam } spam; { $folder } by their folder, { $junk } by a Junk folder, { $filter } by your own filter's flag, { $keyword } by a keyword, { $log } by what you did. { $ambiguous } left out: their copies disagree.
 spam-labels-filtered = Your own filter's word, learned until you say otherwise: { $moved } moved into a Junk folder, { $flagged } flagged as probably spam.
 spam-labels-unsure = { $n } flagged as maybe spam: left out until you say.
+spam-labels-forged = { $n } forged: left out, neither spam nor ham.
 spam-import-lines = { $n ->
         [one] One line read.
        *[other] { $n } lines read.
@@ -14470,6 +14471,17 @@ clients-said-archived = Client archived.
 clients-said-unarchived = Client out of the archive.
 clients-said-tied = Appointment tied to the client.
 clients-said-template = Folders and records changed.
+clients-move-to = Move to: { $folder }
+clients-move-out = Take out of its folder
+clients-said-file-moved = Attachment moved.
+clients-join = Same client as…
+clients-join-who = Which client is { $name } too?
+clients-join-find = Part of their name
+clients-join-none = No other client's file has this name.
+clients-join-title = Join { $name } and { $other }?
+clients-join-says = Their notes, records, attachments, contacts and ties go in one file, on your other devices too. One set of billing details is kept: check it afterwards. Nothing undoes it.
+clients-join-do = Join
+clients-said-joined = The two are one client now.
 set-clients-word = What you call them
 set-clients-word-help = The name of this place: patients, members, students… Empty, it is Clients.
 

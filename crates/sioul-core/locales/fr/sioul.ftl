@@ -8877,6 +8877,7 @@ spam-kept-worse = La table en place est gardée : sur les { $n } courriels les
 spam-labels = Étiquettes : { $ham } légitimes, { $spam } indésirables ; { $folder } par leur dossier, { $junk } par un dossier Indésirables, { $filter } par le signalement de votre propre filtre, { $keyword } par un mot-clé, { $log } par ce que vous avez fait. { $ambiguous } laissés de côté : leurs copies se contredisent.
 spam-labels-filtered = Le mot de votre propre filtre, appris tant que vous ne dites pas le contraire : { $moved } déplacés dans un dossier Indésirables, { $flagged } signalés comme probablement indésirables.
 spam-labels-unsure = { $n } signalés comme peut-être indésirables : laissés de côté tant que vous n’avez rien dit.
+spam-labels-forged = { $n } usurpés : laissés de côté, ni légitimes ni indésirables.
 spam-import-lines = { $n ->
         [one] Une ligne lue.
        *[other] { $n } lignes lues.
@@ -14958,6 +14959,17 @@ clients-said-archived = Client archivé.
 clients-said-unarchived = Client sorti des archives.
 clients-said-tied = Rendez-vous lié au client.
 clients-said-template = Dossiers et fiches modifiés.
+clients-move-to = Déplacer vers : { $folder }
+clients-move-out = Sortir de son dossier
+clients-said-file-moved = Pièce jointe déplacée.
+clients-join = Même client que…
+clients-join-who = Quel client est aussi { $name } ?
+clients-join-find = Une partie de son nom
+clients-join-none = Aucun autre client avec un dossier ne porte ce nom.
+clients-join-title = Réunir { $name } et { $other } ?
+clients-join-says = Leurs notes, fiches, pièces jointes, contacts et liens vont dans un seul dossier, sur vos autres appareils aussi. Une seule facturation est gardée : vérifiez-la ensuite. Rien ne permet de revenir en arrière.
+clients-join-do = Réunir
+clients-said-joined = Les deux ne font plus qu’un client.
 set-clients-word = Comment vous les appelez
 set-clients-word-help = Le nom de ce lieu : patients, adhérents, élèves… Vide, c’est « Clients ».
 

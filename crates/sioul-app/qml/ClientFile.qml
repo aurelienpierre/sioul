@@ -365,6 +365,7 @@ ColumnLayout {
                             Accessible.name: view.sioul.text("ui-more")
                             onClicked: {
                                 fileMenu.asked = attached.modelData
+                                fileMenu.inFolder = folder.modelData.id
                                 fileMenu.popup(attachedMore, 0, attachedMore.height)
                             }
                         }
@@ -377,10 +378,27 @@ ColumnLayout {
         id: fileMenu
 
         property var asked: ({})
+        property string inFolder: ""
 
         MenuItem {
             text: view.sioul.text("ui-save-as")
             onTriggered: view.page.saveFile(fileMenu.asked.id, fileMenu.asked.name)
+        }
+        // The other folders of the file, one line each: « Move to: Consents ».
+        Instantiator {
+            model: (view.file.folders || []).filter(f => f.id !== fileMenu.inFolder)
+
+            delegate: MenuItem {
+                id: elsewhere
+
+                required property var modelData
+
+                objectName: "clientAttachmentMove"
+                text: elsewhere.modelData.id === "" ? view.sioul.text("clients-move-out") : view.theme.plain(view.sioul.textWith("clients-move-to", "folder", elsewhere.modelData.name).replace(/&/g, "&&"))
+                onTriggered: view.page.act("move", { client: view.file.id, id: fileMenu.asked.id, folder: elsewhere.modelData.id })
+            }
+            onObjectAdded: (index, object) => fileMenu.insertItem(1 + index, object)
+            onObjectRemoved: (index, object) => fileMenu.removeItem(object)
         }
         MenuItem {
             text: view.sioul.text("ui-remove")
