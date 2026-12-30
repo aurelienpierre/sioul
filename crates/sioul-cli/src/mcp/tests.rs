@@ -7870,6 +7870,16 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     assert!(row["minutes"].as_u64().is_some_and(|m| m >= 25) && row.get("fits").is_some() && row.get("budget_waived").is_some(), "{row}");
     // Laid, nothing to say; at no time today, why (`plan::WhyNot`).
     assert_eq!(row["why"].as_str().unwrap().is_empty(), row["fits"].as_bool().unwrap(), "{row}");
+    // Asked two days ago and still open: on today's list, the date it was asked for said (15ed).
+    let before = today.checked_sub(jiff::Span::new().days(2)).unwrap().to_string();
+    let passed = call(&mut server, "add_task", json!({ "title": "Zz asked before today", "due": before, "estimate": 25 }));
+    let passed = passed["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let day = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    let rows: Vec<Value> = day["structuredContent"]["of_the_day"].as_array().unwrap().iter().filter(|t| t["uid"] == passed.as_str()).cloned().collect();
+    assert_eq!(rows.len(), 1, "once: {day}");
+    assert_eq!(rows[0]["asked_before"], before, "{day}");
+    assert_eq!(row["asked_before"], "", "{row}");
+    let _ = call(&mut server, "delete_task", json!({ "task": passed }));
     // A start ahead: the plan's reason, in the list and in the task.
     let ahead = call(&mut server, "add_task", json!({ "title": "Zz starts later", "start": today.tomorrow().unwrap().to_string(), "estimate": 25 }));
     let ahead = ahead["structuredContent"]["uid"].as_str().unwrap().to_string();
@@ -8482,6 +8492,13 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
         let refused = call(&mut server, "view_display", json!({ "action": "set", "view": view, "field": "columns", "value": value }));
         assert_eq!(refused["isError"], true, "{view} {value}: {refused}");
     }
+    // « Date passée » (15ed): the tasks' views' and the day's page's.
+    for view in ["tasks", "day"] {
+        let set = call(&mut server, "view_display", json!({ "action": "set", "view": view, "field": "passed", "value": "only" }));
+        assert_eq!(set["isError"], false, "{set}");
+        assert_eq!(call(&mut server, "view_display", json!({ "action": "list" }))["structuredContent"]["views"][view]["passed"], "only");
+    }
+    assert_eq!(call(&mut server, "view_display", json!({ "action": "set", "view": "day", "field": "passed", "value": "late" }))["isError"], true);
     // The tab « Routines » (chores-routines R5): its states alone, in its own words.
     let routines = call(&mut server, "view_display", json!({ "action": "set", "view": "routines", "field": "states", "value": "today,stopped" }));
     assert_eq!(routines["isError"], false, "{routines}");

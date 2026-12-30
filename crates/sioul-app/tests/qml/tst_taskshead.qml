@@ -513,6 +513,15 @@ Item {
             from.edited()
             compare([last("criteria").criteria.kind, last("criteria").criteria.from], ["call", "2026-12-18"])
             verify(named(page, "filter:more").text.indexOf("(2)") > 0, named(page, "filter:more").text)
+            // « Date passée » (15ed): kept with the view's display, given back by « Tout montrer ».
+            const passed = popup("taskPassedFilter")
+            compare(passed.model, ["shown", "hidden", "only"].map(w => mock.text("view-filter-passed-" + w)))
+            passed.activated(2)
+            compare(last("display").display.passed, "only")
+            compare(passed.currentIndex, 2)
+            verify(named(page, "filter:more").text.indexOf("(3)") > 0, named(page, "filter:more").text)
+            page.showAll()
+            compare(last("display").display.passed, "")
         }
 
         // Words ask once typing pauses.

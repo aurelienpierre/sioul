@@ -1164,8 +1164,10 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     // day lays each, the hour it is asked by, dated today, whether the hours hold it, its minutes,
     // put back, done; the plan's own marks beside (`budget_waived`, `tight`).
     let laid = sioul_core::dayview::lay_on(now.date(), &now, &occurrences, &desk.plan, &desk.loaded.tasks, &desk.settings, sioul_core::dayview::Drawn::ADMIN);
+    // And what was asked before today and is still open, as « D'avant » on the day's page (`days::from_before`).
     let of_the_day: Vec<Value> = sioul_core::days::of_the_day(now.date(), &zone, Some(&laid), &desk.loaded.tasks, &desk.today.later)
         .into_iter()
+        .chain(sioul_core::days::from_before(now.date(), Some(&laid), &desk.loaded.tasks, &desk.today.later, &desk.today.aside))
         .filter(|of| desk.allows(&of.uid))
         .map(|of| {
             let title = desk.loaded.tasks.iter().find(|t| t.uid == of.uid).map(|t| t.title.clone()).unwrap_or_default();
@@ -1176,6 +1178,7 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                 "until": if of.end > 0 { instant(of.end) } else { String::new() },
                 "by": if of.by > 0 { instant(of.by) } else { String::new() },
                 "dated_today": of.dated_today, "fits": of.fits, "minutes": of.minutes, "put_back": of.put_back, "done": of.done,
+                "asked_before": of.asked_before.map(|d| d.to_string()).unwrap_or_default(),
                 "budget_waived": planned.is_some_and(|p| p.budget_waived), "tight": planned.is_some_and(|p| p.tight),
                 // Why the day gives it no time: the plan's reason, else the gaps left today are too short for it.
                 "why": if of.fits || of.done { "" } else { planned.map_or("", |p| p.why_not_today.map_or(if p.open_steps > 0 { "" } else { "too-short" }, sioul_core::plan::WhyNot::id)) },

@@ -6,7 +6,9 @@
 // (tasks-availability §6.1): the day's appointments and its tasks at the hour
 // the day lays them, each task ticked from its circle, a task dated today with
 // its diamond and « avant 19:00 », the written lines that start with an hour
-// among them; then the tasks the hours do not hold (`placed`). Below, what the
+// among them; then the tasks the hours do not hold (`placed`); then, today,
+// « D'avant », what was asked before today and is still open (`before`), which
+// the filter « Date passée » shows, hides or keeps alone. Below, what the
 // person writes: plain lines, kept as typed. The earlier written days
 // come above, by scrolling up; a day nobody wrote on has no page and shows
 // nothing. Nothing invites, asks or counts.
@@ -61,6 +63,10 @@ Item {
     readonly property bool pageShown: !page.hoursShown || page.sideBySide
     // The Agenda's Day of the hours, once made: what TasksPage gives the window as `agendaDay`.
     readonly property var agendaDay: hoursLoader.item
+    // « Date passée »: "" with the rest, "hidden", "only"; kept on this device (`viewdisplay`, "day").
+    property string passed: ""
+    // Something of today was asked before it, or the filter is set: the filter shows.
+    readonly property bool passedOffered: page.shown !== null && page.shown.today && (page.passed !== "" || (page.shown.before || []).length > 0 || (page.shown.placed || []).some(p => (p.asked || "") !== ""))
     // What the two buttons would make of the words typed: {words, task, event}.
     property var offer: null
     // The line being changed in place: its date and its line in the file; "" none.
@@ -102,14 +108,19 @@ Item {
         }
         out.push({ type: "head", title: page.shown.title, date: page.shown.date, shown: true })
         const timed = []
+        // The filter narrows today alone: another day has nothing from before.
+        const only = page.shown.today && page.passed === "only"
+        const hidden = page.shown.today && page.passed === "hidden"
         for (const placed of page.shown.placed || []) {
+            if ((placed.asked || "") !== "" ? hidden : only)
+                continue
             // An appointment begun on an earlier day comes first, at no hour of its own; one
             // that also goes on past the day holds the whole of it, as a whole day does.
             const before = page.beganBefore(placed)
             const rank = placed.all_day || (before && page.endsAfter(placed)) ? 0 : placed.start > 0 ? 1 : 2
             timed.push(Object.assign({ type: "placed", rank: rank, time: before ? page.bounds.start : placed.start }, placed))
         }
-        for (const line of page.shown.lines || [])
+        for (const line of only ? [] : page.shown.lines || [])
             if (line.hour > 0)
                 timed.push(Object.assign({ type: "line", date: page.shown.date, rank: 1, time: line.hour }, line))
         // By rank then time; the order read kept within (an index breaks ties: a sort need not be stable).
@@ -117,7 +128,12 @@ Item {
         timed.sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.time - b.time : 0) || a.index - b.index)
         for (const row of timed)
             out.push(row)
-        for (const line of page.shown.lines || [])
+        const before = hidden ? [] : page.shown.before || []
+        if (before.length > 0)
+            out.push({ type: "head", title: page.sioul.text("day-from-before"), date: "before" })
+        for (const placed of before)
+            out.push(Object.assign({ type: "placed" }, placed))
+        for (const line of only ? [] : page.shown.lines || [])
             if (!(line.hour > 0))
                 out.push(Object.assign({ type: "line", date: page.shown.date }, line))
         return out
@@ -269,6 +285,8 @@ Item {
             return page.sioul.textWith("day-row-until", "hour", page.clock(row.end))
         }
         const words = []
+        if (!row.done && (row.asked_said || "") !== "")
+            words.push(row.asked_said)
         if (!row.done && row.dated && row.by > 0)
             words.push(page.sioul.textWith("day-row-by", "hour", page.clock(row.by)))
         if (row.minutes > 0)
@@ -301,7 +319,14 @@ Item {
     Component.onCompleted: {
         if (typeof page.sioul.viewText === "function")
             page.hoursShown = page.sioul.viewText("day-hours") === "1"
+        page.readDisplay()
         page.load()
+    }
+
+    // « Date passée » as this device kept it, set here or by an agent.
+    function readDisplay() {
+        if (typeof page.sioul.viewDisplay === "function")
+            page.passed = JSON.parse(page.sioul.viewDisplay("day") || "{}").passed || ""
     }
 
     Connections {
@@ -317,6 +342,9 @@ Item {
                 if (offer.words === field.text.trim())
                     page.offer = offer
             }
+        }
+        function onViewDisplaysChanged() {
+            page.readDisplay()
         }
         // A task done, renamed, made: its line and what is placed follow.
         function onTasksChanged() {
@@ -412,6 +440,19 @@ Item {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: page.theme.muted
+        }
+
+        // What was asked before today: with the rest, hidden, or alone; only where it changes something.
+        PassedDrop {
+            objectName: "dayPassed"
+            visible: page.pageShown && page.passedOffered
+            sioul: page.sioul
+            theme: page.theme
+            passed: page.passed
+            onAsked: passed => {
+                page.passed = passed
+                page.sioul.setViewDisplay("day", JSON.stringify({ passed: passed }))
+            }
         }
 
         // The page, and the hours in its place; on a wide window side by side (T10).

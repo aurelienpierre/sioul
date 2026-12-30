@@ -173,6 +173,7 @@ fn main() {
         // The views' one head (docs/qt-quick.md, rule 14) and its parts; the trees' scroll bar.
         "qml/ViewHead.qml",
         "qml/FilterDrop.qml",
+        "qml/PassedDrop.qml",
         "qml/SortDrop.qml",
         "qml/AreaDrop.qml",
         "qml/FilterIcons.qml",

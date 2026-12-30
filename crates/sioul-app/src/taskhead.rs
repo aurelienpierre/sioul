@@ -74,6 +74,17 @@ fn out_of_areas(display: &Display, said: Area, tasks: &[Task], of: &TaskAreas) -
     tasks.iter().filter(|t| !common(of.of(t))).map(|t| t.uid.clone()).collect()
 }
 
+/// The tasks « Date passée » leaves out, by UID (TODO 15ed): those asked before
+/// `today` and still open once hidden, every other one once asked alone.
+fn out_of_passed(display: &Display, tasks: &[Task], today: jiff::civil::Date) -> BTreeSet<String> {
+    let only = match display.passed.as_str() {
+        "only" => true,
+        "hidden" => false,
+        _ => return BTreeSet::new(),
+    };
+    tasks.iter().filter(|t| sioul_core::days::asked_before(t, tasks, today).is_some() != only).map(|t| t.uid.clone()).collect()
+}
+
 /// What the head asks of the full views, over `base` (the hours and the
 /// lists, which are not the head's). `said`: the domains the hours admit now.
 pub(crate) fn filter(display: &Display, criteria: &Criteria, base: Filter, said: Area, tasks: &[Task], of: &TaskAreas) -> Filter {
@@ -92,7 +103,11 @@ pub(crate) fn filter(display: &Display, criteria: &Criteria, base: Filter, said:
             "no" => Some(false),
             _ => None,
         },
-        uids_off: out_of_areas(display, said, tasks, of),
+        uids_off: {
+            let mut off = out_of_areas(display, said, tasks, of);
+            off.extend(out_of_passed(display, tasks, sioul_core::zone::now().date()));
+            off
+        },
         reverse: display.reverse,
         ..base
     }
@@ -244,6 +259,22 @@ mod tests {
         // The words narrow the board and the Gantt too.
         let narrowed = with_words(&Filter::default(), &Display::default(), "PIA", &tasks);
         assert_eq!(tasks.iter().filter(|t| narrowed.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["piano"]);
+    }
+
+    /// « Date passée » (TODO 15ed): shown with the rest, hidden, or alone; a task done, or asked
+    /// today, is none of them.
+    #[test]
+    fn what_was_asked_before_today_is_shown_hidden_or_alone() {
+        let dated = |uid: &str, due: &str| Task { due: due.into(), ..task(uid, "work") };
+        let tasks = [dated("before", "2001-01-01"), dated("ahead", "2999-01-01"), task("undated", "work"), Task { status: Status::Completed, ..dated("done", "2001-01-01") }];
+        let shown = |passed: &str| {
+            let asked = filter(&Display { passed: passed.into(), ..Display::default() }, &Criteria::default(), Filter::default(), Area::ALL, &tasks, &TaskAreas::usual());
+            tasks.iter().filter(|t| asked.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(""), ["before", "ahead", "undated", "done"]);
+        assert_eq!(shown("hidden"), ["ahead", "undated", "done"]);
+        assert_eq!(shown("only"), ["before"]);
+        assert!(out_of_passed(&Display { passed: "hidden".into(), ..Display::default() }, &[dated("today", "2026-12-30")], jiff::civil::date(2026, 12, 30)).is_empty());
     }
 
     /// The board and the Gantt follow « Liste »'s État once it is said (16o): a

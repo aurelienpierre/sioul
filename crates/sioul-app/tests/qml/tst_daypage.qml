@@ -73,12 +73,25 @@ Item {
             mock.settings = mock.settings.concat([[key, value]])
             return ""
         }
+        property var display: ({})
+        signal viewDisplaysChanged()
+        function viewDisplay(view) { return view === "day" ? JSON.stringify(mock.display) : "{}" }
+        function setViewDisplay(view, text) {
+            verifyView.view = view
+            mock.display = JSON.parse(text)
+        }
         function viewText(name) { return mock.views[name] || "" }
         function setViewText(name, value) {
             const views = Object.assign({}, mock.views)
             views[name] = value
             mock.views = views
         }
+    }
+
+    QtObject {
+        id: verifyView
+
+        property string view: ""
     }
 
     QtObject {
@@ -110,6 +123,7 @@ Item {
             mock.statuses = []
             mock.settings = []
             mock.views = ({})
+            mock.display = ({})
             mock.pageText = JSON.stringify(root.page)
             mock.keepsNothing = false
             shell.opened = []
@@ -120,6 +134,36 @@ Item {
             verify(page)
             waitForRendering(page)
             return page
+        }
+
+        // TODO 15ed: what was asked before today and is still open, under « D'avant », each with its
+        // date; the filter hides it or keeps it alone, kept on this device; nothing from before, no filter.
+        function test_what_was_asked_before_today_is_shown_hidden_or_alone() {
+            const without = made()
+            verify(!find(without, "dayPassed").visible, "nothing from before: no filter")
+            without.destroy()
+            const day = JSON.parse(JSON.stringify(root.page))
+            day.placed.push({ kind: "task", uri: "sioul:task/zz-laid", key: "zz-laid", title: "Zz laid", start: 1798020000, end: 1798021200, all_day: false, done: false, minutes: 20, asked: "2026-12-20", asked_said: "asked for Sunday" })
+            day.before = [{ kind: "task", uri: "sioul:task/zz-form", key: "zz-form", title: "Zz form", start: 0, all_day: false, done: false, minutes: 0, asked: "2026-12-14", asked_said: "asked for Monday 14" }]
+            mock.pageText = JSON.stringify(day)
+            const page = made()
+            const keys = () => page.rows.filter(r => !r.shown).map(r => r.type === "head" ? r.title : r.key || r.words)
+            compare(keys(), ["Monday 21 December", "Zz batteries", "/c/zz-dentist.ics", "zz-laid", "zz-bin", "day-from-before", "zz-form", "Zz the plumber comes", "zz-call"])
+            compare(page.wordsOf(page.rows.find(r => r.key === "zz-form")), "asked for Monday 14")
+            const drop = find(page, "dayPassed")
+            verify(drop.visible && !drop.isSet)
+            compare(drop.said, "view-filter-passed")
+            drop.asked("hidden")
+            compare(keys().slice(2), ["/c/zz-dentist.ics", "zz-bin", "Zz the plumber comes", "zz-call"])
+            compare(mock.display, { passed: "hidden" })
+            compare(verifyView.view, "day")
+            verify(drop.visible && drop.isSet, "still offered, to bring them back")
+            drop.asked("only")
+            compare(keys().slice(2), ["zz-laid", "day-from-before", "zz-form"])
+            // An agent set it back.
+            mock.display = {}
+            mock.viewDisplaysChanged()
+            compare(page.passed, "")
         }
 
         // An object by its name among an item's children, its resources (menus and dialogs are

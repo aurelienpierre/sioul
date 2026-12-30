@@ -210,7 +210,7 @@ Item {
     // A display with every field said, in one order (`viewdisplay::Display`).
     function whole(display) {
         const d = display || {}
-        return { states: d.states || page.usualStates, areas: d.areas || null, hours: d.hours === true, categories: d.categories || [], project: d.project || "", sources_off: d.sources_off || [], own: d.own || "", sort: d.sort || "", reverse: d.reverse === true }
+        return { states: d.states || page.usualStates, areas: d.areas || null, hours: d.hours === true, categories: d.categories || [], project: d.project || "", sources_off: d.sources_off || [], own: d.own || "", sort: d.sort || "", reverse: d.reverse === true, passed: d.passed || "" }
     }
 
     // One choice of the head changed: shown at once, kept, the views made again.
@@ -239,7 +239,7 @@ Item {
 
     // « Tout montrer »: the page's usual state, its order kept.
     function showAll() {
-        page.choose({ states: null, areas: null, hours: false, categories: [], project: "", own: "" })
+        page.choose({ states: null, areas: null, hours: false, categories: [], project: "", own: "", passed: "" })
         if (page.mode === "routines")
             page.chooseRoutineStates([])
         page.ask({ kind: "", from: "", to: "", dated: "" })
@@ -690,7 +690,8 @@ Item {
                     chosen: [assigneeDrop.who]
                     onPicked: ids => page.choose({ own: ids[0] })
                 }
-                // The rarer criteria: the type, with a date asked or not, between two days.
+                // The rarer criteria: the type, with a date asked or not, the dates gone by (with the
+                // rest, hidden or alone: the line has no room for one filter more), between two days.
                 MoreCriteria {
                     id: moreDrop
 
@@ -698,7 +699,7 @@ Item {
                     visible: page.mode !== "routines"
                     sioul: page.sioul
                     theme: page.theme
-                    setCount: (page.criteria.kind !== "" ? 1 : 0) + (page.criteria.dated !== "" ? 1 : 0) + (page.criteria.from !== "" || page.criteria.to !== "" ? 1 : 0)
+                    setCount: (page.criteria.kind !== "" ? 1 : 0) + (page.criteria.dated !== "" ? 1 : 0) + (page.display.passed !== "" ? 1 : 0) + (page.criteria.from !== "" || page.criteria.to !== "" ? 1 : 0)
 
                     PlainComboBox {
                         id: kindBox
@@ -732,6 +733,22 @@ Item {
                         onActivated: index => {
                             page.ask({ dated: ways[index] })
                             datedBox.currentIndex = Qt.binding(() => Math.max(0, datedBox.ways.indexOf(page.criteria.dated)))
+                        }
+                    }
+                    PlainComboBox {
+                        id: passedBox
+
+                        readonly property var ways: ["", "hidden", "only"]
+
+                        objectName: "taskPassedFilter"
+                        implicitContentWidthPolicy: ComboBox.WidestText
+                        Layout.fillWidth: true
+                        model: ["shown", "hidden", "only"].map(w => page.sioul.text("view-filter-passed-" + w))
+                        currentIndex: Math.max(0, ways.indexOf(page.display.passed))
+                        Accessible.name: page.sioul.text("view-filter-passed")
+                        onActivated: index => {
+                            page.choose({ passed: ways[index] })
+                            passedBox.currentIndex = Qt.binding(() => Math.max(0, passedBox.ways.indexOf(page.display.passed)))
                         }
                     }
                     Repeater {

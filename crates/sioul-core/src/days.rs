@@ -729,6 +729,12 @@ pub struct Placed {
     /// A task « Non négociable »: its menu has no « Pas aujourd'hui » (review 32 R32-13).
     #[serde(default)]
     pub firm: bool,
+    /// A task whose date asked is behind (`OfDay::asked_before`): that date, "2026-12-14"; "" otherwise.
+    #[serde(default)]
+    pub asked: String,
+    /// That date in words (« demandé le lundi 14 décembre »), set by the window; "" otherwise.
+    #[serde(default)]
+    pub asked_said: String,
 }
 
 /// A task of the day with its facts (tasks-availability §4.1, T2): an open
@@ -759,6 +765,17 @@ pub struct OfDay {
     /// Left out of « D'ici … » (`by_the_hour`, review 32 R32-8): an optional task, one assigned
     /// to others alone, or a bigger task whose open steps count instead.
     pub uncounted: bool,
+    /// Open today with its date asked, the nearest up its chain, behind: that date (TODO 15ed).
+    pub asked_before: Option<jiff::civil::Date>,
+}
+
+/// The date asked of an open task when it is before `today`, its own or its bigger task's: what
+/// the filter « Date passée » shows, hides or keeps alone. Never said "late": a date that was.
+pub fn asked_before(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], today: jiff::civil::Date) -> Option<jiff::civil::Date> {
+    if !task.status.is_open() {
+        return None;
+    }
+    asked_up_chain(task, tasks, &jiff::tz::TimeZone::UTC).map(|(date, _)| date).filter(|date| *date < today)
 }
 
 /// Whether `task` or a bigger task up its chain is optional (`plan::is_optional`).
@@ -815,7 +832,7 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
         let minutes = if at > 0 && end > at { u32::try_from((end - at) / 60).unwrap_or(0) } else { task.estimate };
         // A bigger task beside one of its open steps listed: marked below, once every one is known.
         let uncounted = task.not_yours || optional_up_chain(task, tasks);
-        out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open(), uncounted });
+        out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open(), uncounted, asked_before: laid.and_then(|_| asked_before(task, tasks, day)) });
     };
     if let Some(laid) = laid {
         for block in laid.blocks.iter().filter(|b| b.kind == "task" || b.kind == "done") {
@@ -844,6 +861,35 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
         }
     }
     out
+}
+
+/// « D'avant » (TODO 15ed): the person's open tasks whose own date asked was
+/// before `day`, today, that the day neither lays nor keeps, the oldest date
+/// first. They stay on the day's page until they are done, moved to another
+/// date or a later start, or put off for the day (`aside`); nothing counts them.
+/// A task whose step the day shows, or that waits for an open task, is left to
+/// the plan, as in `not_laid`.
+pub fn from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>) -> Vec<OfDay> {
+    let today = day.to_string();
+    // Listed with the day already: starting today, or a step laid.
+    let wanted = |t: &crate::tasks::Task| !t.resting() && !t.not_yours && !aside.contains(&t.uid) && t.due_date().is_some_and(|due| due < day) && t.start.get(..10).is_none_or(|start| start < today.as_str());
+    let mut out: Vec<OfDay> = unlaid_where(laid, tasks, wanted)
+        .iter()
+        .filter_map(|uid| tasks.iter().find(|t| &t.uid == uid))
+        .map(|task| OfDay { uid: task.uid.clone(), minutes: task.estimate, put_back: later.contains(&task.uid), uncounted: true, asked_before: task.due_date(), ..OfDay::default() })
+        .collect();
+    out.sort_by_key(|of| of.asked_before);
+    out
+}
+
+/// `from_before` as the page's rows (`Placed`), at no time.
+pub fn placed_from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>) -> Vec<Placed> {
+    from_before(day, laid, tasks, later, aside).iter().filter_map(|of| tasks.iter().find(|t| t.uid == of.uid).map(|task| placed_task(task, of))).collect()
+}
+
+/// A task of the day as a row of the page.
+fn placed_task(task: &crate::tasks::Task, of: &OfDay) -> Placed {
+    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
 }
 
 /// The time budget to an hour of today (tasks-availability §4.6, T8): the
@@ -897,7 +943,7 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
         .collect();
     for of in of_the_day(day, zone, laid, tasks, later) {
         let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
-        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable });
+        out.push(placed_task(task, &of));
     }
     // Whole days, then by time, then at no time; the sort keeps the day's order within each.
     out.sort_by_key(|p| match (p.all_day, p.start > 0) {
@@ -920,6 +966,12 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
 /// before « Sortir ») is not shown: the plan holds it back on purpose.
 pub fn not_laid(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task]) -> Vec<String> {
     let today = day.to_string();
+    unlaid_where(laid, tasks, |t| t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str()))
+}
+
+/// The open tasks `wanted` that the day's layout neither lays nor keeps, nor
+/// any of their open steps, and that wait for no open task, in the tasks' order.
+fn unlaid_where(laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], wanted: impl Fn(&crate::tasks::Task) -> bool) -> Vec<String> {
     let in_plan = |uid: &str| laid.is_some_and(|l| l.unlaid.iter().any(|u| u == uid) || l.blocks.iter().any(|b| (b.kind == "task" || b.kind == "done") && b.key == uid));
     let open: std::collections::BTreeSet<&str> = tasks.iter().filter(|t| t.status.is_open()).map(|t| t.uid.as_str()).collect();
     // Each task's open steps, however deep.
@@ -945,7 +997,7 @@ pub fn not_laid(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, 
     };
     let waits = |task: &crate::tasks::Task| task.depends_on().any(|r| open.contains(r.uid.as_str()));
     let mut out: Vec<String> = Vec::new();
-    for task in tasks.iter().filter(|t| t.status.is_open() && (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str()))) {
+    for task in tasks.iter().filter(|t| t.status.is_open() && wanted(t)) {
         if !in_plan(&task.uid) && !step_laid(&task.uid) && !waits(task) && !out.contains(&task.uid) {
             out.push(task.uid.clone());
         }
@@ -1308,6 +1360,40 @@ mod tests {
         assert_eq!(read_day(&state_of(&dir), &dir, day()), ("---\ndate: 2026-12-15\n---\n- ici\n".to_string(), false));
         assert!(dir.join("2026-12-15 (conflicts avec la banque).md").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// TODO 15ed: what was asked before today and is still open stays on today's page, the oldest
+    /// first; not once done, moved to a later start, put off for the day, given an hour by the day
+    /// (its row then says the date), at rest, nor someone else's. Another day has none of it.
+    #[test]
+    fn what_was_asked_before_today_stays_on_the_page() {
+        use crate::tasks::{Status, Task};
+        let task = |uid: &str, due: &str| Task { uid: uid.into(), title: uid.into(), due: due.into(), estimate: 20, ..Task::default() };
+        let tasks = [
+            task("form", "2026-12-14"),
+            task("older", "2026-12-01"),
+            Task { status: Status::Completed, ..task("done", "2026-12-10") },
+            Task { start: "2026-12-18".into(), ..task("moved", "2026-12-10") },
+            task("aside", "2026-12-10"),
+            task("laid", "2026-12-12"),
+            Task { not_yours: true, ..task("theirs", "2026-12-12") },
+            task("today", "2026-12-15"),
+            task("ahead", "2026-12-20"),
+            task("undated", ""),
+        ];
+        let laid = crate::dayview::DayView { blocks: vec![crate::dayview::Block { kind: "task", key: "laid".into(), start: 100, end: 700, ..crate::dayview::Block::default() }], ..crate::dayview::DayView::default() };
+        let (none, aside) = (std::collections::BTreeSet::new(), ["aside".to_string()].into());
+        let rows = placed_from_before(day(), Some(&laid), &tasks, &none, &aside);
+        assert_eq!(rows.iter().map(|r| (r.key.as_str(), r.asked.as_str(), r.start)).collect::<Vec<_>>(), [("older", "2026-12-01", 0), ("form", "2026-12-14", 0)]);
+        let zone = jiff::tz::TimeZone::UTC;
+        let placed_today = placed(day(), &zone, Some(&laid), &[], &tasks, &none);
+        assert_eq!(placed_today.iter().map(|r| (r.key.as_str(), r.asked.as_str())).collect::<Vec<_>>(), [("laid", "2026-12-12"), ("today", "")], "the one given an hour keeps it, its date said");
+        assert!(placed(jiff::civil::date(2026, 12, 20), &zone, None, &[], &tasks, &none).iter().all(|r| r.asked.is_empty()), "another day says none");
+        // A step follows its bigger task's date; a task done has none.
+        let step = Task { uid: "step".into(), relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "form".into(), ..Default::default() }], ..Task::default() };
+        let with_step = [tasks[0].clone(), tasks[2].clone(), step];
+        let of = |uid: &str| asked_before(with_step.iter().find(|t| t.uid == uid).unwrap(), &with_step, day()).map(|d| d.to_string());
+        assert_eq!((of("step").as_deref(), of("done")), (Some("2026-12-14"), None));
     }
 
     /// The copies joined under the page's lock say what changed: the page as

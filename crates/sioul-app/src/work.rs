@@ -751,6 +751,11 @@ impl PlanShown {
         self.stamp == sioul_core::timeline::Stamp::now()
     }
 
+    /// The tasks put off for today (« Pas aujourd'hui »).
+    pub(crate) fn aside(&self) -> &BTreeSet<String> {
+        &self.desk.today.aside
+    }
+
     /// The plan's one read of the calendars (`Desk::read`), and the plan.
     pub(crate) fn read(&self) -> &[sioul_core::agenda::Occurrence] {
         &self.desk.read
