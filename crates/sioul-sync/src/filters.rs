@@ -1400,6 +1400,7 @@ mod tests {
         crate::fetch::block_on(async {
             let mut session = imap::open(&server, "x").await?;
             let _ = imap::within(COMMAND, session.create("Banque")).await?;
+            let _ = imap::within(COMMAND, session.create("Archive")).await?;
             let listed = mailbox::list(&mut session).await?;
             mailbox::save(&account.id, &listed)?;
             let _ = session.logout().await;
@@ -1435,7 +1436,7 @@ mod tests {
             filter(Field::From, "@bank.example", vec![Act::Move { folder: "banque".into() }, Act::Read]),
             Filter { conditions: vec![Condition::new(Field::List, Test::Exists, "")], actions: vec![Act::Flag], ..Filter::default() },
             filter(Field::Subject, "déjeuner", vec![Act::Move { folder: "Nowhere".into() }]),
-            // No archive on this server: one is made, as the Archive button makes it.
+            // Into the server's archive, there already: a filter never makes a folder.
             filter(Field::Subject, "facture", vec![Act::Archive]),
         ];
         let done = after_fetch(&config, &account, "x", &report.new, false, &Sharing::Alone);
@@ -1473,7 +1474,7 @@ mod tests {
         assert_eq!(statement.len(), 1, "{statement:?}");
         assert_eq!(maildir::origin_of(&statement[0]).map(|o| o.uid), Some(1), "the UID Banque gave it: {statement:?}");
         assert!(maildir::flags_of(&statement[0]).contains('S'), "read, as the filter made it");
-        assert_eq!(here_in("Archive").len(), 1, "the invoice in the archive made for it");
+        assert_eq!(here_in("Archive").len(), 1, "the invoice in the archive");
         // A second device with the same arrivals: the statement and the invoice are gone; nothing to do.
         let again = run(&account, "x", &done.acted, true).unwrap();
         assert!(again.acted.is_empty() && again.left.len() == 2, "{again:?}");
@@ -1488,7 +1489,7 @@ mod tests {
         })
         .unwrap();
         // Paul's is tried again ten minutes on; the newsletter is looked at again at each fetch.
-        assert!(due(&account), "the newsletter to look at again: the next fetch runs the filters, new mail or not");
+        assert!(due(&config, &account, || false), "the newsletter to look at again: the next fetch runs the filters, new mail or not");
         let path = Waiting::path();
         let mut aged = Waiting::load(&path);
         for wait in aged.messages.iter_mut().filter(|w| !w.elsewhere) {
@@ -1514,7 +1515,7 @@ mod tests {
         assert_eq!(stuck.acted.iter().map(|j| j.plan.by.clone()).collect::<Vec<_>>(), vec![vec![1]], "{stuck:?}");
         let inbox = on_server("inbox", "INBOX");
         assert!(inbox.iter().any(|(s, f)| s.contains("lettre") && f.iter().any(|f| f.contains("Flagged")) && f.iter().any(|f| f.contains(rules::FILTERED))), "{inbox:?}");
-        assert!(Waiting::files_of(&account, i64::MAX / 2).0.is_empty() && !due(&account));
+        assert!(Waiting::files_of(&account, i64::MAX / 2).0.is_empty() && !due(&config, &account, || false));
         // The run you ask for: read mail too, unmarked; the newsletter, read on the server, flagged again.
         crate::fetch::block_on(async {
             let mut session = imap::open(&server, "x").await?;

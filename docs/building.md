@@ -343,6 +343,8 @@ Writing to a server and sending are tested against [GreenMail](https://greenmail
 podman run -d --name sioul-greenmail -e GREENMAIL_OPTS='-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled' \
   -p 127.0.0.1:3993:3993 -p 127.0.0.1:3465:3465 -p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 docker.io/greenmail/standalone:2.1.8
 ```
+`tools/mail-server-tests.sh` runs Sioul's own tests against it (the `greenmail_` tests of `sioul-sync`, ignored elsewhere), each alone in folders of its own, with the container when it runs, else with GreenMail's jar (Java 11 or later): GitHub runs it each night, in `fast.yml`.
+
 Its certificate is its own, so the test build accepts any certificate, and only when `SIOUL_TEST_INSECURE_TLS` is set; `SIOUL_TEST_PASSWORD` stands in for the keyring. **Never build Sioul for use with this feature.**
 ```
 cargo build -p sioul-cli -p sioul-app --features sioul-cli/insecure-test-tls,sioul-app/insecure-test-tls
