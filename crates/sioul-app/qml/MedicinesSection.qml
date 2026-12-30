@@ -274,7 +274,7 @@ ColumnLayout {
             implicitWidth: implicitContentWidth + leftPadding + rightPadding
             icon.name: "view-barcode-qr"
             icon.color: section.theme.text
-            text: heading.reading
+            text: section.theme.plain(heading.reading)
             onClicked: heading.read()
         }
         Button {
