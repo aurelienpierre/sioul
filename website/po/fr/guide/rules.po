@@ -641,8 +641,8 @@ msgstr "**Une tâche** est créée, est faite, arrive à sa date, est remise à 
 
 #. item
 #: docs/guide/rules.md:176
-msgid "**An appointment** is made, moves, starts soon (a quarter of an hour before), is over, is cancelled, changes, or is removed. Its conditions read its title, its calendar, its project, its guests, its place, its category, whether it lasts the whole day or is to be confirmed, its contact."
-msgstr "**Un rendez-vous** est créé, est déplacé, commence bientôt (un quart d’heure avant), est terminé, est annulé, change, ou est supprimé. Ses conditions lisent son titre, son agenda, son projet, ses invités, son lieu, sa catégorie, s’il dure toute la journée ou est à confirmer, son contact."
+msgid "**An appointment** is made, moves, starts soon (a quarter of an hour before), is over, is cancelled, is back after being cancelled, changes, or is removed. Its conditions read its title, its calendar, its project, its guests, its place, its category, whether it lasts the whole day or is to be confirmed, its contact."
+msgstr "**Un rendez-vous** est créé, est déplacé, commence bientôt (un quart d’heure avant), est terminé, est annulé, est rétabli après une annulation, change, ou est supprimé. Ses conditions lisent son titre, son agenda, son projet, ses invités, son lieu, sa catégorie, s’il dure toute la journée ou est à confirmer, son contact."
 
 #. item
 #: docs/guide/rules.md:177

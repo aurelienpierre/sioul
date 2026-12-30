@@ -728,7 +728,8 @@ pub fn pin_view(cx: &Context, uid: &str) -> Option<PinView> {
     Some(PinView { when: pinned_when(cx, pin), at, minutes: pin.minutes(), key: pin.key.clone(), read_only: pin.read_only })
 }
 
-/// Set aside by an appointment over and not brought back (`pairs::closing`).
+/// Set aside by an appointment over (`pairs::closing`) or cancelled
+/// (`pairs::cancelling`), and not brought back.
 fn set_aside(task: &Task) -> bool {
     task.status == Status::Cancelled && !task.set_aside.is_empty() && !task.brought_back
 }
@@ -791,6 +792,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     // A mark without its end (written by 4d7bab4, or by a program that drops parameters): no date said.
     let set_aside = match Timestamp::from_second(task.set_aside_end).ok().filter(|_| task.set_aside_end > 0) {
         _ if !set_aside(task) => String::new(),
+        _ if task.cancelled_with => cx.tr.text("task-cancelled-with", None),
         Some(t) => cx.say("task-set-aside-on", &[("date", cx.tr.day(t.to_zoned(crate::zone::current()).date()))]),
         None => cx.tr.text("task-set-aside-over", None),
     };
@@ -2767,7 +2769,9 @@ mod tests {
         let back = Task { set_aside: "visit".into(), brought_back: true, ..task("back", "Brought back") };
         // A mark without its end (review of 468a123, §3.8): no empty date said.
         let unended = Task { status: Status::Cancelled, set_aside: "visit".into(), ..task("unended", "Call the clinic") };
-        let tasks = vec![aside, dropped, back, unended];
+        // Cancelled with its appointment: said so, never as over (TODO 15aw).
+        let with = Task { status: Status::Cancelled, set_aside: "visit".into(), set_aside_end: 1_793_280_600, cancelled_with: true, ..task("with", "Print the form") };
+        let tasks = vec![aside, dropped, back, unended, with];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
         let everything = Filter::default();
@@ -2775,10 +2779,11 @@ mod tests {
         let rows = |done: bool| -> Vec<(String, String)> { list(&cx, "project", done, "", Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| (r.title.clone(), r.set_aside.clone()))).collect() };
         let mut shown = rows(true);
         shown.sort();
-        assert_eq!(shown.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back", "Call the clinic", "Find the card"], "set aside, and the open one");
+        assert_eq!(shown.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back", "Call the clinic", "Find the card", "Print the form"], "set aside, and the open one");
+        assert!(shown.iter().any(|(t, said)| t == "Print the form" && said == "Cancelled with its appointment"), "{shown:?}");
         assert!(shown.iter().any(|(t, said)| t == "Find the card" && said.starts_with("Set aside") && said.contains("29 October")), "{shown:?}");
         assert!(shown.iter().any(|(t, said)| t == "Call the clinic" && said == "Set aside, its appointment over"), "{shown:?}");
-        assert!(shown.iter().all(|(t, said)| t == "Find the card" || t == "Call the clinic" || said.is_empty()));
+        assert!(shown.iter().all(|(t, said)| t != "Brought back" || said.is_empty()));
         assert_eq!(rows(false).iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back"], "with the open ones alone, not listed");
     }
 

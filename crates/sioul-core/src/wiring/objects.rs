@@ -1157,8 +1157,14 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     if once && item.start > moment.now && item.start - moment.now <= SOON {
         out.push(Happening::of("starts-soon", item.start - SOON, moment_object(&item.address, "starts-soon", &item.start.to_string())));
     }
+    // Cancelled: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if item.cancelled && memo_of(before, "cancelled") == Some("no") {
-        out.push(Happening::of("is-cancelled", moment.now, moment_object(&item.address, "is-cancelled", &item.digest())));
+        out.push(Happening::of("is-cancelled", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-cancelled", &item.digest())));
+    }
+    // It stands again (phase 28): cancelled when this device last looked, no longer. Stamped with this pass:
+    // an Undo of the cancellation puts its file back with the stamp it had before.
+    if !item.cancelled && memo_of(before, "cancelled") == Some("yes") {
+        out.push(Happening::of("is-restored", moment.now, moment_object(&item.address, "is-restored", &item.digest())));
     }
     // Each time of it to come within `COMING` (« Avant chaque fois », phase 17): named by
     // that time (its RECURRENCE-ID's form, `agenda::Turn::rid`), stamped with its start,

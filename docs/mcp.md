@@ -151,6 +151,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `set_aside` | read only | The pairing's. |
 | `brought_back` | read only | The pairing's. |
 | `set_aside_end` | read only | The pairing's. |
+| `cancelled_with` | read only | The pairing's: set aside because its appointment was cancelled, not because it was over. |
 | `untied` | read only | The pairing's. |
 | `holder` | read and written | As the child's page answers who takes it, in a child's list only; the other parent is never asked by mail from here. |
 | `elsewhere` | read only | Computed from the child's holders. |

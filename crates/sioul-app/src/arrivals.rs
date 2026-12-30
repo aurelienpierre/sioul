@@ -385,6 +385,9 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         crate::pim::nudge(shared, account);
     }
     lines.splice(0..0, done.iter().map(|d| d.line.clone()));
+    // One sentence for what one act wrote in several files (a preparation and each of its steps), said once.
+    let mut said_already = BTreeSet::new();
+    lines.retain(|line| said_already.insert(line.clone()));
     // Undo takes back all but what has no Undo of its own (`declare::NO_UNDO`: what followed an appointment
     // moved) and a time block an older device would free again (`share::following_undo_offered`). With none
     // left, the lines are said alone.

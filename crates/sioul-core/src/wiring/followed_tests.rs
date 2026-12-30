@@ -923,3 +923,171 @@ fn a_move_is_named_by_its_new_start_and_its_stamp() {
     assert_eq!(once_object(&rule("letter-task-done"), "is-done", "sioul:task/t", Some(5)), "sioul:task/t", "once per object");
     assert_eq!(objects::at_of("mid:a@example.org#arrives-work-at-home"), None);
 }
+
+/// The appointment `uid` of `visit`, cancelled or not, in `calendar`, its file stamped at `stamp`.
+fn stands(calendar: &Collection, uid: &str, cancelled: bool, stamp: &str) {
+    let text = visit(uid, "2026-11-25T13:00", stamp);
+    let text = if cancelled { text.replace("SUMMARY:Visit", "STATUS:CANCELLED\r\nSUMMARY:Visit") } else { text };
+    crate::vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), &text).unwrap();
+}
+
+/// D.8 and D.9 (TODO 15aw): an appointment cancelled cancels the task that
+/// prepares it and its open step, stamped with the appointment's own change,
+/// said so, once; a step done stays done. Back, it opens them again, as they
+/// were; cancelled a second time, it cancels them again. Off: nothing.
+#[test]
+fn a_preparation_is_cancelled_and_back_with_its_appointment() {
+    let dir = scratch("unprepared");
+    let (calendar, _) = appointment_alone("unprepared");
+    let tasks = preparation_of("unprepared");
+    let (uid, tr) = ("unprepared-dentist", Translator::new("en"));
+    let look = |on: &[&str], device: &str, memory: &mut Memory| {
+        let item = appointment_item(&calendar, uid);
+        engine_of(&dir, device, &only(on)).on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), memory, &tr)
+    };
+    let both = [crate::pairs::PREPARATION_CANCELLED, crate::pairs::PREPARATION_BACK];
+    let (mut desk, mut phone, mut off) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")), Memory::load(&dir.join("off.json")));
+    stands(&calendar, uid, false, "2026-11-23T08:00");
+    assert!(look(&both, "desk", &mut desk).done.is_empty() && look(&both, "phone", &mut phone).done.is_empty() && look(&[], "off", &mut off).done.is_empty());
+    let named = |name: &str| tasks_of(&tasks).into_iter().find(|t| t.uid == format!("unprepared-{name}")).unwrap();
+    stands(&calendar, uid, true, "2026-11-23T10:00");
+    assert!(look(&[], "off", &mut off).done.is_empty() && named("go").status.is_open(), "off: nothing");
+    let out = look(&both, "desk", &mut desk);
+    assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+    let mut did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    did.sort_unstable();
+    assert_eq!(did, [("unprepared", "sioul:task/unprepared-floss"), ("unprepared", "sioul:task/unprepared-go")]);
+    assert_eq!(out.done[0].line, "“Visit” is cancelled: what prepared it too.");
+    for name in ["go", "floss"] {
+        let task = named(name);
+        assert_eq!((task.status, task.set_aside.as_str(), task.cancelled_with), (Status::Cancelled, uid, true), "{name}");
+        let stamps = (at("2026-11-23T10:00").timestamp().as_second(), at("2026-11-25T14:00").timestamp().as_second());
+        assert_eq!((task.modified, task.set_aside_end), stamps, "{name}: the appointment's own stamp, and its end");
+    }
+    assert_eq!(named("book").status, Status::Completed, "a step done stays done");
+    assert!(look(&both, "desk", &mut desk).done.is_empty() && look(&both, "phone", &mut phone).done.is_empty(), "once");
+    // It stands again: open again, no mark left; the other device has nothing left to do.
+    stands(&calendar, uid, false, "2026-11-23T11:00");
+    let out = look(&both, "desk", &mut desk);
+    assert_eq!(out.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["prepared-again", "prepared-again"], "{:?}", out.refused);
+    assert!(!declare::undoable_act("prepared-again") && declare::undoable_act("unprepared"));
+    assert!(["go", "floss"].iter().all(|n| named(n).status.is_open() && named(n).set_aside.is_empty()));
+    assert_eq!(named("book").status, Status::Completed);
+    assert!(look(&both, "phone", &mut phone).done.is_empty());
+    // Cancelled again, as the first time: cancelled again; Undo holds against it.
+    stands(&calendar, uid, true, "2026-11-23T11:30");
+    let out = look(&both, "desk", &mut desk);
+    assert_eq!(out.done.len(), 2, "each time: {:?}", out.refused);
+    let go = out.done.iter().find(|d| d.act.result == "sioul:task/unprepared-go").unwrap();
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    assert!(engine::undo(&go.act, &place, None, &|_: &str| Some(tasks.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    assert!(named("go").status.is_open() && named("go").brought_back && !named("go").cancelled_with);
+    assert!(look(&both, "desk", &mut desk).done.is_empty() && named("go").status.is_open());
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What came after the cancellation is no preparation of what was cancelled:
+/// a step added since stays open, and its task with it; and nothing is
+/// written before the lists were read whole since, the act tried again.
+#[test]
+fn what_came_after_a_cancellation_stays_open() {
+    let dir = scratch("after-cancelled");
+    let (calendar, _) = appointment_alone("afterwards");
+    let tasks = preparation_of("afterwards");
+    let (uid, tr) = ("afterwards-dentist", Translator::new("en"));
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = |pulled: &str| {
+        let item = appointment_item(&calendar, uid);
+        let mut engine = engine_of(&dir, "desk", &only(&[crate::pairs::PREPARATION_CANCELLED]));
+        engine.local_pull = crate::moves::Pull { syncs: true, began: Some(at(pulled).timestamp().as_second()) };
+        engine.on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr)
+    };
+    stands(&calendar, uid, false, "2026-11-23T08:00");
+    assert!(look("2026-11-23T08:30").done.is_empty());
+    stands(&calendar, uid, true, "2026-11-23T10:00");
+    write(&tasks, "afterwards-rebook", TaskEdit { parent: "afterwards-go".into(), ..TaskEdit::default() }, &at("2026-11-23T10:30"));
+    let out = look("2026-11-23T09:30");
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-not-yet"), "{:?}", out.refused);
+    assert!(status(&tasks, "afterwards-floss").is_open(), "nothing before an exchange since");
+    let out = look("2026-11-23T11:00");
+    assert_eq!(out.done.iter().map(|d| d.act.result.as_str()).collect::<Vec<_>>(), ["sioul:task/afterwards-floss"], "{:?}", out.refused);
+    assert!(status(&tasks, "afterwards-rebook").is_open() && status(&tasks, "afterwards-go").is_open(), "a step to take, and its task");
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The review of phase 28: a time block to come of a preparation cancelled is
+/// freed at the next pass (B.6); what is under a step left open (it prepares
+/// another appointment) stays open; six steps just added, whose places run
+/// ahead of the clock, are cancelled all; and each comes back whole by hand.
+#[test]
+fn a_preparation_cancelled_frees_its_block_and_leaves_another_s_steps() {
+    let dir = scratch("unprepared-deep");
+    let (calendar, _) = appointment_alone("deep");
+    let tasks = preparation_of("deep");
+    let (uid, tr) = ("deep-dentist", Translator::new("en"));
+    let mut config = only(&[crate::pairs::PREPARATION_CANCELLED, "time-blocks-end-aside"]);
+    let blocks = own_blocks("unprepared-deep", &mut config);
+    let made = at("2026-11-22T09:00");
+    let other = crate::tasks::Link { uri: "sioul:event/deep-other".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
+    write(&tasks, "deep-under-floss", TaskEdit { parent: "deep-floss".into(), ..TaskEdit::default() }, &made);
+    let all = tasks_of(&tasks);
+    let floss = all.iter().find(|t| t.uid == "deep-floss").unwrap();
+    let block = blocks.dir.join("deep-block.ics");
+    let (from, to) = (at("2026-11-24T10:00").timestamp().as_second(), at("2026-11-24T11:00").timestamp().as_second());
+    crate::vdir::write_item(&block, &crate::blocks::new_block(floss, "deep-block", from, to, false, &made).unwrap()).unwrap();
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = || {
+        let mut read = steps_counted(&tasks_of(&tasks));
+        read.push(appointment_item(&calendar, uid));
+        let mut engine = engine_of(&dir, "desk", &config);
+        let again = read.iter().map(|i| i.kind).collect::<std::collections::BTreeSet<_>>();
+        let (list, event) = (tasks.clone(), read.last().cloned().unwrap());
+        engine.reread = Box::new(move |_: &std::collections::BTreeSet<&'static str>| {
+            let mut items = steps_counted(&tasks_of(&list));
+            items.push(event.clone());
+            items
+        });
+        engine.on_items(&read, &again, &mut memory, &tr)
+    };
+    stands(&calendar, uid, false, "2026-11-23T08:00");
+    assert!(look().done.is_empty());
+    stands(&calendar, uid, true, "2026-11-23T10:00");
+    let out = look();
+    assert_eq!(out.done.iter().filter(|d| d.act.act == "unprepared").count(), 3, "{:?} {:?}", out.done, out.refused);
+    assert!(block.exists());
+    let out = look();
+    assert_eq!(out.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["unblocked"], "{:?}", out.refused);
+    assert!(!block.exists() && look().done.is_empty(), "freed once");
+    // By hand: the task with all that was cancelled under it; a step under a step, with those above it.
+    let whole = |uid: &str| {
+        let mut back: Vec<String> = crate::pairs::bringing_back(&tasks_of(&tasks), uid, &noon()).into_iter().map(|(p, _)| p.file_stem().unwrap().to_string_lossy().into_owned()).collect();
+        back.sort();
+        back
+    };
+    assert_eq!(whole("deep-go"), ["deep-floss", "deep-go", "deep-under-floss"]);
+    assert_eq!(whole("deep-under-floss"), ["deep-floss", "deep-go", "deep-under-floss"]);
+    // A step of its own appointment keeps its steps; places a gap apart are no step made since.
+    let second = preparation_of("deeper");
+    write(&second, "deeper-other", TaskEdit { parent: "deeper-go".into(), links: vec![other], ..TaskEdit::default() }, &made);
+    write(&second, "deeper-under", TaskEdit { parent: "deeper-other".into(), ..TaskEdit::default() }, &made);
+    let mut all = tasks_of(&second);
+    let later = at("2026-11-23T11:00").timestamp().as_second();
+    let path = second.dir.join("deeper-floss.ics");
+    let place = crate::tasks::SORT_ORDER;
+    let text = std::fs::read_to_string(&path).unwrap();
+    let text = text.split("\r\n").filter(|l| !l.starts_with(place)).collect::<Vec<_>>().join("\r\n").replace("END:VTODO", &format!("{place}:{}\r\nEND:VTODO", later - 978_307_200));
+    crate::vdir::write_item(&path, &text).unwrap();
+    all.retain(|t| t.uid != "deeper-floss");
+    all.extend(tasks_of(&second).into_iter().filter(|t| t.uid == "deeper-floss"));
+    let event = crate::agenda::EventRef { uid: "deeper-dentist".into(), cancelled: true, end: at("2026-11-25T14:00").timestamp().as_second(), ..Default::default() };
+    let (written, waiting) = crate::pairs::cancelling(&all, &event, at("2026-11-23T10:00").timestamp().as_second(), &noon(), crate::moves::Pull::default());
+    assert_eq!(written.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>(), [path], "that step alone, the other appointment's and its step left");
+    assert!(!waiting);
+    for gone in [&calendar.dir, &tasks.dir, &second.dir, &blocks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
