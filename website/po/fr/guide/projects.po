@@ -170,7 +170,7 @@ msgstr "**Papiers et lettres** : les lettres, papiers, brouillons et contrats qu
 #. item
 #: docs/guide/projects.md:50
 msgid "**Supplies**: those its tasks use, with how many are left ([Supplies](supplies.md))."
-msgstr "**Fournitures** : celles que ses tâches utilisent, avec ce qu’il en reste ([Fournitures](supplies.md))."
+msgstr "**Stocks** : ceux que ses tâches utilisent, avec ce qu’il en reste ([Stocks](supplies.md))."
 
 #. item
 #: docs/guide/projects.md:51
