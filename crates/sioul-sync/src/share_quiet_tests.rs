@@ -552,7 +552,7 @@ fn run(seed: u64, steps: usize) -> (u32, usize) {
                     lines[d][f] = text.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "[taken]").map(str::to_string).collect();
                 }
             }
-            // A window's exchange (notes and papers read: never quiet).
+            // A window's exchange, run whole here (its listings always due, `RELIST`); passed over: `a_window_s_quiet_exchange_is_the_same_as_a_whole_one`.
             70..=77 => {
                 let d = rng.below(2) as usize;
                 let outs: Vec<Outcome> = worlds.iter().map(|w| w.exchange(d, true, now)).collect();
@@ -3028,6 +3028,324 @@ fn tasks_in_the_background_wait_for_every_device_then_merge_task_by_task() {
     assert_eq!(here.stretches.values().map(|s| (s.task.as_str(), s.ended.as_str())).collect::<Vec<_>>(), [("sioul", "hand")]);
     assert!(timelog::sessions_in(&on_phone).iter().all(|s| s.task != "laundry"), "a stretch is never a session");
     let _ = std::fs::remove_dir_all(&base);
+}
+
+// ---------------------------------------------------------------- the window's exchanges with nothing new
+
+/// Each folder below `dir` (itself too) changed lately, put a minute back
+/// once: a folder's time close to its listing is never trusted (`RACY_MS`),
+/// and a test does not wait. Another time than before: a change still shows.
+#[cfg(unix)]
+fn folders_settled(dir: &Path) {
+    let recent = std::fs::metadata(dir).unwrap().modified().unwrap().elapsed().is_ok_and(|ago| ago.as_secs() < 30);
+    for entry in std::fs::read_dir(dir).unwrap().filter_map(Result::ok).filter(|e| e.path().is_dir()) {
+        folders_settled(&entry.path());
+    }
+    if recent {
+        a_minute_back(&[dir]);
+    }
+}
+
+/// Two devices that share their notes, exchanging as their windows do (`Sharing::files`).
+#[cfg(unix)]
+struct Windows {
+    base: PathBuf,
+    folder: PathBuf,
+    key: [u8; 32],
+    desk: Computer,
+    phone: Computer,
+    now: std::cell::Cell<i64>,
+}
+
+#[cfg(unix)]
+impl Windows {
+    fn new(name: &str) -> Windows {
+        let base = scratch(name);
+        let folder = base.join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        RELIST.with(|r| r.set(10 * MINUTE));
+        let windows = Windows { base, folder, key, desk, phone, now: std::cell::Cell::new(NOW) };
+        for c in [&windows.desk, &windows.phone] {
+            std::fs::create_dir_all(windows.notes(c)).unwrap();
+        }
+        entry(&windows.desk, &windows.folder, &windows.key, |e| e.start(NOW / 1000));
+        windows
+    }
+
+    fn notes(&self, c: &Computer) -> PathBuf {
+        self.base.join(if c.id == self.desk.id { "desk-notes" } else { "phone-notes" })
+    }
+
+    fn note(&self, c: &Computer, name: &str) -> String {
+        std::fs::read_to_string(self.notes(c).join(name)).unwrap_or_default()
+    }
+
+    fn exchange(&self, c: &Computer, files: bool, hurry: Option<&std::sync::atomic::AtomicBool>) -> Outcome {
+        let notes = self.notes(c);
+        folders_settled(&notes);
+        self.now.set(self.now.get() + 5_000);
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+        let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+        exchange(&Sharing { folder: &self.folder, computer: &c.id, key: &self.key, memory: &c.memory, files, hurry }, &stores, self.now.get()).unwrap()
+    }
+
+    fn turn(&self, c: &Computer) -> Outcome {
+        self.exchange(c, true, None)
+    }
+
+    /// Exchanges until one has nothing to do: that one, and the last that ran whole.
+    fn settle(&self, c: &Computer) -> (Outcome, Outcome) {
+        // Its look for the sealed files made now, not in the middle of what follows.
+        self.now.set(self.now.get() + 11 * MINUTE);
+        let mut last = self.turn(c);
+        for _ in 0..5 {
+            let next = self.turn(c);
+            if next.quiet {
+                return (next, last);
+            }
+            last = next;
+        }
+        panic!("never settled: {last:?}");
+    }
+
+    fn done(self) {
+        RELIST.with(|r| r.set(0));
+        let _ = std::fs::remove_dir_all(&self.base);
+    }
+}
+
+/// What an outcome says, but for its times.
+fn said(o: &Outcome) -> impl PartialEq + std::fmt::Debug {
+    (o.pending, o.wrote, o.problems.clone(), o.withheld.clone(), (o.client_files_open, o.client_files_held, o.client_files_elsewhere))
+}
+
+/// The window's exchange, notes read too, does nothing when nothing changed
+/// (until 30 December 2026 it read its whole memory each minute: seconds of a
+/// phone's processor), and says what the one before said. It hides no
+/// change: from the other device, a setting, a note made, changed, renamed or
+/// taken out; from here, the same.
+#[cfg(unix)]
+#[test]
+fn a_window_s_exchange_with_nothing_new_is_passed_over_and_hides_no_change() {
+    let w = Windows::new("quiet-window");
+    let (desk, phone) = (&w.desk, &w.phone);
+    std::fs::create_dir_all(w.notes(desk).join("admin")).unwrap();
+    std::fs::write(w.notes(desk).join("plan.md"), "the plan\n").unwrap();
+    std::fs::write(w.notes(desk).join("admin/lease.md"), "the lease\n").unwrap();
+    desk.write("config/safe-senders.txt", "a@example.org\n");
+    w.turn(desk);
+    w.turn(phone);
+    assert_eq!(w.note(phone, "admin/lease.md"), "the lease\n");
+    let settle = || {
+        w.settle(desk);
+        w.settle(phone);
+    };
+    settle();
+    let (idle, last) = w.settle(phone);
+    assert_eq!(said(&idle), said(&last));
+    assert_eq!((idle.sent, idle.received, idle.written.len()), (0, 0, 0));
+    let kept = memory_stamps_of(phone);
+    asked();
+    assert!(w.turn(phone).quiet && asked() == 0 && memory_stamps_of(phone) == kept, "nothing asked of the notes, its memory not written");
+    // One without the notes and papers is not one with them, nor the other way round.
+    assert!(!w.exchange(phone, false, None).quiet);
+    assert!(!w.turn(phone).quiet);
+    // Each change of the desk's: sent at its next exchange, received at the phone's.
+    let across = |what: &str| {
+        let went = w.turn(desk);
+        assert!(!went.quiet && went.sent > 0, "{what}: {went:?}");
+        let came = w.turn(phone);
+        assert!(!came.quiet && came.received > 0, "{what}: {came:?}");
+    };
+    settle();
+    desk.write("config/safe-senders.txt", "a@example.org\nb@example.org\n");
+    across("a setting");
+    assert!(phone.read("config/safe-senders.txt").contains("b@example.org"));
+    settle();
+    std::fs::write(w.notes(desk).join("admin/deposit.md"), "the deposit\n").unwrap();
+    across("a note made");
+    assert_eq!(w.note(phone, "admin/deposit.md"), "the deposit\n");
+    settle();
+    std::fs::write(w.notes(desk).join("admin/.new"), "the lease, signed\n").unwrap();
+    std::fs::rename(w.notes(desk).join("admin/.new"), w.notes(desk).join("admin/lease.md")).unwrap();
+    across("a note saved");
+    assert_eq!(w.note(phone, "admin/lease.md"), "the lease, signed\n");
+    settle();
+    std::fs::rename(w.notes(desk).join("plan.md"), w.notes(desk).join("plans.md")).unwrap();
+    across("a note renamed");
+    assert_eq!((w.note(phone, "plans.md"), w.note(phone, "plan.md")), ("the plan\n".to_string(), String::new()));
+    settle();
+    std::fs::remove_file(w.notes(desk).join("admin/deposit.md")).unwrap();
+    across("a note taken out");
+    assert_eq!(w.note(phone, "admin/deposit.md"), "");
+    // Written in place, its folder told by the watch: at once. Untold: at the next whole listing, as ever.
+    settle();
+    std::fs::write(w.notes(desk).join("plans.md"), "the plan, in place\n").unwrap();
+    told_folders(&[w.notes(desk)]);
+    across("a note written in place");
+    assert_eq!(w.note(phone, "plans.md"), "the plan, in place\n");
+    settle();
+    w.settle(desk);
+    std::fs::write(w.notes(desk).join("plans.md"), "the plan, untold\n").unwrap();
+    assert!(w.turn(desk).quiet, "no folder changed, none told");
+    RELIST.with(|r| r.set(0));
+    across("a note written in place, untold");
+    assert_eq!(w.note(phone, "plans.md"), "the plan, untold\n");
+    RELIST.with(|r| r.set(10 * MINUTE));
+    // The phone's own change goes the other way.
+    settle();
+    std::fs::write(w.notes(phone).join("shopping.md"), "bread\n").unwrap();
+    assert!(w.turn(phone).sent > 0 && w.turn(desk).received > 0);
+    assert_eq!(w.note(desk, "shopping.md"), "bread\n");
+    w.done();
+}
+
+/// A settings file written again with the same entries changes nothing for
+/// the others: still nothing to do; one entry changed, and it goes.
+#[cfg(unix)]
+#[test]
+fn a_settings_file_written_again_the_same_does_not_wake_the_window_s_exchange() {
+    let w = Windows::new("quiet-rewritten");
+    let (desk, phone) = (&w.desk, &w.phone);
+    phone.write("state/health-state.toml", "[taken]\n\"a@100\" = 100\n");
+    w.turn(desk);
+    w.turn(phone);
+    w.settle(phone);
+    phone.write("state/health-state.toml", "# written again\n[taken]\n\"a@100\" = 100\n");
+    assert!(w.turn(phone).quiet, "the same entries");
+    phone.write("state/health-state.toml", "[taken]\n\"a@100\" = 101\n");
+    let went = w.turn(phone);
+    assert!(!went.quiet && went.sent == 1, "{went:?}");
+    w.turn(desk);
+    assert!(desk.read("state/health-state.toml").contains("= 101"));
+    // One that does not read is never the same.
+    w.settle(phone);
+    phone.write("state/health-state.toml", "[taken\n");
+    assert!(!w.turn(phone).quiet);
+    w.done();
+}
+
+/// Two notes whose names one storage takes for one: said at each exchange,
+/// one waiting; the exchanges with nothing else to do are passed over, and say it still.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_name_clash_stays_said_by_the_exchanges_passed_over() {
+    let w = Windows::new("quiet-clash");
+    let (desk, phone) = (&w.desk, &w.phone);
+    std::fs::write(w.notes(desk).join("Lease.md"), "one\n").unwrap();
+    std::fs::write(w.notes(desk).join("lease.md"), "other\n").unwrap();
+    w.turn(desk);
+    w.turn(phone);
+    let (idle, last) = w.settle(phone);
+    assert_eq!(idle.problems.iter().filter(|p| p.starts_with("share-name-clash:")).count(), 1, "{idle:?}");
+    assert_eq!((idle.pending, said(&idle)), (1, said(&last)));
+    w.done();
+}
+
+/// A note whose content is not come yet is waited for: never passed over.
+/// Nor after an exchange that hurried, which left notes unread.
+#[cfg(unix)]
+#[test]
+fn a_note_waited_for_or_a_hurried_exchange_is_never_passed_over() {
+    let w = Windows::new("quiet-waits");
+    let (desk, phone) = (&w.desk, &w.phone);
+    w.turn(desk);
+    w.turn(phone);
+    std::fs::write(w.notes(desk).join("plan.md"), "the plan\n").unwrap();
+    w.turn(desk);
+    let (blobs, aside) = (w.folder.join("blobs"), w.base.join("blobs-aside"));
+    std::fs::rename(&blobs, &aside).unwrap();
+    for _ in 0..4 {
+        let waits = w.turn(phone);
+        assert!(!waits.quiet && waits.pending == 1, "{waits:?}");
+    }
+    let _ = std::fs::remove_dir_all(&blobs);
+    std::fs::rename(&aside, &blobs).unwrap();
+    w.now.set(w.now.get() + HOUR_MS);
+    w.turn(phone);
+    assert_eq!(w.note(phone, "plan.md"), "the plan\n");
+    w.settle(phone);
+    QUIET.lock().unwrap().remove(&phone.memory);
+    let hurry = std::sync::atomic::AtomicBool::new(true);
+    assert!(!w.exchange(phone, true, Some(&hurry)).quiet);
+    assert!(!w.turn(phone).quiet, "what a hurried exchange left is looked at");
+    w.done();
+}
+
+/// The window's exchanges allowed to be passed over against the same ones
+/// run whole: two identical worlds, one random script, notes among what changes.
+#[cfg(unix)]
+#[test]
+fn a_window_s_quiet_exchange_is_the_same_as_a_whole_one() {
+    RELIST.with(|r| r.set(10 * MINUTE));
+    let mut quiet = 0;
+    for seed in 1..=8 {
+        let base = scratch(&format!("quiet-window-diff-{seed}"));
+        let worlds = [Twin::new(&base, "a", true), Twin::new(&base, "b", false)];
+        let notes = |w: usize, d: usize| base.join(if w == 0 { "a" } else { "b" }).join(if d == 0 { "desk-notes" } else { "phone-notes" });
+        for (w, d) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            std::fs::create_dir_all(notes(w, d).join("admin")).unwrap();
+        }
+        let mut rng = Rng(seed * 2_654_435_761 + 11);
+        let mut now = NOW;
+        let before = quieted();
+        for step in 0..200 {
+            let (d, n) = (rng.below(2) as usize, rng.below(6));
+            match rng.below(100) {
+                // A note made or saved, or taken out.
+                0..=9 => {
+                    let gone = rng.below(4) == 0;
+                    for w in 0..2 {
+                        let at = notes(w, d).join(if n % 2 == 0 { "admin" } else { "" }).join(format!("note-{n}.md"));
+                        // Made anew, never written in place: its folder's time says it.
+                        let _ = std::fs::remove_file(&at);
+                        if !gone {
+                            std::fs::write(&at, format!("note {n} at step {step}\n")).unwrap();
+                        }
+                    }
+                }
+                // A setting.
+                10..=14 => {
+                    for w in &worlds {
+                        w.devices[d].write("state/health-state.toml", &format!("[taken]\n\"a@{n}\" = {step}\n"));
+                    }
+                }
+                15..=19 => now += 11 * MINUTE,
+                _ => {
+                    let outs: Vec<Outcome> = (0..2)
+                        .map(|w| {
+                            let (world, notes) = (&worlds[w], notes(w, d));
+                            let c = &world.devices[d];
+                            folders_settled(&notes);
+                            if !world.quiet {
+                                QUIET.lock().unwrap().remove(&c.memory);
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(3));
+                            let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+                            let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+                            exchange(&Sharing { folder: &world.folder, computer: &c.id, key: &world.key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap()
+                        })
+                        .collect();
+                    let all = |o: &Outcome| (o.sent, o.received, o.pending, o.wrote, o.problems.clone(), o.written.clone(), o.waits.clone());
+                    assert_eq!(all(&outs[0]), all(&outs[1]), "seed {seed} step {step} device {d} (quiet {})", outs[0].quiet);
+                }
+            }
+            now += 5_000;
+            assert_eq!(worlds[0].state(), worlds[1].state(), "seed {seed} step {step}");
+            for d in 0..2 {
+                for n in 0..6 {
+                    let read = |w: usize| std::fs::read_to_string(notes(w, d).join(if n % 2 == 0 { "admin" } else { "" }).join(format!("note-{n}.md"))).ok();
+                    assert_eq!(read(0), read(1), "seed {seed} step {step} device {d} note {n}");
+                }
+            }
+        }
+        quiet += quieted() - before;
+        let _ = std::fs::remove_dir_all(&base);
+    }
+    RELIST.with(|r| r.set(0));
+    assert!(quiet > 20, "passed over too seldom to mean anything: {quiet}");
 }
 
 /// The settled exchanges' memory (`QUIET`) is held for a copy alone: the files an exchange with
