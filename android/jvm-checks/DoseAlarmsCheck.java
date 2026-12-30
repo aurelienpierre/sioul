@@ -21,7 +21,11 @@ import java.util.TreeMap;
  * and what is due within the half hour (the chain check of e3505f7, low 24),
  * never one that rang, whose decision may be running (the A4 check, #0 and
  * #22); a dose that replaced one whose reminder was taken away as gone, past
- * the half hour, is armed once, at once (the A4 check, #1).
+ * the half hour, is armed once, at once (the A4 check, #1). A dose reminded
+ * that Rust still lists, to remind again until it is answered, keeps its
+ * alarm at its next repeat, armed even when it never was or is long past its
+ * own time; no longer listed, it is cancelled as before; and a repeat alone
+ * sounds again over the reminder shown, which it replaces.
  */
 public final class DoseAlarmsCheck
 {
@@ -43,6 +47,8 @@ public final class DoseAlarmsCheck
     {
         final Map<String, Long> android = new TreeMap<>();
         String record = "[]";
+        /** How many alarms the hands gave Android, in all. */
+        int armed;
     }
 
     /** The processes of Sioul's that run (their pids), as Android would list them. */
@@ -85,8 +91,10 @@ public final class DoseAlarmsCheck
         DoseAlarms.Plan plan = DoseAlarms.Plan.of(new JSONArray(phone.record), doses, now, process.armedHere, (pid, boot) -> boot == 1 && RUNNING.contains(pid));
         for (String key : plan.cancel)
             phone.android.remove(key);
-        for (JSONObject dose : plan.arm)
+        for (JSONObject dose : plan.arm) {
             phone.android.put(dose.optString("key"), dose.optLong("at"));
+            phone.armed++;
+        }
         phone.record = plan.record.toString();
         process.armedHere = true;
     }
@@ -112,6 +120,173 @@ public final class DoseAlarmsCheck
     {
         phone.android.put(key, at);
         phone.record = DoseAlarms.Plan.againIn(new JSONArray(phone.record), key, at, "Lumiel").toString();
+    }
+
+    /** Rust's tag on a dose reminded already, listed at its next repeat (`repeat`). */
+    static JSONArray repeating(JSONArray doses, String key) throws Exception
+    {
+        for (int i = 0; i < doses.length(); i++)
+            if (key.equals(doses.getJSONObject(i).optString("key")))
+                doses.getJSONObject(i).put("repeat", true);
+        return doses;
+    }
+
+    /** A reminder shown, as DoseReceiver.decided makes it: out of the record (DoseAlarms.reminded), then asked again at `at` when Rust says so. */
+    static void shown(Phone phone, String key, long again) throws Exception
+    {
+        phone.record = DoseAlarms.Plan.remindedIn(new JSONArray(phone.record), key).toString();
+        if (again > 0)
+            again(phone, key, again);
+    }
+
+    /** The names an entry of the record holds, in order. */
+    static String names(String record, int which) throws Exception
+    {
+        return new java.util.TreeSet<>(new JSONArray(record).getJSONObject(which).keySet()).toString();
+    }
+
+    static String read(java.nio.file.Path file) throws java.io.IOException
+    {
+        return new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** A method's body in a source, from its signature to its closing brace at four spaces. */
+    static String body(String source, String signature)
+    {
+        int at = source.indexOf(signature);
+        if (at < 0)
+            return "";
+        int end = source.indexOf("\n    }\n", at);
+        return end < 0 ? source.substring(at) : source.substring(at, end);
+    }
+
+    /**
+     * A reminded dose still listed keeps its alarm at its next repeat: Corvan
+     * at 08:00 reminded at 08:00, to remind again every quarter of an hour.
+     * Its receiver asks again at 08:15; Rust lists it from then on at its
+     * next repeat, its key its dose's own time.
+     */
+    static void aRemindedDoseStillListedKeepsItsAlarmAtItsNextRepeat() throws Exception
+    {
+        long h0755 = 7 * 60 * MIN + 55 * MIN, h0800 = 8 * 60 * MIN, h0815 = h0800 + 15 * MIN, h0830 = h0800 + 30 * MIN;
+        Phone phone = new Phone();
+        Process steps = new Process();
+        hand(phone, steps, doses("corvan@0800", h0800), h0755);
+        rings(phone, "corvan@0800", h0800, steps);
+        shown(phone, "corvan@0800", h0815);
+        int armed = phone.armed;
+        hand(phone, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0800 + MIN);
+        expect("reminded, listed at its next repeat: its alarm kept there", phone.android, "{corvan@0800=" + h0815 + "}");
+        expect("kept, not given again", phone.armed, armed);
+        expect("the record holds its key, its time and its name, nothing of the repeat", names(phone.record, 0), "[at, key, title]");
+        hand(phone, new Process(), repeating(doses("corvan@0800", h0815), "corvan@0800"), h0800 + 2 * MIN);
+        expect("the other process's first hand: given again at its repeat (a stop by force forgets it)", phone.android + " " + phone.armed, "{corvan@0800=" + h0815 + "} " + (armed + 1));
+        // The repeat rings at 08:15, shown again; asked again at 08:30, listed there.
+        rings(phone, "corvan@0800", h0815, steps);
+        hand(phone, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + 5_000);
+        expect("its repeat rung, decided still: not rung twice", phone.android, "{}");
+        shown(phone, "corvan@0800", h0830);
+        hand(phone, steps, repeating(doses("corvan@0800", h0830), "corvan@0800"), h0815 + MIN);
+        expect("repeated: its alarm at the next repeat", phone.android, "{corvan@0800=" + h0830 + "}");
+        // A reminder shown that asked nothing again (an alarm that died before it asked): the hand arms its repeat.
+        Phone silent = new Phone();
+        hand(silent, steps, doses("corvan@0800", h0800), h0755);
+        rings(silent, "corvan@0800", h0800, steps);
+        shown(silent, "corvan@0800", 0);
+        hand(silent, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0800 + MIN);
+        expect("shown, nothing asked again: armed at its repeat by the hand", silent.android, "{corvan@0800=" + h0815 + "}");
+        // Its receiver died at 08:15 with its decision (a kill): Rust lists the next repeat, and the hand arms it.
+        rings(silent, "corvan@0800", h0815, steps);
+        Process other = new Process();
+        hand(silent, other, repeating(doses("corvan@0800", h0830), "corvan@0800"), h0815 + 2 * MIN);
+        expect("a repeat whose decision died: the next one armed", silent.android, "{corvan@0800=" + h0830 + "}");
+        // Every half hour, looked at between two repeats (08:15, a mark made elsewhere): a hand moves the
+        // look to the repeat, as a hand always ended the quarter-hour look; without a hand it stays.
+        Phone half = new Phone();
+        hand(half, steps, doses("corvan@0800", h0800), h0755);
+        rings(half, "corvan@0800", h0800, steps);
+        shown(half, "corvan@0800", h0815);
+        expect("looked at again within the quarter of an hour", half.android, "{corvan@0800=" + h0815 + "}");
+        hand(half, steps, repeating(doses("corvan@0800", h0830), "corvan@0800"), h0800 + MIN);
+        expect("a hand: at its repeat, the look between ended as before", half.android, "{corvan@0800=" + h0830 + "}");
+        // Asleep at its repeat: its receiver asks again at waking, and no hand listing an earlier repeat wakes it.
+        long h2300 = 23 * 60 * MIN, h0700 = 31 * 60 * MIN;
+        Phone asleep = new Phone();
+        hand(asleep, steps, doses("lumiel@2300", h2300), h2300 - 5 * MIN);
+        rings(asleep, "lumiel@2300", h2300, steps);
+        shown(asleep, "lumiel@2300", h2300 + 15 * MIN);
+        rings(asleep, "lumiel@2300", h2300 + 15 * MIN, steps);
+        again(asleep, "lumiel@2300", h0700);
+        hand(asleep, steps, repeating(doses("lumiel@2300", h2300 + 30 * MIN), "lumiel@2300"), h2300 + 16 * MIN);
+        hand(asleep, new Process(), repeating(doses("lumiel@2300", h2300 + 45 * MIN), "lumiel@2300"), h2300 + 31 * MIN);
+        expect("asleep: kept at waking, whatever repeat is listed", asleep.android, "{lumiel@2300=" + h0700 + "}");
+    }
+
+    /** A dose no longer listed is cancelled as before: answered, its next dose due, half a day past, its repeats switched off. */
+    static void aDoseNoLongerListedIsCancelledAsBefore() throws Exception
+    {
+        long h0755 = 7 * 60 * MIN + 55 * MIN, h0800 = 8 * 60 * MIN, h0815 = h0800 + 15 * MIN;
+        Phone phone = new Phone();
+        Process steps = new Process(), window = new Process();
+        hand(phone, steps, doses("corvan@0800", h0800, "lumiel@2000", h0800 + 12 * 60 * MIN), h0755);
+        rings(phone, "corvan@0800", h0800, steps);
+        shown(phone, "corvan@0800", h0815);
+        hand(phone, steps, repeating(doses("corvan@0800", h0815, "lumiel@2000", h0800 + 12 * 60 * MIN), "corvan@0800"), h0800 + MIN);
+        expect("reminded, listed: both held", phone.android.size(), 2);
+        hand(phone, window, doses("lumiel@2000", h0800 + 12 * 60 * MIN), h0800 + 5 * MIN);
+        expect("answered (no longer listed): its repeat cancelled, by either process", phone.android, "{lumiel@2000=" + (h0800 + 12 * 60 * MIN) + "}");
+        expect("out of the record", new JSONArray(phone.record).length(), 1);
+        // Reminded, never listed again (a Rust that repeats nothing, repeats switched off): its
+        // quarter-hour look cancelled by the next hand, as before (the A4 check, #7).
+        Phone before = new Phone();
+        hand(before, steps, doses("corvan@0800", h0800), h0755);
+        rings(before, "corvan@0800", h0800, steps);
+        shown(before, "corvan@0800", h0815);
+        hand(before, steps, doses(), h0800 + MIN);
+        expect("reminded, not listed: nothing held, as before", before.android + " " + before.record, "{} []");
+    }
+
+    /**
+     * A repeat past half an hour and never armed is armed: its time in the
+     * list is its next repeat, to come, whatever its dose's own.
+     */
+    static void aRepeatPastHalfAnHourAndNeverArmedIsArmed() throws Exception
+    {
+        long h0800 = 8 * 60 * MIN, h0940 = 9 * 60 * MIN + 40 * MIN, h0945 = h0940 + 5 * MIN;
+        // Reminded on the computer at 08:00; the phone, switched on at 09:40, never held it.
+        Phone phone = new Phone();
+        hand(phone, new Process(), repeating(doses("corvan@0800", h0945), "corvan@0800"), h0940);
+        expect("a repeat to come of a dose long past, never armed: armed", phone.android, "{corvan@0800=" + h0945 + "}");
+        expect("kept for a restart", new JSONArray(phone.record).getJSONObject(0).optLong("at"), h0945);
+        // Not reminded, past the half hour, never armed: left alone still, tagged or not by an older rule.
+        Phone late = new Phone();
+        hand(late, new Process(), doses("corvan@0800", h0800), h0940);
+        expect("its own time long past, no repeat: none, as before", late.android, "{}");
+        // A repeat whose time went by within the half hour (handed a moment late): it rings at once, Rust decides.
+        Phone just = new Phone();
+        hand(just, new Process(), repeating(doses("corvan@0800", h0940), "corvan@0800"), h0940 + MIN);
+        expect("a repeat a minute past: armed, it rings now", just.android, "{corvan@0800=" + h0940 + "}");
+    }
+
+    /** A repeat alone sounds again, over the reminder it replaces; read from the sources, as Android's notifications cannot be made here. */
+    static void aRepeatSoundsAgainAndReplacesTheReminderShown() throws Exception
+    {
+        expect("the first reminder: one sound", DoseAlarms.soundsAgain(false, false), false);
+        expect("a repeat: its sound again", DoseAlarms.soundsAgain(true, false), true);
+        expect("a repeat over the reminder to check in Sioul its broadcast just put up: no second sound", DoseAlarms.soundsAgain(true, true), false);
+        expect("no repeat said (a Rust that repeats nothing): as before", DoseAlarms.soundsAgain(new JSONObject("{\"show\":true}").optBoolean("repeat"), false), false);
+        java.nio.file.Path sources = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul");
+        String alarms = read(sources.resolve("DoseAlarms.java"));
+        String receiver = read(sources.resolve("DoseReceiver.java"));
+        String decided = body(receiver, "private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)");
+        expect("source: Rust's \"repeat\" decides the sound", decided.contains("DoseAlarms.soundsAgain(said.optBoolean(\"repeat\"), fellBack));"), true);
+        String remind = body(alarms, "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again)");
+        expect("source: a repeat's reminder alerts again, the first once", remind.contains("reminder(context, key, title, body).setOnlyAlertOnce(!again)"), true);
+        String reminder = body(alarms, "private static Notification.Builder reminder(Context context, String key, String title, String text)");
+        expect("source: every other reminder of a dose alerts once", reminder.contains(".setOnlyAlertOnce(true);") && alarms.split("setOnlyAlertOnce\\(", -1).length - 1 == 2, true);
+        String show = body(alarms, "private static void show(Context context, String key, Notification.Builder reminder)");
+        expect("source: one reminder per dose, replaced, never a second beside it", show.contains(".notify(key, REMINDER, reminder.build());") && alarms.split("\\.notify\\(", -1).length - 1 == 1, true);
+        expect("source: a repeat keeps the doses' channel, never one of its own", alarms.split("new Notification\\.Builder\\(", -1).length - 1 == 1 && reminder.contains("new Notification.Builder(context, PauseMode.dosesChannelNow(context))"), true);
     }
 
     public static void main(String[] args) throws Exception
@@ -202,6 +377,10 @@ public final class DoseAlarmsCheck
         expect("armed once: not again at the next hand", moved.android.containsKey("corvan@1410"), false);
         hand(moved, new Process(), doses("corvan@2010", h1410 + 6 * 60 * MIN), h1452 + 2 * MIN);
         expect("reminded since (no longer listed): out of the record", new JSONArray(moved.record).length(), 1);
+        aRemindedDoseStillListedKeepsItsAlarmAtItsNextRepeat();
+        aDoseNoLongerListedIsCancelledAsBefore();
+        aRepeatPastHalfAnHourAndNeverArmedIsArmed();
+        aRepeatSoundsAgainAndReplacesTheReminderShown();
         System.out.println(failed == 0 ? "DoseAlarmsCheck: " + checked + " checks passed." : "DoseAlarmsCheck: " + failed + " of " + checked + " failed.");
         System.exit(failed == 0 ? 0 : 1);
     }

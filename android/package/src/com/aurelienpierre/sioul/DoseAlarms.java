@@ -203,8 +203,10 @@ final class DoseAlarms
 
     /**
      * Rust's coming doses (android/main.cpp): JSON [{key, at (Unix
-     * milliseconds), title}], from half a day back (each dose not marked nor
-     * reminded) to two days ahead. What Android is to hold is decided from
+     * milliseconds), title}], from half a day back (each dose not marked) to
+     * two days ahead; one reminded already and still not answered is listed
+     * with the time of its next repeat as its `at` (`"repeat": true`), so that
+     * its alarm is kept there. What Android is to hold is decided from
      * the record every process reads fresh (`Plan`), under its lock: those
      * no longer listed cancelled, those new or moved armed, a dose asked
      * again later kept at that time, nothing else touched. Any thread, any
@@ -342,12 +344,7 @@ final class DoseAlarms
         FileLock held = null;
         try {
             held = lockRecord(context);
-            JSONArray doses = record(context);
-            JSONArray left = new JSONArray();
-            for (int i = 0; i < doses.length(); i++)
-                if (!key.equals(key(doses.optJSONObject(i))))
-                    left.put(doses.opt(i));
-            keepRecord(context, left);
+            keepRecord(context, Plan.remindedIn(record(context), key));
         } catch (IOException e) {
             Log.e(TAG, "Doses: the alarms' record could not be held. " + Plain.kind(e));
         } finally {
@@ -366,8 +363,14 @@ final class DoseAlarms
      * 1b6795e, M6); new or moved, armed; past by more than `GRACE_MS` and
      * never armed, left alone, unless Rust tags it as the dose that replaced
      * one whose reminder was taken away as gone (`REPLACES`): armed once, at
-     * once, and kept at that time. A dose no longer listed (marked, reminded,
-     * gone, half a day past): cancelled. This process's first hand arms again
+     * once, and kept at that time. A dose no longer listed (marked, gone,
+     * half a day past, reminded and not to remind again): cancelled. A dose
+     * reminded that Rust still lists, to remind again until it is answered,
+     * comes with the time of its next repeat as its time (`"repeat": true`),
+     * its key still its dose's own time: by the rules above it is armed
+     * there, never armed before or more than `GRACE_MS` past its own time,
+     * since the time judged is the repeat's; kept later where its receiver
+     * asked (waking); and no rule reads the tag. This process's first hand arms again
      * every one still to come or due within `GRACE_MS` (a force stop forgets
      * Android's alarms), but one whose alarm rang (`RANG`), whose decision may
      * still be running (the A4 check, #0 and #22).
@@ -438,6 +441,16 @@ final class DoseAlarms
                 if (!listed.contains(key))
                     plan.cancel.add(key);
             return plan;
+        }
+
+        /** The record without a dose whose reminder was shown: not to ring again after a restart, unless asked again (`againIn`). */
+        static JSONArray remindedIn(JSONArray kept, String key)
+        {
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < kept.length(); i++)
+                if (!key.equals(key(kept.optJSONObject(i))))
+                    out.put(kept.opt(i));
+            return out;
         }
 
         /** The record with a dose's alarm noted as rung at `now`, decided by the process `pid` in the boot `boot` (`RANG`). */
@@ -678,8 +691,24 @@ final class DoseAlarms
         return doses == null || doses.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
-    /** Rust's reminder, as Rust said it, with "Taken"; a tap opens Sioul on the dose's question. */
-    static void remind(Context context, String key, String title, String body, String name, String taken)
+    /**
+     * Whether a reminder sounds again over the one its dose shows: a repeat
+     * (Rust's `"repeat"`, a dose reminded and still not answered), never the
+     * first reminder, and not a repeat that replaces the reminder to check in
+     * Sioul its own broadcast put up a moment before, which sounded.
+     */
+    static boolean soundsAgain(boolean repeat, boolean fellBack)
+    {
+        return repeat && !fellBack;
+    }
+
+    /**
+     * Rust's reminder, as Rust said it, with "Taken"; a tap opens Sioul on the
+     * dose's question. `again`: it sounds even over the dose's reminder still
+     * shown ({@link #soundsAgain}), which it replaces, as every reminder of a
+     * dose does: one tag and one number per dose, never two in the shade.
+     */
+    static void remind(Context context, String key, String title, String body, String name, String taken, boolean again)
     {
         Intent press = new Intent(context, DoseReceiver.class).setAction(TAKEN).setData(address(key))
                            .putExtra(NAME, name).putExtra(TITLE, title).putExtra(BODY, body);
@@ -688,7 +717,7 @@ final class DoseAlarms
         Notification.Action action = new Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.sioul_notification),
             taken == null || taken.isEmpty() ? words(TAKEN_WORD) : taken, button).build();
-        show(context, key, reminder(context, key, title, body).addAction(action));
+        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).addAction(action));
     }
 
     /** "Taken" recorded: the reminder becomes a quiet line, "Taken at 08:03", for half a day. */
@@ -738,7 +767,7 @@ final class DoseAlarms
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(open)
             .setAutoCancel(true)
-            // Replaced (by "Taken", by Rust's answer after the fallback): no second sound.
+            // Replaced (by "Taken", by Rust's answer after the fallback): no second sound; a repeat's alone (`remind`).
             .setOnlyAlertOnce(true);
     }
 
