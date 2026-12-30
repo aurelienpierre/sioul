@@ -459,6 +459,39 @@ Item {
             compare([read.verb, read.notice, read.words], ["read", "0123456789abcdef", ""])
         }
 
+        // A reply goes off the window's thread (`actOff`): its box waits with its words, a second
+        // press sends nothing more; refused, the words stay and the box says why; taken, it closes.
+        function test_a_reply_waits_for_its_answer_with_its_words() {
+            const asked = []
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                const answered = Object.assign({}, mock.plain[0], { answer: { phone: "p1", notice: "n1", app: "org.signal", label: "Signal", line: "l1", offered: true, read: false, texts: false, placeholder: "Reply", note: "", on_phone: "", limit: 2000, mine: [] } })
+                replying([answered])
+                section.replyingTo = answered.ids[0]
+                tryVerify(() => box() !== undefined)
+                box().text = "On my way"
+                const send = () => buttons(section, "replies-send")[0]
+                send().clicked()
+                compare(asked.length, 1)
+                compare([asked[0].act, asked[0].json.verb, asked[0].json.args.words], ["phone-messages", "reply", "On my way"])
+                verify(box().readOnly && !send().enabled, "the box waits")
+                compare(box().text, "On my way")
+                section.send({ key: answered.ids[0], answer: answered.answer, modelData: answered }, "On my way")
+                compare(asked.length, 1, "one reply")
+                mock.actedOff(asked[0].token, JSON.stringify({ said: "Not sent." }))
+                verify(!box().readOnly && box().text === "On my way", "refused: the words stay")
+                compare(labels(section, "Not sent.").length, 1)
+                send().clicked()
+                compare(asked.length, 2)
+                compare(labels(section, "Not sent.").length, 0)
+                mock.actedOff(asked[1].token, JSON.stringify({ key: "k1", said: "" }))
+                compare(section.replyingTo, "")
+                compare(section.drafts[answered.ids[0]], "")
+            } finally {
+                mock.actOff = undefined
+            }
+        }
+
         // The phone's tab reads and writes its choices off the window's thread (`actOff`
         // "phone-messages"): nothing written by the window itself; the answer shows the tab again.
         function test_the_phone_s_tab_asks_off_the_window_s_thread() {

@@ -55,8 +55,29 @@ ColumnLayout {
     readonly property var lineRows: section.porch.newOnes(section.shown.lines)
     readonly property int count: section.textRows.length + section.lineRows.length
 
-    function act(verb, args) {
-        return JSON.parse(section.sioul.phoneMessages(verb, JSON.stringify(args || {})) || "null")
+    // The replies on their way to being written, by their line's key: their box waits.
+    property var sending: ({})
+    // Why the reply of each line, by its key, was not taken: said in its box.
+    property var refused: ({})
+
+    // What the acts write (a reply's request, a number blocked), off the window's thread:
+    // `then` is given the answer, the rows then read again.
+    readonly property ActsOff acts: ActsOff {
+        sioul: section.sioul
+    }
+    function act(verb, args, then) {
+        section.acts.act("phone-messages", { verb: verb, args: args || {} }, () => section.sioul.phoneMessages(verb, JSON.stringify(args || {})), then)
+    }
+    function textsAct(verb, args, then) {
+        section.acts.act("texts", { verb: verb, args: args }, () => section.sioul.texts(verb, JSON.stringify(args)), then)
+    }
+    // The answer's words said in the status line, and the rows read again.
+    function settled(answer) {
+        section.answered(answer)
+        section.reload()
+    }
+    function mark(name, key, value) {
+        section[name] = Object.assign({}, section[name], { [key]: value })
     }
 
     // Made off the window's thread (`ask`): what was last made shows at
@@ -78,41 +99,52 @@ ColumnLayout {
 
     // A reply from the box: through the notification's own Reply (a request
     // the phone decides once), or as one of Sioul's own texts; its state then
-    // under their messages. What refused it is said in the box.
+    // under their messages. The box waits for the answer, its words kept; what refused it is said
+    // in the box, or in the status line once the box is closed.
     function send(line, words) {
         const answer = line.answer
         const typed = words.trim()
-        if (!answer || typed === "")
-            return ""
+        const key = line.key
+        if (!answer || typed === "" || section.sending[key] === true)
+            return
+        section.mark("refused", key, "")
+        section.mark("sending", key, true)
+        const then = sent => {
+            section.mark("sending", key, false)
+            if (sent.said) {
+                section.mark("refused", key, sent.said)
+                if (section.replyingTo !== key)
+                    section.sioul.status = sent.said
+                return
+            }
+            // The first reply in an app that marks the conversation read said so once.
+            if (answer.note !== "")
+                section.sioul.setViewFlag("replies-note-" + answer.app, true)
+            section.drafts[key] = ""
+            if (section.replyingTo === key)
+                section.replyingTo = ""
+            section.reload()
+        }
         // A text from the phone it came to, never another's SIM.
-        const sent = answer.texts ? JSON.parse(section.sioul.texts("send", JSON.stringify({ to: line.modelData.dial, body: typed, phone: answer.phone })) || "null") || ({})
-                                  : section.act("reply", { phone: answer.phone, verb: "reply", notice: answer.notice, app: answer.app, line: answer.line, words: typed }) || ({})
-        if (sent.said)
-            return sent.said
-        // The first reply in an app that marks the conversation read said so once.
-        if (answer.note !== "")
-            section.sioul.setViewFlag("replies-note-" + answer.app, true)
-        section.drafts[line.key] = ""
-        section.replyingTo = ""
-        section.reload()
-        return ""
+        if (answer.texts)
+            section.textsAct("send", { to: line.modelData.dial, body: typed, phone: answer.phone }, then)
+        else
+            section.act("reply", { phone: answer.phone, verb: "reply", notice: answer.notice, app: answer.app, line: answer.line, words: typed }, then)
     }
 
     // Taken back while it waits for the phone, said at once ("Taking it back…", no
     // Take back again; too late, said, when the phone had taken it already); sent
     // again (a new key) where that fits.
     function takeBack(key) {
-        section.answered(section.act("take-back", { key: key }))
-        section.reload()
+        section.act("take-back", { key: key }, section.settled)
     }
     function sendAgain(answer, mine) {
         if (mine.texts)
-            section.sioul.texts("again", JSON.stringify({ key: mine.key }))
+            section.textsAct("again", { key: mine.key }, section.reload)
         else
             // The conversation's notification now, never the refused reply's own, which its app may have replaced:
             // the phone finds its first, on its way, through any notification of the conversation (L-2).
-            section.answered(section.act("reply", { phone: answer.phone, verb: "reply", notice: answer.notice, app: answer.app, line: answer.line, words: mine.text, again: mine.key }))
-        section.reload()
+            section.act("reply", { phone: answer.phone, verb: "reply", notice: answer.notice, app: answer.app, line: answer.line, words: mine.text, again: mine.key }, section.settled)
     }
 
     // A line's main action: Reply where offered; else text back, call back, or its number copied.
@@ -151,7 +183,7 @@ ColumnLayout {
     function chosen(id, row) {
         const line = row.modelData
         if (id === "reply") {
-            row.replySaid = ""
+            section.mark("refused", row.key, "")
             section.replyingTo = row.key
         } else if (id === "text") {
             if (section.shown.texts)
@@ -245,7 +277,8 @@ ColumnLayout {
             readonly property bool replying: section.replyingTo !== "" && section.replyingTo === line.key
             readonly property bool canReply: line.answer !== null && (line.answer.offered || line.answer.texts)
             readonly property var main: section.mainOf(line.modelData, line.canReply && !line.replying)
-            property string replySaid: ""
+            readonly property string replySaid: section.refused[line.key] || ""
+            readonly property bool sending: section.sending[line.key] === true
 
             sioul: section.sioul
             theme: section.theme
@@ -376,6 +409,7 @@ ColumnLayout {
                     placeholderText: line.answer ? section.theme.plain(line.answer.placeholder) : ""
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
+                    readOnly: line.sending
                     text: section.drafts[line.key] || ""
                     onTextChanged: section.drafts[line.key] = words.text
                     Accessible.name: placeholderText
@@ -386,7 +420,7 @@ ColumnLayout {
                     }
                     Keys.onPressed: event => {
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                            line.replySaid = section.send(line, words.text)
+                            section.send(line, words.text)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Escape) {
                             section.replyingTo = ""
@@ -419,9 +453,9 @@ ColumnLayout {
                     spacing: 6
 
                     Button {
-                        enabled: words.text.trim() !== "" && line.answer !== null && words.length <= line.answer.limit
+                        enabled: !line.sending && words.text.trim() !== "" && line.answer !== null && words.length <= line.answer.limit
                         text: section.sioul.text("replies-send")
-                        onClicked: line.replySaid = section.send(line, words.text)
+                        onClicked: section.send(line, words.text)
                     }
                     Button {
                         flat: true
@@ -471,8 +505,7 @@ ColumnLayout {
         theme: section.theme
         onConfirmed: {
             if (readAsk.answer)
-                section.answered(section.act("reply", { phone: readAsk.answer.phone, verb: "read", notice: readAsk.answer.notice, app: readAsk.answer.app, line: readAsk.answer.line, words: "" }))
-            section.reload()
+                section.act("reply", { phone: readAsk.answer.phone, verb: "read", notice: readAsk.answer.notice, app: readAsk.answer.app, line: readAsk.answer.line, words: "" }, section.settled)
         }
     }
     // Blocking is asked once: their calls go to voicemail, their messages stay on the phone.
@@ -483,9 +516,6 @@ ColumnLayout {
 
         sioul: section.sioul
         theme: section.theme
-        onConfirmed: {
-            section.answered(section.act("block", { number: blockAsk.number }))
-            section.reload()
-        }
+        onConfirmed: section.act("block", { number: blockAsk.number }, section.settled)
     }
 }

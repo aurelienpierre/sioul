@@ -1306,7 +1306,8 @@ pub mod qobject {
         /// {key, answer} (`answer_conflict`'s JSON), "aside" {keys} ({problem}: `set_overlap_aside`),
         /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON),
         /// "batch" {things, asked} (`change_things`' JSON), "phone-messages" {verb, args} (the
-        /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"). A file
+        /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
+        /// "reply", "take-back", "block"), "texts" {verb, args} (the Porch's "send", "again"). A file
         /// chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
         /// "pgp-import" {url, passphrase} ({problem}), "letters-add" {files} ({said}),
@@ -6876,6 +6877,15 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             }
             answer
         }
+        // A text sent or sent again from the Porch (PhoneMessagesSection.qml): `texts::call`, your
+        // phone told at once.
+        "texts" => {
+            let (answer, travels) = crate::texts::call(&shared.hours, &text("verb"), &asked["args"].to_string());
+            if travels {
+                crate::share::exchange(qt, shared);
+            }
+            answer
+        }
         // Several tasks or events changed in one act (the lists' selection bar, `batch::apply`):
         // every file read and written here, never on the window's thread (data-loss brief 3).
         "batch" => crate::batch::apply(qt, shared, &asked["things"].to_string(), &asked["asked"].to_string()),
@@ -10281,7 +10291,11 @@ impl qobject::Sioul {
         queue.put(
             "mail-acts",
             Box::new(move || {
-                let answer = act_off_made(&qt, &shared, &act, &json);
+                // An act that breaks is still answered, so that what waits for it never waits for good.
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_off_made(&qt, &shared, &act, &json))).unwrap_or_else(|_| {
+                    let broke = tr().text("task-save-failed-unknown", None);
+                    serde_json::json!({ "problem": broke, "said": broke }).to_string()
+                });
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().acted_off(QString::from(&token), QString::from(&answer)));
             }),
         );
@@ -16324,6 +16338,15 @@ mod tests {
         assert!(act.contains("setup.actsOff.act(\"phone-messages\""), "{act}");
         assert_eq!(tab.matches("setup.sioul.phoneMessages(").count(), 1, "the old door only as the stand-in's");
         assert!(act.find("setup.actsOff.act(").unwrap() < act.find("setup.sioul.phoneMessages(").unwrap(), "{act}");
+        // The Porch's replies, take-backs and blocks too, a text's sending among them.
+        let arm = made.split("\"texts\" =>").nth(1).expect("the texts' act").split("\n        }\n").next().unwrap();
+        assert!(arm.contains("crate::texts::call(&shared.hours, &text(\"verb\"), &asked[\"args\"].to_string())") && arm.contains("crate::share::exchange(qt, shared)"), "{arm}");
+        let porch = include_str!("../qml/PhoneMessagesSection.qml");
+        for (act, door) in [("section.acts.act(\"phone-messages\"", "section.sioul.phoneMessages("), ("section.acts.act(\"texts\"", "section.sioul.texts(")] {
+            assert_eq!(porch.matches(door).count(), 1, "{door} only as the stand-in's");
+            let line = porch[..porch.find(door).unwrap()].rsplit('\n').next().unwrap();
+            assert!(line.contains(act) && line.contains("() => "), "{line}");
+        }
     }
 
     /// Implementer 97's leftovers: the Porch's conflict answered, an overlap set aside, the spam
