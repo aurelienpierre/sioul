@@ -653,7 +653,7 @@ pub(super) fn agenda_change(agenda: &sioul_core::agendas::Agenda, persons: &siou
             AgendaChange::Field("whose", whose.map(|w| w.id().to_string()).unwrap_or_default())
         }
         "area" => {
-            let area = if value.is_empty() { String::new() } else { sioul_core::areas::Area::parse(value).ok_or_else(|| "area is work, admin or leisure, joined by + (work+admin); nothing was changed.".to_string())?.id() };
+            let area = if value.is_empty() { String::new() } else { sioul_core::areas::Area::parse(value).ok_or_else(|| "area is work, admin, household or leisure, joined by + (work+admin); nothing was changed.".to_string())?.id() };
             AgendaChange::Field("area", area)
         }
         "person" => {
@@ -1028,7 +1028,7 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         "area" => {
             if !matches!(value.to_lowercase().as_str(), "" | "everything") && sioul_core::areas::Area::parse(&value).is_none() {
-                return Err("area is work, admin or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
+                return Err("area is work, admin, household or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
             }
         }
         _ if field.starts_with("at.") => {
@@ -1037,7 +1037,7 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 return Err("A cell is at.work, at.admin, at.leisure, at.meals or at.sleep; nothing was changed.".into());
             }
             if device_said::said_cell(&value).is_none() {
-                return Err("A cell takes work, admin or leisure, joined by +, none for nothing, or usual (as the device's areas say); nothing was changed.".into());
+                return Err("A cell takes work, admin, household or leisure, joined by +, none for nothing, or usual (as the device's areas say); nothing was changed.".into());
             }
         }
         _ if calls => {
@@ -1073,7 +1073,7 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 _ if calls => sioul_core::calls_line::say(&path, &s.config, &id, &field, &value, &s.tr),
                 _ => {
                     let time = device_said::cell_time(&field["at.".len()..]).ok_or_else(|| "A cell is at.work, at.admin, at.leisure, at.meals or at.sleep.".to_string())?;
-                    let areas = device_said::said_cell(&value).ok_or_else(|| "A cell takes work, admin or leisure, joined by +, none, or usual.".to_string())?;
+                    let areas = device_said::said_cell(&value).ok_or_else(|| "A cell takes work, admin, household or leisure, joined by +, none, or usual.".to_string())?;
                     device_said::set_cell(&path, &id, time, areas).map(|()| None)
                 }
             }
@@ -1136,7 +1136,7 @@ pub(super) fn device_asked(changes: &serde_json::Map<String, Value>, region: Opt
             "area" => {
                 let area = text(key, value)?;
                 if !area.is_empty() && !area.eq_ignore_ascii_case("everything") && sioul_core::areas::Area::parse(&area).is_none() {
-                    return Err("area is work, admin or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
+                    return Err("area is work, admin, household or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
                 }
                 out.push(("area".to_string(), area));
             }
@@ -1157,7 +1157,7 @@ pub(super) fn device_asked(changes: &serde_json::Map<String, Value>, region: Opt
                     let said = text(time, cell)?;
                     let said = if said.is_empty() { "usual".to_string() } else { said };
                     if device_said::said_cell(&said).is_none() {
-                        return Err("A cell takes work, admin or leisure, joined by +, none for nothing, or usual (null) as the device's areas say; nothing was changed.".into());
+                        return Err("A cell takes work, admin, household or leisure, joined by +, none for nothing, or usual (null) as the device's areas say; nothing was changed.".into());
                     }
                     out.push((format!("at.{time}"), said));
                 }

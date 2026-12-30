@@ -39,7 +39,7 @@ pub(crate) struct MovementsArgs {
     /// Money out only.
     #[arg(long)]
     out: bool,
-    /// What it is for: work, admin, leisure, joined by commas.
+    /// What it is for: work, admin, household, leisure, joined by commas.
     #[arg(long)]
     area: Option<String>,
     /// At least this much, whatever its sign.
@@ -324,7 +324,7 @@ pub(crate) struct MoneyMailArgs {
     min: Option<String>,
     #[arg(long)]
     max: Option<String>,
-    /// What it is for: work, admin, leisure, joined by commas.
+    /// What it is for: work, admin, household, leisure, joined by commas.
     #[arg(long)]
     area: Option<String>,
     /// received, paid, order, bill or refund.

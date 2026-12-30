@@ -1356,7 +1356,7 @@ pub(super) fn meaning_on_given(value: &Value, text: &str) -> Result<Option<Vec<(
 /// An event's `area` as given: "" for its agenda's, else work, admin,
 /// leisure or several joined by +, said as `areas::Area::id` says them.
 pub(super) fn area_given(value: &Value) -> Result<String, String> {
-    let words = value.as_str().ok_or("“area” is a text: work, admin, leisure, several joined by +, or \"\" for its agenda's.")?;
+    let words = value.as_str().ok_or("“area” is a text: work, admin, household, leisure, several joined by +, or \"\" for its agenda's.")?;
     if words.trim().is_empty() {
         return Ok(String::new());
     }

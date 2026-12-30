@@ -122,7 +122,7 @@ No other application was compared for this page.
 id = "stamps"          # made once from its name; never changed
 name = "Stamps"
 category = "Post"
-area = "work"          # work, admin, leisure, joined by "+"; unsaid: every time
+area = "work"          # work, admin, household, leisure, joined by "+"; unsaid: every time
 unit = ""              # unsaid: a piece
 buy = "1.39"
 sell = ""
