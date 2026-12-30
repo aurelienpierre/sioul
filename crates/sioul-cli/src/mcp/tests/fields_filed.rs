@@ -607,9 +607,11 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         note: Some("Green ones.".into()),
         picture: Some("data:image/png;base64,iVBORw0KGgo=".into()),
         fields: Some([("colour".to_string(), toml::Value::String("green".into()))].into()),
+        // What a medicine's box adds (the health list's) is read only through MCP for now.
+        ..Change::default()
     };
     let id = supplies::change(&root, "", &sample).unwrap();
-    let known = ItemChange { came_in: Some("2030-01-02".into()), expiry: Some("2031-01-31".into()), batch: Some("L1".into()), order: Some("O-1".into()), order_mail: Some("mid:order-1@shop.example".into()), serial: Some("S-1".into()), full: Some("12".into()) };
+    let known = ItemChange { came_in: Some("2030-01-02".into()), expiry: Some("2031-01-31".into()), batch: Some("L1".into()), order: Some("O-1".into()), order_mail: Some("mid:order-1@shop.example".into()), ..ItemChange::default() };
     let lot = supplies::add_item(&root, &device, &id, &known, Qty::whole(12), jiff::Timestamp::now().as_second()).unwrap();
     let list = supplies::file_in(&root);
     let on_disk = keys_on_disk(&list, "supply", &id, &[("item", "items")]);

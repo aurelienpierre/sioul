@@ -348,6 +348,9 @@ fn doses_left_and_the_day_the_stock_ends() {
     assert_eq!(stock_words(&l, &supply.unit, &tr), "1 box and 12 tablet");
     let words = left_words(&l, &supply.unit, &tr);
     assert!(words.starts_with("42 tablet · 21 doses · until ") && words.contains("31"), "{words}");
+    // The card's lines, each its own.
+    let card = card_left(&l, &supply.unit, &tr);
+    assert_eq!((card.words.as_str(), card.doses.starts_with("21 doses · until "), card.expired.as_str(), card.note.as_str()), ("1 box and 12 tablet", true, "", ""));
     // Both good for long: every unit is a dose.
     let long = vec![lot("a", "30", Some("30"), "2031-03-31", 100), lot("b", "12", Some("30"), "", 200)];
     let l = left(&health_, &supply, &long, &now);
@@ -359,6 +362,7 @@ fn doses_left_and_the_day_the_stock_ends() {
     let old = vec![lot("c", "5", Some("30"), "2030-03-01", 50), lot("b", "12", Some("30"), "", 200)];
     let l = left(&health_, &supply, &old, &now);
     assert_eq!((l.units.text(), l.expired, l.doses), ("12".into(), 1, 12));
+    assert_eq!(card_left(&l, &supply.unit, &tr).expired, "1 box past its date");
     // Nothing reckoned while the doses go on: to count again.
     let l = left(&health_, &supply, &[], &now);
     assert!(l.recount && l.doses == 0 && l.until.is_empty());
@@ -373,6 +377,7 @@ fn doses_left_and_the_day_the_stock_ends() {
     let hourly = health(vec![Medicine { schedule: Schedule::Hours { hours: 6, from: stamp(10, 0, 0) }, ..thyrolan.clone() }]);
     let l = left(&hourly, &supply, &long, &now);
     assert_eq!((l.doses, l.about, l.until.as_str()), (42, true, "2030-03-20"));
+    assert_eq!(card_left(&l, &supply.unit, &tr).note, "goes down at each take marked");
     assert!(left_words(&l, &supply.unit, &tr).contains("about 42 doses"));
     // No size known anywhere: units alone.
     let bare = Supply { per_pack: None, ..supply.clone() };

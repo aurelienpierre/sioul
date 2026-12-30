@@ -599,7 +599,16 @@ pub fn left_words(left: &Left, unit: &str, tr: &crate::i18n::Translator) -> Stri
     if left.recount {
         return tr.text("supplies-to-recount", None);
     }
-    let units = supplies::amount(left.units, unit, tr);
+    format!("{} · {}", supplies::amount(left.units, unit, tr), doses_words(left, tr))
+}
+
+/// The doses left alone: « 42 prises · jusqu’au 14 février », « environ 42
+/// prises », « 42 prises · en pause »; « à recompter » for a stock reckoned
+/// at nothing while its doses go on.
+pub fn doses_words(left: &Left, tr: &crate::i18n::Translator) -> String {
+    if left.recount {
+        return tr.text("supplies-to-recount", None);
+    }
     let mut args = crate::i18n::args();
     args.set("doses", left.doses);
     let day = left.until.parse::<Date>().ok();
@@ -613,7 +622,31 @@ pub fn left_words(left: &Left, unit: &str, tr: &crate::i18n::Translator) -> Stri
         (false, false, true) => tr.text("supplies-doses-left", Some(&args)),
         (false, false, false) => tr.text("supplies-doses-only", Some(&args)),
     };
-    format!("{units} · {doses}")
+    doses
+}
+
+/// What a medicine's card says of its stock, each a line of its own, ""
+/// for a line that is not shown: the stock in boxes and units, the doses
+/// left and the day it ends, the boxes past their date, and that it goes
+/// down only at each take marked (a medicine every few hours).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CardLeft {
+    pub words: String,
+    pub doses: String,
+    pub expired: String,
+    pub note: String,
+}
+
+/// `CardLeft` of what is left.
+pub fn card_left(left: &Left, unit: &str, tr: &crate::i18n::Translator) -> CardLeft {
+    let mut args = crate::i18n::args();
+    args.set("boxes", left.expired);
+    CardLeft {
+        words: stock_words(left, unit, tr),
+        doses: doses_words(left, tr),
+        expired: if left.expired > 0 { tr.text("supplies-boxes-expired", Some(&args)) } else { String::new() },
+        note: if left.by_marks { tr.text("supplies-lowers-at-marks", None) } else { String::new() },
+    }
 }
 
 /// One box's row: « 12 sur 30 · périme le 31 mars 2028 · lot AB12 »; a box

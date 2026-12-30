@@ -590,11 +590,14 @@ pub struct Item {
     pub order_mail: String,
     /// A medicine's box: its own serial number, as its code says it
     /// (`barcodes::Reading::serial`); "" for a box that carries none. A box
-    /// read twice is found by it (`healthsupplies::box_of_serial`).
+    /// read twice is found by it (`healthsupplies::box_of_serial`). Said only
+    /// where there is one: any other item reads as it always did.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub serial: String,
     /// How many units it held when full (the supply's `per_pack` when it
     /// came in); none: not known. A box holding less is a started one: taken
     /// first (`Lot::order_key`), and said « 12 of 30 ».
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub full: Option<Qty>,
 }
 
