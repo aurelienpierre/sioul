@@ -289,6 +289,38 @@ fn the_memory_kept_is_read_again_once_another_process_wrote_it() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// What a process keeps between exchanges goes once another process wrote
+/// the files it was read from (a phone's window exchanging while its
+/// background service runs no step), and stays while they are as they were.
+#[test]
+fn what_is_kept_goes_once_another_process_wrote_its_files() {
+    let base = scratch("kept-stale");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let phone = Computer::new(&base, "phone");
+    let list = phone.path("config/known-senders.txt");
+    phone.write("config/known-senders.txt", "a@example.org\n");
+    phone.exchange(&folder, &key, NOW);
+    let kept = || (KEPT.lock().unwrap().contains_key(&phone.memory), LINES.lock().unwrap().contains_key(&list));
+    // The whole process's: another test's may go too, never one that still stands.
+    let_go_stale();
+    assert_eq!(kept(), (true, true), "nothing changed: kept");
+    phone.write("config/known-senders.txt", "a@example.org\nb@example.org\n");
+    let_go_stale();
+    assert_eq!(kept(), (true, false), "the log changed alone");
+    // Another process's exchange: its memory.json is another file.
+    let bytes = std::fs::read(&phone.memory).unwrap();
+    let beside = phone.memory.with_extension("other");
+    std::fs::write(&beside, bytes).unwrap();
+    std::fs::rename(&beside, &phone.memory).unwrap();
+    assert!(let_go_stale());
+    assert_eq!(kept(), (false, false), "its memory's file written again: gone");
+    // The next exchange reads it again and goes on.
+    phone.exchange(&folder, &key, NOW + MINUTE);
+    assert_eq!(kept(), (true, true));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A log of lines (the senders' lists here; on a phone, the texts' log of
 /// megabytes) is read through once, then again only once it changed.
 #[test]

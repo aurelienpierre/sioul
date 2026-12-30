@@ -1131,6 +1131,20 @@ pub extern "C" fn sioul_steps_in_service() {
     sioul_sync::share::set_keeping(true);
 }
 
+/// A step passed over because Sioul's window shows and exchanges by itself
+/// (StepService, on its worker's thread, once a step ran in this process):
+/// what is kept here of the sharing and no longer stands goes
+/// (`share::let_go_stale`), its memory handed back to the system.
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_steps_passed() {
+    let _ = std::panic::catch_unwind(|| {
+        if sioul_sync::share::let_go_stale() {
+            crate::perf::hand_back();
+        }
+    });
+}
+
 /// Do-not-disturb applied in Sioul's own process (DndReceiver): asked by the
 /// service, at its next end, after a restart.
 ///
