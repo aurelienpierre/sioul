@@ -47,6 +47,7 @@ Item {
             "en": {
                 "ui-parameters": "Settings",
                 "settings-tab-ai": "AI agents",
+                "settings-tab-keys": "Keys",
                 "settings-about-ai": "What AI agents may read and change: each type of thing, each project, person and client, and the protections.",
                 "group-agents": "AI agents",
                 "group-reach": "What agents reach",
@@ -75,6 +76,7 @@ Item {
             "fr": {
                 "ui-parameters": "Paramètres",
                 "settings-tab-ai": "Agents d’IA",
+                "settings-tab-keys": "Touches",
                 "settings-about-ai": "Ce que les agents d’IA peuvent lire et changer : chaque type de chose, chaque projet, personne et client, et les protections.",
                 "group-agents": "Agents d’IA",
                 "group-reach": "Ce que les agents atteignent",

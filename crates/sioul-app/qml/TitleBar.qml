@@ -39,7 +39,6 @@ Rectangle {
     property real placesWidth: 56
     // The places' buttons' margin on each side (Places.qml's `inset`).
     readonly property int inset: bar.window.placesNamed ? 8 : 6
-    readonly property alias statusLine: line
     readonly property alias namesButton: namesToggle
 
     implicitHeight: 36
@@ -92,16 +91,22 @@ Rectangle {
         Layout.bottomMargin: 1
         Layout.preferredWidth: 40
         focusPolicy: Qt.TabFocus
+        // The key that leaves the full screen, as the person set it.
+        readonly property string leaving: {
+            const key = windowButton.modelData === "maximize" && windowButton.full && bar.window.commands ? bar.window.commands.keyOf("full-screen") : ""
+            return key !== "" ? " (" + key + ")" : ""
+        }
+
         padding: 0
         display: AbstractButton.IconOnly
         icon.width: 16
         icon.height: 16
         icon.color: bar.theme.text
         icon.name: windowButton.modelData === "minimize" ? "window-minimize" : windowButton.modelData === "close" ? "window-close" : windowButton.maximized || windowButton.full ? "window-restore" : "window-maximize"
-        text: bar.sioul.text(windowButton.modelData === "minimize" ? "titlebar-minimize"
+        text: bar.theme.plain(bar.sioul.text(windowButton.modelData === "minimize" ? "titlebar-minimize"
                              : windowButton.modelData === "close" ? (bar.window.trayHolds ? "titlebar-close-tray" : "titlebar-close")
                              : windowButton.full ? "titlebar-full-screen-leave"
-                             : windowButton.maximized ? "titlebar-restore" : "titlebar-maximize")
+                             : windowButton.maximized ? "titlebar-restore" : "titlebar-maximize") + windowButton.leaving)
         Accessible.name: windowButton.text
         ToolTip.visible: windowButton.hovered
         ToolTip.text: bar.theme.plain(windowButton.text)
@@ -149,7 +154,7 @@ Rectangle {
             theme: bar.theme
             iconName: bar.window.placesNamed ? "sidebar-collapse-left" : "sidebar-expand-left"
             name: bar.sioul.text(bar.window.placesNamed ? "ui-places-names-hide" : "ui-places-names-show")
-            keys: "F9"
+            keys: bar.window.commands ? bar.window.commands.keyOf("names") : "F9"
             named: bar.window.placesNamed && namesToggle.spans
             onChosen: bar.window.togglePlaces(namesToggle.visualFocus)
         }

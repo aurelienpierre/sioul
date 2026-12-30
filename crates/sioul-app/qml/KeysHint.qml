@@ -19,8 +19,24 @@ Label {
     // What the status line leaves for it: nothing else said, wide enough.
     property bool room: true
 
+    // The window's commands (Commands.qml), whose keys it says; null in a stand-in: nothing said.
+    property var commands: null
+
+    // A command and its key, "" for one left without a key.
+    function of(id, words) {
+        const key = hint.commands.keyOf(id)
+        return key === "" ? "" : key + " " + words
+    }
+
     visible: hint.room && hint.sioul.keyboard === true
-    text: hint.sioul.text("ui-keys")
+    text: hint.commands === null ? "" : [
+        hint.of("palette", hint.sioul.text("keys-hint-palette")),
+        hint.sioul.text("keys-hint-places"),
+        hint.of("new", hint.sioul.text("keys-hint-new")),
+        hint.of("undo", hint.sioul.text("keys-hint-undo")),
+        hint.of("refresh", hint.sioul.text("keys-hint-refresh"))
+    ].filter(t => t !== "").join(" · ")
+    textFormat: Text.PlainText
     elide: Text.ElideRight
     color: hint.theme.muted
     font.pixelSize: 12

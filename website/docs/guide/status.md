@@ -46,6 +46,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The card Now** is one list of lines: one press says what you are doing or what may reach you, one word ends it, and F8 opens it ([Pauses](pauses.md#what-you-say-about-now)). **Reachable** is gone: **Let everything through** does it, and lets numbers nobody knows ring too ([What reaches you](notifications.md#let-everything-through)). **Fetch mail every minute** is in the menu of the places' refresh button, and only fetches.
 - **The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, rows can be selected with Shift and the arrows, and Alt with an arrow moves a task, a step or a message; keys go to Settings, to the next place, tab or part of the window, and to the page's search ([First steps](first-steps.md)).
 - **The palette** (Ctrl+K): one field that finds what can be done, the places, the settings by their names and your own things ([First steps](first-steps.md#the-palette)).
+- **The keys can be changed**: [Settings ▸ Keys](settings.md#keys) gives the window's commands other keys, or none.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

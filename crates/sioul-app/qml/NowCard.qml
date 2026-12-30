@@ -30,6 +30,10 @@ Popup {
     property bool below: false
     // The window (main.qml): its moment, Free time's and the day's review's doors.
     property var window: null
+    // The key of a command (Commands.qml), as the person set it; the usual one in a stand-in.
+    function keyOf(id, usual) {
+        return card.window && card.window.commands ? card.window.commands.held[id] || "" : usual
+    }
     readonly property var moment: card.window && card.window.moment ? card.window.moment : ({})
     readonly property var now: card.moment.now || ({ short: "", then: "", kind: "any", by_you: false, next: "", work: [], free: false, free_after: "", done: false, back: "", eat_until: "", everywhere: true })
     readonly property var meal: card.moment.meal || ({ offered: false, eating: false, choices: [] })
@@ -437,16 +441,16 @@ Popup {
 
         // The status line's two keys, which an open pop-up keeps from it.
         Shortcut {
-            sequence: "F8"
-            enabled: card.visible
+            sequence: card.keyOf("now", "F8")
+            enabled: card.visible && sequence !== ""
             onActivated: {
                 card.byKey = true
                 card.close()
             }
         }
         Shortcut {
-            sequence: "Pause"
-            enabled: card.visible
+            sequence: card.keyOf("too-much", "Pause")
+            enabled: card.visible && sequence !== ""
             onActivated: {
                 card.close()
                 card.sioul.pauseNow()

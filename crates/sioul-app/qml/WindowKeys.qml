@@ -9,8 +9,8 @@
 // the next region and the one before: the places, the page's head, the page,
 // the card, the status line.
 //
-// The digits are read by the key's place too (`byPlace`, asked by the frame,
-// BackFrame.qml, for a key nothing took): on a BÉPO or an AZERTY keyboard, the
+// The digits are read by the key's place too (`digitAt`, asked for a key
+// nothing took: Commands.qml's `byPlace`): on a BÉPO or an AZERTY keyboard, the
 // digit row gives signs without Shift. Nothing here acts while a popup is
 // open: Qt holds a window's shortcuts back then.
 //
@@ -58,17 +58,6 @@ Item {
             return -1
         const code = scanCode - (system === "windows" || system === "android" ? 0 : 8)
         return code >= 2 && code <= 11 ? (code - 1) % 10 : -1
-    }
-
-    // A key nothing took: Ctrl with a key of the digit row, whatever it writes. True when it was one.
-    function byPlace(event: var): bool {
-        if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.ControlModifier)
-            return false
-        const n = keys.digitAt(event.nativeScanCode, Qt.platform.os)
-        if (n < 0)
-            return false
-        keys.digit(n)
-        return true
     }
 
     // The place above (-1) or below (1) in the column; nothing past its ends.

@@ -101,9 +101,9 @@ Item {
             waitForRendering(places)
             const refresh = all(places, i => i.iconName === "view-refresh")[0]
             verify(refresh !== undefined, "the refresh button")
-            compare(refresh.tip, "ui-refresh-all")
+            compare(refresh.tip, "ui-refresh-all (F5)")
             mock.synced = "Mail fetched at 10:14."
-            compare(refresh.tip, "ui-refresh-all\nMail fetched at 10:14.")
+            compare(refresh.tip, "ui-refresh-all (F5)\nMail fetched at 10:14.")
         }
 
         function names(places) {

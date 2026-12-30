@@ -441,6 +441,7 @@ Item {
         // buttons beside them are. Where a keyboard is attached (KeysHint.qml).
         KeysHint {
             sioul: line.sioul
+            commands: line.window.commands || null
             theme: line.theme
             room: line.atTop && line.sentence === "" && line.offer.line === "" && !line.compact
             Layout.fillWidth: true

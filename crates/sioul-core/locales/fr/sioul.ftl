@@ -636,9 +636,14 @@ ui-no-accounts = Pas encore de compte : ajoutez le premier dans « Ajouter u
 ui-accounts-reading = Lecture de vos comptes…
 ui-watching = En attente de nouveaux courriels.
 ui-no-budgets = Pas encore de budgets : ajoutez-en un ici. Sioul les garde parmi ses propres listes, dans sioul-budgets.toml.
-ui-keys = Ctrl+K tout trouver · Ctrl+1 à Ctrl+9 lieux · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
+# The status line: a key, then what it does.
+keys-hint-palette = tout trouver
+keys-hint-places = Ctrl+1 à Ctrl+9 lieux
+keys-hint-new = nouveau
+keys-hint-undo = annuler
+keys-hint-refresh = actualiser
 
-## La palette (Ctrl+K) : ce que trouvent les mots tapés.
+## La palette (Ctrl+K) : ce que trouvent les mots tapés.
 palette-field = Tapez ce que vous voulez faire ou trouver
 palette-found = Ce qui a été trouvé
 palette-nothing = Rien ici ne porte ces mots.
@@ -668,6 +673,11 @@ palette-also-parameters = réglages préférences options
 # Les commandes de la fenêtre qui n’ont pas de bouton du même nom.
 command-now = Ce que vous faites maintenant, et ce qui vous atteint
 command-ties = Tout ce qui est lié à ceci
+command-palette = Tout trouver
+command-place-above = Le lieu au-dessus
+command-place-below = Le lieu en dessous
+command-tab-next = Onglet suivant de la page
+command-tab-before = Onglet précédent de la page
 command-region-next = Partie suivante de la fenêtre
 command-region-before = Partie précédente de la fenêtre
 command-names = Montrer ou cacher les noms des lieux
@@ -678,6 +688,22 @@ key-shift = Maj
 key-alt = Alt
 key-page-up = Page préc.
 key-page-down = Page suiv.
+
+# Paramètres ▸ Touches : les commandes de la fenêtre et leurs touches.
+settings-tab-keys = Touches
+settings-about-keys = La touche de chaque commande de la fenêtre : la changer, l’enlever, ou la rendre comme elle était.
+keys-about = Appuyez sur Changer, puis sur la touche voulue. Ce que vous changez vous suit sur vos autres appareils.
+keys-change = Changer
+keys-press = Appuyez sur une touche…
+keys-take = Aucune touche
+keys-usual = Revenir à { $key }
+keys-none = Aucune touche
+keys-refused-form = Cette touche ne peut pas servir ici : prenez Ctrl ou Alt avec une lettre ou un chiffre, ou une touche de F2 à F24.
+keys-refused-kept = Cette touche sert déjà dans un texte, sur une page ou pour les lieux.
+keys-had = { $key } est la touche de « { $command } ». Donnée à celle-ci, elle laisse l’autre sans touche.
+keys-give = La donner à celle-ci
+keys-keep = La laisser
+keys-places = Les touches des lieux restent : Ctrl+1 à Ctrl+9, dans l’ordre de la colonne, et Ctrl+0 pour les paramètres.
 
 ## Les budgets, détaillés.
 fig-so-far = Jusqu’ici
@@ -5295,7 +5321,7 @@ sign-in-window-title = Connexion sur { $host }
 sign-in-site = Vous vous connectez sur : { $host }
 sign-in-loading = La page suivante arrive. Elle s’affiche ici une fois arrivée, avec son site au-dessus.
 sign-in-not-shown = Cette page n’a pas pu s’afficher. Fermez cette fenêtre et appuyez à nouveau sur Se connecter…
-ui-refresh-all = Tout actualiser : courriels, agendas, tâches, contacts, fichiers sur votre serveur, vos appareils, extensions (F5)
+ui-refresh-all = Tout actualiser : courriels, agendas, tâches, contacts, fichiers sur votre serveur, vos appareils, extensions
 ui-refreshing = Actualisation…
 refresh-done = Tout est actualisé à { $time }.
 refresh-refused-again = { $n ->
@@ -5328,7 +5354,7 @@ tray-said = Sa fenêtre est masquée ; rappels, médicaments et courriels cont
 titlebar-minimize = Réduire
 titlebar-maximize = Agrandir
 titlebar-restore = Restaurer
-titlebar-full-screen-leave = Quitter le plein écran (F11)
+titlebar-full-screen-leave = Quitter le plein écran
 titlebar-close = Fermer
 titlebar-close-tray = Fermer : Sioul continue dans la zone de notification
 ui-refresh-short = Tout actualiser

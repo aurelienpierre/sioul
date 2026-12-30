@@ -5921,7 +5921,7 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         pim::nudge(shared, &account);
     }
     // colour: the sites' colours travel with the reading's settings (docs/colour.md).
-    if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
+    if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" || key.starts_with("keys.") {
         // The window's font added here, on the writer's thread, before the window draws in it.
         face_ready();
         let reading = reading_json();
@@ -6035,6 +6035,8 @@ pub(crate) fn face_ready() {
 
 pub(crate) fn reading_json() -> String {
     let config = load_config();
+    // The window's keys the person changed (Settings ▸ Keys, Commands.qml).
+    let keys = sioul_core::shortcuts::changed(&config);
     let reading = config.reading;
     let emoji = reading.emoji();
     // The whole window's font: its word, and the family the window draws in ("" for the system's).
@@ -6043,7 +6045,7 @@ pub(crate) fn reading_json() -> String {
     // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
     let rows = &config.rows;
     let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "face": face, "face_family": crate::face_family(face), "rows": rows }).to_string()
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "face": face, "face_family": crate::face_family(face), "rows": rows, "keys": keys }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.

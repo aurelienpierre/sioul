@@ -77,6 +77,8 @@ const SETTINGS: &[Setting] = &[
     // Tags' looks: each icon and each colour an entry of its own (docs/looks.md).
     row("looks", How::Entry, "[looks.category.admin]\nicon = \"document-sign\"\ncolour = \"#27ae60\"\n\n[looks.topic.bank]\nicon = \"view-bank\"\n"),
     row("theme", How::Entry, "theme = \"dark\"\n"),
+    // The keys of the window's commands (docs/qt-quick.md): one person, one set of habits on every keyboard.
+    row("keys", How::Entry, "[keys]\nrefresh = \"F7\"\nregion-next = \"none\"\n"),
     row("places_named", How::Entry, "places_named = true\n"),
     row("screen_colours", How::Entry, "screen_colours = false\n"),
     row("calmer_colours", How::Entry, "calmer_colours = \"more\"\n"),

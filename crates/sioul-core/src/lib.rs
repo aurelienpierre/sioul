@@ -463,6 +463,7 @@ pub mod settings;
 // A series that ends, and pauses during your vacations and holidays (docs/client.md).
 pub mod series;
 pub mod shield;
+pub mod shortcuts;
 pub mod sounds;
 pub mod statements;
 pub mod spam;

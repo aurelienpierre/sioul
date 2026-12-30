@@ -23,7 +23,18 @@ Item {
         property bool keyboard: true
 
         function text(key) {
-            return key === "ui-keys" ? "Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh" : key
+            return key
+        }
+    }
+
+    // The window's commands (Commands.qml): the keys as the person set them.
+    QtObject {
+        id: commandsHere
+
+        property var keys: ({ "palette": "Ctrl+K", "new": "Ctrl+N", "undo": "Ctrl+Z", "refresh": "F5" })
+
+        function keyOf(id) {
+            return commandsHere.keys[id] || ""
         }
     }
 
@@ -57,6 +68,7 @@ Item {
     KeysHint {
         id: onComputer
 
+        commands: commandsHere
         width: root.width
         sioul: computerSioul
         theme: computer
@@ -65,6 +77,7 @@ Item {
     KeysHint {
         id: onPhone
 
+        commands: commandsHere
         // Held sideways: as wide as a computer's line.
         width: root.width
         sioul: phoneSioul
@@ -74,6 +87,7 @@ Item {
     KeysHint {
         id: onTablet
 
+        commands: commandsHere
         width: root.width
         sioul: tabletSioul
         theme: touchScreen
@@ -86,7 +100,9 @@ Item {
         function test_a_computer_shows_the_keys_when_the_line_has_room() {
             onComputer.room = true
             verify(onComputer.visible)
-            compare(onComputer.text, "Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh")
+            compare(onComputer.text, "Ctrl+K keys-hint-palette · keys-hint-places · Ctrl+N keys-hint-new · Ctrl+Z keys-hint-undo · F5 keys-hint-refresh")
+            commandsHere.keys = { "palette": "Ctrl+J", "new": "Ctrl+N", "undo": "Ctrl+Z" }
+            compare(onComputer.text, "Ctrl+J keys-hint-palette · keys-hint-places · Ctrl+N keys-hint-new · Ctrl+Z keys-hint-undo", "as they were set, one taken away")
             onComputer.room = false
             verify(!onComputer.visible)
             onComputer.room = true

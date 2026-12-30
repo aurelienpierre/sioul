@@ -483,7 +483,7 @@ pub const MORE_PAGES: &[&str] = &["mail", "contacts", "letters", "papers", "supp
 
 /// The tabs of Settings, in the order the page shows them (ParametersPage.qml's
 /// `sections`): some hold no setting of `for_view` (the devices, the extensions).
-pub const SECTIONS: &[&str] = &["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "issues", "features"];
+pub const SECTIONS: &[&str] = &["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "keys", "issues", "features"];
 
 /// A setting as the palette finds it by its words (CommandPalette.qml): where it
 /// lives, and nothing of its value.
@@ -1937,6 +1937,8 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
             crate::features::set(config_path, feature, *on).map(|_| ())
         }
+        // The key of one of the window's commands (Settings ▸ Keys), checked as it is written.
+        _ if key == "keys" || key.starts_with("keys.") => crate::shortcuts::set(config_path, key, value),
         // The words Sioul looks for (docs/words.md): the languages and countries read;
         // a line of the words tab back to the packs; one of its lists as you want it,
         // written as its difference from the packs (`words::write_list`, `write_names`).

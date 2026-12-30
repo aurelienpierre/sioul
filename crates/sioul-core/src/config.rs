@@ -235,6 +235,11 @@ pub struct Config {
     /// keeps the table as it is.
     #[serde(default, deserialize_with = "any_table")]
     pub features: toml::Table,
+    /// The window's keys the person changed (`[keys]`, `shortcuts`): a
+    /// command's name, its key. Shared with the settings, one entry per
+    /// command; read leniently, as `features`.
+    #[serde(default, deserialize_with = "any_table")]
+    pub keys: toml::Table,
     /// The features offered once already, each with its day (`[offers]`,
     /// `features::offer`), and how much data each held when switched off
     /// (`<id>-held`, `features::set_with`), read as leniently.

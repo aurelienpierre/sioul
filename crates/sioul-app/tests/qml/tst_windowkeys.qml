@@ -27,6 +27,7 @@ Item {
 
         property string features: ""
         property string undoLine: ""
+        property string reading: "{}"
 
         function undo() {
             host.ask("undo")
@@ -102,7 +103,7 @@ Item {
         id: frame
 
         host: host
-        keys: keys
+        keys: commands
         anchors.fill: parent
 
         Rectangle {
@@ -239,6 +240,7 @@ Item {
             host.asked = []
             host.thingShown = null
             mock.undoLine = ""
+            mock.reading = "{}"
             host.shownPage = page
             tabs.current = "a"
             hiddenTabs.current = "x"
@@ -271,12 +273,12 @@ Item {
             if (Qt.platform.os !== "linux")
                 return
             // BÉPO's « on the 2's key.
-            verify(keys.byPlace({ modifiers: Qt.ControlModifier, nativeScanCode: 11 }))
+            verify(commands.byPlace({ modifiers: Qt.ControlModifier, nativeScanCode: 11 }))
             compare(host.page, 10, "Health, the second")
-            verify(keys.byPlace({ modifiers: Qt.ControlModifier, nativeScanCode: 19 }))
+            verify(commands.byPlace({ modifiers: Qt.ControlModifier, nativeScanCode: 19 }))
             compare(host.page, 12)
-            verify(!keys.byPlace({ modifiers: Qt.ControlModifier | Qt.AltModifier, nativeScanCode: 11 }), "AltGr writes a character")
-            verify(!keys.byPlace({ modifiers: Qt.NoModifier, nativeScanCode: 11 }))
+            verify(!commands.byPlace({ modifiers: Qt.ControlModifier | Qt.AltModifier, nativeScanCode: 11 }), "AltGr writes a character")
+            verify(!commands.byPlace({ modifiers: Qt.NoModifier, nativeScanCode: 11 }))
             compare(host.page, 12)
         }
 
@@ -363,14 +365,37 @@ Item {
         function test_the_commands_are_whole() {
             const seen = {}
             for (const command of commands.all) {
-                for (const key of command.keys) {
-                    verify(!seen[key], key)
-                    seen[key] = true
-                }
-                verify(command.offered === false || (command.words && command.icon), command.id)
+                verify(!seen[command.usual], command.usual)
+                seen[command.usual] = true
+                compare(commands.held[command.id], command.usual)
+                verify(/^[a-z0-9-]+$/.test(command.id), "a name of the configuration: " + command.id)
+                verify(command.fixed === true || command.words, command.id)
+                verify(command.offered === false || command.icon, command.id)
             }
-            compare(commands.keyOf("tab.before"), "Ctrl+key-shift+Tab")
+            compare(commands.keyOf("tab-before"), "Ctrl+key-shift+Tab")
             compare(commands.keyOf("no such"), "")
+        }
+
+        // A key given to a command leaves the one that had it, and comes back by itself.
+        function test_keys_changed() {
+            mock.reading = JSON.stringify({ keys: { "refresh": "Ctrl+J", "names": "F8", "too-much": "none", "gone": "F7" } })
+            compare(commands.keyOf("names"), "F8")
+            compare(commands.keyOf("now"), "")
+            compare(commands.keyOf("too-much"), "")
+            keyClick(Qt.Key_F5)
+            keyClick(Qt.Key_F9)
+            keyClick(Qt.Key_Pause)
+            keyClick(Qt.Key_F7)
+            compare(host.asked, [], "their former keys do nothing")
+            keyClick(Qt.Key_J, Qt.ControlModifier)
+            keyClick(Qt.Key_F8)
+            compare(host.asked, ["refresh", "names"])
+            mock.reading = "{}"
+            keyClick(Qt.Key_F8)
+            keyClick(Qt.Key_F5)
+            compare(host.asked, ["refresh", "names", "now", "refresh"])
+            mock.reading = "not JSON"
+            compare(commands.keyOf("now"), "F8")
         }
 
         function test_the_regions() {

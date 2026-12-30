@@ -100,8 +100,8 @@ msgstr "Touches"
 
 #. paragraph
 #: docs/guide/first-steps.md:37
-msgid "Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included."
-msgstr "Tout se fait au clavier : Tab pour se déplacer, Entrée pour choisir, Échap pour revenir. Partout où un clavier est branché (un ordinateur, une tablette avec son clavier), la ligne d’état rappelle les principales touches quand rien d’autre n’a besoin de sa place ; jamais sans clavier, un téléphone tenu droit ou de côté compris."
+msgid "Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included. The keys of the window's commands can be changed in [Settings ▸ Keys](settings.md#keys); these are the usual ones."
+msgstr "Tout se fait au clavier : Tab pour se déplacer, Entrée pour choisir, Échap pour revenir. Partout où un clavier est branché (un ordinateur, une tablette avec son clavier), la ligne d’état rappelle les principales touches quand rien d’autre n’a besoin de sa place ; jamais sans clavier, un téléphone tenu droit ou de côté compris. Les touches des commandes de la fenêtre se changent dans [Paramètres ▸ Touches](settings.md#keys) ; voici les habituelles."
 
 #. cell
 #: docs/guide/first-steps.md:39

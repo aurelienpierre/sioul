@@ -257,8 +257,9 @@ SioulWindow {
 
         loaders: [porchPageLoader, tasksPageLoader, mailPageLoader, sitesPageLoader, agendaPageLoader, contactsPageLoader, notesPageLoader, projectsPageLoader, timePageLoader, budgetsPageLoader, healthPageLoader, accountsPageLoader, parametersPageLoader, papersPageLoader, textsPageLoader, lettersPageLoader, chainPageLoader, suppliesPageLoader, bookmarksPageLoader, rulesPageLoader, clientsPageLoader]
         files: window.pageFiles
-        // Settings takes no window; Accounts takes it for Bitwarden's key page (`vaultKeys`).
-        given: index => index === 12 ? { sioul: sioul, theme: theme } : { sioul: sioul, theme: theme, window: window }
+        // Settings takes no window but its commands, whose keys it changes (KeysTab.qml); Accounts
+        // takes it for Bitwarden's key page (`vaultKeys`).
+        given: index => index === 12 ? { sioul: sioul, theme: theme, commands: windowCommands } : { sioul: sioul, theme: theme, window: window }
         shown: window.page
         // The documentation's pictures: every page made at once and kept, their steps reach them all;
         // the step lists that measure or test the window as in use make the first page alone and
@@ -1127,6 +1128,9 @@ SioulWindow {
         if (line)
             line.toggleNow()
     }
+
+    // The window's commands, for what names a key: a button's tip, the status line, Settings ▸ Keys.
+    readonly property alias commands: windowCommands
 
     // The palette (CommandPalette.qml, Ctrl+K), `words` typed in it ("" none).
     function openPalette(words) {
@@ -8941,7 +8945,7 @@ SioulWindow {
     }
     // The window's commands and their keys, declared once (Commands.qml); the palette offers them (Ctrl+K).
     Commands {
-        id: commands
+        id: windowCommands
 
         host: window
         sioul: sioul
@@ -8955,7 +8959,7 @@ SioulWindow {
                 sioul: sioul
                 theme: theme
                 host: window
-                commands: commands
+                commands: windowCommands
                 order: keyOrder
                 door: settingDoor
             }
@@ -8967,7 +8971,7 @@ SioulWindow {
         id: frame
 
         host: window
-        keys: windowKeys
+        keys: windowCommands
         anchors.fill: parent
         color: theme.background
 

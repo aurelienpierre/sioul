@@ -67,6 +67,7 @@ fn main() {
         "qml/RefusedLog.qml",
         // What does not work and needs fixing (Settings ▸ Problems), and its text to read and copy.
         "qml/IssuesTab.qml",
+        "qml/KeysTab.qml",
         "qml/IssueText.qml",
         "qml/RefusedCard.qml",
         "qml/ChildrenEvents.qml",

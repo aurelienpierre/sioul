@@ -268,6 +268,18 @@ What an AI agent you connect with `sioul mcp` may read and change, on one page. 
 
 See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
 
+## Keys {#keys}
+
+The key of each of the window's commands: the palette, New, Undo, Refresh, the page's search, the next place or tab, the card Now, Too much, full screen, and the others. The tab shows wherever a keyboard is attached.
+
+- **Change**, then press the key you want: Ctrl or Alt with a letter or a digit, or a key from F2 to F24. Escape leaves it as it was.
+- **A key another command has**: Sioul says which one, and asks. Given to the new one, it leaves the other without a key.
+- **A key already of use** in a text or on a page (Ctrl+C, Ctrl+S, say) cannot be taken.
+- **No key** leaves a command without one: it stays in the palette or on its button.
+- **Back to…** gives a command its usual key again. A key you changed is in bold.
+
+The keys of the places stay: Ctrl+1 to Ctrl+9, in the order of the column, and Ctrl+0 for the settings. So do the keys of the lists and of the texts ([First steps](first-steps.md#keys)). The tips and the status line show the keys as you set them.
+
 ## Problems {#problems}
 
 What does not work and needs fixing, on this device and on your others: an account that no longer signs in, a server that refuses, a file your devices cannot exchange, an extension that fails, a stop of Sioul. You have nothing to do on this page: each problem leaves by itself once the same thing works again. It is there for the day you look into one, or ask someone, or your agent, to.

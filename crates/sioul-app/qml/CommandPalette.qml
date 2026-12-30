@@ -180,7 +180,7 @@ SafePopup {
             icon: place.iconName,
             text: finder.order.said(place.name, finder.sioul),
             also: finder.otherNames[place.name] || "",
-            keys: finder.commands.keyOf(place.page === 12 ? "place.0" : i < 9 ? "place." + (i + 1) : ""),
+            keys: finder.commands.keyOf(place.page === 12 ? "place-0" : i < 9 ? "place-" + (i + 1) : ""),
             here: place.page === finder.host.page,
             run: () => finder.host.page = place.page
         })).filter(line => !line.here)

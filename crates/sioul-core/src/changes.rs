@@ -180,7 +180,7 @@ pub fn config_kinds(key: &str) -> &'static [Kind] {
         "topic" | "topics_day_one" => &[Kind::Topics],
         "agenda" => &[Kind::Agendas],
         "window" | "office_hours" | "time_off" | "vacations" | "quiet" => &[Kind::Hours],
-        "theme" | "reading" | "places_named" | "screen_colours" | "calmer_colours" | "looks" => &[Kind::Looks],
+        "theme" | "reading" | "places_named" | "screen_colours" | "calmer_colours" | "looks" | "keys" => &[Kind::Looks],
         "language" | "words" => &[Kind::Language],
         "device" | "device_kind" => &[Kind::Devices],
         "mail" | "spam" | "history_weeks" | "fetch_minutes" | "known_senders" | "blocked_senders" | "filed_words" => &[Kind::Mail],

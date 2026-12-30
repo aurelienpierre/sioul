@@ -81,9 +81,11 @@ Item {
                 page.linked = false
             })
     }
+    // The window's commands (Commands.qml), whose keys the tab Keys changes; null in a stand-in.
+    property var commands: null
     // One tab at a time: how it looks, the hours, what reaches you, the words,
     // reminders, the pauses, your folder and sharing, your devices, invoices;
-    // extensions (docs/extensions.md); what AI agents may use (each project
+    // the keys of the window's commands, where a keyboard is attached; extensions (docs/extensions.md); what AI agents may use (each project
     // closed to them until opened). The texts a device without
     // telephony sends through the phone are the Texts page's ⚙.
     // What a phone sets up (its calls, what Android must allow, other apps'
@@ -105,7 +107,7 @@ Item {
             return []
         }
     }
-    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "issues", "features"].filter(s => page.hiddenSections.indexOf(s) < 0)
+    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "keys", "issues", "features"].filter(s => page.hiddenSections.indexOf(s) < 0 && (s !== "keys" || page.sioul.keyboard !== false))
     // On Android. The system's; the layout test of the tabs sets it to
     // measure a phone's row (tst_settingstabs.qml).
     property bool android: Qt.platform.os === "android"
@@ -128,6 +130,7 @@ Item {
             "invoices": "settings#invoices",
             "extensions": "settings#extensions",
             "ai": "settings#ai-agents",
+            "keys": "settings#keys",
             "issues": "settings#problems",
             "features": "settings#features"
         })
@@ -162,6 +165,8 @@ Item {
             return page.sioul.text("settings-about-extensions")
         case "ai":
             return page.sioul.text("settings-about-ai")
+        case "keys":
+            return page.sioul.text("settings-about-keys")
         case "issues":
             return page.sioul.text("settings-about-issues")
         case "features":
@@ -591,7 +596,7 @@ Item {
                 // The rows not come yet (`rowsAsked`): said calmly, in their place.
                 Label {
                     objectName: "settingsReading"
-                    visible: !page.rowsKnown && !page.listed && page.section !== "attention" && page.section !== "words" && page.section !== "issues"
+                    visible: !page.rowsKnown && !page.listed && page.section !== "attention" && page.section !== "words" && page.section !== "keys" && page.section !== "issues"
                     Layout.fillWidth: true
                     Layout.topMargin: 12
                     text: page.sioul.text("settings-reading")
@@ -780,6 +785,23 @@ Item {
                         ExtensionsTab {
                             sioul: page.sioul
                             theme: page.theme
+                        }
+                    }
+                }
+
+                // The keys of the window's commands (KeysTab.qml), where a keyboard is attached.
+                Loader {
+                    active: page.section === "keys" && page.commands !== null
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 24
+
+                    sourceComponent: Component {
+                        KeysTab {
+                            sioul: page.sioul
+                            theme: page.theme
+                            commands: page.commands
+                            onWanted: (key, value) => page.save(key, value)
                         }
                     }
                 }

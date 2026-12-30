@@ -613,7 +613,12 @@ ui-no-accounts = No account yet: add the first one in “Add an account”.
 ui-accounts-reading = Reading your accounts…
 ui-watching = Waiting for new mail.
 ui-no-budgets = No budgets yet: add one here. Sioul keeps them among its own lists, in sioul-budgets.toml.
-ui-keys = Ctrl+K find anything · Ctrl+1 to Ctrl+9 places · Ctrl+N new · Ctrl+Z undo · F5 refresh
+# The status line: a key, then what it does.
+keys-hint-palette = find anything
+keys-hint-places = Ctrl+1 to Ctrl+9 places
+keys-hint-new = new
+keys-hint-undo = undo
+keys-hint-refresh = refresh
 
 ## The palette (Ctrl+K): what the words typed find.
 palette-field = Type what you want to do or find
@@ -645,6 +650,11 @@ palette-also-parameters = preferences options
 # The window's commands that have no button of the same name.
 command-now = What you are doing now, and what reaches you
 command-ties = Everything tied to this
+command-palette = Find anything
+command-place-above = The place above
+command-place-below = The place below
+command-tab-next = Next tab of the page
+command-tab-before = Previous tab of the page
 command-region-next = Next part of the window
 command-region-before = Previous part of the window
 command-names = Show or hide the places' names
@@ -655,6 +665,22 @@ key-shift = Shift
 key-alt = Alt
 key-page-up = Page Up
 key-page-down = Page Down
+
+# Settings ▸ Keys: the window's commands and their keys.
+settings-tab-keys = Keys
+settings-about-keys = The key of each of the window's commands: change it, take it away, or give it back as it was.
+keys-about = Press Change, then the key you want. What you change follows you to your other devices.
+keys-change = Change
+keys-press = Press a key…
+keys-take = No key
+keys-usual = Back to { $key }
+keys-none = No key
+keys-refused-form = This key cannot be used here: take Ctrl or Alt with a letter or a digit, or a key from F2 to F24.
+keys-refused-kept = This key is already of use in a text, on a page or for the places.
+keys-had = { $key } is the key of “{ $command }”. Given to this one, it leaves the other without a key.
+keys-give = Give it to this one
+keys-keep = Leave it
+keys-places = The keys of the places stay: Ctrl+1 to Ctrl+9, in the order of the column, and Ctrl+0 for the settings.
 
 ## Budgets, itemized.
 fig-so-far = So far
@@ -5269,7 +5295,7 @@ sign-in-window-title = Sign in on { $host }
 sign-in-site = You sign in on: { $host }
 sign-in-loading = The next page is on its way. It shows here once it has come, with its site above it.
 sign-in-not-shown = This page could not be shown. Close this window and press Sign in… again.
-ui-refresh-all = Refresh everything: mail, agendas, tasks, contacts, files on your server, your devices, extensions (F5)
+ui-refresh-all = Refresh everything: mail, agendas, tasks, contacts, files on your server, your devices, extensions
 ui-refreshing = Refreshing…
 refresh-done = Everything refreshed at { $time }.
 refresh-refused-again = { $n ->
@@ -5302,7 +5328,7 @@ tray-said = Its window is hidden; reminders, medicines and mail go on. A click o
 titlebar-minimize = Minimize
 titlebar-maximize = Maximize
 titlebar-restore = Restore
-titlebar-full-screen-leave = Leave full screen (F11)
+titlebar-full-screen-leave = Leave full screen
 titlebar-close = Close
 titlebar-close-tray = Close: Sioul goes on in the system tray
 ui-refresh-short = Refresh everything

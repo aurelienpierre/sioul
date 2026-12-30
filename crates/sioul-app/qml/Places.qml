@@ -25,6 +25,10 @@ Item {
     id: column
 
     required property var window
+    // The key of a command (Commands.qml), as the person set it; the usual one in a stand-in.
+    function keyOf(id, usual) {
+        return column.window.commands ? column.window.commands.keyOf(id) : usual
+    }
     required property var theme
     required property var sioul
     // Names beside the icons: in a phone's drawer, else as Settings ▸ Display says.
@@ -87,7 +91,7 @@ Item {
         theme: column.theme
         iconName: "list-add"
         name: column.sioul.text("ui-new")
-        keys: "Ctrl+N"
+        keys: column.keyOf("new", "Ctrl+N")
         after: "  ▾"
         named: column.named
         filled: true
@@ -327,10 +331,10 @@ Item {
                 theme: column.theme
                 iconName: "view-refresh"
                 name: column.sioul.text("ui-refresh-short")
-                keys: "F5"
+                keys: column.keyOf("refresh", "F5")
                 // The last fetch ("Mail fetched at 10:14.") on its own line: a past event, which the
                 // status line no longer says (the redesign of « now », docs/design.md).
-                tip: column.sioul.busy ? column.sioul.text("ui-refreshing") : column.sioul.text("ui-refresh-all") + ((column.sioul.synced || "") !== "" ? "\n" + column.sioul.synced : "")
+                tip: column.sioul.busy ? column.sioul.text("ui-refreshing") : column.sioul.text("ui-refresh-all") + (refreshButton.keys !== "" ? " (" + refreshButton.keys + ")" : "") + ((column.sioul.synced || "") !== "" ? "\n" + column.sioul.synced : "")
                 enabled: !column.sioul.busy
                 sayTip: column.window.sayRailTip
                 onChosen: column.sioul.syncNow()
@@ -406,7 +410,7 @@ Item {
             theme: column.theme
             iconName: column.named ? "sidebar-collapse-left" : "sidebar-expand-left"
             name: column.sioul.text(column.named ? "ui-places-names-hide" : "ui-places-names-show")
-            keys: "F9"
+            keys: column.keyOf("names", "F9")
             named: column.named
             sayTip: column.window.sayRailTip
             onChosen: column.window.togglePlaces(namesToggle.visualFocus)

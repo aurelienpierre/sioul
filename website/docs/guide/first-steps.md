@@ -34,7 +34,7 @@ Each icon's name, with its key, shows when the pointer rests on it, when the key
 
 ### Keys {#keys}
 
-Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included.
+Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included. The keys of the window's commands can be changed in [Settings ▸ Keys](settings.md#keys); these are the usual ones.
 
 | Keys | What they do |
 |---|---|
