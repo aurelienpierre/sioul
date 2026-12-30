@@ -431,7 +431,12 @@ fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=src");
     println!("cargo::rerun-if-env-changed=SIOUL_COMMIT");
-    if let Some(git) = git_dir(&manifest) {
+    // Not in a trial nor in the fast tests (Cargo.toml's profiles, whose name is
+    // a folder of OUT_DIR): each commit alone would compile sioul-core again, and
+    // all that uses it. Such a build says the commit sioul-core was last compiled at.
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
+    let by_hand = out_dir.components().any(|part| part.as_os_str() == "trial" || part.as_os_str() == "fast");
+    if let Some(git) = git_dir(&manifest).filter(|_| !by_hand) {
         for watched in watched(&git) {
             println!("cargo::rerun-if-changed={}", watched.display());
         }

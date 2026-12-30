@@ -487,6 +487,11 @@ fn main() {
     let builder = CxxQtBuilder::new_qml_module(QmlModule::new("com.aurelienpierre.sioul").depend("QtQuick").qml_files(pages))
         .files(["src/backend.rs", "src/desktop.rs", "src/storegate.rs", "src/pdfforms.rs"])
         .cpp_files(cpp)
+        // The headers are all in cpp/. By default CXX-Qt looks for them in the
+        // whole crate and watches each of its folders: one line changed in any
+        // Rust file made the window's C++ and its pages again, then compiled
+        // the whole crate anew. The files that matter are each watched by name.
+        .crate_include_root(Some("cpp".into()))
         .qt_module("Quick")
         // The sounds made as they play (cpp/livesound.cpp).
         .qt_module("Multimedia");
