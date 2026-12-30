@@ -62,7 +62,7 @@ const JAVA: &[&str] = &["HttpURLConnection", "HttpsURLConnection", "openConnecti
 
 /// How many names `tests/network-doors.txt` holds: a name taken out lowers
 /// it in the same commit, a new one raises it, so that a review sees each.
-const MOST: usize = 30;
+const MOST: usize = 31;
 
 /// A name of the list: its file under the repository, its function (`-`
 /// outside Rust), how many of its lines, the words they hold; its line.

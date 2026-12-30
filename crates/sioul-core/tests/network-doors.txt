@@ -21,7 +21,7 @@ crates/sioul-sync/src/send.rs	smtp_builder	1	TlsConnector::from(
 # sioul-sync's loopback: Google's and Microsoft's sign-ins come back to it, on this computer alone (RFC 8252); nothing leaves.
 crates/sioul-sync/src/loopback.rs	open	2	TcpListener::bind
 
-# The DNS, each place writing its own line in the connection log: the resolvers of the senders' checks (verify) and of discovery (its MX and SRV records), and the names looked up before a connection (discovery's certificate check; a name checked public before a proxy).
+# The DNS, each place writing its own line in the connection log: the resolvers of the senders' checks (verify) and of discovery (its MX, SRV and CNAME records), and the names looked up before a connection (discovery's certificate check; a name checked public before a proxy).
 crates/sioul-sync/src/verify.rs	new	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/verify.rs	quick	1	MessageAuthenticator::new(
 crates/sioul-sync/src/discover.rs	mx_hosts	1	MessageAuthenticator::new_system_conf(
