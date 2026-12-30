@@ -29,12 +29,6 @@ Platform.SystemTrayIcon {
     readonly property var dnd: tray.window.moment && tray.window.moment.dnd ? tray.window.moment.dnd : ({})
     readonly property bool held: !!(tray.window.moment && tray.window.moment.now) && tray.window.moment.now.kind === "hold"
 
-    // A line of the card « Maintenant »: its name and its end, or the word that ends it.
-    function say(held, name, end): string {
-        const said = tray.sioul.text(name)
-        return held ? tray.sioul.textWith("now-stop-one", "name", said) : tray.sioul.textArgs("now-say-one", JSON.stringify({ name: said, end: tray.sioul.text(end) }))
-    }
-
     visible: true
     // Sioul's own icon (app.qrc), as on its windows.
     icon.source: "qrc:/sioul/icon/64.png"
@@ -61,7 +55,7 @@ Platform.SystemTrayIcon {
             readonly property bool held: tray.dnd.on === true && !tray.dnd.through
 
             visible: !tray.held
-            text: tray.say(held, "dnd-switch", "reach-len-60")
+            text: held ? tray.sioul.textWith("now-stop-one", "name", tray.sioul.text("dnd-switch")) : tray.sioul.textArgs("now-say-one", JSON.stringify({ name: tray.sioul.text("dnd-switch"), end: tray.sioul.text("reach-len-60") }))
             onTriggered: held ? tray.sioul.dndToggle(false, 0) : tray.sioul.dndToggle(true, 60)
         }
         Platform.MenuItem {
@@ -71,7 +65,7 @@ Platform.SystemTrayIcon {
             readonly property bool held: !!tray.dnd.through || reachable
 
             visible: !tray.held
-            text: tray.say(held, "through-say", "reach-len-15")
+            text: held ? tray.sioul.textWith("now-stop-one", "name", tray.sioul.text("through-say")) : tray.sioul.textArgs("now-say-one", JSON.stringify({ name: tray.sioul.text("through-say"), end: tray.sioul.text("reach-len-15") }))
             onTriggered: {
                 if (reachable)
                     tray.sioul.reachChoose("usual", "")
