@@ -118,6 +118,11 @@ SafeDialog {
         const got = JSON.parse(answer)
         if (ticket === form.opening) {
             form.opening = 0
+            // Not read: nothing here may be saved over what is kept.
+            if (got.problem || got.id !== form.account) {
+                form.problem = got.problem || ""
+                return
+            }
             form.photo = got.photo || ""
             form.logo = got.logo || ""
             form.inReplies = got.in_replies === true
@@ -248,40 +253,45 @@ SafeDialog {
                     Repeater {
                         model: ["photo", "logo"]
 
-                        delegate: RowLayout {
+                        delegate: ColumnLayout {
                             id: pictureRow
 
                             required property string modelData
                             readonly property string picture: pictureRow.modelData === "photo" ? form.photo : form.logo
 
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 4
 
-                            Label {
-                                Layout.preferredWidth: 60
-                                text: form.sioul.text("ui-signature-" + pictureRow.modelData)
-                            }
-                            Button {
-                                objectName: "signatureChoose-" + pictureRow.modelData
-                                enabled: form.choosing[pictureRow.modelData] === 0
-                                text: form.sioul.text("ui-choose")
-                                Accessible.name: form.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: form.sioul.text("ui-signature-" + pictureRow.modelData), value: text }))
-                                onClicked: form.choose(pictureRow.modelData)
-                            }
-                            ToolButton {
-                                objectName: "signatureRemove-" + pictureRow.modelData
-                                visible: pictureRow.picture !== ""
-                                text: "×"
-                                Accessible.name: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
-                                ToolTip.visible: hovered
-                                ToolTip.text: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
-                                ToolTip.delay: 500
-                                onClicked: form.setPicture(pictureRow.modelData, "")
+                            RowLayout {
+                                spacing: 8
+
+                                Label {
+                                    Layout.preferredWidth: 60
+                                    text: form.sioul.text("ui-signature-" + pictureRow.modelData)
+                                }
+                                Button {
+                                    objectName: "signatureChoose-" + pictureRow.modelData
+                                    enabled: form.choosing[pictureRow.modelData] === 0
+                                    text: form.sioul.text("ui-choose")
+                                    Accessible.name: form.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: form.sioul.text("ui-signature-" + pictureRow.modelData), value: text }))
+                                    onClicked: form.choose(pictureRow.modelData)
+                                }
+                                ToolButton {
+                                    objectName: "signatureRemove-" + pictureRow.modelData
+                                    visible: pictureRow.picture !== ""
+                                    text: "×"
+                                    Accessible.name: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: form.sioul.text("ui-signature-remove-" + pictureRow.modelData)
+                                    ToolTip.delay: 500
+                                    onClicked: form.setPicture(pictureRow.modelData, "")
+                                }
                             }
                             // Chosen on another device, its file still to come.
                             Label {
+                                visible: pictureRow.picture !== "" && !pictureRow.picture.startsWith("data:")
                                 Layout.fillWidth: true
-                                text: pictureRow.picture !== "" && !pictureRow.picture.startsWith("data:") ? form.sioul.text("ui-signature-elsewhere") : ""
+                                text: form.sioul.text("ui-signature-elsewhere")
                                 wrapMode: Text.Wrap
                                 color: form.theme.muted
                                 font.pixelSize: 13
@@ -330,7 +340,10 @@ SafeDialog {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 3
                                 Layout.minimumWidth: 80
-                                Component.onCompleted: text = linkRow.address
+                                Component.onCompleted: {
+                                    text = linkRow.address
+                                    cursorPosition = 0
+                                }
                                 placeholderText: form.sioul.text("ui-signature-link-address")
                                 Accessible.name: placeholderText
                                 inputMethodHints: Qt.ImhUrlCharactersOnly

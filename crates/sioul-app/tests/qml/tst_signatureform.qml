@@ -71,7 +71,7 @@ Item {
         function test_it_opens_with_what_is_kept() {
             compare(mock.calls[0].action, "form")
             verify(!form.footer.mainEnabled, "nothing saved before it is read")
-            mock.answer({ photo: root.pixel, logo: "0123456789abcdef.png", links: [{ label: "Site", address: "https://example.org" }], in_replies: true })
+            mock.answer({ id: "work", photo: root.pixel, logo: "0123456789abcdef.png", links: [{ label: "Site", address: "https://example.org" }], in_replies: true })
             verify(form.footer.mainEnabled)
             const held = JSON.parse(form.held())
             compare(held.name, "Jane")
@@ -94,7 +94,7 @@ Item {
         }
 
         function test_a_picture_chosen_waits_for_save() {
-            mock.answer({ photo: "", logo: "", links: [], in_replies: false })
+            mock.answer({ id: "work", photo: "", logo: "", links: [], in_replies: false })
             verify(!findChild(form.contentItem, "signatureMore").open, "folded until one is set")
             form.take("photo", "file:///tmp/me.jpg")
             compare(mock.calls[1], { action: "photo", args: "file:///tmp/me.jpg" })
@@ -119,8 +119,14 @@ Item {
             tryCompare(form, "visible", false)
         }
 
+        function test_settings_that_do_not_read_are_never_written_over() {
+            mock.answer({ problem: "NOT READ" })
+            verify(!form.footer.mainEnabled)
+            compare(form.footer.problem, "NOT READ")
+        }
+
         function test_a_link_that_leads_nowhere_is_said() {
-            mock.answer({ photo: "", logo: "", links: [{ label: "", address: "bad" }], in_replies: false })
+            mock.answer({ id: "work", photo: "", logo: "", links: [{ label: "", address: "bad" }], in_replies: false })
             compare(form.footer.problem, "BAD LINK")
         }
     }

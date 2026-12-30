@@ -134,7 +134,7 @@ fn what_is_taken_and_what_is_refused() {
     assert_eq!(from_bytes(b"%PDF-1.7\n", Place::Logo), Err(Refused::OtherKind));
     let whole = png::encode(&noise(50, 50, 255));
     assert_eq!(from_bytes(&whole[..whole.len() / 2], Place::Logo), Err(Refused::Unread));
-    assert_eq!(from_bytes(&vec![0; 20 << 20], Place::Logo), Err(Refused::TooLarge));
+    assert_eq!(from_bytes(&vec![0; (20 << 20) + 1], Place::Logo), Err(Refused::TooLarge));
     // A few bytes that claim a huge picture: refused before anything is decoded.
     let mut huge = png::encode(&plain(1, 1, [0, 0, 0, 255]));
     huge[16..24].copy_from_slice(&[0, 0, 0xFF, 0xFF, 0, 0, 0xFF, 0xFF]);
@@ -160,14 +160,63 @@ fn a_kept_picture_is_named_by_its_content_and_goes_with_its_last_account() {
     // A file that is not the picture its name says is none.
     std::fs::write(folder.join("0123456789abcdef.png"), b"\x89PNG\r\n\x1a\n").unwrap();
     assert_eq!(kept(&folder, "0123456789abcdef.png"), None);
-    // Still named by another account, it stays; by none, it goes.
+    // Named by an account, it stays; by none, it goes thirty days after this device found so.
+    let unnamed = folder.join("unnamed.json");
     let mut other = account();
     other.signature_logo = Some(name.clone());
-    let_go(&folder, std::slice::from_ref(&name), &[account(), other]);
-    assert!(folder.join(&name).exists());
-    let_go(&folder, std::slice::from_ref(&name), &[account()]);
-    assert!(!folder.join(&name).exists());
+    let named = [account(), other];
+    let there = || folder.join(&name).exists();
+    let day = 24 * 3600;
+    tidy(&folder, &unnamed, &[account()], 100 * day).unwrap();
+    tidy(&folder, &unnamed, &[account()], 129 * day).unwrap();
+    assert!(there(), "an Undo or another device may name it again");
+    tidy(&folder, &unnamed, &named, 140 * day).unwrap();
+    assert!(there());
+    tidy(&folder, &unnamed, &[account()], 141 * day).unwrap();
+    assert!(there(), "named meanwhile: counted anew");
+    tidy(&folder, &unnamed, &[account()], 171 * day).unwrap();
+    assert!(!there());
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A signature typed in a text is known with its links or by its words alone, on lines of its own.
+#[test]
+fn a_text_signed_already_is_known() {
+    let mut own = account();
+    own.signature = Some("Jane".into());
+    own.signature_links = vec!["Site <https://example.org>".into()];
+    for signed in ["Hello.\n\n-- \nJane\n", "Kind regards,\nJane", "Hello.\n\n-- \nJane\nSite <https://example.org>", "Jane"] {
+        assert!(closes(signed, &own), "{signed:?}");
+    }
+    for unsigned in ["", "Hello, this is Jane", "Jane here.\nBye"] {
+        assert!(!closes(unsigned, &own), "{unsigned:?}");
+    }
+    assert_eq!(typed_in("Hello.\n\n-- \nJane", &own), "Jane", "as the text holds it");
+    assert_eq!(typed_in("Hello.", &own), "Jane\nSite <https://example.org>");
+    (own.signature, own.signature_links) = (None, Vec::new());
+    assert!(!closes("", &own) && typed_in("", &own).is_empty());
+}
+
+/// A photo of many pixels, averaged by blocks as it is read, keeps its colours where they are.
+#[test]
+fn a_large_photo_keeps_its_colours() {
+    let (width, height) = (2100u16, 1300u16);
+    let mut pixels = Vec::with_capacity(usize::from(width) * usize::from(height) * 3);
+    for _ in 0..height {
+        for x in 0..width {
+            pixels.extend(if x < width / 2 { [220, 20, 20] } else { [20, 20, 220] });
+        }
+    }
+    let mut bytes = Vec::new();
+    jpeg_encoder::Encoder::new(&mut bytes, 90).encode(&pixels, width, height, jpeg_encoder::ColorType::Rgb).unwrap();
+    let made = from_bytes(&bytes, Place::Logo).unwrap();
+    let (w, h) = made.drawn_at(Place::Logo).unwrap();
+    assert!(h == 72 && (115..=118).contains(&w), "{w} x {h}");
+    let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(&made.bytes));
+    let read = decoder.decode().unwrap();
+    let wide = usize::from(decoder.info().unwrap().width);
+    let at = |x: usize| { let i = (20 * wide + x) * 3; [read[i], read[i + 1], read[i + 2]] };
+    assert!(at(10)[0] > 180 && at(10)[2] < 70 && at(wide - 10)[2] > 180 && at(wide - 10)[0] < 70, "{:?} {:?}", at(10), at(wide - 10));
 }
 
 #[test]
@@ -334,8 +383,9 @@ fn a_forward_carries_both_messages_pictures() {
 /// Signed or encrypted, the pictures are inside what is protected.
 #[test]
 fn a_protected_message_protects_its_pictures() {
+    use sequoia_openpgp::cert::prelude::*;
     let tr = Translator::new("en");
-    let me = crate::pgp::certificates_in(&crate::pgp::stand_in_key("Me <me@example.net>").unwrap()).remove(0);
+    let me = CertBuilder::general_purpose(Some("Me <me@example.net>")).set_cipher_suite(CipherSuite::Cv25519).generate().unwrap().0;
     let mut signer = crate::pgp::here_signer(&me, "").unwrap();
     let from = ("Me", "me@example.net");
     let signed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None, Some(&block())).unwrap().raw;

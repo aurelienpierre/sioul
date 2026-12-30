@@ -29,12 +29,13 @@ Item {
         property var swaps: []
         property int saved: 0
         property var lastEdit: null
+        property var drawn: []
 
         function draft(id) {
             if (id === "d2")
                 return JSON.stringify({
                     id: "d2", account: "work", kind: "reply", title: "", below: "BELOW", then: "THEN", signature_below: true, sign: false, encrypt: false, to: "", cc: "", bcc: "", subject: "", attachments: [], forwarded: [], attaching: "",
-                    accounts: [{ id: "work", label: "work@example.org", signature: "Jane Doe", signature_html: "<p>Jane Doe</p>", signature_missing: true }, { id: "home", label: "home@example.org", signature: "", signature_html: "", signature_missing: false }],
+                    accounts: [{ id: "work", label: "work@example.org", signature: "Jane Doe", has_signature: true, signature_missing: true }, { id: "home", label: "home@example.org", signature: "", has_signature: false, signature_missing: false }],
                     body: "Hello.",
                     protection: { can_sign: false, can_encrypt: false, missing: [] }
                 })
@@ -55,6 +56,10 @@ Item {
             mock.saved += 1
             mock.lastEdit = JSON.parse(edit)
             return ""
+        }
+        function signatureBelow(id, account) {
+            mock.drawn = mock.drawn.concat([[id, account]])
+            return "<p>Jane Doe</p>"
         }
         function mailPreview(markdown) { return "<p>" + markdown + "</p>" }
         function signatureSwapped(body, before, after) {
@@ -134,7 +139,7 @@ Item {
             compare(below.edit().includes('"signature_below":true'), true)
             // The preview draws it under the text.
             below.previewing = true
-            compare(below.signatureShown, true)
+            compare(mock.drawn, [["d2", "work"]], "drawn in Preview, and only then")
             below.previewing = false
             // Another address, without a signature: the text left alone, nothing said of one.
             const from = find(below, "composeFrom")

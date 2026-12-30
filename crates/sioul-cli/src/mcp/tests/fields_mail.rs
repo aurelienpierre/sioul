@@ -302,15 +302,21 @@ fn a_draft_s_signature_follows_its_address_through_mcp() {
     let made = call(&mut server, "draft_message", json!({ "to": ["Lena <lena@fields.example>"], "subject": "Signed draft", "body": "Hello, Jane here.\n\n-- \nJane Doe\nArchitect", "account": "home" }));
     assert_eq!(made["isError"], false, "{made}");
     let uri = format!("sioul:draft/{}", made["structuredContent"]["id"].as_str().unwrap());
-    // As it is made, the signature goes below the text at Send: another address changes no word.
-    let below = record(&call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": ACCOUNT } })), "draft");
-    assert_eq!((below["signature_below"].as_bool(), below["body"].as_str()), (Some(true), Some("Hello, Jane here.\n\n-- \nJane Doe\nArchitect")), "{below:?}");
-    let back = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": "home", "signature_below": false } }));
-    assert_eq!(back["isError"], false, "{back}");
+    let of = |server: &mut Server| {
+        let read = record(&call(server, "get_draft", json!({ "draft": uri })), "draft");
+        (read["signature_below"].as_bool().unwrap(), read["body"].as_str().unwrap().to_string())
+    };
+    // Signed in its text by the agent: none goes below it too.
+    assert!(!of(&mut server).0);
     let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": ACCOUNT } }));
     assert_eq!(changed["isError"], false, "{changed}");
-    let after = record(&call(&mut server, "get_draft", json!({ "draft": uri })), "draft");
-    assert_eq!(after["body"].as_str(), Some("Hello, Jane here.\n\n-- \nJane"), "{after:?}");
+    assert_eq!(of(&mut server), (false, "Hello, Jane here.\n\n-- \nJane".to_string()));
+    // Below the text, the signature is the address's own at Send: another address changes no word.
+    for fields in [json!({ "body": "Hello, Jane here.", "signature_below": true }), json!({ "account": "home" })] {
+        let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": fields }));
+        assert_eq!(changed["isError"], false, "{changed}");
+    }
+    assert_eq!(of(&mut server), (true, "Hello, Jane here.".to_string()));
     let _ = call(&mut server, "delete_draft", json!({ "draft": uri }));
 }
 

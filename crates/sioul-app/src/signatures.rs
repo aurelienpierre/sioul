@@ -10,7 +10,7 @@
 //! A picture chosen stays in the form, written in as a data URL, until Save:
 //! a form given up leaves nothing behind.
 
-use crate::backend::{QtThread, Shared, load_config, say, show, tr};
+use crate::backend::{QtThread, Shared, say, show, tr};
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
 use sioul_core::config::{self, Writing};
@@ -61,7 +61,7 @@ pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, action: &str, args: &str
     crate::spawn_named("signature", move || {
         let work = || match (action.as_str(), Place::parse(&action)) {
             (_, Some(place)) => chosen(place, &args),
-            ("form", _) => serde_json::to_value(form(&args)).unwrap_or_default(),
+            ("form", _) => form(&args),
             ("save", _) => save(&args),
             _ => json!({}),
         };
@@ -75,9 +75,14 @@ pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, action: &str, args: &str
     ticket
 }
 
-/// The form of the address `id` as its settings are.
-fn form(id: &str) -> Form {
-    form_from(&load_config(), &mailsign::folder(), id)
+/// The form of the address `id` as its settings are; {"problem"} when they
+/// do not read: never an empty form, which Save would write over them.
+fn form(id: &str) -> Value {
+    let read = config::Config::load(&crate::backend::config_path()).and_then(|config| match config.account(id) {
+        Some(_) => serde_json::to_value(form_from(&config, &mailsign::folder(), id)).map_err(|e| e.to_string()),
+        None => Err(tr().text("mail-no-account", None)),
+    });
+    read.unwrap_or_else(|problem| json!({ "problem": problem }))
 }
 
 fn form_from(config: &config::Config, folder: &Path, id: &str) -> Form {
@@ -142,8 +147,6 @@ fn save(text: &str) -> Value {
 
 fn save_in(path: &Path, folder: &Path, form: &Form) -> Result<(), String> {
     let links = links_of(form).map_err(|address| say("signature-link-unread", &[("address", address)]))?;
-    let named = |config: &config::Config| -> Vec<String> { config.account(&form.id).into_iter().flat_map(|a| [a.signature_photo.clone(), a.signature_logo.clone()]).flatten().collect() };
-    let before = named(&config::Config::load(path)?);
     let kept = |text: &str| match held(text) {
         Held::None => Ok(String::new()),
         Held::Elsewhere(name) => Ok(name),
@@ -157,12 +160,18 @@ fn save_in(path: &Path, folder: &Path, form: &Form) -> Result<(), String> {
         links: links.iter().map(Link::written).collect(),
         pictures_in_replies: form.in_replies,
     };
-    config::set_writing(path, &form.id, &writing)?;
-    // Those no address names any more go; the settings that cannot be read again say nothing of them.
-    if let Ok(now) = config::Config::load(path) {
-        mailsign::let_go(folder, &before, &now.accounts);
+    // A picture let go stays kept a while (`tidy`): another device's setting may still name it.
+    config::set_writing(path, &form.id, &writing)
+}
+
+/// At the start, on a thread of its own: the pictures no address has named
+/// for a month go (`mailsign::tidy`); settings that do not read say nothing of them.
+pub(crate) fn tidy() {
+    if let Ok(config) = config::Config::load(&crate::backend::config_path())
+        && let Err(e) = mailsign::tidy(&mailsign::folder(), &mailsign::unnamed_file(), &config.accounts, sioul_core::zone::now().timestamp().as_second())
+    {
+        eprintln!("sioul: signatures: {e}");
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -184,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn a_form_is_kept_opened_again_and_its_dropped_picture_goes() {
+    fn a_form_is_kept_and_opened_again() {
         let (home, path, folder) = home("kept", "");
         let photo = Picture::from_data_url(PIXEL).unwrap();
         let link = |label: &str, address: &str| Link { label: label.into(), address: address.into() };
@@ -200,11 +209,12 @@ mod tests {
         form.name = "Other".into();
         assert!(save_in(&path, &folder, &form).is_err());
         assert_eq!(form_from(&config::Config::load(&path).unwrap(), &folder, "work").name, "Jane");
-        // The photo taken off: its file goes.
+        // The photo taken off: no longer named, its file kept for a while.
         form.links.clear();
         form.photo.clear();
         save_in(&path, &folder, &form).unwrap();
-        assert!(!folder.join(photo.name()).exists());
+        assert_eq!(config::Config::load(&path).unwrap().account("work").unwrap().signature_photo, None);
+        assert!(folder.join(photo.name()).exists());
         let _ = std::fs::remove_dir_all(home);
     }
 

@@ -3183,8 +3183,8 @@ struct SenderView {
     /// Its signature as typed in a text, in Markdown: for a draft that holds
     /// it so when « From » changes (`Draft::signature_swapped`), and for « Write it in the text ».
     signature: String,
-    /// As it leaves with this message, below the text: HTML, its pictures written in; "" for none.
-    signature_html: String,
+    /// It adds something below the text of this message.
+    has_signature: bool,
     /// A picture of it that would leave with this message has not reached this device yet.
     signature_missing: bool,
 }
@@ -3275,14 +3275,13 @@ pub(crate) fn draft(id: &str) -> Option<String> {
             .iter()
             .filter(|a| a.syncs())
             .map(|a| {
-                let block = Block::of(a);
-                let pictured = block.pictured(&draft);
+                let (has_signature, signature_missing) = Block::told(a, &sioul_core::mailsign::folder(), &draft);
                 SenderView {
                     id: a.id.clone(),
                     label: a.address.clone().unwrap_or_else(|| a.id.clone()),
-                    signature: block.typed(),
-                    signature_html: block.preview(pictured),
-                    signature_missing: block.missing && pictured,
+                    signature: sioul_core::mailsign::typed_in(&draft.body, a),
+                    has_signature,
+                    signature_missing,
                 }
             })
             .collect(),
@@ -3311,6 +3310,13 @@ pub(crate) fn draft(id: &str) -> Option<String> {
         protection: crate::crypto::draft_protection(&draft),
         attaching: crate::outside::attaching(&draft.id),
     }))
+}
+
+/// The signature of `account` as it leaves below the text of the draft `id`,
+/// for the writing window's Preview: HTML, its pictures written in.
+pub(crate) fn signature_below(id: &str, account: &str) -> String {
+    let (Some(draft), config) = (Draft::by_id(id), load_config()) else { return String::new() };
+    config.account(account).map(Block::of).map(|block| block.preview(block.pictured(&draft))).unwrap_or_default()
 }
 
 #[derive(serde::Deserialize)]
@@ -3444,7 +3450,7 @@ pub(crate) fn send_signed(qt: &QtThread, shared: &Arc<Shared>, id: &str, account
 /// The writing window closed: an untouched draft goes, a written one stays in Drafts.
 pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
     let Some(draft) = Draft::by_id(id) else { return };
-    let signature = load_config().account(&draft.account).map(|a| Block::of(a).typed());
+    let signature = load_config().account(&draft.account).map(|a| sioul_core::mailsign::typed_in(&draft.body, a));
     let pending = hidden(shared).1.contains(id);
     if draft.is_empty(signature.as_deref()) && !crate::outside::coming(id) {
         draft.discard();

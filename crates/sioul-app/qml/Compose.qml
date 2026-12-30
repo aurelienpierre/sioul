@@ -46,7 +46,7 @@ Item {
     readonly property var sender: compose.draft ? (compose.draft.accounts.find(a => a.id === (compose.draft.accounts.length > 1 ? from.currentValue : compose.draft.account)) || null) : null
     // Its signature goes below the text when the message is sent: drawn there, never typed.
     property bool signatureBelow: compose.draft !== null && compose.draft.signature_below === true
-    readonly property bool hasSignature: compose.sender !== null && ((compose.sender.signature_html || "") !== "" || compose.sender.signature_missing === true)
+    readonly property bool hasSignature: compose.sender !== null && compose.sender.has_signature === true
     readonly property bool signatureShown: compose.signatureBelow && compose.hasSignature
     // What OpenPGP allows: signing with your key, encrypting to every recipient's.
     property var protection: compose.draft ? compose.draft.protection : ({ can_sign: false, can_encrypt: false, missing: [] })
@@ -594,7 +594,7 @@ Item {
                         width: previewScroll.availableWidth
                         // Markdown made HTML in Rust as it leaves (compose::mail_html): HTML written in it shows as words, a picture
                         // rich on purpose: from elsewhere as a link, one of this computer as its words, as the recipients get it.
-                        text: compose.previewing ? (compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sender.signature_html : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
+                        text: compose.previewing ? (compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true

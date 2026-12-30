@@ -19,6 +19,7 @@ use crate::compose::{Draft, DraftKind, SIGNATURE_LINE, escape_attribute, mail_ht
 use crate::config::Account;
 use base64::Engine as _;
 use sha2::Digest as _;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// What a kept picture weighs at most, in bytes.
@@ -142,12 +143,72 @@ pub fn kept(folder: &Path, name: &str) -> Option<Picture> {
     Picture::made_here(crate::files::read(folder.join(name)).ok()?).filter(|picture| picture.name() == name)
 }
 
-/// Removes from `folder` those of `dropped` that no account names any more.
-pub fn let_go(folder: &Path, dropped: &[String], accounts: &[Account]) {
+/// How long a picture no account names stays: an Undo, or another device
+/// that has not heard yet, may name it again.
+pub const UNNAMED_FOR: i64 = 30 * 24 * 3600;
+
+/// Where a device keeps since when it finds each picture of `folder` named by no account.
+pub fn unnamed_file() -> PathBuf {
+    crate::config::state_dir().join("signatures-unnamed.json")
+}
+
+/// Removes from `folder` the pictures that this device found named by no
+/// account for `UNNAMED_FOR`, as kept in `unnamed`; at `now`, in seconds.
+/// The one place a picture goes: never at Save, where another device's
+/// setting could still name it.
+pub fn tidy(folder: &Path, unnamed: &Path, accounts: &[Account], now: i64) -> Result<(), String> {
+    let Ok(entries) = crate::files::read_dir(folder) else { return Ok(()) };
     let named = |name: &String| accounts.iter().any(|a| a.signature_photo.as_ref() == Some(name) || a.signature_logo.as_ref() == Some(name));
-    for name in dropped.iter().filter(|name| is_name(name) && !named(name)) {
-        let _ = crate::files::remove_file(folder.join(name));
+    let before: BTreeMap<String, i64> = crate::files::read_to_string(unnamed).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let mut since = BTreeMap::new();
+    for name in entries.filter_map(Result::ok).filter_map(|e| e.file_name().into_string().ok()).filter(|name| is_name(name) && !named(name)) {
+        // A clock set back never makes it wait longer than from now.
+        let first = before.get(&name).copied().unwrap_or(now).min(now);
+        if now - first < UNNAMED_FOR {
+            since.insert(name, first);
+        } else if crate::files::remove_file(folder.join(&name)).is_err() {
+            since.insert(name, first);
+        }
     }
+    if since == before {
+        return Ok(());
+    }
+    let text = serde_json::to_string(&since).map_err(|e| e.to_string())?;
+    crate::filelock::replace(unnamed, text.as_bytes()).map_err(|e| format!("{}: {e}", unnamed.display()))
+}
+
+/// A signature's forms typed in a text: its words and links
+/// (`Block::typed`), then its words alone, as a draft written before links
+/// were added holds it.
+fn typed_forms(account: &Account) -> Vec<String> {
+    let words = account.signature.as_deref().unwrap_or("").trim().to_string();
+    let links = links_of(account);
+    let whole = Block { words: words.clone(), links, ..Block::default() }.typed();
+    let mut forms = vec![whole];
+    if !forms.contains(&words) {
+        forms.push(words);
+    }
+    forms.retain(|form| !form.is_empty());
+    forms
+}
+
+/// `account`'s signature as `body` ends with it, below the line "-- "; else as it would be typed now.
+pub fn typed_in(body: &str, account: &Account) -> String {
+    let forms = typed_forms(account);
+    let held = forms.iter().find(|form| body.trim_end().ends_with(&format!("{SIGNATURE_LINE}\n{form}")));
+    held.or(forms.first()).cloned().unwrap_or_default()
+}
+
+/// Whether `body` ends with `account`'s signature already, on lines of its
+/// own: an invoice's mail closes with your name, an agent may have signed.
+/// Such a draft gets none below its text.
+pub fn closes(body: &str, account: &Account) -> bool {
+    let body = body.trim_end();
+    typed_forms(account).iter().any(|form| body.strip_suffix(form.as_str()).is_some_and(|before| before.is_empty() || before.ends_with('\n')))
+}
+
+fn links_of(account: &Account) -> Vec<Link> {
+    account.signature_links.iter().filter_map(|l| Link::read(l)).take(MOST_LINKS).collect()
 }
 
 /// A link of a signature: its words and where it leads.
@@ -282,7 +343,7 @@ impl Block {
         let (photo, logo) = (named(&account.signature_photo), named(&account.signature_logo));
         Block {
             words: account.signature.as_deref().unwrap_or("").trim().to_string(),
-            links: account.signature_links.iter().filter_map(|l| Link::read(l)).take(MOST_LINKS).collect(),
+            links: links_of(account),
             missing: matches!(photo, Some(None)) || matches!(logo, Some(None)),
             photo: photo.flatten(),
             logo: logo.flatten(),
@@ -292,6 +353,16 @@ impl Block {
 
     pub fn is_empty(&self) -> bool {
         self.words.is_empty() && self.links.is_empty() && self.photo.is_none() && self.logo.is_none()
+    }
+
+    /// What the writing window says of `account`'s signature for `draft`,
+    /// no picture read: whether it adds anything below the text, and whether
+    /// a picture it should carry has not reached `folder` yet.
+    pub fn told(account: &Account, folder: &Path, draft: &Draft) -> (bool, bool) {
+        let block = Block { in_replies: account.signature_pictures_in_replies, ..Block::default() };
+        let pictures: Vec<&str> = [&account.signature_photo, &account.signature_logo].into_iter().flatten().map(|n| n.trim()).filter(|n| !n.is_empty() && block.pictured(draft)).collect();
+        let missing = pictures.iter().any(|name| !is_name(name) || crate::files::metadata(folder.join(name)).is_err());
+        (!pictures.is_empty() || !typed_forms(account).is_empty(), missing)
     }
 
     /// Whether its pictures go with this draft: a new message and a forward
