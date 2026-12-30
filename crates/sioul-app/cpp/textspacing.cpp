@@ -45,6 +45,21 @@ void TextSpacing::setSpacing(qreal spacing)
     Q_EMIT spacingChanged();
 }
 
+void TextSpacing::replace(QObject *field, int start, int end, const QString &text)
+{
+    Q_UNUSED(field)
+    QTextDocument *document = m_document ? m_document->textDocument() : nullptr;
+    if (!document)
+        return;
+    const int last = document->characterCount() - 1;
+    QTextCursor cursor(document);
+    cursor.beginEditBlock();
+    cursor.setPosition(qBound(0, start, last));
+    cursor.setPosition(qBound(0, end, last), QTextCursor::KeepAnchor);
+    cursor.insertText(text);
+    cursor.endEditBlock();
+}
+
 void TextSpacing::apply()
 {
     if (m_applying || !m_document)

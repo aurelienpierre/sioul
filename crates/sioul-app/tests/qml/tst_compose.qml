@@ -30,11 +30,17 @@ Item {
         property int saved: 0
         property var lastEdit: null
         property var drawn: []
+        property var pictured: []
+        property bool pictureHeld: false
+        signal draftWritten(string id, string what, string line, bool problem)
+        property string kind: "reply"
+        property string clipboard: ""
+        property string quote: "Jane wrote:\n\n> Hello\n"
 
         function draft(id) {
             if (id === "d2")
                 return JSON.stringify({
-                    id: "d2", account: "work", kind: "reply", title: "", below: "BELOW", then: "THEN", signature_below: true, sign: false, encrypt: false, to: "", cc: "", bcc: "", subject: "", attachments: [], forwarded: [], attaching: "",
+                    id: "d2", account: "work", kind: mock.kind, title: "", below: "BELOW", then: "THEN", in_text: "IN", attached: "WITH", original_goes: "below", original_moves: true, signature_below: true, sign: false, encrypt: false, to: "", cc: "", bcc: "", subject: "", attachments: [], forwarded: [], attaching: "",
                     accounts: [{ id: "work", label: "work@example.org", signature: "Jane Doe", has_signature: true, signature_missing: true }, { id: "home", label: "home@example.org", signature: "", has_signature: false, signature_missing: false }],
                     body: "Hello.",
                     protection: { can_sign: false, can_encrypt: false, missing: [] }
@@ -61,7 +67,16 @@ Item {
             mock.drawn = mock.drawn.concat([[id, account]])
             return "<p>Jane Doe</p>"
         }
-        function mailPreview(markdown) { return "<p>" + markdown + "</p>" }
+        function textPicture(id, url) {
+            if (url === "" && !mock.pictureHeld)
+                return false
+            mock.pictured = mock.pictured.concat([[id, url]])
+            return true
+        }
+        function quoteBelow(id) { return "<blockquote>Jane</blockquote>" }
+        function quoteInText(id) { return mock.quote }
+        function pastedMarkdown() { return mock.clipboard }
+        function mailPreview(id, markdown) { return "<p>" + markdown + "</p>" }
         function signatureSwapped(body, before, after) {
             mock.swaps = mock.swaps.concat([[before, after]])
             const line = "\n\n-- \n"
@@ -164,6 +179,106 @@ Item {
             compare(body.text, "Hello.\n\n-- \nJane Doe")
             verify(!line.visible && !add.visible, "the text holds it")
             compare(JSON.parse(below.edit()).signature_below, false)
+        }
+
+        // The entries of a menu that show, by their names.
+        function entries(menu) {
+            const shown = []
+            for (let i = 0; i < menu.count; ++i)
+                if (menu.itemAt(i).height > 0)
+                    shown.push(menu.itemAt(i).objectName)
+            return shown
+        }
+
+        function test_the_message_answered_goes_elsewhere() {
+            const body = find(below, "composeBody")
+            const line = find(below, "composeOriginal")
+            const said = find(below, "composeBelow")
+            const menu = Array.from(line.data).find(d => d.objectName === "composeOriginalMenu")
+            body.text = "Hello."
+            below.setSignature(true)
+            verify(line.visible)
+            menu.popup(line, 0, 0)
+            tryVerify(() => menu.opened)
+            compare(entries(menu), ["composeOriginalInText"], "a reply is never one attached file")
+            menu.close()
+            // Too long to be typed: said, nothing changed.
+            mock.quote = ""
+            below.quoteInText()
+            compare(body.text, "Hello.")
+            compare(JSON.parse(below.edit()).original_goes, "below")
+            mock.quote = "Jane wrote:\n\n> Hello\n"
+            // Typed at the end, one step of undo, and no longer below.
+            body.cursorPosition = 3
+            below.quoteInText()
+            compare(body.text, "Hello.\n\nJane wrote:\n\n> Hello\n")
+            compare(body.cursorPosition, 3)
+            compare(said.text, "IN")
+            compare(JSON.parse(below.edit()).original_goes, "in-text")
+            body.undo()
+            compare(body.text, "Hello.")
+            menu.popup(line, 0, 0)
+            tryVerify(() => menu.opened)
+            compare(entries(menu), ["composeOriginalBelow"])
+            menu.close()
+            below.setOriginal("attached")
+            compare(said.text, "WITH")
+            below.setOriginal("below")
+            compare(said.text, "THEN")
+        }
+
+        function test_a_picture_goes_in_the_text() {
+            const body = find(compose, "composeBody")
+            const before = body.text
+            body.forceActiveFocus()
+            tryVerify(() => body.activeFocus)
+            body.text = "ab"
+            body.cursorPosition = 1
+            mock.pictureHeld = true
+            keyClick(Qt.Key_V, Qt.ControlModifier)
+            mock.pictureHeld = false
+            compare(mock.pictured, [["d1", ""]])
+            compare(body.text, "ab", "nothing before it is kept")
+            mock.draftWritten("d1", "pictured", "![picture](d1-0123456789abcdef.png)", false)
+            compare(body.text, "a![picture](d1-0123456789abcdef.png)b")
+            compare(body.selectedText, "picture", "its words, to be written over")
+            // One that cannot be read: said, the text as it was.
+            mock.draftWritten("d1", "pictured", "unread", true)
+            compare(body.text, "a![picture](d1-0123456789abcdef.png)b")
+            compare(compose.note, "unread")
+            body.text = before
+        }
+
+        function test_formatted_text_is_pasted_as_markdown() {
+            const body = find(compose, "composeBody")
+            const before = body.text
+            body.forceActiveFocus()
+            tryVerify(() => body.activeFocus)
+            // What the clipboard says plain: "Hello", by the field's own copy.
+            body.text = "Hello"
+            body.selectAll()
+            body.copy()
+            body.text = "ab"
+            mock.clipboard = "**Hello**"
+            body.cursorPosition = 1
+            keyClick(Qt.Key_V, Qt.ControlModifier)
+            compare(body.text, "a**Hello**b")
+            compare(body.cursorPosition, 10, "after what was pasted")
+            body.undo()
+            compare(body.text, "ab", "one step")
+            // Over a selection.
+            body.select(0, 2)
+            keyClick(Qt.Key_V, Qt.ControlModifier)
+            compare(body.text, "**Hello**")
+            // Its plain words, asked, or when they say as much.
+            body.text = ""
+            keyClick(Qt.Key_V, Qt.ControlModifier | Qt.ShiftModifier)
+            compare(body.text, "Hello")
+            mock.clipboard = ""
+            body.text = ""
+            keyClick(Qt.Key_V, Qt.ControlModifier)
+            compare(body.text, "Hello")
+            body.text = before
         }
     }
 }

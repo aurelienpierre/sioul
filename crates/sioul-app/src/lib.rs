@@ -400,6 +400,44 @@ unsafe extern "C" {
     /// `length` bytes of UTF-8 at `text` put on the system's clipboard
     /// (cpp/clipboard.cpp), on the window's thread; whether it holds them then.
     pub(crate) fn sioul_copy_text(text: *const std::ffi::c_char, length: usize) -> bool;
+    /// The clipboard's HTML given to `take`, once, as UTF-8 that lives through
+    /// that call (cpp/clipboard.cpp), on the window's thread; `take` is not
+    /// called when there is none, or more than `longest` characters.
+    fn sioul_clipboard_html(longest: usize, take: TakeBytes, into: *mut std::ffi::c_void);
+    /// The same for the clipboard's picture, as a PNG or the file's own
+    /// bytes, when it holds one and no words.
+    fn sioul_clipboard_picture(take: TakeBytes, into: *mut std::ffi::c_void);
+}
+
+/// What the clipboard's readers call with what they found: `length` bytes at `bytes`, alive through the call.
+type TakeBytes = extern "C" fn(into: *mut std::ffi::c_void, bytes: *const std::ffi::c_char, length: usize);
+
+/// What a clipboard's reader (`read`) gives, copied.
+fn taken_from(read: impl FnOnce(TakeBytes, *mut std::ffi::c_void)) -> Option<Vec<u8>> {
+    extern "C" fn take(into: *mut std::ffi::c_void, bytes: *const std::ffi::c_char, length: usize) {
+        if bytes.is_null() || length == 0 {
+            return;
+        }
+        // SAFETY: `into` is the `Option<Vec<u8>>` below, alive through the call; `length` bytes at `bytes` live through it too.
+        unsafe { *into.cast::<Option<Vec<u8>>>() = Some(std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec()) };
+    }
+    let mut found: Option<Vec<u8>> = None;
+    read(take, std::ptr::from_mut(&mut found).cast());
+    found
+}
+
+/// The HTML another application put on the clipboard, if any (on the window's
+/// thread); none past what `frommarkup` reads.
+pub(crate) fn clipboard_html() -> Option<String> {
+    // SAFETY: cpp/clipboard.cpp calls `take` at most once, before it returns, with the pointer given here.
+    let bytes = taken_from(|take, into| unsafe { sioul_clipboard_html(sioul_core::frommarkup::LONGEST, take, into) })?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The picture on the clipboard, when it holds one and no words (on the window's thread).
+pub(crate) fn clipboard_picture() -> Option<Vec<u8>> {
+    // SAFETY: as `clipboard_html`.
+    taken_from(|take, into| unsafe { sioul_clipboard_picture(take, into) })
 }
 
 /// When Sioul started, for `timing`.

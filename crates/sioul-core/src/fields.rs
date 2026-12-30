@@ -651,6 +651,8 @@ const DRAFT_FORM: &[FormRule] = &[
     ("sign", ReadWrite, "", "Signed with the person's OpenPGP key when they send it."),
     ("encrypt", ReadWrite, "", "Encrypted to every recipient's key when sent; an answer to encrypted mail stays encrypted."),
     ("signature_below", ReadWrite, "", "The signature of the address it leaves from goes below the text at Send: never written in body too."),
+    ("original_goes", ReadWrite, "", "Where the message answered or forwarded goes at Send: \"below\" the text, as it was; \"in-text\", its words quoted in body already, nothing added; \"attached\", for a forward, whole as one file."),
+    ("quote_plain", Internal, "Sioul's own mark: the original was held for usurped or spam, so it is quoted without its look.", ""),
     ("links", ReadWrite, "", "Addresses of what it belongs with, each open to agents, as draft_message takes them."),
     ("for_task", ReadOnly, "Set by a task's own Write…: sending it marks that task done.", ""),
     ("invoice", ReadOnly, "Set by an invoice's Write the mail: sending it marks that invoice sent.", ""),
@@ -1591,6 +1593,8 @@ mod tests {
             sign: true,
             encrypt: true,
             signature_below: true,
+            original_goes: crate::compose::OriginalGoes::InText,
+            quote_plain: true,
             links: vec!["sioul:task/t1".into()],
             for_task: "t1".into(),
             invoice: "2026-001".into(),
@@ -1604,13 +1608,13 @@ mod tests {
         };
         check("draft", serde_json::to_value(draft).unwrap());
         assert_eq!(writable("message"), ["read", "flagged", "folder", "junk", "standing", "topic_id"]);
-        for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "signature_below", "links"] {
+        for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "signature_below", "original_goes", "links"] {
             assert!(writable("draft").iter().any(|w| w == written), "draft: {written}");
         }
         for never in ["id", "kind", "in_reply_to", "references", "for_task", "invoice", "calendar", "outbox", "queued", "waiting"] {
             assert!(readable("draft").iter().any(|r| r == never) && !writable("draft").iter().any(|w| w == never), "draft: {never} read, never written");
         }
-        for internal in ["original", "copy_as_received", "after_sync", "taken_from"] {
+        for internal in ["original", "copy_as_received", "after_sync", "taken_from", "quote_plain"] {
             assert!(!readable("draft").iter().any(|r| r == internal), "draft: {internal}");
         }
         assert!(!readable("message").contains(&"face".to_string()), "the window's own picture");

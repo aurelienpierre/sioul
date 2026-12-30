@@ -7,7 +7,7 @@
 //! Markdown itself as plain text, readable as it is, and its HTML (CommonMark
 //! with tables and strikethrough). A reply or a forward appends the message it
 //! answers below your text, after your text was converted: in HTML, the
-//! original made safe (`reading::safe_html`) in a blockquote; in plain text,
+//! original as it was, made safe (`reading::quoted`), in a blockquote; in plain text,
 //! its lines quoted with "> ". `In-Reply-To` and `References` keep the thread
 //! together in every client (RFC 5322 §3.6.4).
 //!
@@ -33,6 +33,25 @@ pub enum DraftKind {
     Reply,
     ReplyAll,
     Forward,
+}
+
+/// Where the message answered or forwarded goes when the draft is sent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OriginalGoes {
+    /// Below your text, as it was.
+    #[default]
+    Below,
+    /// Its words are in your text already, to be answered between or cut: nothing is added.
+    InText,
+    /// A forward's, whole, as one attached file, untouched.
+    Attached,
+}
+
+impl OriginalGoes {
+    fn is_below(&self) -> bool {
+        *self == OriginalGoes::Below
+    }
 }
 
 /// A message being written.
@@ -83,6 +102,15 @@ pub struct Draft {
     /// sends the draft without the signature.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub signature_below: bool,
+    /// Where the message answered or forwarded goes at Send. An older Sioul
+    /// leaves the key out and puts it below the text.
+    #[serde(default, skip_serializing_if = "OriginalGoes::is_below")]
+    pub original_goes: OriginalGoes,
+    /// The message answered or forwarded was held for usurped, hostile or
+    /// spam when the draft was made: it is quoted in the reader's plain form,
+    /// never with a look someone chose to deceive with.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quote_plain: bool,
     /// What it belongs with: a task, an event, a note (`links`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
@@ -231,6 +259,7 @@ impl Draft {
         for path in &self.attachments {
             remove_own_copy(path);
         }
+        crate::textpictures::remove_all(&Draft::folder(), &self.id);
         crate::changes::said_of(crate::changes::Kind::Drafts, std::slice::from_ref(&self.id));
     }
 
@@ -338,8 +367,14 @@ impl Draft {
     /// its text carries again is not attached too; one it leaves out (too
     /// large, past the reader's bounds) is attached, never lost.
     pub fn forwarded_from(&self, original: Option<&[u8]>) -> Vec<(u32, String)> {
-        let Some(raw) = original.filter(|_| self.kind == DraftKind::Forward) else { return Vec::new() };
-        let Some((reading, _)) = reading::read_to_forward(raw) else { return Vec::new() };
+        let Some(raw) = original.filter(|_| self.kind == DraftKind::Forward && self.original_goes != OriginalGoes::Attached) else { return Vec::new() };
+        // Its words in your text, its pictures are no longer in theirs: attached with the rest.
+        let reading = if self.original_goes == OriginalGoes::InText {
+            reading::read_bytes(raw)
+        } else {
+            reading::read_to_forward(raw, self.quote_plain).filter(|(reading, _)| !past_a_quote(reading)).map(|(reading, _)| reading)
+        };
+        let Some(reading) = reading else { return Vec::new() };
         reading.attachments.into_iter().filter(|a| !self.dropped.contains(&a.index)).map(|a| (a.index, a.name)).collect()
     }
 }
@@ -529,7 +564,7 @@ fn prefixed(subject: &str, prefix: &str, known: &[String]) -> String {
 /// fetches nothing.
 pub fn markdown_html(markdown: &str) -> String {
     let mut out = String::new();
-    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None, false).into_iter().map(|(event, _)| event));
+    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None, None).into_iter().map(|(event, _)| event));
     out
 }
 
@@ -541,9 +576,90 @@ pub fn markdown_html(markdown: &str) -> String {
 /// "C:/Users/…/logo.png"), never its address; a link to a path (`path_here`)
 /// as its words alone. A picture from the web stays a link to it. The notes'
 /// writer is `markdown_html`, whose pictures of this computer draw.
+///
+/// Each element carries its own look (`looks`): mail programs leave out a
+/// style said once for the whole message.
 pub fn mail_html(markdown: &str) -> String {
+    mail_html_of("", markdown)
+}
+
+/// The same, the pictures kept with the draft `id` (`textpictures`) left as
+/// they are named: `textpictures::carried` then writes them as the message's parts.
+pub(crate) fn mail_html_of(id: &str, markdown: &str) -> String {
     let mut out = String::new();
-    pulldown_cmark::html::push_html(&mut out, shown_events(markdown, None, true).into_iter().map(|(event, _)| event));
+    pulldown_cmark::html::push_html(&mut out, looks(shown_events(markdown, None, Some(id)).into_iter().map(|(event, _)| event)).into_iter());
+    out
+}
+
+/// A quote's look in a message that leaves: a rule on its left.
+const QUOTE_LOOK: &str = "margin:0 0 0 .8ex;border-left:2px solid #999;padding-left:1ex";
+
+/// The look of what is written, on each element itself, in the attributes and
+/// the few styles every mail program draws, Outlook's (Word's drawing) too: a
+/// table has its borders and its cells their alignment, a quote its rule,
+/// code its fixed width, a box to tick is a character (a form's box is taken
+/// out on the way). No colour of text nor of ground, so that a dark theme
+/// stays readable. A quote typed is no `type="cite"`: that marks the message
+/// answered, which readers fold.
+fn looks<'a>(events: impl Iterator<Item = pulldown_cmark::Event<'a>>) -> Vec<pulldown_cmark::Event<'a>> {
+    use pulldown_cmark::{Alignment, CowStr, Event, Tag, TagEnd};
+    let html = |text: String| Event::InlineHtml(CowStr::from(text));
+    let mut out = Vec::new();
+    // The words of a picture written in the text go in its `alt`: left as they are.
+    let mut pictures = 0usize;
+    // The table being written: its columns' alignment, the cell's place in its row, whether the row is its head.
+    let (mut columns, mut cell, mut head) = (Vec::new(), 0usize, false);
+    for event in events {
+        match event {
+            Event::Start(Tag::Image { .. }) => {
+                pictures += 1;
+                out.push(event);
+            }
+            Event::End(TagEnd::Image) => {
+                pictures = pictures.saturating_sub(1);
+                out.push(event);
+            }
+            _ if pictures > 0 => out.push(event),
+            Event::Start(Tag::Table(alignments)) => {
+                columns = alignments;
+                out.push(html("<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\">".into()));
+            }
+            Event::End(TagEnd::Table) => out.push(html("</tbody></table>\n".into())),
+            Event::Start(Tag::TableHead) => {
+                (cell, head) = (0, true);
+                out.push(html("<thead><tr>".into()));
+            }
+            Event::End(TagEnd::TableHead) => {
+                head = false;
+                out.push(html("</tr></thead><tbody>\n".into()));
+            }
+            Event::Start(Tag::TableRow) => {
+                cell = 0;
+                out.push(html("<tr>".into()));
+            }
+            Event::End(TagEnd::TableRow) => out.push(html("</tr>\n".into())),
+            Event::Start(Tag::TableCell) => {
+                let align = match columns.get(cell) {
+                    Some(Alignment::Left) => " align=\"left\"",
+                    Some(Alignment::Center) => " align=\"center\"",
+                    Some(Alignment::Right) => " align=\"right\"",
+                    // A head's words are centred unless told otherwise, away from their column's.
+                    _ if head => " align=\"left\"",
+                    _ => "",
+                };
+                cell += 1;
+                out.push(html(format!("<{}{align} style=\"border:1px solid #999\">", if head { "th" } else { "td" })));
+            }
+            Event::End(TagEnd::TableCell) => out.push(html(if head { "</th>" } else { "</td>" }.into())),
+            Event::Start(Tag::BlockQuote(_)) => out.push(html(format!("<blockquote style=\"{QUOTE_LOOK}\">\n"))),
+            Event::End(TagEnd::BlockQuote(_)) => out.push(html("</blockquote>\n".into())),
+            Event::Start(Tag::CodeBlock(_)) => out.push(html("<pre style=\"font-family:monospace\"><code>".into())),
+            Event::End(TagEnd::CodeBlock) => out.push(html("</code></pre>\n".into())),
+            Event::Code(words) => out.push(html(format!("<code style=\"font-family:monospace\">{}</code>", escape(&words)))),
+            Event::TaskListMarker(done) => out.push(Event::Text(CowStr::from(if done { "☑ " } else { "☐ " }))),
+            other => out.push(other),
+        }
+    }
     out
 }
 
@@ -574,14 +690,15 @@ pub fn mail_text(markdown: &str) -> String {
         }
         match event {
             Event::Start(Tag::Image { link_type, dest_url, id, .. }) => {
-                if web_address(&dest_url) || written_in(&dest_url) {
+                if web_address(&dest_url) {
                     open.push(None);
                     continue;
                 }
                 if by_reference(link_type) {
                     said.insert(id.to_lowercase());
                 }
-                spans.push(Said { range, words: None, instead: file_name_of(&dest_url) });
+                // One written in the text is its words too: its own is figures by the thousand.
+                spans.push(Said { range, words: None, instead: if written_in(&dest_url) { String::new() } else { file_name_of(&dest_url) } });
                 open.push(Some((spans.len() - 1, None)));
             }
             Event::Start(Tag::Link { link_type, dest_url, id, .. }) => {
@@ -720,7 +837,9 @@ fn names_a_place(address: &str) -> bool {
 fn file_name_of(address: &str) -> String {
     let path = address.trim().split(['?', '#']).next().unwrap_or_default();
     let decoded = crate::contacts::percent_decoded(path);
-    decoded.rsplit(['/', '\\']).next().unwrap_or_default().trim().to_string()
+    let name = decoded.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    // A picture kept with a draft has no name of its own.
+    if crate::textpictures::shaped(name) { String::new() } else { name.to_string() }
 }
 
 /// HTML typed in a message (`mail_html`, `mail_text`): each `<img>` whose
@@ -828,7 +947,8 @@ enum Drawn {
 /// With `mail` (a message that leaves, `mail_html`), no path of this
 /// computer is written: a picture neither of the web nor written in is its
 /// words, or its file's name, and a link to a path (`path_here`) its words.
-fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: bool) -> Vec<(pulldown_cmark::Event<'a>, std::ops::Range<usize>)> {
+/// `mail` is the draft's id, whose own pictures (`textpictures`) stay named; "" for none.
+fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: Option<&str>) -> Vec<(pulldown_cmark::Event<'a>, std::ops::Range<usize>)> {
     use pulldown_cmark::{CowStr, Event, Parser, Tag, TagEnd};
     use crate::checklist::Mark;
     let options = markdown_options();
@@ -897,11 +1017,11 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: bool) ->
                     push(Event::HardBreak);
                 }
                 lines += 1;
-                push(written_html(raw.trim_end_matches('\n'), mail));
+                push(written_html(raw.trim_end_matches('\n'), mail.is_some()));
             }
-            Event::InlineHtml(raw) => push(written_html(&raw, mail)),
+            Event::InlineHtml(raw) => push(written_html(&raw, mail.is_some())),
             // A message's picture of this computer: its words pass as words, its file's name when none.
-            Event::Start(Tag::Image { dest_url, .. }) if mail && !web_address(&dest_url) && !written_in(&dest_url) => {
+            Event::Start(Tag::Image { dest_url, .. }) if mail.is_some_and(|id| !web_address(&dest_url) && !written_in(&dest_url) && !crate::textpictures::is_name(id, &dest_url)) => {
                 drawn.push(Drawn::Near { name: file_name_of(&dest_url), words: false });
             }
             Event::Start(Tag::Image { link_type, dest_url, title, id }) if !local_source(&dest_url) => {
@@ -930,7 +1050,7 @@ fn shown_events<'a>(markdown: &'a str, boxes: Option<&NoteBoxes>, mail: bool) ->
                 }
                 Some(Drawn::Kept) | None => push(Event::End(TagEnd::Image)),
             },
-            Event::Start(Tag::Link { link_type, dest_url, .. }) if mail && link_type != pulldown_cmark::LinkType::Email && path_here(&dest_url) => kept_links.push(false),
+            Event::Start(Tag::Link { link_type, dest_url, .. }) if mail.is_some() && link_type != pulldown_cmark::LinkType::Email && path_here(&dest_url) => kept_links.push(false),
             Event::Start(Tag::Link { .. }) => {
                 links += 1;
                 kept_links.push(true);
@@ -1028,7 +1148,7 @@ fn blocks(markdown: &str, boxes: Option<&NoteBoxes>) -> Vec<Block> {
     let (mut start, mut first, mut last) = (0usize, String::new(), String::new());
     let mut list: Option<(bool, Option<u64>, bool)> = None;
     let mut depth = 0usize;
-    for (event, range) in shown_events(markdown, boxes, false) {
+    for (event, range) in shown_events(markdown, boxes, None) {
         match (&event, depth, list.is_some()) {
             // A list at the top: its items are the blocks.
             (Event::Start(Tag::List(number)), 0, _) => {
@@ -1285,9 +1405,11 @@ pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, mes
     }
     // As it would leave: no path of this computer (`mail_html`, `mail_text`), another mail program may send it.
     let signed = signature.and_then(|block| block.leaving(draft, message_id)).unwrap_or_default();
-    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}{}</body></html>", mail_html(&draft.body), signed.html);
-    checked(&html, &signed.pictures.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>())?;
-    let html = with_pictures(MimePart::new("text/html", html), signature_parts(signed.pictures));
+    let (text_html, mut pictures) = crate::textpictures::carried(&draft.id, &draft.body, message_id);
+    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}{}</body></html>", text_html, signed.html);
+    pictures.extend(signed.pictures);
+    checked(&html, &pictures.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>())?;
+    let html = with_pictures(MimePart::new("text/html", html), own_parts(pictures));
     let alternative = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", above_signature(mail_text(&draft.body), &signed.text)), html]);
     let held: Vec<&PathBuf> = draft.attachments.iter().filter(|p| p.present_file()).collect();
     let size: u64 = held.iter().filter_map(|p| crate::files::metadata(p).ok()).map(|m| m.len()).sum();
@@ -1384,12 +1506,15 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     if recipients.is_empty() {
         return Err(tr.text("compose-no-recipient", None));
     }
-    let quote = original.and_then(|raw| quote(raw, draft.kind, tr));
+    let quote = original.and_then(|raw| quote(raw, draft, tr));
     // Your text as it leaves, in both versions: no path of this computer (`mail_html`, `mail_text`).
     let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
     // The signature between your text and what is quoted; its pictures' Content-IDs are this message's own.
     let signed = signature.and_then(|block| block.leaving(draft, &format!("{}@{domain}", new_id()))).unwrap_or_default();
-    let (body_text, html_text) = (above_signature(mail_text(&draft.body), &signed.text), format!("{}{}", mail_html(&draft.body), signed.html));
+    // The pictures of your text, as parts too.
+    let (own_html, mut own) = crate::textpictures::carried(&draft.id, &draft.body, &format!("{}@{domain}", new_id()));
+    own.extend(signed.pictures);
+    let (body_text, html_text) = (above_signature(mail_text(&draft.body), &signed.text), format!("{own_html}{}", signed.html));
     let (text, html) = match &quote {
         Some(q) => (format!("{}\n\n{}", body_text.trim_end(), q.text), format!("{html_text}\n{}", q.html)),
         None => (body_text, html_text),
@@ -1402,14 +1527,14 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
         true => MimePart::new(ContentType::new(kind).attribute("charset", "utf-8"), quoted_printable(&body)).transfer_encoding("quoted-printable"),
         false => MimePart::new(kind, body),
     };
-    // The signature's pictures and a forward's beside its HTML, which names them.
+    // The text's pictures, the signature's and a forward's beside its HTML, which names them.
     let quoted = quote.map(|q| q.pictures).unwrap_or_default();
-    checked(&html, &signed.pictures.iter().map(|(id, _)| id.as_str()).chain(quoted.iter().map(|p| p.id.as_str())).collect::<Vec<_>>()).map_err(|what| {
+    checked(&html, &own.iter().map(|(id, _)| id.as_str()).chain(quoted.iter().map(|p| p.id.as_str())).collect::<Vec<_>>()).map_err(|what| {
         let mut args = i18n::args();
         args.set("what", what);
         tr.text("compose-must-not-leave", Some(&args))
     })?;
-    let mut pictures = signature_parts(signed.pictures);
+    let mut pictures = own_parts(own);
     pictures.extend(quoted.into_iter().map(|picture| MimePart::new(picture.kind, picture.bytes).inline().cid(picture.id)));
     let html_part = with_pictures(text_part("text/html", html), pictures);
     let mut parts = vec![text_part("text/plain", text), html_part];
@@ -1422,12 +1547,14 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     }
     let alternative = MimePart::new("multipart/alternative", parts);
     let mut files = attachments(draft, original)?;
+    let whole = original.filter(|raw| goes_whole(draft, raw)).map(whole_message);
     let attached_ics = invitation.map(|(_, copy)| copy);
-    let inner = if files.is_empty() && attached_ics.is_none() {
+    let inner = if files.is_empty() && attached_ics.is_none() && whole.is_none() {
         alternative
     } else {
         let mut parts = vec![alternative];
         parts.extend(attached_ics);
+        parts.extend(whole);
         parts.extend(std::mem::take(&mut files).into_iter().map(|(name, mime, bytes)| MimePart::new(mime, bytes).attachment(name)));
         MimePart::new("multipart/mixed", parts)
     };
@@ -1531,9 +1658,9 @@ fn above_signature(text: String, signed: &str) -> String {
     }
 }
 
-/// The signature's pictures as parts, each under a name that says nothing:
+/// The text's and the signature's pictures as parts, each under a name that says nothing:
 /// never the one its file had on your computer.
-fn signature_parts(pictures: Vec<(String, crate::mailsign::Picture)>) -> Vec<mail_builder::mime::MimePart<'static>> {
+fn own_parts(pictures: Vec<(String, crate::mailsign::Picture)>) -> Vec<mail_builder::mime::MimePart<'static>> {
     use mail_builder::headers::content_type::ContentType;
     use mail_builder::mime::MimePart;
     pictures
@@ -1782,30 +1909,132 @@ pub fn mime_of(name: &str) -> &'static str {
     }
 }
 
+/// The original as Markdown, to be typed in the text (`OriginalGoes::InText`):
+/// who wrote it and when, then its words, each line behind "> ". None when it
+/// cannot be read, or is too long to be worked on in a text.
+pub fn quoted_in_text(draft: &Draft, original: &[u8], tr: &Translator) -> Option<String> {
+    let below = Draft { original_goes: OriginalGoes::Below, ..draft.clone() };
+    let quote = quote(original, &below, tr)?;
+    let said = match &quote.markup {
+        Some(html) => crate::frommarkup::of_message(html),
+        // Plain text reads as Markdown does: its lines as they are.
+        None => quote.said.trim_end().to_string(),
+    };
+    let text = format!("{}\n\n{}\n", quote.head, crate::frommarkup::quoted(said.trim_matches('\n')));
+    (text.len() <= LONGEST_TYPED).then_some(text)
+}
+
+/// The longest original typed in a text, beyond which it stays below it.
+const LONGEST_TYPED: usize = 200 * 1024;
+
 /// The message answered or forwarded, below your text.
 struct Quote {
+    /// The line that says whose it is, or a forward's fields, in Markdown.
+    head: String,
+    /// The original's words, and its HTML when it has some, without the head.
+    said: String,
+    markup: Option<String>,
     text: String,
     html: String,
     /// A forward's: the original's own pictures, parts of the new message that its HTML names (`cid:`).
     pictures: Vec<reading::Embedded>,
 }
 
-fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
+/// The HTML a message aims at staying under: past some 100 KB, Gmail cuts a
+/// message and offers the rest on another page.
+const HTML_AIMED: usize = 100 * 1024;
+
+/// The longest original quoted as HTML. Past it, a forward carries the whole
+/// message attached, and a reply quotes its plain text.
+const LONGEST_QUOTE: usize = 1024 * 1024;
+
+/// Whether a forward's original is too long to be written in its text.
+fn past_a_quote(reading: &reading::Reading) -> bool {
+    reading.html.as_ref().is_some_and(|html| html.main.len() + html.quoted.as_ref().map_or(0, String::len) > LONGEST_QUOTE)
+}
+
+/// Whether a forward carries its original as one attached file
+/// (`OriginalGoes::Attached`): asked, or past what a text holds.
+pub fn goes_whole(draft: &Draft, original: &[u8]) -> bool {
+    if draft.kind != DraftKind::Forward || draft.original_goes != OriginalGoes::Below {
+        return draft.kind == DraftKind::Forward && draft.original_goes == OriginalGoes::Attached;
+    }
+    // Its HTML as it came is nearly always the longer of the two: read again only when that is long.
+    let long = MessageParser::default().parse(original).is_some_and(|m| reading::html_of(&m).is_some_and(|html| html.len() > LONGEST_QUOTE / 2));
+    long && reading::read_to_forward(original, draft.quote_plain).is_some_and(|(reading, _)| past_a_quote(&reading))
+}
+
+/// The original as an attached file (`message/rfc822`), named after its
+/// subject: its bytes as they came, their line ends those of mail. In 7 bits
+/// when they are (RFC 2046 §5.2.1 allows no other coding of a message);
+/// else in base64, which every large mail program reads, since a relay may
+/// refuse 8 bits.
+fn whole_message(raw: &[u8]) -> mail_builder::mime::MimePart<'static> {
+    let subject = MessageParser::default().parse(raw).and_then(|m| m.subject().map(str::to_string)).unwrap_or_default();
+    let name: String = subject.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { ' ' } else { c }).collect();
+    let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let name = name.trim_matches(['.', ' ']);
+    let mut bytes = Vec::with_capacity(raw.len() + raw.len() / 32);
+    for (i, line) in raw.split(|&b| b == b'\n').enumerate() {
+        if i > 0 {
+            bytes.extend_from_slice(b"\r\n");
+        }
+        bytes.extend_from_slice(line.strip_suffix(b"\r").unwrap_or(line));
+    }
+    let plain = bytes.is_ascii() && !bytes.contains(&0) && bytes.split(|&b| b == b'\n').all(|line| line.len() <= 998);
+    let part = mail_builder::mime::MimePart::new("message/rfc822", bytes).attachment(format!("{}.eml", if name.is_empty() { "message" } else { name }));
+    if plain { part.transfer_encoding("7bit") } else { part }
+}
+
+/// The original below your text as the writing window's Preview shows it: as
+/// it leaves (`quote`), read as Sioul's reader would; "" when nothing goes there.
+pub fn quote_preview(draft: &Draft, original: &[u8], tr: &Translator) -> String {
+    quote(original, draft, tr).map(|q| reading::quote_shown(&q.html, q.pictures)).unwrap_or_default()
+}
+
+fn quote(raw: &[u8], draft: &Draft, tr: &Translator) -> Option<Quote> {
+    if draft.original_goes != OriginalGoes::Below || goes_whole(draft, raw) {
+        return None;
+    }
+    let kind = draft.kind;
     let message = MessageParser::default().parse(raw)?;
-    // A forward writes the original's own pictures again in its text, as parts of the new message
-    // (never sent loose beside it); a reply leaves them out, its correspondent has them.
-    let (reading, pictures) = match kind {
-        DraftKind::Forward => reading::read_to_forward(raw)?,
-        _ => (reading::read_bytes(raw)?, Vec::new()),
+    let own_text = message.text_part(0).is_some_and(|part| matches!(part.body, mail_parser::PartType::Text(_)));
+    let mut body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
+    // Its HTML as it was (`reading::answered_html`, `read_to_forward`), or in the reader's plain form without
+    // the marks only Qt's view reads. A forward writes the original's own pictures again in its text, as parts
+    // of the new message (never sent loose beside it); a reply leaves them out, its correspondent has them.
+    let mut pictures = Vec::new();
+    let mut html = match kind {
+        DraftKind::Forward => {
+            let (reading, embedded) = reading::read_to_forward(raw, draft.quote_plain)?;
+            pictures = embedded;
+            reading.html.map(|h| format!("{}{}", h.main, h.quoted.unwrap_or_default()))
+        }
+        _ if draft.quote_plain => reading::read_bytes(raw)?.html.map(|h| format!("{}{}", h.main, h.quoted.unwrap_or_default())),
+        _ => reading::html_of(&message).map(|html| reading::answered_html(html, true)),
     };
+    if draft.quote_plain {
+        html = html.map(|h| reading::sent_html(&h));
+    }
+    // Too long for a reply: the older messages it quotes go first, which its readers have.
+    let mut shortened = false;
+    if kind != DraftKind::Forward
+        && !draft.quote_plain
+        && html.as_ref().is_some_and(|h| h.len() > HTML_AIMED)
+        && let Some(latest) = reading::html_of(&message).map(|html| reading::answered_html(html, false)).filter(|h| !reading::words_of(h).trim().is_empty())
+    {
+        shortened = html.as_ref().is_some_and(|h| latest.len() < h.len());
+        html = Some(latest);
+    }
+    html = html.filter(|h| kind == DraftKind::Forward || h.len() <= LONGEST_QUOTE);
+    // Both versions say the same words: those of the HTML when it was cut, or when the original has no plain text.
+    if let Some(h) = html.as_ref().filter(|_| shortened || !own_text) {
+        body_text = reading::words_of(h);
+    }
     let sender = message.from().and_then(|a| a.first()).map_or_else(String::new, |p| entry(p.name(), p.address().unwrap_or("")));
     let date = message.date().map_or_else(String::new, |d| d.to_rfc822());
-    let body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
-    // As mail programs read it: none of the marks only Qt's view reads, a plain original's links whole.
-    let body_html = match &reading.html {
-        Some(h) => reading::sent_html(&format!("{}{}", h.main, h.quoted.clone().unwrap_or_default())),
-        None => reading::linkify_whole(&body_text),
-    };
+    // A plain original's links whole.
+    let body_html = html.clone().unwrap_or_else(|| reading::linkify_whole(&body_text));
     let mut args = i18n::args();
     args.set("name", sender.clone());
     args.set("date", date.clone());
@@ -1824,7 +2053,11 @@ fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
         let title = tr.text("compose-forwarded", None);
         let text_fields: String = fields.iter().map(|(n, v)| format!("{n}: {v}\n")).collect();
         let html_fields: String = fields.iter().map(|(n, v)| format!("<b>{}</b>: {}<br>", escape(n), escape(v))).collect();
+        let head: String = std::iter::once(format!("{title}  ")).chain(fields.iter().map(|(n, v)| format!("**{n}**: {}", crate::frommarkup::typed(v)))).collect::<Vec<_>>().join("\n");
         return Some(Quote {
+            head,
+            said: body_text.clone(),
+            markup: html,
             text: format!("{title}\n{text_fields}\n{body_text}"),
             html: format!("<p>{}<br>{html_fields}</p>\n{body_html}", escape(&title)),
             pictures,
@@ -1833,9 +2066,12 @@ fn quote(raw: &[u8], kind: DraftKind, tr: &Translator) -> Option<Quote> {
     let attribution = tr.text("compose-attribution", Some(&args));
     let quoted: String = body_text.lines().map(|l| if l.is_empty() { ">\n".to_string() } else { format!("> {l}\n") }).collect();
     Some(Quote {
+        head: crate::frommarkup::typed(&attribution),
+        said: body_text.clone(),
+        markup: html,
         text: format!("{attribution}\n{quoted}"),
         html: format!(
-            "<p>{}</p>\n<blockquote type=\"cite\" style=\"margin:0 0 0 .8ex;border-left:2px solid #999;padding-left:1ex\">{body_html}</blockquote>",
+            "<p>{}</p>\n<blockquote type=\"cite\" style=\"{QUOTE_LOOK}\">{body_html}</blockquote>",
             escape(&attribution)
         ),
         pictures,
@@ -2496,6 +2732,134 @@ mod tests {
         remove_own_copy_in(&copies, &pdf);
         assert!(!shared.exists() && copies.exists());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// What is written in Markdown leaves with its look on each element, and
+    /// Sioul's own reader shows its table as a table.
+    #[test]
+    fn a_table_a_quote_and_code_leave_with_their_look() {
+        let html = mail_html("| Day | Price |\n|---|---:|\n| Monday | **12 €** |\n\n> A quote\n\n```rust\nlet a = 1 < 2;\n```\n\nSay `a<b`.\n\n- [ ] Call\n- [x] Write");
+        assert_eq!(
+            html,
+            "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\"><thead><tr>\
+             <th align=\"left\" style=\"border:1px solid #999\">Day</th><th align=\"right\" style=\"border:1px solid #999\">Price</th></tr></thead><tbody>\n\
+             <tr><td style=\"border:1px solid #999\">Monday</td><td align=\"right\" style=\"border:1px solid #999\"><strong>12 €</strong></td></tr>\n\
+             </tbody></table>\n\
+             <blockquote style=\"margin:0 0 0 .8ex;border-left:2px solid #999;padding-left:1ex\">\n<p>A quote</p>\n</blockquote>\n\
+             <pre style=\"font-family:monospace\"><code>let a = 1 &lt; 2;\n</code></pre>\n\
+             <p>Say <code style=\"font-family:monospace\">a&lt;b</code>.</p>\n\
+             <ul>\n<li>☐ Call</li>\n<li>☑ Write</li>\n</ul>\n"
+        );
+        assert_eq!(checked(&html, &[]), Ok(()));
+        let read = reading::safe_html(&html);
+        assert!(read.quoted.is_none(), "a quote typed is no older message: {read:?}");
+        assert!(read.main.contains("<table border=\"1\"") && read.main.contains("<td><strong>12 €</strong></td>") && !read.main.contains("style=\"border"), "{}", read.main);
+        assert!(reading::safe_html(&mail_html("Not ~~never~~ today")).main.contains("<s>never</s>"));
+        // The notes' writer is as it was.
+        assert!(markdown_html("| a |\n|---|\n| b |").contains("<table><thead>"));
+    }
+
+    fn html_original(dir: &Path, name: &str, subject: &str, html: &str) -> PathBuf {
+        let path = dir.join(name);
+        std::fs::write(&path, format!("From: Jane <jane@example.org>\r\nTo: me@example.net\r\nSubject: {subject}\r\nMessage-ID: <{name}@example.org>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n")).unwrap();
+        path
+    }
+
+    /// The original leaves below the text as it was, in a reply and a forward,
+    /// both versions saying the same words; Preview shows it.
+    #[test]
+    fn the_original_leaves_as_it_was() {
+        let dir = std::env::temp_dir().join(format!("sioul-faithful-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tr = Translator::new("en");
+        let path = html_original(&dir, "offer.eml", "Offer", "<h1 style=\"color:#036\">Offer</h1><div style=\"display:none\">preheader</div><table border=\"1\"><tr><td>Chair</td><td>40</td></tr></table><img src=\"https://shop.example/a.png\" alt=\"A chair\">");
+        for kind in [DraftKind::Reply, DraftKind::Forward] {
+            let mut draft = answer(&path, kind, "me", &["me@example.net".to_string()]).unwrap();
+            draft.to = vec!["sam@example.org".into()];
+            draft.body = "See below.".into();
+            let send = |draft: &Draft| MessageParser::default().parse(&build(draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap().raw).unwrap().into_owned();
+            let sent = send(&draft);
+            let (html, text) = (sent.body_html(0).unwrap().to_string(), sent.body_text(0).unwrap().to_string());
+            assert!(html.contains("<h1 style=\"color:#036\">Offer</h1>") && html.contains("<table border=\"1\">") && !html.contains("<img"), "{kind:?}: {html}");
+            assert!(text.contains("Chair") && !html.contains("preheader") && !text.contains("preheader"), "{kind:?}: {text}");
+            let raw = std::fs::read(&path).unwrap();
+            let shown = quote_preview(&draft, &raw, &tr);
+            assert!(shown.contains("Offer") && shown.contains("<table") && !shown.contains("<h1"), "{kind:?}, as the reader shows it: {shown}");
+            // Typed in the text, in lines that quote it, its table a table.
+            let typed = quoted_in_text(&draft, &raw, &tr).unwrap();
+            let chair = if kind == DraftKind::Forward { "[A chair](https://shop.example/a.png)" } else { "A chair" };
+            assert!(typed.ends_with(&format!("\n\n> # Offer\n>\n> | Chair | 40 |\n> |---|---|\n>\n> {chair}\n")), "{kind:?}: {typed}");
+            assert!(typed.contains("Jane <jane@example.org>"), "{kind:?}: {typed}");
+            // Its words in the text already: nothing added.
+            let in_text = Draft { original_goes: OriginalGoes::InText, ..draft.clone() };
+            assert!(!send(&in_text).body_html(0).unwrap().contains("Offer") && quote_preview(&in_text, &raw, &tr).is_empty());
+            // Held for usurped: its words without its look.
+            let plain = Draft { quote_plain: true, ..draft.clone() };
+            assert!(!send(&plain).body_html(0).unwrap().contains("#036"));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Past what Gmail shows whole, a reply leaves out the messages its
+    /// original quotes, in both versions, never the message answered; a
+    /// forward leaves nothing out, and past a megabyte carries it attached.
+    #[test]
+    fn a_long_original_leaves_its_history_or_goes_attached() {
+        let dir = std::env::temp_dir().join(format!("sioul-long-quote-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tr = Translator::new("en");
+        let long = |bytes: usize| format!("<p>Latest words</p><div class=\"gmail_quote\">{}</div>", "<p>Older words</p>\r\n".repeat(bytes / 20));
+        let sent = |name: &str, html: &str, kind| {
+            let path = html_original(&dir, name, "The: lease/2026", html);
+            let mut draft = answer(&path, kind, "me", &["me@example.net".to_string()]).unwrap();
+            draft.to = vec!["sam@example.org".into()];
+            let raw = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap().raw;
+            (MessageParser::default().parse(&raw).unwrap().into_owned(), goes_whole(&draft, &std::fs::read(&path).unwrap()))
+        };
+        let (short, _) = sent("short.eml", &long(2_000), DraftKind::Reply);
+        assert!(short.body_html(0).unwrap().contains("Older"));
+        let (reply, _) = sent("reply.eml", &long(150_000), DraftKind::Reply);
+        for version in [reply.body_html(0).unwrap(), reply.body_text(0).unwrap()] {
+            assert!(version.contains("Latest words") && !version.contains("Older"), "{}", version.len());
+        }
+        let (forward, whole) = sent("forward.eml", &long(150_000), DraftKind::Forward);
+        assert!(!whole && forward.body_html(0).unwrap().contains("Older"));
+        let (attached, whole) = sent("attached.eml", &long(1_400_000), DraftKind::Forward);
+        assert!(whole && !attached.body_html(0).unwrap().contains("Latest"));
+        assert_eq!(attached.attachment_count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// « Attach the whole message »: the original as one file, byte for byte,
+    /// named after its subject; its own attachments stay inside it.
+    #[test]
+    fn a_forward_can_carry_the_whole_message() {
+        use mail_parser::MimeHeaders;
+        let dir = std::env::temp_dir().join(format!("sioul-whole-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (body, coded) in [("Plain words.", "7bit"), ("Des mots accentués.", "base64")] {
+            let path = html_original(&dir, "whole.eml", "The: lease/2026", body);
+            let raw = std::fs::read(&path).unwrap();
+            let mut draft = answer(&path, DraftKind::Forward, "me", &[]).unwrap();
+            draft.to = vec!["sam@example.org".into()];
+            draft.original_goes = OriginalGoes::Attached;
+            assert!(draft.forwarded().is_empty(), "nothing of it apart");
+            let out = build(&draft, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000, None).unwrap().raw;
+            assert!(String::from_utf8_lossy(&out).contains(coded), "{}", String::from_utf8_lossy(&out));
+            let parsed = MessageParser::default().parse(&out).unwrap();
+            let part = parsed.attachments().next().unwrap();
+            assert!(part.content_type().is_some_and(|t| t.ctype() == "message" && t.subtype() == Some("rfc822")));
+            assert_eq!(part.attachment_name(), Some("The lease 2026.eml"));
+            let inner = part.message().expect("a message in the message");
+            assert_eq!(inner.subject(), Some("The: lease/2026"));
+            assert_eq!(reading::attachment_from(&out, 0).unwrap().1.trim_ascii_end(), raw.trim_ascii_end(), "untouched");
+            assert!(!parsed.body_html(0).unwrap().contains("words"), "not quoted too");
+        }
+        // An answer never does.
+        let path = html_original(&dir, "answer.eml", "Lease", "Words");
+        let answered = Draft { original_goes: OriginalGoes::Attached, ..answer(&path, DraftKind::Reply, "me", &[]).unwrap() };
+        assert!(!goes_whole(&answered, b""));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// The last look before a message leaves: what fetches, and what names

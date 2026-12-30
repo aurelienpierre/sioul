@@ -228,9 +228,9 @@ const GROUPS: &[(&str, &[Group])] = &[
         "draft",
         &[
             group("what", WHAT, &["account", "to", "cc", "bcc", "subject", "body"]),
-            group("sending", "Its attachments, its signature and encryption, and the outbox.", &["attachments", "dropped", "sign", "encrypt", "outbox", "queued", "waiting", "signature_below"]),
+            group("sending", "Its attachments, its signature and encryption, and the outbox.", &["attachments", "dropped", "sign", "encrypt", "outbox", "queued", "waiting", "signature_below", "original_goes"]),
             group("tied_to", TIED_TO, &["links", "kind", "in_reply_to", "references", "for_task", "invoice", "calendar"]),
-            group("identity", IDENTITY, &["id", "original", "copy_as_received", "after_sync", "taken_from"]),
+            group("identity", IDENTITY, &["id", "original", "copy_as_received", "after_sync", "taken_from", "quote_plain"]),
         ],
     ),
     (

@@ -28,6 +28,11 @@ public:
     qreal spacing() const;
     void setSpacing(qreal spacing);
 
+    // The document's text from `start` to `end` replaced by `text`, as one
+    // step of its undo (a TextArea's own remove and insert make two).
+    // `field`, the TextArea, is what the QML tests' stand-in edits.
+    Q_INVOKABLE void replace(QObject *field, int start, int end, const QString &text);
+
 Q_SIGNALS:
     void documentChanged();
     void spacingChanged();

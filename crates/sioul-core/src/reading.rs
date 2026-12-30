@@ -15,6 +15,8 @@
 //! wide (a tracking picture) never shows, nor counts. Plain text keeps its
 //! parts, its links made clickable.
 
+mod quoted;
+
 use mail_parser::{Address, MessageParser, MimeHeaders, PartType};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -169,11 +171,15 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
 /// (`cid:`, `data:image/…`) written in its HTML as parts of the new message,
 /// each under a Content-ID of its own (`Embedded`), within the reader's
 /// bounds; none of the network, never fetched.
-pub fn read_to_forward(raw: &[u8]) -> Option<(Reading, Vec<Embedded>)> {
+///
+/// Its HTML is the original's own, faithful (`quoted::quoted_html`), in
+/// `Html::main` whole; with `plain` (mail held for usurped, hostile or spam,
+/// whose look nobody should pass on), as the reader simplifies it.
+pub fn read_to_forward(raw: &[u8], plain: bool) -> Option<(Reading, Vec<Embedded>)> {
     let message = MessageParser::default().parse(raw)?;
     let mut pictures = Pictures::of(&message, HashMap::new());
     let random: [u8; 4] = crate::ids::random_bytes();
-    pictures.embedding = Some(Embedding { stamp: format!("{:08x}", u32::from_le_bytes(random)), ids: HashMap::new(), parts: Vec::new() });
+    pictures.embedding = Some(Embedding { stamp: format!("{:08x}", u32::from_le_bytes(random)), ids: HashMap::new(), parts: Vec::new(), faithful: !plain });
     let reading = laid_out(&message, &mut pictures);
     Some((reading, pictures.embedding.take().map(|e| e.parts).unwrap_or_default()))
 }
@@ -195,6 +201,38 @@ struct Embedding {
     stamp: String,
     ids: HashMap<String, String>,
     parts: Vec<Embedded>,
+    /// The text around them as the original wrote it (`quoted::quoted_html`), not as the reader simplifies it.
+    faithful: bool,
+}
+
+/// A message's HTML as a reply quotes it: the original's own, faithful,
+/// without its pictures. With `history`, all of it; without, only what this
+/// message says, the messages it quotes itself left out.
+pub fn answered_html(html: &str, history: bool) -> String {
+    let said = if history { html } else { split_history(html).0 };
+    quoted::quoted_html(said, &mut Pictures::none())
+}
+
+/// The words of a quote (`answered_html`, `read_to_forward`), for its plain version.
+pub fn words_of(html: &str) -> String {
+    mail_parser::decoders::html::html_to_text(html)
+}
+
+/// The HTML part of a message, as it came.
+pub fn html_of<'m>(message: &'m mail_parser::Message<'_>) -> Option<&'m str> {
+    message.html_part(0).and_then(|part| match &part.body {
+        PartType::Html(html) => Some(html.as_ref()),
+        _ => None,
+    })
+}
+
+/// The quote of a message about to leave (`compose`), as the reader would
+/// show it to whoever receives it: its pictures, `carried` by their
+/// Content-ID, written in; nothing is fetched.
+pub fn quote_shown(html: &str, carried: Vec<Embedded>) -> String {
+    let mut pictures = Pictures { shown: true, carried: carried.into_iter().map(|p| (p.id.to_ascii_lowercase(), p.bytes)).collect(), ..Pictures::default() };
+    let shown = safe_html_with(html, &mut pictures);
+    format!("{}{}", shown.main, shown.quoted.unwrap_or_default())
 }
 
 /// Whether a part is a picture its message's text drew (`Pictures::drawn`,
@@ -214,9 +252,9 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
     // Google's): listed once, by that name (`part_name`).
     let named_calendar = message.attachments().any(|part| is_calendar(part) && part.attachment_name().is_some_and(|n| !n.trim().is_empty()));
     // The text first: a picture it drew is in its place there, not listed again (its index kept for the others).
-    let html = message.html_part(0).and_then(|part| match &part.body {
-        PartType::Html(html) => Some(safe_html_with(html, pictures)),
-        _ => None,
+    let html = html_of(message).map(|html| match &pictures.embedding {
+        Some(embedding) if embedding.faithful => Html { main: quoted::quoted_html(html, pictures), quoted: None, remote: Vec::new() },
+        _ => safe_html_with(html, pictures),
     });
     Reading {
         from: people(message.from()),
@@ -343,6 +381,14 @@ pub fn safe_html(html: &str) -> Html {
 /// A message's HTML, made safe: the quoted history split off, then each part
 /// cleaned, its pictures as `pictures` allows.
 pub fn safe_html_with(html: &str, pictures: &mut Pictures) -> Html {
+    let (main, quoted) = split_history(html);
+    let main = clean_html(main, pictures);
+    let quoted = quoted.map(|q| clean_html(q, pictures)).filter(|q| !q.trim().is_empty());
+    Html { main, quoted, remote: std::mem::take(&mut pictures.remote) }
+}
+
+/// What a message's HTML says, and the messages it answers or forwards (`QUOTE_MARKERS`).
+fn split_history(html: &str) -> (&str, Option<&str>) {
     // ASCII lowercase keeps every byte where it was, so positions hold in `html`.
     let lower = html.to_ascii_lowercase();
     // A marker that is a tag splits where it starts; a style splits at the start of its tag.
@@ -354,13 +400,10 @@ pub fn safe_html_with(html: &str, pictures: &mut Pictures) -> Html {
         })
         .min()
         .filter(|at| html.is_char_boundary(*at));
-    let (main, quoted) = match split {
+    match split {
         Some(at) if at > 0 => (&html[..at], Some(&html[at..])),
         _ => (html, None),
-    };
-    let main = clean_html(main, pictures);
-    let quoted = quoted.map(|q| clean_html(q, pictures)).filter(|q| !q.trim().is_empty());
-    Html { main, quoted, remote: std::mem::take(&mut pictures.remote) }
+    }
 }
 
 /// Only text, structure, links and pictures: no styles, scripts, forms or
@@ -374,7 +417,7 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
     let tags: HashSet<&str> = [
         "a", "b", "strong", "i", "em", "u", "p", "br", "div", "span", "ul", "ol", "li", "blockquote", "pre", "code",
         "hr", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "small", "sup", "sub", "dl", "dt", "dd", "h1", "h2",
-        "h3", "h4", "h5", "h6", "img",
+        "h3", "h4", "h5", "h6", "img", "s", "strike", "del",
     ]
     .into_iter()
     .collect();
@@ -385,8 +428,8 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
         ("a", ["href"].into_iter().collect()),
         ("img", ["src", "width", "height", "alt", "style"].into_iter().collect()),
         ("table", ["border"].into_iter().collect()),
-        ("td", ["colspan", "rowspan"].into_iter().collect()),
-        ("th", ["colspan", "rowspan"].into_iter().collect()),
+        ("td", ["colspan", "rowspan", "style"].into_iter().collect()),
+        ("th", ["colspan", "rowspan", "style"].into_iter().collect()),
     ]
     .into_iter()
     .collect();
@@ -409,6 +452,8 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
                 // A number, and a small one.
                 // A span of two digits at most: a table of data is a few columns wide (`MOST_TABLE_COLUMNS`).
                 ("table", "border") => (1..=3).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
+                // A cell's own border tells a table of data (`tables`), its style then dropped.
+                ("td" | "th", "style") => return bordered(value).then_some(std::borrow::Cow::Borrowed(BORDERED)),
                 ("td" | "th", "colspan" | "rowspan") => (1..=2).contains(&value.trim().len()) && value.trim().chars().all(|c| c.is_ascii_digit()),
                 _ => true,
             };
@@ -425,7 +470,24 @@ fn clean_html(html: &str, pictures: &mut Pictures) -> String {
     for level in 1..=6 {
         out = out.replace(&format!("<h{level}>"), "<p><b>").replace(&format!("</h{level}>"), "</b></p>");
     }
+    // Words struck out stay so: read without their line, they would say the contrary.
+    for name in ["del", "strike"] {
+        out = out.replace(&format!("<{name}>"), "<s>").replace(&format!("</{name}>"), "</s>");
+    }
     spacing(&out, pictures).trim().to_string()
+}
+
+/// What a cell with a border of its own keeps of its style, for `tables` alone.
+const BORDERED: &str = "border";
+
+/// Whether a style draws a border: one of its sides has a line, and a width.
+pub(crate) fn bordered(style: &str) -> bool {
+    let style = style.to_ascii_lowercase();
+    style.split(';').filter_map(|d| d.split_once(':')).any(|(name, value)| {
+        let side = matches!(name.trim(), "border" | "border-top" | "border-right" | "border-bottom" | "border-left");
+        let words: Vec<&str> = value.split_whitespace().collect();
+        side && words.iter().any(|w| matches!(*w, "solid" | "dashed" | "dotted" | "double")) && !words.iter().any(|w| w.starts_with('0') && !w.starts_with("0.") || matches!(*w, "none" | "transparent"))
+    })
 }
 
 /// The parts of a table of data that the reader keeps (`tables`, `spacing`).
@@ -439,7 +501,8 @@ const MOST_TABLE_CELLS: u32 = 2000;
 
 /// A message's tables made plain to read (`clean_html`). A table of data, one
 /// that holds no other table and has header cells (`<th>`) or a visible
-/// border (`border` above 0), stays a table, written `border="1"
+/// border (`border` above 0, or a border on most of its cells, two by two at
+/// least: a button is a bordered cell alone), stays a table, written `border="1"
 /// cellpadding="6" cellspacing="0"`, as Qt's text view draws one, its cells'
 /// spans kept (mail-html design, 1.3 e). Any other lays out a page: its rows
 /// and cells become blocks one under the other, its header cells bold, as
@@ -472,7 +535,8 @@ fn tables(html: &str) -> String {
         return html.to_string();
     }
     // Each table, by its order: one of data or not. Those open (`Open`): its number, whether it
-    // holds a table, whether it has a header cell, its row's width so far, its widest row, its cells.
+    // holds a table, whether it has a header cell, its row's width so far, its widest row, its cells,
+    // its rows, and its cells as written, those with a border of their own among them.
     struct Open {
         at: usize,
         holds: bool,
@@ -480,8 +544,12 @@ fn tables(html: &str) -> String {
         row: u32,
         widest: u32,
         cells: u32,
+        rows: u32,
+        met: u32,
+        bordered: u32,
     }
-    let kept = |data: &[bool], table: &Open| !table.holds && (table.headed || data[table.at]) && table.widest <= MOST_TABLE_COLUMNS && table.cells <= MOST_TABLE_CELLS;
+    let ruled = |table: &Open| table.widest >= 2 && table.rows >= 2 && table.bordered * 2 > table.met;
+    let kept = |data: &[bool], table: &Open| !table.holds && (table.headed || data[table.at] || ruled(table)) && table.widest <= MOST_TABLE_COLUMNS && table.cells <= MOST_TABLE_CELLS;
     let mut data: Vec<bool> = Vec::new();
     let mut open: Vec<Open> = Vec::new();
     for (start, end, name, closing) in &tags {
@@ -492,7 +560,7 @@ fn tables(html: &str) -> String {
                 }
                 let border = attributes(&html[*start..*end]).into_iter().find(|(n, _)| n == "border").and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(0);
                 data.push(border > 0);
-                open.push(Open { at: data.len() - 1, holds: false, headed: false, row: 0, widest: 0, cells: 0 });
+                open.push(Open { at: data.len() - 1, holds: false, headed: false, row: 0, widest: 0, cells: 0, rows: 0, met: 0, bordered: 0 });
             }
             ("table", true) => {
                 if let Some(table) = open.pop() {
@@ -502,12 +570,16 @@ fn tables(html: &str) -> String {
             ("tr", false) => {
                 if let Some(table) = open.last_mut() {
                     table.row = 0;
+                    table.rows += 1;
                 }
             }
             ("td" | "th", false) => {
                 if let Some(table) = open.last_mut() {
                     table.headed |= name == "th";
-                    let span = |which: &str| attributes(&html[*start..*end]).into_iter().find(|(n, _)| n == which).and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
+                    let said = attributes(&html[*start..*end]);
+                    table.met += 1;
+                    table.bordered += u32::from(said.iter().any(|(n, _)| n == "style"));
+                    let span = |which: &str| said.iter().find(|(n, _)| n == which).and_then(|(_, v)| v.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
                     let (columns, rows) = (span("colspan"), span("rowspan"));
                     table.row = table.row.saturating_add(columns);
                     table.widest = table.widest.max(table.row);
@@ -538,7 +610,7 @@ fn tables(html: &str) -> String {
             }
             ("table", true) => out.push_str(if kinds.pop().unwrap_or(false) { "</table>" } else { "</div>" }),
             ("thead" | "tbody" | "tfoot", _) => {}
-            ("tr" | "td" | "th", false) if in_data => out.push_str(&html[*start..*end]),
+            ("tr" | "td" | "th", false) if in_data => out.push_str(&html[*start..*end].replace(&format!(" style=\"{BORDERED}\""), "")),
             ("tr" | "td" | "th", true) if in_data => {
                 out.push_str("</");
                 out.push_str(name);
@@ -556,7 +628,7 @@ fn tables(html: &str) -> String {
 
 /// A tag's attributes, as ammonia writes them (`name="value"`), their values
 /// read back (`&amp;`, `&quot;`, `&lt;`, `&gt;`, `&nbsp;`).
-fn attributes(tag: &str) -> Vec<(String, String)> {
+pub(crate) fn attributes(tag: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut rest = tag.trim_start_matches('<').trim_end_matches('>').trim_end_matches('/');
     rest = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
@@ -751,7 +823,7 @@ fn closed_before(name: &str) -> &'static [&'static [&'static str]] {
 /// is counted. A start tag past the depth is left out, a space in
 /// its place, so that no word runs into the next and no "<" before it starts
 /// a tag; its words stay.
-fn shallow(html: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn shallow(html: &str) -> std::borrow::Cow<'_, str> {
     let mut open: Vec<String> = Vec::new();
     // Only once a tag is left out: what came before it, copied.
     let mut out: Option<String> = None;
@@ -1578,14 +1650,14 @@ mod tests {
         let shown = read_bytes_with(&wide, Some(HashMap::new())).unwrap();
         assert_eq!(listed(&shown), [0], "{:?}", shown.attachments);
         assert!(!shown.html.as_ref().unwrap().main.contains("data:image/png"), "not drawn");
-        let (forward, embedded) = read_to_forward(&wide).unwrap();
+        let (forward, embedded) = read_to_forward(&wide, false).unwrap();
         assert!(embedded.is_empty() && listed(&forward) == [0], "attached by a forward, never lost");
         assert_eq!(attachment_from(&wide, 0).unwrap().1, png(5000, 100));
         // Three photos of 12 megapixels: two drawn, the third past the budget listed.
         let photos = message(vec![("a@example.org", png(4096, 3000)), ("b@example.org", png(4096, 3000)), ("c@example.org", png(4096, 3000))]);
         let shown = read_bytes_with(&photos, Some(HashMap::new())).unwrap();
         assert_eq!(listed(&shown), [2], "{:?}", shown.attachments);
-        let (forward, embedded) = read_to_forward(&photos).unwrap();
+        let (forward, embedded) = read_to_forward(&photos, false).unwrap();
         assert_eq!((embedded.len(), listed(&forward)), (2, vec![2]), "two embedded, the third attached");
         // Pictures not shown (an agent, the command line): every picture listed.
         assert_eq!(listed(&read_bytes(&photos).unwrap()), [0, 1, 2]);
@@ -1604,6 +1676,21 @@ mod tests {
         assert!(!headed.contains("tbody") && headed.contains("<p>After.</p>"), "{headed}");
         let bordered = clean_html("<table border=\"2\"><tr><td>a</td><td>b</td></tr></table>", &mut Pictures::none());
         assert!(bordered.contains(kept) && bordered.contains("<td>a</td><td>b</td>"), "{bordered}");
+        // Borders said by its cells' style, as word processors and spreadsheets write them.
+        let cell = |words: &str| format!("<td style=\"border:solid windowtext 1.0pt;padding:0cm 5.4pt\">{words}</td>");
+        let styled = clean_html(&format!("<table><tr>{}{}</tr><tr>{}{}</tr></table>", cell("a"), cell("b"), cell("c"), cell("d")), &mut Pictures::none());
+        assert!(styled.contains(kept) && styled.contains("<td>a</td><td>b</td>") && !styled.contains("style=\"border"), "{styled}");
+        // Layouts, invented after newsletters: a button, a framed card, a menu in one row, rules under rows, columns without a line.
+        for layout in [
+            "<table><tr><td style=\"border:1px solid #333\"><a href=\"https://a.example/\">Buy</a></td></tr></table>",
+            "<table><tr><td style=\"border:1px solid #ddd\"><p>Title</p></td></tr><tr><td style=\"border:1px solid #ddd\">Words</td></tr></table>",
+            "<table><tr><td style=\"border-right:1px solid #ddd\">Home</td><td style=\"border-right:1px solid #ddd\">Shop</td><td>Help</td></tr></table>",
+            "<table><tr><td style=\"border-bottom:1px solid #ddd\">Item</td><td>1</td></tr><tr><td style=\"border:none\">Item</td><td style=\"border:0 solid\">2</td></tr></table>",
+            "<table cellpadding=\"0\"><tr><td style=\"padding:4px\">Left</td><td>Right</td></tr><tr><td>a</td><td>b</td></tr></table>",
+        ] {
+            let read = clean_html(layout, &mut Pictures::none());
+            assert!(!read.contains("<table") && !read.contains("style"), "{read}");
+        }
         // A page's layout: blocks, as before; a table of data inside one stays a table.
         assert_eq!(clean_html("<table border=\"0\"><tr><td colspan=\"2\">x</td></tr></table>", &mut Pictures::none()), "<div><div><div>x</div></div></div>");
         let nested = clean_html("<table><tr><td><table><tr><th>A</th></tr><tr><td>1</td></tr></table></td></tr></table>", &mut Pictures::none());

@@ -15,7 +15,7 @@ use crate::files::Probe as _;
 use crate::backend::{QtThread, Shared, config_path, json, load_config, say, set_status, show, tell, tr};
 use cxx_qt_lib::QString;
 use sioul_core::card::Card;
-use sioul_core::compose::{self, Draft, DraftKind};
+use sioul_core::compose::{self, Draft, DraftKind, OriginalGoes};
 use sioul_core::config::{Account, Config};
 use sioul_core::folders::{Folder, Role};
 use sioul_core::mailsign::Block;
@@ -3175,6 +3175,11 @@ pub(crate) fn compose(kind: &str, key: &str, account: &str) -> Result<String, St
             let account = config.account_of(&file).or_else(|| sender(&config, account)).ok_or_else(|| tr().text("mail-no-account", None))?;
             let mut draft = compose::answer(&file, kind, &account.id, &own_addresses(&config)).ok_or_else(|| tr().text("mail-message-gone", None))?;
             draft.keep_original()?;
+            // Usurped mail and spam are quoted in their plain form, never with their look.
+            draft.quote_plain = crate::backend::judged_for_unsubscribe(&file).is_some_and(|(_, _, triaged)| {
+                let role = sioul_sync::mailbox::folder_of(account, &file).map(|f| f.role);
+                sioul_core::standing::plain_when_quoted(sioul_core::spam::labels::said_word(&triaged.card), role, &triaged.lane)
+            });
             crate::crypto::protect_answer(&mut draft);
             draft
         }
@@ -3207,6 +3212,8 @@ struct AttachedView {
 #[derive(serde::Serialize)]
 struct DraftView {
     id: String,
+    /// "new", "reply", "reply-all", "forward".
+    kind: DraftKind,
     account: String,
     accounts: Vec<SenderView>,
     to: String,
@@ -3223,6 +3230,13 @@ struct DraftView {
     below: String,
     /// The same, said after the signature: "then Jane's message of …, quoted."
     then: String,
+    /// The same, once its words are in the text, and once it goes attached whole.
+    in_text: String,
+    attached: String,
+    /// Where it goes (`compose::OriginalGoes`): "below", "in-text", "attached"; a forward past what a text holds is "attached".
+    original_goes: &'static str,
+    /// It may go elsewhere: its copy here is not encrypted, and not too long for a text.
+    original_moves: bool,
     /// The signature of the address it leaves from goes below the text (`Draft::signature_below`).
     signature_below: bool,
     sign: bool,
@@ -3270,6 +3284,16 @@ pub(crate) fn draft(id: &str) -> Option<String> {
     };
     let below = with_sealed(quoted("compose-below-forward", "compose-below-quote"));
     let then = with_sealed(quoted("compose-then-forward", "compose-then-quote"));
+    let whole = match &answered {
+        crate::crypto::Answered::Clear => copy.as_deref().is_some_and(|raw| compose::goes_whole(&draft, raw)),
+        crate::crypto::Answered::Opens(opened) => compose::goes_whole(&draft, opened),
+        _ => draft.kind == DraftKind::Forward && draft.original_goes == OriginalGoes::Attached,
+    };
+    let too_long = whole && draft.original_goes != OriginalGoes::Attached;
+    // An encrypted original stays below: its words typed in the text would be kept in clear.
+    let original_moves = matches!(answered, crate::crypto::Answered::Clear) && original.is_some() && draft.kind != DraftKind::New && !too_long;
+    let in_text = quoted("compose-in-text", "compose-in-text");
+    let attached = with_sealed(quoted(if too_long { "compose-attached-long" } else { "compose-attached" }, "compose-attached"));
     let forwarded = match &answered {
         crate::crypto::Answered::Clear => draft.forwarded(),
         crate::crypto::Answered::Opens(opened) => draft.forwarded_from(Some(opened)),
@@ -3277,6 +3301,7 @@ pub(crate) fn draft(id: &str) -> Option<String> {
     };
     Some(json(&DraftView {
         id: draft.id.clone(),
+        kind: draft.kind,
         account: draft.account.clone(),
         accounts: config
             .accounts
@@ -3312,6 +3337,14 @@ pub(crate) fn draft(id: &str) -> Option<String> {
         title,
         below,
         then,
+        in_text,
+        attached,
+        original_goes: match draft.original_goes {
+            _ if whole => "attached",
+            OriginalGoes::InText => "in-text",
+            _ => "below",
+        },
+        original_moves,
         signature_below: draft.signature_below,
         sign: draft.sign,
         encrypt: draft.encrypt,
@@ -3325,6 +3358,30 @@ pub(crate) fn draft(id: &str) -> Option<String> {
 pub(crate) fn signature_below(id: &str, account: &str) -> String {
     let (Some(draft), config) = (Draft::by_id(id), load_config()) else { return String::new() };
     config.account(account).map(Block::of).map(|block| block.preview(block.pictured(&draft))).unwrap_or_default()
+}
+
+/// The original as it leaves below the text of the draft `id`, for the
+/// writing window's Preview (`compose::quote_preview`): HTML, "" when none
+/// goes there or no key opens it here.
+pub(crate) fn quote_below(id: &str) -> String {
+    let Some(draft) = Draft::by_id(id).filter(|d| d.kind != DraftKind::New) else { return String::new() };
+    let Some(copy) = crate::crypto::copy_of(&draft) else { return String::new() };
+    match crate::crypto::answered(Some(&copy)) {
+        crate::crypto::Answered::Clear => compose::quote_preview(&draft, &copy, tr()),
+        crate::crypto::Answered::Opens(opened) => compose::quote_preview(&draft, &opened, tr()),
+        _ => String::new(),
+    }
+}
+
+/// The original of the draft `id` in Markdown quote lines, for « Quote in
+/// the text » (`compose::quoted_in_text`); "" when it is too long, or encrypted.
+pub(crate) fn quote_in_text(id: &str) -> String {
+    let Some(draft) = Draft::by_id(id).filter(|d| d.kind != DraftKind::New) else { return String::new() };
+    let copy = crate::crypto::copy_of(&draft);
+    match (crate::crypto::answered(copy.as_deref()), &copy) {
+        (crate::crypto::Answered::Clear, Some(copy)) => compose::quoted_in_text(&draft, copy, tr()).unwrap_or_default(),
+        _ => String::new(),
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -3343,6 +3400,9 @@ struct DraftEdit {
     /// Left out: as the draft has it.
     #[serde(default)]
     signature_below: Option<bool>,
+    /// Left out: as the draft has it.
+    #[serde(default)]
+    original_goes: Option<OriginalGoes>,
 }
 
 /// The draft a save is for (its `id`), read on the window's thread before
@@ -3371,6 +3431,7 @@ pub(crate) fn save_draft(text: &str) -> Result<String, String> {
     draft.sign = edit.sign;
     draft.encrypt = edit.encrypt;
     draft.signature_below = edit.signature_below.unwrap_or(draft.signature_below);
+    draft.original_goes = edit.original_goes.unwrap_or(draft.original_goes);
     draft.save()?;
     Ok(say("compose-saved", &[("time", sioul_core::zone::now().strftime("%H:%M").to_string())]))
 }
@@ -3399,6 +3460,37 @@ pub(crate) fn attach(id: &str, url: &str) -> Result<(), String> {
         draft.attachments.push(path);
     }
     draft.save().map(|_| ())
+}
+
+/// A picture for the text of a draft, dropped (`url`, a `file://` one) or
+/// pasted (`bytes`): kept beside it (`textpictures`); the Markdown that names
+/// it, its words the file's name, else « picture ».
+pub(crate) fn text_picture(id: &str, url: &str, bytes: Vec<u8>) -> Result<String, String> {
+    use sioul_core::mailsign::pictures::{LARGEST_FILE, Refused};
+    let gone = || tr().text("mail-draft-gone", None);
+    let refused = |why: Refused| if why == Refused::TooLarge { tr().text("compose-picture-too-large", None) } else { tr().text(why.message(), None) };
+    if Draft::by_id(id).is_none() {
+        return Err(gone());
+    }
+    let (words, bytes) = if url.is_empty() {
+        (String::new(), bytes)
+    } else {
+        let chosen = crate::chosen::take(url)?;
+        let path = chosen.path();
+        if crate::files::metadata(path).is_ok_and(|m| m.len() > LARGEST_FILE) {
+            return Err(refused(Refused::TooLarge));
+        }
+        let words = path.file_stem().map(|stem| stem.to_string_lossy().replace(['[', ']', '\\', '`', '*', '_', '<'], " ").trim().to_string()).unwrap_or_default();
+        (words, crate::files::read(path).map_err(|e| format!("{}: {e}", path.display()))?)
+    };
+    let name = sioul_core::textpictures::keep(&Draft::folder(), id, &bytes).map_err(refused)?;
+    // Sent or discarded meanwhile: its pictures went with it, this one too.
+    if Draft::by_id(id).is_none() {
+        sioul_core::textpictures::remove_all(&Draft::folder(), id);
+        return Err(gone());
+    }
+    let words = if words.is_empty() { tr().text("compose-picture-words", None) } else { words };
+    Ok(format!("![{words}]({name})"))
 }
 
 /// A folder's name of its own among those the files shared to Sioul are
