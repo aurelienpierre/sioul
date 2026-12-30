@@ -397,7 +397,7 @@ struct Visit<S> {
     held: usize,
     /// When the last web answer came (`Outcome::answered`).
     answered: Option<i64>,
-    /// When the last requests were made, the oldest first, as many as the pace counts (`Limits::pace`).
+    /// When the last requests were answered, the oldest first, as many as the pace counts (`Limits::pace`).
     paced: std::collections::VecDeque<Instant>,
 }
 
@@ -652,10 +652,6 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
                 std::thread::sleep(wait);
             }
         }
-        visit.paced.push_back(Instant::now());
-        while visit.paced.len() > most as usize {
-            visit.paced.pop_front();
-        }
     }
     let left = visit.left();
     if left < Duration::from_secs(1) {
@@ -672,6 +668,16 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
     let asked = Instant::now();
     let answered = visit.services.web(&request, wait, most);
     let ms = asked.elapsed().as_millis();
+    // Counted from its answer, not from its sending: the service counts it when it arrives, which is
+    // before its answer and after its sending (a first request opens the connection). Counted from
+    // its sending, the span's first request left it here a few milliseconds before it did there, and
+    // the service refused the next (429; found by a trial against a stand-in, 30 December 2026).
+    if let Some((most, _)) = visit.limits.pace {
+        visit.paced.push_back(Instant::now());
+        while visit.paced.len() > most as usize {
+            visit.paced.pop_front();
+        }
+    }
     match answered {
         Ok(answer) => {
             visit.answered = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64);

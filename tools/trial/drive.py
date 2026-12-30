@@ -145,6 +145,9 @@ class Trial:
             if time.time() - began > most:
                 raise Stopped(f"step {step['name']}: not {until} after {step.get('minutes', 5)} minutes ({runs} runs; last problem: {record.get('problem') or 'none'} {record.get('detail', '')})")
         self.stop()
+        # What Sioul keeps of the extension, in clear for whoever reads the trial: everything in it is invented.
+        for name, path in (("record", "state/extensions.toml"), ("log", f"state/extensions/{self.id}.log")):
+            (self.out / f"{step['name']}.{name}").write_text(self.kept(path), encoding="utf-8")
         checked = subprocess.run([*self.trial["check"], step["name"]], cwd=self.standin, text=True, capture_output=True, env={
             **os.environ, "TRIAL_SIOUL": str(self.sioul), "TRIAL_OUT": str(self.out), "TRIAL_ID": self.id, "TRIAL_BEFORE": str(before)})
         for line in (checked.stdout + checked.stderr).splitlines():
