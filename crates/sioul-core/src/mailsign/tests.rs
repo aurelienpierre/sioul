@@ -383,8 +383,9 @@ fn a_forward_carries_both_messages_pictures() {
 /// Signed or encrypted, the pictures are inside what is protected.
 #[test]
 fn a_protected_message_protects_its_pictures() {
+    use sequoia_openpgp::cert::prelude::*;
     let tr = Translator::new("en");
-    let me = crate::pgp::certificates_in(&crate::pgp::stand_in_key("Me <me@example.net>").unwrap()).remove(0);
+    let me = CertBuilder::general_purpose(Some("Me <me@example.net>")).set_cipher_suite(CipherSuite::Cv25519).generate().unwrap().0;
     let mut signer = crate::pgp::here_signer(&me, "").unwrap();
     let from = ("Me", "me@example.net");
     let signed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None, Some(&block())).unwrap().raw;

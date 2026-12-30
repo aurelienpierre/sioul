@@ -95,6 +95,7 @@ extern "C" char *sioul_event_coming(const void *hours, const char *zone);
 // JSON answers given back to sioul_string_free.
 extern "C" char *sioul_steps_step(const void *hours, const char *reason);
 extern "C" void sioul_steps_in_service();
+extern "C" void sioul_steps_passed();
 extern "C" char *sioul_steps_note(const void *hours);
 extern "C" char *sioul_dnd_apply(const void *hours);
 extern "C" char *sioul_dnd_heard(const void *hours, const char *json);
@@ -1301,6 +1302,12 @@ extern "C" void sioul_android_ask_contacts()
 extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_StepService_nativeService(JNIEnv *, jclass)
 {
     sioul_steps_in_service();
+}
+
+// A step passed over, Sioul's window on the screen: what no longer stands let go.
+extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_StepService_nativePassed(JNIEnv *, jclass)
+{
+    sioul_steps_passed();
 }
 
 extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeStep(JNIEnv *env, jclass, jlong hours, jstring reason)

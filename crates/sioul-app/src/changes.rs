@@ -638,9 +638,17 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind
 /// Rust-made views made again for the kinds whose views show it; a change
 /// for its items' cards alone makes no view again.
 pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<Kind, Came>) {
-    if came.is_empty() {
+    let kinds = said_came(qt, shared, came);
+    if kinds.is_empty() {
         return;
     }
+    make_again(qt, shared, remade(&kinds));
+    after_came(qt, shared, &kinds);
+}
+
+/// Each kind of `came` said, as its own writer would, the items' cards told;
+/// the kinds whose views show the change (not those for cards alone).
+fn said_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<Kind, Came>) -> BTreeSet<Kind> {
     for (kind, what) in came {
         let ids: Vec<String> = what.ids.iter().flatten().cloned().collect();
         if what.cards_only {
@@ -661,11 +669,11 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
             items_heard(qt, shared, *kind, None);
         }
     }
-    let kinds: BTreeSet<Kind> = came.iter().filter(|(_, what)| !what.cards_only).map(|(kind, _)| *kind).collect();
-    if kinds.is_empty() {
-        return;
-    }
-    let remade = remade(&kinds);
+    came.iter().filter(|(_, what)| !what.cards_only).map(|(kind, _)| *kind).collect()
+}
+
+/// The Rust-made views `remade` names asked once each, the work from a fresh read.
+fn make_again(qt: &QtThread, shared: &Arc<Shared>, remade: Remade) {
     if remade.work {
         if let Ok(mut cache) = shared.loaded.lock() {
             *cache = None;
@@ -678,6 +686,11 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
     if remade.views {
         crate::backend::show(qt, shared);
     }
+}
+
+/// What follows the views for kinds come from elsewhere: the mailbox's
+/// topics, the rules' and papers' settling, the settings' pages.
+fn after_came(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>) {
     // The mailbox's rows carry their topic.
     if kinds.contains(&Kind::Topics) {
         crate::mail::show_mail(qt, shared);
@@ -687,7 +700,7 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
         crate::arrivals::settle(qt, shared);
     }
     // Settings: the time's mode, the looks, the device's kind, and the pages showing settings.
-    settings_arrived(qt, shared, &kinds);
+    settings_arrived(qt, shared, kinds);
 }
 
 /// What the sharing wrote here, said by kind, each once; which items it
@@ -703,8 +716,15 @@ pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTre
 /// 2026: « notes » said without names after every exchange made a phone
 /// walk its 3 044 folders, 7 to 11 s each). Notes written but none named
 /// stay said without names: walked, as before.
+///
+/// Every view is made again, whatever it wrote (the Porch reads stores no
+/// kind names), and asked here alone, once: asked by the exchange before and
+/// after this too, each exchange that brought something made the plan two or
+/// three times on a phone, half a second each (30 December 2026).
 pub(crate) fn arrived_exchange(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>, notes: &[String]) {
-    arrived_came(qt, shared, &came_of_exchange(written, notes));
+    let kinds = said_came(qt, shared, &came_of_exchange(written, notes));
+    make_again(qt, shared, Remade { pim: true, views: true, work: true });
+    after_came(qt, shared, &kinds);
 }
 
 /// Each kind an exchange wrote, the notes with their names when known (`arrived_exchange`).
@@ -2409,6 +2429,10 @@ mod tests {
         let share = source("share.rs");
         assert!(share.contains("crate::changes::arrived_exchange(&qt, &shared, &outcome.written, &crate::changes::notes_named(notes_root.as_deref(), &outcome.paths));"));
         assert!(!share.contains("crate::changes::arrived_stores(&qt, &shared, &outcome.written);"), "never said without names");
+        // The plan and the agenda asked there alone, once an exchange: asked before and after it
+        // too, one exchange made the plan two or three times (30 December 2026).
+        let window = share.split("\nfn exchange_now(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(!window.contains("show_work(") && !window.contains("show_pim("), "asked by `arrived_exchange` alone");
         let changes = source("changes.rs");
         let disk = changes.split("pub(crate) fn disk_arrived(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         let (told, cards) = (disk.find("told_of_disk(&mut told, kind, &names").expect("the watch's names reach the kept reading"), disk.find("items_heard(qt, shared, kind, Some(names.as_slice()));").unwrap());

@@ -1654,7 +1654,8 @@ impl HealthState {
         })
     }
 
-    /// Saved, its marks older than a week dropped. Use `update`: it holds the lock.
+    /// Saved, its marks older than a week dropped; nothing written when the file holds just
+    /// that already. Use `update`: it holds the lock.
     pub fn save(&mut self, path: &Path, now: i64) -> Result<(), String> {
         let week = now - 7 * 86_400;
         self.taken.retain(|_, at| *at >= week);
@@ -1664,7 +1665,15 @@ impl HealthState {
         self.moved.retain(|key, _| self.taken.contains_key(key));
         let reminded = &self.reminded;
         self.taken_away.retain(|key, at| reminded.get(key) == Some(at));
-        write_witnessed(path, toml::to_string(self).map_err(|e| e.to_string())?.as_bytes())
+        let text = toml::to_string(self).map_err(|e| e.to_string())?;
+        // Already what the file holds: not written again. The window's minute saves whatever it
+        // did, and each write, the same words at a new time, woke the sharing for nothing.
+        // Its witnesses are looked at all the same: one gone is made again.
+        if crate::files::read_to_string(path).is_ok_and(|held| !held.is_empty() && held == text) {
+            witness(path);
+            return Ok(());
+        }
+        write_witnessed(path, text.as_bytes())
     }
 
     /// Whether a dose is reminded, here or elsewhere, and its reminder still
@@ -1794,6 +1803,42 @@ mod tests {
         // Medicines at set times keep them: being ready for something.
         let mut daily = Health { medicines: vec![Medicine { schedule: Schedule::Day { times: vec!["08:00".into()], amounts: BTreeMap::new() }, ..eight().medicines[0].clone() }], ..Health::default() };
         assert_eq!(daily.taken_at(&key, at("2026-10-05T09:30[Europe/Paris]").timestamp().as_second()), None);
+    }
+
+    /// A minute that changes nothing writes nothing: the record keeps its
+    /// time and its place on the disk; a change, or a mark a week old, is
+    /// written; a witness gone comes back.
+    #[test]
+    fn a_minute_that_changes_nothing_writes_no_record() {
+        let dir = std::env::temp_dir().join(format!("sioul-health-same-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-state.toml");
+        let now = 1_770_000_000;
+        HealthState::update(&path, now, |state| {
+            state.taken.insert("a@1".into(), now);
+        })
+        .unwrap();
+        // A time of its own, that any write would change.
+        let long_ago = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(long_ago).unwrap();
+        let when = || std::fs::metadata(&path).unwrap().modified().unwrap();
+        for witness in witnesses(&path) {
+            std::fs::remove_file(witness).unwrap();
+        }
+        HealthState::update(&path, now + 60, |_| ()).unwrap();
+        assert_eq!(when(), long_ago, "nothing changed: not written");
+        assert!(witnesses(&path).iter().all(|w| w.is_file()), "its witnesses are there");
+        HealthState::update(&path, now + 120, |state| {
+            state.reminded.insert("a@1".into(), now + 120);
+        })
+        .unwrap();
+        assert_ne!(when(), long_ago, "a change is written");
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(long_ago).unwrap();
+        HealthState::update(&path, now + 8 * 86_400, |_| ()).unwrap();
+        assert_ne!(when(), long_ago, "a mark a week old goes");
+        assert_eq!(HealthState::read(&path).unwrap(), HealthState::default());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

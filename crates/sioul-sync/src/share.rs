@@ -6574,6 +6574,28 @@ pub fn set_keeping(on: bool) {
     }
 }
 
+/// What this process keeps between exchanges and would no longer take is let
+/// go: the memory (`Kept`) whose files another process wrote since, and each
+/// log of lines (`LINES`) changed since it was read. A phone's background
+/// service runs no exchange while the window shows; the window's exchanges
+/// write those files meanwhile, and the copy here, of no more use, stayed
+/// held for as long as the window was open (some 300 MB, 30 December 2026).
+/// What still stands is kept. Whether anything went.
+pub fn let_go_stale() -> bool {
+    let mut went = false;
+    if let Ok(mut all) = KEPT.lock() {
+        let before = all.len();
+        all.retain(|path, kept| memory_stamps(path) == (kept.own, kept.sealed));
+        went |= all.len() < before;
+    }
+    if let Ok(mut all) = LINES.lock() {
+        let before = all.len();
+        all.retain(|path, (stamp, _, _)| stamp_at(path) == Some(*stamp));
+        went |= all.len() < before;
+    }
+    went
+}
+
 /// The memory's own files beside `memory.json`, `memory.json` last: an older
 /// Sioul's `files.json`, the files' part's base and changes, the journal of
 /// what an exchange wrote, the memory itself. Sharing stopped here removes

@@ -156,6 +156,8 @@ public final class StepService extends Service
     private Later waiting;
     /** The names of the other devices' files the sync app wrote since the last step, for Rust ("folder:"). */
     private final java.util.Set<String> written = new java.util.TreeSet<>();
+    /** A step ran in this process: Sioul's library is loaded (the worker's thread alone). */
+    private boolean stepped;
     /** When the words shown were made (Unix milliseconds, Rust's clock): older ones are left aside. */
     private long saidAt;
 
@@ -164,6 +166,9 @@ public final class StepService extends Service
 
     /** Tells Rust it runs in the service's process: it never touches Android's modes from here. */
     static native void nativeService();
+
+    /** A step passed over, Sioul's window on the screen: what Rust keeps here and no longer stands goes. */
+    static native void nativePassed();
 
     /**
      * The card's words now, without a step (Rust's `steps::note`): {at,
@@ -1109,10 +1114,14 @@ public final class StepService extends Service
             // Sioul's window on the screen exchanges by itself: the step waits for the next alarm.
             if (windowShown()) {
                 schedule(this, USUAL_S);
+                // Rust's library is here once a step ran: before, nothing is kept.
+                if (stepped)
+                    nativePassed();
                 return;
             }
             DoseAlarms.load(getApplicationContext());
             nativeService();
+            stepped = true;
             Texts.watch(getApplicationContext());
             // A folder's step names the files written, for Rust to leave out one its pull brought already.
             JSONObject answer = new JSONObject(nativeStep(SioulApp.hours(getApplicationContext()), "folder".equals(reason) ? "folder:" + names : reason));
