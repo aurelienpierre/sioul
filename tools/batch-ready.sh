@@ -42,6 +42,7 @@ for check in check-messages.py check-store-door.py check-plain-text.py check-wor
     # shellcheck disable=SC2086
     python3 tools/$check > /dev/null || { echo "tools/$check found something: run it to read it." >&2; exit 1; }
 done
+python3 tools/check-places.py >&2 || exit 1
 tools/check-qml-compiles.sh > /dev/null || { echo "tools/check-qml-compiles.sh found something: the lines above." >&2; exit 1; }
 cargo metadata --locked --no-deps --format-version 1 > /dev/null
 tools/source-tests.sh > /dev/null || { echo "tools/source-tests.sh found something: run it to read it." >&2; exit 1; }
