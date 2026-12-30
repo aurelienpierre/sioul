@@ -391,8 +391,10 @@ Item {
         // A heading of the outline pressed: its block at the top; the heading read marked.
         function test_the_outline_lands_on_the_heading_block() {
             openNote(mock.path)
-            const lines = every(named(page, "outlineSide"), []).filter(i => i.objectName === "outlineHeading" && i.visible)
-            compare(lines.length, 60)
+            // The first forty at once, the rest a frame later.
+            const drawn = () => every(named(page, "outlineSide"), []).filter(i => i.objectName === "outlineHeading" && i.visible)
+            tryVerify(() => drawn().length === 60, 2000)
+            const lines = drawn()
             mouseClick(lines[5])
             tryVerify(() => topNow().index === 50 && Math.abs(topNow().offset) < 1, 2000, "at block 50: " + JSON.stringify(topNow()))
             compare(page.readHeading, 5)

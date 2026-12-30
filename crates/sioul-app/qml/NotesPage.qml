@@ -1663,6 +1663,7 @@ Item {
 
                                     width: parent.width
                                     theme: page.theme
+                                    note: page.path
                                     headings: page.narrow ? page.outline : []
                                     current: page.readHeading
                                     onChosen: heading => {
@@ -1914,6 +1915,7 @@ Item {
                                 NoteOutline {
                                     Layout.fillWidth: true
                                     theme: page.theme
+                                    note: page.path
                                     headings: page.narrow ? [] : page.outline
                                     current: page.readHeading
                                     onChosen: heading => page.goToHeading(heading)
