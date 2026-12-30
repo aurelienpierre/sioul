@@ -1,0 +1,74 @@
+
+# The weather and the air
+
+## In short {#in-short}
+
+- The status line shows the weather at a place you choose: now and, where the window has room, the next two hours. A click shows the next four hours and the parts of the days to come.
+- Beside each hour, the air quality as a small icon: one dot for good air, up to six for extremely poor. Point at it, or let a screen reader say it: "Moderate air".
+- One line for effort outdoors appears only when something is high, and says what and from when: "Outdoor effort: high grass pollen this afternoon." Nothing high, no line.
+- The status line says the air only when it is moderate or worse; good or fair air stays in the pop-up.
+- **Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust** turns it all off, and stops asking for it.
+
+## Choosing a place {#choosing-a-place}
+
+Click the weather in the status line (on a phone, tap it): without a place, it offers to choose one. Type a town or a village and press Enter, then choose it among the places of that name, each with its region and country. **Change the place**, at the bottom of the pop-up, does it again. The place is used for the weather and the air alone.
+
+## What the pop-up shows {#the-pop-up}
+
+- **Now**, then the **next four hours**, then the **parts of the days to come** (this evening, tonight, tomorrow morning…): each with its weather's icon, its temperature (the lowest and highest over a part of a day), a raindrop with the chance of rain when it is 20 % or more, and the air's level icon (over a part of a day, its worst hour's).
+- **The line for effort outdoors**, under them, only when something is high.
+- **Where the data comes from**: Open-Meteo for the weather; Open-Meteo and the Copernicus Atmosphere Monitoring Service for the air.
+- **Change the place**.
+
+The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round.
+
+## The air's level {#the-air-in-words}
+
+The air is the European Air Quality Index, hour by hour: six bands, from the cleanest to the most polluted, each named as the European Environment Agency names it (in French, as France's ATMO index does). The icon counts them as a die does:
+
+| Dots | Band |
+|---|---|
+| 1 | Good air |
+| 2 | Fair air |
+| 3 | Moderate air |
+| 4 | Poor air |
+| 5 | Very poor air |
+| 6 | Extremely poor air |
+
+From moderate on, the icon is drawn a little darker, and the status line says the air in two words ("Moderate air") beside the weather while the hour under way or one of the next four is moderate or worse. On a narrow window and on a phone, the line keeps its room: the air is in the pop-up, and on the phone's card.
+
+## The line for effort outdoors {#effort-outdoors}
+
+It looks at the rows the pop-up shows, and names each thing that is high, with the first row it is high in:
+
+| What | Said from |
+|---|---|
+| The air | moderate air or worse |
+| A pollen (alder, birch, grass, mugwort, olive, ragweed) | its "high" level, over the row (a part of a day: its mean) |
+| Desert dust | 45 µg/m³ |
+
+"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon." It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone.
+
+**On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours.
+
+## Turning the air off {#hiding-the-air}
+
+**Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust**: untick it, and the air, pollens and dust are no longer asked for nor shown, anywhere, and what was kept of them is removed. Tick it again to have them back. The setting travels with your other settings to your other devices.
+
+## What leaves your device {#what-leaves-your-device}
+
+With a place chosen, Sioul asks Open-Meteo for the forecast, and for the air, pollens and dust in one request to another of its services, with that place's coordinates alone, rounded to two decimals (about a kilometre), at most every half hour; no account, no key. To find a place, the name you type goes to Open-Meteo's search. Without a place, or with the air quality off, nothing is asked for the air ([Privacy and security](privacy-security.md)).
+
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the weather and the air as Sioul last fetched them, with every value: each hour's temperature, chance of rain and air, each pollutant's measure, the dust and the pollens, and the same line as the window. It turns **Show the air quality, pollen and desert dust** on or off only when you ask it to, and the window says so, with **Undo**.
+
+## Why it works this way {#why-it-works-this-way}
+
+- **Hour by hour, for every place.** The European Air Quality Index is computed from hourly measures of each pollutant since the European Environment Agency revised it in December 2024, its bands drawn from the World Health Organization's 2021 guidelines (fine particles: 5 µg/m³ over a year, 15 over a day). France's ATMO index is a day's index, published for today and tomorrow, and its numbers are those of the European index before that revision; France's national air council asked in May 2026 that it be adapted to the revised one. To move an outing by an hour or two, and anywhere, Sioul uses the European index hour by hour, from Open-Meteo, and names its bands in French as the ATMO index does.
+- **An icon, not a word.** A word such as "fair" beside a temperature and a percentage did not say what it measured. The icon's dots grow with the pollution, and its name says "Fair air" to whoever points at it or uses a screen reader. The raindrop says which number is the chance of rain.
+- **What is high, not what to do.** From moderate air on, the European Environment Agency asks sensitive people to consider reducing intense activities outdoors, and everyone from poor air on; pollen levels are classed by the share of allergic people with symptoms (MeteoSwiss: alder and birch high from 70 grains/m³, grass from 50, mugwort from 15, ragweed from 11; olive beyond 200 for the Spanish Aerobiology Network); and studies find no single threshold that fits everyone. So the line names the level and the time, for any effort, a walk, a ride, a run or carrying shopping, and leaves the rest to you. It makes no medical claim.
+- **Calm.** Exercise outdoors keeps more benefit than harm except in very polluted air: in a model of fine particles against the benefits of activity, half an hour of cycling a day broke even only at 160 µg/m³ (Tainio et al. 2016), far beyond the worst band's limit of 140. So there is no colour, no alarm, and no line at all while nothing is high.
+- **Asked with the weather, set in Settings.** The air, pollens and dust come in one request, made in the same round as the forecast's, never alone, with the same coordinates. The weather shows on every page, so its switch lives in Settings, once; the card keeps only the weather.
+
+More in [what the research says](../dev/research.md), finding 98, and in the developers' note on [the weather and the air](../dev/weather.md).

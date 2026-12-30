@@ -1,0 +1,15 @@
+
+# Fondé sur la recherche, et sur des refus {#research}
+
+Chaque règle de Sioul vient d’une chaîne : ce que des études ont observé, pourquoi, la règle qui en découle, ce que fait Sioul, et ce qu’il refuse. En voici six :
+
+- **Les forces changent, et il n’y a que vous pour savoir quand.** L’épuisement autistique s’apaise quand on baisse les attentes (Raymaker et al. 2020) ; des adultes avec un TDAH aimaient une vue de leur « météo intérieure », et pas les outils qui les surveillent (Chen, Meng & Nie 2026). Vous dites donc comment est la journée, et rien n’est deviné.
+- **Regarder ses courriels moins souvent, à des moments prévisibles.** Relever ses courriels trois fois par jour a fait baisser le stress dans un essai randomisé ; regrouper les notifications a amélioré l’attention et l’humeur, alors que n’en recevoir aucune rendait les gens plus anxieux (Kushlev & Dunn 2015 ; Fitz et al. 2019). Les courriels attendent donc les heures que vous avez choisies, et Sioul dit quand elles viennent.
+- **Le plus dur, c’est de commencer.** L’inertie autistique, une difficulté à passer de l’intention à l’action, s’atténue avec un appui extérieur (Buckle et al. 2021) ; avec un TDAH, l’aide a sa place au moment et à l’endroit où l’action se fait (Barkley 2012). Sioul choisit donc une petite étape suivante, et dit pourquoi.
+- **Les soirées servent à récupérer.** Se détacher du travail après les heures va de pair avec moins d’épuisement, et le simple fait de s’attendre à des courriels professionnels le soir fait du tort (Wendsche & Lohmann-Haislah 2017 ; Becker et al. 2021). Le travail se repose donc en dehors de vos heures de travail.
+- **Des progrès, jamais des séries.** Une série rompue fait baisser l’engagement ensuite, d’autant plus quand on s’en fait le reproche (Silverman & Barasch 2023). Sioul montre donc ce qui a été fait, et ne compte jamais ce qui ne l’a pas été.
+- **La sécurité, la confiance et le choix d’abord.** L’informatique sensible au trauma demande aux logiciels la sécurité, la confiance, la collaboration et le choix de la personne (Chen et al. 2022). Rien dans Sioul ne vous surprend donc, chaque raison est montrée, tout peut être annulé, et rien n’est supprimé ni envoyé sans vous.
+
+Sioul refuse aussi ce que d’autres logiciels font, chaque fois avec les preuves : les séries, les trophées et les points ; les comptes de ce qui est « en retard » ; les rappels répétés ; les notes, courbes et calendriers d’humeur, de symptômes ou d’énergie ; deviner vos forces ou votre humeur d’après votre comportement ou une montre ; un planning qui déplace les choses sans demander ; une IA ou un service qui envoie, réserve ou paie de lui-même.
+
+Tous les résultats, avec leurs sources et la règle que chacun donne : [ce que dit la recherche (en anglais)](https://sioul.aurelienpierre.com/dev/research.html). Chaque étude en détail, la force de ses preuves, et ce qui a été fait, remis à plus tard ou refusé : [les notes de recherche (en anglais)](https://sioul.aurelienpierre.com/dev/research/index.html). Ce qu’on ne sait pas encore : si Sioul lui-même allège l’administratif. Cela reste à mesurer, avec les personnes qui s’en servent.

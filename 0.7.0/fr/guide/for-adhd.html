@@ -1,0 +1,2993 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul pour les personnes avec un TDAH : deux temps tenus à part, un temps chaque semaine pour planifier et de courtes corrections de cap chaque jour, puis une étape à la fois ; videz votre tête auprès d’un agent d’IA au moment de planifier, et Maintenant donne l’étape suivante avec sa raison pendant que vous faites. Les mots exacts à dire, et une semaine vécue avec.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.7.0/fr/guide/for-adhd.html">
+      
+      
+        <link rel="prev" href="./second-device.html">
+      
+      
+        <link rel="next" href="./for-autistic-people.html">
+      
+      
+        
+          <link rel="alternate" href="/0.7.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.7.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les personnes avec un TDAH - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#for-adhd" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.7.0, publiée le 30 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.7.0" rel="noopener">Télécharger la 0.7.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les personnes avec un TDAH
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.7.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.7.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les personnes avec un TDAH
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="for-adhd.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les personnes avec un TDAH
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deux temps, tenus à part
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place, une fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-weekly-planning-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le temps de planification de la semaine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chaque jour : une courte correction de cap
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-next-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Faire : une étape à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-day-with-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une semaine avec Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-autistic-people.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les personnes autistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-limited-energy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quand l’énergie est limitée
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./weather.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La météo et l’air
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-for-you.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Du temps pour vous : des heures gardées pour ce qui vous plaît
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./voice.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La voix : lire à voix haute et transcrire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les conversations : SMS, Signal, Discord, WhatsApp
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./assistant.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’assistant : Claude, ChatGPT ou un modèle local
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deux temps, tenus à part
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place, une fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-weekly-planning-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le temps de planification de la semaine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chaque jour : une courte correction de cap
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-next-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Faire : une étape à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-day-with-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une semaine avec Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="for-adhd">Sioul pour les personnes avec un TDAH<a class="headerlink" href="#for-adhd" title="Permanent link">&para;</a></h1>
+<p>« Tout ce que j’ai à faire est dans ma tête en même temps, sans ordre, et la seule chose à faire maintenant s’y perd. »</p>
+<p>Beaucoup de personnes avec un TDAH trouvent plus facile de planifier et de faire à des moments différents. Décider de ce qui compte, dans quel ordre et pour quand, demande de tenir tout le tableau et de le peser. Faire une étape demande d’oublier le reste un moment. Sioul tient les deux à part. Une fois par semaine, à un moment que vous choisissez, vous videz votre tête et vous décidez ; un agent d’IA que vous connectez peut faire le tri et la saisie pour vous. Chaque jour, quelques minutes corrigent le cap. Le reste du temps, Sioul montre une étape, avec la raison pour laquelle elle vient maintenant, et rien ne vous demande de décider à nouveau avant le prochain temps de planification. Cette page relie les places qui le font en une mise en place et une semaine ; chaque partie finit par la page qui dit le reste.</p>
+<h2 id="two-times">Deux temps, tenus à part<a class="headerlink" href="#two-times" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Le temps pour planifier</th>
+<th>Le temps pour faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quand</td>
+<td>Une fois par semaine, à un moment fixé (par exemple le lundi à 09:00), environ 45 minutes ; et quelques minutes chaque jour</td>
+<td>Le reste de vos heures de travail et de démarches</td>
+</tr>
+<tr>
+<td>Ce que vous faites</td>
+<td>Vider votre tête, regarder la semaine, décider de ce qui compte, découper les grosses tâches en petites étapes, donner des dates et un ordre</td>
+<td>Une étape, puis la suivante</td>
+</tr>
+<tr>
+<td>Où dans Sioul</td>
+<td>L’agent, le Porche, Agenda ▸ Semaine, Tâches ▸ Liste, Tableau et Gantt, la page de chaque projet</td>
+<td>Tâches ▸ <strong>Maintenant</strong>, la fenêtre de concentration, une routine jouée pas à pas</td>
+</tr>
+<tr>
+<td>Ce que vous laissez de côté</td>
+<td>Faire : une chose que vous remarquez devient une tâche, faite plus tard</td>
+<td>Décider à nouveau : une idée nouvelle devient une ligne, triée au prochain temps de planification</td>
+</tr>
+</tbody>
+</table>
+<p>Le jour de la semaine est le vôtre. Ce qui compte, c’est que le temps de planification revienne au même moment, pour ne pas avoir à décider quand décider.</p>
+<h2 id="set-it-up">La mise en place, une fois<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>La base</strong> : une adresse de courriel, votre agenda et vos tâches, sur votre ordinateur (<a href="getting-started.html">Pour commencer</a>). Un agent se connecte à Sioul sur un ordinateur ; votre téléphone et votre tablette montrent ensuite ce qu’il a écrit, une fois que vous <a href="second-device.html">partagez entre vos appareils</a>.</li>
+<li><strong>Vos heures</strong> : quand vous travaillez, et un temps pour vos propres démarches, dans <strong>Paramètres ▸ Heures</strong>. Les étapes de vos démarches viennent alors à leurs heures, et en dehors, rien d’elles ne vous presse. Les <strong>Heures pour le ménage</strong>, au même endroit, donnent à la vaisselle et au linge leur place sans prendre celle de vos démarches. <a href="hours.html">Les heures</a></li>
+<li><strong>Le temps de planification, comme un rendez-vous avec vous-même</strong> : <strong>Nouveau ▾ ▸ Un événement</strong>, « Planifier la semaine », le lundi de 09:00 à 09:45 (ou le jour et l’heure que vous choisissez), répété chaque semaine, avec un rappel si vous en voulez un. Le plan ne pose aucune étape dans le temps d’un événement. Dans un agenda qui compte comme temps occupé (Agenda ⚙ ▸ <strong>Vos agendas</strong>), et avec <strong>Pendant une indisponibilité</strong> activé sous <strong>« Ne pas déranger » se met tout seul</strong>, rien ne vous joint pendant ce temps, sauf ce que vous laissez toujours passer. <a href="agenda.html#events">Les événements</a>, <a href="notifications.html#busy">Occupé</a></li>
+<li><strong>La correction de cap de chaque jour</strong> : les dix premières minutes de vos heures de travail ou de démarches, chaque jour où vous en avez (<a href="#each-day">plus bas</a>). Si vous préférez un moment fixe, faites-en aussi un événement, « Le cap du jour », dix minutes, répété les jours où vous travaillez.</li>
+<li><strong>Du temps pour vous</strong> : dans <strong>Paramètres ▸ Heures ▸ Du temps pour vous</strong>, <strong>Garder un moment</strong> pour une soirée ou deux. Le plan n’y met rien, le travail et les démarches attendent, et une semaine pleine ne peut pas le manger. <a href="time-for-you.html">Du temps pour vous</a></li>
+<li><strong>Connectez un agent</strong>, si vous en voulez un : Claude Code ou Claude Desktop, avec <code>sioul mcp</code> (<a href="ai-agent.html#connecting">Le connecter</a>). Ouvrez ensuite, dans <strong>Paramètres ▸ Agents d’IA</strong>, ce qu’il doit atteindre pour trier votre tête : <strong>Tâches, routines et rappels</strong>, <strong>Agenda</strong> et <strong>Projets</strong> en <strong>Lecture et écriture</strong>, et <strong>Courriels et brouillons</strong> en <strong>Lecture</strong> s’il doit retrouver les messages d’où viennent les choses.</li>
+<li><strong>Quelques projets</strong> : <strong>Nouveau ▾ ▸ Un projet</strong>, un nom chacun (« Logement », « Impôts 2026 », « La voiture »), ou demandez à l’agent de les créer. Ouvrez chacun aux agents dans <strong>Paramètres ▸ Agents d’IA</strong>, sinon l’agent ne peut rien y écrire. Trois ou quatre suffisent ; une tâche sans projet convient aussi. <a href="projects.html#making-a-project">Créer un projet</a></li>
+<li><strong>Où vont les tâches de l’agent</strong> : ⚙ des tâches ▸ <strong>Les nouvelles tâches vont dans</strong>, la liste où vont les nouvelles tâches des agents d’IA, comme les vôtres. <a href="tasks.html#a-new-task">Une nouvelle tâche</a></li>
+<li>
+<p><strong>Deux routines à jouer</strong>, une étape par ligne, pour que l’ordre du temps de planification ne soit jamais à retenir : chacune une tâche dont les étapes sont sa liste à cocher, faite routine avec <strong>En faire une routine</strong> dans le ⋮ de sa fiche. Elles attendent dans l’onglet <strong>Routines</strong> de Tâches, où ▶ (<strong>La faire pas à pas</strong>) joue chacune une étape à la fois :</p>
+<ul>
+<li>« Planifier la semaine » : <em>Vider ma tête</em>, <em>Lire ce qui attend sur le Porche</em>, <em>Regarder les rendez-vous de la semaine</em>, <em>Découper ce qui est trop gros</em>, <em>Donner des dates et un ordre</em>, <em>Fixer deux ou trois étapes à une heure</em>, <em>Regarder la semaine à nouveau</em>, <em>M’arrêter là</em>.</li>
+<li>« Le cap du jour » : <em>Dire comment est aujourd’hui</em>, <em>Regarder la journée</em>, <em>Commencer la première étape</em>.</li>
+</ul>
+<p>L’agent peut les écrire pour vous : « Faites-moi une routine appelée Planifier la semaine, avec ces étapes : … » <a href="tasks.html#routines">Routines</a></p>
+</li>
+<li>
+<p><strong>La lecture</strong>, si cela aide : <strong>Paramètres ▸ Affichage ▸ Police</strong> règle la police de toute la fenêtre, Atkinson Hyperlegible Next et OpenDyslexic parmi les choix ; <strong>Lecture du texte</strong>, sur la même page, règle la taille et l’interligne du texte long. <a href="settings.html#display">Affichage</a></p>
+</li>
+</ol>
+<h2 id="the-weekly-planning-time">Le temps de planification de la semaine<a class="headerlink" href="#the-weekly-planning-time" title="Permanent link">&para;</a></h2>
+<p>Jouez « Planifier la semaine » quand son événement commence. Chaque partie ci-dessous est l’une de ses étapes.</p>
+<p><strong>Videz votre tête.</strong> Dites tout comme ça vient, à l’agent. Des mots comme ceux-ci marchent :</p>
+<blockquote>
+<p>« C’est mon temps de planification. Je vais vider ma tête dans Sioul. Triez d’abord : dites-moi ce que vous écririez en tâches, ce que vous écririez en rendez-vous, et dans lequel de mes projets, et demandez-moi quand vous ne savez pas. Écrivez-le une fois que j’ai dit oui. Voilà : la déclaration d’impôts avant le 30 juin, je crois que l’avis de l’an dernier est dans un tiroir ; le dentiste pour le plombage mardi à 10:30 ; rappeler l’assurance pour la voiture ; l’anniversaire de ma sœur le 20, un cadeau ; le passeport expire au printemps ; et le propriétaire a écrit au sujet du radiateur, je n’ai pas répondu. »</p>
+</blockquote>
+<p>Ce que l’agent fait alors, avec les outils de Sioul :</p>
+<ul>
+<li><strong>Il regarde avant d’écrire</strong> : à quoi sert maintenant (<code>now</code>), vos projets (<code>list_projects</code>) et les tâches que vous avez (<code>list_tasks</code>, <code>find</code>), pour que rien ne soit écrit deux fois.</li>
+<li><strong>Il trie.</strong> Une chose à faire devient une tâche (<code>add_task</code>) ; une chose quelque part à une heure fixée, un rendez-vous (<code>add_event</code>). Quand il ne sait pas ce que vous voulez dire, les outils de Sioul lui disent de vous le demander. Une date que vous avez dite devient la date demandée ; une heure, une adresse ou un prix que vous n’avez pas dits sont laissés de côté, jamais devinés.</li>
+<li><strong>Il coupe les grosses en étapes de quelques minutes</strong>, une action chacune, commençant par un verbe, dans l’ordre où elles viennent (<code>add_steps</code>) : « Ouvrir le tiroir et trouver l’avis de l’an dernier », « Se connecter au site des impôts », « Vérifier les montants qu’il remplit ». Une étape sans estimation compte cinq minutes.</li>
+<li><strong>Il lie les choses entre elles</strong> : une tâche attend celle d’avant ; une tâche qui prépare un rendez-vous lui est liée (<code>attach_to_event</code>), pour que sa date suive le rendez-vous ; le message du propriétaire est lié à sa tâche (<code>search_mail</code>, <code>link</code>), pour que l’un ouvre l’autre ; ce qu’il faut emporter va sur une liste à cocher (<code>set_checklist</code>), que la fiche du rendez-vous montre sous <strong>À emporter</strong>.</li>
+</ul>
+<p>Chaque chose écrite est dite une fois dans la ligne d’état de Sioul, avec <strong>Annuler</strong>. <a href="ai-agent.html#what-an-agent-can-prepare">Ce qu’un agent peut préparer</a></p>
+<p>Sans agent, <strong>Nouveau ▾ ▸ Une tâche</strong> prend une ligne chacune, et rien d’autre n’est à remplir : le tri revient alors aux étapes suivantes.</p>
+<p><strong>Lisez ce qui attend sur le Porche.</strong> Ce qui est arrivé dans la semaine et demande quelque chose : <strong>Ajouter ▾ ▸ Une tâche</strong> sur un message crée sa tâche, liée à lui. <a href="porch.html">Le Porche</a></p>
+<p><strong>Regardez les rendez-vous de la semaine</strong>, dans Agenda ▸ <strong>Semaine</strong>. Pour chacun, demandez-vous ce qu’il lui faut avant : une tâche liée avec <strong>+ ▸ À faire avant</strong> sur sa fiche, le temps de se préparer sous <strong>Préparation et rangement</strong>, et le chemin pour y aller avec <strong>Trajet</strong>, dans le même <strong>+</strong>, pour que le temps d’y aller soit dans le plan et que le rendez-vous dise quand partir. Pour un rendez-vous avec d’autres dont vous avez les agendas, <strong>Trouver un moment…</strong>, dans ses heures, propose des moments libres pour vous tous. <a href="tasks.html#a-task-before-an-event">Une tâche avant un événement</a>, <a href="agenda.html#time-around-an-event">Le temps pour se préparer, y aller et revenir</a>, <a href="agenda.html#free-together">Temps libre commun</a></p>
+<p><strong>Découpez ce qui est trop gros, et donnez des dates et un ordre</strong>, dans Tâches ▸ <strong>Liste</strong> ou <strong>Tableau</strong>. <strong>Tableau</strong> montre ce qui est libre de commencer, commencé, en attente (chaque carte dit de quoi) et fait ; <strong>Gantt</strong> montre un projet sur ses jours, avec ses dates demandées. Une étape qui doit en attendre une autre reçoit une attente ; ce qui ne peut pas attendre un meilleur jour, le sac d’un enfant avant l’école, reçoit <strong>Non négociable</strong> dans la pastille de sa date. Une étape qui demande un bureau ouvert, le jour ou un temps sec le dit sous <strong>Où et quand</strong> sur sa fiche (<strong>Seulement quand c’est ouvert</strong>, <strong>De jour</strong>, <strong>Par temps sec</strong>) : le plan ne la pose qu’alors, et <strong>Maintenant</strong> ne la propose pas tant qu’elle ne peut pas se faire. La page de chaque projet dit où il en est : ce qui doit être vrai à la fin, sa prochaine étape, ce qu’il attend et sa prochaine date. Demandez à l’agent si vous préférez : « Où en est mon projet Logement ? » <a href="tasks.html#list-board-timeline">Liste, Tableau, Gantt</a>, <a href="tasks.html#in-daylight-in-dry-weather">De jour, par temps sec</a>, <a href="projects.html">Les projets</a></p>
+<p><strong>Fixez deux ou trois étapes à une heure.</strong> Pour les étapes qui comptent le plus cette semaine, <strong>Temporiser… ▸ Faire à…</strong> donne un jour et une heure : « Mardi à 17:00, j’ouvre le tiroir. » Une étape fixée a son bloc dans votre agenda, et le plan pose les autres autour. Fixez-en peu : le plan place le reste de lui-même. <a href="tasks.html#pinned-to-a-time">Fixée à une heure</a></p>
+<p><strong>Regardez la semaine à nouveau</strong>, dans Agenda ▸ <strong>Semaine</strong> : le plan a posé les étapes dans vos heures, autour de vos rendez-vous, de vos repas et de votre temps pour vous. Si un jour est trop plein, une tâche peut attendre sous <strong>Quand vous le direz</strong> (étiquette <code>someday</code>), ou passer à la semaine suivante par son jour de début. Quand une date ne tiendra pas, la tâche le dit une fois, avec ce qui la tiendrait : la faire plus tôt, la faire plus petite ou la confier. <a href="tasks.html#the-plan">Le plan</a></p>
+<p><strong>Arrêtez-vous là.</strong> La planification est faite jusqu’à la semaine prochaine. Une chose que vous remarquez maintenant devient une tâche, pas un début.</p>
+<h2 id="each-day">Chaque jour : une courte correction de cap<a class="headerlink" href="#each-day" title="Permanent link">&para;</a></h2>
+<p>Quelques minutes, pas un second temps de planification. Jouez « Le cap du jour », ou parcourez-le de mémoire :</p>
+<ol>
+<li><strong>Comment est aujourd’hui ?</strong> En haut de la page Tâches : <strong>Clair</strong>, <strong>Brume</strong> ou <strong>Brouillard</strong>. Personne d’autre ne le sait. Une journée de brume en garde moins pour aujourd’hui, une journée de brouillard ne montre que de petites étapes. <a href="tasks.html#how-is-today">Comment est aujourd’hui ?</a></li>
+<li><strong>Regardez la journée</strong>, dans Tâches ▸ <strong>La journée</strong> : vos rendez-vous à leurs heures et les étapes que le plan donne aujourd’hui, dans les heures qui leur reviennent. Glissez une étape à une autre heure si la journée ne va pas ; elle y est fixée. Si un plan qui bouge au fil de la journée vous dérange, <strong>Stable</strong> (Tâches ⚙ ▸ <strong>Comment le plan suit les changements</strong>) garde l’ordre du jour tel qu’il a été planifié d’abord ; <strong>Refaire le plan</strong> le planifie à nouveau. <a href="tasks.html#the-day">La journée</a>, <a href="tasks.html#the-plan">Le plan</a></li>
+<li><strong>Commencez la première étape</strong>, depuis <strong>Maintenant</strong>. À partir de là, vous faites.</li>
+</ol>
+<p>Ce qui n’a pas sa place ici : déplacer les tâches de la semaine prochaine, créer de nouveaux projets, relire toutes les tâches. Si la semaine a beaucoup changé, écrivez une ligne pour le prochain temps de planification (« Logement : la visite du propriétaire a tout décalé ») et tenez-vous à aujourd’hui.</p>
+<p><strong>À la fin de la journée</strong>, <strong>Travail fini pour aujourd’hui</strong>, au pied de Maintenant, ouvre une courte fiche : comment la journée a semblé, si le mélange était trop plein, à peu près juste ou trop vide, et une note si vous voulez. Puis elle demande la première étape quand le travail reprend, avec vos propres mots : « Après le petit-déjeuner, ouvrir le formulaire ». Le jour de travail suivant s’ouvre sur elle. Chaque réponse est facultative, rien ne compare ce qui était prévu à ce qui a été fait, et le plan apprend du mélange ce qu’une journée tient pour vous. <a href="tasks.html#the-end-of-the-day">La fin de la journée</a>, <a href="tasks.html#what-a-day-holds">Ce qu’une journée tient</a></p>
+<h2 id="one-next-step">Faire : une étape à la fois<a class="headerlink" href="#one-next-step" title="Permanent link">&para;</a></h2>
+<p><strong>Maintenant</strong>, sur la page Tâches, montre une étape, pourquoi elle vient maintenant (« Sa date est le 30 juin : encore trois semaines. », « Elle libère deux autres étapes. »), et celle d’après. Quand plusieurs étapes se valent, Sioul en choisit une et le dit : il ne vous laisse pas un choix à faire. <a href="tasks.html#now">Maintenant</a></p>
+<ul>
+<li><strong>Commencer</strong> propose d’abord <strong>Juste deux minutes</strong>, puis 15, 25 ou 45 minutes, ou <strong>Sans fin fixée</strong>. S’arrêter après deux minutes compte.</li>
+<li><strong>La fenêtre de concentration</strong> reste au-dessus pendant que vous travaillez ailleurs : un disque qui se vide d’une couleur neutre, sans tic-tac et sans son. Deux minutes avant la fin : « Encore deux minutes : le moment de trouver où s’arrêter. » <a href="tasks.html#starting-and-stopping">Commencer, et s’arrêter</a></li>
+<li><strong>Occupé pendant que j’y travaille</strong>, sur le panneau de la tâche : tant que son minuteur tourne, vous êtes occupé, et avec <strong>Pendant une indisponibilité</strong> activé sous <strong>« Ne pas déranger » se met tout seul</strong>, « Ne pas déranger » tient sur tous vos appareils. <a href="notifications.html#busy">Occupé</a></li>
+<li><strong>Qu’est-ce qui rend cela difficile ?</strong> a cinq réponses (<em>Je ne sais pas par où commencer</em>, <em>C’est trop gros</em>, <em>Cela me pèse</em>, <em>C’est ennuyeux</em>, <em>Pas d’énergie aujourd’hui</em>), chacune avec une aide : les détails ouverts, une étape ajoutée, deux minutes proposées, une journée plus légère. <a href="tasks.html#what-makes-it-hard">Qu’est-ce qui rend cela difficile ?</a></li>
+<li><strong>Pas maintenant</strong> remet l’étape à plus tard aujourd’hui ; <strong>Pas aujourd’hui</strong> la remet à demain, sans discuter.</li>
+<li><strong>Fait</strong> dit ce que cela a libéré : « Fait. Cela libère : Se connecter au site des impôts. »</li>
+<li><strong>S’arrêter</strong> propose deux lignes, chacune facultative : <strong>Ce qui a été fait cette fois…</strong> et <strong>La prochaine fois, commencer par…</strong>, montrée quand la tâche revient. <strong>Où j’en suis…</strong>, dans la carte qui s’ouvre depuis la porte de la ligne d’état, laisse une ligne à tout moment, montrée à nouveau quand vous revenez.</li>
+<li><strong>En fond</strong>, à côté de <strong>Pause</strong> et <strong>Arrêter</strong> : pour une étape qui continue sans vos mains (une machine à laver, une réponse que vous attendez). Elle vous rappelle une fois, à l’heure choisie, et vous prenez une autre étape en attendant. <a href="tasks.html#in-the-background">En fond</a></li>
+<li><strong>Une idée nouvelle pendant que vous travaillez</strong> : une ligne dans Tâches ▸ <strong>La journée</strong>, qui reste une ligne tant que vous n’en faites pas une tâche, ou <strong>Nouveau ▾ ▸ Une tâche</strong> ; puis retour à l’étape. Elle attend le prochain temps de planification ; vous n’avez pas à la trier maintenant. <a href="tasks.html#the-day">La journée</a></li>
+</ul>
+<p>Pendant que vous faites, ne demandez à l’agent qu’une chose : <strong>« Quelle est ma prochaine étape ? »</strong> Il lit la même réponse que <strong>Maintenant</strong> (<code>list_tasks</code>, vue <code>now</code>). Le soir, il peut dire que vos démarches attendent leurs propres heures, et il a raison.</p>
+<p>Rien n’est en retard. Une date demandée se dit en temps restant, jamais en rouge ; un jour pour commencer qui est passé ne dit rien ; aucune série, aucun score, aucun compte de ce qui a été remis. <strong>Faites cette semaine</strong>, replié sous Maintenant, montre ce qui a été fait. <a href="tasks.html#nothing-is-overdue">Rien n’est en retard</a></p>
+<h2 id="a-day-with-sioul">Une semaine avec Sioul<a class="headerlink" href="#a-day-with-sioul" title="Permanent link">&para;</a></h2>
+<p>Yanis, une personne inventée, travaille chez soi dans la ville inventée d’Exempleville. Heures de travail de 09:00 à 17:00 ; démarches de 17:00 à 18:00 le mardi et le jeudi ; « Planifier la semaine » le lundi de 09:00 à 09:45.</p>
+<ul>
+<li><strong>Lundi, 09:00.</strong> L’événement commence ; Yanis joue « Planifier la semaine ». Dix choses vont à l’agent, sans ordre. L’agent pose une question : « La banque, c’est un appel à passer, ou un rendez-vous à l’agence ? » Il montre son tri ; Yanis dit oui. Huit tâches, deux rendez-vous, trois tâches coupées en étapes ; la ligne d’état dit chacune, avec <strong>Annuler</strong>. Sur le Porche, le message du propriétaire reçoit sa tâche. Dans la Semaine, le dentiste de mardi reçoit « À emporter : carte de mutuelle ». Yanis fixe « Ouvrir le tiroir et trouver l’avis de l’an dernier » à mardi, 17:00.</li>
+<li><strong>09:45.</strong> La suite dit <em>M’arrêter là</em>. Le travail commence ; Yanis n’ouvre pas le site des impôts, même si c’est tentant.</li>
+<li><strong>Mardi, 09:00.</strong> Le cap du jour, quatre minutes : <strong>Brume</strong> ; la journée montre le dentiste à 10:30 et le tiroir à 17:00 ; <strong>Maintenant</strong> donne la première étape de travail.</li>
+<li><strong>10:30.</strong> Le dentiste. Sa fiche range « À emporter : carte de mutuelle », cochée à l’accueil.</li>
+<li><strong>14:10.</strong> Une idée sur l’assurance de la voiture : une ligne dans <strong>Nouveau ▾ ▸ Une tâche</strong>, puis retour au travail.</li>
+<li><strong>17:00</strong>, l’heure des démarches. <strong>Maintenant</strong> : « Ouvrir le tiroir et trouver l’avis de l’an dernier », environ cinq minutes. <strong>Commencer ▸ Juste deux minutes</strong> ; le disque se vide ; Yanis continue. <strong>Fait</strong> : « Cela libère : Se connecter au site des impôts. »</li>
+<li><strong>17:58.</strong> « Encore deux minutes : le moment de trouver où s’arrêter. » <strong>La prochaine fois, commencer par…</strong> : « les montants de la page 2 ».</li>
+<li><strong>18:00.</strong> <strong>Travail fini pour aujourd’hui</strong> : le mélange était à peu près juste ; première étape quand le travail reprend, « Répondre au courriel du client ». Rien ne dit ce qui n’a pas été fait.</li>
+<li><strong>Jeudi, 17:00.</strong> Maintenant s’ouvre sur les montants de la page 2, avec la ligne de mardi au-dessus.</li>
+<li><strong>Lundi suivant, 09:00.</strong> La ligne de mardi sur l’assurance de la voiture est triée à ce moment-là, avec le reste.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Planifier et faire à des moments différents.</strong> Choisir un but et le mener à bien font appel à deux états d’esprit différents : peser des options demande une attention ouverte et large ; mener une étape demande une attention étroite sur le quand, le où et le comment, et planifier une étape « souffrirait d’une réévaluation continue » de ce qu’elle vaut (Keller, Bieleke &amp; Gollwitzer 2019, d’après Heckhausen &amp; Gollwitzer 1987). Chaque état déborde sur ce qui vient après, et les personnes dans le second ont persévéré plus longtemps à une tâche à la fois voulue et difficile, ou facile mais non voulue, et ont lâché plus tôt quand persévérer ne servait à rien (Brandstätter &amp; Frank 2002). Les adultes avec un TDAH ont, en moyenne, une différence modérée de mémoire de travail (Alderson et al. 2013, 38 études), ce qui rend plus difficile de tenir tout le tableau en agissant. Aucune étude n’a testé le fait de tenir planification et action à part dans le TDAH : le passage de ces constats à un temps de planification chaque semaine est celui de Sioul.</li>
+<li><strong>Un moment régulier pour planifier.</strong> Les programmes qui ont aidé des adultes avec un TDAH dans des essais randomisés enseignent un agenda et une liste de tâches, des tâches découpées en morceaux faisables et des priorités, en séances chaque semaine où la pratique de la semaine est revue (Safren et al. 2010 ; Knouse &amp; Safren 2010 ; Solanto et al. 2010, dont les séances commencent par « la mécanique de l’agenda »). Les preuves pour ces programmes sont encourageantes mais de faible qualité, et à court terme (revue Cochrane, Lopez et al. 2018). CHADD, l’association américaine des personnes avec un TDAH et de leurs familles, conseille de « fixer un moment chaque jour pour planifier » et de « le mettre dans votre agenda jusqu’à ce que ce soit une habitude ». Le temps de planification est donc un rendez-vous, au même moment chaque semaine, et chaque jour a ses quelques minutes.</li>
+<li><strong>Un plan avec un quand.</strong> Les plans « quand X, je fais Y » augmentent le passage à l’acte (Gollwitzer &amp; Sheeran 2006), avec un grand effet chez des personnes ayant des troubles psychiques (Toli, Webb &amp; Hardy 2016, 29 expériences), et chez des enfants avec un TDAH (Gawrilow &amp; Gollwitzer 2008). Quelques étapes sont donc fixées à une heure, et la fin de la journée demande la première étape de demain, avec vos mots.</li>
+<li><strong>Hors de la tête, au moment de faire.</strong> Pour le TDAH, l’aide a sa place là où le travail se fait : le temps, la mémoire et la motivation tenus au-dehors (Barkley 2012). Le NICE compte l’organisation et la gestion du temps parmi ce que le TDAH touche, et nomme des changements autour de la personne, dont « renforcer les demandes orales par des instructions écrites » (NICE NG87). Ce que vous dites devient donc des choses écrites, avec une place et une date, et <strong>Maintenant</strong> donne l’étape quand c’est le moment.</li>
+<li><strong>Tout écrit, puis découpé petit.</strong> Découper une tâche rend son estimation plus juste (Kruger &amp; Evans 2004), et les programmes ci-dessus l’enseignent pour les tâches trop grosses pour être commencées. Des personnes avec un TDAH utilisaient des robots conversationnels pour organiser leurs pensées et découper leurs tâches, et craignaient surtout les informations fausses (Carik et al. 2025). L’agent prend donc tout le fouillis, demande quand il ne sait pas, ne devine rien, et chaque changement se montre avec <strong>Annuler</strong>.</li>
+<li><strong>Une étape, choisie, avec sa raison.</strong> Trop d’options pèsent quand choisir est difficile (Chernev, Böckenholt &amp; Goodman 2015). <strong>Maintenant</strong> choisit donc, et choisir à nouveau attend le temps de planification.</li>
+<li><strong>Le temps appris, pas deviné.</strong> Le rapport au temps diffère dans le TDAH en moyenne, pour estimer et reproduire des durées (Marx et al. 2022), de façon moins constante chez les adultes (Mette 2023). Le plan apprend donc combien de temps vos tâches prennent vraiment, et les minuteurs visuels restent silencieux (Wennberg et al. 2018).</li>
+<li><strong>Aucune critique.</strong> Les adultes avec un TDAH rencontrent plus de critiques, et moins de bienveillance envers soi va avec une moins bonne santé mentale (Beaton, Sirois &amp; Milne 2020, 2022). Rien n’est donc en retard, et la fin de la journée ne compare rien.</li>
+<li><strong>Les mots de cette page.</strong> La plupart des adultes avec un TDAH d’une enquête britannique préféraient « person with ADHD » (personne avec un TDAH) (Cooper et al. 2026), et « beaucoup de personnes avec un TDAH » dit que c’est courant, pas vrai de tout le monde.</li>
+</ul>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 6, 14, 15, 18, 20, 29, 95, 96, 101 et 102.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./second-device.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Un deuxième appareil">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Un deuxième appareil
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./for-autistic-people.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les personnes autistes">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les personnes autistes
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
