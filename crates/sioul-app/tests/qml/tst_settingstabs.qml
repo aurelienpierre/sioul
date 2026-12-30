@@ -300,6 +300,9 @@ Item {
             wait(100)
             verify(!one(narrow, "settingsTabs").visible, "no tabs on a phone")
             verify(narrow.listed, "the list first")
+            // No title on the page: the window's bar says "Settings", or the section open.
+            verify(!one(narrow, "settingsTitle").visible, "no title under the bar")
+            compare(narrow.barTitle, "", "the bar says the page's name")
             compare(narrow.canGoBack, false, "nothing to go back to")
             const entries = narrow.sections.map(s => one(narrow, "settingsSection:" + s))
             for (const entry of entries) {
@@ -323,6 +326,7 @@ Item {
             compare(narrow.section, "hours")
             verify(!narrow.listed, "the section shows")
             verify(narrow.canGoBack, "Back returns to the list")
+            compare(narrow.barTitle, mock.text("settings-tab-hours"), "the bar says the section")
             // Its rows given once the change has settled (ListPlace.qml).
             tryVerify(() => named(narrow, "setting:time_off").length === 1, 2000, "its row")
             save(phone, "settings-phone-hours-" + data.language)

@@ -134,6 +134,8 @@ Item {
             "issues": "settings#problems",
             "features": "settings#features"
         })
+    // What the window's bar says on a phone: the section open, "Settings" over the list.
+    readonly property string barTitle: page.phone && !page.listShown ? page.sioul.text(page.tabKey(page.section)) : ""
     readonly property string barManual: page.listShown ? "" : page.places[page.section] || ""
     // What a section holds, in one line, for the phone's list: each key written out, so that the
     // messages' check finds every one in each language.
@@ -454,21 +456,22 @@ Item {
         anchors.margins: page.theme.gap
         spacing: 6
 
-        // "Settings"; on a phone, the section open, under the bar's "Settings".
+        // "Settings"; on a phone, the window's bar says it, or the section open (`barTitle`).
         RowLayout {
+            objectName: "settingsTitle"
+            visible: !page.phone
             Layout.fillWidth: true
             spacing: 4
 
             Label {
                 Layout.fillWidth: true
-                text: page.phone && !page.listShown ? page.sioul.text(page.tabKey(page.section)) : page.sioul.text("ui-parameters")
+                text: page.sioul.text("ui-parameters")
                 font.pixelSize: 22
                 wrapMode: Text.Wrap
                 color: page.theme.text
             }
             // The section open; on a phone, the window's bar holds it (`barManual`).
             ManualButton {
-                visible: !page.phone
                 sioul: page.sioul
                 theme: page.theme
                 about: page.sioul.text(page.tabKey(page.section))

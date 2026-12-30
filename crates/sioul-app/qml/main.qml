@@ -9208,7 +9208,8 @@ SioulWindow {
                         Label {
                             visible: !barTree.visible && !barTabs.visible
                             Layout.fillWidth: true
-                            text: keyOrder.said(window.pageNames[window.page] || "ui-porch", sioul)
+                            // A page says what it has open (a section of Settings: `barTitle`), else its name.
+                            text: window.shownPage !== null && window.shownPage.barTitle ? window.shownPage.barTitle : keyOrder.said(window.pageNames[window.page] || "ui-porch", sioul)
                             textFormat: Text.PlainText
                             font.pixelSize: 18
                             color: theme.text
