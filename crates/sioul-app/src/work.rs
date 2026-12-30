@@ -1768,6 +1768,7 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
         "steps_total": "",
         "step_waits": [],
         "spread_said": "",
+        "start_said": "",
         "waits_for": [],
         // What it will free, held until it is made (« Une tâche à faire avant »): [uid, title].
         "frees": edit.frees.iter().map(|u| serde_json::json!([u, loaded.tasks.iter().find(|t| t.uid == *u).map(|t| t.title.clone()).unwrap_or_default()])).collect::<Vec<_>>(),
@@ -2233,6 +2234,8 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let related = loaded.world().related(&links::task_uri(uid));
     let mut detail = taskview::detail(&desk.context(), task, &desk.sessions, &related, desk.settings.default_estimate);
     detail.ratio_line = crate::capacity::ratio_line(task);
+    // When to start, for a task spread over hours whose step would fall badly started now.
+    detail.start_said = taskview::start_said(&desk.context(), task, &desk.read, &desk.settings, &sioul_core::zone::now());
     // Its area as its tags say, read as the plan reads it (your words and its projects', `TaskAreas::of_config`).
     detail.area_tags = desk.settings.areas.by_tags(task).id();
     #[derive(Serialize)]

@@ -1778,6 +1778,9 @@ pub struct DetailView {
     /// A task whose steps have waits between them, both its sizes: « 45 min of work over 26 h »
     /// (`spread_said`); "" for any other.
     pub spread_said: String,
+    /// When to start such a task, when starting now lets a step fall badly (`start_said`), set by
+    /// who knows the events; "" when all falls well, or once a step is done.
+    pub start_said: String,
     /// What it waits for: (uid, title, its gap in words: "two weeks after
     /// it", "" without one); what waits for it: (uid, title).
     pub waits_for: Vec<(String, String, String)>,
@@ -2042,6 +2045,64 @@ fn spread_said(cx: &Context, steps: &[&Task]) -> String {
     cx.say("task-spread", &[("hands", short_minutes(cx, hands)), ("span", span)])
 }
 
+/// The steps of a task spread by waits, as `spread` counts them, with their
+/// titles: none once a step is done or started, without a wait that has a
+/// longest time, with a step that says no estimate, or a wait of calendar months.
+fn spread_steps(cx: &Context, task: &Task) -> Option<(Vec<crate::spread::Step>, Vec<String>)> {
+    let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
+    if !task.status.is_open() || steps.len() < 2 || steps.iter().any(|s| s.status != Status::NeedsAction || s.estimate == 0) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (at, step) in steps.iter().enumerate() {
+        let gaps: Vec<(usize, crate::tasks::Gap)> = steps.iter().enumerate().take(at).map(|(from, before)| (from, wait_gap(cx, step, &before.uid))).filter(|(_, gap)| gap.minutes > 0 || gap.at_most().is_some()).collect();
+        if gaps.iter().any(|(_, gap)| gap.months > 0) {
+            return None;
+        }
+        out.push(crate::spread::Step { minutes: i64::from(step.estimate), after: gaps.into_iter().map(|(from, gap)| (from, gap.minutes, gap.at_most())).collect() });
+    }
+    let bounded = out.iter().any(|s| s.after.iter().any(|(_, _, most)| most.is_some()));
+    bounded.then(|| (out, steps.iter().map(|s| s.title.clone()).collect()))
+}
+
+/// When to start a task spread over hours (tasks-model §4.2), one line, when a step would fall
+/// badly by starting now: which, during what, and the first start from which all falls well,
+/// today or in the two days after. "" when starting now is fine, or for any other task. It
+/// informs: Start is never refused.
+pub fn start_said(cx: &Context, task: &Task, events: &[crate::agenda::Occurrence], settings: &crate::plan::Settings, now: &jiff::Zoned) -> String {
+    use crate::spread::{self, Holder};
+    let Some((steps, titles)) = spread_steps(cx, task) else { return String::new() };
+    let length = steps.iter().map(|s| s.minutes + s.after.iter().map(|(_, least, _)| *least).max().unwrap_or(0)).fold(0i64, i64::saturating_add);
+    let holds = spread::holds(events, settings, now, length);
+    let bad = spread::falls(&steps, now.timestamp().as_second(), &holds);
+    if bad.is_empty() {
+        return String::new();
+    }
+    let falls: Vec<String> = bad
+        .iter()
+        .map(|(step, hold)| {
+            let during = match &holds[*hold].by {
+                Holder::Event(title) => cx.say("task-start-during", &[("event", title.clone())]),
+                Holder::Kept("sleep") => cx.tr.text("task-start-during-sleep", None),
+                Holder::Kept("meal") => cx.tr.text("task-start-during-meal", None),
+                Holder::Kept("nap") => cx.tr.text("task-start-during-nap", None),
+                Holder::Kept(_) => cx.tr.text("task-start-during-for-you", None),
+            };
+            cx.say("task-start-falls", &[("step", titles[*step].clone()), ("during", during)])
+        })
+        .collect();
+    let now_said = cx.say("task-start-now", &[("falls", falls.join(", "))]);
+    let good = spread::first_good(&steps, now, &holds).and_then(|at| Timestamp::from_second(at).ok()).map(|at| at.to_zoned(now.time_zone().clone()));
+    match good {
+        Some(at) => {
+            let hour = at.strftime("%H:%M").to_string();
+            let good = if at.date() == now.date() { cx.say("task-start-good", &[("time", hour)]) } else { cx.say("task-start-good-day", &[("day", cx.tr.day(at.date())), ("time", hour)]) };
+            format!("{now_said} {good}")
+        }
+        None => now_said,
+    }
+}
+
 /// A span in a word or two: "45 min", "1 h 30" under a day; "3 days" in
 /// whole days; "26 h" otherwise.
 fn span_words(cx: &Context, minutes: i64) -> String {
@@ -2157,6 +2218,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
         step_waits: step_waits(cx, &steps),
         spread_said: spread_said(cx, &steps),
+        start_said: String::new(),
         given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
@@ -3053,6 +3115,23 @@ mod tests {
         assert_eq!(said(&going, "13:50", "en").0, [String::new(), "by 14:40 at the latest  ·  then 1 day".into(), String::new()]);
         assert_eq!(said(&going, "14:41", "en").0, [String::new(), "then 1 day".into(), String::new()], "its longest time passed: nothing said of it");
         assert_eq!(said(&plain, "13:00", "en"), (vec![String::new(); 3], String::new()));
+        // When to start (TODO 15at.2): the fold would fall during the dentist; none said once a step is
+        // done, without a longest time, or when all falls well.
+        let start = |tasks: &[Task], hour: &str, language: &str| {
+            let now = at(hour);
+            let event = |title: &str, from: &str, to: &str| crate::agenda::Occurrence { summary: title.into(), start: at(from).timestamp().as_second(), end: at(to).timestamp().as_second(), ..Default::default() };
+            let settings = Settings::default();
+            let plan = plan(tasks, today, &settings, &BTreeMap::new(), &BTreeSet::new());
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            start_said(&cx, &tasks[0], &[event("Dentist", "14:00", "15:00")], &settings, &now)
+        };
+        assert_eq!(start(&open, "13:20", "en"), "Started now: “fold” would come during “Dentist”. Started at 15:00, all of it fits.");
+        assert_eq!(start(&open, "13:20", "fr"), "En commençant maintenant\u{202f}: «\u{202f}fold\u{202f}» tomberait pendant «\u{202f}Dentist\u{202f}». En commençant à 15:00, tout tombe bien.");
+        for (tasks, hour) in [(&open, "12:00"), (&going, "13:20"), (&plain, "13:20")] {
+            assert_eq!(start(tasks, hour, "en"), "", "{hour}");
+        }
     }
 
     /// A wait counted to the minute (TODO 15ad) says its hour on the card

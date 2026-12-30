@@ -536,6 +536,13 @@ fn show(s: &Session, wanted: &str) -> Result<(), String> {
     }
     if !view.spread_said.is_empty() {
         println!("  {}", one_line(&view.spread_said));
+        // When to start, the events of the days it can reach read here alone.
+        let now = sioul_core::zone::now();
+        let from = now.timestamp().as_second();
+        let start = taskview::start_said(&desk.context(s), task, &sioul_core::agenda::occurrences(from, from + 14 * 86_400), &desk.settings, &now);
+        if !start.is_empty() {
+            println!("  {}", one_line(&start));
+        }
     }
     if !view.steps_total.is_empty() {
         println!("  {}", one_line(&view.steps_total));

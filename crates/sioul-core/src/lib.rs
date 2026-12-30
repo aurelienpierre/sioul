@@ -467,6 +467,8 @@ pub mod shortcuts;
 pub mod sounds;
 pub mod statements;
 pub mod spam;
+// When to start a task spread over hours (docs/tasks.md, "When to start").
+pub mod spread;
 pub mod standing;
 pub mod subject;
 pub mod sites;

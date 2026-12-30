@@ -570,6 +570,7 @@ Item {
                 if (mock.spread) {
                     detail.step_waits = ["then 30 min, at most 1 h", ""]
                     detail.spread_said = "45 min of work over 2 h"
+                    detail.start_said = "Started now: “Check the bag” would come during “Doctor”. Started at 15:00, all of it fits."
                 }
                 detail.appointment = { uid: "dentist", key: "/c/dentist.ics", title: "Doctor", when: "on Thursday 29 October at 14:00", here: true, leave_at: 0, leave: "Leave at 13:10 · Bus 24", line: "" }
                 return JSON.stringify(detail)
@@ -3823,6 +3824,7 @@ Item {
             wait(50)
             compare(waits(plain.taskPanel), [])
             verify(!root.find(plain.taskPanel, "taskSpread").visible)
+            verify(!root.find(plain.taskPanel, "taskStartSaid").visible)
             mock.spread = true
             try {
                 const host = makeHost()
@@ -3830,6 +3832,7 @@ Item {
                 wait(50)
                 compare(waits(host.taskPanel), ["then 30 min, at most 1 h"])
                 compare(root.find(host.taskPanel, "taskSpread").text, "45 min of work over 2 h")
+                verify(root.find(host.taskPanel, "taskStartSaid").text.endsWith("Started at 15:00, all of it fits."))
                 const steps = root.all(host.taskPanel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
                 const said = root.find(host.taskPanel, "taskStepWait")
                 verify(said.mapToItem(steps[1], 0, said.height).y <= 0, "above the next step, never over it")

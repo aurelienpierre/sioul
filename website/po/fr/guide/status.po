@@ -170,8 +170,8 @@ msgstr "**Au clavier**, Alt+Gauche et Alt+Droite déplacent un événement ou un
 
 #. item
 #: docs/guide/status.md:43
-msgid "**A task spread over hours** (bread, laundry, a letter that waits for its answer) says under each step the wait it starts, until when at the latest the next one can be done, and both its lengths: \"45 min of work over 26 h\" ([Tasks](tasks.md)). Tried with stand-ins only."
-msgstr "**Une tâche étalée sur des heures** (le pain, la lessive, une lettre qui attend sa réponse) dit sous chaque étape l’attente qu’elle lance, jusqu’à quand au plus tard la suivante peut se faire, et ses deux durées : « 45 min de gestes sur 26 h » ([Tâches](tasks.md)). Essayé avec des doublures seulement."
+msgid "**A task spread over hours** (bread, laundry, a letter that waits for its answer) says under each step the wait it starts, until when at the latest the next one can be done, and both its lengths: \"45 min of work over 26 h\" ([Tasks](tasks.md)). When starting now would put a step during an appointment, a meal or the night, it says when to start instead. Tried with stand-ins only."
+msgstr "**Une tâche étalée sur des heures** (le pain, la lessive, une lettre qui attend sa réponse) dit sous chaque étape l’attente qu’elle lance, jusqu’à quand au plus tard la suivante peut se faire, et ses deux durées : « 45 min de gestes sur 26 h » ([Tâches](tasks.md)). Quand commencer maintenant ferait tomber une étape pendant un rendez-vous, un repas ou la nuit, elle dit plutôt quand commencer. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:44

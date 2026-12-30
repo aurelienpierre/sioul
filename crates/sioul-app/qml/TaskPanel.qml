@@ -2576,6 +2576,16 @@ CardFrame {
                     font.pixelSize: 13
                     color: panel.theme.muted
                 }
+                // When to start it, when a step would fall badly started now. Start is never refused.
+                Label {
+                    objectName: "taskStartSaid"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: panel.detail ? panel.theme.plain(panel.detail.start_said || "") : ""
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: panel.theme.muted
+                }
                 Button {
                     objectName: "taskStepByStep"
                     visible: panel.openSteps().length > 0
