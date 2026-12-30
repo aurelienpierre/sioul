@@ -605,6 +605,9 @@ pub(crate) fn view(shared: &Shared) -> String {
     }
     let mut names = names(&config, projects.as_ref(), &list, Some(shared));
     let acts = Acts::read(&acts::folder());
+    if out.note.is_empty() {
+        out.note = acts.problems(tr()).into_iter().next().unwrap_or_default();
+    }
     // The messages the history names, from the index the window already holds.
     if let Some(loaded) = crate::work::loaded_known(shared) {
         let words = sioul_core::words::Words::of(&config);

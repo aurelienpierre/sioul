@@ -12583,6 +12583,68 @@ fn rebuild_with<T>(memory: &Path, computer: &str, files: &[&str], rejoin: bool, 
     Ok(then())
 }
 
+/// The logs of `stores` that grow a line at a time (`Store::appended`) and do
+/// not read whole here, mended (`calls::mend_log`): each written again from
+/// its lines that open. While a line of one does not open, the sharing neither
+/// sends nor takes anything of it, and while the rules' acts do not read at
+/// all no rule acts; only this ends it. Under the exchanges' lock, the memory
+/// saved first with the log's entries forgotten, `rebuild` and `rejoin` set
+/// and left set (a crash between leaves a broken log, unknown to the sharing):
+/// at the next exchange the log joins as a store new here does, the devices'
+/// records first, which give back the lines lost and take out those taken out
+/// meanwhile, then only what the records lack goes out. Nothing of it is taken
+/// out elsewhere. No sharing: the log alone, what it lost staying lost. The
+/// logs mended, and what could not be.
+pub fn mend_logs(memory: &Path, here: &Here, stores: &[Store]) -> (Vec<PathBuf>, Vec<String>) {
+    let mut damaged: Vec<(String, PathBuf)> = Vec::new();
+    for store in stores.iter().filter(|s| s.appended) {
+        let Ok(entries) = crate::files::read_dir(&store.path) else { continue };
+        for path in entries.filter_map(Result::ok).map(|e| e.path()) {
+            if path.extension().is_some_and(|e| e == "jsonl") && path.present_file() && sioul_core::calls::log_damaged(&path) {
+                damaged.push((format!("{}{}", store.name, path.file_name().unwrap_or_default().to_string_lossy()), path));
+            }
+        }
+    }
+    if damaged.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let shared = here.folder_path().is_some();
+    let _running = if shared {
+        match exchange_lock(memory, true) {
+            Ok(held) => held,
+            Err(e) => return (Vec::new(), vec![e]),
+        }
+    } else {
+        None
+    };
+    let (mut mended, mut problems) = (Vec::new(), Vec::new());
+    if shared {
+        let mut state = Memory::load_all(memory, &here.id);
+        for (file, _) in &damaged {
+            state.entries.retain(|key, _| file_of(key) != file);
+            state.pending.retain(|key, _| file_of(key) != file);
+            state.files.remove(file);
+            state.rebuild.insert(file.clone());
+            state.rejoin.insert(file.clone());
+        }
+        // The records read again from their oldest kept round.
+        state.read.clear();
+        if let Err(e) = state.save(memory) {
+            return (Vec::new(), vec![e]);
+        }
+        state.keep(memory);
+    }
+    for (_, path) in damaged {
+        match sioul_core::calls::mend_log(&path) {
+            Ok(Some(_)) => mended.push(path),
+            // It reads after all: another program mended it meanwhile.
+            Ok(None) => {}
+            Err(e) => problems.push(e),
+        }
+    }
+    (mended, problems)
+}
+
 /// The days' file (`sioul_core::needs::Days`): each day's meals, naps and
 /// night, a field each (`PLAIN_RULES`). One that does not read is set aside
 /// and written again from every device's records (`set_aside_and_rebuild`).

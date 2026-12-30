@@ -2682,6 +2682,21 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
     share::rebuild_then(&memory_path(), &here.id, files, then)
 }
 
+/// The logs the devices share that do not read whole here, mended
+/// (`share::mend_logs`) after « Check and mend », on its own thread; an
+/// exchange asked for, which brings back what they lost. Those mended.
+pub(crate) fn mend_logs() -> Vec<PathBuf> {
+    let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (mended, problems) = share::mend_logs(&memory_path(), &here(), &share::stores_of(&load_config(), &share::Roots::here(), &|_| true));
+    for problem in problems {
+        eprintln!("sioul: sharing: {problem}");
+    }
+    if !mended.is_empty() {
+        ask_exchange();
+    }
+    mended
+}
+
 /// Sync apps that can be asked to look for changes now, on a phone: their
 /// package, receiver and action. The sharing never depends on it (docs/database.md,
 /// "What the sync app must do"): without one, what the other devices wrote
