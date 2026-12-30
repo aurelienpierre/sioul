@@ -296,6 +296,15 @@ Item {
 
     // Each file attached off the window's thread, after the text's save: the chips come
     // once written (`onDraftWritten`), a problem said then.
+    // The sheet « How to communicate with me », as the PDF of the note as it is now.
+    function attachSheet() {
+        const id = compose.draftId
+        phraseButton.printSheet(url => {
+            if (compose.draftId === id)
+                compose.attach([url])
+        })
+    }
+
     function attach(urls) {
         compose.save()
         for (const url of urls) {
@@ -1034,6 +1043,14 @@ Item {
                         SioulMenu {
                             id: paperMenu
 
+                            // The sheet « How to communicate with me »: first to someone not known yet, last otherwise.
+                            MenuItem {
+                                objectName: "composeSheetFirst"
+                                visible: phraseButton.first
+                                height: visible ? implicitHeight : 0
+                                text: compose.sioul.text("written-attach-sheet")
+                                onTriggered: compose.attachSheet()
+                            }
                             MenuItem {
                                 visible: paperButton.papers.length === 0
                                 height: visible ? implicitHeight : 0
@@ -1057,9 +1074,36 @@ Item {
                                     // name stay in it, and Windows' "C:\…" is read back whole.
                                     onTriggered: compose.attach([compose.theme.fileUrl(paperLine.modelData.file)])
                                 }
-                                onObjectAdded: (index, object) => paperMenu.insertItem(index + 1, object)
+                                onObjectAdded: (index, object) => paperMenu.insertItem(index + 2, object)
                                 onObjectRemoved: (index, object) => paperMenu.removeItem(object)
                             }
+                            MenuItem {
+                                objectName: "composeSheetLast"
+                                visible: phraseButton.sheet && !phraseButton.first
+                                height: visible ? implicitHeight : 0
+                                text: compose.sioul.text("written-attach-sheet")
+                                onTriggered: compose.attachSheet()
+                            }
+                        }
+                    }
+                    PhraseButton {
+                        id: phraseButton
+
+                        sioul: compose.sioul
+                        theme: compose.theme
+                        to: to.text
+                        about: ({ draft: compose.draftId, account: compose.draft ? (compose.draft.accounts.length > 1 ? from.currentValue || "" : compose.draft.account) : "" })
+                        enabled: !compose.previewing
+                        // The draft as typed first: a sentence is filled from whom it is for and its ties.
+                        onPressed: compose.save()
+                        onPicked: (text, toFill) => {
+                            phraseButton.put(body, text, toFill)
+                            compose.note = toFill
+                            compose.problem = false
+                        }
+                        onFailed: problem => {
+                            compose.note = problem
+                            compose.problem = true
                         }
                     }
                     Button {

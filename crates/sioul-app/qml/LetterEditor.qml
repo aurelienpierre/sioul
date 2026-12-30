@@ -295,6 +295,17 @@ SafeDialog {
         attachPicker.open()
     }
 
+    // The sheet « How to communicate with me », its questions asked as a chosen file's.
+    function attachSheet() {
+        if (editor.frozen || (editor.letterId === "" && !editor.save()) || editor.letterId === "")
+            return
+        const id = editor.letterId
+        phraseButton.printSheet(url => {
+            if (editor.letterId === id)
+                editor.lookAt([url])
+        })
+    }
+
     // A file being looked at, before its answer: its name alone.
     function lookPending(url) {
         const name = decodeURIComponent(url.slice(url.lastIndexOf("/") + 1)).replace("attached:", "")
@@ -786,7 +797,23 @@ SafeDialog {
                             host: editor
                             text: editor.sioul.text("letter-editor-body")
                         }
+                        PhraseButton {
+                            id: phraseButton
+
+                            sioul: editor.sioul
+                            theme: editor.theme
+                            enabled: !editor.frozen
+                            about: ({ name: editor.fields.to_name || "" })
+                            onPicked: (text, toFill) => {
+                                const at = letterBody.cursorPosition
+                                editor.setBody(editor.body.slice(0, at) + text + editor.body.slice(at))
+                                phraseButton.stand(letterBody, at, text, toFill)
+                            }
+                            onFailed: problem => editor.problem = problem
+                        }
                         TextArea {
+                            id: letterBody
+
                             objectName: "letterBody"
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.max(implicitHeight, 12 * font.pixelSize * 1.6)
@@ -876,6 +903,15 @@ SafeDialog {
                         text: editor.sioul.text(editor.attaching ? "import-reading" : "letter-editor-attach")
                         icon.name: "mail-attachment"
                         onClicked: editor.chooseFiles()
+                    }
+                    // The sheet « How to communicate with me », printed after the letter as its other files.
+                    Button {
+                        objectName: "letterAttachSheet"
+                        visible: !editor.frozen && phraseButton.sheet
+                        flat: true
+                        text: editor.sioul.text("written-attach-sheet")
+                        icon.name: "list-add"
+                        onClicked: editor.attachSheet()
                     }
                 }
             }

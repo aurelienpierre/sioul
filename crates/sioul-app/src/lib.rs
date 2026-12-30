@@ -233,6 +233,7 @@ mod ledger;
 mod leave;
 mod letters;
 mod writing;
+mod writtenkit;
 mod livesound;
 mod manual;
 mod map;

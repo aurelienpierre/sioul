@@ -1309,6 +1309,7 @@ pub mod qobject {
         /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
         /// "reply", "take-back", "block"), "texts" {verb, args} (`texts::call`: the Porch's "send",
         /// "again", what the Texts page writes or opens), "letters-folder" ({folder}),
+        /// "written-kit" {verb, …} (`writtenkit::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
         /// (`invoice_again`'s JSON). A file chosen in a dialog is read on a
@@ -6910,6 +6911,16 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         // What a press reads or writes, its answer waited for: the letters' folder, made if it is
         // not there yet; the medicines for a doctor or a pharmacist, read only; a task as « How was
         // it? » reads it, and what it felt; an issued invoice's kept file, copied where invoices go.
+        // « In writing » (WrittenKit.qml, PhraseButton.qml; `writtenkit::call`): notes read, a sheet
+        // printed; your other devices told at once of a setting written.
+        "written-kit" => {
+            let (answer, travels) = crate::writtenkit::call(shared, &text("verb"), &asked);
+            if travels {
+                let _ = qt.queue(|mut sioul| sioul.as_mut().config_changed(QString::from("written")));
+                crate::share::exchange(qt, shared);
+            }
+            answer.to_string()
+        }
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
         "health-professional" => crate::health::for_professional(&text("prescription")),
         "task-read" => work::task(shared, &text("uid")),

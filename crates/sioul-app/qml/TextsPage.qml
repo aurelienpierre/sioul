@@ -1530,6 +1530,20 @@ Item {
                         icon.color: page.theme.text
                         onClicked: choosing.open()
                     }
+                    PhraseButton {
+                        id: phraseButton
+
+                        sioul: page.sioul
+                        theme: page.theme
+                        flat: true
+                        enabled: page.sendingTo === ""
+                        about: ({ name: page.talk !== null ? page.talk.title : "" })
+                        onPicked: (text, toFill) => {
+                            phraseButton.put(draft, text, toFill)
+                            page.said = toFill
+                        }
+                        onFailed: problem => page.said = problem
+                    }
                     Label {
                         Layout.maximumWidth: 160
                         text: page.counted.said || ""

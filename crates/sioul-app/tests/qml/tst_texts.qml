@@ -70,6 +70,19 @@ Item {
         function textWith(key, name, value) {
             return key + ":" + value
         }
+        // « In writing »'s stand-in (`writtenkit::call`): a sheet, one sentence, whose words wait for a date.
+        property var writtenAsked: []
+        property bool writtenFirst: false
+        function writtenKit(json) {
+            const asked = JSON.parse(json)
+            if (asked.verb !== "read")
+                mock.writtenAsked.push(asked)
+            if (asked.verb === "phrase")
+                return JSON.stringify({ text: "See you on … then.", said: "to fill: the date", problem: "" })
+            if (asked.verb === "sheet")
+                return JSON.stringify({ file: "/stand-in/My sheet.pdf", problem: "" })
+            return JSON.stringify({ notes: true, set: true, sheet: { path: "W/Sheet.md", there: true, uri: "sioul:note/W/Sheet.md" }, phrases: { path: "W/S", there: true, count: 1 }, list: [{ path: "W/S/A & B.md", name: "A & B" }], folder: "W", first: mock.writtenFirst, said: "", problem: "" })
+        }
         // The list and the conversation come through `ask` (off the window's
         // thread in Sioul): here made at once, as an answer made before is given.
         function ask(kind, json) {
@@ -527,6 +540,22 @@ Item {
             compare(page.counted.said, "texts-parts-mms")
             verify(send.enabled, "a picture alone goes, no words needed")
             verify(findChild(page, "textsAttached").visible)
+        }
+
+        // « Sentence ▾ »: a ready sentence goes into the box, for whom the conversation is with.
+        function test_a_ready_sentence_goes_into_the_box() {
+            const button = findChild(page, "phraseButton")
+            const box = findChild(page, "textsDraft")
+            verify(button.visible)
+            box.text = "Bonjour. "
+            box.cursorPosition = 9
+            button.pick("W/S/A & B.md")
+            compare(box.text, "Bonjour. See you on … then.")
+            compare(box.selectedText, "…")
+            compare(mock.writtenAsked[0].name, "01 99 00 12 34")
+            compare(page.said, "to fill: the date")
+            page.said = ""
+            box.text = ""
         }
 
         // Send: one multimedia message with the words; once shared, all let go.

@@ -27,7 +27,7 @@ QtObject {
             return
         }
         acts.made += 1
-        const token = "off " + name + " " + acts.made + " " + Date.now()
+        const token = "off " + name + " " + acts.made + " " + Date.now() + " " + Math.random().toString(36).slice(2)
         acts.waiting[token] = then
         acts.sioul.actOff(token, name, JSON.stringify(args || {}))
     }

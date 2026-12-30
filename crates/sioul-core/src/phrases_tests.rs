@@ -80,9 +80,33 @@ fn inserts_are_filled_and_what_is_not_known_is_left_to_write() {
     let (text, missing) = known.fill("To {email} about {task} on {date}, {date}. {other} {");
     assert_eq!(text, "To camille@example.org about Call the {name} office on …, …. {other} {", "a value is never read again, on one line; other braces stay");
     assert_eq!(missing, ["date"]);
-    let tr = crate::i18n::Translator::new("en");
+    let tr = Translator::new("en");
     assert_eq!(to_fill_words(&missing, &tr), "To fill in: the date.");
     assert_eq!(to_fill_words(&[], &tr), "");
+}
+
+#[test]
+fn a_mail_fills_a_sentence_from_whom_it_is_for_and_what_it_is_about() {
+    let tr = Translator::new("en");
+    let day = |d: jiff::civil::Date| d.at(12, 0, 0, 0).to_zoned(crate::zone::now().time_zone().clone()).unwrap().timestamp().as_second();
+    let loaded = Loaded {
+        tasks: vec![crate::tasks::Task { uid: "t 1".into(), title: "Call the town hall".into(), due: "2026-12-30".into(), completed: Some(day(date(2026, 12, 7))), projects: vec!["roof".into()], ..Default::default() }],
+        events: vec![crate::agenda::EventRef { uid: "e1".into(), start: day(date(2027, 1, 4)), ..Default::default() }, crate::agenda::EventRef { uid: "e2".into(), start: day(date(2020, 1, 4)), recurring: true, ..Default::default() }],
+        projects: vec![crate::projects::Project { id: "roof".into(), title: "The roof".into(), ..Default::default() }],
+        ..Loaded::default()
+    };
+    let mut draft = crate::compose::Draft::new("work");
+    draft.to = vec!["office@example.org".into(), "\"Doe, Jane\" <jane@example.org>".into()];
+    draft.for_task = "t 1".into();
+    let known = Inserts { name: "Camille".into(), ..Inserts::default() };
+    let filled = known.clone().of_draft(&draft, &loaded, date(2026, 12, 12), &tr);
+    assert_eq!((filled.name.as_str(), filled.to_name.as_str(), filled.task.as_str(), filled.project.as_str(), filled.date.as_str()), ("Camille", "Doe, Jane", "Call the town hall", "The roof", "Monday 7 December"), "the day it was done, never the date asked");
+    // An appointment's day comes first; one that comes back says none, its next time not being its first.
+    draft.links = vec!["sioul:event/e2".into(), "sioul:event/e1".into()];
+    assert_eq!(known.clone().of_draft(&draft, &loaded, date(2026, 12, 12), &tr).date, "Monday 4 January 2027");
+    draft.links.pop();
+    draft.for_task.clear();
+    assert_eq!(known.of_draft(&draft, &loaded, date(2026, 12, 12), &tr).date, "");
 }
 
 #[test]

@@ -289,6 +289,19 @@ Item {
         function textWith(key, name, value) {
             return key + ": " + value
         }
+        // « In writing » (`writtenkit::call`): nothing set at first; started, or a path that is not there.
+        property var writtenAsked: []
+        property var writtenNow: ({ notes: true, set: false, sheet: { path: null, there: false }, phrases: { path: null, there: false, count: 0 }, list: [], folder: "In writing", first: false, said: "", problem: "" })
+        function writtenKit(json) {
+            const asked = JSON.parse(json)
+            if (asked.verb === "read")
+                return JSON.stringify(mock.writtenNow)
+            mock.writtenAsked.push(asked)
+            if (asked.verb === "choose")
+                return JSON.stringify(Object.assign({}, mock.writtenNow, { problem: "not there: " + asked.path }))
+            mock.writtenNow = Object.assign({}, mock.writtenNow, { set: true, sheet: { path: "In writing/Sheet.md", there: true, uri: "sioul:note/In%20writing/Sheet.md" }, phrases: { path: "In writing/S", there: true, count: 6 } })
+            return JSON.stringify(Object.assign({}, mock.writtenNow, { said: "written" }))
+        }
         function textCounted(key, n) {
             return key + ": " + n
         }
@@ -1044,6 +1057,32 @@ Item {
             const card = root.cards[root.cards.length - 1]
             compare([card.kind, card.making, card.fill.holder], ["paper", true, ["me"]])
             compare(past(person, []).join("; "), "", "nothing past 412 points")
+        }
+
+        // « In writing » on your own page alone: set up in one press, the sheet opened in the
+        // notes, a part chosen again whose place is not there said, the field left open.
+        function test_in_writing_on_your_own_page() {
+            openPerson("me")
+            tryVerify(() => find(person, "writtenStart") !== null && find(person, "writtenStart").visible)
+            find(person, "writtenStart").clicked()
+            compare(find(person, "writtenPlace").text, "In writing")
+            find(person, "writtenDone").clicked()
+            compare(mock.writtenAsked[0], { verb: "start", folder: "In writing" })
+            compare(find(person, "writtenSaid").text, "written")
+            verify(!find(person, "writtenStart").visible && !find(person, "writtenPlace").visible)
+            const sheet = find(person, "writtenPart_sheet")
+            compare(find(find(person, "writtenPart_phrases"), "writtenWhere").text, "In writing/S · written-phrases-count: 6")
+            find(sheet, "writtenOpen").clicked()
+            compare(root.opened[root.opened.length - 1].uri, "sioul:note/In%20writing/Sheet.md")
+            find(sheet, "writtenChoose").clicked()
+            find(person, "writtenPlace").text = "Gone.md"
+            find(person, "writtenDone").clicked()
+            compare(mock.writtenAsked[1], { verb: "choose", part: "sheet", path: "Gone.md" })
+            compare(find(person, "writtenSaid").text, "not there: Gone.md")
+            verify(find(person, "writtenPlace").visible, "the field left open")
+            compare(past(person, []).join("; "), "", "nothing past 412 points")
+            openPerson("p-lea")
+            verify(find(person, "writtenKit") === null, "nobody else's page")
         }
 
         // Your signature on your card: behind « + Détail » until you have one; taken from a scan,

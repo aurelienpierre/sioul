@@ -103,6 +103,9 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
     // « La journée » (bullet journal 15o): its pages' folder, one line, and what Enter does.
     ("days_folder", Takes::Text),
+    // « In writing » (docs/written-kit.md): the sheet and the ready sentences, by their places in the notes.
+    ("written.sheet", Takes::Text),
+    ("written.phrases", Takes::Text),
     ("days_enter", Takes::OneOf(&["line", "task"])),
     ("agenda.day_start", Takes::Whole(0, 23)),
     ("agenda.between", Takes::Whole(0, 240)),

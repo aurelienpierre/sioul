@@ -29,7 +29,7 @@ const PREVIEWS_KEPT: usize = 4;
 /// The render's context: today, and the Letters page's defaults. No profile
 /// until the persons' records carry places (branch my-profile): the sender
 /// is what the letter writes.
-fn context(profile: &dyn letter::Profile) -> Context<'_> {
+pub(crate) fn context(profile: &dyn letter::Profile) -> Context<'_> {
     let config = load_config();
     let mut c = Context::new(sioul_core::zone::now().date(), profile);
     if let Some(format) = config.letters.format.clone() {

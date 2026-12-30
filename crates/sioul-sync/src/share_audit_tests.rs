@@ -103,6 +103,7 @@ const SETTINGS: &[Setting] = &[
     row("tasks", How::Entry, "[tasks]\nlist = \"cloud/tasks\"\n"),
     row("tasks.kind", How::Element, "[[tasks.kind]]\nid = \"k1\"\nlabel = \"Call\"\n"),
     row("travel", How::Entry, "[travel]\nway = \"bike\"\ndetour = 1.3\nunknown = 15\n\n[travel.speed]\nbike = 13\n"),
+    row("written", How::Entry, "[written]\nsheet = \"In writing/How to communicate with me.md\"\nphrases = \"In writing/My ready sentences\"\n"),
     row("planning", How::Entry, "[planning]\nwindow_days = 7\n"),
     row("agenda", How::Entry, "[agenda]\nday_start = 8\n\n[agenda.calendars.\"cloud/family\"]\narea = \"leisure\"\n"),
     own("agenda.time_zone", "[agenda]\ntime_zone = \"Asia/Tokyo\"\n", "[agenda]\ntime_zone = \"Europe/Paris\"\n"),

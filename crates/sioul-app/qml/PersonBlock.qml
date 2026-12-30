@@ -323,6 +323,21 @@ ColumnLayout {
         }
     }
 
+    // One's own page: the sheet « How to communicate with me » and the ready sentences.
+    Loader {
+        objectName: "personWritten"
+        active: block.there && block.shown.me === true
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            WrittenKit {
+                sioul: block.sioul
+                theme: block.theme
+                window: block.window
+            }
+        }
+    }
+
     // The cards that are them, each with how it reaches you, and one to link.
     Head {
         visible: block.there && !block.shown.me && block.shown.cards.length > 0

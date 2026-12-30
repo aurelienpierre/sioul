@@ -58,6 +58,21 @@ Item {
         function textArgs(key, args) { return key }
         function textWith(key, name, value) { return key }
         function textCounted(key, n) { return key }
+        // « In writing »'s stand-in (`writtenkit::call`): a sheet, one sentence, whose words wait for a date.
+        property var writtenAsked: []
+        property bool writtenFirst: false
+        function writtenKit(json) {
+            const asked = JSON.parse(json)
+            if (asked.verb !== "read")
+                mock.writtenAsked.push(asked)
+            if (asked.verb === "phrase")
+                return JSON.stringify({ text: "See you on … then.", said: "to fill: the date", problem: "" })
+            if (asked.verb === "sheet")
+                return JSON.stringify({ file: "/stand-in/My sheet.pdf", problem: "" })
+            return JSON.stringify({ notes: true, set: true, sheet: { path: "W/Sheet.md", there: true, uri: "sioul:note/W/Sheet.md" }, phrases: { path: "W/S", there: true, count: 1 }, list: [{ path: "W/S/A & B.md", name: "A & B" }], folder: "W", first: mock.writtenFirst, said: "", problem: "" })
+        }
+        property var attachedUrls: []
+        function attach(id, url) { mock.attachedUrls = mock.attachedUrls.concat([[id, url]]) }
         function saveDraft(edit) {
             mock.saved += 1
             mock.lastEdit = JSON.parse(edit)
@@ -142,6 +157,36 @@ Item {
             from.currentIndex = 0
             from.activated(0)
             compare(body.text, "Hello!, Jane here.\n\n-- \nJane Doe\nArchitect")
+        }
+
+        // « Sentence ▾ »: the one chosen goes where the cursor is, filled for this mail, its gap
+        // selected; the sheet attached as a PDF, offered first to someone not known yet.
+        function test_a_ready_sentence_and_the_sheet() {
+            const button = find(below, "phraseButton")
+            const body = find(below, "composeBody")
+            verify(button.visible)
+            const saved = mock.saved
+            body.text = "Hello. Bye."
+            body.cursorPosition = 7
+            mouseClick(button)
+            verify(mock.saved > saved, "the draft written first, whom it is for with it")
+            tryVerify(() => button.choices.opened)
+            compare(button.choices.itemAt(0).text, "A && B")
+            button.choices.itemAt(0).triggered()
+            compare(mock.writtenAsked.length, 1)
+            compare([mock.writtenAsked[0].path, mock.writtenAsked[0].draft], ["W/S/A & B.md", "d2"])
+            compare(body.text, "Hello. See you on … then.Bye.")
+            compare(body.selectedText, "…", "what waits for a word is selected")
+            compare(below.said, "to fill: the date")
+            button.choices.close()
+            verify(button.sheet && !button.first)
+            mock.writtenFirst = true
+            button.read(null)
+            verify(button.first)
+            mock.writtenFirst = false
+            button.read(null)
+            below.attachSheet()
+            compare(mock.attachedUrls, [["d2", "file:///stand-in/My%20sheet.pdf"]])
         }
 
         function test_the_signature_goes_below_the_text() {

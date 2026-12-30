@@ -14,6 +14,8 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::letter::{self, Context, Header, Rendered, Unread};
+use crate::i18n::Translator;
+use crate::links::Loaded;
 use crate::notes;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -126,6 +128,44 @@ impl Inserts {
             "project" => &self.project,
             _ => return None,
         })
+    }
+
+    /// What a mail being written says of itself: whom it is for, the first of its recipients that
+    /// has a name, and what it is about (`about`), over what is known already.
+    pub fn of_draft(mut self, draft: &crate::compose::Draft, loaded: &Loaded, today: jiff::civil::Date, tr: &Translator) -> Inserts {
+        if let Some(name) = draft.to.iter().filter_map(|to| to.split_once('<')).map(|(name, _)| name.trim().trim_matches('"').trim()).find(|n| !n.is_empty()) {
+            self.to_name = name.to_string();
+        }
+        let own = Some(crate::links::task_uri(&draft.for_task)).filter(|_| !draft.for_task.trim().is_empty());
+        self.about(own.iter().chain(&draft.links), loaded, today, tr)
+    }
+
+    /// What the things of `uris` say: the first task its title, its project and the day it was done
+    /// (a call made); the first appointment that comes once its day. A task's date asked is no day
+    /// to say: it is neither the appointment's nor the call's.
+    pub fn about<'a>(mut self, uris: impl IntoIterator<Item = &'a String>, loaded: &Loaded, today: jiff::civil::Date, tr: &Translator) -> Inserts {
+        let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| tr.day_in(t.to_zoned(crate::zone::now().time_zone().clone()).date(), today));
+        let project = |ids: &[String]| ids.iter().find_map(|id| loaded.projects.iter().find(|p| p.id == *id)).map(|p| p.title.clone());
+        for uri in uris {
+            let id = crate::links::id_of(uri);
+            if uri.starts_with("sioul:task/") && self.task.is_empty() {
+                let Some(task) = loaded.tasks.iter().find(|t| t.uid == id) else { continue };
+                self.task = task.title.clone();
+                self.project = project(&task.projects).unwrap_or(self.project);
+                if self.date.is_empty() {
+                    self.date = task.completed.and_then(day).unwrap_or_default();
+                }
+            } else if uri.starts_with("sioul:event/") {
+                let Some(event) = loaded.events.iter().find(|e| e.uid == id) else { continue };
+                if !event.recurring && event.start != 0 {
+                    self.date = day(event.start).unwrap_or(self.date);
+                }
+                if self.project.is_empty() {
+                    self.project = project(&event.projects).unwrap_or_default();
+                }
+            }
+        }
+        self
     }
 
     /// `text` with its inserts filled, and those nothing is known for, each
@@ -244,12 +284,12 @@ pub fn sheet_file(root: &Path, sheet: &str, inserts: &Inserts, language: &str, c
 }
 
 /// The words of an insert left to fill, for the line that says it.
-pub fn insert_words(name: &str, tr: &crate::i18n::Translator) -> String {
+pub fn insert_words(name: &str, tr: &Translator) -> String {
     tr.text(&format!("written-insert-{}", name.replace('.', "-")), None)
 }
 
 /// "To fill: the date, the task.", for the inserts nothing was known for; "" for none.
-pub fn to_fill_words(missing: &[&str], tr: &crate::i18n::Translator) -> String {
+pub fn to_fill_words(missing: &[&str], tr: &Translator) -> String {
     if missing.is_empty() {
         return String::new();
     }

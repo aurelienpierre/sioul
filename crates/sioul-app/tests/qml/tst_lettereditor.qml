@@ -54,6 +54,19 @@ Item {
             return key + ": " + n
         }
         // A source here is "SRC|" and its form and body as JSON; "broken" does not read.
+        // « In writing »'s stand-in (`writtenkit::call`): a sheet, one sentence, whose words wait for a date.
+        property var writtenAsked: []
+        property bool writtenFirst: false
+        function writtenKit(json) {
+            const asked = JSON.parse(json)
+            if (asked.verb !== "read")
+                mock.writtenAsked.push(asked)
+            if (asked.verb === "phrase")
+                return JSON.stringify({ text: "See you on … then.", said: "to fill: the date", problem: "" })
+            if (asked.verb === "sheet")
+                return JSON.stringify({ file: "/stand-in/My sheet.pdf", problem: "" })
+            return JSON.stringify({ notes: true, set: true, sheet: { path: "W/Sheet.md", there: true, uri: "sioul:note/W/Sheet.md" }, phrases: { path: "W/S", there: true, count: 1 }, list: [{ path: "W/S/A & B.md", name: "A & B" }], folder: "W", first: mock.writtenFirst, said: "", problem: "" })
+        }
         function letterFields(source) {
             if (source === "broken")
                 return JSON.stringify({ fields: null, body: "", error: "a list never closed", line: 3 })
@@ -228,6 +241,28 @@ Item {
             editor.close()
             tryVerify(() => !editor.opened)
             compare(mock.saved.length, 1)
+        }
+
+        // « Sentence ▾ » above the text: written into the letter where the cursor is; the sheet
+        // goes through the attachments' card, as a file chosen.
+        function test_a_ready_sentence_and_the_sheet() {
+            editor.newLetter({ to_name: "Office des Formulaires" }, "", "Bonjour.")
+            tryVerify(() => editor.opened)
+            const button = findChild(editor.contentItem, "phraseButton")
+            const body = findChild(editor.contentItem, "letterBody")
+            verify(button.visible)
+            body.cursorPosition = 8
+            button.pick("W/S/A & B.md")
+            compare(editor.body, "Bonjour.See you on … then.")
+            compare(body.text, editor.body)
+            compare(body.selectedText, "…")
+            verify(editor.source.indexOf("See you on") > 0, "in the letter's source")
+            compare(mock.writtenAsked[0].name, "Office des Formulaires")
+            findChild(editor.contentItem, "letterAttachSheet").clicked()
+            tryVerify(() => editor.attachForm.opened)
+            compare(editor.letterId, "2026-12-12-0000abcd", "a new letter saved first")
+            compare(editor.attachForm.askedModel.get(0).url, "file:///stand-in/My%20sheet.pdf")
+            editor.attachForm.close()
         }
 
         // A phone: the form, or the page under its tab; nothing past 412 points.

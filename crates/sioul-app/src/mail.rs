@@ -3497,7 +3497,7 @@ pub(crate) fn text_picture(id: &str, url: &str, bytes: Vec<u8>) -> Result<String
 /// copied in (`sioul_core::handed`), for a file a phone's dialog chose:
 /// apart from the requests' names, and one `handed::valid_id` takes, so that
 /// the start's tidying removes it a day after no draft holds it.
-fn dialog_copies() -> String {
+pub(crate) fn dialog_copies() -> String {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     format!("chosen-{:x}-{:x}-{:x}", jiff::Timestamp::now().as_millisecond(), std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }

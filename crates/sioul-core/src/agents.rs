@@ -167,7 +167,8 @@ pub fn type_of_setting(key: &str) -> Option<&'static str> {
         "contacts" => "contacts",
         // The notes folder's place, written `case_store` in the file (`Config::notes_root`): what
         // the notes' tools, a draft's files and the sharing reach (a hardening of 27 December 2026).
-        "notes_root" | "notes_folder" | "case_store" => "notes",
+        // « In writing »: which note and which folder of them it uses (docs/written-kit.md).
+        "notes_root" | "notes_folder" | "case_store" | "written" => "notes",
         "invoice" => "invoices",
         "clients" => "clients",
         "letters" => "letters",
