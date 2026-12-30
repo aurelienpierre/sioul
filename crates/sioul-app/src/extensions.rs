@@ -256,7 +256,7 @@ fn split_rewritable(calendars: &BTreeMap<String, String>, place: &str, installed
 
 /// Whose the calendar at `place` is, in words, for an extension's agenda
 /// line (24 November 2026): "Lessons is your own agenda.", "Lessons is
-/// Sam's agenda.", "… an agenda shared with you."; for another person's,
+/// Sam's agenda.", "… made by a program."; for another person's,
 /// that its events tell the person nothing. Said in Agenda ⚙ ▸ Your agendas
 /// or in the form that made it, never chosen here.
 fn whose_line(agenda: &sioul_core::agendas::Agenda, label: &str) -> String {
@@ -1521,7 +1521,7 @@ struct Calendars {
     kept: BTreeMap<String, String>,
 }
 
-/// Whose an agenda is, as the agendas' table says it ("Yours", "Partner · Kim").
+/// Whose an agenda is, as the agendas' table says it ("Yours", "Kim", "Made by a program").
 fn whose_short(agenda: &sioul_core::agendas::Agenda) -> String {
     use sioul_core::agendas::Whose;
     let role = say(
@@ -1536,7 +1536,7 @@ fn whose_short(agenda: &sioul_core::agendas::Agenda) -> String {
         &[],
     );
     let person = agenda.person.trim();
-    if person.is_empty() { role } else { say("agenda-whose-short-person", &[("role", role), ("name", person.to_string())]) }
+    if agenda.whose.a_person() && !person.is_empty() { person.to_string() } else { role }
 }
 
 /// Why the door cannot write into a calendar, in the window's words.

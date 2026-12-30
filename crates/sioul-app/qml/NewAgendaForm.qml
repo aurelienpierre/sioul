@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The form that makes a calendar, with its role (several agendas, part 5):
+// The form that makes a calendar, with its owner (several agendas, part 5):
 // its account, its name, whether it holds events, tasks or both, its colour,
-// whose it is (WhoseFields.qml, the control of each agenda's line), what it
+// whose it is (WhoseFields.qml, the choice of each agenda's row), what it
 // is for and when a personal one reaches you. Used by Agenda ⚙ ▸ Your agendas
 // ("New agenda…"), by Settings ▸ Extensions, when an extension's agenda
 // gets a new calendar (its account and its name proposed, events only), and
 // by the Tasks page ("New task list…", tasks only: `tasksOnly`; a Google
 // account makes it in Google Tasks). Never on this device by itself: the
 // place is chosen in the form (decided 27 November 2026). Made
-// here and on its server by the next sync (`servers::make`, which writes the
-// role's fields, `agendas::set_field`); a person chosen in the list is
-// written as the line writes it (`personAct("agenda-person")`). `made` gives its place.
+// here and on its server by the next sync (`servers::make`, which writes its
+// owner too, as a row does). `made` gives its place.
 
 pragma ComponentBehavior: Bound
 
@@ -27,7 +26,7 @@ ColumnLayout {
     required property var theme
     // [{id, name, google}]: the accounts a calendar can be made on (`agenda::setup`'s `accounts`).
     property var accounts: []
-    // The persons each role may name (`agenda::setup`'s `persons`).
+    // The people it may be given to (`agenda::setup`'s `persons`).
     property var persons: ({})
     // For an extension's agenda: events alone, its tasks not offered.
     property bool eventsOnly: false
@@ -37,10 +36,12 @@ ColumnLayout {
     property bool offersCancel: true
     property string problem: ""
     property string colour: form.colours[0]
-    // Whose it is, until Make: the role, the person chosen, a shared one's name.
-    property string whose: "yours"
-    property string personId: ""
-    property string name: ""
+    // Whose it is, until Make (WhoseFields.qml): "me", "program", one of your people
+    // (`sioul:person/<id>`) or "contact", then the words typed, or the card they came from.
+    property string owner: "me"
+    property string contact: ""
+    property string card: ""
+    readonly property string ownerSaid: form.owner !== "contact" ? form.owner : form.card !== "" ? form.card : form.contact.trim()
     readonly property var colours: ["#4c6b5c", "#3f6f8f", "#7a5c99", "#b07d3f", "#a3504f", "#5f7f3a", "#5b6470", "#c06c8d"]
     readonly property var account: form.accounts[accountChoice.currentIndex] || null
 
@@ -53,18 +54,16 @@ ColumnLayout {
     function begin(account, name) {
         if (form.making !== "") {
             form.leftToken = form.making
-            form.leftFor = form.makingFor
             form.making = ""
-            form.makingFor = ""
         }
         accountChoice.currentIndex = Math.max(0, form.accounts.findIndex(a => a.id === account))
         newName.text = name || ""
         newEvents.checked = !form.tasksOnly
         newTasks.checked = form.tasksOnly
         form.colour = form.colours[0]
-        form.whose = "yours"
-        form.personId = ""
-        form.name = ""
+        form.owner = "me"
+        form.contact = ""
+        form.card = ""
         newWork.checked = false
         newAdmin.checked = true
         newLeisure.checked = true
@@ -78,47 +77,36 @@ ColumnLayout {
     }
 
     // The agenda asked of the forms' thread (`agendaAct("new")`, `servers::make`), never made on
-    // the window's: its token until its answer ("" none), and the person chosen when Make was
-    // pressed. A second Make while it is asked makes nothing. `leftToken`: one asked before the form
+    // the window's: its token until its answer ("" none).
+    // A second Make while it is asked makes nothing. `leftToken`: one asked before the form
     // was opened afresh.
     property string making: ""
-    property string makingFor: ""
-    // An answer it still waits for (its make, the person written on it, one asked before it was
+    // An answer it still waits for (its make, one asked before it was
     // opened again): its host keeps it loaded until then, hidden if need be (review 81 R81-N3).
-    readonly property bool asking: form.making !== "" || form.leftToken !== "" || form.leftPersonAsked !== "" || form.personAsked !== ""
+    readonly property bool asking: form.making !== "" || form.leftToken !== ""
     property string leftToken: ""
-    // The person chosen for `leftToken`, and the token of their writing on the agenda it made.
-    property string leftFor: ""
-    property string leftPersonAsked: ""
     function make() {
         if (form.making !== "" || form.account === null)
             return
         const areas = [[newWork, "work"], [newAdmin, "admin"], [newLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
-        const named = form.whose !== "yours" && form.personId === ""
         form.problem = ""
         form.making = "agenda-new " + Date.now()
-        form.makingFor = form.whose !== "yours" ? form.personId : ""
-        form.sioul.agendaAct(form.making, "new", JSON.stringify({ account: form.account.id, name: newName.text.trim(), colour: form.colour, events: !form.tasksOnly && (form.eventsOnly || newEvents.checked), tasks: !form.eventsOnly && (form.tasksOnly || (newTasks.enabled && newTasks.checked)), whose: form.whose, person: named ? form.name : "", area: areas, reaches: newWork.checked || newReaches.currentIndex === 0 ? "" : newReaches.choices[newReaches.currentIndex] }))
+        form.sioul.agendaAct(form.making, "new", JSON.stringify({ account: form.account.id, name: newName.text.trim(), colour: form.colour, events: !form.tasksOnly && (form.eventsOnly || newEvents.checked), tasks: !form.eventsOnly && (form.tasksOnly || (newTasks.enabled && newTasks.checked)), owner: form.ownerSaid, area: areas, reaches: newWork.checked || newReaches.currentIndex === 0 ? "" : newReaches.choices[newReaches.currentIndex] }))
     }
     function madeHeard(text) {
         const answer = JSON.parse(text || "{}")
-        const person = form.makingFor
         form.problem = answer.problem || ""
         // A form kept hidden while asked (its host opened another): its problem said in the
         // status line, where it is seen (review 83 R83-5).
         if (form.problem !== "" && !form.visible)
             form.sioul.status = form.problem
         if (form.problem === "") {
-            // One of your people chosen: written as the agenda's line writes it.
-            if (person !== "")
-                form.choosePerson(answer.place, person)
             newName.text = ""
             form.made(answer.place)
         }
         // Cleared last: a host that keeps the form while it is `asking` lets it go only once
         // all of its answer is said (review 81 R81-N3).
         form.making = ""
-        form.makingFor = ""
     }
 
     spacing: form.theme.labelGap
@@ -191,27 +179,25 @@ ColumnLayout {
             }
         }
     }
-    // Whose it is: the control of each agenda's line, its answers kept until Make.
+    // Whose it is: the one choice of each agenda's row, kept until Make.
     WhoseFields {
         objectName: "agendaNewWhose"
         Layout.fillWidth: true
         sioul: form.sioul
         theme: form.theme
-        persons: form.persons
-        whose: form.whose
-        personId: form.personId
-        name: form.name
-        onWhoseChosen: whose => {
-            form.whose = whose
-            form.personId = ""
+        people: (form.persons || {}).someone || []
+        owner: form.owner
+        contact: form.contact
+        onOwnerChosen: owner => form.owner = owner
+        onContactGiven: words => {
+            form.contact = words
+            form.card = ""
         }
-        onPersonChosen: id => form.personId = id
-        onNameGiven: name => form.name = name
         // Their side card over the form, wherever it shows (NewPersonCard.qml, review 62
         // R62-6), chosen once made (`thingMade`).
-        onNewPersonAsked: relation => {
+        onNewPersonAsked: {
             form.personAsker = "agenda-person-" + Date.now()
-            newPersonCard.now().start({ relation: relation, asker: form.personAsker })
+            newPersonCard.now().start({ relation: "", asker: form.personAsker })
         }
     }
     Flow {
@@ -274,7 +260,7 @@ ColumnLayout {
         Button {
             objectName: "agendaNewMake"
             highlighted: true
-            enabled: newName.text.trim() !== "" && form.account !== null && form.making === ""
+            enabled: newName.text.trim() !== "" && form.ownerSaid !== "" && form.account !== null && form.making === ""
             text: form.sioul.text(form.tasksOnly ? "task-make-list" : "agenda-new-make")
             onClicked: form.make()
         }
@@ -301,13 +287,6 @@ ColumnLayout {
     // A person made from « New person… » on their side card: chosen for the new agenda (the
     // token its card begins with this ask).
     property string personAsker: ""
-    // The person chosen written for the agenda made, by the forms' thread
-    // (`personAct("agenda-person")`, review 63 R63-10): what went wrong said on its answer.
-    property string personAsked: ""
-    function choosePerson(place, person) {
-        form.personAsked = "agenda-person " + place + " " + Date.now()
-        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: person }))
-    }
     Connections {
         target: form.sioul
         ignoreUnknownSignals: true
@@ -318,34 +297,13 @@ ColumnLayout {
                 return
             }
             // Asked by the form as it was before it was opened again: its problem said in the
-            // status line; made, the person chosen when it was asked written on it all the same
-            // (review 81 R81-1), its own problem said there too.
+            // status line.
             if (token !== "" && token === form.leftToken) {
-                const read = JSON.parse(answer || "{}")
-                const person = form.leftFor
                 form.leftToken = ""
-                form.leftFor = ""
-                if ((read.problem || "") !== "" && !((read.problem || "") === "" && (read.place || "") !== ""))
-                    form.sioul.status = read.problem
-                else if (person !== "" && (read.problem || "") === "" && (read.place || "") !== "") {
-                    form.leftPersonAsked = "agenda-person " + read.place + " " + Date.now()
-                    form.sioul.personAct(form.leftPersonAsked, "agenda-person", JSON.stringify({ place: read.place, field: "person", person: person }))
-                }
-                return
-            }
-            if (token !== "" && token === form.leftPersonAsked) {
-                form.leftPersonAsked = ""
                 const problem = JSON.parse(answer || "{}").problem || ""
                 if (problem !== "")
                     form.sioul.status = problem
-                return
             }
-            if (token === "" || token !== form.personAsked)
-                return
-            form.personAsked = ""
-            form.problem = JSON.parse(answer || "{}").problem || ""
-            if (form.problem !== "" && !form.visible)
-                form.sioul.status = form.problem
         }
 
         function onThingMade(token, answer) {
@@ -353,7 +311,7 @@ ColumnLayout {
             if (form.personAsker === "" || read.kind !== "person" || (read.id || "") === "" || !token.startsWith(form.personAsker + "-"))
                 return
             form.personAsker = ""
-            form.personId = read.id
+            form.owner = "sioul:person/" + read.id
         }
     }
 }

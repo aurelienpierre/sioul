@@ -159,7 +159,6 @@ pub(crate) fn line(agenda: &Agenda) -> String {
         return say("agenda-busy-tasks", &[]);
     }
     match agenda.busy_time.from {
-        BusySource::Theirs => say("agenda-busy-theirs", &[]),
         BusySource::Holidays => say("agenda-busy-holidays", &[]),
         _ if agenda.busy_time.pending => say("agenda-busy-pending", &[]),
         _ if agenda.busy_time.differs => say("agenda-busy-differs", &[]),
@@ -244,8 +243,7 @@ pub(crate) struct Synced {
 
 /// The few words of "Busy time" in its cell, beside or in place of its
 /// switch, so that no row's cell is empty or cut (review of edef0091, F10;
-/// the coordinator's notes, 2): why it cannot be turned (another person's,
-/// holidays, a list of tasks, Sioul's copy of your busy times), that its
+/// the coordinator's notes, 2): why it cannot be turned (holidays, a list of tasks, Sioul's copy of your busy times), that its
 /// server has not got your word yet, or that its server counts what Sioul
 /// does not; "" for a switch alone. The sentence is `line`.
 pub(crate) fn short(agenda: &Agenda) -> String {
@@ -256,7 +254,6 @@ pub(crate) fn short(agenda: &Agenda) -> String {
         return say("agenda-busy-short-tasks", &[]);
     }
     match agenda.busy_time.from {
-        BusySource::Theirs => say("agenda-busy-short-theirs", &[]),
         BusySource::Holidays => say("agenda-busy-short-holidays", &[]),
         _ if agenda.busy_time.pending => say("agenda-busy-short-pending", &[]),
         _ if agenda.busy_time.differs => say("agenda-busy-short-differs", &[]),
@@ -309,7 +306,7 @@ mod tests {
     }
 
     /// "Busy time" in its cell is never empty nor cut: a few words where there
-    /// is no switch (Sioul's copy, a list of tasks, another person's,
+    /// is no switch (Sioul's copy, a list of tasks,
     /// holidays) or where its server differs; nothing beside a plain switch.
     #[test]
     fn its_cell_says_why_in_a_few_words() {
@@ -320,7 +317,7 @@ mod tests {
         assert_eq!(short(&Agenda { mirror: true, ..of(agendas::Said::default()) }), say("agenda-busy-short-mirror", &[]));
         assert_eq!(short(&Agenda { events: false, ..of(agendas::Said::default()) }), say("agenda-busy-short-tasks", &[]));
         let partner = of(agendas::Said { whose: Some("partner".into()), ..agendas::Said::default() });
-        assert_eq!((short(&partner), line(&partner)), (say("agenda-busy-short-theirs", &[]), say("agenda-busy-theirs", &[])));
+        assert_eq!((short(&partner), line(&partner)), (String::new(), String::new()), "another person's: a plain switch, off until you say");
         let mut child = of(agendas::Said { whose: Some("child".into()), ..agendas::Said::default() });
         child.busy_time = agendas::busy_time(&child, &plain, agendas::Server { mark: Some(false), owned: Some(true) });
         assert_eq!(short(&child), say("agenda-busy-short-differs", &[]), "its server counts it, Sioul does not");

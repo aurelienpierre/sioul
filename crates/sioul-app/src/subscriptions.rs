@@ -274,17 +274,16 @@ fn offered(config: &sioul_core::config::Config, home: Option<&str>, tr: &sioul_c
 }
 
 /// A new subscription from the window ({url, name, holidays, days_off,
-/// after_class, id, whose, person, area}): written into the settings, its
-/// agenda's role with it, then read at once. Its id and what went wrong, as JSON.
+/// after_class, id, owner, area}): written into the settings, its
+/// agenda's owner with it, then read at once. Its id and what went wrong, as JSON.
 pub(crate) fn subscribe(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> String {
     #[derive(serde::Deserialize)]
     struct Asked {
         #[serde(flatten)]
         new: subscribed::New,
+        /// Whose it is, as its menu says it (`together::choose_owner`); "" or « program »: its default.
         #[serde(default)]
-        whose: String,
-        #[serde(default)]
-        person: String,
+        owner: String,
         #[serde(default)]
         area: String,
     }
@@ -297,13 +296,11 @@ pub(crate) fn subscribe(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Stri
         Err(problem) => return answer("", &problem),
     };
     let place = subscribed::place(&id);
-    for (field, value) in [("whose", asked.whose.as_str()), ("name", asked.person.as_str()), ("area", asked.area.as_str())] {
-        if !value.trim().is_empty() && !(field == "whose" && value == "yours") {
-            let _ = sioul_core::agendas::set_field(&path, &place, field, value);
-        }
+    if !asked.area.trim().is_empty() {
+        let _ = sioul_core::agendas::set_field(&path, &place, "area", &asked.area);
     }
-    // A child's timetable goes to that child: their person found, or made (docs/persons.md).
-    let problem = crate::persons::tie_role(&place);
+    // A child's timetable goes to that child, a contact's busy times to them (docs/persons.md).
+    let problem = if matches!(asked.owner.trim(), "" | "program") { String::new() } else { crate::together::choose_owner(&place, &asked.owner, &crate::work::loaded(shared).contacts).err().unwrap_or_default() };
     if let Some(config) = crate::backend::config_read() {
         subscribed::settle(&config);
     }

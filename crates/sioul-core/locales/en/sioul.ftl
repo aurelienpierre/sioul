@@ -4193,7 +4193,7 @@ site-remove-ask-android = It leaves Sioul: its page, its notifications, and its 
 site-forget-cookies = { $name } left Sioul, and its sign-in on this device is forgotten. This device's web view cannot clear the rest for one site alone: what the site kept in its cache, and under its other addresses, stays until Sioul's storage is cleared in Android's settings (Apps, Sioul, Storage), which also clears Sioul's mail and notes on this device.
 site-forget-none = { $name } left Sioul, but this device's web view could not be asked to forget its sign-in: it stays on this device until Sioul's storage is cleared in Android's settings (Apps, Sioul, Storage), which also clears Sioul's mail and notes on this device.
 set-task-lists = Task lists
-set-task-lists-help = Each list that holds only tasks: yours renamed here and on its server at the next sync, or removed once one sentence has said what goes, a dated copy of it kept first; someone else's no longer shown.
+set-task-lists-help = Each list that takes tasks alone: whose it is, who sees it, what you may do with it, whether its tasks are in your plan. Details… renames or removes it. An agenda that takes tasks too stays in Agenda ⚙.
 set-address-books = Address books
 set-address-books-help = Where your contacts are kept, and with whom each book is shared. Who may reach you is decided by a contact's groups, never by its address book; the groups of a book someone else can write count only once you say so on its line.
 set-contacts-book = New contacts go into
@@ -4998,7 +4998,7 @@ extension-calendar-count = { $count ->
 extension-calendar-folder = folder { $place }
 extension-calendar-kept = { $name } writes its events into { $calendar }, although that agenda is set to “{ $access }” for you. Whose it is decides what reaches you; to change what you may do with it, see Agenda ⚙ ▸ Your agendas, its row, “You may”.
 extension-agenda-whose = { $whose ->
-        [shared] { $calendar } is an agenda shared with you.
+        [shared] { $calendar } is made by a program.
         [child] { $calendar } is a child's agenda.
         [parent] { $calendar } is another parent's agenda.
         [someone] { $calendar } is someone else's agenda.
@@ -5006,16 +5006,13 @@ extension-agenda-whose = { $whose ->
        *[yours] { $calendar } is your own agenda.
     }
 extension-agenda-whose-person = { $calendar } is { $person }'s agenda.
-extension-agenda-theirs = Its events are theirs: they remind you of nothing and never count as your time.
+extension-agenda-theirs = Its events are theirs: they remind you of nothing, and hold your time only if you turn its busy time on.
 # Whether an agenda's events are the person's own busy time, one sentence for one idea (23 November 2026): an
 # extension agenda's switch, beside its calendar (OPAQUE or TRANSPARENT, `[extensions.busy]`), and a subscribed
 # calendar's tick, in the form and on its line (`engagements`); the line under each says what it does.
 agenda-busy-time = Count these as my busy time
 agenda-busy-time-help = Busy during them: do-not-disturb “While busy” holds, the availability you share shows them, and the plan keeps their time.
 agenda-busy-of = { $name } counts as your busy time
-agenda-busy-legend = Busy time: while an agenda that counts has an event, you are busy. Do-not-disturb “While busy” holds, the availability you share shows it, the plan keeps its time, and Sioul's usual reminder comes before it. On your own agendas, where the server keeps this mark (Nextcloud's “transparent”), the switch is that same setting; on a child's, a shared one or a calendar an extension writes into, the switch decides and tells the server.
-agenda-busy-legend-short = Busy time: while an agenda that counts has an event, you are busy.
-agenda-busy-theirs = Another person's agenda never counts as your time.
 agenda-busy-holidays = A calendar of holidays counts through your days off, in Settings ▸ Hours.
 agenda-busy-pending = Its server is told at its next sync; until then Sioul counts it as you said.
 agenda-busy-not-yet = Its server could not be told now: Sioul counts it as you said, and tells it at the next sync.
@@ -5053,7 +5050,6 @@ agenda-busy-tasks = A list of tasks holds no time of its own: a task's time bloc
 agenda-busy-differs = Its server counts it as your busy time when others invite you; Sioul does not, as you have not said it counts. Turning the switch tells its server too.
 agenda-busy-short-mirror = Sioul's copy
 agenda-busy-short-tasks = Tasks only
-agenda-busy-short-theirs = Not yours
 agenda-busy-short-holidays = Days off
 agenda-busy-short-pending = Sent at next sync
 agenda-busy-short-differs = Its server counts it
@@ -5062,8 +5058,7 @@ agenda-whose-short-child = Child
 agenda-whose-short-parent = Other parent
 agenda-whose-short-partner = Partner
 agenda-whose-short-someone = Someone else
-agenda-whose-short-shared = Shared
-agenda-whose-short-person = { $role } · { $name }
+agenda-whose-short-shared = Made by a program
 agenda-area-short-work = Work
 agenda-area-short-admin = Admin
 agenda-area-short-leisure = Leisure
@@ -6175,11 +6170,8 @@ together-times = Times
 together-wider = Widen
 together-contact = A contact…
 together-attached = { $agenda } is now { $name }'s.
-together-detached = { $agenda } is no longer tied to a contact.
 together-no-agenda = This agenda is no longer here.
 together-no-card = No contact answers to that name or address.
-together-yours = This agenda is yours: it goes in nobody's card.
-together-no-address = This agenda is kept on this device alone: it has no address to write in a card.
 together-card-title = Availability
 together-read = Read
 together-book-shared = Written in { $name }'s card; this address book is shared with { $who }.
@@ -6195,7 +6187,7 @@ agendas-group-children = Children
 agendas-group-parent = Another parent
 agendas-group-partners = Partners
 agendas-group-someone = Other people
-agendas-group-shared = Shared with you
+agendas-group-shared = Made by programs
 agendas-kept-hidden = kept hidden
 agenda-keep-hidden = Keep hidden on this device
 agenda-show-again = Show again
@@ -6628,7 +6620,22 @@ agenda-whose-child = A child's
 agenda-whose-parent = Another parent's
 agenda-whose-partner = A partner's
 agenda-whose-someone = Someone else's
-agenda-whose-shared = Shared with you
+agenda-whose-shared = Made by a program
+agenda-owner-server = As its server says
+agenda-owner-me = { $agenda } is yours.
+agenda-owner-program = { $agenda } is made by a program: nobody's time.
+agenda-owner-unsaid = Whose { $agenda } is follows its server again.
+agenda-owner-card-left = Their card cannot be written: Sioul alone keeps it.
+agenda-owner-from-card = Their card says so.
+agenda-owner-copy = This is Sioul's own copy of your busy times.
+agenda-owner-new-person = New person…
+agenda-owner-contact = Their name or address
+agenda-owner-page = { $name }: their page
+agenda-owner-card = { $name }: their contact card
+agenda-col-plan = In your plan
+task-list-col-name = List
+task-list-whose = Whose it is
+task-list-sharing = Who sees it
 agenda-of-person = { $person }'s agenda
 agenda-of-role = { $whose ->
         [child] A child's agenda
@@ -10066,11 +10073,15 @@ set-agenda-calendar = New events go into
 set-agenda-calendar-help = The calendar a new event is put in; the event's editor can choose another, and move an event later.
 set-agenda-calendar-first = The first calendar that takes events
 set-agendas = Your agendas
-set-agendas-help = Each agenda at a glance: whose it is, what for, when it reaches you, what you may do with it, whether it counts as your busy time, who sees it. Sioul guessed from what it saw: change one on its row, or in Details… for the rest.
+set-agendas-help = Each agenda: whose it is, who sees it, what you may do with it, whether it counts as your busy time. Its server says so until you choose otherwise on its row; Details… holds the rest.
 set-availability = Your availability
 set-availability-help = What you give of your time, and to whom.
 set-conflicts = Conflicts
 set-conflicts-help = A conflict is you in two places: your agendas' events, the invitations you accepted, the child events you take. A ticked pair compares all its events, whoever they need; one of yours unticked, none.
+set-children-events = Children's events
+set-children-events-help = Which of your agendas each kind of event goes to when you take it, and the tasks made for what comes after.
+set-removed-copies = Copies of removed agendas
+set-removed-copies-help = Shown while one is kept: put it back into an agenda or a list, or save it as a calendar file.
 event-calendar-in = In { $name }
 event-calendar-here-computer = Only on this computer: a calendar of this device's own, which your sharing does not carry.
 event-calendar-here-phone = Only on this phone: a calendar of this device's own, which your sharing does not carry.

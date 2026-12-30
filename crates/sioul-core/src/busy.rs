@@ -57,10 +57,11 @@ pub fn own_event(event: &Occurrence) -> bool {
     (!event.theirs || event.counted) && (!event.busy || event.counted) && event.task.is_empty()
 }
 
-/// Whether an event holds the person busy for do-not-disturb: their own,
-/// marked busy, and, for an invitation, accepted or accepted as tentative.
+/// Whether an event holds the person busy for do-not-disturb: their own (or
+/// of an agenda they said counts as their busy time), marked busy, and, for
+/// an invitation, accepted or accepted as tentative.
 pub fn holds_you(event: &Occurrence) -> bool {
-    own_event(event) && event_marked(event) && event.needs_you()
+    own_event(event) && event_marked(event) && (event.needs_you() || (event.counted && !event.invited))
 }
 
 /// A running timer as a busy stretch: from its start until it stops holding

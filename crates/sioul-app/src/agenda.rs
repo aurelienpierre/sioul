@@ -1259,7 +1259,8 @@ fn write_filter(change: impl FnOnce(&FilterNow) -> Option<sioul_core::agendas::O
 /// into its row (`servers::sharing`), its last answer here shown meanwhile.
 /// `said`: by account, what its last sync said went wrong (`busytime::DavSaid`).
 /// `hidden`: the persons whose Delete waits for Undo's seconds, left out of its choosers (review 62 R62-10).
-pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::DavSaid>, hidden: &std::collections::BTreeSet<String>) -> String {
+/// `contacts`: the cards as last read, for the card an agenda's address is written in.
+pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::DavSaid>, hidden: &std::collections::BTreeSet<String>, contacts: &[sioul_core::contacts::Contact]) -> String {
     let config = load_config();
     let agendas = sioul_core::agendas::all(&config);
     let matrix = sioul_core::agendas::Matrix::of(&config, &agendas);
@@ -1267,7 +1268,12 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
     let kept = kept_hidden();
     // The calendars and lists holding an item that did not reach its server: their "Synced" leads to its line.
     let refused: std::collections::BTreeSet<String> = sioul_core::refused::Log::load(&sioul_sync::unsent::log_path()).entries.iter().filter(|e| e.place == sioul_core::refused::Place::Calendars).map(|e| format!("{}/{}", e.account, e.collection)).collect();
-    let rows: Vec<serde_json::Value> = agendas
+    let addresses = if contacts.iter().any(|c| !c.busy_urls.is_empty() || !c.calendar_urls.is_empty()) { sioul_core::agendas::addresses(&collections, &config) } else { Default::default() };
+    let persons = sioul_core::persons::Persons::cached();
+    // Yours first, then each person's, then those a program makes.
+    let mut sorted: Vec<&sioul_core::agendas::Agenda> = agendas.iter().collect();
+    sorted.sort_by_key(|a| (if a.mirror { 3 } else { owner_rank(a) }, if a.whose.a_person() { a.person.to_lowercase() } else { String::new() }));
+    let rows: Vec<serde_json::Value> = sorted
         .iter()
         .map(|a| {
             let collection = collections.iter().find(|c| sioul_core::agendas::place(c) == a.id);
@@ -1286,10 +1292,17 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "origin": collection.map(|c| crate::servers::origin(&config, c)).unwrap_or_default(),
                 "events": a.events,
                 "tasks": a.tasks,
+                // A list of tasks alone, as its server declares it: Tasks ⚙ ▸ Task lists shows it, never Agenda ⚙.
+                "list": collection.map_or(a.tasks && !a.events, |c| c.takes("VTODO") && !c.takes("VEVENT")),
                 // Its tasks in your plan, unless you keep them out (review R7).
                 "in_plan": a.in_plan,
                 "whose": a.whose.id(),
                 "person": a.person,
+                // Whose it is as its menu says it (`together::choose_owner`), where that comes from,
+                // and the contact card its address is written in.
+                "owner": owner_word(a),
+                "owner_from": a.owner_from,
+                "card": sioul_core::together::card_naming(addresses.get(&a.id).map(String::as_str), contacts, &persons).map(|c| serde_json::json!({ "uid": c.uid, "name": c.name, "key": c.key })),
                 // Whose it is, and a child's other parent, as persons (docs/persons.md): their ids, "" none.
                 "person_id": a.person_id,
                 "parent_person": a.parent_person,
@@ -1356,6 +1369,29 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
         }
     }
     json(&serde_json::json!({ "agendas": rows, "pairs": pairs, "children": children, "accounts": crate::servers::accounts(&config), "persons": crate::persons::agenda_choices(&crate::persons::store(), hidden) }))
+}
+
+/// The order of an agenda's owner in Agenda ⚙: yours, a person's, a program's.
+fn owner_rank(agenda: &sioul_core::agendas::Agenda) -> u8 {
+    match agenda.whose {
+        sioul_core::agendas::Whose::Yours => 0,
+        w if w.a_person() => 1,
+        _ => 2,
+    }
+}
+
+/// Whose an agenda is as « À qui il est » ticks it: « me », « program », one
+/// of your people's address, « contact » for someone who is none of them, ""
+/// while nothing is said (its server's word shows).
+fn owner_word(agenda: &sioul_core::agendas::Agenda) -> String {
+    use sioul_core::agendas::{OwnerFrom, Whose};
+    match agenda.whose {
+        _ if agenda.owner_from != OwnerFrom::Said => String::new(),
+        Whose::Yours => "me".into(),
+        Whose::Shared => "program".into(),
+        _ if agenda.person_id.is_empty() => "contact".into(),
+        _ => sioul_core::persons::uri(&agenda.person_id),
+    }
 }
 
 /// One field of an agenda's settings written (`agendas::set_field`); "" takes

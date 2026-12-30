@@ -155,10 +155,9 @@ struct NewAgenda {
     events: bool,
     #[serde(default)]
     tasks: bool,
+    /// Whose it is, as its menu says it (`together::choose_owner`); "" or « me »: yours.
     #[serde(default)]
-    whose: String,
-    #[serde(default)]
-    person: String,
+    owner: String,
     #[serde(default)]
     area: String,
     #[serde(default)]
@@ -169,8 +168,8 @@ fn yes() -> bool {
     true
 }
 
-/// A new agenda (`text`, JSON: account, name, colour, events, tasks, whose,
-/// person, area, reaches), made here with its role, and on its server by the
+/// A new agenda (`text`, JSON: account, name, colour, events, tasks, owner,
+/// area, reaches), made here with its owner, and on its server by the
 /// next sync (MKCALENDAR, RFC 4791 §5.3.1; Google's `calendars.insert`, its
 /// events only). Returns its place, or what went wrong.
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Result<String, String> {
@@ -195,14 +194,14 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Result<St
     let made = vdir::create(Kind::Calendars, &asked.account, name, colour.as_deref(), &components)?;
     let place = agendas::place(&made);
     let path = crate::backend::config_path();
-    for (field, value) in [("whose", asked.whose.as_str()), ("name", asked.person.as_str()), ("area", asked.area.as_str()), ("reaches", asked.reaches.as_str())] {
-        if !value.trim().is_empty() && !(field == "whose" && value == "yours") {
+    for (field, value) in [("area", asked.area.as_str()), ("reaches", asked.reaches.as_str())] {
+        if !value.trim().is_empty() {
             agendas::set_field(&path, &place, field, value)?;
         }
     }
-    // A child's, a partner's, another parent's: their person found, or made (docs/persons.md).
-    let problem = crate::persons::tie_role(&place);
-    if !problem.is_empty() {
+    if !matches!(asked.owner.trim(), "" | "me")
+        && let Err(problem) = crate::together::choose_owner(&place, &asked.owner, &crate::work::loaded(shared).contacts)
+    {
         tell(qt, shared, problem);
     }
     crate::pim::nudge(shared, &asked.account);
@@ -714,6 +713,18 @@ fn ask(id: &str, change: &Change) -> Result<(Agenda, Sharing), String> {
     Ok((agenda, sharing))
 }
 
+/// Those an agenda is shared with, named as you know them: by the one
+/// contact card that has an address their server keeps for them; the server's
+/// own name where none has, or several do. Nothing is written anywhere.
+fn name_by_cards(sharing: &mut Sharing, contacts: &[sioul_core::contacts::Contact]) {
+    for person in &mut sharing.people {
+        let mut cards = contacts.iter().filter(|c| !c.name.trim().is_empty() && c.emails.iter().any(|e| person.addresses.iter().any(|a| e.value.trim().eq_ignore_ascii_case(a))));
+        if let (Some(card), None) = (cards.next(), cards.next()) {
+            person.name = card.name.trim().to_string();
+        }
+    }
+}
+
 /// Who sees an agenda and how, in one line: "Only you.", "Sam can read
 /// it.", "Sam, the other parent, can change it.", "Anyone with the link can
 /// read it."; "This server does not share from Sioul."
@@ -752,7 +763,7 @@ pub(crate) fn sharing_line(agenda: &Agenda, sharing: &Sharing) -> String {
 fn demo_sharing(id: &str) -> Option<(Agenda, Sharing)> {
     let (collection, agenda, config) = find(id)?;
     let people = if agenda.whose == Whose::Child && !agenda.parent.is_empty() {
-        vec![calendars::Sharee { id: format!("principal:principals/users/{}", agenda.parent.to_lowercase()), name: agenda.parent.clone(), access: Access::Write, group: false, role: String::new() }]
+        vec![calendars::Sharee { id: format!("principal:principals/users/{}", agenda.parent.to_lowercase()), name: agenda.parent.clone(), access: Access::Write, group: false, role: String::new(), addresses: Vec::new() }]
     } else {
         Vec::new()
     };
@@ -790,7 +801,8 @@ pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: Cha
             _ => None,
         };
         let answer = match ask(&id, &change) {
-            Ok((agenda, now)) => {
+            Ok((agenda, mut now)) => {
+                name_by_cards(&mut now, &crate::work::loaded_known(&shared).unwrap_or_default().contacts);
                 let said = match &change {
                     Change::Link(true) => tr().text(if now.sharer == Sharer::Google { "agenda-link-google-sees" } else { "agenda-link-nextcloud-sees" }, None),
                     _ => String::new(),
@@ -1419,7 +1431,7 @@ mod tests {
         let collection = Collection { kind: Kind::Calendars, account: "cloud".into(), id: "tom".into(), dir: std::path::PathBuf::from("/nowhere"), name: "Tom".into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
         let said = agendas::Said { whose: Some("child".into()), name: Some("Tom".into()), parent: Some("Sam".into()), parent_address: Some("sam@example.org".into()), ..Default::default() };
         let tom = agendas::Agenda::of(&collection, &said, &Config::default(), false, &|| true);
-        let person = |name: &str, access| calendars::Sharee { id: format!("principal:principals/users/{name}"), name: name.into(), access, group: false, role: String::new() };
+        let person = |name: &str, access| calendars::Sharee { id: format!("principal:principals/users/{name}"), name: name.into(), access, group: false, role: String::new(), addresses: Vec::new() };
         let none = Sharing { sharer: Sharer::Nextcloud, people: Vec::new(), link: None, links: true };
         assert_eq!(sharing_line(&tom, &none), tr().text("agenda-sharing-only-you", None));
         let some = Sharing { people: vec![person("Sam", Access::Write), person("lea", Access::Read)], link: Some("https://cloud.example.org/p/x".into()), ..none.clone() };
@@ -1429,5 +1441,16 @@ mod tests {
             assert!(line.contains(&part), "{part}: {line}");
         }
         assert_eq!(sharing_line(&tom, &Sharing { sharer: Sharer::None, ..none }), tr().text("agenda-sharing-none", None));
+    }
+
+    /// Those who see an agenda are named by the one card that has an address
+    /// their server keeps for them; two cards with it, or none: the server's name.
+    #[test]
+    fn those_who_see_an_agenda_are_named_by_their_card() {
+        let card = |name: &str, address: &str| sioul_core::contacts::Contact { name: name.into(), emails: vec![sioul_core::contacts::Labeled { value: address.into(), ..Default::default() }], ..Default::default() };
+        let person = |name: &str, address: &str| calendars::Sharee { id: format!("principal:principals/users/{name}"), name: name.into(), access: Access::Read, group: false, role: String::new(), addresses: vec![address.into()] };
+        let mut sharing = Sharing { sharer: Sharer::Nextcloud, people: vec![person("sr42", "sam@example.org"), person("lea", "lea@example.org"), person("kim", "kim@example.org")], link: None, links: true };
+        name_by_cards(&mut sharing, &[card("Sam R.", "Sam@Example.org"), card("Léa", "lea@example.org"), card("Léa B.", "lea@example.org")]);
+        assert_eq!(sharing.people.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Sam R.", "lea", "kim"]);
     }
 }

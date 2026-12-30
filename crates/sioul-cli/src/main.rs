@@ -55,6 +55,7 @@ macro_rules! eprintln {
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 mod accounts;
+mod agendas;
 mod bookmarks;
 mod dav;
 mod devices;
@@ -248,6 +249,12 @@ enum Command {
     Agenda {
         #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(i64).range(1..=366))]
         days: i64,
+    },
+    /// Your agendas and task lists: whose each one is, who sees it, what you may do with it, whether it counts as busy time. Reads only.
+    Agendas {
+        /// Each one's fields in JSON, as AI agents read them.
+        #[arg(long)]
+        json: bool,
     },
     /// Adds an event to the first calendar, and sends it. Times: "2026-10-05T09:00", or a date with --all-day.
     Event {
@@ -543,6 +550,7 @@ fn main() -> ExitCode {
         Command::Contacts { query } => dav::list_contacts(&session, query.as_deref().unwrap_or("")),
         Command::Contact { name, email, phone } => dav::new_contact(&session, &name, &email, &phone),
         Command::Agenda { days } => dav::list_agenda(&session, days),
+        Command::Agendas { json } => agendas::run(&session, json),
         Command::Event { title, start, end, all_day, location, repeat } => {
             let edit = sioul_core::agenda::EventEdit {
                 end: end.unwrap_or_else(|| start.clone()),

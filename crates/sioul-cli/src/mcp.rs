@@ -79,6 +79,7 @@ mod items;
 // folders, every field read and written (step 4 of the plan of 12 December 2026).
 mod kept;
 mod calendars;
+pub(crate) use calendars::every_record as agenda_records;
 mod projects;
 mod routines;
 mod timenoted;

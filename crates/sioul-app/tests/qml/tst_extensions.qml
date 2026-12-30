@@ -75,7 +75,7 @@ Item {
         // What Agenda ⚙ knows to make a calendar (`agenda::setup`), and its making (`servers::make`).
         signal personsChanged
         function agendasSetup() {
-            return JSON.stringify({ accounts: [{ id: "cloud", name: "you@cloud.example.org", google: false }, { id: "local", name: "this computer", google: false }], persons: { partner: [{ id: "p-sam", name: "Sam" }], child: [], parent: [] } })
+            return JSON.stringify({ accounts: [{ id: "cloud", name: "you@cloud.example.org", google: false }, { id: "local", name: "this computer", google: false }], persons: { partner: [{ id: "p-sam", name: "Sam" }], child: [], parent: [], someone: [{ id: "p-sam", name: "Sam" }] } })
         }
         // An agenda made by the forms' thread (`agendaAct("new")`), told a moment later by
         // `thingWritten` with its token, as `agenda_act` answers.
@@ -85,7 +85,7 @@ Item {
         property var actTokens: []
         function agendaAct(token, act, json) {
             const asked = JSON.parse(json)
-            mock.asked = mock.asked.concat(["new " + asked.account + " " + asked.name + " " + asked.whose + " " + asked.events + " " + asked.tasks])
+            mock.asked = mock.asked.concat(["new " + asked.account + " " + asked.name + " " + asked.owner + " " + asked.events + " " + asked.tasks])
             mock.actTokens = mock.actTokens.concat([token])
             if (mock.holdActs)
                 return
@@ -375,24 +375,20 @@ Item {
             kids.activated(0)
             compare(mock.asked, [], "the one already chosen, and Choose…, ask nothing")
             // A new calendar: Agenda ⚙'s form, its account proposed, its name typed (never one
-            // Sioul gives, 3 December 2026), whose it is asked there; once made, written as the
-            // agenda's line writes it, then chosen.
+            // Sioul gives, 3 December 2026), whose it is asked there; once made, chosen.
             none.activated(1)
             const form = find(tab, "extensionNewCalendar:p-1")
             verify(form !== null && form.visible, "the form that makes a calendar")
             compare(find(form, "agendaNewName").text, "", "no name proposed")
             find(form, "agendaNewName").text = "Timetable: <b>Alex</b>"
             const whose = find(form, "agendaWhose")
-            whose.activated(3)
-            compare(form.whose, "partner")
+            whose.activated(1)
+            compare(form.owner, "sioul:person/p-sam")
             verify(find(form, "agendaWhoseTheirs").visible, "what another person's agenda does, said where it is chosen")
-            find(form, "agendaPerson").activated(1)
-            compare(form.personId, "p-sam")
             form.make()
-            tryVerify(() => mock.asked.length === 3, 2000, "answered by the forms' thread")
-            compare(mock.asked, ["new cloud Timetable: <b>Alex</b> partner true false", "person cloud/new person p-sam", "calendar timetable p-1 place:cloud/new"])
-            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
-            tryVerify(() => find(tab, "extensionNewCalendar:p-1") === null, 2000, "closed once made and its person written")
+            tryVerify(() => mock.asked.length === 2, 2000, "answered by the forms' thread")
+            compare(mock.asked, ["new cloud Timetable: <b>Alex</b> sioul:person/p-sam true false", "calendar timetable p-1 place:cloud/new"])
+            tryVerify(() => find(tab, "extensionNewCalendar:p-1") === null, 2000, "closed once made")
             mock.asked = []
             // Whether its lessons count as busy time is its calendar's own switch, in Your agendas
             // (26 November 2026): none here, for any agenda.
@@ -412,10 +408,10 @@ Item {
                   kept: "A timetable writes its events into Planity, although that agenda is set to “See only when it is busy” for you." }
             ] })], { calendars: [
                 { choice: "new:cloud", label: "A new calendar on cloud.example.org", whose: "", closed: false, why: "" },
-                { choice: "place:cloud/planity", label: "Planity · cloud.example.org", whose: "Partner · Kim", closed: false, why: "" },
+                { choice: "place:cloud/planity", label: "Planity · cloud.example.org", whose: "Kim", closed: false, why: "" },
                 { choice: "place:cloud/home", label: "Home · cloud.example.org", whose: "Yours", closed: false, why: "" },
                 { choice: "new:local", label: "A new calendar on this device", whose: "", closed: false, why: "" },
-                { choice: "place:cloud/club", label: "Club <b>news</b>", whose: "Shared", closed: true, why: "Its server lets you only read it." }
+                { choice: "place:cloud/club", label: "Club <b>news</b>", whose: "Made by a program", closed: true, why: "Its server lets you only read it." }
             ] })
             mock.extensionSignInForm = ""
             mock.asked = []
@@ -432,7 +428,7 @@ Item {
             tryCompare(box.popup, "opened", true)
             const line = index => find(box.popup.contentItem, "extensionCalendarLine:salon:" + index)
             tryVerify(() => line(5) !== null)
-            compare(find(line(2), "extensionCalendarWhose:2").text, "Partner · Kim")
+            compare(find(line(2), "extensionCalendarWhose:2").text, "Kim")
             compare(find(line(3), "extensionCalendarWhose:3").text, "Yours")
             verify(line(2).enabled && line(3).enabled, "the person's calendars may be chosen")
             verify(!line(5).enabled, "one its server keeps read only cannot be")

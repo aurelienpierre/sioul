@@ -250,6 +250,12 @@ impl Client {
         crate::hostclock::may_ask(&host, self.login.as_deref().filter(|_| !self.person))?;
         let authorization = self.authorization.lock().map(|a| a.clone()).unwrap_or_default();
         let mut request = ureq::http::Request::builder().method(method).uri(url).header("Authorization", &authorization).header("User-Agent", "Sioul");
+        // The calendars you subscribed to in your Nextcloud's web page, listed and read as your
+        // others, read only (its `WebcalCaching\Plugin`: asked for by this header, else each is
+        // an address alone); a server that knows it not passes over it.
+        if self.google.is_none() {
+            request = request.header("X-NC-CalDAV-Webcal-Caching", "On");
+        }
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
@@ -706,13 +712,21 @@ pub struct Listed {
     pub transp_known: bool,
     /// Whose it is, as the server says (`owned_by_you`); none when it does not.
     pub owned: Option<bool>,
-    /// For address books: those it is shared with to write (Nextcloud's
-    /// `oc:invite`); none when it says nothing.
+    /// Those it is shared with to write (Nextcloud's `oc:invite`); none when
+    /// it says nothing.
     pub writers: Vec<String>,
     /// Whether the server said with whom it is shared (an `oc:invite` answered).
     pub writers_known: bool,
     /// Everyone it is shared with, readers included (`oc:invite`; shared ties A3).
     pub shared_with: Vec<String>,
+    /// For calendars: anyone with its link reads it (`cs:publish-url`).
+    pub published: bool,
+    /// Its owner's name as the server shows it (Nextcloud's
+    /// `nc:owner-displayname`); "" when it gives none.
+    pub owner_name: String,
+    /// For calendars: the server gives you its busy times alone
+    /// (`CALDAV:read-free-busy` without `DAV:read`, RFC 4791 §6.1.1).
+    pub busy_only: bool,
 }
 
 /// Whether the server says a collection is yours: its owner (Nextcloud's
@@ -731,6 +745,16 @@ fn owned_by_you(response: &Response, me: Option<&str>) -> Option<bool> {
         _ if response.is(CALSERVER, "shared-owner") => Some(true),
         _ => None,
     }
+}
+
+/// Whether a collection's privileges give its busy times and nothing else:
+/// `CALDAV:read-free-busy`, which a server may grant without `DAV:read`
+/// (RFC 4791 §6.1.1), and neither `read` nor what holds it.
+fn busy_times_alone(privileges: Option<&Prop>) -> bool {
+    privileges.is_some_and(|p| {
+        let has = |ns: &str, names: &[&str]| p.children.iter().any(|(n, k)| n == ns && names.contains(&k.as_str()));
+        has(CALDAV, &["read-free-busy"]) && !has(DAV, &["read", "all", "write", "write-content", "bind"])
+    })
 }
 
 /// Two principals the same, whether written as an address, a path, or
@@ -767,10 +791,12 @@ fn percent_decoded(text: &str) -> String {
 /// The collections in a home.
 pub fn collections(client: &Client, kind: Kind, home: &str) -> Result<Vec<Listed>, SyncError> {
     let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><d:current-user-privilege-set/><ic:calendar-color/><c:supported-calendar-component-set/><c:schedule-calendar-transp/><d:owner/><d:current-user-principal/><oc:owner-principal/>";
+    // Its owner's name, for one shared with you (Nextcloud's `CalDavBackend::addOwnerPrincipalToCalendar`).
+    let props = format!(r#"{props}<nc:owner-displayname xmlns:nc="{NEXTCLOUD}"/>"#);
     // An address book's writers (`oc:invite`): whether its groups count for who may reach you.
     // A calendar's or a task list's too (shared ties A3): with whom it is shared, readers included,
     // decides in which end a tie is written. A server that knows no `oc:invite` answers it 404, read as nothing.
-    let props = format!("{props}<oc:invite/>");
+    let props = format!("{props}<oc:invite/><cs:publish-url/>");
     let responses = client.propfind(home, "1", &props)?;
     let (ns, wanted) = match kind {
         Kind::Calendars => (CALDAV, "calendar"),
@@ -798,6 +824,8 @@ pub fn collections(client: &Client, kind: Kind, home: &str) -> Result<Vec<Listed
             name: response.text(DAV, "displayname").unwrap_or_else(|| id.clone()),
             color: response.text(APPLE, "calendar-color").map(|c| c.chars().take(7).collect()),
             read_only: !writable,
+            owner_name: response.text(NEXTCLOUD, "owner-displayname").unwrap_or_default(),
+            busy_only: kind == Kind::Calendars && busy_times_alone(privileges),
             ctag: response.text(CALSERVER, "getctag"),
             sync_token: response.text(DAV, "sync-token"),
             components: response.prop(CALDAV, "supported-calendar-component-set").map(|p| p.comps.clone()).unwrap_or_default(),
@@ -807,6 +835,7 @@ pub fn collections(client: &Client, kind: Kind, home: &str) -> Result<Vec<Listed
             writers: response.prop(OWNCLOUD, "invite").map(|p| p.writers.clone()).unwrap_or_default(),
             writers_known: response.prop(OWNCLOUD, "invite").is_some(),
             shared_with: response.prop(OWNCLOUD, "invite").map(|p| p.sharees.clone()).unwrap_or_default(),
+            published: response.prop(CALSERVER, "publish-url").is_some_and(|p| !p.hrefs.is_empty() || !p.text.trim().is_empty()),
             url,
             id,
         });
@@ -1056,8 +1085,9 @@ fn sync_with(client: &Client, account: &Account) -> Result<Report, SyncError> {
         report.listed += listed.len();
         let synced_before = report.collections;
         // In turns, a slice of time each, until each is whole or failed; one removed or left
-        // here, and not gone there yet, is not pulled.
-        let mut pending: Vec<&Listed> = listed.iter().filter(|l| !State::load(&vdir::state_path(&account.id, l.kind, &l.id)).removed).collect();
+        // here, and not gone there yet, is not pulled; nor one that gives its busy times alone,
+        // whose events its server refuses to list (RFC 4791 §6.1.1).
+        let mut pending: Vec<&Listed> = listed.iter().filter(|l| !l.busy_only && !State::load(&vdir::state_path(&account.id, l.kind, &l.id)).removed).collect();
         let mut first = true;
         // The books whose sync went through: only their favourites are looked at (H4).
         let mut whole: Vec<String> = Vec::new();
@@ -1315,6 +1345,9 @@ fn listed_here(account: &str, id: &str) -> Option<Listed> {
         writers: state.writers.clone(),
         writers_known: state.writers_known,
         shared_with: state.shared_with.clone(),
+        published: state.published,
+        owner_name: state.owner_name.clone(),
+        busy_only: state.busy_only,
     })
 }
 
@@ -1419,8 +1452,9 @@ fn make_listed(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
             if collection.owned.is_some() {
                 state.owned = collection.owned;
             }
-            // Who else writes an address book, as listed now: its groups count once you say so for them.
-            if collection.kind == Kind::Contacts {
+            // Who else writes it, as listed now: an address book's groups count once you say so for
+            // them; a calendar's say who can change it (`agenda_settings`' seen_by).
+            if collection.kind == Kind::Contacts || collection.writers_known {
                 state.writers = collection.writers.clone();
                 state.writers_known = collection.writers_known;
             }
@@ -1429,7 +1463,11 @@ fn make_listed(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
             // `oc:invite`, what it said before kept when it says nothing now.
             if collection.writers_known {
                 state.shared_with = collection.shared_with.clone();
+                state.published = collection.published;
             }
+            state.owner_name = collection.owner_name.clone();
+            // Google's say it in its calendar list alone (`google_owners`): kept here.
+            state.busy_only = collection.busy_only || (state.busy_only && crate::calendars::google_id(&collection.url).is_some());
             state.save(&path).map_err(SyncError::Disk)
         });
         if let Err(e) = made {
@@ -1814,7 +1852,8 @@ fn keep_ids(account: &str, kind: Kind, listed: &mut [Listed]) {
 
 /// Whether a Google account has calendars made, renamed, recoloured, removed or left here.
 /// Each Google calendar's owner, from the calendar list: yours where its
-/// `accessRole` is "owner" (Calendar API v3, calendarList).
+/// `accessRole` is "owner" (Calendar API v3, calendarList); one you see the
+/// busy times of alone, "freeBusyReader".
 pub(crate) fn google_owners(api: &crate::calendars::GoogleApi, account: &str, listed: &[Listed]) -> Result<(), SyncError> {
     let roles = api.roles()?;
     for collection in listed {
@@ -1822,6 +1861,7 @@ pub(crate) fn google_owners(api: &crate::calendars::GoogleApi, account: &str, li
         let mut state = State::load(&path);
         if let Some(role) = crate::calendars::google_id(&collection.url).and_then(|id| roles.get(&id)) {
             state.owned = Some(role == "owner");
+            state.busy_only = role == "freeBusyReader";
             state.save(&path).map_err(SyncError::Disk)?;
         }
     }
@@ -4415,7 +4455,7 @@ mod tests {
         let state = State::load(&club.state_path());
         assert!(!state.renamed && !state.recoloured);
         // A listing names it otherwise: it keeps its folder's id by its address.
-        let mut listed = vec![Listed { kind: Kind::Calendars, url: format!("{base}/cal/swimming"), id: "another-name".into(), name: "Swimming club".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new() }];
+        let mut listed = vec![Listed { kind: Kind::Calendars, url: format!("{base}/cal/swimming"), id: "another-name".into(), name: "Swimming club".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new(), published: false, owner_name: String::new(), busy_only: false }];
         keep_ids("p5-sync", Kind::Calendars, &mut listed);
         assert_eq!(listed[0].id, club.id);
         // Whose it is, from the listing: its owner against your principal; else unknown.
@@ -4430,6 +4470,64 @@ mod tests {
         let owned: Vec<Option<bool>> = responses.iter().skip(1).map(|r| owned_by_you(r, Some(me))).collect();
         assert_eq!(owned, [Some(true), Some(false), Some(false), None], "yours, Sam's, Janet's (not yours by a name's end), unknown");
         for c in [club, theirs, tom, unknown] {
+            let _ = std::fs::remove_dir_all(&c.dir);
+            let _ = std::fs::remove_file(c.state_path());
+        }
+    }
+
+    /// What a listing says of a calendar someone shares with you (28 December
+    /// 2026): its owner's name as Nextcloud shows it, kept with the calendar;
+    /// one that gives its busy times alone is said so and its events are not
+    /// asked; a calendar subscribed to in Nextcloud's web page, asked for by
+    /// its header, comes read only.
+    #[test]
+    fn a_listing_says_an_owner_s_name_and_busy_times_alone() {
+        struct Nextcloud(std::sync::Mutex<Vec<String>>);
+        impl super::stand_in::Server for Nextcloud {
+            fn misbehaves(&self, _: &super::stand_in::Request) -> Option<Fault> {
+                None
+            }
+            fn answer(&self, request: &super::stand_in::Request) -> super::stand_in::Reply {
+                self.0.lock().unwrap().push(request.body.clone());
+                let one = |id: &str, owner: &str, name: &str, privileges: &str| {
+                    format!("<d:response><d:href>/cal/{id}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>{id}</d:displayname><d:current-user-principal><d:href>/principals/users/you/</d:href></d:current-user-principal><d:owner><d:href>/principals/users/{owner}/</d:href></d:owner><nc:owner-displayname>{name}</nc:owner-displayname><d:current-user-privilege-set>{privileges}</d:current-user-privilege-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+                };
+                let read = "<d:privilege><d:read/></d:privilege><d:privilege><c:read-free-busy/></d:privilege>";
+                let all = [
+                    one("home", "you", "You", &format!("{read}<d:privilege><d:write/></d:privilege>")).replace("<d:owner>", "<oc:invite><oc:user><d:href>principal:principals/users/kim</d:href><oc:access><oc:read-write/></oc:access></oc:user><oc:user><d:href>principal:principals/users/sam</d:href><oc:access><oc:read/></oc:access></oc:user></oc:invite><cs:publish-url><d:href>https://cloud.example.org/p/Ab1</d:href></cs:publish-url><d:owner>"),
+                    one("club_shared_by_sr42", "sr42", "Sam R.", read),
+                    one("busy", "kim", "Kim", "<d:privilege><c:read-free-busy/></d:privilege>"),
+                    one("feed", "you", "You", &format!("{read}<d:privilege><d:write-properties/></d:privilege>")),
+                ];
+                super::stand_in::Reply::new(207, format!(r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:oc="http://owncloud.org/ns" xmlns:cs="http://calendarserver.org/ns/" xmlns:nc="http://nextcloud.com/ns">{}</d:multistatus>"#, all.concat()))
+            }
+        }
+        super::stand_in::home();
+        let server = Arc::new(Nextcloud(std::sync::Mutex::new(Vec::new())));
+        let base = super::stand_in::serve(server.clone());
+        let listed = collections(&Client::new("you", "secret"), Kind::Calendars, &format!("{base}/cal/")).unwrap();
+        assert!(server.0.lock().unwrap()[0].contains("owner-displayname"), "asked for");
+        assert_eq!(listed.iter().map(|l| (l.id.as_str(), l.owner_name.as_str(), l.owned, l.read_only, l.busy_only)).collect::<Vec<_>>(), [
+            ("home", "You", Some(true), false, false),
+            ("club_shared_by_sr42", "Sam R.", Some(false), true, false),
+            ("busy", "Kim", Some(false), true, true),
+            ("feed", "You", Some(true), true, false),
+        ]);
+        make_listed("axes-sync", &listed).unwrap();
+        let here = |id: &str| vdir::collections(Kind::Calendars).into_iter().find(|c| c.account == "axes-sync" && c.id == id).unwrap();
+        assert_eq!((here("home").shared_by(), here("club_shared_by_sr42").shared_by(), here("busy").shared_by()), (None, Some("Sam R.".into()), Some("Kim".into())), "as the server shows them, not by the folder's user name");
+        assert!(here("busy").busy_only() && !here("home").busy_only());
+        // Who sees it, who of them can change it, and its link: kept for the agents and `sioul agendas`.
+        let state = State::load(&here("home").state_path());
+        assert_eq!((state.writers.len(), state.shared_with.len(), state.writers_known, state.published), (1, 2, true, true), "{state:?}");
+        assert!(state.shared_with.contains(&state.writers[0]));
+        let config = sioul_core::config::Config::default();
+        let agenda = |id: &str| sioul_core::agendas::agenda_of(&here(id), &config);
+        use sioul_core::agendas::{Access, Whose};
+        assert_eq!(agenda("busy").access, Access::Availability);
+        assert_eq!((agenda("home").whose, agenda("club_shared_by_sr42").whose, agenda("feed").whose), (Whose::Yours, Whose::Someone, Whose::Shared));
+        for l in &listed {
+            let c = here(&l.id);
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
         }
@@ -4474,7 +4572,7 @@ mod tests {
         assert!(names.iter().any(|n| home.join(n.as_str()).exists()) && names.iter().any(|n| !home.join(n.as_str()).exists()), "some moved, some not");
         let recorder = Arc::new(Recorder(std::sync::Mutex::new(Vec::new())));
         let url = super::stand_in::serve(recorder.clone());
-        let listed = Listed { kind: Kind::Calendars, url: format!("{url}/cal/home/"), id: "home".into(), name: "Home".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new() };
+        let listed = Listed { kind: Kind::Calendars, url: format!("{url}/cal/home/"), id: "home".into(), name: "Home".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new(), published: false, owner_name: String::new(), busy_only: false };
         let push = || {
             let (mut report, mut refetch) = (Report::default(), BTreeSet::new());
             for name in &names {
@@ -4992,6 +5090,9 @@ mod tests {
             writers: Vec::new(),
             writers_known: known,
             shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
+            published: false,
+            owner_name: String::new(),
+            busy_only: false,
         };
         sioul_core::config::stand_ins_only();
         make_listed(account, &[listed("family", "VEVENT", true, &["sam@example.org"]), listed("errands", "VTODO", true, &["sam@example.org", "kim@example.org"]), listed("mine", "VTODO", true, &[])]).unwrap();
@@ -5029,6 +5130,9 @@ mod tests {
             writers: Vec::new(),
             writers_known: true,
             shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
+            published: false,
+            owner_name: String::new(),
+            busy_only: false,
         };
         sioul_core::config::stand_ins_only();
         make_listed(account, &[listed(&[])]).unwrap();
@@ -7403,7 +7507,7 @@ mod stars_tests {
             state.items.push(ItemState { href: format!("{BOOK}{file}"), file: file.to_string(), etag: "\"1\"".into(), hash: String::new(), size: 0, mtime: 0, ..ItemState::default() });
         }
         state.save(&vdir::state_path(account, Kind::Contacts, id)).unwrap();
-        Listed { kind: Kind::Contacts, url: format!("{base}{BOOK}"), id: id.into(), name: "Contacts".into(), color: None, read_only: false, ctag: None, sync_token: None, components: Vec::new(), transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: true, shared_with: Vec::new() }
+        Listed { kind: Kind::Contacts, url: format!("{base}{BOOK}"), id: id.into(), name: "Contacts".into(), color: None, read_only: false, ctag: None, sync_token: None, components: Vec::new(), transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: true, shared_with: Vec::new(), published: false, owner_name: String::new(), busy_only: false }
     }
 
     /// A favourite added; someone on the list marked; unmarked there, off

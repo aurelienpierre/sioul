@@ -237,9 +237,9 @@ Item {
             verify(root.one(form, "subscribeAfterClass").visible && root.one(form, "subscribeAfterClass").checked, "the Ministry's begin after class")
             verify(!root.one(form, "subscribeBusy").visible, "holidays are never your busy time")
             verify(!root.one(form, "subscribeDaysOff").checked, "school holidays are no days off unless said")
-            // Whose it is: the control of each agenda's line (WhoseFields.qml), Léa chosen.
+            // Whose it is: a program's until said (WhoseFields.qml), Léa chosen.
+            compare(form.owner, "program")
             root.one(form, "agendaWhose").activated(1)
-            root.one(form, "agendaPerson").activated(1)
             waitForRendering(setup)
             const make = root.one(form, "subscribeMake")
             mouseClick(make)
@@ -251,9 +251,7 @@ Item {
             compare(sent.after_class, true)
             compare(sent.days_off, false)
             compare(sent.engagements, null, "holidays: never said busy")
-            compare(sent.whose, "child", "a child's timetable goes to that child")
-            compare(sent.person, "", "a person chosen goes by key, as the line writes it")
-            compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-lea"]))
+compare(sent.owner, "sioul:person/p-lea", "a child's timetable goes to that child")
             verify(!form.visible, "done: the form folds away")
             compare(root.fits(setup).length, 0, "nothing wider than the panel")
         }
@@ -436,19 +434,19 @@ Item {
             mouseClick(root.one(form, "subscribeMake"))
             tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             compare(mock.calls[mock.calls.length - 1][1].engagements, false)
-            // A co-worker's agenda (someone else's, a name typed): never your busy time, no tick offered.
+            // A co-worker's agenda, a contact named: not your busy time unless ticked.
             mouseClick(root.one(setup, "agendaSubscribe"))
             root.one(form, "subscribeAddress").text = "https://calendar.example.org/kim.ics"
             root.one(form, "agendaWhose").activated(4)
-            verify(!busy.visible, "someone else's: never your time")
-            const typed = root.one(form, "agendaSharedName")
-            verify(typed.visible, "no person chosen: a name typed")
-            typed.text = "Kim"
-            typed.editingFinished()
+            compare(form.owner, "contact")
+            verify(busy.visible && !busy.checked, "off, and yours to tick")
+            verify(!root.one(form, "subscribeMake").enabled, "a contact not named yet")
+            root.one(form, "agendaOwnerContact").text = "Kim"
+            waitForRendering(setup)
             mouseClick(root.one(form, "subscribeMake"))
             tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const theirs = mock.calls[mock.calls.length - 1][1]
-            compare(JSON.stringify([theirs.whose, theirs.person, theirs.engagements]), JSON.stringify(["someone", "Kim", false]))
+            compare(JSON.stringify([theirs.owner, theirs.engagements]), JSON.stringify(["Kim", false]))
             compare(root.fits(setup).length, 0, "nothing wider than the panel")
         }
 
@@ -462,28 +460,25 @@ Item {
             const form = root.one(setup, "subscribeForm")
             verify(form.visible)
             root.one(form, "subscribeAddress").text = "https://school.example.org/noe.ics"
-            root.one(form, "agendaWhose").activated(1)
-            const chooser = root.one(form, "agendaPerson")
+            const whose = root.one(form, "agendaWhose")
             compare(form.personCard(), null, "made at its first use")
-            chooser.activated(chooser.entries.length - 1)
+            whose.activated(whose.model.indexOf("agenda-owner-new-person"))
             const popup = form.personCard()
             verify(popup !== null)
             tryCompare(popup, "opened", true)
             verify(popup.modal)
             compare(popup.card.kind, "person")
             verify(popup.card.making)
-            compare(popup.fill.relation, "child")
             const asker = popup.fill.asker
             mock.thingMade("agenda-person-0-new-person-1-2", JSON.stringify({ kind: "person", id: "p-other", problem: "" }))
-            compare(form.personId, "", "another's person: nothing")
+            compare(form.owner, "program", "another's person: nothing")
             verify(popup.visible)
             mock.thingMade(asker + "-new-person-1-2", JSON.stringify({ kind: "person", id: "p-noe", problem: "" }))
-            compare(form.personId, "p-noe")
+            compare(form.owner, "sioul:person/p-noe")
             tryCompare(popup, "visible", false)
             mouseClick(root.one(form, "subscribeMake"))
             tryCompare(form, "making", "", 2000, "answered by the forms' thread")
-            compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-noe"]))
-            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
+            compare(mock.calls.find(c => c[0] === "subscribe")[1].owner, "sioul:person/p-noe")
         }
 
         // A subscription is made by the forms' thread (`agendaAct("subscribe")`), never the window's:
@@ -519,41 +514,24 @@ Item {
             compare(root.one(form, "subscribeProblem").text, "", "never in the form opened again")
         }
 
-        // Review 81 R81-1, R81-N2: the person chosen when the subscription was asked is written on
-        // it, never one chosen after, and still when the form was opened again before the answer.
-        function test_a_subscription_keeps_the_person_chosen_when_asked() {
+        // The owner chosen when the subscription was asked goes with it, and the form opened again
+        // before the answer starts afresh (review 81 R81-1).
+        function test_a_subscription_keeps_the_owner_chosen_when_asked() {
             root.width = 412
             mock.holdActs = true
             const setup = made()
-            waitForRendering(setup)
             mouseClick(root.one(setup, "agendaSubscribe"))
             const form = root.one(setup, "subscribeForm")
             waitForRendering(setup)
             root.one(form, "subscribeAddress").text = "https://calendar.example.org/a.ics"
-            form.whose = "child"
-            form.personId = "p-noe"
+            form.owner = "sioul:person/p-kim"
             mouseClick(root.one(form, "subscribeMake"))
-            compare(mock.calls.filter(c => c[0] === "subscribe").length, 1)
-            form.personId = "p-lou"
+            compare(mock.calls.filter(c => c[0] === "subscribe").map(c => c[1].owner), ["sioul:person/p-kim"])
+            form.begin()
+            compare(form.owner, "program", "the form opened afresh")
             mock.answerAct(0, { id: "timetable", problem: "" })
-            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "subscribed/timetable", "person", "p-noe"]]), "the person as chosen when asked")
-            // Asked, then the form opened again before its answer: written all the same.
-            mock.calls = []
-            tryVerify(() => !form.visible, 2000, "subscribed: the form put away")
-            mouseClick(root.one(setup, "agendaSubscribe"))
-            const again = root.one(setup, "subscribeForm")
-            waitForRendering(setup)
-            root.one(again, "subscribeAddress").text = "https://calendar.example.org/b.ics"
-            again.whose = "child"
-            again.personId = "p-noe"
-            mouseClick(root.one(again, "subscribeMake"))
-            compare(mock.calls.filter(c => c[0] === "subscribe").length, 1)
-            again.begin()
-            compare(again.personId, "", "the form opened afresh")
-            mock.answerAct(1, { id: "b-ics", problem: "" })
-            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written for the subscription made")
-            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "subscribed/b-ics", "person", "p-noe"]]))
+            verify(form.visible, "the form as it is now stays")
+            compare(mock.status, "", "nothing to say")
         }
 
         // An address typed: no official id; the server's refusal said, the form kept.
@@ -587,24 +565,25 @@ Item {
         }
 
         // A contact card's « Lire » (shared availability §3.2): the form opens with the card's
-        // address and someone else's name filled in, never your busy time; Subscribe sends them.
+        // address, its name and that contact filled in, not your busy time; Subscribe sends them.
         function test_a_card_s_address_fills_the_form() {
             const setup = made()
-            setup.askSubscribe("https://agenda.example.net/sam/busy", "Sam Exemple")
+            setup.askSubscribe("https://agenda.example.net/sam/busy", "Sam Exemple", "sioul:contact/sam%2F1")
             waitForRendering(setup)
             const form = root.one(setup, "subscribeForm")
             verify(form.visible, "the form open")
             compare(root.one(form, "subscribeAddress").text, "https://agenda.example.net/sam/busy")
             compare(root.one(form, "subscribeName").text, "Sam Exemple")
-            compare(form.whose, "someone")
+            compare(form.owner, "contact")
+            compare(root.one(form, "agendaOwnerContact").text, "Sam Exemple")
             mouseClick(root.one(form, "subscribeMake"))
             tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const asked = mock.calls.filter(c => c[0] === "subscribe")[0][1]
-            compare([asked.url, asked.whose, asked.person, asked.engagements], ["https://agenda.example.net/sam/busy", "someone", "Sam Exemple", false])
+            compare([asked.url, asked.owner, asked.engagements], ["https://agenda.example.net/sam/busy", "sioul:contact/sam%2F1", false])
             // Opened afresh from its own button: nothing of the card left.
-            setup.askSubscribe("", "")
+            setup.askSubscribe("", "", "")
             compare(root.one(form, "subscribeAddress").text, "")
-            compare(form.whose, "yours")
+            compare(form.owner, "program")
         }
 
         function test_a_subscribed_agenda_s_line_data() {
@@ -693,7 +672,6 @@ Item {
             compare(mock.calls[mock.calls.length - 1], ["busy", "subscribed/timetable", true])
             verify(!switches[1].visible, "holidays act through the days off alone: no switch")
             compare(root.named(root.named(setup, "agendaSetup")[1], "agendaBusyLine")[0].text, "agenda-busy-short-holidays", "and its cell says why")
-            compare(shown(setup, "agendaBusyLegend").length, 1, "what it does, said once")
             compare(shown(setup, "subscriptionEngagements").length, 0, "one place: its row")
             // Its colour, chosen in place on its row, kept with its settings.
             mouseClick(root.named(root.named(setup, "agendaSetup")[0], "agendaRowColour")[0])
