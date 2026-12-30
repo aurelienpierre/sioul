@@ -391,7 +391,7 @@ msgstr "**Écrivez ce qui vient**, dans **Nouveau ▾ ▸ Une tâche**, une lign
 #. item
 #: docs/guide/for-limited-energy.md:56
 msgid "**Rate what weighs**: on a task's card, **+ Detail ▸ What it costs and gives back**, the tiles **Thinking**, **Feelings**, **Worry**, **Body and senses** and **Gives back**, from 0 to 10, as you feel it. One tile is enough; none is needed. [What it costs, and what it gives back](tasks.md#what-it-costs-and-what-it-gives-back)"
-msgstr "**Notez ce qui pèse** : sur la fiche d’une tâche, **+ Détail ▸ Ce que ça coûte et apporte**, les tuiles **Réflexion**, **Émotions**, **Inquiétude**, **Corps et sens** et **Ce que ça apporte**, de 0 à 10, comme vous le sentez. Une tuile suffit ; aucune n’est nécessaire. [Ce qu’elle coûte, et ce qu’elle apporte](tasks.md#what-it-costs-and-what-it-gives-back)"
+msgstr "**Notez ce qui pèse** : sur la fiche d’une tâche, **+ Détail ▸ Ce que ça demande et apporte**, les tuiles **Réflexion**, **Émotions**, **Inquiétude**, **Corps et sens** et **Ce que ça apporte**, de 0 à 10, comme vous le sentez. Une tuile suffit ; aucune n’est nécessaire. [Ce qu’elle coûte, et ce qu’elle apporte](tasks.md#what-it-costs-and-what-it-gives-back)"
 
 #. item
 #: docs/guide/for-limited-energy.md:57

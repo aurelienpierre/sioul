@@ -354,6 +354,7 @@ pub fn of_task(task: &Task) -> Item {
     fields.insert("billable", flag(task.billable == Some(true)));
     fields.insert("notes", one(&task.notes));
     fields.insert("supplies", flag(!task.supplies.is_empty()));
+    pay_fields(&mut fields, &task.to_pay);
     fields.retain(|_, v| !v.is_empty());
     let mut memo = BTreeMap::new();
     memo.insert("due", task.due.get(..10).unwrap_or_default().to_string());
@@ -393,6 +394,21 @@ pub fn of_task(task: &Task) -> Item {
     }
 }
 
+/// What there is to pay, as a rule reads it (phase 33): `amount`, the sum of
+/// what is asked in euros, the budgets' currency (another currency's alone
+/// gives none); `cash` when some of it is said in cash.
+pub fn pay_fields(fields: &mut BTreeMap<&'static str, Vec<String>>, pays: &[crate::pay::Pay]) {
+    let cents: i64 = pays.iter().filter(|p| p.currency == "EUR").map(|p| p.amount.cents()).fold(0, i64::saturating_add);
+    fields.remove("amount");
+    fields.remove("cash");
+    if cents > 0 {
+        fields.insert("amount", vec![format!("{}.{:02}", cents / 100, cents % 100)]);
+    }
+    if pays.iter().any(|p| p.means == "cash") {
+        fields.insert("cash", flag(true));
+    }
+}
+
 /// An event as a rule reads it, in its calendar ("account/id").
 pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     let contacts: Vec<String> = event.contacts.iter().map(|c| crate::links::id_of(c)).collect();
@@ -409,6 +425,7 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     fields.insert(WAY, one(&event.way));
     fields.insert("tentative", flag(event.tentative));
     fields.insert("contact", contacts.clone());
+    pay_fields(&mut fields, &event.to_pay);
     fields.retain(|_, v| !v.is_empty());
     let mut memo = BTreeMap::new();
     memo.insert("start", event.start.to_string());
@@ -712,6 +729,10 @@ pub fn events_here() -> Vec<Item> {
             // The person's own needs for an event that may not be written (phase 21).
             if let Some(mine) = own.events.get(&event.uid).filter(|o| !o.needs.is_empty()) {
                 mark_needs(&mut item, &mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect::<Vec<_>>());
+            }
+            // What there is to pay for it, the same.
+            if let Some(mine) = own.events.get(&event.uid).map(crate::own_time::Own::to_pay).filter(|p| !p.is_empty()) {
+                pay_fields(&mut item.fields, &mine);
             }
             // A meeting with guests is never written by a rule: its office is not looked for.
             if item.guests {

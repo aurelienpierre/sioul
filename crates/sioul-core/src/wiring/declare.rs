@@ -75,7 +75,8 @@ use serde::Serialize;
 /// kept for the two places it joins. Phase 31 (`HANDOVERS`): a turn that
 /// passes from one holder to another calls its bag (`task/hand-over`). Phase
 /// 32 (`SHORT_WAITS`): a short wait between two steps goes in the background.
-pub const PHASE: u8 = SHORT_WAITS;
+/// Phase 33 (`TO_PAY`): a rule reads what there is to pay for a task or an event.
+pub const PHASE: u8 = TO_PAY;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -844,6 +845,9 @@ const TASK: TypeDecl = TypeDecl {
         later("waiting", NUMBER_TESTS, ROUTINES),
         // Under way: started, by its timer or by hand (`objects::STARTED`).
         later("started", PRESENT, COOKING),
+        // What there is to pay for it, in euros, and whether some of it is in cash (`objects::pay_fields`).
+        later("amount", NUMBER_TESTS, TO_PAY),
+        later("cash", PRESENT, TO_PAY),
     ],
     actions: &[
         ActionDecl {
@@ -1215,6 +1219,9 @@ const EVENT: TypeDecl = TypeDecl {
         // A journey (journeys J6): the appointment it serves, and its way (walk, bike, car, bus, train, other).
         later("serves", PRESENT, JOURNEYS),
         later("journey-way", SAME_TEXT, JOURNEYS),
+        // What there is to pay for it, in euros, and whether some of it is in cash (`objects::pay_fields`).
+        later("amount", NUMBER_TESTS, TO_PAY),
+        later("cash", PRESENT, TO_PAY),
     ],
     actions: &[
         ActionDecl {
@@ -2429,6 +2436,12 @@ pub const HANDOVERS: u8 = 31;
 /// `background::wait_in`). A Sioul of phase 31 keeps such a rule and never
 /// runs it; it reads the task in the background as one put there by hand.
 pub const SHORT_WAITS: u8 = 32;
+
+/// Phase 33 (30 December 2026, « À payer », `pay`): a task and an event give
+/// a rule what there is to pay for them (`amount`, `cash`), so that it plans
+/// it in a budget on their own day (`movement/plan`). A Sioul of phase 32
+/// keeps such a rule and never runs it.
+pub const TO_PAY: u8 = 33;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.

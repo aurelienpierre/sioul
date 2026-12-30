@@ -508,6 +508,14 @@ Test: `eachtime_tests::a_turn_after_another_holder_s_calls_the_bag`.
 
 Test: `turns_tests::a_short_wait_goes_in_the_background`.
 
+**Phase 33 (`TO_PAY`, 30 December 2026): what there is to pay.** `declare::PHASE` is `declare::TO_PAY`, 33. A task and an event gain two fields (`objects::pay_fields`): `amount`, the sum of what they ask in euros ([tasks.md](tasks.md#what-there-is-to-pay)), and `cash`, present when some of it is said in cash. For an event that may not be written, the person's own file gives them.
+
+- **`movement/plan`** with its amount taken from `amount` writes its line for the day of the task (its date asked) or of the event, not for the day the rule runs. An event's `time-comes` gives each time of a repeating one, a week ahead.
+- **No preset yet**: the line a rule writes does not follow a task whose day moves, nor go when the task is cancelled. A preset waits for both.
+- **Older devices**: a Sioul of phase 32 or before keeps such a rule and never runs it.
+
+Test: `money_tests::what_a_task_asks_is_planned_on_its_day`.
+
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 
 - **D.10 `preparation-firm`**: `task/is-tied` (tied, tied to another, or made so) → `task/mark-firm` (`pairs::made_firm`): « Non négociable » and the line that says the rule set it ([tasks.md](tasks.md#not-negotiable)). Nothing written on a task marked already, nor on one whose mark the rule set was taken off. Act `firm`; its Undo takes the mark off, for good.

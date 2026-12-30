@@ -353,6 +353,20 @@ Four tiles, in a task's form and in an event's, two by two (one under the other 
 
 Feelings count when you have to hide or carry them, not only when they are sad; worry counts the dread before and after, not only during; the body and the senses count standing, noise, light and crowds. The questions ask about what stirs feelings rather than which feeling it is, for whoever finds feelings hard to name ([what the research says](../dev/research.md)).
 
+### What there is to pay {#what-there-is-to-pay}
+
+A bus fare, the laundromat, a fee: **+ Detail ▸ To pay** on a task, **+ ▸ To pay** on an event's card.
+
+- **Type a sum in one go**: "2.10 bus", "about 6 laundromat", "CHF 12 train". Enter adds it, and the field is ready for another. A press on a line changes it; emptied, it goes.
+- **How it is paid**, at its right: not said, in cash, by card.
+- **The money to have on you** is said where you already look: in the evening, once today holds nothing more, for tomorrow; at the top of the day; and in the event's own reminder. It counts what is in cash and what you left unsaid, never what is by card.
+- **A task that comes back** keeps its sums from one time to the next.
+- On a meeting with other people, the sums stay in your own file: no guest sees them.
+
+Sioul never guesses a sum from a title or a place. A list kept on Google Tasks does not hold them.
+
+A rule can plan the sum in a budget ([Rules](rules.md)): when a task is made and what there is to pay is above 0, plan a movement of that amount, on the task's day. If the task's day changes later, the planned line stays where it is.
+
 ### How was it? {#how-was-it}
 
 When a task is done, the status line offers **How was it?** for a moment; a done task's details offer it too. It opens the same tiles, a thin mark on each gauge where you foresaw it. Only what you tap is kept, as felt, beside what you foresaw; the rest stays unsaid, never copied from the forecast, and nothing faint is offered there. Ignore it and nothing changes: it is never asked again, never counted.

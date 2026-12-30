@@ -327,6 +327,20 @@ A leg is a ride or a walk around an appointment: an event of its own, in your ca
 - **A journey is never a step's time** (the owner's word of 22 December 2026; review 21): the leg form and its **Its step** are gone, and the MCP refuses `step`. A leg written as a step's time by an earlier version (`X-SIOUL-TASK` and its `block-of` link, the step's `time-block` link back) is still read as it was: never deleted, ended or retitled by the blocks' upkeep, nor taken out with its step, the plan counting it as the step's time.
 - **A step after its appointment** (`X-SIOUL-ANCHOR:AFTER` on a step; its menu's "After the appointment"): laid forward from the appointment's end and its coming back, said under Coming back, never dropped once the appointment is over. Other steps come before it, laid back to back so the last ends when leaving begins.
 
+## What there is to pay {#what-there-is-to-pay}
+
+« À payer » (30 December 2026, `pay.rs`): the money a task or an event asks for, a bus fare or a laundromat. It is not effort (`X-SIOUL-COST`, « Ce que ça demande »), nor what a task takes from the supplies, which was paid when it was bought.
+
+- **In the file**: one line a sum, `X-SIOUL-PAY;X-SIOUL-MEANS=CASH;X-SIOUL-ABOUT=1;X-SIOUL-WORDS=bus;X-SIOUL-CURRENCY=EUR:2.10`. Its means is `CASH`, `CARD` or left out (unsaid); `ABOUT=1` says it is about that much. A line this version does not read is kept as it is. An older Sioul keeps the lines, as any it does not know.
+- **Typed in one go** (`pay::parse`): « environ 6 € laverie en espèces », "$5 ticket". The number comes first; nothing is read from a title, a type or a place. What a line shows is read back the same.
+- **Where it is kept**: in the task; in the event where it may be written, else in the person's own file (`own-time.toml`, `pays`), by the door of its needs (`event_categories::home`): never in a meeting with others, whose server tells every guest. An event given guests loses its lines to that file (`organizer::set_aside`). One time of a repeating event may say its own sums in its changed occurrence.
+- **A task made an event, and back**: its sums and its needs go along; a task's time block carries none.
+- **The money to have on you** (`pay::of_day`, `on_you`): what is in cash and what says no means, never what is by card; summed by currency, « environ » as soon as one sum is; called cash only when every sum of it is. Said on lines that exist: the head line of the day (`timeline::head_line`), today's until each event ends, tomorrow's once today holds nothing more; and in an event's own reminder. No total by week or by month, no colour.
+- **Rules** read it as `amount` and `cash` ([rules.md](rules.md)).
+- **Google Tasks** keeps none of these lines: greyed there, said before a task moves to it.
+
+Not built: what a turn done was paid when it differs from the usual (`X-SIOUL-PAID`); the sum on « Maintenant »; the preset that plans it in its budget.
+
 ## In the background {#in-the-background}
 
 Designed on 15 December 2026. A task is in one of two places at a moment: **in hand** (one at most, the timer's, `time/running.toml`, its format unchanged) or **in the background** (several: it goes on without your hands and stays on your mind), kept in `time/background.toml` (`sioul_core::background`): each task's entry (when it went there, when to come back, the line left, the minutes of its time chosen left, who asks for you and in which words) and each stretch it spent there once it left (its minutes, how it left: back in hand, done, left).

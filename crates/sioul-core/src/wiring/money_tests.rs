@@ -246,6 +246,24 @@ fn a_planned_movement_is_one_line_from_two_devices() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What there is to pay for a task or an event (phase 33): planned on its own day, of the sum it
+/// asks; a rule that leaves cash out writes nothing for it; one with nothing to pay is refused.
+#[test]
+fn what_a_task_asks_is_planned_on_its_day() {
+    let dir = scratch("to-pay");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let task = |uid: &str, pays: &[&str]| crate::tasks::Task { uid: uid.into(), title: uid.into(), created: at("2026-11-23T08:00"), due: "2026-12-01".into(), to_pay: pays.iter().filter_map(|p| crate::pay::parse(p)).collect(), ..crate::tasks::Task::default() };
+    let items = vec![crate::wiring::objects::of_task(&task("laundry", &["6 € soap", "2,10 € bus by card", "5 CHF"])), crate::wiring::objects::of_task(&task("bus", &["2,10 € in cash"])), crate::wiring::objects::of_task(&task("walk", &[]))];
+    assert_eq!(items[0].fields.get("amount"), Some(&vec!["8.10".to_string()]), "the budgets' currency alone");
+    let plan = rule("r-pay", "task", "is-made", vec![condition("amount", "above", &["0"]), condition("cash", "missing", &[])], ("movement", "plan"), vec![("budget", text("work")), ("direction", text("debit")), ("amount", Param::From { from: "amount".into() })]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let done = pass(&engine(&dir, "desk", vec![plan]), &items, "task", &mut memory);
+    assert_eq!(done.done.len(), 1, "{:?}", done.refused);
+    let ledger = crate::budget::Ledger::load(&records(&dir)).unwrap();
+    assert_eq!(ledger.lines.iter().map(|l| (l.label.as_str(), l.amount.cents(), l.date, l.planned)).collect::<Vec<_>>(), [("laundry", -810, day("2026-12-01"), true)]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A rule that proposes its line (a budget's mail rule, phase 10) writes
 /// nothing: the line waits among the money mail for you to add it.
 #[test]

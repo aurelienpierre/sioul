@@ -183,7 +183,7 @@ fn line_digest(line: &crate::budget::Line) -> String {
 }
 
 /// Plan a movement (`movement/plan`): a line of the budget file, planned for
-/// the day of the event, in the budget the rule names, money in or out, of
+/// the day of the event (a task's or an event's own sum: for its own day), in the budget the rule names, money in or out, of
 /// the amount it names or the object's; tied to what triggered it. A record
 /// of yours, never a payment. From a message, the line a message's payment
 /// is counted in: a message counted already is never counted twice. A rule
@@ -205,7 +205,13 @@ pub fn run_plan(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
     let net = if matches!(param(c, "direction").as_deref(), Some("credit" | "in")) { amount } else { Money(-amount.cents()) };
     let object = base_of(&c.base.object).to_string();
     let label = param(c, "label").or_else(|| c.subject.shown_title()).unwrap_or_default();
-    let day = e.stamp(c.at).date();
+    // What there is to pay for a task or an event is planned for its own day (phase 33).
+    let own_day = c.subject.item().filter(|_| matches!(c.rule.then.with.get("amount"), Some(super::store::Param::From { from }) if from == "amount")).and_then(|i| match i.kind {
+        "task" => i.due,
+        "event" if i.start > 0 => Some(e.stamp(Some(i.start)).date()),
+        _ => None,
+    });
+    let day = own_day.unwrap_or_else(|| e.stamp(c.at).date());
     let id = planned_id(&c.rule.id, &c.base.object);
     let address = links::movement_uri(&format!("line:{id}"));
     let line = crate::budget::Line { id: id.clone(), budget: budget.clone(), date: day, amount: net, label: label.trim().to_string(), planned: true, ..crate::budget::Line::default() };
