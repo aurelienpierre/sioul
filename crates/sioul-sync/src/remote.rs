@@ -2572,6 +2572,88 @@ impl Puller<'_> {
             failed = devices_failed;
         }
         self.pulled.claims += self.pulled.fetched - before_entries;
+        // Then the claims and what is urgent, small files too, before the records, for the same
+        // reason: a record slow to come held back a text to send and the other devices' claims
+        // until a later pull. Their readers take them in any order: a sync app brings the
+        // folder's files as it likes. One that fails to come (`of_the_file`) stops nothing else.
+        let before_claims = self.pulled.fetched;
+        if let Some(leases) = root.items.get("leases").filter(|item| item.dir)
+            && !self.unchanged("leases/", &leases.etag)
+        {
+            let parts = self.server.list(&self.url("leases/"))?;
+            self.pulled.listed += parts.items.len();
+            let mut leases_failed: Option<Stop> = None;
+            for (part, item) in parts.items.iter().filter(|(_, item)| item.dir) {
+                let dir = format!("leases/{part}/");
+                if self.unchanged(&dir, &item.etag) {
+                    continue;
+                }
+                let listing = self.server.list(&self.url(&dir))?;
+                self.pulled.listed += listing.items.len();
+                self.own_listed(&dir, &listing);
+                let mut dir_failed: Option<Stop> = None;
+                for (name, item) in listing.items.iter().filter(|(_, item)| !item.dir) {
+                    let relative = format!("{dir}{name}");
+                    match kind_of(&relative) {
+                        Some((_, id)) if id != self.own && self.departed.removed_as_known(&relative, item, &self.state.files) => self.away(&relative, item),
+                        Some((_, id)) if id != self.own => defer(self.small(&relative, item), &mut dir_failed)?,
+                        Some(_) if self.mirror() => defer(self.restore(&relative, item), &mut dir_failed)?,
+                        _ => {}
+                    }
+                }
+                self.forget_gone(&dir, &listing);
+                match dir_failed {
+                    None => self.looked(&dir, &listing.etag),
+                    Some(stop) => {
+                        leases_failed.get_or_insert(stop);
+                    }
+                }
+            }
+            match leases_failed {
+                None => self.looked("leases/", &parts.etag),
+                Some(stop) => {
+                    failed.get_or_insert(stop);
+                }
+            }
+        }
+        self.pulled.claims += self.pulled.fetched - before_claims;
+        // Each device's texts and replies to send, a small file of its own: a
+        // phone has them within their quarter of an hour, whatever the records' size.
+        for (top, sub) in URGENT {
+            let (dir, files) = (format!("{top}/"), format!("{top}/{sub}/"));
+            let Some(urgent) = root.items.get(top).filter(|item| item.dir) else { continue };
+            if self.unchanged(&dir, &urgent.etag) {
+                continue;
+            }
+            match self.server.list(&self.url(&files)) {
+                Ok(listing) => {
+                    self.pulled.listed += listing.items.len();
+                    self.own_listed(&files, &listing);
+                    let mut urgent_failed: Option<Stop> = None;
+                    for (name, item) in listing.items.iter().filter(|(_, item)| !item.dir) {
+                        let relative = format!("{files}{name}");
+                        if let Some((Kind::Urgent, id)) = kind_of(&relative)
+                            && id != self.own
+                        {
+                            if self.departed.removed_as_known(&relative, item, &self.state.files) {
+                                self.away(&relative, item);
+                            } else {
+                                defer(self.small(&relative, item), &mut urgent_failed)?;
+                            }
+                        }
+                    }
+                    self.forget_gone(&files, &listing);
+                    match urgent_failed {
+                        None => self.looked(&dir, &urgent.etag),
+                        Some(stop) => {
+                            failed.get_or_insert(stop);
+                        }
+                    }
+                }
+                Err(SyncError::NotFound(_)) => self.looked(&dir, &urgent.etag),
+                Err(e) => return Err(Stop::Failed(e)),
+            }
+        }
         for (name, item) in root.items.iter().filter(|(_, item)| !item.dir) {
             match kind_of(name) {
                 // A round past its time of a device that no longer counts,
@@ -2589,66 +2671,6 @@ impl Puller<'_> {
                 }
                 Some(_) if self.mirror() => defer(self.restore(name, item), &mut failed)?,
                 _ => {}
-            }
-        }
-        let before_claims = self.pulled.fetched;
-        if let Some(leases) = root.items.get("leases").filter(|item| item.dir)
-            && !self.unchanged("leases/", &leases.etag)
-        {
-            let parts = self.server.list(&self.url("leases/"))?;
-            self.pulled.listed += parts.items.len();
-            for (part, item) in parts.items.iter().filter(|(_, item)| item.dir) {
-                let dir = format!("leases/{part}/");
-                if self.unchanged(&dir, &item.etag) {
-                    continue;
-                }
-                let listing = self.server.list(&self.url(&dir))?;
-                self.pulled.listed += listing.items.len();
-                self.own_listed(&dir, &listing);
-                for (name, item) in listing.items.iter().filter(|(_, item)| !item.dir) {
-                    let relative = format!("{dir}{name}");
-                    match kind_of(&relative) {
-                        Some((_, id)) if id != self.own && self.departed.removed_as_known(&relative, item, &self.state.files) => self.away(&relative, item),
-                        Some((_, id)) if id != self.own => self.small(&relative, item)?,
-                        Some(_) if self.mirror() => self.restore(&relative, item)?,
-                        _ => {}
-                    }
-                }
-                self.forget_gone(&dir, &listing);
-                self.looked(&dir, &listing.etag);
-            }
-            self.looked("leases/", &parts.etag);
-        }
-        self.pulled.claims += self.pulled.fetched - before_claims;
-        // Each device's texts and replies to send, a small file of its own: a
-        // phone has them within their quarter of an hour, whatever the records' size.
-        for (top, sub) in URGENT {
-            let (dir, files) = (format!("{top}/"), format!("{top}/{sub}/"));
-            let Some(urgent) = root.items.get(top).filter(|item| item.dir) else { continue };
-            if self.unchanged(&dir, &urgent.etag) {
-                continue;
-            }
-            match self.server.list(&self.url(&files)) {
-                Ok(listing) => {
-                    self.pulled.listed += listing.items.len();
-                    self.own_listed(&files, &listing);
-                    for (name, item) in listing.items.iter().filter(|(_, item)| !item.dir) {
-                        let relative = format!("{files}{name}");
-                        if let Some((Kind::Urgent, id)) = kind_of(&relative)
-                            && id != self.own
-                        {
-                            if self.departed.removed_as_known(&relative, item, &self.state.files) {
-                                self.away(&relative, item);
-                            } else {
-                                self.small(&relative, item)?;
-                            }
-                        }
-                    }
-                    self.forget_gone(&files, &listing);
-                    self.looked(&dir, &urgent.etag);
-                }
-                Err(SyncError::NotFound(_)) => self.looked(&dir, &urgent.etag),
-                Err(e) => return Err(Stop::Failed(e)),
             }
         }
         // Sioul keeping the folder itself: `blobs/`'s ETag as seen now, for
@@ -6293,6 +6315,52 @@ mod tests {
         w.fake.clear_faults();
         assert!(w.pull(DUE + 130).problem.is_none());
         assert!(w.cache().join(&round).exists());
+    }
+
+    /// The same slow record holds back neither a text the desk asks the phone
+    /// to send nor its claim on a part of the work: both come before the
+    /// records, in the pull that runs out of time on them. Until 30 December
+    /// 2026 they were asked last.
+    #[test]
+    fn a_slow_record_never_holds_back_a_text_nor_a_claim() {
+        let w = World::new("slow-round-urgent");
+        assert!(w.find(DUE).confirmed_for(&w.phone_folder));
+        w.desk.press(true, DUE + 30);
+        w.desk.exchange(&w.server, DUE + 60);
+        crate::lease::renew(&w.server, &KEY, "notices", &w.desk.id, DUE + 60, DUE + 60, false, crate::lease::Rule::FollowsYou, crate::share::written(&w.desk.memory, &w.desk.id)).unwrap();
+        let source = w.base.join("desk-texts-send.jsonl");
+        std::fs::write(&source, "a sealed request line\n").unwrap();
+        assert!(place_texts(&w.server, &w.desk.id, &source).unwrap());
+        let (round, lease) = (w.desk_round(), format!("leases/notices/{}.lease", w.desk.id));
+        let limits = Limits { wait: Duration::from_secs(3), large: Duration::from_secs(4), pull: Duration::from_secs(1), ..TEST };
+        let slow = round.clone();
+        w.fake.fault(move |request| (request.method == "GET" && request.path.ends_with(&slow)).then_some(Fault::Late(Duration::from_millis(1500))));
+        let pulled = pull_with(&w.phone.memory, &w.phone_folder, &w.phone.id, &w.fake.login(), DUE + 70, limits);
+        assert!(w.cache().join(&lease).exists(), "the claim came before the record: {pulled:?} {:?}", w.fake.seen());
+        assert_eq!(std::fs::read(texts_file(&w.cache(), &w.desk.id)).unwrap(), b"a sealed request line\n");
+        w.fake.clear_faults();
+        assert!(w.pull(DUE + 130).problem.is_none());
+        assert!(w.cache().join(&round).exists());
+    }
+
+    /// A claim the server holds locked (423) stops nothing else: the records
+    /// come in the same pull, the failure is said, and the claim comes at the next.
+    #[test]
+    fn a_locked_claim_never_holds_back_the_records() {
+        let w = World::new("locked-claim");
+        assert!(w.find(DUE).confirmed_for(&w.phone_folder));
+        w.desk.press(true, DUE + 30);
+        w.desk.exchange(&w.server, DUE + 60);
+        crate::lease::renew(&w.server, &KEY, "notices", &w.desk.id, DUE + 60, DUE + 60, false, crate::lease::Rule::FollowsYou, crate::share::written(&w.desk.memory, &w.desk.id)).unwrap();
+        let (round, lease) = (w.desk_round(), format!("leases/notices/{}.lease", w.desk.id));
+        let locked = lease.clone();
+        w.fake.fault(move |request| (request.method == "GET" && request.path.ends_with(&locked)).then_some(Fault::Status(423)));
+        let pulled = w.pull(DUE + 70);
+        assert!(pulled.problem.is_some(), "the claim did not come: {pulled:?}");
+        assert!(w.cache().join(&round).exists() && !w.cache().join(&lease).exists());
+        w.fake.clear_faults();
+        assert!(w.pull(DUE + 130).problem.is_none());
+        assert!(w.cache().join(&lease).exists());
     }
 
     /// A line that dies during a pull (no answer, a timeout, a refused

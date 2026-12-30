@@ -163,6 +163,10 @@ Item {
             verify(!search.askNow, "the wish dropped: nothing asked later by itself")
             search.close()
             mock.map = ""
+            search.begin("Zz Grand Magasin", true)
+            search.close()
+            wait(50)
+            compare(mock.asked.length, 0, "closed before « Où » was read: nothing asked")
             search.begin("boulangerie")
             tryCompare(field("placeSearchWhere"), "text", "Exempleville")
             wait(50)

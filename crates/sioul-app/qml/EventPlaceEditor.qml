@@ -162,9 +162,11 @@ Popup {
                     const read = JSON.parse(suggested || "{}")
                     const cards = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed, editor.forEvent) || "[]").slice(0, 5).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place })) : []
                     const all = cards.concat((read.mine || []).map(m => ({ label: m.label, value: m.value }))).concat((read.used || []).map(label => ({ label: label }))).concat(read.found || [])
-                    const named = all.map(o => (o.value || o.label).toLowerCase())
+                    // Two cards at one address are two places, each named: only what is no card is once by its address.
+                    const named = all.map(o => (o.pointer !== undefined ? o.label : o.value || o.label).toLowerCase())
+                    const held = cards.map(c => (c.value || "").toLowerCase()).filter(a => a !== "")
                     const search = editor.writable && typeof editor.sioul.searchPlaces === "function" ? [{ label: editor.sioul.textWith("place-search-typed", "what", typed), search: true }] : []
-                    editor.suggestions = all.filter((o, i) => named.indexOf((o.value || o.label).toLowerCase()) === i).slice(0, 6).concat(search)
+                    editor.suggestions = all.filter((o, i) => named.indexOf(named[i]) === i && (o.pointer !== undefined || held.indexOf(named[i]) < 0)).slice(0, 6).concat(search)
                     editor.at = -1
                 }
             }

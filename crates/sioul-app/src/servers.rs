@@ -652,6 +652,12 @@ fn google_role_again(access: Access, role: &str) -> &str {
     if kept { role } else { calendars::google_role(access) }
 }
 
+/// Whom a share on Google is made with: a group's address as Undo of its
+/// take-back gives it (`group:<address>`), or a person's.
+fn google_scope(who: &str) -> (&'static str, &str) {
+    who.trim().strip_prefix("group:").map_or(("user", who.trim()), |address| ("group", address.trim()))
+}
+
 /// The account and the address of an agenda's calendar, for its server.
 fn reach(id: &str) -> Result<(Collection, Agenda, Account, String), String> {
     let (collection, agenda, config) = find(id).ok_or_else(|| tr().text("agenda-gone", None))?;
@@ -686,7 +692,8 @@ fn ask(id: &str, change: &Change) -> Result<(Agenda, Sharing), String> {
                 if !who.contains('@') {
                     return Err(tr().text("agenda-share-google-address", None));
                 }
-                api.grant(&calendar, "user", who.trim(), google_role_again(*access, role)).map_err(e)?;
+                let (scope, address) = google_scope(who);
+                api.grant(&calendar, scope, address, google_role_again(*access, role)).map_err(e)?;
             }
             Change::Unshare(rule) => api.revoke(&calendar, rule).map_err(e)?,
             Change::Link(true) => api.grant(&calendar, "default", "", "reader").map_err(e)?,
@@ -1427,6 +1434,9 @@ mod tests {
         assert_eq!(google_role_again(Access::Write, ""), "writer", "a share asked in the window");
         assert_eq!(google_role_again(Access::Read, "writerWithoutPrivateAccess"), "reader", "an access asked differs: its own role");
         assert_eq!(google_role_again(Access::Write, "anything"), "writer");
+        // Undo of a group's take-back shares with the group again, not with a person of that address.
+        assert_eq!(google_scope("group:team@example.org"), ("group", "team@example.org"));
+        assert_eq!(google_scope(" sam@example.org "), ("user", "sam@example.org"));
     }
 
     /// The line of an agenda's sharing: only you; each person by what they

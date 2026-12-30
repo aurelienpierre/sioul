@@ -114,6 +114,9 @@ SafeDialog {
         }
     }
 
+    // Closed before « Où » was read: the search asked with it is asked no more.
+    onAboutToHide: search.askNow = false
+
     objectName: "placeSearch"
     parent: Overlay.overlay
     anchors.centerIn: parent
