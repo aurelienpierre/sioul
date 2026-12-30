@@ -505,6 +505,11 @@ Sioul is designed for the people for whom admin costs most. Each group below has
    - Not in the sources: any comparison of a general notice the day before with a planned task of preparing. The studies count who came, not who came ready.
    - **Rule** (the guide's Agenda, "Reminders"): Sioul makes no reminder the day before by itself, and no preparation task either; the event's card offers "To do before", the reminder shortly before the event stays, and one the day before can be added by hand.
 
+108. **A recipe is mostly waiting: the waits have a least time, a few have a longest, and some steps end on the thing, not on the clock.** (Read on 15 December 2026.)
+   - A sourdough loaf with a night in the refrigerator is thirteen gestures over about 26 hours: 5 to 6 hours for the levain, folds 30 minutes apart, 16 hours of cold that can be longer, 20 minutes covered then 30 uncovered in the oven; the rise is judged on the dough, and one that is not ready gets another quarter of an hour (The Perfect Loaf, "Beginner's sourdough bread"). A loaf made in one day asks for 20 minutes of hands over 5 h 35 (King Arthur Baking). Shoe cream dries 5 to 10 minutes before brushing, and longer does no harm (Shoegazing, 2023).
+   - Not in the sources: the minutes each gesture takes; whether being called back at each step helps anyone finish; which start is best. That a tight step deserves a sound, and that a step nobody can do in time is worth saying before the start, are inferred from the schedules.
+   - **Rule** (docs/tasks.md, "When to start" and "A wait's longest time and its end"; the guide's Tasks): a wait says its least time, and its longest only when the thing has one; a longest time that passes is not said; ringing is chosen, never the default; a template's times are usual values, corrected by hand or by what was measured; the card says when to start only when starting now would let a step fall badly, and Start is never refused.
+
 ## Sources
 - Kushlev & Dunn (2015), Checking email less frequently reduces stress, *Computers in Human Behavior* 43.
 - Fitz, Kushlev, Jagannathan, Lewis, Paliwal & Ariely (2019), Batching smartphone notifications can improve well-being, *Computers in Human Behavior* 101.
@@ -866,6 +871,9 @@ Sioul is designed for the people for whom admin costs most. Each group below has
 - Toli, A., Webb, T. L. & Hardy, G. E. (2016). Does forming implementation intentions help people with mental health problems to achieve goals? A meta-analysis of experimental studies with clinical and analogue samples. *British Journal of Clinical Psychology* 55(1), 69–90. doi:10.1111/bjc.12086
 - Wery, J. J. & Diliberto, J. A. (2017). The effect of a specialized dyslexia font, OpenDyslexic, on reading rate and accuracy. *Annals of Dyslexia* 67(2), 114–127. doi:10.1007/s11881-016-0127-1
 - Zorzi, M. et al. (2012). Extra-large letter spacing improves reading in dyslexia. *PNAS* 109(28), 11455–11459. doi:10.1073/pnas.1205566109
+- King Arthur Baking. Naturally leavened sourdough bread. https://www.kingarthurbaking.com/recipes/naturally-leavened-sourdough-bread-recipe (read on 15 December 2026).
+- Leo, M. Beginner's sourdough bread. *The Perfect Loaf*. https://www.theperfectloaf.com/beginners-sourdough-bread/ (read on 15 December 2026).
+- Shoegazing (2023). The tip: don't shorten drying times when polishing shoes. https://shoegazing.com/2023/04/30/the-tip-dont-shorten-drying-times-when-polishing-shoes (read on 15 December 2026).
 - Hägerstrand, T. (1970). What about people in regional science? *Papers in Regional Science* 24. https://ideas.repec.org/a/bla/presci/v24y1970i1p7-24.html
 - McGuckin, N., Zmud, J. & Nakamoto, Y. Trip-chaining trends in the United States. TRB, NHTS conference. https://onlinepubs.trb.org/onlinepubs/archive/conferences/nhts/mcguckin.pdf
 - Shallice, T. & Burgess, P. W. (1991). *Brain* 114, 727–741 (as cited by Tranel et al. 2007).
