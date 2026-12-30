@@ -72,6 +72,15 @@ ColumnLayout {
         theme: tab.theme
     }
 
+    readonly property ConnectionsPopup connections: ConnectionsPopup {
+        id: connections
+
+        sioul: tab.sioul
+        theme: tab.theme
+        anchor: connectionsOpen
+        below: true
+    }
+
     Label {
         Layout.fillWidth: true
         text: tab.sioul.text("issues-about")
@@ -141,6 +150,14 @@ ColumnLayout {
                 report.textKey = ""
                 report.again(true)
             }
+        }
+        // What left this device, whether it went through or not.
+        Button {
+            id: connectionsOpen
+
+            objectName: "issuesConnections"
+            text: tab.sioul.text("connections-open")
+            onClicked: connections.open()
         }
     }
     Label {

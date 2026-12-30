@@ -36,6 +36,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
 - **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.
+- **The last connections** ([The connection log](privacy-security.md#the-connection-log)): built, tested with stand-ins only. Not tried yet with real servers nor on a phone.
 - **At rest**, the window and the phone do less work: what is new from another device is read once.
 - **Hardening** of what Sioul writes outside its own folders.
 

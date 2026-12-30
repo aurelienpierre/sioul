@@ -120,6 +120,8 @@ Item {
     readonly property alias reachButton: door
     readonly property alias tooMuch: tooMuchButton
     readonly property alias soundsApplet: soundsApplet
+    // The last connections' pop-up, null until it first opens.
+    readonly property var connections: connectionsLoader.item
 
     implicitHeight: line.atTop ? 36 : 44
 
@@ -128,7 +130,15 @@ Item {
         door.openCard()
     }
 
-    // The sentence whole, for three seconds: a tap on it cut short (and the pictures').
+    // The last connections (ConnectionsPopup.qml), by the sentence pressed, whole at its head.
+    function openConnections(by) {
+        connectionsLoader.active = true
+        line.connections.anchor = by
+        line.connections.sentence = line.sentence
+        line.connections.open()
+    }
+
+    // The sentence whole, for three seconds: a long press on it cut short (and the pictures').
     function sayWhole() {
         sentenceLabel.saying = true
         sentenceSaid.restart()
@@ -370,10 +380,16 @@ Item {
             HoverHandler {
                 id: sentenceHover
             }
-            // A finger has no pointer to rest: a tap or a long press says it whole.
+            Accessible.role: Accessible.Button
+            Accessible.name: line.theme.plain(sentenceLabel.text)
+            Accessible.description: line.sioul.text("connections-tip")
+            Accessible.onPressAction: line.openConnections(sentenceLabel)
+
+            // A press opens the last connections, the sentence whole at their head; a finger has
+            // no pointer to rest: its long press says the sentence whole.
             TapHandler {
-                acceptedDevices: PointerDevice.TouchScreen
-                onTapped: line.sayWhole()
+                enabled: line.sentence !== ""
+                onTapped: line.openConnections(sentenceLabel)
                 onLongPressed: line.sayWhole()
             }
             Timer {
@@ -526,6 +542,8 @@ Item {
             spacing: 6
 
             Label {
+                id: aboveSentence
+
                 objectName: "lineAboveSentence"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -534,13 +552,19 @@ Item {
                 elide: Text.ElideRight
                 color: line.theme.text
 
-                // A tap: whole for three seconds, as the computer's sentence does.
+                Accessible.role: Accessible.Button
+                Accessible.name: line.theme.plain(aboveSentence.text)
+                Accessible.description: line.sioul.text("connections-tip")
+                Accessible.onPressAction: line.openConnections(aboveSentence)
+
+                // A tap opens the last connections, as the computer's sentence does; a long press
+                // says it whole for three seconds.
                 ToolTip.visible: truncated && aboveSaid.running
                 ToolTip.text: line.theme.plain(text)
                 ToolTip.delay: 0
 
                 TapHandler {
-                    onTapped: aboveSaid.restart()
+                    onTapped: line.openConnections(aboveSentence)
                     onLongPressed: aboveSaid.restart()
                 }
                 Timer {
@@ -554,6 +578,20 @@ Item {
                 visible: active
                 sourceComponent: followUps
             }
+        }
+    }
+
+    // Made the first time it opens, its rows with it.
+    Loader {
+        id: connectionsLoader
+
+        active: false
+        sourceComponent: ConnectionsPopup {
+            sioul: line.sioul
+            theme: line.theme
+            anchor: line
+            edgeItem: line
+            below: line.atTop
         }
     }
 }

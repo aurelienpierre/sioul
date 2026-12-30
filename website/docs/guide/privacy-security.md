@@ -251,7 +251,18 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | ClamAV's update servers | a request for virus signatures | once a day, only when your system keeps none of its own |
 | Open Food Facts and its sister bases (beauty, pet food, other products) | a product's barcode number (EAN), with Sioul's name and version; they see this device's network address | only when you press **Look it up** on a supply, or **Use it** on a scanned code Sioul does not know yet; never a medicine's code, a shop's own or a book's ([Supplies](supplies.md#look-it-up)) |
 
-<span id="the-connection-log"></span>Sioul has no analytics, no advertising and no update checks, and sends no crash reports: the report it leaves on your device when it stops on an error goes nowhere unless you copy it yourself.
+Sioul has no analytics, no advertising and no update checks, and sends no crash reports: the report it leaves on your device when it stops on an error goes nowhere unless you copy it yourself.
+
+### The connection log {#the-connection-log}
+
+Each device keeps a log of the connections Sioul itself makes, so that you can see what left it, when, and how it went: mail fetched and sent, calendars and contacts, the sharing, extensions, the weather, maps.
+
+- **To read it**, press the status line's sentence: its last 20 lines open, newest first. **Last connections…** in [Settings ▸ Problems](settings.md#problems) opens them too. Lines that differ only by their time and sizes are shown as one; a failure always has a line of its own.
+- **A line says** what asked and its server, why it failed when it did, what was sent in words ("the words typed", "the sharing folder's sealed files"), when, for which account, how much was sent and received, and how long it took. What Sioul held back, because a server asked to wait, is a line too.
+- **Never in it**: a password, a key, a cookie, the words of a message, nor the rest of an address, its server's name alone: a secret address (a subscribed calendar's, a list's unsubscribe address, a picture's) never shows. A map says its server, never the place.
+- **Not in it**: the [sites](sites.md) you open in Sioul, where it is a browser; the links you open in your own browser; what a sign-in page loads itself.
+- **Kept on this device only**, encrypted with the rest, never shared, and bounded: 4 MB and the file before it (1 MB on a phone). Where Sioul's files are not [sealed](settings.md#sealing), it leaves out your login, the words typed and the servers' answers.
+- **From the command line**: `sioul connections`.
 
 ## What Sioul cannot protect {#what-sioul-cannot-protect}
 

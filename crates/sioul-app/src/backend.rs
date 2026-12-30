@@ -3876,6 +3876,10 @@ pub mod qobject {
         #[qinvokable]
         fn sign_in_returned(self: Pin<&mut Sioul>, address: &QString);
 
+        /// A page that came in the sign-in window, or did not (SignInWindow.qml): its host and how long it took, for the connection log.
+        #[qinvokable]
+        fn sign_in_page_came(self: &Sioul, host: &QString, milliseconds: i32, came: bool);
+
         /// The credentials form's word (ExtensionSignIn.qml): the values typed, as a JSON object keyed by each field's kind, "" when cancelled.
         #[qinvokable]
         fn extension_credentials(self: Pin<&mut Sioul>, id: &QString, values: &QString);
@@ -12826,6 +12830,14 @@ impl qobject::Sioul {
         crate::extensions::returned(&address.to_string());
     }
 
+    fn sign_in_page_came(&self, host: &QString, milliseconds: i32, came: bool) {
+        use sioul_core::connections::{Line, Log};
+        let line = Line { ms: u64::try_from(milliseconds).unwrap_or(0), ..Line::new("sign-in-page").asked("GET").at_host(&host.to_string()) };
+        let line = if came { line } else { line.failed("network", "", &[]) };
+        // The log's file is never touched on the window's thread.
+        let _ = sioul_core::thread_names::spawn_named("connection-line", move || Log::here().write(line));
+    }
+
     fn extension_credentials(self: Pin<&mut Self>, id: &QString, values: &QString) {
         crate::extensions::credentials_entered(&id.to_string(), &values.to_string());
     }
@@ -13274,6 +13286,11 @@ impl qobject::Sioul {
                 Arc::new(move || crate::issues::view(&asked))
             }
             "issues-report" => Arc::new(crate::issues::report),
+            // The last connections, from the status line and Settings ▸ Problems (ConnectionsPopup.qml).
+            "connections" => Arc::new(|| {
+                use sioul_core::connections::{Asked, Log, SHOWN, shown};
+                shown(&tr(), &Log::here().rows(&Asked { most: SHOWN, ..Asked::default() })).to_string()
+            }),
             // A budget's detail, by {id, anchor, step} (BudgetDetail.qml).
             "budget-detail" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
